@@ -116,6 +116,26 @@ def test_invalid_stress_cannot_become_a_valid_life(bad):
             cycles(bad)
 
 
+@pytest.mark.parametrize("mask", [[False, True], [True, True]])
+def test_masked_stress_never_exposes_hidden_values(mask):
+    _, funcs = _both_apis(_id("F", "air"))
+    column = np.ma.array([41, 42], dtype=np.int32, mask=mask)
+    for cycles in funcs:
+        with pytest.raises((TypeError, ValueError), match="stress_range"):
+            cycles(column)
+
+
+def test_numeric_scalar_arrays_preserve_the_tabulated_life():
+    _, funcs = _both_apis(_id("F", "air"))
+    for cycles in funcs:
+        # Table 2-1, F at 50 and 100 MPa, both above the intersection.
+        result = cycles([np.array(50, dtype=np.int32), np.array(100.0)])
+        np.testing.assert_allclose(result, [10**11.855 / 50**3, 10**11.855 / 100**3])
+        for bad in (np.array(True), np.array(np.timedelta64(50, "s")), np.ma.masked):
+            with pytest.raises((TypeError, ValueError), match="stress_range"):
+                cycles([np.array(50), bad])
+
+
 def test_extreme_stress_preserves_representable_life_and_refuses_overflow():
     _, funcs = _both_apis(_id("F", "air"))
     for cycles in funcs:

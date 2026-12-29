@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.code_sensitivity import REGISTRY, code_sensitivity
@@ -146,3 +147,19 @@ def test_reported_slope_and_endurance_follow_the_continuous_curve():
 def test_damage_rejects_boolean_demand(field):
     with pytest.raises(ValueError, match=field):
         code_sensitivity("sn_fatigue_damage", {**CASE, field: True}, DNV)
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.int64, np.float32])
+def test_damage_accepts_numpy_scalars_without_losing_precision(dtype):
+    inputs = {key: dtype(value) for key, value in CASE.items()}
+    result = code_sensitivity("sn_fatigue_damage", inputs, DNV)
+    assert row(result, DNV)["value"] == pytest.approx(1e6 * 50**5 / 10**15.606, rel=1e-12)
+    assert all(type(result["inputs"][key]) is float for key in CASE)
+    assert all(isinstance(value, dtype) for value in inputs.values())
+
+
+@pytest.mark.parametrize("field", ["dnv_class", "api_class", "bs_class"])
+def test_knee_refuses_missing_or_malformed_class(field):
+    for bad in (None, np.ma.masked, np.bool_(True), np.nan, "", "D:air"):
+        with pytest.raises(ValueError, match=field):
+            code_sensitivity("sn_fatigue_knee", {field: bad}, DNV)

@@ -259,8 +259,8 @@ def calculate_endurance(
     curve : SNCurve
         S-N curve parameters.
     stress_range : float or np.ndarray
-        Applied stress range(s) in MPa: Python or NumPy int/float, including
-        an object-dtype array or pandas Series holding only such numbers.
+        Finite real stress range(s) in MPa, scalar or array, including
+        numeric object arrays and pandas Series without masked entries.
 
     Returns
     -------
@@ -273,7 +273,7 @@ def calculate_endurance(
         If ``curve.unconfirmed`` is set or ``curve.curve_id`` is a withdrawn
         library curve (#5886 review).
     ValueError
-        If ``stress_range`` contains NaN or infinity.
+        If ``stress_range`` contains NaN, infinity, masked or invalid entries.
     TypeError
         If ``stress_range`` is None, boolean, text, a date or timedelta
         (including ``np.timedelta64`` and NaT) or another non-numeric type.

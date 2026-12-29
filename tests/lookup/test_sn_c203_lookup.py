@@ -243,3 +243,14 @@ def test_published_knee_probes_have_no_steps():
 def test_cell_rejects_non_numeric_stress_before_conversion(bad):
     with pytest.raises((TypeError, ValueError), match="stress_range"):
         sn.sn_cell(bad, 25.0, 1.0, weld_class="F")
+
+
+def test_cell_accepts_unmasked_numeric_scalars_only():
+    values = dict(stress_range=100, thickness_mm=25, scf=1)
+    for field, value in values.items():
+        inputs = {**values, field: np.array(value, dtype=np.int32)}
+        cell = sn.sn_cell(**inputs, weld_class="F")
+        assert cell["N_air"] == pytest.approx(10**11.855 / 100**3)
+        for bad in (np.ma.array(value, mask=True), np.timedelta64(value, "s"), 1 + 0j):
+            with pytest.raises((TypeError, ValueError), match=field):
+                sn.sn_cell(**{**values, field: bad}, weld_class="F")

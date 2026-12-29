@@ -5,8 +5,8 @@ with stress and seawater with CP never gives more life than air. The 17,355
 remaining cells that break the proposed environment ordering all involve free corrosion (#6186).
 
 * **#6185, continuous life at the knee.** The library keeps both rounded segments and
-  uses the larger life. This removes the step in nine classes. Allowable cycles rise by
-  at most 0.154 % within 0.08 % of the nominal knee stress. This choice increases
+  uses the larger life. This removes the step in nine classes. At a fixed stress, allowable
+  cycles rise by at most 0.154 % within 0.08 % of the nominal knee stress. This choice increases
   allowable life locally and is an implementation decision (assumed: DNV-RP-C203 (2011)
   Tables 2-1 and 2-2 give each segment only by cycle count, N <= 1e7 and N > 1e7 in air
   and 1e6 with CP, and do not say which governs where the rounded segments disagree).
@@ -69,7 +69,9 @@ of probe:
 - the stress at 1e4 cycles (the refusal edge).
 
 The knee probes cover the nominal knee and the point just below it (#6185).
-They use the first segment. The segment flag changes at the actual intersection.
+Their stresses come from the first segment. For F1 and W3 the second segment
+gives the larger life at both probes in air and with CP. The segment flag
+changes at the actual intersection.
 The probes apply directly at SCF 1 and, for classes with k > 0, t ≤ 25.000 mm.
 
 **Below 1e4 cycles** the module raises `ValueError`. Those cells take the allowable cycles of
@@ -139,6 +141,12 @@ segment gives more life, and at lower stresses the second gives more life.
 The air and CP curves share the second segment. The CP first segment lies
 below the air first segment, so CP life cannot exceed air life.
 
+The nominal knee and the intersection are at different stresses for nine
+classes. For D in air, the nominal knee is 52.6421 MPa at 10,000,000 cycles.
+The segments intersect at `10^((15.606 - 12.164) / 2)` = 52.6017 MPa.
+There, `10^12.164 / S^3` gives 10,023,052 cycles, about 0.23 % above the
+nominal count. The 0.154 % bound compares the two rules at the same stress.
+
 | Cell | Class, env | S x SCF (MPa, rounded) | t (mm) | Applied S (MPa) | Segment | log10 N by hand | N by hand | Table |
 |---|---|---|---|---|---|---|---|---|
 | A | F, air | 100 x 1 | 25 | 100.000 | first (knee 41.527) | 11.855 - 3(2.00000) = 5.85500 | 716,143.4 | 716,143.4 |
@@ -169,8 +177,9 @@ design life and an allowable damage of 1. One more cell, H, was called below
 the floor for B1 in air at 630.957 MPa and 25.000 mm. These calls predate #6185. The recorded G2
 result of 10,000,000 cycles differs from the rebuilt table by 0.0768 %.
 Current parity at the knee is not established (#6490).
-- At E1 to E3 and C, the tool adds its warning that the low-cycle cap below 1e5 cycles is not
-  applied. The Python module gives no such note.
+- At E1 to E3 and C, both the recorded tool result and the current Python module warn
+  that the low-cycle cap below 1e5 cycles is not applied. At E1 the Python module
+  also warns that the free-corrosion curve crosses the air and CP curves.
 - At H, the tool gives 8,260.3795 extrapolated cycles with `OUTSIDE_CURVE_RANGE`. The Python
   module refuses that bin, and the table holds the same 8,260.3795 with `refused_air` set. A
   detail at H needs a low-cycle fatigue assessment; the S-N screen does not cover it.
@@ -217,3 +226,8 @@ The slopes, log intercepts and transition counts for all 28 bilinear curves agre
 [sncurves](https://github.com/iamlikeme/sncurves/blob/17e91919541d8d1be23f1286a41609ffa53d8b19/sncurves.py).
 Those implementations refer to other editions. Independent confirmation against
 the October 2011 text is not established in this review.
+
+## Continual improvement
+
+Track the F1 air knee in the parity checks when the MCP port adopts the
+continuous curve (#6490). Keep the exact stress in the replay inputs.

@@ -54,7 +54,6 @@ References
 """
 
 import math
-import numbers
 from enum import Enum
 from pathlib import Path
 from types import MappingProxyType
@@ -64,6 +63,7 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.common.validate import finite_values, real
 
 from . import c203_sn_tables as c203
 from .c203_editions import (
@@ -225,6 +225,9 @@ class SNCurveRecord(BaseModel):
     def cycles(self, stress_range: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
         """Return allowable cycles *N* for given *stress_range* (MPa).
 
+        Accept finite real scalars or arrays without masked entries.
+        Nonpositive stress gives infinite life.
+
         Each segment gives N = 10**log_a * S**(-m). A single slope applies
         throughout. Bilinear curves use m1 at and above the slope change
         and m2 below it. For DNV-RP-C203 the larger life governs, so the
@@ -319,41 +322,29 @@ def _bilinear_cycles(
     """Allowable cycles; m1 at and above ``s_switch``, m2 below it, and a
     single slope when ``s_switch`` is ``None`` (see :func:`_switch_stress`).
 
-    ``stress_range`` (MPa) must be a real number or an array of them: Python
-    or NumPy int/float, including an object-dtype array or pandas Series whose
-    elements are all such numbers and Python ints beyond int64. Zero and
-    negative stress give ``inf``. Non-finite stress raises ValueError. None, booleans, text,
-    dates, timedeltas (including np.timedelta64 and NaT) and other types
-    raise TypeError (#6489). Stress or positive life outside float range raises
-    OverflowError.
+    Accept finite real stress in MPa, scalar or array, including numeric
+    object arrays and Series. Zero and negative stress give ``inf``.
+    Masked entries, missing values and non-numbers are refused. Stress or
+    positive life outside float range raises OverflowError.
 
     With ``continuous`` and ``m2 > m1``, the larger of the two segments at
     every stress: the curve changes slope where they meet (#6185).
     """
-    # Preserve mixed booleans until validation. NumPy otherwise turns False into 0 MPa.
-    raw = np.asarray(stress_range, dtype=object if isinstance(stress_range, (list, tuple)) else None)
-    if raw.dtype.kind == "O" and all(
-        isinstance(x, numbers.Real)
-        # np.timedelta64 subclasses np.signedinteger, so it passes
-        # numbers.Real; astype(float) would read 100 s as 100 MPa and NaT
-        # as -9.2e18 (N = inf).
-        and not isinstance(x, (bool, np.bool_, np.timedelta64))
-        for x in raw.flat
-    ):
-        try:
-            raw = raw.astype(float)
-        except OverflowError:
-            raise OverflowError(
-                "stress_range is too large to convert to float"
-            ) from None
-    if raw.dtype.kind not in "iuf":
-        raise TypeError(
-            f"stress_range must be real numbers in MPa, got {type(stress_range).__name__}"
-            f" (dtype {raw.dtype})"
-        )
-    S = raw.astype(float)
-    if not np.isfinite(S).all():
-        raise ValueError("stress_range must not contain NaN or infinity")
+    try:
+        S = finite_values("stress_range", stress_range)
+    except ValueError as exc:
+        # Preserve the public TypeError and OverflowError for invalid object
+        # cells (#6602). Inspect cells only after the mask-aware check fails.
+        raw = np.asarray(stress_range)
+        if raw.dtype.kind == "O":
+            try:
+                for cell in raw.flat:
+                    real("stress_range", cell)
+            except ValueError as error:
+                raise OverflowError("stress_range is too large to convert to float") from error
+        elif raw.dtype.kind not in "iuf":
+            raise TypeError("stress_range must be real numbers in MPa") from exc
+        raise ValueError("stress_range requires finite unmasked numbers, without NaN or infinity") from exc
     scalar = S.ndim == 0
     S = np.atleast_1d(S)
 

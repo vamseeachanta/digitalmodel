@@ -50,6 +50,7 @@ from typing import Mapping, Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.common.validate import positive
 from digitalmodel.fatigue import c203_sn_tables as c203
 from digitalmodel.fatigue.damage import thickness_correction
 from digitalmodel.fatigue.sn_library import get_library_curve
@@ -142,17 +143,19 @@ def sn_cell(
     *,
     weld_class: str,
 ) -> dict:
-    """One table cell: the module's allowable cycles in all three environments."""
-    weld_class = str(weld_class).upper()
+    """Allowable cycles in all three environments for a C203 plate class.
+
+    Stress range (MPa), thickness (mm) and SCF are positive finite real
+    scalars. Class names are case insensitive.
+    """
+    if not isinstance(weld_class, str):
+        raise TypeError("weld_class must be a C203 class name")
+    weld_class = weld_class.upper()
     if weld_class not in c203.BILINEAR:
         raise ValueError(f"unknown DNV-RP-C203 class {weld_class!r}; use one of {CLASSES}")
-    for name, value in (("stress_range", stress_range), ("thickness_mm", thickness_mm), ("scf", scf)):
-        if not np.isscalar(value) or np.asarray(value).dtype.kind not in "iuf":
-            raise TypeError(f"{name} must be a real number")
-    s, t, f = float(stress_range), float(thickness_mm), float(scf)
-    for name, v in (("stress_range", s), ("thickness_mm", t), ("scf", f)):
-        if not math.isfinite(v) or v <= 0:
-            raise ValueError(f"{name} must be finite and positive, got {v!r}")
+    s = positive("stress_range", stress_range)
+    t = positive("thickness_mm", thickness_mm)
+    f = positive("scf", scf)
     hot = s * f
     row: dict = {"hot_spot_stress": hot}
     for env, key in ENV_KEYS.items():
