@@ -682,4 +682,3 @@ simulation:
   time_step: 0.1
   stages:
   - 550
-  north_direction: 0

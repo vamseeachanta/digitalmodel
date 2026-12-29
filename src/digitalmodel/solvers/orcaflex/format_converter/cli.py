@@ -254,4 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 1
 
+    if getattr(args, "dry_run", False):
+        print(f"Dry run: {args.command} {args.source} -> {args.output or 'default output'}")
+        return 0
     return args.func(args)

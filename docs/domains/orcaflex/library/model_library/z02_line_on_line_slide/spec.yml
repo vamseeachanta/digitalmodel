@@ -11592,4 +11592,3 @@ simulation:
   stages:
   - 1
   - 10
-  north_direction: 0

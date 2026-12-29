@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, StrictInt, field_validator, model_validator
+
+from ._numbers import Measurement
 
 
 class Simulation(BaseModel):
@@ -12,7 +14,11 @@ class Simulation(BaseModel):
     Attributes:
         time_step: Outer time step for dynamics (s).
         stages: Stage durations [build-up, main] (s).
-        north_direction: Direction of model North in degrees.
+        north_direction: Direction of model North in degrees. When given,
+            zero included, wave, current and wind directions are bearings
+            clockwise from North and are written as global azimuths
+            ``(north - bearing) % 360``. When omitted, they are global
+            azimuths and are written unchanged.
         inner_time_step: Refused when given (#4954). The generator writes the
             implicit solver with a constant time step equal to ``time_step``;
             an inner time step belongs to the explicit solver.
@@ -20,15 +26,15 @@ class Simulation(BaseModel):
             is written for it.
     """
 
-    time_step: float = Field(
+    time_step: Measurement = Field(
         default=0.1, gt=0, le=1, description="Outer time step (s)"
     )
-    stages: list[int | float] = Field(
+    stages: list[StrictInt | Measurement] = Field(
         default_factory=lambda: [8, 16],
         min_length=1,
         description="Stage durations (s)",
     )
-    north_direction: float = Field(
+    north_direction: Measurement = Field(
         default=0, ge=0, lt=360, description="North direction (deg)"
     )
     inner_time_step: float | None = Field(

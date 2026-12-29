@@ -33,7 +33,7 @@ from digitalmodel.solvers.orcaflex.modular_generator.schema._overrides import (
 from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import WaveTrain
 
 ROOT = Path(__file__).resolve().parents[4]
-SPECTRAL = ["jonswap", "JONSWAP", "pierson_moskowitz", "Torsethaugen", "Ochi-Hubble"]
+SPECTRAL = ["jonswap", "JONSWAP", "pierson_moskowitz", "Torsethaugen"]
 
 
 def _spec(waves, raw=None):
@@ -128,9 +128,20 @@ def test_tp_over_an_automatic_jonswap_train_is_refused():
     assert _train({"type": "jonswap", "height": 3, "tz": 8}, raw)["WaveTz"] == 8
 
 
+@pytest.mark.parametrize("field", ["period", "tp", "tz"])
+def test_ochi_hubble_refuses_prescribed_period(field):
+    with pytest.raises(ValidationError, match="Ochi-Hubble"):
+        WaveTrain(type="Ochi-Hubble", height=3, **{field: 9})
+
+
 def test_raw_period_is_kept_when_the_typed_train_gives_none():
+    raw = [{"Name": "W", "WaveType": "JONSWAP", "WaveHs": 3, "WaveTz": 9}]
+    assert _train({"type": "JONSWAP", "height": 3}, raw)["WaveTz"] == 9
+
+
+def test_ochi_hubble_omits_derived_period():
     raw = [{"Name": "W", "WaveType": "Ochi-Hubble", "WaveHs": 3, "WaveTz": 9}]
-    assert _train({"type": "Ochi-Hubble", "height": 3}, raw)["WaveTz"] == 9
+    assert "WaveTz" not in _train({"type": "Ochi-Hubble", "height": 3}, raw)
 
 
 @pytest.mark.parametrize("waves, expected", [

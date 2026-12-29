@@ -45,7 +45,7 @@ class BuoyancyBuilder(BaseBuilder):
             "DampingRelativeTo": "Earth",
             "DisturbanceVessel": "(none)",
             "WaveCalculationMethod": "Specified by environment",
-            "InitialPosition": [-1.25, 0, 3.9],
+            "InitialPosition": [-1.25, 0, self.spec.get_buoyancy_module_positions()[0]],
             "ConnectionzRelativeTo": "End A",
             "InitialAttitude": [0, 0, 0],
             "Mass": props.mass,

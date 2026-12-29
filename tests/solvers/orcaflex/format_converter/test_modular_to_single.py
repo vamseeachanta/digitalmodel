@@ -76,12 +76,10 @@ class TestModularToSingleConverter:
         result = merge_include(base, override)
         assert result == {"A": {"x": 1, "y": 3, "z": 4}}
 
-    def test_deep_merge_lists_concatenate(self):
-        """Deep merge concatenates lists."""
-        base = {"items": [1, 2]}
-        override = {"items": [3, 4]}
-        result = merge_include(base, override)
-        assert result == {"items": [1, 2, 3, 4]}
+    def test_empty_assignment_clears_included_table(self):
+        base = {"Environment": {"CurrentDepth, CurrentFactor": [[0, 1]]}}
+        override = {"Environment": {"CurrentDepth, CurrentFactor": []}}
+        assert merge_include(base, override) == override
 
     def test_deep_merge_override_non_dict(self):
         """Non-dict values are replaced by override."""
@@ -311,6 +309,10 @@ class TestModularToSingleConverter:
         assert any("not found" in w for w in report.warnings)
 
         assert not output.exists()
-        # Master content still preserved in the merge
+        with pytest.raises(ValueError, match="nonexistent.yml"):
+            ModularToSingleConverter().merge_to_dict(master)
+        (modular_dir / "includes").mkdir()
+        (modular_dir / "includes/nonexistent.yml").write_text("WaterDepth: 100")
         data = ModularToSingleConverter().merge_to_dict(master)
         assert data["General"]["StageDuration"] == [8, 16]
+        assert data["Environment"]["WaterDepth"] == 100

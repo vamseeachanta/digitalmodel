@@ -3,8 +3,12 @@
 
 """Builder for the Environment section of OrcaFlex models."""
 
+from collections import Counter, defaultdict
 from typing import Any
 
+from digitalmodel.common import validate
+
+from ...yaml_utils import model_direction
 from .base import BaseBuilder
 from .registry import BuilderRegistry
 
@@ -232,19 +236,25 @@ class EnvironmentBuilder(BaseBuilder):
                         "CurrentSpeedAtSeabed"):
                 if key in raw:
                     environment[key] = raw[key]
-            # current.speed is the surface speed (#4954). Models extracted from
-            # OrcaFlex hold 0 there and the true value in raw_properties, so a
-            # zero does not replace a raw value.
-            if env.current.speed or "CurrentSpeedAtSurface" not in raw:
+            if "speed" in env.current.model_fields_set or "CurrentSpeedAtSurface" not in raw:
                 environment["CurrentSpeedAtSurface"] = env.current.speed
-            environment["RefCurrentDirection"] = env.current.direction
+            # Orcina, Variation scheme current data: the seabed speed cannot
+            # exceed the surface speed.
+            surface = validate.non_negative(
+                "CurrentSpeedAtSurface", environment["CurrentSpeedAtSurface"])
+            seabed = environment.get("CurrentSpeedAtSeabed")
+            if seabed is not None and validate.non_negative("CurrentSpeedAtSeabed", seabed) > surface:
+                raise ValueError(
+                    f"Power law current: seabed speed {seabed} m/s exceeds surface speed "
+                    f"{surface} m/s")
+            environment["RefCurrentDirection"] = self._azimuth(env.current.direction)
             # Do NOT emit RefCurrentSpeed, CurrentDepth/Factor/Rotation
             # — they are Interpolated-mode properties and will cause
             # "Change not allowed" errors in Power law mode.
         else:
             # Interpolated mode (default): emit tabular profile
             environment["RefCurrentSpeed"] = env.current.speed
-            environment["RefCurrentDirection"] = env.current.direction
+            environment["RefCurrentDirection"] = self._azimuth(env.current.direction)
             environment["CurrentDepth, CurrentFactor, CurrentRotation"] = (
                 self._build_current_profile(env.current.profile, raw)
             )
@@ -252,9 +262,14 @@ class EnvironmentBuilder(BaseBuilder):
         # Wind — WindSpeed is dormant for some wind types (e.g. Full field)
         if wind_type not in self._WIND_SPEED_DORMANT:
             environment["WindSpeed"] = env.wind.speed
-        environment["WindDirection"] = env.wind.direction
+        environment["WindDirection"] = self._azimuth(env.wind.direction)
 
         return {"Environment": environment}
+
+    def _azimuth(self, bearing):
+        sim = self.spec.simulation  # an omitted North takes no reflection
+        return model_direction(
+            bearing, sim.north_direction if "north_direction" in sim.model_fields_set else None)
 
     def _build_wave_trains(
         self, waves: Any, raw: dict[str, Any] | None = None
@@ -309,12 +324,16 @@ class EnvironmentBuilder(BaseBuilder):
 
             # Always overlay spec-derived values
             wave_train["WaveType"] = wave_type
-            wave_train["WaveDirection"] = train.direction
+            wave_train["WaveDirection"] = self._azimuth(train.direction)
 
             # Emit height/period with correct property names for the wave type
             if wave_type in _DETERMINISTIC_WAVE_TYPES:
                 wave_train["WaveHeight"] = train.height
                 wave_train["WavePeriod"] = train.regular_period
+            elif wave_type == "Ochi-Hubble":
+                wave_train["WaveHs"] = train.height
+                wave_train.pop("WaveTz", None)
+                wave_train.pop("WaveTp", None)
             elif wave_type in _SPECTRAL_WAVE_TYPES:
                 wave_train["WaveHs"] = train.height
                 if train.period is not None:
@@ -432,52 +451,58 @@ class EnvironmentBuilder(BaseBuilder):
         profile: list[list[float]],
         raw: dict[str, Any] | None = None,
     ) -> list[list[float | int]]:
-        """Build current profile in OrcaFlex format.
+        """Add native rotations to a nonempty, ordered depth/factor table.
 
-        Converts [[depth, factor], ...] to [[depth, factor, rotation], ...].
-        The typed spec profile carries no rotation column, so the rotation is
-        recovered from the raw ``CurrentDepth, CurrentFactor, CurrentRotation``
-        rows (matched by index on depth and factor) when available; otherwise
-        it defaults to 0.
-
-        OrcFxAPI requires NumberOfCurrentLevels >= 2. When only one level is
-        provided, a second level is added at the seabed depth with the same
-        factor.
-
-        Args:
-            profile: Current profile as [[depth, factor], ...]
-            raw: Raw environment properties dict (optional), used to recover
-                the rotation column dropped by the typed spec.
-
-        Returns:
-            Profile in OrcaFlex format [[depth, factor, rotation], ...]
+        Depths (m) and factors are finite and nonnegative. The optional raw
+        environment mapping holds native triples with finite signed rotations
+        (degrees). Orcina, Variation scheme current data, defines rotation
+        separately from the speed factor. A new depth has zero rotation.
         """
-        raw_profile = (raw or {}).get(
-            "CurrentDepth, CurrentFactor, CurrentRotation"
-        )
-        if not isinstance(raw_profile, list):
-            raw_profile = []
+        points = validate.non_negative_values("current profile", profile)
+        if points.ndim != 2 or points.shape[1] != 2 or not len(points):
+            raise ValueError("Expected current profile rows of [depth, factor]")
+        if (points[1:, 0] < points[:-1, 0]).any():
+            raise ValueError("Current profile depths must be nondecreasing")
+        key = "CurrentDepth, CurrentFactor, CurrentRotation"
+        rows = []
+        if raw is not None and not isinstance(raw, dict):
+            raise ValueError("Raw environment properties must be a mapping")
+        if raw is not None and key in raw:
+            native = validate.finite_values(key, raw[key])
+            if native.ndim != 2 or native.shape[1] != 3 or not len(native):
+                raise ValueError(f"Expected nonempty rows of [{key}]")
+            validate.non_negative_values("CurrentDepth and CurrentFactor", native[:, :2])
+            rows = raw[key]
 
-        result: list[list[float | int]] = []
-        for i, p in enumerate(profile):
-            rotation: float | int = 0
-            if i < len(raw_profile):
-                row = raw_profile[i]
-                if (
-                    isinstance(row, list)
-                    and len(row) >= 3
-                    and row[2] is not None
-                    and float(row[0]) == float(p[0])
-                    and float(row[1]) == float(p[1])
-                ):
-                    rotation = row[2]
-            result.append([p[0], p[1], rotation])
-        if len(result) < 2:
-            seabed_depth = self.spec.environment.water.depth
-            last_factor = result[0][1] if result else 1.0
-            if result and result[0][0] >= seabed_depth:
-                # Single point at or below seabed — add surface point
-                result.insert(0, [0, last_factor, 0])
+        # A factor edit leaves the complete depth sequence intact. A matching
+        # depth at just one index cannot establish that after a deletion.
+        depths = [depth for depth, _ in profile]
+        if depths == [row[0] for row in rows]:
+            result = [[*point, row[2]] for point, row in zip(profile, rows, strict=True)]
+        else:
+            by_depth = defaultdict(list)
+            for depth, factor, rotation in rows:
+                by_depth[depth].append((factor, rotation))
+            counts = Counter(depths)
+            result = []
+            for depth, factor in profile:
+                candidates = by_depth[depth]
+                rotations = {rotation for _, rotation in candidates}
+                if len(rotations) > 1:
+                    matches = {r for f, r in candidates if f == factor}
+                    if counts[depth] != 1 or len(matches) != 1:
+                        raise ValueError(f"Current rotation at repeated depth {depth} m is ambiguous")
+                    rotations = matches
+                result.append([depth, factor, rotations.pop() if rotations else 0])
+
+        if len(result) == 1:
+            # OrcaFlex requires two levels. Extend a constant current unchanged.
+            seabed = validate.positive("water depth", self.spec.environment.water.depth)
+            depth, factor, rotation = result[0]
+            if depth >= seabed:
+                result.insert(0, [0, factor, rotation])
             else:
-                result.append([seabed_depth, last_factor, 0])
-        return result
+                result.append([seabed, factor, rotation])
+        # Keep YAML integers intact for model digests. NumPy scalars need
+        # conversion to Python scalars before dumping.
+        return [[cell if type(cell) is int else float(cell) for cell in row] for row in result]

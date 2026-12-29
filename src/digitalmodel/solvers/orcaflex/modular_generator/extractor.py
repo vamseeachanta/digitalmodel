@@ -24,9 +24,9 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from digitalmodel.common import fast_yaml
+from digitalmodel.common import fast_yaml, validate
 
-from ..yaml_utils import OrcaFlexLoader, read_compound_table
+from ..yaml_utils import OrcaFlexLoader, model_direction, read_compound_table
 from .schema.environment import (
     NONLINEAR_MODEL, SPECTRAL_WAVE_TYPES, NonlinearSoil, native_wave_type,
     require_si_soil_units,
@@ -45,7 +45,7 @@ SECTION_TO_FIELD: dict[str, str] = {v: k for k, v in FIELD_TO_SECTION.items()}
 ORCAFLEX_TO_TYPED: dict[str, str] = {v: k for k, v in TYPED_FIELD_MAP.items()}
 
 # Keys extracted into the simulation section (excluded from general_properties)
-_SIMULATION_KEYS = {"StageDuration", "ImplicitConstantTimeStep"}
+_SIMULATION_KEYS = {"StageDuration", "ImplicitConstantTimeStep", "NorthDirection"}
 
 # OrcaFlex YAML uses "VariableData" with sub-categories, but the generic
 # schema uses "VariableDataSources" as a flat list section. Map both forms
@@ -114,6 +114,36 @@ def _topo_sort_groups(structure: dict[str, str]) -> dict[str, str]:
     return {name: structure[name] for name in ordered}
 
 
+# Native names for one quantity. OrcaFlex reads a text data file line by
+# line into one model (Orcina, Text data files), so a later document's value
+# replaces an earlier value spelled with another name.
+_EQUIVALENT_NAMES = (
+    {"WaterDepth", "SeabedOriginDepth"},
+    {"CurrentMethod", "VerticalCurrentVariationMethod"},
+)
+
+
+def _property_identity(key: str):
+    """One identity per quantity: alias groups, and compound keys by column set."""
+    if not isinstance(key, str):
+        return key
+    for names in _EQUIVALENT_NAMES:
+        if key in names:
+            return frozenset(names)
+    if "," in key:
+        return frozenset(name.strip() for name in key.split(","))
+    return key
+
+
+def _assign_in_order(section: dict, update: dict) -> None:
+    """Apply a later document's section, dropping equivalent earlier spellings."""
+    for key, value in update.items():
+        identity = _property_identity(key)
+        for earlier in [k for k in section if k != key and _property_identity(k) == identity]:
+            del section[earlier]
+        section[key] = value
+
+
 class MonolithicExtractor:
     """Extract a spec.yml-compatible dict from a monolithic OrcaFlex YAML.
 
@@ -168,8 +198,21 @@ class MonolithicExtractor:
         merged: dict[str, Any] = {}
         for doc in fast_yaml.safe_load_all(text):
             if isinstance(doc, dict):
-                merged.update(doc)
+                for section, data in doc.items():
+                    if isinstance(data, dict) and isinstance(merged.get(section), dict):
+                        _assign_in_order(merged[section], data)
+                    else:
+                        merged[section] = data
         return merged
+
+    def _general(self) -> dict[str, Any]:
+        """The General section; a blank ``General:`` holds no data."""
+        general = self._raw.get("General")
+        if general is None or general == "":
+            return {}
+        if not isinstance(general, dict):
+            raise ValueError("General must be a mapping")
+        return general
 
     # ------------------------------------------------------------------
     # Metadata
@@ -206,7 +249,12 @@ class MonolithicExtractor:
         Returns:
             Dict compatible with the ``Environment`` Pydantic model.
         """
-        env = self._raw.get("Environment", {})
+        env = dict(self._raw.get("Environment", {}))
+        if (env.get("MultipleCurrentDataCanBeDefined") in (True, "Yes")
+                or "ActiveCurrent" in env or "SelectedCurrent" in env):
+            raise ValueError("Multiple current sets cannot be extracted safely")
+        if "CurrentMethod" in env:
+            env["VerticalCurrentVariationMethod"] = env.pop("CurrentMethod")
 
         result: dict[str, Any] = {
             "water": self._extract_water(env),
@@ -250,6 +298,8 @@ class MonolithicExtractor:
                 "SeabedOriginDepth; the water depth is not established, so no spec "
                 "is extracted (#4954)"
             )
+        if isinstance(depth, bool):
+            raise ValueError("Water depth cannot be boolean")
         density = env.get("Density", 1.025)
         return {
             "depth": depth,
@@ -288,19 +338,20 @@ class MonolithicExtractor:
         legitimate zero values (e.g. ``WaveHs: 0``) are preserved.
         """
         wave_trains = env.get("WaveTrains")
-        if not wave_trains or not isinstance(wave_trains, list):
+        if wave_trains is None:
             return None
+        if not isinstance(wave_trains, list):
+            raise ValueError("WaveTrains must be a list of mappings")
 
         trains: list[dict[str, Any]] = []
         for wt in wave_trains:
             if not isinstance(wt, dict):
-                continue
+                raise ValueError("Each WaveTrains entry must be a mapping")
             trains.append(self._extract_wave_train(wt))
 
         return {"trains": trains} if trains else None
 
-    @staticmethod
-    def _extract_wave_train(wt: dict[str, Any]) -> dict[str, Any]:
+    def _extract_wave_train(self, wt: dict[str, Any]) -> dict[str, Any]:
         """Map a single raw OrcaFlex wave train dict to typed train fields."""
         train: dict[str, Any] = {}
 
@@ -334,7 +385,7 @@ class MonolithicExtractor:
 
         direction = wt.get("WaveDirection")
         if direction is not None:
-            train["direction"] = direction
+            train["direction"] = model_direction(direction, self._general().get("NorthDirection"))
 
         # Only capture gamma when it fits the typed schema range (1 < g <= 7).
         # Real exports can carry values outside it (e.g. WaveGamma: 1 in
@@ -349,34 +400,40 @@ class MonolithicExtractor:
     def _extract_current(self, env: dict[str, Any]) -> dict[str, Any] | None:
         """Extract current parameters from the Environment section.
 
-        Also captures the depth-varying current profile from the
-        multi-column ``CurrentDepth, CurrentFactor, CurrentRotation`` key.
+        The native mapping can supply a nonnegative speed and finite direction.
+        Profile rows require finite nonnegative depths and factors. Rotation
+        is a finite signed angle in degrees, defaulting to zero when omitted.
         """
-        speed = env.get("RefCurrentSpeed")
-        direction = env.get("RefCurrentDirection")
-
-        if speed is None and direction is None:
-            return None
+        power = env.get("VerticalCurrentVariationMethod") == "Power law"
+        speed_key = "CurrentSpeedAtSurface" if power else "RefCurrentSpeed"
 
         result: dict[str, Any] = {}
-        if speed is not None:
-            result["speed"] = speed
-        if direction is not None:
-            result["direction"] = direction
+        if speed_key in env:
+            result["speed"] = validate.non_negative(speed_key, env[speed_key])
+        if "RefCurrentDirection" in env:
+            result["direction"] = model_direction(
+                validate.finite("RefCurrentDirection", env["RefCurrentDirection"]),
+                self._general().get("NorthDirection"),
+            )
 
         # Extract current profile from multi-column key
         profile_key = "CurrentDepth, CurrentFactor, CurrentRotation"
-        raw_profile = env.get(profile_key)
-        if raw_profile and isinstance(raw_profile, list):
-            # Convert [[depth, factor, rotation], ...] -> [[depth, factor], ...]
-            profile = []
-            for row in raw_profile:
-                if isinstance(row, list) and len(row) >= 2:
-                    profile.append([float(row[0]), float(row[1])])
-            if profile:
-                result["profile"] = profile
+        fields = set(profile_key.split(", "))
+        if any(name.strip() in fields for key in env if isinstance(key, str) for name in key.split(",")):
+            key, columns, rows = read_compound_table(env, {"CurrentDepth", "CurrentFactor"})
+            canonical = []
+            for row in rows:
+                cells = dict(zip(columns, row))
+                rotation = cells.get("CurrentRotation", 0)
+                validate.non_negative("CurrentDepth", cells["CurrentDepth"])
+                validate.non_negative("CurrentFactor", cells["CurrentFactor"])
+                validate.finite("CurrentRotation", rotation)
+                canonical.append([cells["CurrentDepth"], cells["CurrentFactor"], rotation])
+            del env[key]
+            env[profile_key] = canonical
+            result["profile"] = [row[:2] for row in canonical]
 
-        return result
+        return result or None
 
     def _extract_wind(self, env: dict[str, Any]) -> dict[str, Any] | None:
         """Extract wind parameters from the Environment section."""
@@ -390,7 +447,7 @@ class MonolithicExtractor:
         if speed is not None:
             result["speed"] = speed
         if direction is not None:
-            result["direction"] = direction
+            result["direction"] = model_direction(direction, self._general().get("NorthDirection"))
         return result
 
     # ------------------------------------------------------------------
@@ -403,8 +460,11 @@ class MonolithicExtractor:
         Returns:
             Dict with ``stages`` and optionally ``time_step`` keys.
         """
-        general = self._raw.get("General", {})
+        general = self._general()
         result: dict[str, Any] = {}
+
+        if general.get("NorthDirection") is not None:
+            result["north_direction"] = general["NorthDirection"]
 
         stages = general.get("StageDuration")
         if stages is not None:
@@ -607,7 +667,7 @@ class MonolithicExtractor:
         Returns:
             Dict of remaining General properties, empty if none.
         """
-        general = self._raw.get("General", {})
+        general = self._general()
         if not general:
             return {}
         return {
@@ -730,8 +790,8 @@ class GeneratedModelExtractor(MonolithicExtractor):
             yield path
 
     def _load_yaml(self) -> dict[str, Any]:
-        # The best-effort format converter skips missing files and concatenates
-        # lists. Both can hide lost data in a generated model.
+        # Generated models require unique object sections, even where the
+        # format converter permits includes to declare additional objects.
         merged: dict[str, Any] = {}
         for path in self._include_paths():
             sections = self._read_document(path)

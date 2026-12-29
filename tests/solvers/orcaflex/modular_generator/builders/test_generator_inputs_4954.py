@@ -69,8 +69,8 @@ POWER_LAW = {"VerticalCurrentVariationMethod": "Power law", "CurrentExponent": 7
     [
         ({"speed": 1.2}, {}, 1.2),
         ({"speed": 1.2}, {"CurrentSpeedAtSurface": 0.5}, 1.2),
-        # A model extracted from OrcaFlex holds 0 in the spec and the value in raw.
-        ({"speed": 0}, {"CurrentSpeedAtSurface": 0.5}, 0.5),
+        ({}, {"CurrentSpeedAtSurface": 0.5}, 0.5),
+        ({"speed": 0}, {"CurrentSpeedAtSurface": 0.5}, 0),
         ({"speed": 0}, {}, 0),
     ],
 )
@@ -84,7 +84,6 @@ def test_power_law_current_keeps_the_surface_speed(current, raw, surface):
     "name, native, keys",
     [
         ("torsethaugen", "Torsethaugen", ("WaveHs", "WaveTz")),
-        ("OCHI-HUBBLE", "Ochi-Hubble", ("WaveHs", "WaveTz")),
         ("Jonswap", "JONSWAP", ("WaveHs", "WaveTz")),
         ("pierson moskowitz", "Pierson-Moskowitz", ("WaveHs", "WaveTz")),
         ("Dean_Stream", "Dean stream", ("WaveHeight", "WavePeriod")),
@@ -96,6 +95,12 @@ def test_wave_type_spelling_does_not_lose_height_and_period(name, native, keys):
     (train,) = environment(waves={"type": name, "height": 4, period_key: 9})["WaveTrains"]
     assert train["WaveType"] == native
     assert [train[key] for key in keys] == [4, 9]
+
+
+def test_ochi_hubble_uses_significant_height_only():
+    (train,) = environment(waves={"type": "OCHI-HUBBLE", "height": 4})["WaveTrains"]
+    assert train["WaveType"] == "Ochi-Hubble" and train["WaveHs"] == 4
+    assert not {"WaveTp", "WaveTz", "WavePeriod"} & train.keys()
 
 
 def test_height_that_would_be_dropped_is_refused():

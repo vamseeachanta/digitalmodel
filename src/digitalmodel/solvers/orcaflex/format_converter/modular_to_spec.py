@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from ..yaml_utils import orcaflex_load
+from ..yaml_utils import model_direction, orcaflex_load
 from .modular_to_single import ModularToSingleConverter
 from .protocols import ConversionReport
 
@@ -118,18 +118,46 @@ class ModularToSpecConverter:
         else:
             master = src
         include_warnings: list[str] = []
-        master_data, _ = orcaflex_load(master)
+        try:
+            master_data, _ = orcaflex_load(master)
+        except (OSError, ValueError, yaml.YAMLError) as exc:
+            return self._failed(src, tgt, [f"Cannot read master {master}: {exc}"])
         merged = m2s._merge_master(master, master_data, include_warnings)
 
-        if not merged:
-            return ConversionReport(
-                success=False,
-                source_format="modular",
-                target_format="spec",
-                source_path=src,
-                target_path=tgt,
-                warnings=["No data found in modular files", *include_warnings],
-            )
+        general = merged.get("General")
+        if general is None or general == "":  # a blank ``General:`` (the loader reads '')
+            general = {}
+        if not isinstance(general, dict):
+            include_warnings.append("General must be a mapping")
+            general = {}
+        units = general.get("UnitsSystem", "SI")
+        if units != "SI":
+            include_warnings.append(f"Spec extraction requires SI units, got {units!r}")
+        if include_warnings:
+            return self._failed(src, tgt, include_warnings)
+        try:
+            return self._extract(src, tgt, merged, general, include_warnings)
+        except (TypeError, ValueError) as exc:
+            # Nothing is written before extraction completes: earlier output stays.
+            return self._failed(src, tgt, [*include_warnings, str(exc)])
+
+    @staticmethod
+    def _failed(src: Path, tgt: Path, warnings: list[str]) -> ConversionReport:
+        return ConversionReport(
+            success=False,
+            source_format="modular",
+            target_format="spec",
+            source_path=src,
+            target_path=tgt,
+            warnings=warnings,
+        )
+
+    def _extract(
+        self, src: Path, tgt: Path, merged: dict[str, Any], general: dict[str, Any],
+        include_warnings: list[str],
+    ) -> ConversionReport:
+        """Map the merged model to a spec and write it; raises on malformed values."""
+        north = general.get("NorthDirection")
 
         # Prepare flat data with WaveTrain extraction
         flat: dict[str, Any] = dict(merged)
@@ -151,11 +179,13 @@ class ModularToSpecConverter:
                 value = flat[section].get(key)
 
             if value is not None:
+                if spec_path.endswith(".direction"):
+                    value = model_direction(value, north)
                 self._set_nested(spec, spec_path, value)
                 extracted_count += 1
 
         # Populate wave trains list when multiple trains are present
-        self._populate_wave_trains(flat, spec)
+        self._populate_wave_trains(flat, spec, north)
 
         # Add metadata placeholder
         spec.setdefault("metadata", {})
@@ -213,7 +243,7 @@ class ModularToSpecConverter:
         tgt.write_text(f"{header}\n{content}", encoding="utf-8")
 
         return ConversionReport(
-            success=not include_warnings,
+            success=True,
             source_format="modular",
             target_format="spec",
             source_path=src,
@@ -241,7 +271,7 @@ class ModularToSpecConverter:
     }
 
     def _populate_wave_trains(
-        self, flat: dict[str, Any], spec: dict[str, Any]
+        self, flat: dict[str, Any], spec: dict[str, Any], north: Any = None
     ) -> None:
         """Extract wave trains from OrcaFlex WaveTrains list into spec format.
 
@@ -267,8 +297,8 @@ class ModularToSpecConverter:
                 train["name"] = wt["Name"]
             raw_type = wt.get("WaveType", "Airy")
             train["type"] = self._WAVE_TYPE_REVERSE.get(raw_type, raw_type)
-            if "WaveDirection" in wt:
-                train["direction"] = wt["WaveDirection"]
+            if wt.get("WaveDirection") is not None:  # ~ is a missing value
+                train["direction"] = model_direction(wt["WaveDirection"], north)
             # Height/period depend on wave type
             if "WaveHeight" in wt:
                 train["height"] = wt["WaveHeight"]

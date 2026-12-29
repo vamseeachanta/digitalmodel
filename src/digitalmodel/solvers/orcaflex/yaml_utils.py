@@ -14,7 +14,7 @@ from typing import Any
 
 import yaml
 
-from digitalmodel.common import fast_yaml
+from digitalmodel.common import fast_yaml, validate
 from digitalmodel.common.yaml_dump import NoAliasSafeDumper
 
 logger = logging.getLogger(__name__)
@@ -54,6 +54,33 @@ def _construct_native_null(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> An
 
 
 OrcaFlexLoader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
+
+
+class _ConversionLoader(OrcaFlexLoader):
+    """Load unique, nonblank text keys and finite numeric object names."""
+
+    def flatten_mapping(self, node: yaml.MappingNode) -> None:
+        """Check expanded mapping keys by spelling before building the dict."""
+        super().flatten_mapping(node)
+        seen = set()
+        for index, (key_node, value_node) in enumerate(node.value):
+            if not isinstance(key_node, yaml.ScalarNode) or not key_node.value.strip():
+                raise ValueError("OrcaFlex mapping keys must be nonblank scalars")
+            key = key_node.value
+            if key_node.tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float"):
+                # YAML 1.1 also resolves times such as 12:30 as numbers.
+                if ":" in key:
+                    raise ValueError("Time values cannot be OrcaFlex mapping keys")
+                validate.finite("OrcaFlex mapping key", self.construct_object(key_node))
+                # Replace only this key. An alias may use the same node as a value.
+                node.value[index] = yaml.ScalarNode("tag:yaml.org,2002:str", key), value_node
+            elif key_node.tag != "tag:yaml.org,2002:str":
+                raise ValueError("OrcaFlex mapping keys must be text or finite numbers")
+            if key == "includefile":
+                key = "IncludeFile"
+            if key in seen:
+                raise ValueError(f"Repeated {key} in one mapping cannot be converted")
+            seen.add(key)
 
 
 class OrcaFlexDumper(NoAliasSafeDumper):
@@ -136,7 +163,7 @@ def orcaflex_load(path: Path) -> tuple[dict, list[str]]:
 
     # The lines keep their newlines; joining with another one would add blank
     # lines inside block scalars.
-    data = yaml.load(''.join(yaml_lines), Loader=OrcaFlexLoader) or {}
+    data = yaml.load(''.join(yaml_lines), Loader=_ConversionLoader) or {}
     return data, header_lines
 
 
@@ -160,3 +187,19 @@ def read_compound_table(properties: dict, required: set[str]) -> tuple[str, list
         if not required.issubset(columns[:len(row)]):
             raise ValueError(f"Missing required cell in table: {key}")
     return key, columns, rows
+
+
+def model_direction(direction, north):
+    """Convert between global azimuth and clockwise bearing from declared North.
+
+    The same reflection converts in either direction. ``north`` is None when
+    the model declares no North; directions are then global azimuths (the
+    legacy input convention) and are returned unchanged. A declared North,
+    zero included, reflects. Accepted domain: when North is declared, both
+    angles are finite real scalars in degrees; booleans, None, NaN, text,
+    complex and time values are refused.
+    """
+    if north is None:
+        return direction
+    north = validate.finite("NorthDirection", north)
+    return (north - validate.finite("direction", direction)) % 360

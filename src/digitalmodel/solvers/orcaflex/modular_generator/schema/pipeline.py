@@ -297,6 +297,11 @@ class Pipeline(BaseModel):
         default_factory=list, description="General-category line types of non-pipe sections"
     )
 
+    @field_validator("youngs_modulus", mode="before")
+    @classmethod
+    def validate_modulus(cls, value):
+        return None if value is None else _checked(validate.positive, "youngs_modulus", value)
+
     @field_validator("segments")
     @classmethod
     def validate_segments(cls, v: list[Segment]) -> list[Segment]:

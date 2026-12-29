@@ -258,8 +258,8 @@ class LineTypeBuilder(BaseBuilder):
             "DNVSTF101FuCRA": 0,
         }
 
+    @staticmethod
     def _resolve_coating_name(
-        self,
         segment_type: str,
         registered_coating_names: list[str],
     ) -> str:
@@ -283,7 +283,7 @@ class LineTypeBuilder(BaseBuilder):
             # Match by weight coating suffix (last part, e.g., "CWC80")
             weight_suffix = parts[-1]
             for name in registered_coating_names:
-                if name.endswith(weight_suffix):
+                if name.split("+")[-1] == weight_suffix:
                     return name
 
         # Fallback: reconstruct from segment type parts (backward compat)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from enum import Enum
 from pathlib import Path
 
+from .modular_to_single import ModularToSingleConverter
 from ..yaml_utils import load_yaml_document
 from ..yaml_validator import VALID_TOP_LEVEL_SECTIONS
 
@@ -56,19 +57,22 @@ def detect_format(path: Path) -> FormatType:
     if data is None:
         raise ValueError(f"File '{path}' is empty or invalid YAML")
 
-    # Modular master.yml: list of dicts with 'includefile' keys
+    # Spec: has 'metadata' + 'pipeline' (or 'metadata' + 'environment').
+    # Checked before includes: a spec's generic objects may name native
+    # IncludeFile entries, which do not make the spec a modular model.
+    if isinstance(data, dict):
+        top_keys = set(data.keys())
+        if 'metadata' in top_keys and ('pipeline' in top_keys or 'environment' in top_keys):
+            return FormatType.SPEC
+
+    if ModularToSingleConverter._extract_includefiles(data):
+        return FormatType.MODULAR
+
     if isinstance(data, list):
-        if any(isinstance(item, dict) and 'includefile' in item for item in data):
-            return FormatType.MODULAR
         raise ValueError(f"File '{path}' is a YAML list but not a modular master")
 
     if not isinstance(data, dict):
         raise ValueError(f"File '{path}' has unexpected YAML structure: {type(data)}")
-
-    # Spec: has 'metadata' + 'pipeline' (or 'metadata' + 'environment')
-    top_keys = set(data.keys())
-    if 'metadata' in top_keys and ('pipeline' in top_keys or 'environment' in top_keys):
-        return FormatType.SPEC
 
     # Single: has OrcaFlex section keys
     if top_keys & VALID_TOP_LEVEL_SECTIONS:

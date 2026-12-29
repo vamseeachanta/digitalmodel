@@ -1,47 +1,71 @@
 """The merge rules for OrcaFlex model dictionaries (#4962).
 
-There are two, because they answer two questions:
-
-* ``merge_include``: what a model holds after an include file is read. Lists
-  are joined, because each include declares further objects.
+* ``merge_native``: in a native mapping each sequence replaces the previous
+  sequence, including object lists, tables, vectors and empty lists.
+* ``merge_include``: separate fragments in a list-style master can contribute
+  additional named objects to a top-level section.
 * ``merge_variation``: what a base model becomes under a variation. Lists of
   objects with a ``Name`` are matched by name, and a matching object is
   replaced whole. Other lists are replaced. An empty list in the variation
   leaves the base list as it is.
 
-In both, dictionaries merge key by key and any other value is replaced.
-Neither changes its arguments.
+All merge dictionaries key by key and leave their arguments unchanged.
 """
 
 from __future__ import annotations
 
 from copy import deepcopy
-from typing import Any, Callable, Dict, List
+from itertools import chain
+from typing import Any, Dict, List, Literal
 
-ListRule = Callable[[List[Any], List[Any]], List[Any]]
 
+def _merge(
+    base: Dict[str, Any], override: Dict[str, Any], mode: Literal["native", "variation"]
+) -> Dict[str, Any]:
+    """Merge two text-keyed mappings in first-declaration order."""
+    if mode != "variation" and not base.keys().isdisjoint(override):
+        # A repeated property can belong to different objects even when the
+        # selectors differ (e.g. SelectedWave and SelectedWaveIndex).
+        for key in chain(base, override):
+            if isinstance(key, str) and (key == "New" or key.startswith("Selected")):
+                raise ValueError(f"Cannot preserve {key} order across overlapping assignments")
 
-def _merge(base: Dict[str, Any], override: Dict[str, Any], lists: ListRule) -> Dict[str, Any]:
     result = dict(base)
     for key, value in override.items():
         held = result.get(key)
         if isinstance(held, dict) and isinstance(value, dict):
-            result[key] = _merge(held, value, lists)
-        elif isinstance(held, list) and isinstance(value, list):
-            result[key] = lists(held, value)
+            result[key] = _merge(held, value, mode)
+        elif mode == "variation" and isinstance(held, list) and isinstance(value, list):
+            result[key] = merge_named_objects(held, value)
         else:
+            # Keep mode settings before the properties they activate.
             result[key] = value
     return result
 
 
+def merge_native(base: Dict[str, Any], update: Dict[str, Any]) -> Dict[str, Any]:
+    """Combine text-keyed native mappings without coercing their cells.
+
+    Refuse overlapping keys in a mapping with creation or selection commands.
+    """
+    return _merge(base, update, "native")
+
+
 def merge_include(base: Dict[str, Any], include: Dict[str, Any]) -> Dict[str, Any]:
-    """``base`` with the content of an include file added."""
-    return _merge(base, include, lambda held, new: held + new)
+    """Combine section-wrapped fragment mappings in first-declaration order."""
+    result = merge_native(base, include)
+    for key, new in include.items():
+        held = base.get(key)
+        if isinstance(held, list) and isinstance(new, list) and new and all(
+            isinstance(item, dict) and "Name" in item for item in chain(held, new)
+        ):
+            result[key] = held + new
+    return result
 
 
 def merge_variation(base: Dict[str, Any], variation: Dict[str, Any]) -> Dict[str, Any]:
     """``base`` with a variation applied, as an independent copy."""
-    return deepcopy(_merge(base, variation, merge_named_objects))
+    return deepcopy(_merge(base, variation, "variation"))
 
 
 def merge_named_objects(base: List[Any], override: List[Any]) -> List[Any]:

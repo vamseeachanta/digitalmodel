@@ -128,12 +128,16 @@ def cmd_validate(args: argparse.Namespace) -> int:
     print(f"  Project:           {spec.metadata.project}")
     print()
     print("Environment:")
-    print(f"  Water depth:       {spec.environment.water.depth} m")
-    print(f"  Water density:     {spec.environment.water.density} te/m3")
+    general = spec.generic.general_properties if spec.generic else {}
+    system = general.get("UnitsSystem", "SI")
+    length = {"SI": "m", "US": "ft"}.get(system, general.get("LengthUnits", "model units"))
+    density = "te/m3" if system == "SI" else f"({system} model density units)"
+    print(f"  Water depth:       {spec.environment.water.depth} {length}")
+    print(f"  Water density:     {spec.environment.water.density} {density}")
     print(f"  Wave type:         {spec.environment.waves.type}")
-    print(f"  Wave height:       {spec.environment.waves.height} m")
-    print(f"  Current speed:     {spec.environment.current.speed} m/s")
-    print(f"  Wind speed:        {spec.environment.wind.speed} m/s")
+    print(f"  Wave height:       {spec.environment.waves.height} {length}")
+    print(f"  Current speed:     {spec.environment.current.speed} {length}/s")
+    print(f"  Wind speed:        {spec.environment.wind.speed} {length}/s")
     print()
     if spec.pipeline is not None:
         print("Pipeline:")

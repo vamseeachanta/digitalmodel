@@ -407,6 +407,8 @@ class GenericModelBuilder(BaseBuilder):
 
         if isinstance(obj, GenericLineType):
             obj.validate_displacement_override(merged)
+            if str(merged.get("Category")).casefold() == "homogeneous pipe":
+                obj.validate_pipe_diameters(merged)
         if isinstance(obj, GenericConstraint):
             merged.update(obj.native_properties())
         if isinstance(obj, GenericVesselType) and obj.wave_drift is not None:

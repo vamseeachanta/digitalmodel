@@ -210,6 +210,8 @@ def last_contact(roller_arcs, forces, firing_count):
     Counts refer to the input support table; native count needs confirmation.
     """
     arcs = _stations(roller_arcs)
+    if arcs[0] < 0:
+        raise ValueError("Roller arcs must be nonnegative")
     if (
         isinstance(firing_count, bool)
         or not isinstance(firing_count, int)
