@@ -23,6 +23,7 @@ Examples:
 """
 
 import argparse
+import csv
 import sys
 import logging
 import os
@@ -249,6 +250,21 @@ def validate_inputs(args):
     
     return True
 
+
+def _check_csv_width(path):
+    """Reject shifted fields before pandas can infer an index or pad a short row."""
+    with open(path, encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        header = next((row for row in reader if row), None)
+        if not header:
+            raise ValueError(f"{path}: missing CSV header")
+        for row in reader:
+            if row and len(row) != len(header):
+                raise ValueError(
+                    f"{path} line {reader.line_num}: expected {len(header)} fields, got {len(row)}"
+                )
+
+
 def run_analysis(args):
     """Run the fatigue analysis with given arguments"""
     
@@ -285,6 +301,12 @@ def run_analysis(args):
             sample_timesteps=args.timesteps
         )
         
+        conditions_path = Path(args.conditions or "input/fatigue_conditions.csv")
+        if args.conditions or conditions_path.is_file():
+            _check_csv_width(conditions_path)
+        if args.weights:
+            _check_csv_width(args.weights)
+
         # Filter configurations if specified
         if config_list:
             available_configs = {k: v for k, v in data_handler.configurations.items() 
