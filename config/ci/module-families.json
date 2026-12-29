@@ -6197,6 +6197,7 @@
   "tests/infrastructure/base_solvers/viv/test_viv_cycle_rate_audit_4274.py": "platform",
   "tests/infrastructure/base_solvers/viv/test_viv_fatigue_aggregation.py": "platform",
   "tests/infrastructure/common/test_data.py": "platform",
+  "tests/infrastructure/common/test_input_limits_079.py": "platform",
   "tests/infrastructure/common/test_orcaflex_writers_noalias_au250.py": "platform",
   "tests/infrastructure/common/test_visualizations.py": "platform",
   "tests/infrastructure/common/test_yaml_dump.py": "platform",
