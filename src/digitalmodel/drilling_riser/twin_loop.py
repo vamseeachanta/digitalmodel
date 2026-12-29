@@ -24,7 +24,7 @@ composed gauges into ONE conservative, fail-closed verdict per timestep:
     boolean or non-finite Hs passed to ``_roll_verdict`` gives NO_GO. Through
     ``run_twin_loop`` no verdict is returned for a bad Hs. An absent ``wave_hs_m`` raises
     ``KeyError``, and a null, boolean or string raises ``TypeError``. A NaN or infinite
-    value raises ``ValueError`` in ``EnvironmentalConditions`` before the guard is reached;
+    value raises ``ValueError`` during input validation before the guard is reached;
   * drift-off is gated on the lead-time MAGNITUDE (a negative EDS window is NO_GO), not
     the categorical status alone;
   * ``lead_time_s`` is the drift-off physics projection only (``lead_time_margin_s``) —
@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 from typing import Iterable, Mapping, NamedTuple
 
@@ -65,6 +66,7 @@ from digitalmodel.drilling_riser.response_correction import (
 )
 from digitalmodel.drilling_riser.riser_response import solve_static_response
 from digitalmodel.drilling_riser.telemetry_inputs import (
+    DPState,
     TelemetrySnapshot,
     parse_snapshots,
     snapshot_to_offset_pct,
@@ -310,25 +312,50 @@ def run_twin_loop(
 ) -> list[dict]:
     """Replay a telemetry track against a ROLLING metocean stream -> per-step verdicts.
 
-    Deterministic + offline. ``metocean_records`` and ``telemetry_records`` are aligned by
-    index (one metocean condition per telemetry snapshot). Each returned dict is the
-    allow-listed track point plus ``go_no_go`` (the DISPLAY_LABEL string) + ``lead_time_s``
-    (drift-off physics lead time, rounded). No physics is re-derived downstream — a page
-    just plays these back. Elapsed seconds start at the first dated snapshot.
-    An undated snapshot keeps its metocean pair with no elapsed time and NO-GO.
+    Pair raw mappings by index, ignoring unpaired tails. An absent or null offset
+    skips the entire pair. Elapsed seconds start at the first retained datetime
+    or ISO timestamp. Undated points keep their weather and gauges with no
+    elapsed time and a NO-GO verdict. Lead time is the drift-off margin in seconds.
+
+    All numeric channels must be finite real scalars. Offset, wave height, height
+    ceiling, speeds, tension and thrust are nonnegative, peak period is positive,
+    and heading and joint angles are signed degrees. Thruster count must be a
+    nonnegative integer. Wind and telemetry channels other than offset may be
+    omitted. Missing station-keeping data earns no thrust credit.
+    ``atlas_root`` defaults to the committed atlas directory.
     """
+    hs_ceiling_m = _v.non_negative("hs_ceiling_m", hs_ceiling_m)
     ctx = _load_context(atlas_root)
-    snaps = parse_snapshots(list(telemetry_records))
-    mets = list(metocean_records)
-    t0 = next((snap.timestamp for snap in snaps if snap.timestamp is not None), None)
+    t0 = None
     out = []
-    for snap, met in zip(snaps, mets):
-        hs = _v.real("wave_hs_m", met["wave_hs_m"])
-        cur = float(met["current_speed_mps"])
+    for rec, met in zip(telemetry_records, metocean_records):
+        if rec.get("vessel_offset_m") is None:
+            continue
+        # Validate raw channels before parse_snapshots converts them to float or int.
+        for key in ("vessel_offset_m", "top_tension_kn", "total_available_thrust_kn",
+                    "total_commanded_thrust_kn"):
+            if key in rec:
+                _v.non_negative(key, rec[key])
+        for key in ("vessel_heading_deg", "flexjoint_angle_upper_deg", "flexjoint_angle_lower_deg"):
+            if key in rec:
+                _v.finite(key, rec[key])
+        if "thrusters_online" in rec:
+            count = _v.non_negative("thrusters_online", rec["thrusters_online"])
+            if not count.is_integer():
+                raise ValueError("thrusters_online must be an integer")
+        (snap,) = parse_snapshots([rec])
+        if snap.dp is None:
+            snap = replace(snap, dp=DPState())
+        if t0 is None:
+            t0 = snap.timestamp
+
+        hs = _v.non_negative("wave_hs_m", met["wave_hs_m"])
+        cur = _v.non_negative("current_speed_mps", met["current_speed_mps"])
         condition = EnvironmentalConditions(
-            wave_hs=hs, wave_tp=float(met["wave_tp_s"]), wave_direction=180.0,
+            wave_hs=hs, wave_tp=_v.positive("wave_tp_s", met["wave_tp_s"]), wave_direction=180.0,
             current_speed=cur, current_direction=180.0,
-            wind_speed=float(met.get("wind_speed_mps", 8.0)), wind_direction=180.0,
+            wind_speed=_v.non_negative("wind_speed_mps", met.get("wind_speed_mps", 8.0)),
+            wind_direction=180.0,
         )
         point = evaluate_point(
             snap, token=ctx.token, section=ctx.section, conductor=ctx.conductor,

@@ -182,6 +182,62 @@ def test_missing_timestamps_preserve_the_remaining_replay():
     assert points[0]["go_no_go"] == points[2]["go_no_go"] == "NO-GO"
 
 
+def test_missing_offset_drops_its_weather_before_the_first_dated_point():
+    track = [
+        dict(_TRACK[0], vessel_offset_m=None),
+        dict(_TRACK[1], vessel_offset_m=np.int32(0), timestamp=None),
+        dict(_TRACK[2], vessel_offset_m=0),
+    ]
+    weather = [dict(m, current_speed_mps=speed, wave_hs_m=0.8)
+               for m, speed in zip(_MET, (0, np.int32(0), 0.5))]
+    undated, dated = run_twin_loop(iter(weather), iter(track))
+    assert (undated["t"], undated["go_no_go"], undated["flexjoint_uc"]) == (None, "NO-GO", 0)
+    assert dated["t"] == 0
+    assert dated["go_no_go"] == "NO-GO"
+    # At 0.5 m/s the corrected angle is 4.792981573 degrees against a 2 degree
+    # limit. The watch radius is zero, leaving 0 s for the 60 s disconnect.
+    assert dated["flexjoint_uc"] == round(4.792981573 / 2, 6)
+    assert dated["lead_time_s"] == -60
+
+
+def test_undated_offsets_without_station_keeping_data_get_no_thrust_credit():
+    track = [{"vessel_offset_m": np.int32(0)}] * 2
+    points = run_twin_loop(_MET[:2], track)
+    explicit_zero = [dict(rec, total_available_thrust_kn=0) for rec in track]
+    assert points == run_twin_loop(_MET[:2], explicit_zero)
+    assert [(p["t"], p["go_no_go"]) for p in points] == [(None, "NO-GO")] * 2
+
+
+def test_absent_offset_between_dated_points_drops_only_its_weather():
+    calm = dict(_MET[0], current_speed_mps=0)
+    first, last = run_twin_loop([calm, _MET[1], calm], [_TRACK[0], {}, _TRACK[2]])
+    assert [first["t"], last["t"]] == [0, 600]
+    assert last["go_no_go"] == "CAUTION"
+
+
+@pytest.mark.parametrize("field", [
+    "vessel_offset_m", "top_tension_kn", "thrusters_online", "total_available_thrust_kn",
+    "total_commanded_thrust_kn", "vessel_heading_deg", "flexjoint_angle_upper_deg",
+    "flexjoint_angle_lower_deg", "current_speed_mps", "wave_tp_s", "wind_speed_mps",
+])
+def test_replay_rejects_boolean_channels_before_numeric_conversion(field):
+    met, rec = _MET[0].copy(), _TRACK[0].copy()
+    channel = met if field in met else rec
+    channel[field] = np.bool_(True)
+    with pytest.raises(TypeError, match=field):
+        run_twin_loop([met], [rec])
+
+
+def test_replay_rejects_duration_as_height_ceiling():
+    with pytest.raises(TypeError, match="hs_ceiling_m"):
+        run_twin_loop(_MET[:1], _TRACK[:1], hs_ceiling_m=np.timedelta64(1, "s"))
+
+
+def test_replay_rejects_fractional_thruster_count():
+    with pytest.raises(ValueError, match="thrusters_online"):
+        run_twin_loop(_MET[:1], [dict(_TRACK[0], thrusters_online=1.5)])
+
+
 def test_loop_is_deterministic(loop):
     again = run_twin_loop(_MET, _TRACK)
     assert [p["go_no_go"] for p in again] == [p["go_no_go"] for p in loop]

@@ -1,1 +1,1 @@
-- Reject duplicate motion names that could overwrite seakeeping limit sources. Keep undated drilling riser snapshots in the replay with no elapsed time and a NO-GO verdict.
+- Reject duplicate motion names that could overwrite seakeeping limit sources. Skip a missing vessel offset together with its weather. Validate replay inputs before conversion and keep undated snapshots with no elapsed time and a NO-GO verdict.
