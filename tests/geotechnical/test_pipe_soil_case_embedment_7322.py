@@ -22,6 +22,7 @@ from digitalmodel.geotechnical.pipe_soil_inputs import (
     TracedValue,
     case_embedment,
     pipe_soil_case_matrix,
+    seabed_spec_from_case,
 )
 
 WATER = 10.05
@@ -93,6 +94,19 @@ def test_matrix_carries_embedment_when_water_unit_weight_is_given():
     clay = {c["load_case"]["name"]: c["pipe_soil"]["embedment"]["penetration_m"]
             for c in wired if c["soil"]["seabed_id"] == "test_clay"}
     assert clay["operation"] > clay["empty"]
+
+
+def test_computed_embedment_preserves_unresolved_seabed_methods():
+    rows = cases(water_unit_weight_kn_m3=WATER, water_unit_weight_source=WATER_SOURCE)
+    assert len(rows) == 4
+    for row in rows:
+        assert row["pipe_soil"]["embedment"]["status"] == "computed"
+        row["gaps"] = []
+        result = seabed_spec_from_case(
+            row, normal_stiffness_kn_per_m_per_m2=100,
+            shear_stiffness_kn_per_m_per_m2=50, stiffness_source="illustrative input")
+        assert result["status"] == "incomplete"
+        assert result["gaps"] == ["vertical_embedment"]
 
 
 def test_committed_seabeds_name_the_missing_inputs():

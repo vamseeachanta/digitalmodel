@@ -193,3 +193,31 @@ def test_signed_zero_does_not_create_a_second_wave_case():
     wave = dict(SEA_STATES[0], hs_m=np.int32(0), heading_deg=np.int32(90))
     with pytest.raises(ValueError, match="duplicate"):
         _wave_cases(wave, dict(wave, hs_m=-0.0))
+
+
+@pytest.mark.parametrize("theory,height,period,seconds", [
+    ("airy", "height_m", "period_s", 8),
+    ("jonswap", "hs_m", "tz_s", 6),
+])
+def test_export_uses_the_wave_period_supplied(theory, height, period, seconds):
+    case = _wave_matrix(None)[0]
+    case["load_case"]["type"] = "dynamic"
+    wave = {"theory": theory, height: np.int32(2), period: np.int32(seconds),
+            "heading_deg": np.int32(90)}
+    case["environment"]["wave"] = wave
+    train = rope.to_orcaflex(case).environment.waves.trains[0]
+    assert (train.height, train.direction) == (2, 90)
+    assert (train.period, train.tp, train.tz) == (
+        wave.get("period_s"), None, wave.get("tz_s"))
+    for field in (height, period, "heading_deg"):
+        case["environment"]["wave"] = {k: v for k, v in wave.items() if k != field}
+        with pytest.raises((ValueError, TypeError), match=field):
+            rope.to_orcaflex(case)
+        for bad in (True, np.bool_(False), np.ma.masked, math.nan, math.inf, None, 1j,
+                    "bad", np.timedelta64(1, "s"), np.datetime64("2026-01-01")):
+            case["environment"]["wave"] = {**wave, field: bad}
+            with pytest.raises((ValueError, TypeError), match=field):
+                rope.to_orcaflex(case)
+    case["environment"]["wave"] = {**wave, period: 0}
+    with pytest.raises(ValueError, match=period):
+        rope.to_orcaflex(case)

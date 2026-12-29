@@ -77,6 +77,7 @@ from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router impo
     WIRE_ROPE_DEFAULTS,
 )
 from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import (
+    DETERMINISTIC_WAVE_TYPES,
     SPECTRAL_WAVE_TYPES,
     WaveTrain,
     native_wave_type,
@@ -353,10 +354,8 @@ def composite_spread_case(segments: list[dict[str, Any]], *, water_depth_m: floa
                               "mass_notes": [seg["mass_note"] for seg in segments]})
 
 
-_OPTIONAL_WAVE_FIELDS = ("gamma", "tz_s", "period_s")
-
-
 def _waves(sea_states: list[dict[str, Any]] | None) -> list[dict[str, Any] | None]:
+    """Accept None for static cases or a nonempty list or tuple of wave dicts."""
     if sea_states is None:
         return [None]
     if (not isinstance(sea_states, (list, tuple)) or not sea_states
@@ -366,16 +365,29 @@ def _waves(sea_states: list[dict[str, Any]] | None) -> list[dict[str, Any] | Non
 
 
 def _checked_wave(wave: dict[str, Any]) -> dict[str, Any]:
-    theory = wave.get("theory")
-    if not isinstance(theory, str) or not theory.strip():
-        raise ValueError("wave.theory must be non-empty text")
-    checked = dict(wave, theory=theory.strip().lower())
-    checked["hs_m"] = validate.non_negative("wave.hs_m", wave.get("hs_m"))
-    checked["tp_s"] = validate.positive("wave.tp_s", wave.get("tp_s"))
-    checked["heading_deg"] = validate.finite("wave.heading_deg", wave.get("heading_deg"))
-    for key in _OPTIONAL_WAVE_FIELDS:
-        if key in wave:
-            checked[key] = validate.positive(f"wave.{key}", wave[key])
+    """Check a neutral wave for export without changing its period convention.
+
+    Require a finite heading and nonnegative height. Regular waves take a
+    positive period, spectral waves a positive peak or zero-crossing period.
+    """
+    checked = _plain_value("wave", wave)
+    theory = checked.get("theory")
+    if not isinstance(theory, str):
+        raise ValueError("wave.theory must name a wave theory")
+    native = native_wave_type(theory)
+    if native in DETERMINISTIC_WAVE_TYPES:
+        height, period = "height_m", "period_s"
+    elif native in SPECTRAL_WAVE_TYPES:
+        if ("tp_s" in wave) == ("tz_s" in wave):
+            raise ValueError("spectral wave needs exactly one of tp_s and tz_s")
+        height, period = "hs_m", "tp_s" if "tp_s" in wave else "tz_s"
+    else:
+        raise ValueError(f"unknown wave.theory {theory!r}")
+    checked[height] = validate.non_negative(f"wave.{height}", checked.get(height))
+    checked[period] = validate.positive(f"wave.{period}", checked.get(period))
+    checked["heading_deg"] = validate.finite("wave.heading_deg", checked.get("heading_deg"))
+    if "gamma" in checked:
+        checked["gamma"] = validate.positive("wave.gamma", checked["gamma"])
     return checked
 
 
@@ -383,7 +395,7 @@ def _with_wave(case: dict[str, Any], wave: dict[str, Any] | None) -> dict[str, A
     """Attach a wave to a spread case or leave a static case unchanged for None.
 
     A spectral wave needs finite real Hs >= 0, Tp > 0 and heading in degrees.
-    Optional gamma and Tz must be positive and finite. Each matrix adds its
+    Optional gamma, Tz and period must be positive and finite. Each matrix adds its
     own ID suffix using the validated wave.
     """
     if wave is not None:
@@ -394,7 +406,7 @@ def _with_wave(case: dict[str, Any], wave: dict[str, Any] | None) -> dict[str, A
         wave["hs_m"] = validate.non_negative("hs_m", wave.get("hs_m"))
         wave["tp_s"] = validate.positive("tp_s", wave.get("tp_s"))
         wave["heading_deg"] = validate.finite("heading_deg", wave.get("heading_deg"))
-        for key in _OPTIONAL_WAVE_FIELDS:
+        for key in ("gamma", "tz_s", "period_s"):
             if key in wave:
                 wave[key] = validate.positive(key, wave[key])
         wave = _canonical_numbers(wave)
@@ -522,6 +534,8 @@ def to_orcaflex(case: dict[str, Any]):
     """Build the modular-generator ``ProjectInputSpec`` of one spread case.
 
     Domain: a case spec dict from ``spread_case`` or ``composite_spread_case``.
+    Dynamic cases require a wave with a finite heading. Regular waves use
+    height_m and period_s, spectral waves hs_m and exactly one of tp_s or tz_s.
     Refuses a segment with no modular-generator type (nylon): its drag and
     added-mass coefficients, seabed lateral friction and property basis are not
     in the seed (the seed holds its fibre density).

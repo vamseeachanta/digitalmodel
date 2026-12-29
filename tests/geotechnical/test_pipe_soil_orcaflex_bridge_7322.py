@@ -12,6 +12,7 @@ Spot values: the GoM clay case carries su at the mudline 3830.42 Pa
 values below are illustrative caller inputs, not design values.
 """
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.pipe_soil_inputs import (
@@ -132,3 +133,15 @@ def test_recover_unresolved_methods_and_soil_gaps():
 def test_refuse_malformed_seabed_cases(changes):
     with pytest.raises(PipeSoilInputError):
         _bridge(case() | changes)
+
+
+def test_seabed_accepts_numpy_integers_and_refuses_invalid_soil_values():
+    row = case()
+    value = row["soil"]["values"]["su_mudline_pa"]
+    value["value"] = np.int32(2000)
+    assert _bridge(row, slope_deg=np.int32(45))["seabed"]["slope"] == 45
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, 1j, "bad",
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01")):
+        value["value"] = bad
+        with pytest.raises(PipeSoilInputError, match="su_mudline_pa"):
+            _bridge(row)
