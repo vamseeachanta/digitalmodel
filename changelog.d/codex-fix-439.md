@@ -1,1 +1,1 @@
-- Require spectral fatigue damage to converge within 0.1% for every exposed sea state. Check both supplied catenary angles against the force solution, including the reference axis of `q`.
+- Cross-check spectral fatigue damage on linear and logarithmic frequency grids. Withhold a pass if any exposed state misses the 0.1% tolerance or the grids disagree on the life requirement. Check both supplied catenary angles against the force solution, including the reference axis of `q`.

@@ -239,6 +239,61 @@ def test_low_occurrence_state_must_converge_before_a_pass(tmp_path):
         assert next(csv.DictReader(stream))["passes"] == "False"
 
 
+@pytest.mark.parametrize("band, rao, states, required, exact, subdivisions", [
+    ((0.318, 7.283), 715.52, ((15, 0.03384), (7.215, 0.96616)), 20, 19.999765399, 512),
+    ((0.26, 8.29), np.int32(506), ((15, 0.2085), (2.1, 0.7915)), 20, 19.851286298, None),
+    # At the cap the two grids agree on damage but straddle this requirement.
+    ((0.318, 7.283), 715.52, ((15, 0.03384), (7.215, 0.96616)), 19.99977, 19.999765399, None),
+])
+def test_apparent_grid_agreement_cannot_grant_a_pass(
+    tmp_path, band, rao, states, required, exact, subdivisions
+):
+    # Uniform diagonal F curve. Integrate the normalized spectrum exactly
+    # between the band edges, then apply the three legacy stress blocks.
+    low, high = band
+    damage = math.fsum(
+        fraction * (365 * 24 * 3600) / tz
+        * (3 * float(rao))**3
+        * (math.exp(-700 / (tz * high)**4) - math.exp(-700 / (tz * low)**4))**1.5
+        * (1.271**3 + 0.59**3 + 0.28**3) / 10**18.2845
+        for tz, fraction in states
+    )
+    assert 1 / damage == pytest.approx(exact, abs=1e-9)
+    cfg = _diagonal(tmp_path, omega=band, stress=rao)
+    settings = cfg["fatg_spectral_fatigue"]
+    settings["design_life_years"] = required
+    settings["sea_states"] = [
+        {"hs": 3, "tz": tz, "occurrence_fraction": fraction} for tz, fraction in states
+    ]
+    out = router(cfg)["fatg_spectral_fatigue"]
+    assert exact < required < out["fatigue_life_years"]
+    assert cfg["screening_status"] == out["screening_status"] == "not established"
+    assert not out["passes"]
+    assert out["refined_subdivisions"] == subdivisions
+    assert out["refined_life_years"] == pytest.approx(exact, rel=2e-5)
+    with open(out["summary_csv"], encoding="utf-8") as stream:
+        assert next(csv.DictReader(stream))["passes"] == "False"
+
+
+@pytest.mark.parametrize("omega, stress, count", [
+    ([True, 2], [1, 2], 16),
+    ([1, 2], [np.bool_(True), 2], 16),
+    ([1, 2], np.ma.array([1, 2], mask=True), 16),
+    ([1, 2], [1, np.timedelta64(3, "s")], 16),
+    ([1, 2], [1, 2], True),
+])
+def test_refinement_refuses_hidden_values(omega, stress, count):
+    with pytest.raises((TypeError, ValueError)):
+        _refined_response(omega, stress, count)
+
+
+def test_time_delta_is_not_an_occurrence_fraction(tmp_path):
+    cfg = _diagonal(tmp_path)
+    cfg["fatg_spectral_fatigue"]["sea_states"][0]["occurrence_fraction"] = np.timedelta64(1)
+    with pytest.raises(ValueError, match="occurrence_fraction"):
+        router(cfg)
+
+
 @pytest.mark.parametrize("cast", [float, np.int32])
 def test_supplied_zero_endpoint_is_kept(tmp_path, cast):
     # PCHIP gives -4.5e-14 at a supplied final zero; that must not be refused.
