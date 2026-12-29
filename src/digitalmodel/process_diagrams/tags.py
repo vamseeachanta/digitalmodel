@@ -20,8 +20,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from digitalmodel.common import validate
-
 # ISA-5.1 first letters (measured variable / initiating variable).
 VARIABLES: dict[str, str] = {
     "A": "analysis", "B": "burner or combustion", "C": "user's choice",
@@ -129,11 +127,13 @@ class Tag:
 
 
 def _tag_text(name: str, text: object) -> str:
-    """Refuse a non-text tag (None, NaN, bytes, numbers) with :class:`TagError`."""
-    try:
-        return validate.text(name, text)
-    except TypeError as exc:
-        raise TagError(str(exc)) from exc
+    """Refuse a non-text tag (None, NaN, bytes, numbers) with :class:`TagError`.
+
+    Nothing is coerced; a NumPy ``str_`` is a ``str`` and passes (#8459).
+    """
+    if not isinstance(text, str):
+        raise TagError(f"{name} must be text (str), got {text!r}")
+    return text
 
 
 def parse_tag(text: str) -> Tag:
