@@ -236,6 +236,57 @@ def test_unresolved_wave_edit_is_incomplete(physical, tmp_path, selector):
     assert result.not_checked and not result.metocean_checks
 
 
+@pytest.mark.parametrize("directive", [None, "IncludeFile", "includefile"])
+def test_added_train_does_not_overwrite_first_wave(physical, tmp_path, directive):
+    # Orcina, Examples of setting data. Adding Swell selects it. Wave1 is
+    # still 9 m, above the 5 m limit, even though Swell is only 3 m.
+    validator, refs = physical
+    refs.environmental_conditions = {"swell": {"hs": 3, "tp": 10}}
+    trains = "WaveTrains: [{Name: Wave1, WaveType: JONSWAP, WaveHs: 9, WaveTp: 10}]"
+    if directive:
+        (tmp_path / "part.yml").write_text(trains)
+        trains = f"{directive}: part.yml"
+    path = tmp_path / "model.yml"
+    path.write_text(
+        f"Environment:\n  WindSpeed: 10\n  {trains}\n"
+        "  NumberOfWaveTrains: 2\n  WaveName[2]: Swell\n"
+        "  WaveType: JONSWAP\n  WaveHs: 3\n  WaveTp: 10\n"
+    )
+    result = validator.validate(path)
+    assert result.status == Status.INCOMPLETE
+    assert any("NumberOfWaveTrains" in reason for reason in result.not_checked)
+    assert [c.parameter for c in result.metocean_checks] == ["operating_wind_speed"]
+    assert not result.project_comparison_checks
+
+
+@pytest.mark.parametrize("edit", [
+    "NumberOfWaveTrains: 2", "NumberOfWaveTrains: .nan",
+    "WaveName[2]: Swell", "WaveHs[1]: 9", "WaveDirection[2]: 180",
+    "SelectedWave[2]: Swell", "WaveTrains: {Wave1: {WaveHs: 9}}",
+])
+def test_unsupported_wave_edits_withhold_only_wave_checks(physical, tmp_path, edit):
+    validator, refs = physical
+    refs.environmental_conditions = {"sea": {"hs": 2, "tp": 10}}
+    path = tmp_path / "model.yml"
+    (tmp_path / "edit.yml").write_text(edit)
+    model = (
+        "Environment:\n  WindSpeed: 10\n"
+        "  WaveTrains: [{Name: Wave1, WaveHs: 2, WaveTp: 10}]\n"
+        "  IncludeFile: edit.yml\n"
+    )
+    path.write_text(model)
+    result = validator.validate(path)
+    assert result.status == Status.INCOMPLETE
+    assert edit.split(":")[0] in str(result.not_checked)
+    assert [c.parameter for c in result.metocean_checks] == ["operating_wind_speed"]
+    assert not result.project_comparison_checks
+
+    path.write_text(model + "Line: {SafetyFactor: 1.2}\n")
+    result = validator.validate(path)
+    assert result.status == Status.FAIL and result.critical_issues == 1
+    assert result.not_checked and not result.project_comparison_checks
+
+
 @pytest.mark.parametrize("part,master,status,reading", [
     ("WindSpeed: 10", "Environment:\n  WindSpeed: 5\n  IncludeFile: part.yml\n  WindSpeed: 35",
      Status.WARN, "35.00"),

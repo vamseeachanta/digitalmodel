@@ -219,14 +219,15 @@ class Level3PhysicalValidator:
     def _load_and_merge_yaml(self, file_path: Path) -> Optional[Dict]:
         """Read named YAML sections or a list of them, applying includes in place.
 
-        Mappings update the current section. Sequences replace it. Level 3
-        reads the first wave train, so only unambiguous single-train edits
-        by name or one-based index can be evaluated here.
+        Mappings update the current section. Sequences replace it. Only a
+        single train can receive finite real Hs, Tp or Tz edits by matching
+        name or index 1. Train counts, indexed fields and named mappings
+        leave the wave checks incomplete.
         """
         active = set()
         wave_fields = ("WaveHs", "WaveTp", "WaveTz")
 
-        def load(path, target):
+        def load(path, target, section=None):
             path = path.resolve()
             if path in active:
                 raise ValueError(f"Circular include {path.name}")
@@ -237,11 +238,11 @@ class Level3PhysicalValidator:
             for part in content if isinstance(content, list) else [content]:
                 if not isinstance(part, dict):
                     raise ValueError(f"{path.name}: expected named sections")
-                expand(part, path, target)
+                expand(part, path, target, section)
             active.remove(path)
             return target
 
-        def expand(value, path, previous=None):
+        def expand(value, path, previous=None, section=None):
             if isinstance(value, list):
                 return [expand(item, path) for item in value]
             if not isinstance(value, dict):
@@ -249,14 +250,25 @@ class Level3PhysicalValidator:
             result = previous if isinstance(previous, dict) else {}
             for key, item in value.assignments:
                 if is_include(key):
-                    load(resolve_include_path(path, item), result)
+                    load(resolve_include_path(path, item), result, section)
                     continue
+                # Adding a train selects it automatically. The old list no
+                # longer identifies the target of subsequent wave fields.
+                if section == "Environment" and isinstance(key, str) and (
+                    key == "NumberOfWaveTrains"
+                    or (key.startswith(("Wave", "SelectedWave")) and "[" in key)
+                    or (key == "WaveTrains" and not isinstance(item, list))
+                ):
+                    self.last_not_checked.append(f"{path.name}: {key}: unresolved wave train edit")
                 if key == "WaveTrains":
                     for field in wave_fields:
                         result.pop(field, None)
-                if key in ("SelectedWave", "SelectedWaveIndex") or (
-                    key in wave_fields and "WaveTrains" in result
+                if section == "Environment" and (
+                    key in ("SelectedWave", "SelectedWaveIndex")
+                    or (key in wave_fields and "WaveTrains" in result)
                 ):
+                    if self.last_not_checked:
+                        continue
                     trains = result.get("WaveTrains")
                     try:
                         if not isinstance(trains, list) or len(trains) != 1 or not isinstance(trains[0], dict):
@@ -271,7 +283,7 @@ class Level3PhysicalValidator:
                     except (TypeError, ValueError) as exc:
                         self.last_not_checked.append(f"{path.name}: {key}: {exc}")
                     continue
-                result[key] = expand(item, path, result.get(key))
+                result[key] = expand(item, path, result.get(key), key)
             return result
 
         try:

@@ -342,7 +342,7 @@ def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(
     excluded = {
         "utils.py": (113, "diff_percent <= tolerance_percent"),
         "config.py": (59, "0 < self.tolerance_percent <= 100"),
-        "level_3_physical.py": (751, "abs(mbl_diff) < 5.0"),
+        "level_3_physical.py": (763, "abs(mbl_diff) < 5.0"),
     }
     for module, (line, text) in excluded.items():
         assert f"modular_input_validation/{module}:{line}" in " ".join(header.replace("#", "").split()), module
