@@ -8,6 +8,11 @@ UTF-8 byte column). Run --check to discover selectors, including indices and
 defaults. Named records hash the assignment. Positional records hash the whole
 module so a shifted line cannot silently transfer a review to another number.
 
+Writers reserve FILE.sources.json.lock before reading the records. If busy,
+retry after the other writer finishes. After a crash, remove the empty lock
+directory only after confirming that no writer is active. --dry and --check
+read the last published version without taking the lock.
+
 This checks record structure and data integrity. It cannot authenticate a
 review, verify the publication or grant permission to redistribute data.
 Exit 0 for success, 1 for gaps or stale records, 2 for invalid input.
@@ -22,12 +27,13 @@ import json
 import math
 import re
 import tempfile
+from contextlib import contextmanager, nullcontext
 from datetime import date
 from pathlib import Path
 
 EXAMPLE = (
     "python scripts/reusable/source_record.py data/f109_soil_friction/data.json "
-    "--source DNV-RP-F109 --edition 2010-10 --locator 'Clause 3.4.6' "
+    "--source DNV-RP-F109 --edition 2010-10 --locator 'Clause 3.4.6 (assumed)' "
     "--retrieved 2026-12-26 --licence restricted --checked-by repo-audit --dry"
 )
 FIELDS = ("source", "edition", "locator", "retrieved", "licence", "checked_by")
@@ -177,7 +183,23 @@ def save(sidecar, content):
         temp.replace(sidecar)
 
 
+@contextmanager
+def writer_lock(sidecar: Path):
+    """Reserve the validated sidecar path across reads and atomic replacement."""
+    # Lock a stable sibling because save() replaces the sidecar itself.
+    lock = sidecar.with_name(sidecar.name + ".lock")
+    try:
+        lock.mkdir()
+    except FileExistsError:
+        raise ValueError(f"{lock} exists, retry when the writer finishes") from None
+    try:
+        yield
+    finally:
+        lock.rmdir()
+
+
 def run(args):
+    """Accept parsed CLI options for a relative file, selector and text metadata."""
     path = args.file
     sidecar = path.with_name(path.name + ".sources.json")
     if (
@@ -191,7 +213,6 @@ def run(args):
         raise ValueError("symbolic links are not supported")
     if not path.is_file() or not path.stat().st_size:
         raise ValueError(f"{path}: expected a nonempty regular file")
-    records = load_records(sidecar, path.name)
     if path.suffix.lower() == ".py":
         digests, numbers = python_inventory(path)
         selector = args.select
@@ -210,23 +231,25 @@ def run(args):
             or any(v is not None for v in metadata.values())
         ):
             raise ValueError("--check takes only the file")
-        return check(path, records, digests, numbers)
+        return check(path, load_records(sidecar, path.name), digests, numbers)
 
     if selector not in digests:
         raise ValueError("use --select NAME or LINE:COLUMN from --check")
     record = dict(metadata, sha256=digests[selector])
     validate(record)
-    if selector in records and records[selector] != record and not args.replace:
-        raise ValueError(
-            f"{selector} already recorded, review changes before --replace"
-        )
-    records[selector] = record
-    doc = {"file": path.name, "records": records}
-    content = json.dumps(doc, indent=2, sort_keys=True) + "\n"
-    if args.dry:
-        print(content, end="")
-    else:
-        save(sidecar, content.encode())
+    with nullcontext() if args.dry else writer_lock(sidecar):
+        records = load_records(sidecar, path.name)
+        if selector in records and records[selector] != record and not args.replace:
+            raise ValueError(
+                f"{selector} already recorded, review changes before --replace"
+            )
+        records[selector] = record
+        doc = {"file": path.name, "records": records}
+        content = json.dumps(doc, indent=2, sort_keys=True) + "\n"
+        if args.dry:
+            print(content, end="")
+        else:
+            save(sidecar, content.encode())
     return 0
 
 

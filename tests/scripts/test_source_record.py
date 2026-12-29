@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts.reusable import source_record
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reusable/source_record.py"
 FIELDS = [
@@ -60,7 +62,7 @@ def test_dataset_example_preview_write_recheck_and_drift(tmp_path):
     assert record == {
         "source": "DNV-RP-F109",
         "edition": "2010-10",
-        "locator": "Clause 3.4.6",
+        "locator": "Clause 3.4.6 (assumed)",
         "retrieved": "2026-12-26",
         "licence": "restricted",
         "checked_by": "repo-audit",
@@ -76,6 +78,30 @@ def test_dataset_example_preview_write_recheck_and_drift(tmp_path):
     assert sidecar.read_bytes() == preview.encode()
     cli(tmp_path, filename, *flags, "--replace")
     cli(tmp_path, "--check", filename)
+
+
+def test_overlapping_writers_reject_conflict_then_preserve_both(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    module = Path("coeff.py")
+    module.write_text("A = 1\nB = 2\n", encoding="utf-8")
+    sidecar = Path("coeff.py.sources.json")
+    save = source_record.save
+    other = [module.name, "--select", "B", *FIELDS]
+
+    def overlapping_save(path, content):
+        # Pause A after its read and run an independent writer before A commits.
+        assert "retry" in cli(tmp_path, *other, code=2)
+        save(path, content)
+
+    monkeypatch.setattr(source_record, "save", overlapping_save)
+    monkeypatch.setattr(
+        sys, "argv", [str(SCRIPT), module.name, "--select", "A", *FIELDS]
+    )
+    assert source_record.main() == 0
+    assert set(json.loads(sidecar.read_bytes())["records"]) == {"A"}
+    cli(tmp_path, *other)
+    assert set(json.loads(sidecar.read_bytes())["records"]) == {"A", "B"}
+    cli(tmp_path, "--check", module.name)
 
 
 def test_real_python_table_only_covers_selected_assignment(tmp_path):
