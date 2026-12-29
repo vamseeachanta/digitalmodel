@@ -85,11 +85,13 @@ class IslandDetector:
         Raises
         ------
         ValueError
-            If fewer than 2 samples, lists of unequal length, a non-finite
+            If fewer than 2 samples, nested or unequal lists, a non-finite
             sample, or timestamps that are all equal.
         """
-        times = finite_values("timestamps", timestamps).ravel()
-        freqs = finite_values("frequencies", frequencies).ravel()
+        times = finite_values("timestamps", timestamps)
+        freqs = finite_values("frequencies", frequencies)
+        if times.ndim != 1 or freqs.ndim != 1:
+            raise ValueError("timestamps and frequencies must be one-dimensional")
         n = times.size
         if n < 2:
             raise ValueError(f"Need at least 2 samples, got {n}")

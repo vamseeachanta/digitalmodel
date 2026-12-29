@@ -16,6 +16,16 @@ def test_rocof_hand_case_least_squares_slope():
     assert rocof == pytest.approx(-0.95, rel=1e-9)
 
 
+@pytest.mark.parametrize("times, frequencies", [
+    ([[0, 1], [0, 1]], [60, 58, 58, 60]),
+    ([0, 1, 0, 1], [[60, 58], [58, 60]]),
+])
+def test_detector_refuses_nested_windows(times, frequencies):
+    # The two windows trip at -2 and +2 Hz/s. Flattening cancels them.
+    with pytest.raises(ValueError, match="one-dimensional"):
+        IslandDetector().detect(times, frequencies, 0, 0)
+
+
 def test_rocof_refuses_unequal_lengths():
     # F15: zip dropped the extra time while n counted it, so the slope was wrong.
     with pytest.raises(ValueError, match="same length"):

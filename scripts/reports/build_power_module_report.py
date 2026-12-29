@@ -17,7 +17,7 @@ commissioning/test_sequence_validator and records F20; revision Q reviews
 microgrid/microgrid_ems, fixes F21 and records F22; revision R reviews
 protocols/iec61850_goose, fixes F24 and records F23; revision S reviews
 datacenter/topology and datacenter/validator and fixes F25; revision T
-reviews datacenter/critical_power_capacity."""
+reviews datacenter/critical_power_capacity. Revision U revisits F10 and F15."""
 
 import argparse
 import ast
@@ -171,9 +171,11 @@ CHANGES = [{
         "(F15: three times against two frequencies). A NaN frequency or angle "
         "gave a NaN ROCOF or shift, which never reaches a threshold, and equal "
         "timestamps returned 0 Hz/s, so a bad record read as no trip (F16). "
-        "Each is now refused with ValueError. The slope is now taken on centred "
-        "samples, so distinct times near 1e9 s no longer divide by zero. Other valid inputs "
-        "give the same results to rounding."
+        "Each is now refused with ValueError. With large time offsets, cancellation "
+        "could reduce the old denominator to zero (the guard returned zero without "
+        "dividing) or distort a nonzero denominator. At 604800 s, a 0.022 Hz drop "
+        "over 20 ms gave -0.901184 Hz/s and no trip. Centred samples give "
+        "-1.1 Hz/s and trip at the assumed 1 Hz/s threshold."
     ),
 }, {
     "revision": "M", "date": "2026-12-27",
@@ -263,6 +265,15 @@ CHANGES = [{
         "carried, 1300 kW leaves 100 kW short) and the capacity-outage table of three 500 kW "
         "units at q 0.02 (binomial 0.941192, 0.057624, 0.001176, 8e-6; LOLP 0.001184 at "
         "900 kW, 10.372 h a year). No defect found; no published value change."
+    ),
+}, {
+    "revision": "U", "date": "2026-12-29",
+    "change": (
+        "Rechecks PV voltage control after reactive limits bind (F10). In the "
+        "four-bus test, bus 3 resumes regulation at 1 pu and bus 4 falls from "
+        "0.976124 to 0.94 pu, below its 0.95 pu floor. The island detector "
+        "rejects nested sample windows (F15) and the revision L history records "
+        "the effect of cancellation on the trip decision."
     ),
 }]
 SOURCES = [
@@ -1132,7 +1143,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F7, fixed in revisions G and H.</b> Every governor had its no-load frequency at the island nominal frequency, so a droop unit supplied 0 kW there. <code>GovernorDroop.no_load_freq_hz</code> (optional, default nominal) now shifts the droop line: a 1000 kW, 5 % unit set to 61.5 Hz carries 500 kW at 60 Hz. With an isochronous unit it takes 500 kW of a 1200 kW load; below 500 kW the isochronous unit unloads to 0 kW and the droop unit sets a frequency above nominal (60.6 Hz at 300 kW; reverse power is not modelled). Revision H adds isochronous saturation: in a mixed group, demand above the isochronous rating was reported as unserved at nominal frequency (700 kW of 1200 kW with a 500 kW isochronous unit and a 1000 kW droop unit). The isochronous units now run at their ratings and the droop units carry the excess at a frequency below nominal (57.9 Hz in that case). An isochronous-only group still reports the excess as unserved at nominal frequency; its frequency collapse is not modelled. The recommendation assumes droop units with a common no-load setting [H, S, T].</li>
 <li><b>F8, fixed.</b> <code>Network</code> accepted a branch to a bus that is not in the network; <code>solve_power_flow</code> then raised <code>KeyError: 9</code>. A branch with both ends on one bus was accepted: with a tap it added a shunt to Y and was reported as a branch flow. Both now raise ValueError (<code>{esc(lfd['f8_unknown_bus'])}</code>; <code>{esc(lfd['f8_self_loop'])}</code>) [S, T].</li>
 <li><b>F9, fixed.</b> A NaN resistance, reactance, charging or tap passed <code>r == 0 and x == 0</code> and <code>tap &lt;= 0</code>, and NaN bus numbers and a NaN upper voltage limit passed the bus checks, so the solve ran on NaN. Bus and branch numbers must now be finite (<code>{esc(lfd['f9_nan_tap'])}</code>) [S, T].</li>
-<li><b>F10, fixed in revisions F and K.</b> When <code>converged</code> was false the bus and branch results were the last iterate, not a solution; at {lfd['f10_not_converged']['p_load_pu']:.1f} pu they are now empty. <code>v_min_pu</code> and <code>v_max_pu</code> were stored but not compared with the result. Each bus result now carries <code>v_status</code> (low, high or ok, limits inclusive), and <code>voltage_violations</code> lists the buses outside their limits: at 3 pu the load bus at {lfd['f10_low_voltage']['v_pu']:.6f} pu is {lfd['f10_low_voltage']['v_status']} against a {lfd['f10_low_voltage']['v_min_pu']:.2f} pu floor. PV reactive limits were not applied, so a PV bus held its voltage with any reactive output. Revision K adds optional <code>q_min_pu</code> and <code>q_max_pu</code> on <code>Bus</code>: a PV bus whose generator would leave them is held at the limit as a PQ bus and the solve is repeated, as MATPOWER's <code>pf.enforce_q_lims</code> does; a bus is not switched back. A PV bus set to {lfq['v_set_pu']:.1f} pu with a {lfq['q_load_pu']:.1f} pu reactive load and q<sub>max</sub> = {lfq['q_max_pu']:.1f} pu is held at {lfq['q_gen_pu']:.6f} pu ({lfq['q_limit']}) and solves to {lfq['v_pu']:.6f} pu; by hand, 10 V<sub>2</sub> (V<sub>2</sub> &minus; 1) = 0.3 &minus; 0.5 gives V<sub>2</sub> = (1 + 0.92<sup>0.5</sup>) / 2 = 0.979583 pu, and the slack supplies {lfq['slack_q_pu']:.6f} pu [H, S, T].</li>
+<li><b>F10, fixed in revisions F and K.</b> When <code>converged</code> was false the bus and branch results were the last iterate, not a solution; at {lfd['f10_not_converged']['p_load_pu']:.1f} pu they are now empty. <code>v_min_pu</code> and <code>v_max_pu</code> were stored but not compared with the result. Each bus result now carries <code>v_status</code> (low, high or ok, limits inclusive), and <code>voltage_violations</code> lists the buses outside their limits: at 3 pu the load bus at {lfd['f10_low_voltage']['v_pu']:.6f} pu is {lfd['f10_low_voltage']['v_status']} against a {lfd['f10_low_voltage']['v_min_pu']:.2f} pu floor. PV reactive limits were not applied, so a PV bus held its voltage with any reactive output. Revision K adds optional <code>q_min_pu</code> and <code>q_max_pu</code> on <code>Bus</code>: a PV bus whose generator would leave them is held at the limit as a PQ bus and the solve is repeated, as MATPOWER's <code>pf.enforce_q_lims</code> does. Revision U restores voltage control if the bus rises above its setpoint at maximum reactive output or falls below it at minimum output. A repeated limit configuration ends the solve as nonconverged. A PV bus set to {lfq['v_set_pu']:.1f} pu with a {lfq['q_load_pu']:.1f} pu reactive load and q<sub>max</sub> = {lfq['q_max_pu']:.1f} pu is held at {lfq['q_gen_pu']:.6f} pu ({lfq['q_limit']}) and solves to {lfq['v_pu']:.6f} pu; by hand, 10 V<sub>2</sub> (V<sub>2</sub> &minus; 1) = 0.3 &minus; 0.5 gives V<sub>2</sub> = (1 + 0.92<sup>0.5</sup>) / 2 = 0.979583 pu, and the slack supplies {lfq['slack_q_pu']:.6f} pu [H, S, T].</li>
 <li><b>F11, fixed.</b> <code>BESSController</code> accepted a NaN SOC, because NaN fails both <code>soc &lt; soc_min</code> and <code>soc &gt; soc_max</code>. It also accepted zero capacity (a division by zero at the first step), negative or infinite power, and SOC limits outside 0 to 1. Each is now refused (<code>{esc(bd['f11_nan_soc'])}</code>; <code>{esc(bd['f11_zero_capacity'])}</code>) [S, T].</li>
 <li><b>F12, fixed.</b> A NaN request failed <code>requested_kw &gt;= 0</code>, took the charge branch and returned a NaN setpoint. In <code>update_soc</code> a NaN power or time step set SOC to soc_max, because min(0.9, NaN) is 0.9, and a negative time step ran the battery backwards. These are now refused (<code>{esc(bd['f12_nan_request'])}</code>; <code>{esc(bd['f12_negative_dt'])}</code>) [S, T].</li>
 <li><b>F13, fixed in revision E.</b> <code>update_soc</code> clamped SOC to its limits and returned nothing. 50 kW for 2 h from 0.50 SOC asks {bw['f13_energy_asked_kwh']:.0f} kWh, but only {bw['f13_energy_available_kwh']:.0f} kWh lie above soc_min; SOC ends at {bw['f13_soc_after']:.2f}, and the shortfall was not reported. <code>update_soc</code> now returns the energy actually delivered, {bw['f13_energy_delivered_kwh']:.3f} kWh here (positive = discharge), so the caller can compare it with the energy asked [S, T].</li>
@@ -1265,6 +1276,9 @@ Revision T reviews `{MODULE_T}`: an N+1 screen of four 500 kW modules
 derated 0.8 at and over its limit, and the capacity-outage table of three
 500 kW units at q 0.02 (LOLP 0.001184 at 900 kW), both worked by hand. No
 defect found.
+
+Revision U rechecks voltage regulation after reactive limits bind (F10)
+and requires one-dimensional time and frequency samples (F15).
 
 Rebuild from the repository root:
 

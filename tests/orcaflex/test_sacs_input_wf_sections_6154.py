@@ -140,6 +140,16 @@ def test_member2_with_a_roll_angle_is_refused():
         parse_sacinp(_deck_with(card))
 
 
+def test_member2_with_local_z_reference_joint_is_refused():
+    # SACS v26 MEMBER 42-45: joint 103 makes 50 cm along local Z
+    # (-0.4, 0.3, 0) m at each end instead of (0, 0, 0.5) m.
+    card = "MEMBER2 101 102 DIM".ljust(41) + " 103"
+    offsets = "MEMBER OFFSETS".ljust(35) + "".join(f"{v:6}" for v in (0, 0, 50, 0, 0, 50))
+    deck = _deck_with(card, offsets).replace("JOINT  103    3.00   4.00   4.00", "JOINT  103   -1.00   7.00   0.00")
+    with pytest.raises(SacsInputError, match="reference joint.*42-45"):
+        parse_sacinp(deck)
+
+
 def test_member2_with_global_offsets_card_differs_from_flag_1():
     # The same six numbers read in global axes (flag 1) give other end points.
     flag1 = parse_sacinp(_deck_with("MEMBER1 101 102 DIM"))

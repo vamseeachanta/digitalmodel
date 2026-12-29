@@ -1,0 +1,1 @@
+- FIX 448 restores PV voltage control after reactive limits change, rejects nested islanding samples and unsupported SACS local Z references, and accounts for lateral A01 offsets and missing readbacks. The power report corrects the ROCOF history and the relay input table cites the guard implementation.

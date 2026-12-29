@@ -73,6 +73,28 @@ def test_pv_bus_below_q_min_is_held_at_q_min():
     assert result.q_limited_buses == [2]
 
 
+@pytest.mark.parametrize("tol", [1e-6, 1e-12])
+def test_opposite_limits_restore_voltage_control_and_expose_low_voltage(tol):
+    network = Network(
+        [Bus(1, BusType.SLACK), Bus(2, BusType.PV, voltage_pu=0.98, q_min_pu=-0.1),
+         Bus(3, BusType.PV, voltage_pu=1.0, q_max_pu=0.6),
+         Bus(4, BusType.PQ, q_load_pu=0.282, v_min_pu=0.95)],
+        [Branch(1, 2, 0.0, 0.1), Branch(2, 3, 0.0, 0.05), Branch(3, 4, 0.0, 0.2)],
+        100.0,
+    )
+    result = solve_power_flow(network, tol=tol)
+    assert result.converged
+    _, held, regulated, load = result.bus_results
+    # At V3 = 1, 30 V2 (V2 - 1) = -0.1 and 5 V4 (V4 - 1) = -0.282.
+    v2 = (1 + math.sqrt(1 - 4 * 0.1 / 30)) / 2
+    assert load["v_pu"] == pytest.approx(0.94, abs=tol)
+    assert load["v_status"] == "low" and result.voltage_violations == [4]
+    assert result.q_limited_buses == [2]
+    assert held["v_pu"] == pytest.approx(v2, abs=tol)
+    assert regulated["v_pu"] == 1.0
+    assert regulated["q_gen_pu"] == pytest.approx(20 * (1 - v2) + 5 * 0.06, abs=tol)
+
+
 def test_one_sided_limit_applies_only_on_its_side():
     result = solve_power_flow(_pv_two_bus(-0.5, q_max_pu=0.3), tol=1e-12)
     gen = result.bus_results[1]
