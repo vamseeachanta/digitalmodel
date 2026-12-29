@@ -10,6 +10,7 @@ the 10-psi API-rounding delta).  Tubing dimensions per API 5CT.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -449,6 +450,44 @@ def test_shut_in_governs_below_tubing_id(n80_278_65):
     end = math.pi / 4 * ((2**2 - 2.875**2) * 3744 - (2**2 - 2.441**2) * 4000)
     assert tension.max_load == pytest.approx(52_000 + end)
     assert "shut-in" in tension.load_case
+
+
+@pytest.mark.parametrize("bore,state", [(2.475, "evacuated"), (np.int32(2), "shut-in")])
+def test_surface_casing_pressure_cannot_relieve_tension(n80_278_65, bore, state):
+    # King (1975), p. 46. Below OD, the annulus pushes up. At 2.475 in,
+    # 117,000 lbf less the hydrostatic lift gives 103,627.94 lbf.
+    hydrostatic = .052 * 8.5 * 18_000
+    end = math.pi / 4 * (bore**2 - 2.875**2) * hydrostatic
+    if state == "shut-in":
+        end += math.pi / 4 * (2.441**2 - bore**2) * 8_100
+    load = 6.5 * 18_000 + end
+    for scp in (0, np.int32(500)):
+        well = TubingWell(18_000, 8.5, 8_100, scp, bore)
+        result = check_production_tubing(n80_278_65, 6.5, well)
+        tension = result["tension"]
+        assert tension.max_load == pytest.approx(load)
+        assert tension.min_design_factor == pytest.approx(145_000 / load)
+        assert state in tension.load_case
+        if state == "evacuated":
+            assert not tension.passes
+        assert result["burst"].passes and result["collapse"].passes
+        assert result["collapse"].max_load == pytest.approx(hydrostatic + scp)
+
+
+def test_tubing_rejects_missing_or_non_real_inputs(n80_278_65):
+    well = TubingWell(18_000, 8.5, 8_100, 500, 2.475)
+    for bad in (True, np.bool_(True), np.ma.masked, math.nan, math.inf, 1j, "bad",
+                np.datetime64("2026-01-01"), np.timedelta64(1, "s"),
+                np.full((3, 1), np.nan), None):
+        with pytest.raises((TypeError, ValueError)):
+            check_production_tubing(n80_278_65, bad, well)
+        for mode in ("burst", "collapse", "tension"):
+            with pytest.raises((TypeError, ValueError)):
+                check_production_tubing(n80_278_65, 6.5, well, DesignFactors(**{mode: bad}))
+        for field in ("td_ft", "packer_fluid_ppg", "reservoir_pressure_psi",
+                      "surface_casing_pressure_psi", "gas_gradient_psi_ft", "packer_bore_in"):
+            with pytest.raises((TypeError, ValueError)):
+                check_production_tubing(n80_278_65, 6.5, replace(well, **{field: bad}))
 
 
 def test_direct_collapse_below_combined_yield_limit():
