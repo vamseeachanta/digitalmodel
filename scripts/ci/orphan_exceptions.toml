@@ -43,6 +43,7 @@ paths = [
     "tests/riser_database/test_hybrid_riser_tower_offset_7295.py",
     "tests/riser_database/test_landing_string_bridge_7294.py",
     "tests/riser_database/test_landing_string_build_7294.py",
+    "tests/riser_database/test_landing_string_combined_motion_source_7294.py",
     "tests/riser_database/test_landing_string_inclined_ledger_7294.py",
     "tests/riser_database/test_landing_string_dogleg_7294.py",
     "tests/riser_database/test_landing_string_drag_7294.py",
@@ -488,6 +489,7 @@ paths = [
     "tests/fire_safety/test_foam_transition_flag_7993.py",
     "tests/fire_safety/test_foam_criteria_library_loader_7993.py",
     "tests/fire_safety/test_pump_common_mode_spelling_7993.py",
+    "tests/fire_safety/test_foam_area_names_8269.py",
 ]
 
 [[divergence]]

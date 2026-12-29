@@ -5,6 +5,7 @@
 import math
 import sys
 from datetime import date
+from datetime import datetime as _datetime
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock
 
@@ -347,3 +348,84 @@ def test_unsigned_peak_errors_do_not_wrap():
     # Absolute errors are 49000 and 20000 bopd. Unsigned subtraction reverses them.
     assert select_analogs([a, b], basin="West", water_depth_m=100,
                           target_peak_bopd=np.uint16(50000)) == [b, a]
+
+
+# --- Follow-up to #8845 (after-merge read) ---------------------------------
+
+
+
+def test_mixed_date_and_datetime_months_keep_calendar_order():
+    field = FieldMetadata("gom", "A", "West", 100)
+    history = FieldHistory(field, (
+        OilMonth(_datetime(2024, 2, 1), 3000, "observed"),
+        OilMonth(date(2024, 1, 1), 1000, "observed"),
+    ), None)
+    assert [m.bopd for m in history.months] == [1000.0, 3000.0]
+    (curve,) = build_type_curves([history]).values()
+    assert [(p.age_months, p.median_bopd) for p in curve] == [(0, 1000.0), (1, 3000.0)]
+
+
+def test_date_and_datetime_in_one_month_are_duplicates():
+    field = FieldMetadata("gom", "A", "West", 100)
+    with pytest.raises(ValueError, match="duplicate"):
+        FieldHistory(field, (OilMonth(date(2024, 1, 1), 1000, "observed"),
+                             OilMonth(_datetime(2024, 1, 1), 900, "observed")), None)
+
+
+def test_all_missing_rates_leave_no_observation():
+    field = FieldMetadata("gom", "A", "West", 100)
+    history = FieldHistory(field, tuple(OilMonth(date(2024, m, 1), math.nan, "observed")
+                                        for m in (1, 2)), None)
+    assert history.months == () and history.peak_bopd is None
+
+
+@pytest.mark.parametrize("months, concept", [
+    ((SimpleNamespace(start=date(2024, 1, 1), bopd=1.0),), None),
+    ((None,), None),
+    ((), 5),
+    ((), True),
+])
+def test_history_parts_must_have_their_types(months, concept):
+    with pytest.raises(ValueError):
+        FieldHistory(FieldMetadata("gom", "A", "West", 100), months, concept)
+
+
+# --- Round 2 of the follow-up to #8845 -------------------------------------
+
+
+@pytest.mark.parametrize("concept", [math.nan, np.float64("nan"), 5, np.int32(5),
+                                     True, np.bool_(True), "", "   ", "-", None])
+def test_non_text_or_blank_project_concept_counts_as_missing(concept):
+    from digitalmodel.field_development.benchmarks import load_projects
+
+    data = pd.DataFrame([("gom", "A", 2024, 1, 3100.0, "bsee")],
+                        columns=["region", "field_name", "year", "month",
+                                 "oil_bbl", "source"])
+    projects = load_projects([dict(name="A", region="gom", concept_type=concept)])
+    (history,) = field_histories(data, [FieldMetadata("gom", "A", "West", 100)],
+                                 projects=projects)
+    assert history.concept_type is None
+    assert history.peak_bopd == 100.0  # 3100 bbl over 31 days
+
+
+def test_blank_concept_cell_from_a_frame_counts_as_missing():
+    from digitalmodel.field_development.benchmarks import load_projects
+
+    import io
+
+    # A blank CSV cell reads as NaN, which is truthy.
+    records = pd.read_csv(io.StringIO("name,region,concept_type\nA,gom,\nB,gom,TLP\n"),
+                          ).to_dict("records")
+    data = pd.DataFrame([("gom", n, 2024, 1, 3100.0, "bsee") for n in "AB"],
+                        columns=["region", "field_name", "year", "month",
+                                 "oil_bbl", "source"])
+    fields = [FieldMetadata("gom", n, "West", 100) for n in "AB"]
+    a, b = field_histories(data, fields, projects=load_projects(records))
+    assert (a.concept_type, b.concept_type) == (None, "TLP")
+
+
+def test_months_given_as_an_iterator_are_kept():
+    field = FieldMetadata("gom", "A", "West", 100)
+    history = FieldHistory(field, iter([OilMonth(date(2024, 1, 1), 3000, "observed")]),
+                           None)
+    assert history.peak_bopd == 3000.0

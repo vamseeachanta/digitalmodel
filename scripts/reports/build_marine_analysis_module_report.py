@@ -13,7 +13,7 @@ SPEC = report.spec
 
 
 def calculate(scratch):
-    """Run the configured report; a top-level def so oracle_tests can resolve it."""
+    """Run the configured calculation (a top-level def, as oracle_tests needs)."""
     return report.calculate(scratch)
 
 

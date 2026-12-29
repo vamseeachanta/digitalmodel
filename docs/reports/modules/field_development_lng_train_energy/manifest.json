@@ -1,0 +1,21 @@
+{
+  "artifacts": {
+    "README.md": "d16981780b8aba350c1950127446b6213b6ac50fe903345f242a987482c64858",
+    "changes.json": "e9759cf651a28d02f3b7e099d64ed1e27cb569bfbd1fa42859119bef57283008",
+    "index.html": "7cf20f3aa693f20373b54103720291cdbeec4fb35b2e1f947fce29362492ab62",
+    "results.json": "d5ed77f9ce120da4e24a0cc5b2741d94699f0683371b5be79c598d8694b42574"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_field_development_lng_train_energy_module_report.py": "3676c7d1a14fc2dcdaf326a36b748dc99f46ec1088d14d420fe327debe881032",
+    "src/digitalmodel/common/validate.py": "fb8a790429dee37616d78293eb8eaedbe162fba5da343cdca58cb07d9c851a13",
+    "src/digitalmodel/field_development/lng_train_energy.py": "32d8423c60b5da56aa70247f5d2bd865e6e2f7a53742c5ffc530db48c935c8c1",
+    "tests/field_development/data/lng_typical_train_inputs.json": "e74a380b4f5dc79f33f84f1ffaff9f235ea0390fab48e28a9bec83d505f836ec",
+    "tests/field_development/test_field_input_domains.py": "08d7b5959d1a37a83cb0871f4f15a42fdacd90fb0304b8122cbea7e1ab31bf20",
+    "tests/field_development/test_lng_train_energy_7104.py": "a99b9b886a6e5ec46dc3077fdbf817e3b70916ce9b2c91d551a940c7dd9d2a73",
+    "tests/reporting/test_field_development_lng_train_energy_module_report.py": "510c9ac700512e205af38032fa34b03d0c125f0f9a22231d52a852396b00d71f"
+  }
+}

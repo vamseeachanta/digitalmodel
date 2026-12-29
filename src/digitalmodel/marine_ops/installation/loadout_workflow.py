@@ -118,7 +118,7 @@ def loadout_report(
         girder = loadout_girder(hull_length_m, lightship_t, tank_lcg_m, tank_length_m,
                                 ballast.ballast_t, stages.cargo_mass_t,
                                 stages.cargo_lcg_m, stages.footprint_m)
-        check = check_barge_strength(barge, section, girder.conditions)
+        check = check_barge_strength(BargeDimensions(**dims), section, girder.conditions)
         rule, sec = check.rule, check.section
         rows = [("deck section modulus", "3-2-1/3.1", rule.required_sm_m3, sec.sm_deck_m3, "m3"),
                 ("bottom section modulus", "3-2-1/3.1", rule.required_sm_m3, sec.sm_keel_m3, "m3"),

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: water-injection pump power</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: water-injection pump power</h1>
+<p>Hydraulic and shaft power of a water-injection pump from a caller-supplied duty point, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic duty of 0.25 m<sup>3</sup>/s against a 12 MPa pressure rise at a pump efficiency of 0.75, <code>water_injection_pump_power</code> returns 3000.000 kW hydraulic and 4000.000 kW shaft power, equal to the hand values 12,000,000 &times; 0.25 / 1000 = 3000 kW and 3000 / 0.75 = 4000 kW [H, S, T].</p>
+<p>Two defects are fixed. Finite inputs whose power overflows a float returned inf kW without an error (F1); they now raise ValueError. A flow of &minus;0.0 returned &minus;0.0 kW (F2); it now returns 0.0. Revision B fixes a third finding (F3): the docstring did not name the TypeError for a boolean, text or None input. The module selects no pump and bundles no duty; every number here is synthetic.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-27</td><td>Initial module report for field_development/facility_sizing.py: public API review of water_injection_pump_power and WaterInjectionPumpPower, worked by hand on a synthetic duty: 12 MPa x 0.25 m3/s = 3000 kW hydraulic and 4000 kW shaft at efficiency 0.75, with an efficiency sweep. Two fixes: finite inputs whose power overflows returned inf kW (F1) and now raise ValueError; a flow of -0.0 returned -0.0 kW (F2) and now returns 0.0. One open finding (F3).</td></tr><tr><td>B</td><td>2026-12-28</td><td>F3 fixed: the water_injection_pump_power docstring now names the TypeError that a boolean, text or None input raises from the shared validators; a test pins it for each argument. No result changes.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>facility_sizing.py</code> in <code>src/digitalmodel/field_development</code>, one of the follow-up groups of issue #7104. The method converts a pump duty point to power. The caller supplies the required pressure rise and the pump efficiency at the duty point. Changes in kinetic and potential energy, and motor and drive losses, are outside the method [S]. Pump selection, curves, NPSH and the injection pressure itself are not covered.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic [H]: a flow of 0.25 m<sup>3</sup>/s, a pressure rise of 12 MPa (discharge minus suction) and a pump efficiency of 0.75, with a sweep of the efficiency over 1.0, 0.85, 0.75 and 0.5. They imply no equipment, field or default.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>For steady incompressible flow the pressure work per unit volume is &Delta;p, so the hydraulic power is &Delta;p Q in W (Pa &middot; m<sup>3</sup>/s = N&middot;m/s), divided by 1000 for kW. The shaft power is the hydraulic power divided by the pump efficiency. The module docstring cites DOE, <i>Improving Pumping System Performance</i>, 2nd ed., section 1, "System Operating Costs", for the fluid power and pump efficiency, and NIST, <i>Metric (SI) Prefixes</i>, for kilo = 1000 [S]. Flow must be non-negative, pressure rise positive and efficiency in (0, 1], all finite; booleans and text raise TypeError from the shared validators [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>WaterInjectionPumpPower</code></td><td>-</td><td>Frozen result: hydraulic_power_kw and shaft_power_kw, both in kW. [S]</td></tr><tr><td><code>water_injection_pump_power</code></td><td>flow_m3_s [m3/s, &gt;= 0]; pressure_rise_pa [Pa, &gt; 0, discharge minus suction]; efficiency [1, in (0, 1], pump only].</td><td>hydraulic = delta_p x Q / 1000 kW; shaft = hydraulic / efficiency. [S]</td></tr></tbody></table>
+<p class="caption">Table 2. Top-level public names of facility_sizing.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Hydraulic power: 12,000,000 Pa &times; 0.25 m<sup>3</sup>/s = 3,000,000 W = 3000 kW (API 3000.000 kW). Shaft power: 3000 / 0.75 = 4000 kW (API 4000.000 kW) [H, S].</p>
+<p>The shaft power varies inversely with the efficiency: 3000 kW at 1.0, 3000 / 0.85 = 3529.412 kW, 4000 kW at 0.75 and 6000 kW at 0.5 (Table 3) [H]. A flow of &minus;0.0 m<sup>3</sup>/s gives 0.0 kW for both powers (API 0.0 kW, sign +1) [H, T].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_facility_sizing_module_report.py</code> writes the hand values out independently and checks them against the API replay and the committed <a href="results.json">results.json</a>. A shaft power with the efficiency applied the wrong way must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_facility_sizing_inputs_7104.py</code> holds the F1 and F2 tests; they failed on the unfixed code (3 failed, 1 passed). The existing <code>tests/field_development/test_facility_sizing.py</code> covers the input domain [T]. The comparator is a hand calculation of the same relation; no pump test or vendor curve is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Efficiency [-]</th><th>Shaft power [kW]</th></tr></thead><tbody><tr><td>1.00</td><td>3000.000</td></tr><tr><td>0.85</td><td>3529.412</td></tr><tr><td>0.75</td><td>4000.000</td></tr><tr><td>0.50</td><td>6000.000</td></tr></tbody></table>
+<p class="caption">Table 3. Shaft power against pump efficiency for 0.25 m<sup>3</sup>/s at 12 MPa (synthetic).</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal</th></tr></thead><tbody><tr><td>1e300 m3/s at 1e300 Pa (F1)</td><td>ValueError: hydraulic or shaft power overflows a float: inf kW, inf kW</td></tr><tr><td>1e300 m3/s at 1e10 Pa, efficiency 1e-300 (F1)</td><td>ValueError: hydraulic or shaft power overflows a float: inf kW, inf kW</td></tr><tr><td>Pressure rise 0 Pa</td><td>ValueError: pressure_rise_pa must be finite and positive, got 0.0</td></tr><tr><td>Efficiency 1.2</td><td>ValueError: efficiency must be in (0.0, 1.0], got 1.2</td></tr><tr><td>Flow True</td><td>TypeError: flow_m3_s must be a real scalar, got True</td></tr></tbody></table>
+<p class="caption">Table 4. Refusals from water_injection_pump_power.</p>
+<p><a href="results.json">results.json</a> keeps the unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> The inputs were checked for finiteness but the product was not: 1e300 m<sup>3</sup>/s at 1e300 Pa, or a 1e-300 efficiency, returned inf kW with no error. A non-finite hydraulic or shaft power now raises ValueError [S, T].</li>
+<li><b>F2, fixed.</b> A flow of &minus;0.0 passed the non-negative check and returned &minus;0.0 kW, which prints as a negative power. The result is now 0.0 [S, T].</li>
+<li><b>F3, fixed (revision B).</b> The docstring listed ValueError only, but a boolean, text or None input raises TypeError from the shared validators. The Raises section now names it, and a test pins the TypeError for each argument [S, T].</li>
+<li>NOT_EVALUATED: the pressure rise for a given injection pressure, line losses and reservoir back-pressure; motor and drive efficiency; pump selection.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>A duty-point pressure from a cited injection pressure and line-loss calculation should precede any quoted pump power. The remaining #7104 groups include the layout and schematic modules, <code>benchmarks.py</code> and the subsea modules.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>F3 fixed: the water_injection_pump_power docstring now names the TypeError that a boolean, text or None input raises from the shared validators; a test pins it for each argument. No result changes.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and its cited references (DOE pump guide, section 1; NIST SI prefixes); digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/facility_sizing.py</code>; SHA-256: <code>cbb2e0996510371e9e5b508fdfdc0c8d9e947594fee4a35c4e32642ac76ab4fa</code></li><li><code>src/digitalmodel/common/validate.py</code>; SHA-256: <code>fb8a790429dee37616d78293eb8eaedbe162fba5da343cdca58cb07d9c851a13</code></li><li><code>tests/field_development/test_facility_sizing.py</code>; SHA-256: <code>62d02fc72d04223e80fda9deee375551f3e72be7a0180bd85aa4e022b95ec51c</code></li><li><code>tests/field_development/test_facility_sizing_inputs_7104.py</code>; SHA-256: <code>5aea767b538494414573c3bed40cd9ac263c7e1280cc9719119e31ec05596570</code></li><li><code>scripts/reports/build_field_development_facility_sizing_module_report.py</code>; SHA-256: <code>f7b6204651ff507460e10f6dfaf7adb11843a81b5a750eef6d3d16053db75ee4</code></li><li><code>tests/reporting/test_field_development_facility_sizing_module_report.py</code>; SHA-256: <code>a71fc69b084c553ea8f1a8b3dc062a78482f5f3ebaad3414cbd9df68980b67a3</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"base": {"hydraulic_power_kw": 3000.0, "shaft_power_kw": 4000.0}, "efficiency_sweep": [{"efficiency": 1.0, "shaft_power_kw": 3000.0}, {"efficiency": 0.85, "shaft_power_kw": 3529.4117647058824}, {"efficiency": 0.75, "shaft_power_kw": 4000.0}, {"efficiency": 0.5, "shaft_power_kw": 6000.0}], "inputs": {"efficiency": 0.75, "flow_m3_s": 0.25, "pressure_rise_pa": 12000000.0}, "refusals": {"boolean_flow": "TypeError: flow_m3_s must be a real scalar, got True", "efficiency_above_one": "ValueError: efficiency must be in (0.0, 1.0], got 1.2", "overflow_hydraulic": "ValueError: hydraulic or shaft power overflows a float: inf kW, inf kW", "overflow_shaft": "ValueError: hydraulic or shaft power overflows a float: inf kW, inf kW", "zero_pressure": "ValueError: pressure_rise_pa must be finite and positive, got 0.0"}, "zero_flow": {"hydraulic_power_kw": 0.0, "hydraulic_sign": 1.0, "shaft_power_kw": 0.0}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/facility_sizing.py: public API review of water_injection_pump_power and WaterInjectionPumpPower, worked by hand on a synthetic duty: 12 MPa x 0.25 m3/s = 3000 kW hydraulic and 4000 kW shaft at efficiency 0.75, with an efficiency sweep. Two fixes: finite inputs whose power overflows returned inf kW (F1) and now raise ValueError; a flow of -0.0 returned -0.0 kW (F2) and now returns 0.0. One open finding (F3).", "date": "2026-12-27", "revision": "A"}, {"change": "F3 fixed: the water_injection_pump_power docstring now names the TypeError that a boolean, text or None input raises from the shared validators; a test pins it for each argument. No result changes.", "date": "2026-12-28", "revision": "B"}]</script></body></html>
