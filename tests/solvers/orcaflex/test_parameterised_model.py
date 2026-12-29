@@ -651,3 +651,62 @@ def test_invalid_wing_edits_are_refused(bad):
 def test_invalid_wing_table_is_refused(table):
     with pytest.raises(ModelTextError, match="WingTypes"):
         extract(parse_model_text(f"WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: {table}"))
+
+
+def test_repository_morison_diameters_round_trip():
+    model = load_model(REPO / "docs/domains/orcaflex/examples/raw/L02/L02 OC4 Semi-sub.yml")
+    result = verify_round_trip(model)
+    assert result.ok
+    ext = result.extraction
+    types = ext.spec["morison_element_types"]
+    assert [p["normal_drag_diameter"] for p in types.values()] == [12, 24, 6.5, 1.6]
+    assert types["Pontoon morison"]["normal_hydrodynamic_diameter"] == 1.6
+    cov = ext.coverage["MorisonElementTypes"]
+    assert (cov.objects, cov.keys_in_spec, cov.keys) == (4, 8, 32)
+    assert cov.residual == dict.fromkeys(
+        ["AxialDragDiameter", "AxialHydrodynamicDiameter", "Ca", "Cd", "Cm", "Pen"], 4
+    )
+    types["UC morison"]["normal_drag_diameter"] = np.int32(0)
+    types["Pontoon morison"]["normal_hydrodynamic_diameter"] = 3 * 0.1
+    edited = parse_model_text(render(model, ext.spec)).data["MorisonElementTypes"]
+    first, *middle, last = model.data["MorisonElementTypes"]
+    assert edited == [
+        {**first, "NormalDragDiameter": 0}, *middle,
+        {**last, "NormalHydrodynamicDiameter": 3 * 0.1},
+    ]
+
+
+@pytest.mark.parametrize("key", ["NormalDragDiameter", "NormalHydrodynamicDiameter"])
+def test_morison_single_diameter(key):
+    model = parse_model_text(f"MorisonElementTypes:\n  Tube:\n    {key}: 1e-3")
+    spec = extract(model).spec
+    params = spec["morison_element_types"]["Tube"]
+    assert list(params.values()) == [0.001]
+    assert verify_round_trip(model).ok
+    params[next(iter(params))] = np.int32(0)
+    assert parse_model_text(render(model, spec)).data["MorisonElementTypes"]["Tube"] == {key: 0}
+
+
+@pytest.mark.parametrize("key", ["NormalDragDiameter", "NormalHydrodynamicDiameter"])
+@pytest.mark.parametrize("bad", [*INVALID_WING_CELLS, -0.1])
+def test_invalid_morison_diameter(key, bad):
+    model = parse_model_text(f"MorisonElementTypes:\n  Tube:\n    {key}: 0")
+    spec = extract(model).spec
+    model.data["MorisonElementTypes"]["Tube"][key] = bad
+    with pytest.raises(ModelTextError, match=key):
+        extract(model)
+    with pytest.raises(SpecApplicationError, match=key):
+        apply_spec(model, spec)
+    model.data["MorisonElementTypes"]["Tube"][key] = 0
+    params = spec["morison_element_types"]["Tube"]
+    params[next(iter(params))] = bad
+    with pytest.raises(SpecApplicationError, match="diameter"):
+        apply_spec(model, spec)
+
+
+def test_morison_numpy_integer_base_matches_yaml_fingerprint():
+    model = parse_model_text("MorisonElementTypes:\n  Tube:\n    NormalDragDiameter: 0")
+    expected = extract(model).spec
+    model.data["MorisonElementTypes"]["Tube"]["NormalDragDiameter"] = np.int32(0)
+    assert extract(model).spec == expected
+    assert verify_round_trip(model).ok

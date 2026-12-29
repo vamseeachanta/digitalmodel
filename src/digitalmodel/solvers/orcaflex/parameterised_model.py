@@ -11,7 +11,8 @@ An OrcaFlex text model is split into two parts:
 
 * the **spec**: a small, named set of engineering parameters for the object
   types in scope (environment and its wave trains and currents, line types,
-  vessels, wing types, 6D and 3D buoys, lines). Objects are keyed by their OrcaFlex ``Name``;
+  vessels, wing types, Morison element types, 6D and 3D buoys, lines).
+  Objects are keyed by their OrcaFlex ``Name``;
 * the **base model**: the parsed source model. It carries everything the
   spec does not represent. The keys it carries are reported as the
   **residual**, by object type and key, so schema coverage is measured
@@ -57,9 +58,10 @@ from numbers import Integral
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, non_negative
 from digitalmodel.common.yaml_dump import NoAliasMixin
 
 SPEC_SCHEMA = "digitalmodel.orcaflex.parameterised-model/0.1"
@@ -130,6 +132,10 @@ class _ModelDumper(NoAliasMixin, _BaseDumper):
 
 
 _ModelDumper.yaml_implicit_resolvers = _without_bool(yaml.SafeDumper.yaml_implicit_resolvers)
+# Fingerprint integer scalars like their YAML equivalents. Register concrete
+# types because np.timedelta64 also inherits from np.integer.
+for _code in np.typecodes["AllInteger"]:
+    _ModelDumper.add_representer(np.dtype(_code).type, yaml.SafeDumper.represent_int)
 _ModelDumper.add_representer(
     type(None), lambda d, _: d.represent_scalar("tag:yaml.org,2002:null", "~")
 )
@@ -241,6 +247,7 @@ class ObjectScope:
     scalars: dict[str, str]  # OrcaFlex key -> spec key
     tables: tuple[TableScope, ...] = ()
     children: dict[str, tuple[str, "ObjectScope"]] = field(default_factory=dict)
+    non_negative_scalars: bool = False
 
 
 def _table(spec_key: str, identifying: set[str], columns: dict[str, str]) -> TableScope:
@@ -524,6 +531,13 @@ LINE_SCOPE = ObjectScope(
 _WING_COLUMNS = {"Angle": "angle", "Lift": "lift", "Drag": "drag", "Moment": "moment"}
 _WING_TABLE = TableScope("coefficients", frozenset(_WING_COLUMNS), _WING_COLUMNS, finite_rows=True)
 WING_TYPE_SCOPE = ObjectScope(scalars={}, tables=(_WING_TABLE,))
+MORISON_ELEMENT_SCOPE = ObjectScope(
+    scalars={
+        "NormalDragDiameter": "normal_drag_diameter",
+        "NormalHydrodynamicDiameter": "normal_hydrodynamic_diameter",
+    },
+    non_negative_scalars=True,
+)
 # PyYAML reads OrcaFlex numbers such as -100e-6 as strings.
 _EXPONENT = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)[eE][+-]?[0-9]+")
 
@@ -533,6 +547,7 @@ SECTION_SCOPES: dict[str, tuple[str, ObjectScope, bool]] = {
     "LineTypes": ("line_types", LINE_TYPE_SCOPE, False),
     "Vessels": ("vessels", VESSEL_SCOPE, False),
     "WingTypes": ("wing_types", WING_TYPE_SCOPE, False),
+    "MorisonElementTypes": ("morison_element_types", MORISON_ELEMENT_SCOPE, False),
     "6DBuoys": ("buoys_6d", BUOY_6D_SCOPE, False),
     "3DBuoys": ("buoys_3d", BUOY_3D_SCOPE, False),
     "Lines": ("lines", LINE_SCOPE, False),
@@ -613,7 +628,7 @@ def _extract_object(
     obj: dict[str, Any], scope: ObjectScope, type_name: str,
     coverage: dict[str, TypeCoverage], findings: list[str], where: str,
 ) -> dict[str, Any]:
-    """Extract scoped YAML properties. Wing rows require four finite real cells."""
+    """Extract YAML properties with finite wing cells and finite nonnegative diameters."""
     cov = coverage.setdefault(type_name, TypeCoverage())
     cov.objects += 1
     params: dict[str, Any] = {}
@@ -621,6 +636,14 @@ def _extract_object(
         if key == "Name":
             continue
         if key in scope.scalars:
+            if scope.non_negative_scalars:
+                if isinstance(value, str) and _EXPONENT.fullmatch(value):
+                    value = float(value)
+                try:
+                    number = non_negative(key, value)
+                except (TypeError, ValueError) as exc:
+                    raise ModelTextError(f"{where}: {exc}") from exc
+                value = int(value) if isinstance(value, Integral) else number
             _set_once(params, scope.scalars[key], copy.deepcopy(value), where)
             cov.keys += 1
             cov.keys_in_spec += 1
@@ -724,7 +747,7 @@ def _extract_named_list(
 
 
 def extract(model: ModelText) -> Extraction:
-    """Reduce a parsed model to a spec and a measured residual."""
+    """Extract a parsed YAML model, checking Morison diameters before fingerprinting."""
     data = model.data
     coverage: dict[str, TypeCoverage] = {}
     findings: list[str] = []
@@ -732,7 +755,6 @@ def extract(model: ModelText) -> Extraction:
         "schema": SPEC_SCHEMA,
         "source": {
             "program_version": model.program_version,
-            "base_sha256": fingerprint(data),
         },
     }
     for section, (spec_key, scope, singleton) in SECTION_SCOPES.items():
@@ -745,6 +767,7 @@ def extract(model: ModelText) -> Extraction:
             spec[spec_key] = _extract_object(value, scope, section, coverage, findings, section)
         else:
             spec[spec_key] = _extract_named_list(value, scope, section, coverage, findings, section)
+    spec["source"]["base_sha256"] = fingerprint(data)
     out_of_scope = {}
     for section, value in data.items():
         if section in SECTION_SCOPES or section in DEPENDENCY_KEYS:
@@ -788,6 +811,16 @@ def fingerprint(data: dict[str, Any]) -> str:
 
 
 def _apply_object(obj: dict[str, Any], params: dict[str, Any], scope: ObjectScope, where: str) -> None:
+    """Apply a parameter mapping. Morison diameters must be finite nonnegative reals."""
+    if scope.non_negative_scalars:
+        for key in scope.scalars.keys() & obj.keys():
+            base = obj[key]
+            if isinstance(base, str) and _EXPONENT.fullmatch(base):
+                base = float(base)
+            try:
+                non_negative(key, base)
+            except (TypeError, ValueError) as exc:
+                raise SpecApplicationError(f"{where}: {exc}") from exc
     reverse_scalars = {spec_key: key for key, spec_key in scope.scalars.items()}
     tables = {table.spec_key: table for table in scope.tables}
     children = {spec_key: (key, child) for key, (spec_key, child) in scope.children.items()}
@@ -808,7 +841,16 @@ def _apply_object(obj: dict[str, Any], params: dict[str, Any], scope: ObjectScop
                     f"{where}: {spec_key!r} is not present in the base model; inserting keys "
                     "is outside this slice because OrcaFlex applies keys in order"
                 )
-            obj[candidates[0]] = copy.deepcopy(value)
+            key = candidates[0]
+            if scope.non_negative_scalars:
+                try:
+                    number = non_negative(spec_key, value)
+                except (TypeError, ValueError) as exc:
+                    raise SpecApplicationError(f"{where}: {exc}") from exc
+                value = int(value) if isinstance(value, Integral) else number
+                if isinstance(obj[key], str) and float(obj[key]) == value:
+                    continue
+            obj[key] = copy.deepcopy(value)
 
 
 def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: ObjectScope, where: str) -> None:

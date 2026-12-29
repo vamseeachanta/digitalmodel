@@ -8,7 +8,8 @@ text models (`.yml`) only and needs no OrcaFlex licence.
 
 A model is split into a **spec** and a **base model**. The spec is a named set of
 parameters for environment (with wave trains and currents), line types, vessels,
-wing types, 6D buoys, 3D buoys and lines. The base model is the parsed source file. It
+wing types, Morison element types, 6D buoys, 3D buoys and lines.
+The base model is the parsed source file. It
 holds everything the spec does not, and the keys it holds are reported as the **residual**.
 
 For each model, four checks are recorded:
@@ -42,6 +43,7 @@ resolved, so their spec holds only the values set in the file itself.
 | Line types | 4,340 | 133,374 | 96,157 | 72.1 % |
 | Vessels | 466 | 9,622 | 3,526 | 36.6 % |
 | Wing types | 433 | 7,349 | 1,732 | 23.6 % |
+| Morison element types | 26 | 203 | 52 | 25.6 % |
 | 6D buoys | 2,656 | 79,532 | 56,609 | 71.2 % |
 | 3D buoys | 613 | 8,975 | 8,460 | 94.3 % |
 | Lines | 6,720 | 378,889 | 131,562 | 34.7 % |
@@ -72,6 +74,12 @@ and cells beyond the header. Rows can be added or removed when the header
 has no residual columns. Unchanged exponent tokens retain their spelling
 when the YAML parser reads them as text.
 
+For Morison element types, `morison_element_types[name]` holds
+`normal_drag_diameter` and `normal_hydrodynamic_diameter` when present.
+Both accept finite nonnegative real values, including zero. The base may
+use exponent notation. Unchanged exponent tokens retain their spelling.
+Axial diameters, coefficient vectors and drawing settings stay in the residual.
+
 Object types outside the spec (shapes, constraints, links,
 vessel types, winches, clump types, variable data and others) are counted
 under `out_of_scope_objects` in `summary.json`. They are carried by the base
@@ -87,7 +95,8 @@ an object, key or column absent from the base, or that resizes a table holding
 residual columns, is also refused. None of the 508 models was refused.
 
 A blank or `~` object section (`6DBuoys:`, `3DBuoys:`, `Lines:`, `LineTypes:`,
-`Vessels:`, `WingTypes:`) is read as an empty section, the same as `[]`. It gives an
+`Vessels:`, `WingTypes:`, `MorisonElementTypes:`) is read as an empty section,
+the same as `[]`. It gives an
 empty spec entry and round-trips. A section holding a scalar (`0`, `false`,
 text) is refused.
 
