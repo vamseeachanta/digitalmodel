@@ -277,18 +277,20 @@ def test_prerequisite_precision_must_establish_strict_order(first_time, second_t
     assert bool(summary["errors"]) is (credited == 1)
 
 
-@pytest.mark.parametrize("date", ["2026-03-01", "03/01/2026"])
-def test_same_day_fat_log_reports_unproven_order_separately(date):
+@pytest.mark.parametrize("second_date", ["2026-12-24", "12/24/2026"])
+def test_same_day_dates_block_credit_and_subsequent_dependencies(second_date):
+    validator = TestResultsValidator(_GEN.generate_sequence(CommissioningPhase.IST))
     results = [
-        TestResult(f"FAT-{i:03}", "pass", "250 MOhm" if i == 1 else "OK", "", date)
-        for i in range(1, 6)
+        TestResult("IST-001", "pass", "OK", "", "2026-12-24"),
+        TestResult("IST-002", "pass", "OK", "", second_date),
+        TestResult("IST-003", "pass", "OK", "", "2026-12-25T00:00"),
     ]
-    summary = _FAT.validate(results)
-    assert (summary["passed"], summary["failed"], summary["not_run"]) == (5, 0, 0)
-    assert summary["errors"] == []
-    assert summary["warnings"] == [
-        f"Step FAT-{i:03}: order after FAT-{i-1:03} not established from date alone"
-        for i in range(2, 6)
+    summary = validator.validate(results)
+    # Two blocked passes and two absent steps leave only IST-001 credited.
+    assert (summary["passed"], summary["failed"], summary["not_run"]) == (1, 0, 4)
+    assert summary["errors"] == [
+        "Step IST-002 requires an earlier pass for IST-001",
+        "Step IST-003 requires an earlier pass for IST-002",
     ]
 
 
@@ -297,12 +299,14 @@ def test_slash_dates_use_calendar_order_across_years():
     second = TestResult("FAT-002", "pass", "OK", "", "01/01/2026")
     summary = _FAT.validate([second, first])
     assert summary["passed"] == 2
-    assert summary["warnings"] == summary["errors"] == []
+    assert summary["errors"] == []
 
-    first.timestamp, second.timestamp = second.timestamp, first.timestamp
+    first.timestamp = second.timestamp
+    assert _FAT.validate([first, second])["passed"] == 1
+
+    second.timestamp = "12/31/2025"
     summary = _FAT.validate([first, second])
     assert summary["passed"] == 1
-    assert summary["warnings"] == []
     assert summary["errors"] == ["Step FAT-002 requires an earlier pass for FAT-001"]
 
 

@@ -71,7 +71,9 @@ Revision P reviews `commissioning/test_sequence_validator`: the FAT sequence wit
 (six chained steps) and the inclusive FAT-001 limit of 100 MOhm are worked by
 hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
 fail with a critical punch item. Revision U closes F20 by rejecting duplicate
-results before counting steps.
+results before counting steps. Each prerequisite must pass and its entire
+timestamp period must end by the dependent step's start. Two date-only
+entries on the same day leave the dependent step unrun.
 
 Revision Q reviews `microgrid/microgrid_ems`: the merit-order dispatch of a PV, BESS and
 diesel fleet is worked by hand (600 kW as 300, 50 and 250 kW grid-connected;

@@ -347,19 +347,16 @@ class TestResultsValidator:
         return start, resolution, date_part is not None
 
     @classmethod
-    def _earlier(cls, first: str, second: str) -> bool | None:
-        """Return None for two date-only entries on the same day.
+    def _earlier(cls, first: str, second: str) -> bool:
+        """Require the first timestamp's entire period to end by the second's start.
 
-        Otherwise require the whole first period to precede the second.
-        Mixed precision, including a date paired with a clock reading on
-        that date, does not establish strict order if the periods overlap.
+        Both inputs must be timestamp strings accepted by _span. Missing,
+        malformed, incomparable or overlapping periods cannot establish order.
         """
         a, b = cls._span(first), cls._span(second)
         if a is None or b is None:
             return False
         (start_a, res_a, dated_a), (start_b, _, dated_b) = a, b
-        if a == b and res_a == timedelta(days=1):
-            return None
         if dated_a != dated_b:  # a time of day alone cannot be placed against a date
             return False
         try:
@@ -368,17 +365,15 @@ class TestResultsValidator:
             return False
 
     def validate(self, results: list[TestResult]) -> dict:
-        """Validate results against expected sequence.
+        """Assess TestResult records in sequence order, with one row per step ID.
 
-        A blocked pass counts as not_run and names the unmet dependency.
-        Duplicate step IDs raise ValueError. Two date-only entries on the
-        same day retain their reported passes with an order warning.
-        Earlier dates establish order and reversed dates block the pass.
-        When either entry includes a time, strict order is required.
+        Duplicate IDs raise ValueError. A pass needs every prerequisite to
+        have a credited pass with a provably earlier timestamp. A blocked pass
+        counts as not_run, names the unmet dependency and cannot satisfy later
+        steps. Two dates on the same day cannot establish order.
         """
         by_id = self._unique(results)
         errors = [f"Unknown step_id '{key}'" for key in by_id if key not in self._step_map]
-        warnings = []
         credited = {}
         failed = not_run = 0
         # Follow the planned sequence, independent of CSV row order.
@@ -392,12 +387,7 @@ class TestResultsValidator:
                 errors.append(error)
             if status == "pass":
                 for dep in step.dependencies:
-                    earlier = self._earlier(credited[dep], r.timestamp) if dep in credited else False
-                    if earlier is None:
-                        warnings.append(
-                            f"Step {r.step_id}: order after {dep} not established from date alone"
-                        )
-                    elif not earlier:
+                    if dep not in credited or not self._earlier(credited[dep], r.timestamp):
                         errors.append(f"Step {r.step_id} requires an earlier pass for {dep}")
                         not_run += 1
                         break
@@ -413,7 +403,6 @@ class TestResultsValidator:
             "failed": failed,
             "not_run": not_run,
             "errors": errors,
-            "warnings": warnings,
         }
 
     def generate_punch_list(self, results: list[TestResult]) -> list[PunchItem]:

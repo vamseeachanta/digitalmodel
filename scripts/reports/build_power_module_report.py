@@ -462,7 +462,7 @@ INVENTORY_P = {
         "depending on the step before; generate_all_phases; validate_dependencies (unknown ids)."),
     "TestResultsValidator": (
         "Expected sequence; results as records or a CSV file.",
-        "validate returns counts, errors and warnings. Duplicate step ids raise ValueError. "
+        "validate returns counts and errors. Duplicate step ids raise ValueError. "
         "A pass that misses an inclusive "
         "R >= or R <= limit in Ohm, kOhm, MOhm or GOhm is judged a fail. generate_punch_list: one "
         "critical item per fail; CSV and Markdown export."),
@@ -1066,7 +1066,7 @@ nav a {{ margin-right: 1em; }}
 <p><code>{MODULE_O}</code> (revision O) gives the Ralph Lee (1982) incident energy E = 2.142 × 10<sup>6</sup> V I<sub>bf</sub> t / D² in J/cm² (V in kV, I<sub>bf</sub> in kA, t in s, D in mm) and the boundary D<sub>B</sub> = √(2.142 × 10<sup>6</sup> V I<sub>bf</sub> t / E<sub>B</sub>) at E<sub>B</sub> = 1.2 cal/cm² (5.0208 J/cm²) unless the caller sets it. Inshaw and Wilson (2004), eqs (9) and (11), state the cal/cm² form with 5.12 × 10<sup>5</sup> [P]. The voltage flag checks only 0.208 to 15 kV and does not establish applicability; no PPE category is assigned. <code>arc_flash_incident_energy</code> uses Lee above 15 kV for open-air electrodes and the IEEE 1584-2018 VCB model from 0.208 to 15 kV; the VCB coefficients come from a public third-party implementation and were not checked against the standard, which is not held [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_O, INVENTORY_O)}</tbody></table>
 <p class="caption">Table 5d. Module-level public names of <code>{MODULE_O}</code>.</p>
-<p><code>{MODULE_P}</code> (revision P) builds a fixed sequence per phase from five template steps, each depending on the step before, then adds one step per subsystem. It judges only a criterion of the form R &gt;= x or R &lt;= x in Ohm, kOhm, MOhm or GOhm, inclusive, in exact decimal arithmetic; any other criterion, such as R &gt;= 1 MOhm per km, keeps the stated status. The template criteria (for example 100 MOhm insulation resistance at 1 kV DC and 1 Ohm grounding resistance) are module choices with no cited standard [S]. A pass requires credited prerequisites. Each prerequisite period must end by the dependent start. Two date-only readings on the same day retain credit with a warning that order is unknown. A malformed UTC offset cannot establish order [S].</p>
+<p><code>{MODULE_P}</code> (revision P) builds a fixed sequence per phase from five template steps, each depending on the step before, then adds one step per subsystem. It judges only a criterion of the form R &gt;= x or R &lt;= x in Ohm, kOhm, MOhm or GOhm, inclusive, in exact decimal arithmetic; any other criterion, such as R &gt;= 1 MOhm per km, keeps the stated status. The template criteria (for example 100 MOhm insulation resistance at 1 kV DC and 1 Ohm grounding resistance) are module choices with no cited standard [S]. A pass requires credited prerequisites. Each prerequisite period must end by the dependent start. Two dates on the same day cannot establish order. A blocked step counts as unrun and cannot satisfy later prerequisites. A malformed UTC offset cannot establish order [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_P, INVENTORY_P)}</tbody></table>
 <p class="caption">Table 5e. Module-level public names of <code>{MODULE_P}</code>.</p>
 <p><code>{MODULE_Q}</code> (revision Q) dispatches the available assets in (priority, marginal cost) order until the load is met; each battery respects its own rating and shares the controller discharge limit, which in island mode adds a 0.20 SOC reserve to the floor. Grid-connected, the grid covers any shortfall; once the island detector trips, the shortfall is unserved load. The merit order, the 0.20 island reserve and the 0.30 black-start SOC are module choices; the docstring names IEEE 1547.4-2011 but no clause [S].</p>
@@ -1254,7 +1254,9 @@ Revision P reviews `{MODULE_P}`: the FAT sequence with one subsystem
 (six chained steps) and the inclusive FAT-001 limit of 100 MOhm are worked by
 hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
 fail with a critical punch item. Revision U closes F20 by rejecting duplicate
-results before counting steps.
+results before counting steps. Each prerequisite must pass and its entire
+timestamp period must end by the dependent step's start. Two date-only
+entries on the same day leave the dependent step unrun.
 
 Revision Q reviews `{MODULE_Q}`: the merit-order dispatch of a PV, BESS and
 diesel fleet is worked by hand (600 kW as 300, 50 and 250 kW grid-connected;

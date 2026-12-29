@@ -126,15 +126,13 @@
       "errors": [],
       "failed": 0,
       "not_run": 5,
-      "passed": 1,
-      "warnings": []
+      "passed": 1
     },
     "below_limit": {
       "errors": [],
       "failed": 1,
       "not_run": 5,
-      "passed": 0,
-      "warnings": []
+      "passed": 0
     },
     "below_limit_punch": [
       "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"

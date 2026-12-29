@@ -272,9 +272,9 @@ def assert_commissioning_oracle(cm):
     assert cm["fat_dependencies"] == [[]] + [[f"FAT-{k:03d}"] for k in range(1, 6)]
     assert cm["fat_001_criterion"] == "R >= 100 MOhm"
     # 0.1 GOhm = 1e8 ohm, equal to the 100 MOhm limit; the limit is inclusive, so the pass stands.
-    assert cm["at_limit"] == {"passed": 1, "failed": 0, "not_run": 5, "errors": [], "warnings": []}
+    assert cm["at_limit"] == {"passed": 1, "failed": 0, "not_run": 5, "errors": []}
     # 99.9 MOhm misses the limit, so a stated pass is judged a fail with a critical punch item.
-    assert cm["below_limit"] == {"passed": 0, "failed": 1, "not_run": 5, "errors": [], "warnings": []}
+    assert cm["below_limit"] == {"passed": 0, "failed": 1, "not_run": 5, "errors": []}
     assert cm["below_limit_punch"] == [
         "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"]
     assert cm["f20_duplicate"] == "ValueError: duplicate result for FAT-001"
@@ -287,14 +287,14 @@ def test_commissioning_oracle_on_committed_and_replayed_results():
 
 def test_wrong_commissioning_value_fails_oracle():
     case = builder().calculate()["commissioning"]
-    case["at_limit"] = {"passed": 0, "failed": 1, "not_run": 5, "errors": [], "warnings": []}  # an exclusive limit
+    case["at_limit"] = {"passed": 0, "failed": 1, "not_run": 5, "errors": []}  # an exclusive limit
     with pytest.raises(AssertionError):
         assert_commissioning_oracle(case)
 
 
 def test_f20_counted_once_fails_oracle():
     case = builder().calculate()["commissioning"]
-    case["f20_duplicate"] = {"passed": 0, "failed": 1, "not_run": 5, "errors": [], "warnings": []}  # a retest replacing the pass
+    case["f20_duplicate"] = {"passed": 0, "failed": 1, "not_run": 5, "errors": []}  # a retest replacing the pass
     with pytest.raises(AssertionError):
         assert_commissioning_oracle(case)
 
