@@ -20,6 +20,8 @@ import pandas as pd
 from pydantic import BaseModel, Field
 from scipy import stats as sp_stats
 
+from digitalmodel.common.validate import finite_values
+
 
 # ---------------------------------------------------------------------------
 # Time series statistics
@@ -125,26 +127,25 @@ def generate_range_graph(
     """Generate range graph data from time histories at multiple positions.
 
     Args:
-        arc_lengths: 1D array of arc length positions (m), shape (n_positions,).
-        time_histories: 2D array, shape (n_timesteps, n_positions).
-        variable_name: Name of the variable.
+        arc_lengths: Nonempty 1D array of finite real positions in metres.
+        time_histories: Finite real readings, one column per position and
+            at least one time step. A single position also accepts a 1D series.
+        variable_name: Text label for the plotted variable.
 
     Returns:
         RangeGraphData with statistics at each position.
     """
-    histories = np.asarray(time_histories, dtype=float)
+    positions = finite_values("arc_lengths", arc_lengths)
+    histories = finite_values("time_histories", time_histories)
     if histories.ndim == 1:
         histories = histories[:, None]
-    if (histories.ndim != 2 or not histories.size or np.ndim(arc_lengths) != 1
-            or histories.shape[1] != len(arc_lengths)):
+    if (positions.ndim != 1 or histories.ndim != 2 or not histories.size
+            or histories.shape[1] != len(positions)):
         raise ValueError("Expected one nonempty history per arc length")
-    if (np.ma.is_masked(time_histories) or not np.isfinite(histories).all()
-            or not np.isfinite(arc_lengths).all()):
-        raise ValueError("Arc lengths and time histories must be finite")
 
     return RangeGraphData(
         variable_name=variable_name,
-        arc_lengths=list(arc_lengths),
+        arc_lengths=positions.tolist(),
         mean_values=histories.mean(axis=0).tolist(),
         max_values=histories.max(axis=0).tolist(),
         min_values=histories.min(axis=0).tolist(),

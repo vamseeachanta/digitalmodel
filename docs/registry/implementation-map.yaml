@@ -26884,22 +26884,22 @@ families:
   implementations:
   - path: src/digitalmodel/orcaflex/postprocessor.py
     symbol: fit_gumbel
-    line: 237
+    line: 238
     kind: function
     what: Fits a maximum-type Gumbel distribution by maximum likelihood and returns quantiles.
     relation: independent
     module: orcaflex/postprocessor.py
-    file_sha256: 8eee5672e3e40bb07943558551fa22315ffba2c7d603ee4e75daaa512a8ea4a5
+    file_sha256: d75d6013f71adfd1986e2668449255cc740ea6f35f11ba338a03e643a9205619
     body_sha256: fdc5c90c838f8dd198842bcaab43fc6b9d0695153db56eb7b7a986edc75c1f0e
     signals: []
   - path: src/digitalmodel/orcaflex/postprocessor.py
     symbol: fit_weibull
-    line: 283
+    line: 284
     kind: function
     what: Estimates Weibull shape, location and scale with degeneracy checks; distinct from zero-location fits.
     relation: independent
     module: orcaflex/postprocessor.py
-    file_sha256: 8eee5672e3e40bb07943558551fa22315ffba2c7d603ee4e75daaa512a8ea4a5
+    file_sha256: d75d6013f71adfd1986e2668449255cc740ea6f35f11ba338a03e643a9205619
     body_sha256: 6e113509970cf47d2989543a0c88be11a50d8f546feb0c377f3697239b4d9477
     signals: []
   - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
@@ -28390,8 +28390,8 @@ other_defects:
   family: extreme-statistics
   path: src/digitalmodel/orcaflex/postprocessor.py
   symbol: fit_weibull
-  line: 283
-  evidence: src/digitalmodel/orcaflex/postprocessor.py:L283-L347
+  line: 284
+  evidence: src/digitalmodel/orcaflex/postprocessor.py:L284-L348
   what: Current source estimates shape, location and scale; the issue describes an earlier fixed-location implementation. Statistical qualification and issue resolution are NOT_EVALUATED by this inventory change.
   status: not_checked
 seed_verification:
