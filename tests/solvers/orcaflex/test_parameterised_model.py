@@ -13,6 +13,7 @@ import pytest
 
 from digitalmodel.solvers.orcaflex.parameterised_model import (
     SPEC_SCHEMA,
+    ModelText,
     ModelTextError,
     SpecApplicationError,
     apply_spec,
@@ -674,6 +675,25 @@ def test_repository_morison_diameters_round_trip():
         {**first, "NormalDragDiameter": 0}, *middle,
         {**last, "NormalHydrodynamicDiameter": 3 * 0.1},
     ]
+
+
+@pytest.mark.parametrize("key", ["NormalDragDiameter", "NormalHydrodynamicDiameter"])
+@pytest.mark.parametrize("partial", [False, True], ids=["full", "port-only"])
+def test_morison_edit_is_independent_with_shared_properties(key, partial):
+    props = {key: 1.6, "AxialDragDiameter": 0}
+    base = {"MorisonElementTypes": dict.fromkeys(["Port", "Starboard"], props)}
+    model = ModelText(base, [])
+    spec = extract(model).spec
+    types = spec["morison_element_types"]
+    if partial:
+        del types["Starboard"]
+    diameter, = types["Port"]
+    types["Port"][diameter] = 2.4
+
+    edited = apply_spec(base, spec)["MorisonElementTypes"]
+    assert edited["Port"] == {key: 2.4, "AxialDragDiameter": 0}
+    assert edited["Starboard"] == {key: 1.6, "AxialDragDiameter": 0}
+    assert props[key] == 1.6
 
 
 @pytest.mark.parametrize("key", ["NormalDragDiameter", "NormalHydrodynamicDiameter"])

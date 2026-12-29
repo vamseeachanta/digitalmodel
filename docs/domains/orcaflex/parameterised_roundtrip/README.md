@@ -76,8 +76,10 @@ when the YAML parser reads them as text.
 
 For Morison element types, `morison_element_types[name]` holds
 `normal_drag_diameter` and `normal_hydrodynamic_diameter` when present.
-Both accept finite nonnegative real values, including zero. The base may
-use exponent notation. Unchanged exponent tokens retain their spelling.
+Both accept finite nonnegative real values, including zero. Editing one
+type leaves the others unchanged even if they share a properties dictionary
+in the base. Unchanged exponent tokens retain their spelling when the YAML
+parser reads them as text.
 Axial diameters, coefficient vectors and drawing settings stay in the residual.
 
 Object types outside the spec (shapes, constraints, links,

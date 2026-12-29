@@ -931,13 +931,23 @@ def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: Obje
 
 
 def _apply_named_list(items: list | dict, named: dict[str, Any], scope: ObjectScope, where: str) -> None:
+    """Apply parameter mappings by name to a list or name-keyed base section.
+
+    _apply_object validates each edited object's base and spec diameters as
+    finite nonnegative reals. Blank base sections accept only an empty spec.
+    """
     by_name = dict(_named_objects(items, where))
     for name, params in named.items():
         if name not in by_name:
             raise SpecApplicationError(
                 f"{where}: object {name!r} is not in the base model; adding objects is outside this slice"
             )
-        _apply_object(by_name[name], params, scope, f"{where}[{name}]")
+        obj = by_name[name]
+        if isinstance(items, dict) and isinstance(items[name], dict):
+            # deepcopy preserves aliases. Detach this name before replacing
+            # properties, even when the spec omits the other name.
+            obj = items[name] = obj.copy()
+        _apply_object(obj, params, scope, f"{where}[{name}]")
 
 
 def apply_spec(base: ModelText | dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
