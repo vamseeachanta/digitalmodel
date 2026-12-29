@@ -2,15 +2,15 @@
   "artifacts": {
     "README.md": "e9b5d01ee4e4b1ae6bdf6c07df974c6e9ffbc2fb8caa7e722d3a3ba5bc26fec4",
     "changes.json": "8b80351dc3c7b4da730f956d0af44bd946f4394ee9e4929c004cca620eb55aaa",
-    "index.html": "f4d51613bd64bc1b98aa3c2a8f059b3f681ce3a663c07d01d6498116f4d996d6",
+    "index.html": "192c15edd1be9b0341d32534373eaa0c292bc1bd32af1a9d88af66d115c59957",
     "results.json": "6352f7af9c87198fdb9a95c5627f2ee72bd7478c7fd80ff6f0d7b4164ee1ca80"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_assessment_module_report.py",
-  "generator_sha256": "df7878d96531e7aee0f5a5ac8884c8ce249423fda3aa7c28d2f01babde8f5f97",
+  "generator_sha256": "ce64fdb262648567c76f01e3f5be2dbab7a31004e36cdb408fa19c0a5d8f386e",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "cd52d0c078dcc310f5770c73a5f1fc3c97875ed5",
+  "reviewed_source_revision": "a6bc338f4ff61d15e9df569c12f0dd19148b6d93",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
