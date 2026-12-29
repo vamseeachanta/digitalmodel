@@ -21,7 +21,7 @@
     "beam_case magnitude True",
     "tee width True"
   ],
-  "f2_detached_plate_ix_mm4": 85743228.82883,
+  "f2_detached_plate_refused": true,
   "fixed_end_moments_kNm": [
     -36.0,
     -36.0
