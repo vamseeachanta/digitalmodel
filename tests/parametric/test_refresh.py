@@ -704,3 +704,17 @@ def test_weather_window_edition_matches_h103_title_page():
     assert expected in refresh.STANDARDS["weather_window"]
     atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "weather_window")
     assert expected in atlas.provenance["standards"]
+
+
+def test_spectral_fatigue_distinguishes_c205_edition_and_amendment():
+    # DNV Bladed 4.17 theory references, entry 61.
+    from digitalmodel.parametric.atlas import Atlas
+
+    expected = {"id": "DNV-RP-C205", "edition": "2019-09", "amendment": "2021-09"}
+    assert expected in refresh.STANDARDS["spectral_fatigue"]
+    atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "spectral_fatigue")
+    assert expected in atlas.provenance["standards"]
+    index = json.loads((refresh.DEFAULT_ATLAS_ROOT / "historical-provenance.json").read_text())
+    manifest = f"atlases/spectral_fatigue/{atlas.atlas_id}/manifest.yaml"
+    record = next(row for row in index["atlases"] if row["manifest"] == manifest)
+    assert record["basis"]["standards"] == atlas.provenance["standards"]
