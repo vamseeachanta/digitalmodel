@@ -13,27 +13,29 @@ waterline at Z = 0. The integrators are exact for the triangulation:
 * displaced volume and its longitudinal centre use the divergence theorem with
   the field (0, 0, x (z - z0)), which vanishes on the waterline plane.
 
-The stern-shape coefficient Cstern (H82 p. 167) is a judgement of section
+The stern-shape coefficient Cstern (H82 p. 166) is a judgement of section
 shape, not a quantity the grid defines, so it is reported as not established
 and left to the caller.
 
 Definitions follow J. Holtrop and G.G.J. Mennen, An approximate power
 prediction method, International Shipbuilding Progress 29 (335), 1982,
-pp. 166-167: ABT at the position where the still-water surface intersects the
-stem, hB the height of its centre above the keel line, LCB forward of 0.5 L as
-a percentage of L, L the waterline length.
+pp. 166-168. LCB is positive forward from the waterline midpoint as a
+percentage of the waterline length (p. 166). ABT is the bulb section area
+where the still-water surface meets the stem (p. 167). Its centre is hB
+above the keel line (p. 168).
 """
 
 from __future__ import annotations
 
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+from digitalmodel.common import validate as v
 from digitalmodel.naval_architecture import kcs_geometry as kg
 
 Vec3 = Tuple[float, float, float]
 Tri = Tuple[Vec3, Vec3, Vec3]
 
-#: KCS full-scale length between perpendiculars (m), offsets-table header.
+#: KCS full-scale length between perpendiculars (m), Tokyo 2015 particulars.
 KCS_LPP_M = kg.KCS_FULL_SCALE["lpp"]
 
 
@@ -72,16 +74,42 @@ def _below(tris: Iterable[Tri], z0: float) -> List[Tri]:
 def section(tris: Sequence[Tri], x: float, waterline_z: float = 0.0) -> Dict:
     """Area [m^2] and centroid height [m] of the immersed section at ``x``.
 
-    ``tris`` is a closed, consistently oriented full-body surface.
+    ``tris`` contains finite real XYZ coordinates in metres, shape (N, 3, 3),
+    for a closed, consistently oriented surface. Either winding is valid.
+    ``x`` and ``waterline_z`` are finite real coordinates in metres. An empty
+    mesh or a station with no immersed area gives zero area and no centroid.
+    At a flat end the section is the limit from inside the hull.
     """
+    x = v.finite("x", x)
+    waterline_z = v.finite("waterline_z", waterline_z)
+    faces = v.finite_values("tris", tris)
+    if faces.shape == (0,):
+        return {"x_m": x, "area_m2": 0.0, "centroid_z_m": None}
+    if faces.ndim != 3 or faces.shape[1:] != (3, 3):
+        raise ValueError("tris must have shape (N, 3, 3)")
+
+    # Clip only triangles that reach the station. Check the immersed surface
+    # for a first station, since a dry overhang may project farther forward.
+    xs = faces[:, :, 0]
+    reaches = (xs.min(axis=1) <= x) & (x <= xs.max(axis=1))
+    wet = _below(faces[reaches].tolist(), waterline_z)
+    first = all(p[0] >= x for tri in wet for p in tri)
     area2 = 0.0
     moment6 = 0.0
-    for tri in _below(tris, waterline_z):
-        seg = _cut(tri, 0, x)
-        if seg is None:
-            continue
+    for tri in wet:
+        if first:
+            # The inward limit consists of side edges on the plane. Exclude
+            # point contacts and coplanar end-cap triangles.
+            edge = [p for p in tri if p[0] == x]
+            if len(edge) != 2:
+                continue
+            p, q = edge
+        else:
+            seg = _cut(tri, 0, x)
+            if seg is None:
+                continue
+            p, q = seg
         n = _normal(tri)
-        p, q = seg
         # In-plane direction of the cut, e_x cross n, in (y, z): (-nz, ny).
         if (q[1] - p[1]) * -n[2] + (q[2] - p[2]) * n[1] < 0:
             p, q = q, p
@@ -140,16 +168,18 @@ def kcs_holtrop_inputs() -> Dict:
 
     Returns ``hull_inputs`` (keyword arguments of the tool except Cstern and
     the appendages), ``derived`` diagnostics and ``not_established`` items.
-    Even keel at the design waterline, so TF = T.
+    Takes no arguments. The committed grid is at even keel at the design
+    waterline, so TF = T.
     """
     grid = kg.workshop_grid_dir()
     surf = kg.build_kcs_surface(grid / "kcs_bow2.dat", grid / "kcs_stn2.dat",
                                 scale=KCS_LPP_M)
-    tris = surf.triangles
     draft = -surf.check.bounds["z"][0]
-    wp = waterplane(tris)
+    wp = waterplane(surf.triangles)
     lwl, beam = wp["length_m"], wp["beam_m"]
-    vol = volume_and_lcb(tris)
+    vol = volume_and_lcb(surf.triangles)
+    # Reuse the numeric array across all four station cuts.
+    tris = v.finite_values("tris", surf.triangles)
     mid = section(tris, 0.0)
     x_stem = wp["x_min_m"]
     bulb = section(tris, x_stem)
@@ -177,18 +207,21 @@ def kcs_holtrop_inputs() -> Dict:
             "waterplane_area_m2": wp["area_m2"],
             "midship_section_area_m2": mid["area_m2"],
             "stem_waterline_x_m": x_stem,
+            "waterline_midpoint_x_m": x_mid_wl,
             "bulb_area_at_fp_m2": bulb_fp["area_m2"],
             "lcb_x_m": vol["centroid_x_m"],
             "block_coefficient_lpp": vol["volume_m3"] / (KCS_LPP_M * beam * draft),
         },
         "not_established": {
             "stern_shape_cstern": (
-                "Cstern (H82 p. 167) is a judgement of afterbody section shape; "
-                "the grid does not define it, so it is a caller input"
+                "Cstern (H82 p. 166) depends on afterbody section shape. "
+                "The grid does not define it, so the caller supplies it."
             ),
         },
         "basis": (
             "KCS workshop surface grid kcs_bow2.dat/kcs_stn2.dat at Lpp 230 m, "
-            "design waterline Z = 0, even keel; X positive aft, origin at midship"
+            "design waterline Z = 0, even keel. X is positive aft from the Lpp "
+            "midpoint (midships). Holtrop LCB is positive forward from the Lwl "
+            "midpoint in percent of Lwl. CWP uses Lwl and waterline beam."
         ),
     }
