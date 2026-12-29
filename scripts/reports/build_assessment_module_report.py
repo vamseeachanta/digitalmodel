@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Asset integrity assessment module analysis",
     subtitle="Paris-law crack growth integration and the Level 1 wall-thickness screen",
     package=PACKAGE,
-    reviewed_revision="2cb3de0ac7e04196ac0fc3cb81c9a9fd258bc8d7",
+    reviewed_revision="a6bc338f4ff61d15e9df569c12f0dd19148b6d93",
     builder="scripts/reports/build_assessment_module_report.py",
     report_test="tests/reporting/test_assessment_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "fe_crack_growth", "level1_screener")]
@@ -37,7 +37,9 @@ SPEC = kit.ReportSpec(
               "F1 narrows to fifteen modules."},
              {"revision": "C", "date": "2026-12-26", "change":
               "Audit 011 preserves threshold equality at supplied knots and after scaling. "
-              "The eight hand checks retain their values."}],
+              "The eight hand checks retain their values."},
+             {"revision": "D", "date": "2026-12-28", "change":
+              "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged."}],
     readme_intro=("inventories `fe_crack_growth` (exact Paris-law integration of a\n"
                   "supplied piecewise-linear ΔK(a) table, with threshold arrest) and\n"
                   "`level1_screener` (Level 1 minimum measured thickness against the B31.8, B31.4\n"

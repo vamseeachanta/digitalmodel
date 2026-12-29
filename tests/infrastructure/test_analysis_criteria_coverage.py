@@ -221,7 +221,7 @@ VALIDATION_VERDICT_MODULES = {
     "cylinder_stats.py": "settled = ",
     "double_body_form_factor.py": "stable = ",
     "floating_body.py": "monotone = all(p2 <= p1 * 1.05",
-    "free_surface_closed_form.py": "verdict = PASS if",
+    "free_surface_closed_form.py": "criterion.evaluate(value, Quantity(_exact(reference), unit))",
     "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
     "maccamy_fuchs.py": "within_force = ",
     "referent_free_resistance.py": "if identity_residual <=",
