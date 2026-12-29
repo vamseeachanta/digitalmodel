@@ -43,7 +43,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
-from digitalmodel.common import validate as _validate
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -81,7 +81,7 @@ def _validate_finite_inputs(**inputs: float | None) -> None:
         ):
             continue
         try:
-            _validate.finite(name, value)
+            validate.finite(name, value)
         except (TypeError, ValueError) as exc:
             raise ValueError(f"{name} must be a finite number") from exc
 
@@ -89,8 +89,7 @@ def _validate_finite_inputs(**inputs: float | None) -> None:
 def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
     """Brinch Hansen bearing-capacity factors (Nc, Nq, Ngamma)."""
     _validate_finite_inputs(phi_deg=phi_deg)
-    if phi_deg < 0.0:
-        raise ValueError("friction_angle_deg (friction angle) must be non-negative")
+    phi_deg = validate.non_negative("phi_deg", phi_deg)
     if phi_deg >= 90.0:
         raise ValueError(f"friction_angle_deg (friction angle) must be below 90 deg, got {phi_deg!r}")
     phi = math.radians(phi_deg)
@@ -258,26 +257,41 @@ def mudmat_bearing_capacity(
         horizontal_load_kn=horizontal_load_kn,
         moment_other_axis_knm=moment_other_axis_knm,
     )
-    # Use binary64 before abs(), products and division. Fixed-width NumPy
-    # integers can wrap on abs(min_int) and on gamma' times depth.
-    width_b_m, length_l_m = float(width_b_m), float(length_l_m)
-    moment_knm, moment_other_axis_knm = float(moment_knm), float(moment_other_axis_knm)
-    vertical_load_kn, horizontal_load_kn = float(vertical_load_kn), float(horizontal_load_kn)
-    embedment_depth_m = float(embedment_depth_m)
-    submerged_unit_weight_kn_m3 = float(submerged_unit_weight_kn_m3)
-    if submerged_unit_weight_kn_m3 < 0.0:
-        raise ValueError("submerged_unit_weight_kn_m3 must be non-negative")
-    if width_b_m <= 0.0 or length_l_m <= 0.0:
-        raise ValueError("foundation width and length must be positive")
-    if width_b_m > length_l_m:
+    # #5364, #5990, #7896: every numeric input goes through common.validate.
+    # _validate_finite_inputs raises its type refusals (booleans, arrays,
+    # masked, time, complex, text, None) as ValueError naming the argument;
+    # validate.positive and non_negative then check each domain and return a
+    # binary64 float, so fixed-width NumPy integers cannot wrap later.
+    width_b_m = validate.positive("width_b_m", width_b_m)
+    length_l_m = validate.positive("length_l_m", length_l_m)
+    embedment_depth_m = validate.non_negative("embedment_depth_m", embedment_depth_m)
+    submerged_unit_weight_kn_m3 = validate.non_negative(
+        "submerged_unit_weight_kn_m3", submerged_unit_weight_kn_m3
+    )
+    vertical_load_kn = validate.positive("vertical_load_kn", vertical_load_kn)
+    moment_knm = validate.finite("moment_knm", moment_knm)
+    undrained_shear_strength_kpa = (
+        None
+        if undrained_shear_strength_kpa is None
+        else validate.finite("undrained_shear_strength_kpa", undrained_shear_strength_kpa)
+    )
+    friction_angle_deg = (
+        None
+        if friction_angle_deg is None
+        else validate.finite("friction_angle_deg", friction_angle_deg)
+    )
+    effective_cohesion_kpa = validate.finite("effective_cohesion_kpa", effective_cohesion_kpa)
+    interface_friction_angle_deg = (
+        None
+        if interface_friction_angle_deg is None
+        else validate.finite("interface_friction_angle_deg", interface_friction_angle_deg)
+    )
+    horizontal_load_kn = validate.non_negative("horizontal_load_kn", horizontal_load_kn)
+    moment_other_axis_knm = validate.finite("moment_other_axis_knm", moment_other_axis_knm)
+    # A width equal to the length within rounding (B = 3 * 0.1, L = 0.3) is square.
+    if width_b_m > length_l_m and not math.isclose(width_b_m, length_l_m, rel_tol=1e-9):
         raise ValueError("width_b_m must be the shorter plan dimension (B <= L)")
-    if embedment_depth_m < 0.0:
-        raise ValueError("embedment_depth_m must be non-negative")
-    if vertical_load_kn <= 0.0:
-        raise ValueError("vertical_load_kn must be positive")
-    if horizontal_load_kn < 0.0:
-        raise ValueError("horizontal_load_kn must be nonnegative")
-    if eccentricity_axis not in ("B", "L"):
+    if not isinstance(eccentricity_axis, str) or eccentricity_axis not in ("B", "L"):
         raise ValueError("eccentricity_axis must be 'B' or 'L'")
     # #5990: a negative strength or interface angle gives a negative capacity.
     if undrained_shear_strength_kpa is not None and undrained_shear_strength_kpa < 0.0:

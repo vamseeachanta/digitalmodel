@@ -1,10 +1,22 @@
 # Mudmat calculator input validation
 
-The mudmat calculator rejects NaN, positive infinity, negative infinity,
-Python and NumPy Boolean values, complex values, text, `np.timedelta64` and
-`np.datetime64` for every supplied numeric argument. A `ValueError` names the
-argument before bearing or sliding arithmetic starts. This applies to soil
-arguments even when the selected drainage condition does not use them.
+The mudmat calculator checks every supplied number with
+`digitalmodel.common.validate` before bearing or sliding arithmetic starts.
+Type and finiteness checks apply even to unused soil arguments. The soil
+friction angle (`friction_angle_deg`) must be in [0, 90) degrees for drained
+soil. For undrained soil, the calculator accepts any finite value for this
+argument or `None` and uses zero degrees in the calculation.
+
+Python and NumPy real scalars and zero-dimensional numeric arrays are
+converted to `float`. The calculator rejects NaN, infinities, Booleans
+(including NumPy Booleans and zero-dimensional Boolean arrays), arrays with
+one or more dimensions, masked values, time and date values, complex numbers
+and text in numeric arguments. Only the three optional soil arguments listed
+below may be `None`. Invalid inputs raise `ValueError`.
+
+`condition` must be text matching `undrained` or `drained` after trimming
+whitespace and ignoring case. `eccentricity_axis` must be `B` or `L`.
+Neither accepts `None`.
 
 ## Revision history
 
@@ -17,24 +29,43 @@ arguments even when the selected drainage condition does not use them.
 | 5 | 2026-12-23 | #5990: refuse negative strength, an interface angle outside [0, 90) deg, a drained soil angle of 90 deg or more, and any non-finite factor or capacity from overflow. |
 | 6 | 2026-12-24 | #5990: check every numeric argument with the shared `digitalmodel.common.validate.finite`, so NumPy Booleans, `np.timedelta64`, `np.datetime64`, complex values and text are refused with `ValueError`; list `moment_other_axis_knm` (main's two-way eccentricity). |
 | 7 | 2026-12-26 | #5990 review. Reject missing required numbers and Boolean configuration values, check both moments and retain precision near zero friction. |
+| 8 | 2026-12-26 | #7896: check each numeric argument's domain with `validate.positive`, `validate.non_negative` or `validate.finite`, naming the argument; refuse a non-text `eccentricity_axis` (main already refuses 0-d Boolean and 1-element arrays since revision 6); treat B = L within rounding as square; re-record the atlas. |
+| 9 | 2026-12-26 | Merge revisions 5 to 7 with revision 8: type refusals keep the `ValueError` of revision 6, and every non-finite factor or capacity is refused as in revision 5, so no inf or nan result remains below 90 deg. |
 
 ## Input contract
 
-Both `bearing_capacity_factors(phi_deg)` and `mudmat_bearing_capacity(...)`
-validate finiteness. The mudmat numeric arguments are:
+`bearing_capacity_factors(phi_deg)` accepts a finite `phi_deg` in [0, 90) deg
+(`validate.non_negative`, then a check below 90 deg from #5990). `mudmat_bearing_capacity(...)` checks its
+12 numeric arguments with these `digitalmodel.common.validate` domains:
 
-- `width_b_m`, `length_l_m`, `embedment_depth_m`;
-- `submerged_unit_weight_kn_m3`, `undrained_shear_strength_kpa`,
-  `friction_angle_deg`, `effective_cohesion_kpa`,
-  `interface_friction_angle_deg`;
-- positive `vertical_load_kn`, signed `moment_knm` and `moment_other_axis_knm`,
-  and nonnegative `horizontal_load_kn`.
+- positive (`validate.positive`): `width_b_m`, `length_l_m`,
+  `vertical_load_kn`;
+- zero or positive (`validate.non_negative`): `embedment_depth_m`,
+  `submerged_unit_weight_kn_m3`, `horizontal_load_kn`;
+- finite (`validate.finite`), then a sign or range check (#5990):
+  `undrained_shear_strength_kpa` and `effective_cohesion_kpa` zero or positive,
+  `interface_friction_angle_deg` in [0, 90) deg, and `friction_angle_deg` in
+  [0, 90) deg through `bearing_capacity_factors` in the drained condition;
+- finite only (`validate.finite`): `moment_knm`, `moment_other_axis_knm`.
+
+Width must be at most the length. The calculator accepts a slightly larger
+width when `math.isclose(width_b_m, length_l_m, rel_tol=1e-9)` holds.
+For example, `3 * 0.1` m by `0.3` m passes the square check. The calculation
+uses the supplied dimensions without rounding them.
+
+A negative drained `friction_angle_deg` is refused by
+`bearing_capacity_factors`, so the message names `phi_deg`. `moment_knm`,
+`moment_other_axis_knm` and `effective_cohesion_kpa` default to 0; passing
+`None` for them raises a `ValueError` that names the argument (since
+revision 7).
 
 The three optional arguments `undrained_shear_strength_kpa`, `friction_angle_deg`,
 and `interface_friction_angle_deg` may be `None` where the selected condition
 permits it. Undrained calculation requires shear strength; drained calculation
 requires friction angle. A missing interface angle defaults to the soil friction
-angle in the drained sliding calculation.
+angle in the drained sliding calculation. With a positive horizontal load,
+the drained calculation rejects zero friction angle and zero effective
+cohesion together.
 
 Python's [3.11 `math.isfinite` reference](https://docs.python.org/3.11/library/math.html#math.isfinite)
 defines NaN and both infinities as non-finite, and zero as finite. Each value must
@@ -43,7 +74,7 @@ accepted), as `digitalmodel.common.validate.finite` checks; Boolean rejection is
 part of that check. The existing physical range checks still
 apply after this validation. The range limits added by #5990 (negative strength,
 interface angle, drained soil angle below 90 degrees) and the overflow refusal are
-described below. No engineering coefficient or unit-weight sign limit is introduced.
+described below. The submerged unit weight must remain nonnegative.
 
 ## Worked example
 
@@ -165,6 +196,7 @@ Overflow points for the 4 m x 4 m drained fixture.
 The tests cover both drainage conditions, both moment axes, invalid scalars,
 optional soil inputs and workflow screening limits. Normal pytest collection
 runs the worked geometry example through `doctest.testfile`.
+Revision 8 adds the named domain checks and the square-within-rounding test.
 
 Other geotechnical calculators require a separate audit. Reading the current
 source gives the following inventory; it does not establish exhaustive input
@@ -182,4 +214,5 @@ Finite input alone does not guarantee finite output: extreme finite values may
 overflow. Since #5990 this calculator refuses such an overflow (see above) rather
 than report it. Wider physical validity limits, such as a realistic upper soil
 angle, and validation in other calculators remain outside this change.
-The undrained atlas retains its grid values.
+Revision 8 changes the calculator source, so the mudmat atlas is re-recorded
+under a new fingerprint; the undrained atlas retains its grid values.

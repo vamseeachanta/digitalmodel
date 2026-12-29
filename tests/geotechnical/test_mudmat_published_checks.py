@@ -158,7 +158,7 @@ def test_no_bearing_capacity_once_the_base_slides():
     result = _undrained(321.0)  # su * A = 320 kN
     assert result.vertical_capacity_kn == 0.0
     assert "slides" in result.notes[-1]
-    with pytest.raises(ValueError, match="horizontal_load_kn must be nonnegative"):
+    with pytest.raises(ValueError, match="horizontal_load_kn must be finite and nonnegative"):
         _undrained(-1.0)
 
 
