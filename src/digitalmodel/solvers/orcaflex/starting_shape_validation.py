@@ -123,8 +123,13 @@ def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
     lines = model.get("Lines")
     if not isinstance(lines, list):
         return findings
-    general = model.get("General")
-    si = isinstance(general, dict) and general.get("UnitsSystem") == "SI"
+    # A later General mapping only changes units if it assigns the selector.
+    si = False
+    for section, general in model.items():
+        if isinstance(section, str) and section.casefold() == "general" and isinstance(general, dict):
+            for key, value in general.items():
+                if isinstance(key, str) and key.casefold() == "unitssystem":
+                    si = value == "SI"
     unresolved = _has_dependencies(model)
     for index, line in enumerate(lines):
         if not isinstance(line, dict) or line.get("StaticsStep1") != "User specified":

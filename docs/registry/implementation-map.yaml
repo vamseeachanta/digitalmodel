@@ -8239,23 +8239,23 @@ families:
     body_sha256: 56c3ef3b9f1f4aceb193eb1f587d1485752284f8fd447d2fa5150ce2651cc19f
   - path: &a83a4b59805 src/digitalmodel/solvers/orcaflex/yaml_validator.py
     symbol: &a9f3972672d OrcaFlexYAMLValidator._detect_format
-    line: 319
+    line: 389
     kind: writer
     what: *ae08252f3a6
     signals: *a509c5dfbb2
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 42bae4e76773548660d4a5d7a4ed7ceac777ba63b72a94daff96b16504ac545d
+    file_sha256: 19be46bb8e2e0cd311a5176771df8ec8087cb7457b2d065153b0a8ba23a3f150
     body_sha256: 1e3cd65b06b451a792d2d39c9a44367786720f64d7d56b34b796665491330673
   - path: *a83a4b59805
     symbol: &a59323f0dd2 OrcaFlexYAMLValidator._check_singular_section_keys
-    line: 790
+    line: 826
     kind: writer
     what: *ae08252f3a6
     signals: *a509c5dfbb2
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 42bae4e76773548660d4a5d7a4ed7ceac777ba63b72a94daff96b16504ac545d
+    file_sha256: 19be46bb8e2e0cd311a5176771df8ec8087cb7457b2d065153b0a8ba23a3f150
     body_sha256: d7924e8c5a3175eb8319129a8b161d1eb5015e4e94b227eccd201f11fc3f9a12
   - path: &af0f794c6aa src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
     symbol: OrcaWaveOrchestrator._create_vessel_config
@@ -32858,102 +32858,102 @@ rejected_candidates:
   families: [wave-spectra]
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator
-  line: 174
+  line: 232
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator.validate_file
-  line: 192
+  line: 250
   reason: *a0957e52299
   families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator.validate_directory
-  line: 282
+  line: 352
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *a83a4b59805
   symbol: *a9f3972672d
-  line: 319
+  line: 389
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *a83a4b59805
   symbol: &a37c572453f OrcaFlexYAMLValidator._validate_flat_format
-  line: 349
+  line: 419
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *a83a4b59805
   symbol: *a37c572453f
-  line: 349
+  line: 419
   families: [*a4a6997f7bf]
   reason: *aa4e066eaf8
 - path: *a83a4b59805
   symbol: &a22d7c7ae30 OrcaFlexYAMLValidator._validate_include_format
-  line: 407
+  line: 479
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a83a4b59805
   symbol: *a22d7c7ae30
-  line: 407
+  line: 479
   families: [*a4a6997f7bf]
   reason: *aa4e066eaf8
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator._validate_fragment
-  line: 460
+  line: 532
   reason: *a0957e52299
   families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
 - path: *a83a4b59805
   symbol: &afb88b6823b OrcaFlexYAMLValidator._validate_environment
-  line: 502
+  line: 564
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *a83a4b59805
   symbol: *afb88b6823b
-  line: 502
+  line: 564
   families: [*a4a6997f7bf]
   reason: *aa4e066eaf8
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator._validate_general
-  line: 540
+  line: 594
   reason: *a0957e52299
   families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator._validate_vessels
-  line: 636
+  line: 690
   families: *af82562913d
   reason: *aa4e066eaf8
 - path: *a83a4b59805
   symbol: &af3b75b29b0 OrcaFlexYAMLValidator._validate_line_types
-  line: 688
+  line: 736
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *a83a4b59805
   symbol: *af3b75b29b0
-  line: 688
+  line: 736
   families: [*a4a6997f7bf]
   reason: *aa4e066eaf8
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator._validate_lines
-  line: 716
+  line: 764
   families: [*a4a6997f7bf]
   reason: *aa4e066eaf8
 - path: *a83a4b59805
   symbol: *a59323f0dd2
-  line: 790
+  line: 826
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator._check_invalid_properties
-  line: 806
+  line: 842
   reason: *a0957e52299
   families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator._check_invalid_properties_recursive
-  line: 816
+  line: 852
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *a83a4b59805
   symbol: validate_orcaflex_yaml
-  line: 827
+  line: 863
   reason: *a0957e52299
   families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
 - path: *af0f794c6aa
@@ -39665,7 +39665,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator
-  line: 174
+  line: 232
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -48261,21 +48261,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/starting_shape_validation.py
   symbol: _validate_line
-  line: 185
+  line: 190
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/starting_shape_validation.py
   symbol: _validate_lengths
-  line: 225
+  line: 230
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/starting_shape_validation.py
   symbol: _validate_endpoints
-  line: 295
+  line: 307
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -48366,49 +48366,49 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a83a4b59805
   symbol: ValidationIssue
-  line: 30
+  line: 32
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a83a4b59805
   symbol: ValidationResult
-  line: 48
+  line: 50
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a83a4b59805
   symbol: *a22d7c7ae30
-  line: 407
+  line: 479
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator._validate_wave_trains
-  line: 563
+  line: 617
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator._validate_vessel_types
-  line: 589
+  line: 643
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator._validate_vessels
-  line: 636
+  line: 690
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator._validate_lines
-  line: 716
+  line: 764
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -57578,7 +57578,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a83a4b59805
   symbol: OrcaFlexYAMLValidator
-  line: 174
+  line: 232
   families:
   - *ada1ca9f368
   disposition: needs_review

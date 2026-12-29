@@ -1,0 +1,1 @@
+- OrcaFlex YAML validation uses the last explicit unit selector for starting shapes, checks mixed-case line and vessel sections together, and rejects misplaced wave properties, invalid water depths and collection-valued type names.

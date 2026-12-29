@@ -36,8 +36,62 @@ def tmp_yaml(tmp_path):
 
 
 # -----------------------------------------------------------------------
-# Valid flat YAML
+# Flat YAML
 # -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("strict", [False, True])
+class TestMixedCaseSections:
+    @pytest.mark.parametrize("general", [
+        "General: {UnitsSystem: SI}\ngeneral: {StageDuration: [10]}",
+        "general: {UnitsSystem: SI}\nGeneral: {StageDuration: [10]}",
+        "General: {UnitsSystem: US, unitsSystem: SI}",
+    ])
+    def test_effective_units_for_geometry(self, tmp_yaml, strict, general):
+        # G0.6: (110 - 100) / 100 = 10%, exceeding the 0.1% limit.
+        path = tmp_yaml(general + "\n" + textwrap.dedent("""\
+            Lines:
+            - Name: L
+              StaticsStep1: User specified
+              StartingShapeX, StartingShapeY, StartingShapeZ:
+              - [0, 0, 0]
+              - [110, 0, 0]
+              LineType, Length, NumberOfSegments:
+              - [Chain, 100, 1]
+        """))
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        arc, = (f for f in result.starting_shapes if f.check == "arc_length")
+        assert not result.valid and arc.status == "FAIL"
+        assert arc.actual == pytest.approx(0.10)
+        assert arc.limit == pytest.approx(0.001)
+
+    @pytest.mark.parametrize(("section", "bad", "prop"), [
+        ("Lines", "StaticsStep1: User specified", "StartingShape"),
+        ("VesselTypes", "ReferenceOrigin: [0, 0, 0]", "ReferenceOrigin"),
+    ])
+    @pytest.mark.parametrize("lower_first", [True, False])
+    def test_earlier_object_checked(self, tmp_yaml, strict, section, bad, prop, lower_first):
+        first, second = (section.lower(), section) if lower_first else (section, section.lower())
+        path = tmp_yaml(f"{first}: [{{Name: A, {bad}}}]\n{second}: [{{Name: B}}]")
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        assert not result.valid
+        assert any(issue.property == prop for issue in result.errors)
+
+    @pytest.mark.parametrize("objects", ["", "Lines: [{Name: L}]"])
+    def test_top_level_wave_errors(self, tmp_yaml, strict, objects):
+        path = tmp_yaml("general: {UnitsSystem: SI}\nWaveHs: 2.5\nWaterDepth: -2\n" + objects)
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        assert not result.valid
+        assert {i.property for i in result.errors} == {"WaveHs", "WaterDepth"}
+
+    @pytest.mark.parametrize("kind", ["Line", "Vessel"])
+    @pytest.mark.parametrize("lower", [True, False])
+    def test_collection_type_name(self, tmp_yaml, strict, kind, lower):
+        section = kind.lower() if lower else kind
+        path = tmp_yaml(f"{kind}Types: [{{Name: [T]}}]\n{section}s: [{{Name: A, {kind}Type: T}}]")
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        assert not result.valid
+        assert any(f"{kind}Types[0]" in i.message and "Name" in i.message for i in result.errors)
 
 
 class TestValidFlatYAML:
