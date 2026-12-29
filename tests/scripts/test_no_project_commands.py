@@ -164,6 +164,7 @@ EXPECTED_COUNTS = {
     "scripts/oss_pilots/fatpack_pilot.py": 1,
     "scripts/oss_pilots/fatpack_v1_half_residue.py": 1,
     "scripts/oss_pilots/flife_pilot.py": 1,
+    "scripts/oss_pilots/virocon_contour_crosscheck.py": 1,
 }
 
 
