@@ -443,15 +443,17 @@ WORKFLOW = {"sea": {"hs": 2.0, "tp": 10.0, "n_components": 16, "horizon": 60.0, 
 
 
 def calculate_workflow():
-    """Revision P: generic_vessel_rao at resonance, one router run, F26 and F27."""
+    """Report the fixed revision P demo case, including F26 and F27."""
     from digitalmodel.motion_forecast.workflow import generic_vessel_rao, router
 
     w, rao = WORKFLOW, generic_vessel_rao()
 
-    def amp_phase(h):
-        return {"amplitude": abs(h), "phase_deg": math.degrees(math.atan2(h.imag, h.real))}
-
-    at_res = {d: amp_phase(rao.H(d, 2.0 * math.pi / t, 0.0)) for d, t in w["resonance_periods_s"].items()}
+    # As for the mirrored RAOs, drop platform-dependent last bits only in the report.
+    at_res = {}
+    for dof, period in w["resonance_periods_s"].items():
+        h = rao.H(dof, 2.0 * math.pi / period, 0.0)
+        at_res[dof] = {"amplitude": round(abs(h), 12),
+                       "phase_deg": math.degrees(math.atan2(h.imag, h.real))}
     cfg = {"motion_forecast": {k: dict(w[k]) for k in ("sea", "rao", "asset")}}
     res = router(cfg)["motion_forecast"]["results"]
     empty = router({})["motion_forecast"]["results"]
@@ -462,7 +464,7 @@ def calculate_workflow():
         "heave_at_0_01_rad_s": abs(rao.H("heave", 0.01, 0.0)),
         "router_run": {"n_components": res["n_components"], "horizon": res["horizon"],
                        "n_samples": len(res["t"]), "t_first": res["t"][0], "t_last": res["t"][-1],
-                       "significant": res["significant"]},
+                       "significant": {d: round(v, 12) for d, v in res["significant"].items()}},
         "f26_empty_config": {"n_components": empty["n_components"], "horizon": empty["horizon"],
                              "n_samples": len(empty["t"])},
         "f27_roll_head_over_beam": abs(rao.H("roll", roll_w, 0.0)) / abs(rao.H("roll", roll_w, 90.0)),
@@ -954,7 +956,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M), <code>irf</code> (section 5.11, revision N) and <code>cummins</code> (section 5.12, revision O) are worked by hand; <code>workflow</code> is left to a follow-up report. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M), <code>irf</code> (section 5.11, revision N) <code>cummins</code> (section 5.12, revision O) and <code>workflow</code> (section 5.13, revision P) include hand checks. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -1144,7 +1146,9 @@ No defect is found.
 Revision P works `workflow` by hand: the generic RAO at resonance has
 amplitude 1 / (2 zeta), lagging by 90 deg, times its roll-off and wave-number
 factors (heave 1.979656 m/m,
-pitch 3.126409 deg/m, roll 11.910291 deg/m). Two findings are open: F26, an
+pitch 3.126409 deg/m, roll 11.910291 deg/m). The report rounds resonance
+amplitudes and significant motions to 12 decimal places so that differences
+in the last binary digits do not affect a rebuild. Two findings are open: F26, an
 empty config runs a built-in sea, and F27, the generic RAO ignores the heading.
 
 Rebuild from the repository root:

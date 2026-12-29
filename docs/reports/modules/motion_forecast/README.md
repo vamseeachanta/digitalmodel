@@ -72,7 +72,9 @@ No defect is found.
 Revision P works `workflow` by hand: the generic RAO at resonance has
 amplitude 1 / (2 zeta), lagging by 90 deg, times its roll-off and wave-number
 factors (heave 1.979656 m/m,
-pitch 3.126409 deg/m, roll 11.910291 deg/m). Two findings are open: F26, an
+pitch 3.126409 deg/m, roll 11.910291 deg/m). The report rounds resonance
+amplitudes and significant motions to 12 decimal places so that differences
+in the last binary digits do not affect a rebuild. Two findings are open: F26, an
 empty config runs a built-in sea, and F27, the generic RAO ignores the heading.
 
 Rebuild from the repository root:
