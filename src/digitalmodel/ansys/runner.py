@@ -460,7 +460,7 @@ class ANSYSRunner:
         for env_var in ("ANSYS_MAPDL_PATH", "MAPDL_PATH", "ANSYS_EXECUTABLE"):
             val = os.environ.get(env_var)
             if val and Path(val).is_file():
-                return _describe(Path(val).absolute(), f"env:{env_var}")
+                return _describe(Path(val).resolve(), f"env:{env_var}")
         for std in _standard_paths():
             return _describe(std, "standard")
         for versioned in _versioned_path_launchers():
@@ -468,7 +468,7 @@ class ANSYSRunner:
         for name in ("mapdl", "ansys", "MAPDL.exe", "ansys.exe"):
             found = shutil.which(name)
             if found:
-                return _describe(Path(found).absolute(), "path")
+                return _describe(Path(found).resolve(), "path")
         return None
 
     def _detect_error(

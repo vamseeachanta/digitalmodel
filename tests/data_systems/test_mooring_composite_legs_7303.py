@@ -17,6 +17,7 @@ MBL = 308e6 x 0.076^2 = 1,779.008 kN (MoorPy MoorProps_default.yaml).
 import json
 import math
 import shutil
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -201,6 +202,9 @@ def test_composite_requires_explicit_heading():
     ({"hs_m": 0.0}, {"hs_m": -0.0}),
     ({"heading_deg": 0.0}, {"heading_deg": 360.0}),
     ({"heading_deg": -90.0}, {"heading_deg": 270.0}),
+    ({"heading_deg": -32.09}, {"heading_deg": 327.91}),
+    ({"heading_deg": Decimal("-32.09")}, {"heading_deg": Decimal("327.91")}),
+    ({"heading_deg": Decimal("360.00000000000001")}, {"heading_deg": 1e-14}),
     ({"heading_deg": 0.0}, {"heading_deg": -1e-300}),
     ({"spectrum": [1, 2]}, {"spectrum": [1.0, 2.0]}),
 ])
@@ -280,6 +284,15 @@ def test_composite_refuses_malformed_wave_fields(field, bad):
     with pytest.raises((TypeError, ValueError), match=field):
         rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
                                      sea_states=[{**SEA_STATES[0], field: bad}], **LAYOUT)
+
+
+def test_composite_wraps_decimal_headings_without_rounding_neighbours():
+    headings = [-32.09, math.nextafter(327.91, 0), math.nextafter(360.0, 0), np.int32(360)]
+    waves = [dict(SEA_STATES[0], heading_deg=h) for h in headings]
+    cases = rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
+                                         sea_states=waves, **LAYOUT)
+    directions = [rope.to_orcaflex(case).environment.waves.trains[0].direction for case in cases]
+    assert directions == [327.91, headings[1], headings[2], 0.0]
 
 
 def test_composite_keeps_distinct_signed_headings_and_spectra():

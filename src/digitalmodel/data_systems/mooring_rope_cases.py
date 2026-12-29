@@ -57,6 +57,7 @@ from __future__ import annotations
 import copy
 import itertools
 import math
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -366,6 +367,7 @@ def _composite_wave(wave: dict[str, Any]) -> dict[str, Any]:
 
     Require a known spectral theory, finite Hs >= 0, Tp > 0, finite heading
     and, if supplied, finite scalar gamma. Extra fields follow ``_plain_value``.
+    Reduce the supplied decimal heading modulo 360 before rounding to float.
     """
     if not isinstance(wave, dict):
         raise ValueError("each sea state must be a wave mapping")
@@ -383,7 +385,11 @@ def _composite_wave(wave: dict[str, Any]) -> dict[str, Any]:
         fields["gamma"] = gamma
     fields["hs_m"] = validate.non_negative("hs_m", fields.get("hs_m"))
     fields["tp_s"] = validate.positive("tp_s", fields.get("tp_s"))
-    heading = validate.finite("heading_deg", fields.get("heading_deg")) % 360.0
+    # Use the original digits, since _plain_value already rounded Decimal inputs.
+    raw_heading = wave.get("heading_deg")
+    heading = validate.finite("heading_deg", raw_heading)
+    if heading != 0.0:
+        heading = float(Fraction(str(raw_heading)) % 360)
     # A heading just below zero can round to 360.0 after the modulo.
     fields["heading_deg"] = 0.0 if heading == 360.0 else heading
     return _canonical_numbers(fields)
