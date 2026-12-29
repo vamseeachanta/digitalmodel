@@ -122,3 +122,12 @@ def test_report_has_ten_sections_and_revision_table():
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
     assert "<b>F4, fixed in revision B.</b>" in text and "<b>F4, open.</b>" not in text
+
+
+def test_published_fit_uses_unrounded_margins():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    method, examples = page.split('id="s4"')[1].split('id="s6"')[0].split('id="s5"')
+    assert "weighted mean of the unrounded dimensions" in method
+    for margin, ht in [(2 / 9, 0.2), (1 / 15, 0.3)]:
+        fit = 0.25 * margin + 0.55 + 0.20 * ht
+        assert f"{fit:.10f}, shown as {fit:.4f}" in examples

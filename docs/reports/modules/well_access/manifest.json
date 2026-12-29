@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "d11a1dfe64673c80c62c2f4fc750b4800683779a7e37cfa0ec057e683ffa3bd5",
-    "changes.json": "4e06d7086ed05e5e6e9551c14a7ac7845da474e53425f4da6ef7da927a0e0909",
-    "index.html": "bf241a195ba63daeee8b0f2ff0745344e0fbb82971e09f0788af391263acac88",
+    "changes.json": "99c96288f1f04e8483633d5b65d56d299bdf3ed87b6dae48f77f73a202e05ea5",
+    "index.html": "e022802e289fc5ca47fecff8bc53710abae03fbe1cc2b44ed2aa6daaba99bd6e",
     "results.json": "ae17940e4f1c603653e5dc611e4d2fd5b993267dd115580503f8e4ad82b330dd"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_well_access_module_report.py",
-  "generator_sha256": "d4fbaa961e7ffc86a9caaf3e430e4702c9a4e2e35bad1aa7324631f530b7708d",
+  "generator_sha256": "e86adad48678de7c938f710c18e68175d9e2c55559cac9cc46355cb1fa5b8e40",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "dd571f0c8c3386d68a14023d26873ad63cd23ceb",

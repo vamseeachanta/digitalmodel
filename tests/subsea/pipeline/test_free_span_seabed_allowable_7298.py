@@ -121,3 +121,29 @@ def test_case_span_below_the_figure_is_not_screened(current):
     out = seabed_span_allowable_for_case(_case(current, span=5.0))
     assert out["span_within_screen"] is None
     assert any("5.000 m" in gap and "not screened" in gap for gap in out["gaps"])
+
+
+def test_in_line_failure_between_samples_precedes_cross_flow():
+    # Hand case above with 65 kN tension. The in-line margin is negative
+    # between 50.281891 and 51.174043 m, before cross-flow fails at 52.164752 m.
+    case = _case(0.2946, 50.7, load_case={"effective_axial_force_n": 65_000.0})
+    direct = seabed_span_screen_for_case(case)
+    assert direct["span_within_screen"] is False
+    out = seabed_span_allowable_for_case(case)
+    assert out["allowable_span_m"] == pytest.approx(50.281891, abs=1e-6)
+    assert out["governing_criterion"] == "in_line"
+    assert out["span_within_screen"] is False
+
+
+@pytest.mark.parametrize("force", [float("nan"), float("inf"), -float("inf")])
+def test_nonfinite_axial_force_cannot_pass(force):
+    case = _case(1.0, load_case={"effective_axial_force_n": force})
+    with pytest.raises(ValueError, match="effective_axial_force_n"):
+        seabed_span_allowable_for_case(case)
+
+
+def test_buckling_still_limits_the_span_without_flow():
+    case = _case(0.0, 50.0, load_case={"effective_axial_force_n": -1e6})
+    out = seabed_span_allowable_for_case(case)
+    assert out["governing_criterion"] == "axial_buckling"
+    assert out["span_within_screen"] is False

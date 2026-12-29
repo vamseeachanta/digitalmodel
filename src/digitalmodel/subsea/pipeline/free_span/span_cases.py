@@ -73,6 +73,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -919,8 +920,12 @@ def _seabed_span_margins(case: dict[str, Any], span_m: float) -> dict[str, float
         if "buckled" not in str(exc):
             raise
         return {"axial_buckling": -math.inf}
-    return {direction: screen[direction]["factored_frequency_hz"] - screen[direction]["demand_hz"]
-            for direction in ("in_line", "cross_flow")}
+    return {
+        direction: validate.finite(
+            f"{direction} margin",
+            screen[direction]["factored_frequency_hz"] - screen[direction]["demand_hz"])
+        for direction in ("in_line", "cross_flow")
+    }
 
 
 def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
@@ -940,10 +945,16 @@ def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
     if case["geometry"]["sag_m"] > 0:
         raise ValueError(f"case {case['case_id']!r} has sag; Table 6-1 C3 for a single "
                          f"span on seabed is {NOT_ESTABLISHED} here")
+    validate.finite("effective_axial_force_n", case["load_case"]["effective_axial_force_n"])
     low, high = _seabed_span_range(case)
 
-    def margin(span_m: float) -> float:
-        return min(_seabed_span_margins(case, span_m).values())
+    @cache
+    def margins(span_m: float) -> dict[str, float]:
+        return _seabed_span_margins(case, span_m)
+
+    def limit(direction: str) -> float:
+        # Buckling replaces both directional margins with a single failure.
+        return _first_violation(lambda length: margins(length).get(direction, -math.inf), low, high)
 
     span = case["geometry"]["span_length_m"]
     out: dict[str, Any] = {"case_id": case["case_id"], "status": "incomplete",
@@ -953,14 +964,15 @@ def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
                            "allowable_span_m": None, "allowable_span_at_least_m": None,
                            "governing_criterion": None}
     gaps = list(_SEABED_SPAN_GAPS)
-    if margin(low) < 0.0:
+    if min(margins(low).values()) < 0.0:
         out["bound"] = "below_figure_6_1"
         out["span_within_screen"] = None
         gaps.append(f"{NOT_ESTABLISHED}: the screen fails at {low:.3f} m, the shortest span "
                     f"inside {STANDARD} Figure 6-1; an allowable length below it needs Leff/L "
                     "outside the figure")
     else:
-        allowable = _first_violation(margin, low, high)
+        # A cross-flow crossing can mask an earlier, narrow in-line minimum.
+        allowable = min(limit("in_line"), limit("cross_flow"))
         if math.isinf(allowable):
             out["bound"] = "above_figure_6_1"
             out["allowable_span_at_least_m"] = high
@@ -971,7 +983,7 @@ def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
         else:
             out["bound"] = "solved"
             out["allowable_span_m"] = allowable
-            past = _seabed_span_margins(case, min(allowable * (1.0 + 1e-6), high))
+            past = margins(min(allowable * (1.0 + 1e-6), high))
             out["governing_criterion"] = min(past, key=past.get)
             out["span_within_screen"] = None if span < low else bool(span <= allowable)
     if span < low and out["bound"] != "below_figure_6_1":

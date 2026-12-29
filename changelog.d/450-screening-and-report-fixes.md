@@ -1,0 +1,1 @@
+- Search each seabed span direction independently, reject nonfinite axial loads, preserve solver logs and cost report files, correct residual rates and plot units, and document rig scoring and well inventory sources.

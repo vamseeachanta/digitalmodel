@@ -80,3 +80,21 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+@pytest.mark.parametrize("cli", [False, True])
+def test_empty_output_preserves_existing_files(tmp_path, monkeypatch, cli):
+    monkeypatch.chdir(tmp_path)
+    original = {name: f"existing {name}".encode() for name in ARTIFACTS}
+    for name, content in original.items():
+        Path(name).write_bytes(content)
+    module = builder()
+    if cli:
+        monkeypatch.setattr("sys.argv", [str(SCRIPT), "--output-dir", ""])
+        with pytest.raises(SystemExit) as error:
+            module.main()
+        assert error.value.code == 2
+    else:
+        with pytest.raises(ValueError, match="output"):
+            module.build("")
+    assert {name: Path(name).read_bytes() for name in ARTIFACTS} == original
