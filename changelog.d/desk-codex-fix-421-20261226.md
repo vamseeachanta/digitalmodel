@@ -1,1 +1,1 @@
-- OrcaFlex checks the final restart ramp across YAML documents and local includes before changing the main stage. Example analysis applies stage counts, indexed edits and General includes in order, preserves other objects during named edits and keeps nested sources and legacy records distinct.
+- OrcaFlex checks restart timing and stage edits case-insensitively across YAML documents and local includes. Example analysis counts only active time-domain stages, replaces object lists, preserves siblings during named edits and keeps separate imports unless their source IDs match.

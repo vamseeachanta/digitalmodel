@@ -19,11 +19,8 @@ from digitalmodel.solvers.orcaflex.simulation_stages import model_entries
 logger = logging.getLogger(__name__)
 
 
-def _apply_objects(objects: list | dict, edits: list | dict) -> None:
-    """Append object definitions or update named objects without losing siblings."""
-    if isinstance(objects, list) and isinstance(edits, list):
-        objects.extend(edits)
-        return
+def _apply_objects(objects: list | dict, edits: dict) -> None:
+    """Apply a mapping of named edits to a sequence or mapping of objects."""
     if not isinstance(objects, (dict, list)) or not isinstance(edits, dict):
         raise ValueError("Expected named object edits")
     if isinstance(objects, list):
@@ -44,6 +41,8 @@ def load_example(path: Path) -> Dict:
 
     StageCount and one-based indices must be positive integers. An expanded
     table needs an explicit duration for every new row still present at EOF.
+    DynamicsEnabled is a yes/no switch. DynamicsSolutionMethod selects implicit
+    or explicit time domain, or frequency domain.
     """
     data = {}
     # Keep only assigned rows. A large count alone must not allocate a table.
@@ -51,7 +50,9 @@ def load_example(path: Path) -> Dict:
     count = 0
     for section, value in model_entries(path):
         if section != "General":
-            if section in data and section.lower() in {"vessels", "lines", "buoys"}:
+            # A sequence replaces the entire collection. Only named edits merge.
+            if (section in {"Vessels", "Lines", "Buoys"}
+                    and section in data and not isinstance(value, list)):
                 _apply_objects(data[section], value)
             else:
                 data[section] = value
@@ -89,8 +90,21 @@ def load_example(path: Path) -> Dict:
                 general[name] = setting
     if len(rows) != count:
         raise ValueError("Unresolved General.StageDuration rows after StageCount")
+    general = data.get("General", {})
+    if "DynamicsEnabled" in general:
+        enabled = general["DynamicsEnabled"]
+        # YAML 1.1 resolves Yes/No as booleans, YAML 1.2 as strings.
+        if isinstance(enabled, str) and enabled.casefold() in {"yes", "no"}:
+            general["DynamicsEnabled"] = enabled.casefold() == "yes"
+        elif not isinstance(enabled, bool):
+            raise ValueError("General.DynamicsEnabled requires Yes or No")
+    if "DynamicsSolutionMethod" in general:
+        method = general["DynamicsSolutionMethod"]
+        if not isinstance(method, str) or method.casefold() not in {
+            "explicit time domain", "implicit time domain", "frequency domain",
+        }:
+            raise ValueError("Unknown General.DynamicsSolutionMethod")
     if count:
-        general = data["General"]
         if "StageCount" in general:
             general["StageCount"] = count
         general["StageDuration"] = [rows[i] for i in range(1, count + 1)]
@@ -166,13 +180,16 @@ class FeatureAnalyzer:
             yaml_path: YAML model or include master with positive stage seconds
             
         Returns:
-            Dictionary of extracted features
+            Dictionary of extracted features. Only active time-domain stages
+            contribute to the duration and the stage-based dynamics flag.
         """
         features = self._define_feature_schema()
         
         data = load_example(yaml_path)
-        stages = data.get("General", {}).get("StageDuration")
-        if stages:
+        general = data.get("General", {})
+        stages = general.get("StageDuration")
+        method = general.get("DynamicsSolutionMethod", "").casefold()
+        if stages and general.get("DynamicsEnabled", True) and method != "frequency domain":
             features["analysis"]["time_domain_duration"] = sum(stages)
             features["analysis"]["dynamic_analysis"] = True
 
@@ -186,41 +203,26 @@ class FeatureAnalyzer:
             ).hexdigest()
             features['metadata']['file_size'] = yaml_path.stat().st_size
             
-            # Extract components (simplified for now)
-            if isinstance(data, dict):
-                # Look for vessels
-                if 'Vessels' in data or 'vessels' in data:
-                    vessel_data = data.get('Vessels', data.get('vessels', {}))
-                    features['components']['vessels']['count'] = len(vessel_data)
-                
-                # Look for lines
-                if 'Lines' in data or 'lines' in data:
-                    line_data = data.get('Lines', data.get('lines', {}))
-                    features['components']['lines']['count'] = len(line_data)
-                
-                # Look for buoys
-                if 'Buoys' in data or 'buoys' in data:
-                    buoy_data = data.get('Buoys', data.get('buoys', {}))
-                    # Count different buoy types
-                    for buoy_name, buoy_info in buoy_data.items():
-                        if isinstance(buoy_info, dict):
-                            buoy_type = buoy_info.get('Type', '6DOF')
-                            if '6' in str(buoy_type):
-                                features['components']['buoys']['6d_buoys'] += 1
-                            else:
-                                features['components']['buoys']['3d_buoys'] += 1
-                
-                # Look for environment
-                if 'Environment' in data:
-                    env_data = data['Environment']
-                    if 'Waves' in env_data:
-                        wave_data = env_data['Waves']
-                        features['environment']['waves']['type'] = wave_data.get('Type', 'Unknown')
-                    
-                    if 'Current' in env_data:
-                        current_data = env_data['Current']
-                        features['environment']['current']['profile'] = current_data.get('Profile', 'Unknown')
-            
+            for section in ("Vessels", "Lines"):
+                features["components"][section.lower()]["count"] = len(data.get(section, []))
+
+            buoys = data.get("Buoys", [])
+            for buoy in buoys.values() if isinstance(buoys, dict) else buoys:
+                if isinstance(buoy, dict):
+                    kind = "6d_buoys" if "6" in str(buoy.get("Type", "6DOF")) else "3d_buoys"
+                    features["components"]["buoys"][kind] += 1
+
+            # Look for environment
+            if 'Environment' in data:
+                env_data = data['Environment']
+                if 'Waves' in env_data:
+                    wave_data = env_data['Waves']
+                    features['environment']['waves']['type'] = wave_data.get('Type', 'Unknown')
+
+                if 'Current' in env_data:
+                    current_data = env_data['Current']
+                    features['environment']['current']['profile'] = current_data.get('Profile', 'Unknown')
+
         except Exception as e:
             logger.error(f"Failed to analyze {yaml_path}: {e}")
         

@@ -23,6 +23,17 @@ from ruamel.yaml.parser import Parser
 from digitalmodel.common import validate
 
 
+# OrcaFlex data names are case insensitive. Keep user-defined names intact.
+_DATA_NAMES = {
+    name.casefold(): name
+    for name in (
+        "General", "RestartingFrom", "IncludeFile", "StartTime", "RampStartTime",
+        "RampFinishTime", "StageDuration", "StageCount", "DynamicsEnabled",
+        "DynamicsSolutionMethod", "Vessels", "Lines", "Buoys", "Environment",
+    )
+}
+
+
 class _ModelParser(Parser):
     def process_directives(self):
         """Use the legacy default at each unversioned document boundary."""
@@ -59,7 +70,7 @@ def stage_durations(general: Any) -> List[float]:
 
 
 def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[str, Any]]:
-    """Read a local YAML model in order, retaining duplicate General assignments.
+    """Read a local YAML path in order, retaining repeated General assignments.
 
     Includes must resolve below the model directory. A General include supplies
     properties directly, whereas a top-level include supplies model sections.
@@ -83,7 +94,9 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
                 name = key.value
                 if not isinstance(name, str):
                     raise ValueError("Expected an OrcaFlex property name")
-                if name.casefold() == "includefile":
+                base, bracket, index = name.partition("[")
+                name = _DATA_NAMES.get(base.casefold(), base) + bracket + index
+                if name == "IncludeFile":
                     target = reader.constructor.construct_object(node, deep=True)
                     if not isinstance(target, str) or not target.strip():
                         raise ValueError("IncludeFile requires a relative YAML path")

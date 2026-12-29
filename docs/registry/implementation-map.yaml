@@ -7041,23 +7041,23 @@ families:
     body_sha256: 08eb304292cea31487c79b2eef44c31f8c818beb8d262dd19510b5e4f2c77a99
   - path: &ae5f697091d src/digitalmodel/solvers/orcaflex/examples_integration/analyzer.py
     symbol: FeatureAnalyzer.analyze_file
-    line: 161
+    line: 175
     kind: writer
     what: *ae08252f3a6
     signals: *a2663f1a1f2
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 4f26a65f0142b45b6162a66aa33d133fa4be87f334a73a6be9b07ee26c85ced3
-    body_sha256: 8c95e0039a472413e1ac64cc487635d3f6782b1dcf7900cf42ecb1fa68dcc018
+    file_sha256: 419839c66699fbdea07aa790c8b706539dd62c77e6c55620fdfa29e99ad0a4a4
+    body_sha256: 4fc5d53bb4d33bc6ee2c7dd106831030b78e33afb3b413157304e72de8c856bc
   - path: *ae5f697091d
     symbol: FeatureAnalyzer.generate_summary
-    line: 264
+    line: 266
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 4f26a65f0142b45b6162a66aa33d133fa4be87f334a73a6be9b07ee26c85ced3
+    file_sha256: 419839c66699fbdea07aa790c8b706539dd62c77e6c55620fdfa29e99ad0a4a4
     body_sha256: 70acfd80d2068e4dd15d3c6df8455be634025883f147787b666fa92c37fda0da
   - path: src/digitalmodel/solvers/orcaflex/examples_integration/converter.py
     symbol: YamlConverter.convert_batch
@@ -7071,23 +7071,23 @@ families:
     body_sha256: 5ff4b889e81c48b8c887d599a9a92f843f39a9a251c135ab31bfc473a11ac88a
   - path: &aa26f2a00bb src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py
     symbol: KnowledgeIntegrator._extract_patterns
-    line: 99
+    line: 108
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: d2eed88a8229b2ea205637d9860a48d71479266e7d73896c48325f87bf7ca0af
+    file_sha256: 61e1a0b3ff70b3ba46cd18872dd6f494b49ecc854ca259dd7c740cd3f4a4e24e
     body_sha256: ce7515c16a92b99c0e32ebecc01b403fd14372a3ca86c82591098e16f4b8943c
   - path: *aa26f2a00bb
     symbol: KnowledgeIntegrator.build_searchable_index
-    line: 239
+    line: 248
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: d2eed88a8229b2ea205637d9860a48d71479266e7d73896c48325f87bf7ca0af
+    file_sha256: 61e1a0b3ff70b3ba46cd18872dd6f494b49ecc854ca259dd7c740cd3f4a4e24e
     body_sha256: 64724aafc4d1e5d08b1c4b3acd89e0f195b409899aed475e30a0a7a399755467
   - path: src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py
     symbol: detect_format
@@ -16659,13 +16659,13 @@ families:
     body_sha256: f548547c8dc3b067e95846b79386ded63913686de6481fd12793b4b708dcc213
   - path: *aa26f2a00bb
     symbol: KnowledgeIntegrator._extract_configurations
-    line: 120
+    line: 129
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
     relation: independent
     module: solvers/orcaflex
-    file_sha256: d2eed88a8229b2ea205637d9860a48d71479266e7d73896c48325f87bf7ca0af
+    file_sha256: 61e1a0b3ff70b3ba46cd18872dd6f494b49ecc854ca259dd7c740cd3f4a4e24e
     body_sha256: c0ca0016d6848e94255ffba89351b6c1afac85b51d184ebdee61f670563fadb6
   - path: *ad661d9ce6f
     symbol: EnvironmentBuilder.build

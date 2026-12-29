@@ -331,6 +331,9 @@ def test_numpy_integer_seconds_apply_to_main_stage():
 @pytest.mark.parametrize("route", ["wrapper", "batch"])
 @pytest.mark.parametrize("override", [
     "---\nGeneral: {RampFinishTime: 1000}\n",
+    "---\nGeneral: {rampfinishtime: 1000}\n",
+    "---\ngeneral: {RAMPSTARTTIME: 911}\n",
+    "---\nGENERAL: {startTIME: .nan}\n",
     "IncludeFile: update.yml\n",
     "  IncludeFile: timing.yml\n",
     "  IncludeFile: missing.yml\n",

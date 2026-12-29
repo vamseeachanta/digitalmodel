@@ -377,3 +377,115 @@ def test_unsupported_include_version_does_not_abort_directory(tmp_path):
     (tmp_path / "valid.yml").write_text("General: {StageDuration: [10]}\n")
     results = FeatureAnalyzer().analyze_directory(tmp_path)
     assert [row["metadata"]["name"] for row in results] == ["valid"]
+
+
+@pytest.mark.parametrize("edit, seconds", [
+    ("stagecount: 1", 10),
+    ("stageduration[2]: 50", 10 + 50),
+    ("STAGEDURATION: [8, 16]", 8 + 16),
+])
+def test_case_insensitive_stage_assignments(tmp_path, edit, seconds):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text(f"General: {{StageDuration: [10, 100]}}\n---\ngENERAL:\n  {edit}\n")
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    assert FeatureAnalyzer().analyze_file(path)["analysis"]["time_domain_duration"] == seconds
+
+
+@pytest.mark.parametrize("edit", [
+    "stageduration[2]: .nan", "stageCOUNT: null", "stageDuration: [null, null]",
+    "stageDuration[1]: true", "stageCount: 3", "stageDuration[2]: bad",
+])
+def test_case_insensitive_included_edits_are_validated(tmp_path, edit):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text("General:\n  StageDuration: [10, 100]\n  IncludeFile: edit.yml\n")
+    (tmp_path / "edit.yml").write_text(edit + "\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises(ValueError, match="Stage"):
+        FeatureAnalyzer().analyze_file(path)
+
+
+@pytest.mark.parametrize("via_include", [True, False])
+@pytest.mark.parametrize("original", ["[{Name: Line1}, {Name: Line2}]", "{Line1: {}, Line2: {}}"])
+def test_object_sequence_replaces_prior_objects(tmp_path, via_include, original):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+    from digitalmodel.solvers.orcaflex.examples_integration.analyzer import load_example
+
+    path = tmp_path / "model.yml"
+    replacement = "Lines: [{Name: Only}]\n"
+    (tmp_path / "update.yml").write_text(replacement)
+    tail = "IncludeFile: update.yml\n" if via_include else "---\n" + replacement
+    path.write_text(f"Lines: {original}\n" + tail)
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    assert FeatureAnalyzer().analyze_file(path)["components"]["lines"]["count"] == 1
+    assert load_example(path)["Lines"] == [{"Name": "Only"}]
+
+
+@pytest.mark.parametrize("prefix, setting", [
+    ("", "DynamicsSolutionMethod: Frequency domain"),
+    ("", "DynamicsEnabled: No"),
+    ("%YAML 1.2\n---\n", "dynamicsENABLED: no"),
+    ("", "dynamicssolutionmethod: FREQUENCY DOMAIN"),
+])
+def test_inactive_stage_table_has_no_time_domain_run(tmp_path, prefix, setting):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text("General: {StageDuration: [10, 100]}\n---\nGeneral: {IncludeFile: mode.yml}\n")
+    (tmp_path / "mode.yml").write_text(prefix + setting + "\n")
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    analyzer = FeatureAnalyzer()
+    result = analyzer.analyze_file(path)["analysis"]
+    assert result["time_domain_duration"] == 0
+    assert result["dynamic_analysis"] is False
+    with path.open("a") as stream:
+        stream.write("---\nGENERAL: {DynamicsEnabled: Yes, DynamicsSolutionMethod: Implicit time domain}\n")
+    active = analyzer.analyze_file(path)["analysis"]
+    assert active["dynamic_analysis"] is True
+    assert active["time_domain_duration"] == 10 + 100
+
+
+@pytest.mark.parametrize("category", [None, "models"])
+def test_two_unidentified_legacy_imports_survive_reload(tmp_path, category):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer, KnowledgeIntegrator
+
+    path = tmp_path / "model.yml"
+    for dimension in ("6", "3"):
+        path.write_bytes(f"Vessels: [{{}}]\nLines: [{{}}]\nBuoys: {{B: {{Type: {dimension}DOF}}}}\n".encode())
+        record = FeatureAnalyzer().analyze_file(path)
+        assert record["metadata"]["file_size"] == 51
+        record["metadata"]["category"] = category
+        del record["metadata"]["source_id"]
+        db = KnowledgeIntegrator(tmp_path / "db")
+        db.save_knowledge(db.integrate_examples([record]))
+    saved = KnowledgeIntegrator(tmp_path / "db").load_existing_knowledge()
+    assert len(saved["examples"]) == 2
+    buoys = [row["features"]["components"]["buoys"] for row in saved["examples"].values()]
+    assert sorted((b["6d_buoys"], b["3d_buoys"]) for b in buoys) == [(0, 1), (1, 0)]
+    assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 2
+
+
+@pytest.mark.parametrize("setting", [
+    "DynamicsEnabled: .nan", "DynamicsEnabled: 1", "DynamicsEnabled: unknown",
+    "DynamicsSolutionMethod: null", "DynamicsSolutionMethod: bad",
+])
+def test_invalid_dynamics_settings_cannot_enable_stages(tmp_path, setting):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text(f"General:\n  StageDuration: [10, 100]\n  {setting}\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises(ValueError, match="Dynamics"):
+        FeatureAnalyzer().analyze_file(path)
+
+
+def test_replacement_buoy_sequence_is_counted(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text("Buoys: [{Name: Old, Type: 6DOF}]\n---\nbuoys: [{Name: New, Type: 3DOF}]\n")
+    buoys = FeatureAnalyzer().analyze_file(path)["components"]["buoys"]
+    assert (buoys["6d_buoys"], buoys["3d_buoys"]) == (0, 1)

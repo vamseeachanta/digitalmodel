@@ -60,22 +60,31 @@ class KnowledgeIntegrator:
         # Update timestamp
         knowledge['last_updated'] = datetime.now().isoformat()
         
-        # Process each analysis
+        examples = knowledge["examples"]
+        # Only an explicit source ID proves that this is a repeat import.
+        by_source = {
+            source: key for key, entry in examples.items()
+            if (source := entry["features"]["metadata"].get("source_id"))
+        }
         for analysis in analyses:
-            example_name = analysis['metadata']['name']
-            # Stem-only records have no source folder to establish identity.
-            category = analysis['metadata'].get('category')
-            if category:
-                example_name = f"{category}/{example_name}"
-                source = analysis['metadata'].get('source_id')
-                previous = knowledge['examples'].get(example_name)
-                if previous and source != previous['features']['metadata'].get('source_id'):
-                    # Keep the original lookup key and qualify only colliding sources.
-                    source = source or 'legacy'
-                    example_name = f"{example_name}@{source}"
-            
+            metadata = analysis["metadata"]
+            category = metadata.get("category")
+            name = metadata["name"]
+            source = metadata.get("source_id")
+            if source and source in by_source:
+                example_name = by_source[source]
+            else:
+                base = f"{category}/{name}" if category else name
+                example_name = base
+                suffix = 1
+                while example_name in examples:
+                    suffix += 1
+                    example_name = f"{base}@{suffix}"
+                if source:
+                    by_source[source] = example_name
+
             # Store example data
-            knowledge['examples'][example_name] = {
+            examples[example_name] = {
                 'features': analysis,
                 'added': datetime.now().isoformat()
             }
