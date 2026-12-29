@@ -532,6 +532,17 @@ def test_report_records_revision_k():
         assert marker in text
 
 
+@pytest.mark.parametrize("artifact", ["results.json", "index.html"])
+def test_revision_m_cost_confidence_description(artifact):
+    text = (REPORT / artifact).read_text(encoding="utf-8")
+    if artifact == "index.html":
+        text = text.split('<script id="calculation" type="application/json">', 1)[1]
+        text = text.split("</script>", 1)[0]
+    criteria = json.loads(text)["qualification"]["criteria"]["criteria"]
+    cost = next(c for c in criteria if c["key"] == "cost_confidence")
+    assert cost["description"] == "Confidence in the cost basis used to calculate LCOE"
+
+
 def assert_revision_n(data):
     """H21: learning factor 0.9^2 at 400 units, 10 % discount, LCOE drop by closed form."""
     sd = data["standardization"]
