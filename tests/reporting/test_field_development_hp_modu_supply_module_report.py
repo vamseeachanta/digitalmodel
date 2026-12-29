@@ -75,6 +75,23 @@ def test_rebuild_is_byte_identical(tmp_path):
         assert (tmp_path / name).read_bytes() == (REPORT / name).read_bytes(), name
 
 
+def test_rebuild_uses_original_style_sources(tmp_path):
+    # The embedded CSS omits brand comments and the rest of the layout page.
+    originals = {
+        "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+        "docs/api/cfd/turbulent-flat-plate-verification.html": (
+            "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25"
+        ),
+    }
+    builder().build(tmp_path)
+    sources = json.loads((tmp_path / "manifest.json").read_bytes())["sources"]
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    for path, digest in originals.items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+        assert sources[path] == digest, path
+        assert digest in page, path
+
+
 def test_manifest_binds_artifacts_and_sources():
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     for name, digest in manifest["artifacts"].items():
