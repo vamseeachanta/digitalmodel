@@ -265,7 +265,7 @@ class IntegratedFatigueProcessor:
         best_score = float('inf')
         
         for ref_dir, params in typed_refs:
-            dir_diff = abs(params['direction'] - direction)
+            dir_diff = abs(params['direction'] - direction) % 360
             if dir_diff > 180:
                 dir_diff = 360 - dir_diff
             
