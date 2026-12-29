@@ -510,3 +510,14 @@ class TestOffshoreScenario:
         assert result.utilisation_ratio == pytest.approx(expected, rel=1e-12)
         assert result.utilisation_ratio == pytest.approx(2.13678e-2, rel=1e-5)
         assert result.life_years == pytest.approx(46.80, abs=5e-3)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("stress_ranges", [True]), ("cycle_counts", [False]), ("cycle_counts", [np.bool_(True)]),
+    ("stress_ranges", [None]), ("cycle_counts", ["5"]), ("cycle_counts", None),
+    ("design_code", None), ("sn_curve_name", None),
+])
+def test_refuse_non_numeric_bins_and_missing_curve_labels(field, value):
+    inputs = {"stress_ranges": [100], "cycle_counts": [1e6], field: value}
+    with pytest.raises(ValueError, match=field):
+        fatigue_assessment(FatigueAssessmentInput(**inputs))
