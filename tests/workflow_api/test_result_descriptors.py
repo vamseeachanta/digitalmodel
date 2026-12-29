@@ -89,7 +89,7 @@ def test_diffraction_override_preserves_saved_deck(tmp_path):
 
 
 @pytest.mark.parametrize("destination", [
-    "../saved", r"..\saved", r"C:\saved", r"\\server\share", " ", "bad\x00path",
+    "../saved", r"..\saved", r"C:\saved", "//example.invalid/share", " ", "bad\x00path",
     True, np.bool_(False), np.ma.masked, np.nan, None, np.int32(1),
     np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j,
 ])
