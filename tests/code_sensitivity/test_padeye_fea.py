@@ -246,6 +246,31 @@ def test_values_at_a_load_are_interpolated_on_the_rising_branch():
     assert first_yield_kn(rec, 400.0) is None
 
 
+BAD_READINGS = (None, math.nan, math.inf, -1, True, np.bool_(False), np.ma.masked,
+                np.timedelta64(1, "s"), np.datetime64("2024-01-01"), 1j, "0.1", "bad")
+
+
+@pytest.mark.parametrize("column", [0, 1])
+def test_invalid_load_or_travel_cannot_confirm_an_overload(column):
+    for bad in BAD_READINGS:
+        record = synthetic_record([0, 1000, 1000], [0, 1, 2])
+        record["curve"][0][column] = bad
+        assert limit_load(record)["limit_kn"] is None
+
+
+@pytest.mark.parametrize("bad", BAD_READINGS)
+def test_strain_interpolation_needs_valid_loads_and_both_readings(bad):
+    rec = synthetic_record([0, 1000], [0, 1])
+    rec["curve"][0][5] = bad
+    assert at_load(rec, np.int32(500), "max_epeq") is None
+    # At the exact sample the adjacent reading is irrelevant. (1000 - 700) / 10000 = 0.03.
+    assert at_load(rec, np.int32(1000), "max_epeq") == pytest.approx(0.03)
+    rec["curve"][0][5] = np.int32(0)
+    assert at_load(rec, bad, "max_epeq") is None
+    rec["curve"][0][0] = bad
+    assert at_load(rec, 500, "max_epeq") is None
+
+
 def test_limit_utilisation_is_the_factored_load_over_the_limit():
     assert limit_utilisation(1500.0, 1000.0, 1.5) == 1.0
     assert limit_utilisation(1452.0, 925.3, 1.15) == pytest.approx(925.3 * 1.15 / 1452.0)
@@ -588,6 +613,97 @@ def test_strain_growth_needs_increasing_readings():
     assert "grow" not in " ".join(detail.findings + detail.limits)
     strain = next(row for row in detail.comparison if row[0] == "Plastic strain at the design load")
     assert "grow" not in strain[2]
+
+
+@pytest.mark.parametrize("bad", BAD_READINGS)
+def test_invalid_saved_strain_uses_the_fine_mesh_curve_in_both_tables(bad):
+    data = results()
+    data["plastic"]["runs"][2]["at_load"]["max_epeq"] = bad
+    case = code_sensitivity("lifting_padeye", PADEYE, N001)
+    detail = report_parts(data, case)["fea_detail"]
+    # 1 mm curve in results.json, adjacent samples at 925.268 and 971.581 kN.
+    load = case["codes"][0]["steps"]["design load"]["value"]
+    strain = 0.154206 + (load - 925.268) / (971.581 - 925.268) * (0.176846 - 0.154206)
+    assert f"{100 * strain:.1f} %" == detail.plastic[3][-2] == "15.4 %"
+    assert "largest plastic strain 15.4 %" in detail.comparison[5][2]
+    assert "4.7 %, 8.8 %, 15.4 %" in " ".join(detail.findings)
+
+
+@pytest.mark.parametrize("keep_header", [True, False])
+def test_missing_strain_column_is_not_an_overload(keep_header):
+    data = results()
+    for run in data["plastic"]["runs"]:
+        run["at_load"]["max_epeq"] = None
+        index = run["curve_columns"].index("max_epeq")
+        if not keep_header:
+            del run["curve_columns"][index]
+        for sample in run["curve"]:
+            del sample[index]
+    case = code_sensitivity("lifting_padeye", PADEYE, N001)
+    detail = report_parts(data, case)["fea_detail"]
+    assert all("not established" in detail.comparison[5][i] for i in (2, 4))
+    assert all(row[-2] == "not established" for row in detail.plastic[1:])
+    assert "grow" not in " ".join(detail.findings + detail.limits)
+
+
+def test_missing_saved_field_uses_curve_and_preserves_valid_zero():
+    data = results()
+    fine = data["plastic"]["runs"][2]
+    del fine["at_load"]["max_epeq"]
+    case = code_sensitivity("lifting_padeye", PADEYE, N001)
+    assert "15.4 %" in report_parts(data, case)["fea_detail"].comparison[5][2]
+    fine["at_load"]["max_epeq"] = np.int32(0)
+    detail = report_parts(data, case)["fea_detail"]
+    assert detail.plastic[3][-2] == "0.0 %"
+    assert "grow" not in detail.comparison[5][2]
+
+
+@pytest.mark.parametrize("field", ["yield_mpa", "tangent_mpa", "element_mm", "pin_travel_mm", "load_kn"])
+def test_invalid_mesh_properties_cannot_change_the_strain_ladder(field):
+    data = results()
+    case = two_sling_case(50)  # Validate every mesh even when the load exceeds all peaks.
+    for bad in BAD_READINGS:
+        data["plastic"]["runs"][1][field] = bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            report_parts(data, case)
+
+
+def test_report_rejects_non_bytes_contour():
+    case = code_sensitivity("lifting_padeye", PADEYE, N001)
+    with pytest.raises(TypeError, match="contour_png"):
+        report_parts(results(), case, True)
+
+
+@pytest.mark.parametrize("step", ["design load", "allowable stress"])
+def test_padeye_report_requires_positive_code_inputs(step):
+    case = code_sensitivity("lifting_padeye", PADEYE, N001)
+    for bad in (*BAD_READINGS, 0):
+        case["codes"][0]["steps"][step]["value"] = bad
+        with pytest.raises((TypeError, ValueError), match=step):
+            report_parts(results(), case)
+
+
+def test_unavailable_strain_is_distinct_from_exceeding_the_peak():
+    data = results()
+    fine = data["plastic"]["runs"][2]
+    del fine["at_load"]
+    fine["curve"][15][5] = math.nan  # upper bracket of the N001 load only
+    case = code_sensitivity("lifting_padeye", PADEYE, N001)
+    detail = report_parts(data, case)["fea_detail"]
+    assert "not established" in detail.comparison[5][2]
+    assert detail.plastic[3][-2] == "not established"
+    assert "grow" not in " ".join(detail.findings + detail.limits)
+    assert "largest plastic strain" in detail.comparison[5][4]
+    # The final 1 mm sample is still evidence at the peak, but not beyond it.
+    design = case["codes"][0]["steps"]["design load"]
+    design["value"] = fine["curve"][0][0] / 2
+    assert "not established" in report_parts(data, case)["fea_detail"].comparison[5][2]
+    design["value"] = fine["curve"][-1][0]
+    assert "87.3 %" in report_parts(data, case)["fea_detail"].comparison[5][2]
+    design["value"] = math.nextafter(design["value"], math.inf)
+    detail = report_parts(data, case)["fea_detail"]
+    assert detail.comparison[5][2] == "above the limit load"
+    assert detail.plastic[3][-2] == "above the largest load"
 
 
 def test_findings_follow_the_load_and_pin_use():

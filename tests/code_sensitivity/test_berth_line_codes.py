@@ -39,9 +39,10 @@ def test_meg4_pretension_percentage_is_not_established():
     from pathlib import Path
 
     example = Path(__file__).resolve().parents[2] / "docs/domains/mooring/line-limit-code-spread.md"
-    row_text = next(line for line in example.read_text(encoding="utf-8").splitlines()
-                    if line.startswith("| Pretension |"))
+    text = example.read_text(encoding="utf-8")
+    row_text = next(line for line in text.splitlines() if line.startswith("| Pretension |"))
     assert "not established" in row_text.split("|")[2]
+    assert "only pianc gives" not in text.lower()
     assert any("pretension" in note and "not established" in note for note in row(run(), MEG4)["notes"])
 
 

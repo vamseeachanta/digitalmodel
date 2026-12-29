@@ -29,7 +29,7 @@ With wet nylon the UFC limit falls to 222.3 kN, and MEG4 stays at 392.3 kN. For 
 - **One safety factor, same breaking load.** Both codes divide the same new-line MBL. MEG4 allows half of it; UFC asks for a factor of safety of 3.0. That gives a ratio of 1.5 for synthetic line and 1.65 for wire. The comparison reports the step "line working fraction of MBL" as the main cause.
 - **Different questions.** UFC's factor is a quasi-static design factor for the whole mooring. It drops to 75 % of the intact value with one line lost; the 2020 edition also gave 2.5 for heavy weather moorings, a value the 2026 UFC moved to UFS 4-159-03. MEG4's 50 % is a working limit for a ship's line. PIANC's 60 % is where the winch brake should render, and it is taken on the ship design MBL, not the line MBL. It is shown for each line but left out of the spread.
 - **The brake can govern.** The brake holds 0.60 × ship design MBL, and the MEG4 line limit is 0.50 × line MBL, so the brake renders first when the ship design MBL is under 0.83 of the line MBL. Here it holds 0.60 × 640 = 384 kN, below the 392.3 kN line limit and 0.489 of the line MBL: the brake renders before the line reaches its limit. A line stronger than the ship design MBL moves the governing check from the line to the brake.
-- **Pretension is guidance, not a limit.** Only PIANC gives a number. The 7.5 % of the case is inside its 5 to 10 %.
+- **Pretension.** The example uses 7.5 % of line MBL, the midpoint of the assumed PIANC range of 5 to 10 %. A percentage for MEG4 or UFC is not established.
 
 ## Not compared
 
