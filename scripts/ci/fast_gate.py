@@ -825,7 +825,8 @@ def page_check_command(pages: list[str], uv_with: str) -> list[str]:
 
 
 def command_run(args: argparse.Namespace) -> int:
-    """Execute the UTF-8 selection supplied by the run CLI and bind its reports."""
+    """Run a UTF-8 JSON selection with CLI paths for writable JSON and JUnit reports."""
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     # Retrying an existing selection must revoke its verdict even if interrupted.
     args.out.write_text("{}\n", encoding="utf-8")
     selection_bytes = args.selection.read_bytes()

@@ -119,6 +119,40 @@ GATE_RUN = [
 ]
 
 
+def test_gate_creates_fresh_report_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(fast_gate, "ROOT", tmp_path)
+    Path("test_ok.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+    write(
+        Path("selection.json"),
+        dict(selection_id="e" * 32, selected=["test_ok.py"], shards=[]),
+    )
+    reports = Path("new/reports")
+    result = reports / "result.json"
+    junit = reports / "junit.xml"
+    assert not reports.exists()
+    args = [
+        "run",
+        "--selection",
+        "selection.json",
+        "--junit",
+        str(junit),
+        "--out",
+        str(result),
+        "--timeout",
+        "0",
+        "--enforce",
+    ]
+    assert fast_gate.main(args) == 0
+    summary = json.loads(result.read_bytes())
+    assert summary["verdict"] == "pass"
+    assert summary["junit"]["tests"] == 1
+    assert (
+        summary["runs"][0]["junit_sha256"]
+        == hashlib.sha256(junit.read_bytes()).hexdigest()
+    )
+
+
 def test_gate_binds_selection_before_pytest_starts(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(fast_gate, "ROOT", tmp_path)
