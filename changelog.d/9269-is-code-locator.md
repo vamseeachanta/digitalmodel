@@ -1,0 +1,1 @@
+- Fix the 2008 IS Code locator in `slack_tank_free_surface_screen` limits: the free-surface paragraph is Part B, 3.1 (opened in the IMO copy of MSC.267(85)), not 3.3; the limits now name 3.1.1, 3.1.2 and 3.1.8 and what is not applied (3.1.3 to 3.1.6, 3.1.12).
