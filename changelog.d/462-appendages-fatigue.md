@@ -1,0 +1,1 @@
+- Reject flat appendage components after unit conversion or alongside solid parts, and check FAT80 source citations on fatigue validation and export retry.

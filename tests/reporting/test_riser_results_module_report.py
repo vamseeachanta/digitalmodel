@@ -6,7 +6,9 @@
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -71,6 +73,44 @@ def test_wrong_value_fails_oracle():
     data["dynamic_fatigue"]["damage_per_year"] *= 1.001
     with pytest.raises(AssertionError):
         assert_oracle(data)
+
+
+@pytest.mark.parametrize("source", [
+    "IIW FAT80, 80 MPa at 2 million cycles, m=3",
+    "https://doi.org/10.1016/j.matdes.2015.04.046",
+    "10.1016/j.matdes.2015.04.046 section 3.2.1 / Figure 16, IIW FAT80",
+])
+@pytest.mark.parametrize("retry", [False, True])
+def test_fat80_source_rejects_doubled_life(tmp_path, source, retry):
+    from digitalmodel.riser_results import validate_document
+    from digitalmodel.riser_results.exporter import export_results
+
+    module = builder()
+    sim, inp = tmp_path / "synthetic.sim", tmp_path / "synthetic.dat"
+    sim.write_bytes(b"simulation")
+    inp.write_bytes(b"input")
+    adapter = Mock()
+    adapter.read.return_value = module.dynamic_snapshot()
+    args = sim, inp, module.CASE, module.DYNAMIC_OPTIONS, tmp_path / "out", adapter
+    _, path = export_results(*args)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    close(doc["life_years"], 1 / TOUCHDOWN_DAMAGE)
+    doc["sn_curve"].update(name="Screening curve", source=source,
+                           log_a=math.log10(2 * INTERCEPT))
+    for hot in doc["hot_spots"]:
+        hot["damage_per_year"] /= 2
+    doc["damage_per_year"] /= 2
+    doc["life_years"] *= 2
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(ValueError, match="FAT80"):
+        if retry:
+            export_results(*args)
+        else:
+            validate_document(doc, "fatigue")
+    adapter.read.assert_called_once()
+
+    doc["sn_curve"]["source"] = "Synthetic FAT800, record 528620, 10.1016/j.matdes.2015.04.0460"
+    validate_document(doc, "fatigue")
 
 
 def test_rebuild_is_byte_identical(tmp_path):

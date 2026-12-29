@@ -153,7 +153,7 @@ def prepare_appendage(
             "the body in CAD; or drop the layer from the ingest."
         )
     if check.closed:
-        tris = orient_consistently(tris)
+        tris = orient_consistently(tris, require_volume=True)
     tris = [
         tuple(
             (p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]) for p in tri

@@ -244,13 +244,19 @@ def _fatigue(doc: Document) -> None:
     curve = doc["sn_curve"]
     _keys(curve, ("name", "source", "m", "log_a", "thickness_correction"), "sn_curve")
     text(curve["name"], "sn_curve.name")
-    text(curve["source"], "sn_curve.source")
+    source = text(curve["source"], "sn_curve.source")
     slope = number(curve["m"], "slope", 0)
     if slope == 0:
         raise ValueError("slope: must be positive")
     intercept = number(10 ** number(curve["log_a"], "log_a"), "S-N intercept", 0)
     if intercept == 0:
         raise ValueError("S-N intercept: must be positive")
+    # The source can identify the FAT80 benchmark even with a generic name.
+    # Toumpis et al. (2015), section 3.2.1, Figure 16.
+    if re.search(r"FAT[\W_]*80(?!\d)|(?<!\d)10\.1016/j\.matdes\.2015\.04\.046(?!\d)",
+                 source, re.IGNORECASE):
+        if slope != 3 or not math.isclose(intercept, 2_000_000 * 80**3):
+            raise ValueError("FAT80: inconsistent slope or intercept")
     thickness = number(curve["thickness_correction"], "thickness correction", 0)
     if thickness == 0:
         raise ValueError("thickness correction: must be positive")

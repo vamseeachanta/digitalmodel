@@ -157,6 +157,33 @@ def test_an_open_appendage_is_refused_by_name(tmp_path: Path) -> None:
     assert not (tmp_path / "fin.stl").exists()
 
 
+def test_flat_appendage_after_mm_conversion(tmp_path: Path) -> None:
+    # All four vertices satisfy 100 * (z - 2010) = x + y in mm.
+    a, b = (-1000, 0, 2000), (0, 0, 2010)
+    c, d = (-1000, 1000, 2010), (0, 1000, 2020)
+    flat = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    hull = closed_box((0, 20000), (-3000, 3000), (0, 4000))
+    with pytest.raises(ValueError, match="volume"):
+        ingest_triangles(hull, tmp_path, units_in="mm", forward="+x",
+                         draft_m=DRAFT, appendages={"fin": flat})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_solid_fin_cannot_mask_a_flat_component(tmp_path: Path) -> None:
+    # The 4 m³ fin exposes 8 m². A separate double-sided square adds 2 m².
+    a, b = (-1, 1, 1), (0, 1, 1)
+    c, d = (-1, 2, 1), (0, 2, 1)
+    flat = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    with pytest.raises(ValueError, match="volume"):
+        ingest(tmp_path, appendages={"fin": FIN + flat})
+    assert not (tmp_path / "fin.stl").exists()
+
+    # Two disjoint solids in one region remain valid.
+    box = closed_box((-2, -1), (1, 2), (1, 2))
+    data = ingest(tmp_path / "solid", appendages={"fin": FIN + box}).to_dict()
+    assert _region(data, "fin")["wetted_area_external_m2"] == pytest.approx(8 + 6)
+
+
 def test_the_hull_cap_is_not_applied_to_the_appendages(tmp_path: Path) -> None:
     """Capping is a HULL step.
 

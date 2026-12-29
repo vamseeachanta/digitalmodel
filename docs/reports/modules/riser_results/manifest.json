@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "3fb05a75156c8cb24a6b9668e89b6520182386c5e37bb4b8cc9623d018ebd2bb",
     "changes.json": "2def6357ea8cf1138188cbd8ae7c1559ccedcc63042255d9bea00e8a62e82766",
-    "index.html": "3c9b074c6f99db59993e865fc4460b964526c44a871678d858ffcbf8ee99d464",
+    "index.html": "cceecbb36a1b4832890a13a6ddfbe98efd7642cf03463c9453ee6bef3cf69ded",
     "results.json": "3de787d79117f119c4bd8101b7010a96539fc9077c0fb96dbc1d21c6a62dfcf9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -17,9 +17,9 @@
     "src/digitalmodel/riser_results/__main__.py": "2fab5a3b8eaff6015c647e20d7551da5cad671ae2cff8f5c23680ada8b368467",
     "src/digitalmodel/riser_results/exporter.py": "3c61258335647100b3582155d9dbccc54761ed4722aded061ed025a61999b797",
     "src/digitalmodel/riser_results/native.py": "3d33f55b9d7b7344e0ed1f93d9a4aea851cbfa332b8a6d887d61835f0d74a63b",
-    "src/digitalmodel/riser_results/schema.py": "688b3c41ab8fc741b694e971e1e6e75215a2e719e53367afa89fdf46b9657c4b",
+    "src/digitalmodel/riser_results/schema.py": "9410af4fbeb1197947b3a616867197ac34cd9886eb2f3682dc285ea009622d93",
     "src/digitalmodel/structural/rainflow_cycles.py": "c3b0443cac3a388bfdd9a31871356abfb1fbd131f8d01f3a70bc009172a0d9de",
-    "tests/reporting/test_riser_results_module_report.py": "2f3287dcdc1a621fe742f21d7fac66c03f3ca192e52fd000d4fbe64eadf53202",
+    "tests/reporting/test_riser_results_module_report.py": "351de4668062aa171780eebf45f8e1041c42cfc31883d728d5f36d6034604ef1",
     "tests/riser_results/test_exchange.py": "d71db2d7b5a2f5d092ee256d2ca8952c7465542431bfd48fd75a0eaacbc049fc",
     "tests/riser_results/test_native.py": "405806d7fb4e94a7a5c69a11a824a3a2d1382683f2a34d7027de5ccccafb8ada"
   }

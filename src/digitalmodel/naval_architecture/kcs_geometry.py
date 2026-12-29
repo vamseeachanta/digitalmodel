@@ -291,9 +291,13 @@ def _dot(a: Vec3, b: Vec3) -> float:
 
 
 def orient_consistently(
-    tris: Sequence[Tuple[Vec3, Vec3, Vec3]], *, quantise: int = 9
+    tris: Sequence[Tuple[Vec3, Vec3, Vec3]], *, quantise: int = 9,
+    require_volume: bool = False,
 ) -> List[Tuple[Vec3, Vec3, Vec3]]:
     """Give every triangle of a closed surface the same outward orientation.
+
+    With ``require_volume``, each edge-connected shell must enclose a
+    volume distinguishable from coordinate roundoff.
 
     Per-patch orientation is not sufficient and assuming it is was a real
     defect here. The four source blocks do not share an index convention, so
@@ -333,8 +337,11 @@ def orient_consistently(
             continue
         seen[seed] = True
         stack = [seed]
+        component = []
         while stack:
             n = stack.pop()
+            if require_volume:
+                component.append(tris[n][::-1] if flipped[n] else tris[n])
             f = faces[n]
             if flipped[n]:
                 f = (f[2], f[1], f[0])
@@ -350,6 +357,17 @@ def orient_consistently(
                         flipped[m] = True
                     seen[m] = True
                     stack.append(m)
+
+        if require_volume:
+            # A local datum limits cancellation. Scaling the coordinates can
+            # still move a face by a few ulps. Area times that displacement
+            # estimates the resulting volume uncertainty in cubic units.
+            z0 = tris[seed][0][2]
+            volume = abs(math.fsum(_flux_z(tri, z0) for tri in component))
+            precision = max(math.ulp(c) for tri in component for p in tri for c in p)
+            area = math.fsum(_triangle_area(*tri) for tri in component)
+            if not math.isfinite(volume) or volume <= 4 * precision * area:
+                raise ValueError("closed component must enclose volume above coordinate roundoff")
 
     oriented = [
         (tri[2], tri[1], tri[0]) if flipped[n] else tri

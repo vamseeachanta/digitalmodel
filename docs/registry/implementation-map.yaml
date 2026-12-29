@@ -46532,14 +46532,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_results/schema.py
   symbol: _validate_run
-  line: 63
+  line: 72
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_results/schema.py
   symbol: validate_document
-  line: 253
+  line: 321
   families:
   - *a7fa80f5c67
   disposition: needs_review
