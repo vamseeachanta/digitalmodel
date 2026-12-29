@@ -1,0 +1,1 @@
+- Diffraction decks reject impossible principal inertias. Mirrored motion forecasts require a centreline phase reference and zero sway, roll and yaw at the symmetry headings. The power report corrects the revision G threshold for unserved load.

@@ -16,9 +16,10 @@ components is worked by hand (1000 / g = 101.971621 s for a 1000 m aperture),
 and three input faults are fixed (F14: zero frequency bins; F15: a non-finite
 mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
 
-Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
-to the port side by the xz-plane sign rule (sway, roll and yaw change sign;
-derived here). Hand case: yaw 0.2 at 100 deg at 90 deg gives 0.2 at -80 deg
+Revision F fixes F7: `GridRAO(..., mirror_xz=True, phase_origin_y_m=0)` extends a 0-180 deg RAO
+to the port side for an xz-symmetric hull with both the RAO origin and phase
+origin on the centreline. Sway, roll and yaw change sign and must vanish at
+0 and 180 deg. Hand case: yaw 0.2 at 100 deg at 90 deg gives 0.2 at -80 deg
 at 270 deg.
 
 Revision G reviews `measured` and `measured_source`: a 20 s window on a

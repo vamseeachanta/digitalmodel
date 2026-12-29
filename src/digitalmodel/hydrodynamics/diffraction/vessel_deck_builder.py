@@ -280,6 +280,12 @@ def build_deck(
         return None
     depth = dims.get("depth") or round(draft * 1.6, 2)
 
+    inertia, mass_basis, inertia_notes = _inertia_for(record, dims)
+    # I = m k². The common positive mass cancels even in free-floating mode.
+    a, b, c = sorted(k * k for k in inertia.radii_of_gyration)
+    if c > a + b and not math.isclose(c, a + b, rel_tol=1e-14):
+        raise ValueError("radii of gyration violate the principal inertia triangle inequality")
+
     form = select_form(record)
     vid = record.vessel_id()
     deck_dir = Path(out_dir) / vid
@@ -331,7 +337,6 @@ def build_deck(
         flags, _ = read_gdf_panels(mesh_path)
         mesh_symmetry = next(name for name, pair in FLAGS.items() if pair == flags)
 
-    inertia, mass_basis, inertia_notes = _inertia_for(record, dims)
     if column_mesh is not None and mass_basis == "explicit":
         # Column-and-pontoon x=0 is amidships; the single-surface x=0 is aft.
         inertia.centre_of_gravity[0] -= loa / 2.0

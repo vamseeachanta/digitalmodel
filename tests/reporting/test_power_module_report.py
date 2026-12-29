@@ -333,6 +333,19 @@ def test_wrong_ems_value_fails_oracle():
         assert_ems_oracle(case)
 
 
+def test_revision_g_mixed_load_threshold():
+    # The shifted line gives 1000 * (61.5 - 60) / (60 * 0.05) = 500 kW.
+    from digitalmodel.power.microgrid.droop_control import GovernorDroop, power_at_frequency
+
+    nominal = power_at_frequency(GovernorDroop(1000, 5, no_load_freq_hz=61.5), 60)
+    assert nominal == pytest.approx(500)
+    threshold = 1000 + nominal
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    change = next(c["change"] for c in changes if c["revision"] == "G")
+    assert f"only demand above {threshold:g} kW" in change
+    assert f"{1600 - threshold:g} kW unserved at 1600 kW" in change
+
+
 def test_report_records_revision_q():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     q = next(c for c in changes if c["revision"] == "Q")

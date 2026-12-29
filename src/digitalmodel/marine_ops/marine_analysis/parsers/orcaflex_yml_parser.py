@@ -88,6 +88,8 @@ class OrcaFlexYMLParser:
             source_file=str(file_path),
             source_format=SourceFormat.ORCAFLEX_YML,
             vessel_name=vessel_name,
+            additional_info={key: rao_data_raw[key] for key in ("RAOOrigin", "PhaseOrigin")
+                             if key in rao_data_raw},
             license_required=False  # YAML reading doesn't require license
         )
 

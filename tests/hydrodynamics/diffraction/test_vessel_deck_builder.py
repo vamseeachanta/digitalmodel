@@ -20,7 +20,7 @@ from digitalmodel.hydrodynamics.diffraction.vessel_deck_builder import (
 from digitalmodel.marine_ops.vessel_db.loader import Record
 
 
-def _rec(name, vtype, loa=250.0, beam=46.0, draft=12.0, depth=24.0, displ=120000.0):
+def _rec(name, vtype, loa=250.0, beam=55.0, draft=12.0, depth=24.0, displ=120000.0):
     fields = {"loa_m": loa, "beam_m": beam, "draft_m": draft, "depth_m": depth}
     if displ is not None:
         fields["displacement_t"] = displ
@@ -60,6 +60,16 @@ def test_parametric_hull_profile_valid_and_tapered():
     assert half[0] < max(half) and half[-1] < max(half)
     # never exceeds half-beam
     assert max(half) <= 20.0 + 1e-6
+
+
+@pytest.mark.parametrize("mass", [20000.0, None])
+def test_deck_rejects_impossible_principal_moments_before_export(tmp_path, mass):
+    # LOA fallback gives k = (11.2, 42.5, 44.2) m. For 20,000 t,
+    # Izz - Ixx - Iyy = 439,000 t m², but -2 integral(z² dm) cannot be positive.
+    rec = _rec("Synthetic", "barge", loa=170, beam=32, draft=4, displ=mass)
+    with pytest.raises(ValueError, match="inertia triangle"):
+        build_deck(rec, tmp_path)
+    assert not list(tmp_path.iterdir())
 
 
 def test_build_deck_parametric(tmp_path):
@@ -169,7 +179,7 @@ def test_explicit_cog_converted_to_mesh_frame(tmp_path):
     to the parametric mesh/deck frame (x=0 at aft perpendicular spanning
     0..LOA, z=0 at waterline; hull_library.mesh_generator) before emission."""
     rec = _rec(
-        "Datum FPSO", "FPSO", loa=300.0, beam=50.0, draft=20.0, depth=32.0,
+        "Datum FPSO", "FPSO", loa=300.0, beam=62.0, draft=20.0, depth=32.0,
         displ=250000.0,
     )
     rec.raw_fields["vcg_m"] = 15.0   # KG: 15 m above keel

@@ -1,6 +1,6 @@
 """Port-starboard mirror of a half-symmetric RAO grid, GridRAO F7 (#7107).
 
-A hull symmetric about its xz plane (centreline origin) is unchanged by the
+A hull symmetric about its xz plane with centreline RAO and phase origins is unchanged by the
 reflection y -> -y, which sends a wave heading beta to -beta. Under it surge
 (x), heave (z) and pitch (rotation about y) keep their sign, while sway (y),
 roll (rotation about x) and yaw (rotation about z) change sign (derived here):
@@ -9,10 +9,12 @@ roll (rotation about x) and yaw (rotation about z) change sign (derived here):
 The rule does not depend on the sense in which beta is measured. A 0-180 deg
 grid then covers 180-360 deg through the existing 360 deg shift.
 """
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.motion_forecast import GridRAO
 from digitalmodel.motion_forecast.conventions import RAOSource
@@ -33,12 +35,56 @@ class _Rao:
     def get_dof_data(self, dof):
         k = DOF_NAMES.index(dof) + 1
         f, h = np.meshgrid(FREQS, self.headings, indexing="ij")
-        return SimpleNamespace(amplitude=0.1 * k + f + h / 360.0,
+        amplitude = 0.1 * k + f + h / 360.0
+        if SIGN[dof] == -1:
+            amplitude[:, (self.headings == 0) | (self.headings == 180)] = 0
+        return SimpleNamespace(amplitude=amplitude,
                                phase=10.0 * k + 20.0 * f + h / 4.0)
 
 
 def _grid(**kw):
     return GridRAO(_Rao(), RAOSource.ORCAFLEX, **kw)
+
+
+@pytest.mark.parametrize("options", [{}, {"phase_origin_y_m": 6.25}, {"phase_origin_y_m": False}])
+def test_mirror_requires_known_centreline_phase_origin(options):
+    with pytest.raises(ValueError, match="phase_origin_y_m"):
+        _grid(mirror_xz=True, **options)
+
+
+def _half_file(tmp_path, phase_y, residual=0.0, endpoint=0):
+    fixture = Path(__file__).parent / "fixtures" / "orcaflex_rao_min.yml"
+    data = yaml.safe_load(fixture.read_text())
+    disp = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
+    disp.update(RAOOrigin=[0, 0, 0], PhaseOrigin=[1, phase_y, 0])
+    rows = disp["RAOs"]
+    rows.append(dict(rows[0], RAODirection=180.0,
+                     RAOPeriodOrFrequency=[r.copy() for r in rows[0]["RAOPeriodOrFrequency"]]))
+    rows[endpoint]["RAOPeriodOrFrequency"][0][3] = residual
+    path = tmp_path / "half.yml"
+    path.write_text(yaml.safe_dump(data))
+    return str(path)
+
+
+@pytest.mark.parametrize("override", [{}, {"phase_origin_y_m": 0}])
+def test_file_mirror_refuses_off_axis_phase_origin(tmp_path, override):
+    # A 50 m beam wave would change reference phase by 2 * 360 * 6.25 / 50 = 90 deg.
+    with pytest.raises(ValueError, match="PhaseOrigin"):
+        GridRAO.from_file(_half_file(tmp_path, 6.25), RAOSource.ORCAFLEX,
+                          mirror_xz=True, **override)
+
+
+@pytest.mark.parametrize("endpoint", [0, -1])
+def test_file_mirror_refuses_odd_endpoint_residual(tmp_path, endpoint):
+    with pytest.raises(ValueError, match="sway"):
+        GridRAO.from_file(_half_file(tmp_path, 0, 0.01, endpoint), RAOSource.ORCAFLEX, mirror_xz=True)
+
+
+def test_first_mirrored_interval_uses_zero_odd_endpoint(tmp_path):
+    g = GridRAO.from_file(_half_file(tmp_path, 0), RAOSource.ORCAFLEX, mirror_xz=True)
+    # At 10 s, linear interpolation gives 0.90 * 15 / 90 = 0.15.
+    assert g.H("sway", 2 * np.pi / 10, 15) == pytest.approx(0.15)
+    assert g.H("sway", 2 * np.pi / 10, 345) == pytest.approx(-0.15)
 
 
 def test_half_grid_without_mirror_still_refuses_port_headings():
@@ -47,9 +93,9 @@ def test_half_grid_without_mirror_still_refuses_port_headings():
 
 
 @pytest.mark.parametrize("dof", DOF_NAMES)
-@pytest.mark.parametrize("beta", [45.0, 90.0, 135.0, 60.0])
+@pytest.mark.parametrize("beta", [15.0, 45.0, 90.0, 135.0, 60.0])
 def test_mirror_gives_sign_rule_at_minus_beta(dof, beta):
-    g = _grid(mirror_xz=True)
+    g = _grid(mirror_xz=True, phase_origin_y_m=0)
     star = g.H(dof, 0.75, beta)
     for port in (-beta, 360.0 - beta):
         assert g.H(dof, 0.75, port) == pytest.approx(SIGN[dof] * star, rel=1e-12)
@@ -58,13 +104,13 @@ def test_mirror_gives_sign_rule_at_minus_beta(dof, beta):
 def test_mirror_node_value_by_hand():
     # yaw is DOF 6: at 1.0 rad/s, 90 deg: amplitude 0.6 + 1.0 + 0.25 = 1.85,
     # phase 60 + 20 + 22.5 = 102.5 deg; at 270 deg the mirror negates it.
-    h = _grid(mirror_xz=True).H("yaw", 1.0, 270.0)
+    h = _grid(mirror_xz=True, phase_origin_y_m=0).H("yaw", 1.0, 270.0)
     assert abs(h) == pytest.approx(1.85, rel=1e-12)
     assert np.degrees(np.angle(h)) == pytest.approx(102.5 - 180.0, abs=1e-9)
 
 
 def test_mirror_keeps_starboard_values():
-    plain, mirrored = _grid(), _grid(mirror_xz=True)
+    plain, mirrored = _grid(), _grid(mirror_xz=True, phase_origin_y_m=0)
     for dof in DOF_NAMES:
         for beta in (0.0, 30.0, 180.0):
             assert mirrored.H(dof, 0.6, beta) == plain.H(dof, 0.6, beta)
@@ -74,9 +120,9 @@ def test_mirror_keeps_starboard_values():
                                       [10.0, 90.0, 190.0]])
 def test_mirror_refuses_grids_outside_0_to_180(headings):
     with pytest.raises(ValueError, match="0 to 180"):
-        GridRAO(_Rao(headings), RAOSource.ORCAFLEX, mirror_xz=True)
+        GridRAO(_Rao(headings), RAOSource.ORCAFLEX, mirror_xz=True, phase_origin_y_m=0)
 
 
 def test_mirror_refuses_a_single_heading_grid():
     with pytest.raises(ValueError, match="0 to 180"):
-        GridRAO(_Rao([90.0]), RAOSource.ORCAFLEX, mirror_xz=True)
+        GridRAO(_Rao([90.0]), RAOSource.ORCAFLEX, mirror_xz=True, phase_origin_y_m=0)

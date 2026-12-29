@@ -76,7 +76,7 @@ def test_column_deck_gdf_preserves_volume(assumed_build):
 
 
 def test_invalid_semi_proportions_use_noted_placeholder(tmp_path):
-    result = build_deck(record(beam=10.0), tmp_path)
+    result = build_deck(record(beam=24.0), tmp_path)
     assert result.mesh_kind == "placeholder"
     assert result.n_panels is None
     assert any("invalid column-and-pontoon parameters" in note for note in result.notes)
