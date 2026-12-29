@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import logging
 from copy import copy
-from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import Annotated, Optional
@@ -54,6 +53,9 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 # frequency range, and angular distance allowed to the nearest RAO heading.
 DEFAULT_MAX_UNCOVERED_M0_FRACTION = 0.05
 DEFAULT_HEADING_TOLERANCE_DEG = 22.5
+# Allow a few rounding steps when wrapping a fractional turn and converting
+# to radians. A phase error in radians bounds the error in a unit phasor.
+_PHASE_ROUNDOFF_DEG = 4 * np.spacing(360.0)
 
 
 def _trapz(y: np.ndarray, x: np.ndarray) -> float:
@@ -377,7 +379,7 @@ class HullCatalog:
         coverage is in [0, 1], and directions, amplitudes, phases (degrees)
         and both coordinate triples are finite real values. Input rows may
         be unordered. Repeated frequencies must agree in complex transfer
-        after reducing phases modulo 360 degrees.
+        to floating-point precision after reducing phases modulo 360 degrees.
 
         Algorithm:
             1. Compute lever arms dx, dy, dz from COG to point.
@@ -412,18 +414,13 @@ class HullCatalog:
         self.get_hull(hull_id)
 
         # Use the same phase for grid selection and the complex exponential.
-        # Keep whole degrees exact even at large turn counts. For fractional
-        # wraps use the table's decimal representation: -329.9 % 360 in
-        # binary floats gives 30.100000000000023 instead of 30.1.
         rao_data = copy(rao_data)
         rao_data.amplitudes = validate.finite_values("RAO amplitudes", rao_data.amplitudes)
-        phases = validate.finite_values("RAO phases", rao_data.phases)
-        rao_data.phases = phases % 360.0
-        fractional_wrap = (phases != rao_data.phases) & (phases != np.trunc(phases))
-        rao_data.phases[fractional_wrap] = [
-            float((Decimal(str(angle)) % 360 + 360) % 360)
-            for angle in phases[fractional_wrap]
-        ]
+        phases = validate.finite_values("RAO phases", rao_data.phases) % 360.0
+        # Keep a constant phase column constant even across the 0° seam.
+        delta = np.abs(phases - phases[:1])
+        constant = np.all(np.minimum(delta, 360.0 - delta) <= _PHASE_ROUNDOFF_DEG, axis=0)
+        rao_data.phases = np.where(constant, phases[:1], phases)
 
         # 1. Generate wave spectrum
         max_uncovered_m0_fraction = validate.in_range(
@@ -462,9 +459,13 @@ class HullCatalog:
         if frequencies.ndim != 1:
             raise ValueError("RAO frequencies must be a vector")
         knots, first, inverse = np.unique(frequencies, return_index=True, return_inverse=True)
-        if not np.array_equal(transfers, transfers[first[inverse.ravel()]]):
+        # Scale the phase allowance by gain, so zero still means zero.
+        paired = transfers[first]
+        if not np.allclose(
+            transfers, paired[inverse.ravel()], rtol=np.deg2rad(_PHASE_ROUNDOFF_DEG), atol=0
+        ):
             raise ValueError("RAO frequencies repeat with different transfers")
-        transfers = transfers[first]
+        transfers = paired
         unit = rao_data.rotation_unit
         if unit is not None:
             label = str(unit).strip().lower()

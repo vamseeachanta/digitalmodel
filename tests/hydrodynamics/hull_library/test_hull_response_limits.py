@@ -205,10 +205,14 @@ def test_repeated_conflicting_frequency_refused(unit):
         response([0.21, 0.21, 8], heave=np.array([1.0, 2.0, 1.0]), unit=unit)
 
 
+@pytest.mark.parametrize("via_registry", [False, True], ids=["direct", "registry"])
 @pytest.mark.parametrize(
-    "phase, wrapped", [(180, -180), (0, 360), (30, -330), (-45, 675), (30.1, -329.9)]
+    "phase, wrapped",
+    [(180, -180), (0, 360), (30, -330), (-45, 675), (30.1, -329.9), (1 / 3, 1 / 3 - 360)],
 )
-def test_repeated_frequency_accepts_whole_phase_turns(phase, wrapped):
+def test_repeated_frequency_accepts_whole_phase_turns(
+    tmp_path, via_registry, phase, wrapped
+):
     cat = HullCatalog()
     cat.register_hull(_profile())
     sea = SeaStateDefinition(
@@ -218,7 +222,19 @@ def test_repeated_frequency_accepts_whole_phase_turns(phase, wrapped):
     amps[:, 0, 2] = 1
     phases = np.zeros_like(amps, dtype=float)
     phases[:, 0, 2] = [phase, phase, wrapped, phase]
-    data = RAOData(np.array([0.02, 1, 1, 8]), np.array([0]), amps, phases)
+    frequencies = np.array([0.02, 1, 1, 8])
+    directions = np.array([0])
+    if via_registry:
+        registry = RaoRegistry(tmp_path)
+        ref = registry.register_rao(
+            "synthetic_box", "test", 2, [0], frequencies, amps, phases
+        )
+        stored = registry.load_rao_data(ref)
+        frequencies = np.array(stored["frequencies_rad_s"])
+        directions = np.array(stored["headings_deg"])
+        amps = np.array(stored["amplitudes"])
+        phases = np.array(stored["phases_deg"])
+    data = RAOData(frequencies, directions, amps, phases)
     args = ("synthetic_box", sea, data, (0, 0, 0), (0, 0, 0))
 
     # Unit heave, Hs/2 = 1 m. Integrating w^4 dF / integral(dF) over
@@ -230,6 +246,18 @@ def test_repeated_frequency_accepts_whole_phase_turns(phase, wrapped):
     assert cat.compute_accelerations(*args)["vertical"] == vertical
     phases[1, 0, 2] = phase
     assert cat.compute_accelerations(*args)["vertical"] == vertical
+    phases[2, 0, 2] = wrapped + 1e-9
+    with pytest.raises(ValueError, match="repeat"):
+        cat.compute_accelerations(*args)
+
+    # A varying column still needs the repeated pair checked at its own
+    # frequency. Even a small transfer must not hide a real phase difference.
+    phases[0, 0, 2] = 90
+    phases[2, 0, 2] = phase
+    data.amplitudes = amps * 1e-12
+    reference = cat.compute_accelerations(*args)["vertical"]
+    phases[2, 0, 2] = wrapped
+    assert cat.compute_accelerations(*args)["vertical"] == reference
     phases[2, 0, 2] = wrapped + 1e-9
     with pytest.raises(ValueError, match="repeat"):
         cat.compute_accelerations(*args)
