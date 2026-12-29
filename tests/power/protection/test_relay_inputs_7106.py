@@ -8,6 +8,7 @@ pickup) were stored without error.
 """
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -23,6 +24,21 @@ from digitalmodel.power.protection.relay_coordination import (
 
 def _relay(relay_id, pickup, tds, curve=CurveType.VERY_INVERSE, inst=None):
     return OvercurrentRelay(relay_id, RelayType.OVERCURRENT_51, curve, pickup, tds, inst)
+
+
+def test_guard_citations_point_to_the_merged_relay_checks():
+    pack = Path(__file__).resolve().parents[3] / "src/digitalmodel/power/protection/docs/agent-pack.md"
+    rows = pack.read_text(encoding="utf-8").splitlines()
+    # The historical probes at 2aa19e88 predate the checks merged in #9074.
+    revision = "4e6836999dd8bfeee3dfc0bd8dd437aa1c94dc06"
+    for field, lines in [
+        ("OvercurrentRelay.instantaneous_pickup_A", "L121-L127"),
+        ("DifferentialRelay.minimum_operate_current_A", "L149-L157"),
+        ("DifferentialRelay.restraint_current_A", "L150-L162"),
+        ("coordination_check(", "L223-L261"),
+    ]:
+        row = next(line for line in rows if line.startswith("| `" + field))
+        assert f"relay_coordination.py@{revision}:{lines}]" in row
 
 
 def test_hand_case_very_inverse_grading():

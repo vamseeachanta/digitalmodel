@@ -19,7 +19,8 @@ GRUP       id 6-8; taper 9; section 10-16; OD 18-23; WT 24-29;         cm
            gap 30; E 31-35; G 36-40; density 71-76; segment 77-80    1000 kN/cm2, t/m3
 MEMBER     offsets 7; joints 8-11, 12-15; MEMB2 flag 16; group 17-19;
            gap 22; end releases 23-28 and 29-34; roll 36-41 (flag 2      deg
-           only, blank or zero); density 65-70
+           only, blank or zero); local Z reference joint 42-45
+           (blank for flag 2); density 65-70
 MEMBER     OFFSETS: end A X, Y, Z 36-53, end B X, Y, Z 54-71          cm
 SECT       WF only: name 6-12; type 16-18; A 19-24; J 25-32;            cm2, cm4,
            Iy 33-40; Iz 41-48; flange width 50-55, flange thickness     cm
@@ -591,6 +592,8 @@ def parse_sacinp(source: str | Path) -> SacsModel:
         elif line.startswith("MEMBER") and line[6] in " 12":
             flag = line[6].strip()
             local_offsets = flag == "2"
+            if local_offsets:
+                _blank(line, 42, 45, "MEMBER local Z reference joint", where)
             if local_offsets and (_num(_cols(line, 36, 41), where, 0.0) or 0.0) != 0.0:
                 raise SacsInputError(f"{where}: MEMBER offset flag '2' with a roll angle (columns 36-41) "
                                      "is not supported")

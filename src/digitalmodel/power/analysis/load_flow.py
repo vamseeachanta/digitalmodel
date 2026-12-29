@@ -299,8 +299,10 @@ def solve_power_flow(
     PV reactive limits follow MATPOWER's ``pf.enforce_q_lims``: after a
     converged solve, every PV bus whose generator reactive output lies outside
     [q_min_pu, q_max_pu] by more than ``tol`` is held at the violated limit
-    as a PQ bus, and the solve is repeated from the last state. A bus is not
-    switched back to PV. ``iterations`` counts every Newton step of every
+    as a PQ bus, and the solve is repeated from the last state. A held bus
+    above its setpoint at maximum Q or below it at minimum Q resumes voltage
+    control. Repeated limit configurations indicate nonconvergence.
+    ``iterations`` counts every Newton step of every
     solve; ``max_iter`` applies to each solve.
     """
     n = len(network.buses)
@@ -340,8 +342,14 @@ def solve_power_flow(
     pv_pq_idx = sorted(pv_idx + pq_idx)
 
     q_limit: dict[int, str] = {}
+    seen_limits = set()
     total_iterations = 0
     while True:
+        limits = frozenset(q_limit.items())
+        if limits in seen_limits:
+            converged = False
+            break
+        seen_limits.add(limits)
         converged, iteration = _newton_raphson(
             g, b, v, theta, p_sched, q_sched, pv_pq_idx, pq_idx, tol, max_iter
         )
@@ -349,9 +357,17 @@ def solve_power_flow(
         if not converged:
             break
         q_calc = _injections(g, b, v, theta)[1]
-        new_limits = False
-        for i in list(pv_idx):
+        for i in pv_idx:
             bus = network.buses[i]
+            if i in q_limit:
+                # Other generators reaching their limits can reverse the
+                # voltage error that required this generator to be held.
+                if ((q_limit[i] == "max" and v[i] > bus.voltage_pu + tol)
+                        or (q_limit[i] == "min" and v[i] < bus.voltage_pu - tol)):
+                    del q_limit[i]
+                    pq_idx.remove(i)
+                    v[i] = bus.voltage_pu
+                continue
             q_gen = q_calc[i] + bus.q_load_pu
             if bus.q_max_pu is not None and q_gen > bus.q_max_pu + tol:
                 q_limit[i], q_held = "max", bus.q_max_pu
@@ -361,10 +377,8 @@ def solve_power_flow(
                 continue
             # Held at the limit: the bus becomes PQ with this reactive output.
             q_sched[i] = q_held - bus.q_load_pu
-            pv_idx.remove(i)
             pq_idx = sorted(pq_idx + [i])
-            new_limits = True
-        if not new_limits:
+        if q_limit.items() == limits:
             break
     iteration = total_iterations
 

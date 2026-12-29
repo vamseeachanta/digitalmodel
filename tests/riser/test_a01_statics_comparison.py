@@ -2,9 +2,11 @@
 
 import json
 import math
+import shutil
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.riser import a01_statics_comparison as a01
 from digitalmodel.riser import catenary_touchdown as ct
@@ -57,6 +59,31 @@ def test_comparison_against_readback():
     assert top["within_criterion"] is True
     for key in ("touchdown_horizontal_from_top_m", "touchdown_arc_length_m"):
         row = out["quantities"][key]
+        assert row["readback"] == row["difference_pct"] == row["within_criterion"] == a01.NOT_ESTABLISHED
+
+
+def test_lateral_anchor_offset_fails_tension_criterion(tmp_path):
+    shutil.copytree(a01.A01_EXAMPLE_DIR / "includes", tmp_path / "includes")
+    path = tmp_path / "includes/07_lines.yml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    hose = next(line for line in data["Lines"] if line["Name"] == "Catenary Hose")
+    ends = next(value for key, value in hose.items() if key.startswith("Connection, ConnectionX"))
+    ends[1][2] = 30.0
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    top = a01.a01_statics_comparison(1.025, example_dir=tmp_path)["quantities"]["top_effective_tension_kN"]
+    # Worked-case equations above with span sqrt(55² + 30²) = 62.64982 m.
+    assert top["open_source"] == pytest.approx(138.80439, abs=1e-5)
+    assert top["difference_pct"] == pytest.approx(4.85403, abs=1e-5)
+    assert top["within_criterion"] is False
+
+
+@pytest.mark.parametrize("lines", [{}, {"Catenary Hose": None}])
+def test_missing_line_readback_is_not_established(tmp_path, lines):
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps({"lines": lines}))
+    quantities = a01.a01_statics_comparison(1.025, readback_path=path)["quantities"]
+    assert len(quantities) == 3
+    for row in quantities.values():
         assert row["readback"] == row["difference_pct"] == row["within_criterion"] == a01.NOT_ESTABLISHED
 
 

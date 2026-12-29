@@ -199,6 +199,19 @@ def test_island_oracle_on_committed_and_replayed_results():
     assert_island_oracle(builder().calculate()["island"])
 
 
+def test_revision_l_records_cancellation_with_a_nonzero_denominator():
+    from digitalmodel.power.microgrid.island_detector import IslandDetector
+
+    # A 0.022 Hz drop over 20 ms at a one-week time offset.
+    result = IslandDetector().detect([604800.0, 604800.02], [60.0, 59.978], 0, 0)
+    assert result.rocof_value == pytest.approx(-1.1)
+    assert result.tripped
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    history = next(row["change"] for row in changes if row["revision"] == "L")
+    assert "same results to rounding" not in history
+    assert "-0.901184 Hz/s" in history and "-1.1 Hz/s" in history
+
+
 def test_wrong_island_value_fails_oracle():
     case = builder().calculate()["island"]
     case["vector_shift_deg"] = 340.0  # the unwrapped angle
@@ -563,7 +576,8 @@ def test_lolp_counting_one_unit_out_fails_oracle():
 
 def test_report_records_revision_t():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "T" and "critical_power_capacity" in changes[-1]["change"]
+    assert changes[-2]["revision"] == "T" and "critical_power_capacity" in changes[-2]["change"]
+    assert changes[-1]["revision"] == "U" and "0.94 pu" in changes[-1]["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "[H25]" in text and "Table 5i." in text
     assert "Revision T reviews" in (REPORT / "README.md").read_text(encoding="utf-8")

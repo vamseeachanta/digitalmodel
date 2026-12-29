@@ -96,6 +96,9 @@ derated 0.8 at and over its limit, and the capacity-outage table of three
 500 kW units at q 0.02 (LOLP 0.001184 at 900 kW), both worked by hand. No
 defect found.
 
+Revision U rechecks voltage regulation after reactive limits bind (F10)
+and requires one-dimensional time and frequency samples (F15).
+
 Rebuild from the repository root:
 
 ```sh

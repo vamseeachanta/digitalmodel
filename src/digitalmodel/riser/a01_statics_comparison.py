@@ -156,14 +156,16 @@ def a01_statics_comparison(seawater_density: float, gravity: float = 9.80665,
     g = validate.positive("gravity", gravity)
     inputs = extract_a01_inputs(example_dir)
     raw = Path(readback_path).read_bytes()
-    record = json.loads(raw)["lines"][inputs["line_name"]]
+    record = json.loads(raw)["lines"].get(inputs["line_name"])
+    if record is None:
+        record = {}
     area = math.pi / 4.0
     mass = (inputs["mass_per_length_te_m"] + area * inputs["inner_diameter_m"] ** 2 * inputs["contents_density_te_m3"]
             - area * inputs["outer_diameter_m"] ** 2 * rho)
     if not mass > 0.0:
         raise ValueError("the line floats: submerged weight must be positive")
-    (xa, _, za), (xb, _, zb) = inputs["end_a_m"], inputs["end_b_m"]
-    cat = catenary_with_touchdown(mass * g, za - zb, abs(xb - xa), inputs["total_length_m"])
+    (xa, ya, za), (xb, yb, zb) = inputs["end_a_m"], inputs["end_b_m"]
+    cat = catenary_with_touchdown(mass * g, za - zb, math.hypot(xb - xa, yb - ya), inputs["total_length_m"])
     s = cat["suspended_length_m"]
     tdp = f"within {TOUCHDOWN_TOLERANCE_PCT_OF_SUSPENDED} % of suspended length (assumed)"
     top = _readback_value(record, "end_a_tension_kN")

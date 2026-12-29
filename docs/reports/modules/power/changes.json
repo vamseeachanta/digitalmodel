@@ -55,7 +55,7 @@
     "revision": "K"
   },
   {
-    "change": "Adds microgrid/island_detector: public API inventory, a four-sample least-squares ROCOF of -0.95 Hz/s and a 350 to 10 degree vector shift of 20 degrees by hand. compute_rocof counted every timestamp but zip paired only as many as the shorter list, so unequal lists gave a wrong slope (F15: three times against two frequencies). A NaN frequency or angle gave a NaN ROCOF or shift, which never reaches a threshold, and equal timestamps returned 0 Hz/s, so a bad record read as no trip (F16). Each is now refused with ValueError. The slope is now taken on centred samples, so distinct times near 1e9 s no longer divide by zero. Other valid inputs give the same results to rounding.",
+    "change": "Adds microgrid/island_detector: public API inventory, a four-sample least-squares ROCOF of -0.95 Hz/s and a 350 to 10 degree vector shift of 20 degrees by hand. compute_rocof counted every timestamp but zip paired only as many as the shorter list, so unequal lists gave a wrong slope (F15: three times against two frequencies). A NaN frequency or angle gave a NaN ROCOF or shift, which never reaches a threshold, and equal timestamps returned 0 Hz/s, so a bad record read as no trip (F16). Each is now refused with ValueError. With large time offsets, cancellation could reduce the old denominator to zero (the guard returned zero without dividing) or distort a nonzero denominator. At 604800 s, a 0.022 Hz drop over 20 ms gave -0.901184 Hz/s and no trip. Centred samples give -1.1 Hz/s and trip at the assumed 1 Hz/s threshold.",
     "date": "2026-12-27",
     "revision": "L"
   },
@@ -98,5 +98,10 @@
     "change": "Adds datacenter/critical_power_capacity: public API inventory, an N+1 screen of four 500 kW modules derated 0.8 worked by hand (one lost leaves 1200 kW: 1200 kW carried, 1300 kW leaves 100 kW short) and the capacity-outage table of three 500 kW units at q 0.02 (binomial 0.941192, 0.057624, 0.001176, 8e-6; LOLP 0.001184 at 900 kW, 10.372 h a year). No defect found; no published value change.",
     "date": "2026-12-29",
     "revision": "T"
+  },
+  {
+    "change": "Rechecks PV voltage control after reactive limits bind (F10). In the four-bus test, bus 3 resumes regulation at 1 pu and bus 4 falls from 0.976124 to 0.94 pu, below its 0.95 pu floor. The island detector rejects nested sample windows (F15) and the revision L history records the effect of cancellation on the trip decision.",
+    "date": "2026-12-29",
+    "revision": "U"
   }
 ]
