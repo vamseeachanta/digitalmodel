@@ -5,7 +5,7 @@
     "coordinates": "m",
     "parameters": "m"
   },
-  "description": "Centreline vertex templates of rigid jumper and spool families in a local frame: x from the first hub towards the second, z up, origin at the first hub. Each coordinate is a linear combination of the named parameters. Sharp corners; bend radii, end connections, insulation and contents are not part of a family.",
+  "description": "Centreline vertex templates of rigid jumper and spool families in a local frame: x from the first hub towards the second, z up, origin at the first hub. Each coordinate is a linear combination of the named parameters. Sharp corners. The M example also provides a bend radius ratio. End connections, insulation and contents are not established.",
   "records": [
     {
       "id": "family-inverted-u",
@@ -52,8 +52,18 @@
     {
       "id": "family-m",
       "status": "cited",
-      "citation_id": "digitalmodel-jumper-families",
+      "citation_id": "digitalmodel-mj02",
       "family": "m",
+      "example": {
+        "id": "mj02",
+        "leg_height_m": 4,
+        "horizontal_m": 3,
+        "dip_m": 6,
+        "bottom_run_m": 10,
+        "od_m": 0.27,
+        "id_m": 0.21,
+        "bend_radius_over_od": 2
+      },
       "plane": "vertical",
       "description": "Vertical legs up from both hubs; two horizontal runs joined by a central dip of depth dip_m",
       "parameters": [

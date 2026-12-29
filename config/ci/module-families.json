@@ -8783,6 +8783,7 @@
   "tests/subsea/jumper_tools/test_jumper_cases_7301.py": "subsea",
   "tests/subsea/jumper_tools/test_jumper_cases_review_7410.py": "subsea",
   "tests/subsea/jumper_tools/test_jumper_tools.py": "subsea",
+  "tests/subsea/jumper_tools/test_mj02_case_7301.py": "subsea",
   "tests/subsea/jumper_tools/test_workbook_formulas.py": "subsea",
   "tests/subsea/manifolds/__init__.py": "subsea",
   "tests/subsea/manifolds/test_aggregate_finite_7871.py": "subsea",

@@ -590,6 +590,69 @@ def _jumper_template(row: dict[str, Any]) -> None:
     if any(axis for axis in row["vertices"][0]):
         raise CatalogueValidationError("the first vertex is the first hub, at the origin")
 
+    if "example" not in row:
+        return
+    if (row["family"] != "m" or row["plane"] != "vertical"
+            or row["citation_id"] != "digitalmodel-mj02"):
+        raise CatalogueValidationError("MJ02 needs the vertical M family and its citation")
+    example = row["example"]
+    if example["id_m"] >= example["od_m"]:
+        raise CatalogueValidationError("MJ02 id_m must be less than od_m")
+    ratio = example["bend_radius_over_od"]
+    radius = ratio * example["od_m"]
+    if ratio <= 0.5 or not math.isfinite(radius) or radius <= 0:
+        raise CatalogueValidationError("MJ02 bend radius must be finite and exceed half the OD")
+    # Zhu et al. (2022) Figure 1 dimensions L1-L4 between bend tangent points,
+    # so the bottom corner is at L1 - (L3 + R) below the shoulder corner.
+    if example["dip_m"] + radius <= example["leg_height_m"]:
+        raise CatalogueValidationError("MJ02 dip_m must take the bottom run below the hubs")
+    sharp_length = 2 * (example["horizontal_m"] + example["dip_m"] + example["leg_height_m"])
+    _finite(sharp_length + example["bottom_run_m"] + 12 * radius)
+    _check_mj02_vertices(row)
+
+
+def _check_mj02_vertices(row: dict[str, Any]) -> None:
+    """Require the template to give the eight MJ02 corners at the example dimensions.
+
+    Accepted domain: a schema-valid M row with an ``example`` whose lengths
+    have passed :func:`_jumper_template` (finite, positive, dip below the
+    hubs). Each evaluated coordinate is checked with
+    ``validate.finite_values``. The example lengths are straight tubes
+    between bend tangents (Zhu et al. 2022, Figure 1), so with R the bend
+    radius the corner dimensions are L = L1 + R, h = L2 + 2R, d = L3 + 2R and
+    S = 2 h + L4 + 2R. The corners are (0, 0, 0), (0, 0, L), (h, 0, L),
+    (h, 0, L - d), (S - h, 0, L - d), (S - h, 0, L), (S, 0, L) and (S, 0, 0).
+    A coordinate may differ by 1e-9 of S, for rounding only.
+    """
+    example = row["example"]
+    radius = example["bend_radius_over_od"] * example["od_m"]
+    leg = example["leg_height_m"] + radius
+    run = example["horizontal_m"] + 2 * radius
+    dip = example["dip_m"] + 2 * radius
+    span = 2 * run + example["bottom_run_m"] + 2 * radius
+    values = {"span_m": span, "leg_height_m": leg, "horizontal_m": run, "dip_m": dip}
+    expected = [
+        (0, 0, 0), (0, 0, leg), (run, 0, leg), (run, 0, leg - dip),
+        (span - run, 0, leg - dip), (span - run, 0, leg), (span, 0, leg), (span, 0, 0),
+    ]
+    vertices = row["vertices"]
+    if len(vertices) != len(expected):
+        raise CatalogueValidationError(
+            f"MJ02 needs {len(expected)} vertices, the template has {len(vertices)}")
+    tolerance = 1e-9 * span
+    for index, (vertex, corner) in enumerate(zip(vertices, expected, strict=True)):
+        try:
+            point = _v.finite_values("MJ02 vertex", [
+                sum(coefficient * values[name] for name, coefficient in axis.items())
+                for axis in vertex
+            ])
+        except (TypeError, ValueError, OverflowError):
+            raise CatalogueValidationError(
+                f"MJ02 vertex {index} does not evaluate to finite coordinates") from None
+        if any(abs(got - want) > tolerance for got, want in zip(point, corner, strict=True)):
+            raise CatalogueValidationError(
+                f"MJ02 vertex {index} is not at the example corner {corner}")
+
 
 # Exact unit definitions: 1 in = 0.0254 m and 1 ft = 0.3048 m (NIST SP 811,
 # 2008 edition, Appendix B.9, "Length").

@@ -2215,6 +2215,7 @@ tests = [
   "tests/subsea/hipps/test_sil_analysis.py",
   "tests/subsea/hipps/test_valve_sizing.py",
   "tests/subsea/jumper_tools/test_jumper_tools.py",
+  "tests/subsea/jumper_tools/test_mj02_case_7301.py",
   "tests/subsea/jumper_tools/test_workbook_formulas.py",
   "tests/subsea/manifolds/test_chemical_injection.py",
   "tests/subsea/manifolds/test_design_checks.py",
@@ -4404,6 +4405,7 @@ tests = [
   "tests/data_systems/test_vessel_specs.py",
   "tests/data_systems/test_vessel_specs_review.py",
   "tests/geotechnical/test_spudcan_layered_cases_7321.py",
+  "tests/subsea/jumper_tools/test_mj02_case_7301.py",
   "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
 ]
 
