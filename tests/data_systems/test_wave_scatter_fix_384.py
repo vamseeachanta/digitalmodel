@@ -55,6 +55,14 @@ def test_preserve_any_input(extractor, tmp_path, alias):
     assert source.read_bytes() == before
 
 
+def test_full_catalogue_rebuild_matches_archive(tmp_path):
+    """Rebuild all buoy records from the committed hourly series."""
+    rebuilt = ws.write_catalogue(tmp_path).read_bytes()
+    records = json.loads(rebuilt)["records"]
+    assert len(records) == len({record["id"] for record in records}) == 15
+    assert rebuilt == (ws.DEFAULT_CATALOGUE / "data.json").read_bytes()
+
+
 def test_catalogue_accepts_ndbc_path(tmp_path, monkeypatch):
     # Exercise both call forms without rebuilding every unrelated buoy.
     monkeypatch.setattr(ws, "RECORD_BUILDERS", (ws.build_record, lambda: {"id": "other"}))
