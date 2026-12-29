@@ -8,7 +8,7 @@ text models (`.yml`) only and needs no OrcaFlex licence.
 
 A model is split into a **spec** and a **base model**. The spec is a named set of
 parameters for environment (with wave trains and currents), line types, vessels,
-6D buoys, 3D buoys and lines. The base model is the parsed source file. It
+wing types, 6D buoys, 3D buoys and lines. The base model is the parsed source file. It
 holds everything the spec does not, and the keys it holds are reported as the **residual**.
 
 For each model, four checks are recorded:
@@ -27,7 +27,7 @@ differ. `Yes`, `No`, `On` and `Off` stay as text, so OrcaFlex enumerations are
 unchanged. No OrcaFlex load, statics or dynamics run is part of these checks; a
 model that round-trips here is not shown to load in OrcaFlex.
 
-## Result, 2026-12-27
+## Result, 2026-12-28
 
 508 text models under `docs/domains/orcaflex/` and `docs/benchmarks/` hold
 top-level `Environment` and `Lines` sections. All 508 pass the four checks. 417
@@ -41,6 +41,7 @@ resolved, so their spec holds only the values set in the file itself.
 | Environment currents | 145 | 1,433 | 1,279 | 89.3 % |
 | Line types | 4,340 | 133,374 | 96,157 | 72.1 % |
 | Vessels | 466 | 9,622 | 3,526 | 36.6 % |
+| Wing types | 433 | 7,349 | 1,732 | 23.6 % |
 | 6D buoys | 2,656 | 79,532 | 56,609 | 71.2 % |
 | 3D buoys | 613 | 8,975 | 8,460 | 94.3 % |
 | Lines | 6,720 | 378,889 | 131,562 | 34.7 % |
@@ -61,6 +62,16 @@ added-mass properties. The older template spelling (`DragAreaX`, `DragAreaY`,
 carries both spellings is refused. Pen, visibility, label colour, `Locked`,
 `CharacteristicLength` and `CharacteristicForce` stay in the residual.
 
+For wing types, `wing_types[name].coefficients` holds rows of finite real
+`angle`, `lift`, `drag` and `moment` values. All four columns must be present
+for extraction. Incomplete headers, extra columns, unsteady aerodynamics
+settings and drawing properties stay in the residual. Applying a saved spec
+checks every base row, including rows that a shorter spec would remove.
+Extraction and application both refuse missing or invalid coefficient values
+and cells beyond the header. Rows can be added or removed when the header
+has no residual columns. Unchanged exponent tokens retain their spelling
+when the YAML parser reads them as text.
+
 Object types outside the spec (shapes, constraints, links,
 vessel types, winches, clump types, variable data and others) are counted
 under `out_of_scope_objects` in `summary.json`. They are carried by the base
@@ -76,7 +87,7 @@ an object, key or column absent from the base, or that resizes a table holding
 residual columns, is also refused. None of the 508 models was refused.
 
 A blank or `~` object section (`6DBuoys:`, `3DBuoys:`, `Lines:`, `LineTypes:`,
-`Vessels:`) is read as an empty section, the same as `[]`; it gives an
+`Vessels:`, `WingTypes:`) is read as an empty section, the same as `[]`. It gives an
 empty spec entry and round-trips. A section holding a scalar (`0`, `false`,
 text) is refused.
 
