@@ -166,9 +166,11 @@ def test_non_text_grade_refused(bad):
 # (225 ft head at 64 lb/ft3), L = 240 in, SFx = 1.83.
 # A = pi (1)(35) = 109.9557 in^2, I = pi/64 (36^4 - 34^4) = 16850.72 in^4,
 # S = 936.151 in^3, r = 12.3794 in, kL/r = 48.4675, Cc = 106.9988.
-# The AISC ASD (1989) E2 column factor is 1.824914, rounded up to 1.83.
-# Its use as a minimum under API RP 2A-WSD Sec. 3.3.5 is assumed pending
-# verification against the licensed edition.
+# AISC ASD (1989) Eq. E2-1 denominator, with x = (kL/r)/Cc = 0.452973:
+# 5/3 + (3x - x^3)/8 = 1.824914. Case 2 rounds SFx up to 1.83.
+# Using this factor as the API RP 2A-WSD Sec. 3.3.5 minimum is assumed.
+# API Errata and Supplement 3 (October 2007), p. 1, identifies the 21st
+# edition (December 2000) but omits Sec. 3.3.5. The licensed text is unverified.
 # fa = 7.27565 ksi; Eq. 3.2.2-1 Fa = 24.58768 ksi, UC 0.295907.
 # fb = 4.27282 ksi; D/t = 36 in (30, 60]: Fb = 36.6 ksi (3.2.3-1b), UC 0.116744.
 # F'e = 63.5695 ksi; fa/Fa > 0.15: Eq. 3.3.1-1 = 0.407964, Eq. 3.3.1-2 = 0.359265.
