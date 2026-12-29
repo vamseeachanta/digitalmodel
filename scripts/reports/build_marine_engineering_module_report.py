@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="6fb22c388489d50bc812a6404687caeebd208884",
+    reviewed_revision="45d0cc9ad2903a2426ed9f2c4a92668e09488d40",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -67,7 +67,11 @@ SPEC = kit.ReportSpec(
              {"revision": "H", "date": "2026-12-27", "change":
               "Rebinds the reviewed source revision to main commit 6fb22c38 (the squash merge of #8848), "
               "which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit "
-              "that the squash merge left off main. No reported value changes. F2 stays open."}],
+              "that the squash merge left off main. No reported value changes. F2 stays open."},
+             {"revision": "I", "date": "2026-12-27", "change":
+              "Revision 45d0cc9a combines the CALM input checks of #8848 with the mooring curve "
+              "checks in digitalmodel.common.validate from #8897. The worked damage values are "
+              "unchanged. F2 stays open."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"

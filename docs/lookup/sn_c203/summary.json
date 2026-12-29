@@ -88,15 +88,15 @@
   "no NaN": 0
  },
  "violating_cells": 17397,
- "build_wall_seconds": 402.10612289997516,
+ "build_wall_seconds": 4011.5032300789994,
  "lookup_timing": {
   "points": 600,
-  "lookup_us": 361.36649995266146,
-  "direct_call_us": 7622.216499973244,
+  "lookup_us": 1295.1464949992442,
+  "direct_call_us": 17604.10461666652,
   "trusted_points": 489,
-  "abs_error_log10_N_median": 0.004842528261800538,
-  "abs_error_log10_N_p99": 0.019846785331651517,
-  "abs_error_log10_N_max": 0.025940163015521378
+  "abs_error_log10_N_median": 2.220446049250313e-16,
+  "abs_error_log10_N_p99": 3.552713678800501e-15,
+  "abs_error_log10_N_max": 3.552713678800501e-15
  },
  "classes": {
   "B1": {
@@ -107,7 +107,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 33.276765800022986,
+    "build_seconds": 294.84181715100004,
     "violations": {
      "life non-increasing in stress range (air)": 14,
      "life non-increasing in SCF (air)": 0,
@@ -134,11 +134,11 @@
     "cells": 19890,
     "refine_passes": 2,
     "refine_capped": true,
-    "build_seconds": 147.76297549996525,
+    "build_seconds": 1703.024447274,
     "file_bytes": {
-     "csv": 4715423,
-     "meta": 3446,
-     "parquet": 215093
+     "csv": 4715603,
+     "meta": 3287,
+     "parquet": 215096
     },
     "violations": {
      "life non-increasing in stress range (air)": 15,
@@ -177,7 +177,7 @@
        "cp": 0,
        "fc": 0
       },
-      "max_ratio": 1.000575806986483
+      "max_ratio": 1.0005758069864832
      },
      "life non-increasing in stress range (seawater with CP)": {
       "count": 15,
@@ -217,9 +217,9 @@
        200.0
       ],
       "cells_refused_by_module": {
-       "air": 4935,
+       "air": 4920,
        "cp": 5550,
-       "fc": 4575
+       "fc": 4560
       },
       "max_ratio": 16.518477051840748
      },
@@ -239,9 +239,9 @@
        200.0
       ],
       "cells_refused_by_module": {
-       "air": 4935,
+       "air": 4920,
        "cp": 5550,
-       "fc": 4575
+       "fc": 4560
       },
       "max_ratio": 10.422454415486422
      }
@@ -263,13 +263,13 @@
     "air": {
      "knee_stress_mpa": 106.96704538393996,
      "N_at_knee": 10000000.0,
-     "N_just_below": 9994245.243764017,
-     "rise_with_stress_pct": 0.05758069864829629
+     "N_just_below": 9994245.243764015,
+     "rise_with_stress_pct": 0.057580698648318496
     },
     "cp": {
      "knee_stress_mpa": 169.53134204668532,
      "N_at_knee": 999999.9999999998,
-     "N_just_below": 999424.5243764049,
+     "N_just_below": 999424.524376405,
      "rise_with_stress_pct": 0.05758069864794102
     }
    },
@@ -283,7 +283,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 33.42158329999074,
+    "build_seconds": 395.92630232799996,
     "violations": {
      "life non-increasing in stress range (air)": 14,
      "life non-increasing in SCF (air)": 0,
@@ -310,11 +310,11 @@
     "cells": 19890,
     "refine_passes": 2,
     "refine_capped": true,
-    "build_seconds": 148.09168010001304,
+    "build_seconds": 1649.538709512,
     "file_bytes": {
-     "csv": 4718033,
-     "meta": 3448,
-     "parquet": 215131
+     "csv": 4717358,
+     "meta": 3284,
+     "parquet": 215137
     },
     "violations": {
      "life non-increasing in stress range (air)": 15,
@@ -353,7 +353,7 @@
        "cp": 0,
        "fc": 0
       },
-      "max_ratio": 1.0005758069864776
+      "max_ratio": 1.0005758069864779
      },
      "life non-increasing in stress range (seawater with CP)": {
       "count": 15,
@@ -439,8 +439,8 @@
     "air": {
      "knee_stress_mpa": 93.59442919496422,
      "N_at_knee": 9999999.999999998,
-     "N_just_below": 9994245.243764067,
-     "rise_with_stress_pct": 0.057580698647763384
+     "N_just_below": 9994245.243764065,
+     "rise_with_stress_pct": 0.05758069864778559
     },
     "cp": {
      "knee_stress_mpa": 148.33717368338253,
@@ -459,7 +459,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 34.75097039999673,
+    "build_seconds": 303.647904587,
     "violations": {
      "life non-increasing in stress range (air)": 0,
      "life non-increasing in SCF (air)": 0,
@@ -486,11 +486,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 155.65016359998845,
+    "build_seconds": 1650.7954803489997,
     "file_bytes": {
-     "csv": 4714319,
-     "meta": 2842,
-     "parquet": 1029925
+     "csv": 4714014,
+     "meta": 2704,
+     "parquet": 1029929
     },
     "violations": {
      "life non-increasing in stress range (air)": 0,
@@ -525,9 +525,9 @@
    "knee_steps": {
     "air": {
      "knee_stress_mpa": 73.11390834834177,
-     "N_at_knee": 10000000.000000004,
+     "N_at_knee": 10000000.000000002,
      "N_just_below": 10000000.049999991,
-     "rise_with_stress_pct": -4.999998748367318e-07
+     "rise_with_stress_pct": -4.999998970411923e-07
     },
     "cp": {
      "knee_stress_mpa": 115.87773561551262,
@@ -546,7 +546,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 35.439723999996204,
+    "build_seconds": 357.748011593,
     "violations": {
      "life non-increasing in stress range (air)": 6,
      "life non-increasing in SCF (air)": 0,
@@ -573,11 +573,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 155.79457039997214,
+    "build_seconds": 1545.2059919750002,
     "file_bytes": {
-     "csv": 4735385,
-     "meta": 2842,
-     "parquet": 1030714
+     "csv": 4735323,
+     "meta": 2708,
+     "parquet": 1030746
     },
     "violations": {
      "life non-increasing in stress range (air)": 6,
@@ -657,14 +657,14 @@
    "knee_steps": {
     "air": {
      "knee_stress_mpa": 65.51388187715472,
-     "N_at_knee": 9999999.999999996,
-     "N_just_below": 9984661.258606099,
+     "N_at_knee": 9999999.999999994,
+     "N_just_below": 9984661.258606097,
      "rise_with_stress_pct": 0.1536230523662141
     },
     "cp": {
      "knee_stress_mpa": 103.83250539880402,
      "N_at_knee": 999999.9999999988,
-     "N_just_below": 998466.1258606107,
+     "N_just_below": 998466.1258606109,
      "rise_with_stress_pct": 0.15362305236603646
     }
    },
@@ -678,7 +678,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 35.29558510001516,
+    "build_seconds": 207.14876779500003,
     "violations": {
      "life non-increasing in stress range (air)": 0,
      "life non-increasing in SCF (air)": 0,
@@ -705,11 +705,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 154.4397509000264,
+    "build_seconds": 1616.766861871,
     "file_bytes": {
-     "csv": 4732565,
-     "meta": 2836,
-     "parquet": 1030591
+     "csv": 4732455,
+     "meta": 2698,
+     "parquet": 1030586
     },
     "violations": {
      "life non-increasing in stress range (air)": 0,
@@ -765,7 +765,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 34.636364199977834,
+    "build_seconds": 344.073134921,
     "violations": {
      "life non-increasing in stress range (air)": 6,
      "life non-increasing in SCF (air)": 0,
@@ -792,11 +792,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 156.22960839996813,
+    "build_seconds": 1840.0390019410002,
     "file_bytes": {
-     "csv": 4714592,
-     "meta": 2838,
-     "parquet": 1022747
+     "csv": 4714202,
+     "meta": 2705,
+     "parquet": 1022655
     },
     "violations": {
      "life non-increasing in stress range (air)": 6,
@@ -897,7 +897,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 35.4949476000038,
+    "build_seconds": 291.064317246,
     "violations": {
      "life non-increasing in stress range (air)": 0,
      "life non-increasing in SCF (air)": 0,
@@ -924,11 +924,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 155.95709079998778,
+    "build_seconds": 1270.649317035,
     "file_bytes": {
-     "csv": 4713349,
-     "meta": 2841,
-     "parquet": 1020329
+     "csv": 4713654,
+     "meta": 2703,
+     "parquet": 1018256
     },
     "violations": {
      "life non-increasing in stress range (air)": 0,
@@ -984,7 +984,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 27.01408780005295,
+    "build_seconds": 198.74134016400012,
     "violations": {
      "life non-increasing in stress range (air)": 6,
      "life non-increasing in SCF (air)": 0,
@@ -1011,11 +1011,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 161.58610789995873,
+    "build_seconds": 1264.0512786210002,
     "file_bytes": {
-     "csv": 4715294,
-     "meta": 2840,
-     "parquet": 1020147
+     "csv": 4714964,
+     "meta": 2707,
+     "parquet": 1020208
     },
     "violations": {
      "life non-increasing in stress range (air)": 6,
@@ -1116,7 +1116,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 27.182693200011272,
+    "build_seconds": 263.15818740800023,
     "violations": {
      "life non-increasing in stress range (air)": 0,
      "life non-increasing in SCF (air)": 0,
@@ -1143,11 +1143,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 156.75431869999738,
+    "build_seconds": 1262.6625133879998,
     "file_bytes": {
-     "csv": 4735070,
-     "meta": 2841,
-     "parquet": 1020927
+     "csv": 4734924,
+     "meta": 2704,
+     "parquet": 1020926
     },
     "violations": {
      "life non-increasing in stress range (air)": 0,
@@ -1226,7 +1226,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 25.348451599944383,
+    "build_seconds": 244.5835071229999,
     "violations": {
      "life non-increasing in stress range (air)": 6,
      "life non-increasing in SCF (air)": 0,
@@ -1253,11 +1253,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 141.39789120003115,
+    "build_seconds": 1263.9404962570002,
     "file_bytes": {
-     "csv": 4735940,
-     "meta": 2847,
-     "parquet": 1020941
+     "csv": 4736483,
+     "meta": 2713,
+     "parquet": 1020966
     },
     "violations": {
      "life non-increasing in stress range (air)": 6,
@@ -1296,7 +1296,7 @@
        "cp": 0,
        "fc": 0
       },
-      "max_ratio": 1.0015362305236577
+      "max_ratio": 1.0015362305236575
      },
      "life non-increasing in stress range (seawater with CP)": {
       "count": 6,
@@ -1337,13 +1337,13 @@
    "knee_steps": {
     "air": {
      "knee_stress_mpa": 32.75920345897975,
-     "N_at_knee": 9999999.999999994,
+     "N_at_knee": 9999999.999999993,
      "N_just_below": 9984661.258606141,
-     "rise_with_stress_pct": 0.15362305236577
+     "rise_with_stress_pct": 0.1536230523657478
     },
     "cp": {
      "knee_stress_mpa": 51.91983855258561,
-     "N_at_knee": 1000000.0,
+     "N_at_knee": 999999.9999999999,
      "N_just_below": 998466.1258606093,
      "rise_with_stress_pct": 0.15362305236630291
     }
@@ -1358,7 +1358,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 25.51442920003319,
+    "build_seconds": 280.8777404970001,
     "violations": {
      "life non-increasing in stress range (air)": 0,
      "life non-increasing in SCF (air)": 0,
@@ -1385,11 +1385,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 140.28909399994882,
+    "build_seconds": 1101.0192534460002,
     "file_bytes": {
-     "csv": 4717136,
-     "meta": 2841,
-     "parquet": 1021841
+     "csv": 4717086,
+     "meta": 2708,
+     "parquet": 1021836
     },
     "violations": {
      "life non-increasing in stress range (air)": 0,
@@ -1425,8 +1425,8 @@
     "air": {
      "knee_stress_mpa": 29.241523778433354,
      "N_at_knee": 9999999.999999993,
-     "N_just_below": 10000000.050000003,
-     "rise_with_stress_pct": -5.000000968813367e-07
+     "N_just_below": 10000000.05,
+     "rise_with_stress_pct": -5.000000746768762e-07
     },
     "cp": {
      "knee_stress_mpa": 46.34469197362877,
@@ -1445,7 +1445,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 25.381162700010464,
+    "build_seconds": 192.298705875,
     "violations": {
      "life non-increasing in stress range (air)": 6,
      "life non-increasing in SCF (air)": 0,
@@ -1472,11 +1472,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 140.36744950001594,
+    "build_seconds": 1138.606470364,
     "file_bytes": {
-     "csv": 4738757,
-     "meta": 2846,
-     "parquet": 1021934
+     "csv": 4738529,
+     "meta": 2712,
+     "parquet": 1021956
     },
     "violations": {
      "life non-increasing in stress range (air)": 6,
@@ -1537,7 +1537,7 @@
        "cp": 0,
        "fc": 0
       },
-      "max_ratio": 1.0015362305236615
+      "max_ratio": 1.0015362305236617
      }
     }
    },
@@ -1563,8 +1563,8 @@
     "cp": {
      "knee_stress_mpa": 41.71894653666243,
      "N_at_knee": 999999.9999999995,
-     "N_just_below": 998466.1258606105,
-     "rise_with_stress_pct": 0.15362305236614748
+     "N_just_below": 998466.1258606103,
+     "rise_with_stress_pct": 0.1536230523661697
     }
    },
    "thickness_exponent_k": 0.25
@@ -1577,7 +1577,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 25.286970200017095,
+    "build_seconds": 156.4724443199998,
     "violations": {
      "life non-increasing in stress range (air)": 0,
      "life non-increasing in SCF (air)": 0,
@@ -1604,11 +1604,11 @@
     "cells": 19734,
     "refine_passes": 2,
     "refine_capped": true,
-    "build_seconds": 139.56819389999146,
+    "build_seconds": 467.7750887560005,
     "file_bytes": {
-     "csv": 4739403,
-     "meta": 2850,
-     "parquet": 1022463
+     "csv": 4739426,
+     "meta": 2716,
+     "parquet": 1022555
     },
     "violations": {
      "life non-increasing in stress range (air)": 0,
@@ -1643,9 +1643,9 @@
    "knee_steps": {
     "air": {
      "knee_stress_mpa": 23.388372386593538,
-     "N_at_knee": 9999999.999999998,
+     "N_at_knee": 9999999.999999996,
      "N_just_below": 10000000.050000032,
-     "rise_with_stress_pct": -5.000003411304021e-07
+     "rise_with_stress_pct": -5.000003633348626e-07
     },
     "cp": {
      "knee_stress_mpa": 37.068072178257616,
@@ -1664,7 +1664,7 @@
      "scf": 7
     },
     "cells": 4018,
-    "build_seconds": 26.153289399982896,
+    "build_seconds": 170.20142685600013,
     "violations": {
      "life non-increasing in stress range (air)": 0,
      "life non-increasing in SCF (air)": 0,
@@ -1691,11 +1691,11 @@
     "cells": 19734,
     "refine_passes": 1,
     "refine_capped": true,
-    "build_seconds": 139.97777910000877,
+    "build_seconds": 443.2512005149997,
     "file_bytes": {
-     "csv": 4741603,
-     "meta": 2851,
-     "parquet": 1017324
+     "csv": 4741292,
+     "meta": 2717,
+     "parquet": 1017254
     },
     "violations": {
      "life non-increasing in stress range (air)": 0,

@@ -3,8 +3,8 @@
  "cells_base_total": 300096,
  "violations_total": 0,
  "build_seconds": {
-  "base": 12.366148141212761,
-  "refined": 38.692871890962124
+  "base": 94.6374633090004,
+  "refined": 204.0995913089996
  },
  "tables": {
   "kick": {
@@ -88,14 +88,14 @@
     "break_extent": {},
     "file_bytes": {
      "csv": 77088880,
-     "meta": 1559,
+     "meta": 1579,
      "parquet": 3318276
     }
    },
    "accuracy": {
     "points": 4000,
-    "lookup_us": 506.62239524535835,
-    "direct_call_us": 42.44112269952893,
+    "lookup_us": 3189.2365857499954,
+    "direct_call_us": 153.26537099997495,
     "kinds": {
      "flag boundary (not trusted)": 1716,
      "no tolerance cell": 1865,
@@ -105,25 +105,25 @@
      "tolerance cell": 14
     },
     "tolerance_points_compared": 14,
-    "rel_error_volume_median": 0.0025344502311913557,
-    "rel_error_volume_p90": 0.007893327908446938,
-    "rel_error_volume_p99": 0.009930997478770881,
-    "rel_error_volume_max": 0.01610504597317695
+    "rel_error_volume_median": 0.0,
+    "rel_error_volume_p90": 0.0,
+    "rel_error_volume_p99": 0.0,
+    "rel_error_volume_max": 0.0
    },
    "accuracy_where_tolerance": {
     "draws": 11529,
     "points_with_tolerance": 2000,
     "trusted": 46,
     "untrusted_flag_boundary": 1954,
-    "rel_error_volume_median": 0.00428165510001121,
-    "rel_error_volume_p90": 0.016408430575408653,
-    "rel_error_volume_p99": 0.023959853225807067,
-    "rel_error_volume_max": 0.02441713675494421
+    "rel_error_volume_median": 0.0,
+    "rel_error_volume_p90": 0.0,
+    "rel_error_volume_p99": 0.0,
+    "rel_error_volume_max": 0.0
    },
    "accuracy_kick_volume": {
     "points": 4000,
-    "kick_volume_us": 437.85577872768044,
-    "direct_call_us": 31.440553488209844,
+    "kick_volume_us": 2278.5171087493836,
+    "direct_call_us": 166.10318224797993,
     "regimes": {
      "same regime": 4000
     },
@@ -235,7 +235,7 @@
     "break_extent": {},
     "file_bytes": {
      "csv": 12759652,
-     "meta": 1343,
+     "meta": 1364,
      "parquet": 126453
     }
    }

@@ -27,7 +27,6 @@ relative difference 0). Seven hand calculations agree with the table to 7 figure
 * `tests/lookup/test_sloshing_lookup.py`: small grids, the hand checks, the Deckhand cells,
   unusual inputs and a rebuild against `summary.json`.
 
-The sweep tool (`digitalmodel.lookup.table`, `digitalmodel.lookup.invariants`) is unchanged.
 
 ## Grid
 
@@ -148,10 +147,9 @@ The tables hold g = 9.80665 m/s^2 and no other input, so any other key, `g` incl
 * Columns: the axes; `T1_s` .. `T4_s`; for the rectangle and upright cylinder the bound columns
   `Tn_deep_s`, `Tn_shallow_s` and `depth_factor`; `T1_naval_s` (rectangle); `Tc_api650_s` and
   `api650_over_T1` (upright cylinder); `h_m` and `lambda1` (horizontal cylinder).
-* Interpolation error against a direct call, 2,000 random points per table: the largest
-  relative error in T1 is 0.038 % (rectangle), 0.039 % (upright cylinder) and 0.030 %
-  (horizontal cylinder). One lookup takes about 16 us; a direct call 3 to 15 us. The table is
-  for the invariant sweep and the spread band, not for speed.
+* Between nodes, `lookup_period` evaluates the periods at the requested size and
+  fill. For a 10 m rectangle at 0.4 m depth, the first period is 10.12461 s,
+  including on the unrefined grid.
 * `lookup_period` refuses a NaN or infinite input and names a missing axis. A point outside the
   grid is clamped to the edge and listed in `outside_grid`.
 * The horizontal-cylinder periods of modes 2 to 4 below half fill carry #6295.

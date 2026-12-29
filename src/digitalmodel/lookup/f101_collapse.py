@@ -51,6 +51,7 @@ import numbers
 from types import SimpleNamespace
 from typing import Optional, Sequence
 
+from digitalmodel.common.validate import in_range, non_negative
 from digitalmodel.code_checks import dnv_os_f101 as cc
 from digitalmodel.lookup.invariants import Monotone, NoNaN, NotAbove, RowRule
 from digitalmodel.lookup.table import Table, sweep
@@ -97,6 +98,7 @@ COMBINED_FLAGS = ("module_pass", "reference_pass")
 
 
 def _strategy(ovality: float) -> DnvStF101Strategy:
+    ovality = non_negative("ovality", ovality)
     s = DnvStF101Strategy()
     s._factors = {**s._factors, "f_0": max(ovality, cc.MINIMUM_OVALITY)}
     return s
@@ -121,6 +123,7 @@ def collapse_cell(
     p_e_mpa: float = P_E_DESIGN_MPA,
 ) -> dict:
     """One cell of the collapse and propagation table (pressures in MPa)."""
+    alpha_fab = in_range("alpha_fab", alpha_fab, 0, 1, low_inclusive=False)
     t = D_M / D_t
     strat = _strategy(ovality)
     f_y = strat._factors["f_y"] * smys_mpa  # alpha_U SMYS, the strategy's f_y
@@ -169,6 +172,7 @@ def combined_cell(
     ``code_checks.dnv_os_f101``; the equation number is not checked against
     the licensed text.
     """
+    alpha_fab = in_range("alpha_fab", alpha_fab, 0, 1, low_inclusive=False)
     t = D_M / D_t
     strat = _strategy(ovality)
     geometry = PipeGeometry(D_M, t, 0.0, 0.0)
@@ -413,19 +417,13 @@ def _require(rows: list, cols: Sequence[str]) -> None:
 def split_disagreements(rows) -> dict:
     """Split the cells where the strategy passes and ``local_buckling_lcc`` fails.
 
-    The two checks differ in two multipliers at zero tension:
+    Since #6112 both checks use gamma_m times gamma_sc_other (1.311)
+    for the moment. The strategy omits this factor on external pressure
+    (#5984). Recompute with the pressure factor to isolate that difference.
+    A residual disagreement would need further study before attributing it
+    to a different moment factor.
 
-    * pressure term: the strategy uses 1 (#5984), the comparator gamma_m gamma_SC
-      = 1.15 x 1.14 = 1.311;
-    * moment term: the strategy uses gamma_m ``DesignFactors.gamma_sc``
-      (1.15 x 1.138 = 1.3087; ``gamma_sc`` is documented as the
-      pressure-containment factor), the comparator gamma_m ``gamma_sc_other``
-      (1.15 x 1.14 = 1.311).
-
-    Each disagreement is recomputed with the comparator's pressure multiplier
-    but the strategy's own moment multiplier. Where that still passes
-    (<= 1), the pressure term alone does not explain the cell and the moment
-    multiplier matters too. Each row needs both pass flags: a row where
+    Each row needs both pass flags: a row where
     ``module_pass`` or ``reference_pass`` is absent, None, NaN or not a boolean
     is not a disagreement and is counted under ``not_evaluated``, as is a
     disagreement with a non-finite ``m_ratio`` or ``pe_over_pc``.
@@ -433,8 +431,7 @@ def split_disagreements(rows) -> dict:
     rows = list(rows)
     _require(rows, ("module_pass", "reference_pass", "m_ratio", "pe_over_pc"))
     f = DesignFactors(SAFETY_CLASS)
-    k_moment = f.gamma_m * f.gamma_sc
-    k_pressure = f.gamma_m * f.gamma_sc_other
+    k_moment = k_pressure = f.gamma_m * f.gamma_sc_other
     complete = [r for r in rows if _flag(r.get("module_pass")) and _flag(r.get("reference_pass"))]
     not_evaluated = len(rows) - len(complete)
     flips = [r for r in complete if bool(r["module_pass"]) and not bool(r["reference_pass"])]

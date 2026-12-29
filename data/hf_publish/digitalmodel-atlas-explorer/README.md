@@ -40,8 +40,8 @@ Columns: stress_MPa, n_cycles, sn_curve, damage.
 Standards declared by source: DNVGL-OS-E301 (2018-07).
 Interpolation validation: PASS; max_rel_error = 2.171128437066586e-15 (threshold 0.1) (a surrogate check, not independent physical validation).
 
-- Source SHA-256 `mooring_fatigue/grid.parquet`: `c05bab1a52cd591ac2aad48cc9b919278e7016560caf576df78fdf7d03e0b688`
-- Source SHA-256 `mooring_fatigue/manifest.yaml`: `4127db4b4a1cac894e9f05a20bf2c27c110a0136683e03f07bb675989e07704f`
+- Source SHA-256 `mooring_fatigue/grid.parquet`: `284ca100231d5b49a071223f937d02301df1da19d48e7abe9f783f4e35f2247c`
+- Source SHA-256 `mooring_fatigue/manifest.yaml`: `5c691e9fc662c977737dda39b3ce9940950e9dc901f022e7e7eabc7bbe93f94d`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
@@ -71,7 +71,7 @@ Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only prove
 
 ## Build
 
-Built from digitalmodel commit `d063a165a92054b2be13ac38f09e77656e1455be` on 2026-12-28 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `b47ead4251f3c843ba9ac4e465a7cc05c91fca8b` on 2026-12-29 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|

@@ -34,7 +34,6 @@ the tool now give the same verdict. The tool's output contradicts itself at one 
   cells and probes, unusual inputs, and a rebuild against `summary.json` (marked slow).
 * `tests/lookup/data/kick_tolerance_deckhand_cells.json`: the recorded tool outputs.
 
-The sweep tool (`digitalmodel.lookup.table`, `digitalmodel.lookup.invariants`) is unchanged.
 
 ## Grid
 
@@ -89,7 +88,7 @@ shoe pressure stops rising, so this method has no volume limit to report. `margi
 is NaN in every other cell, so `lookup_kick` leaves it out of its default outputs; asked for by
 name, it marks a result untrusted unless every weighted corner is refused.
 
-**Use `kick_volume`, not interpolation of `volume_bbl`.** The volume has two regime boundaries
+**Use `kick_volume` across regime boundaries.** The volume has two regime boundaries
 (no tolerance, refused). They cut through most cells that hold a tolerance: of 2,000 random
 points with a tolerance, only 46 lie in a cell whose corners all share one regime. That is
 why each cell also holds two smooth columns:
@@ -104,7 +103,7 @@ why each cell also holds two smooth columns:
 separately, so multilinear interpolation reproduces it to rounding. `kick_volume(table, mw_ppg=,
 rho_ppg=, fg_ppg=, ki_ppg=, shoe_ft=, td_ft=, hole_in=, pipe_in=)` does four things:
 
-1. interpolates `available_ft_ppg`;
+1. interpolates `available_ft_ppg`, using margin minus demand if an invalid corner makes the result nonfinite,
 2. divides it by (MW - rho) at the point;
 3. decides the regime with the module's own tests on the point's inputs, not on the
    interpolated value: "no tolerance" where the margin shoe (FG - MW) is within the demand
@@ -123,18 +122,12 @@ fixed 8.5 in is refused, not ignored.
 |---|---|
 | same regime as a direct call | 4,000 of 4,000 |
 | volume, relative error (693 points with a tolerance) | median 2e-16, largest 2e-14 |
-| time per call, `kick_volume` / direct `kick_tolerance` | 0.44 ms / 0.031 ms in the recorded build |
 
-Table 2: Accuracy of `kick_volume`. Interpolating `volume_bbl` itself is accurate only where
-all corners have a tolerance: median 0.4 %, largest 2.4 %, at the 46 such points. Separate tests
+Table 2. Accuracy of `kick_volume`. For trusted points between nodes,
+`lookup_kick` calculates volume and zero-volume intensity at the requested
+density and depth. Separate tests
 check the regime at the thresholds: zero margin off the grid, KI 1e-10 below KI0, an open hole
 1e-10 relative above the height, a height equal to the open hole, and KI equal to KI0.
-
-The lookup is exact because the method is a closed form. The table is a record and an
-invariant check of the module over its range, not a speed-up: in pure Python a direct call was
-about 12 to 14 times faster than a lookup in the recorded build (`lookup_kick` 507 us against
-42 us, `kick_volume` 438 us against 31 us). The ratio varies by machine; an earlier build gave
-about 30 to 50.
 
 ## Invariants (every cell)
 

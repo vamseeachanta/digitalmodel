@@ -158,11 +158,6 @@ MAX_CELLS = {"two_leg": 20_000, "sling": 60_000, "rsl_271": 20_000, "dnv273": 20
              "n001": 5_000}
 
 
-def _f(x) -> float:
-    """Plain float of an axis or fixed value (NumPy scalars included)."""
-    return float(x)
-
-
 # ---------------------------------------------------------------------------
 # Cells
 # ---------------------------------------------------------------------------
@@ -172,7 +167,7 @@ def two_leg_cell(load_kn: float, angle_from_vertical_deg: float) -> dict:
     ``tension_over_load`` (T / W, scale-free) is what to interpolate; multiply
     by the load afterwards.
     """
-    w, a = _f(load_kn), _f(angle_from_vertical_deg)
+    w, a = _real("load_kn", load_kn), _real("angle_from_vertical_deg", angle_from_vertical_deg)
     r = calculate_two_leg_sling_forces(w, a)
     ratio = r.tension_per_leg / w
     return {
@@ -204,8 +199,12 @@ def sling_cell(weight_kn: float, daf: float, sling_angle_deg: float,
     ``static_n{n}_kn`` are the module's values (unrounded since #6545).
     ``passes_n{n}`` is the module's verdict.
     """
-    w, d = _f(weight_kn), _f(daf)
-    angle, skl = _f(sling_angle_deg), _f(skew_load_factor)
+    w, d = _real("weight_kn", weight_kn), _real("daf", daf)
+    angle, skl = _real("sling_angle_deg", sling_angle_deg), _real("skew_load_factor", skew_load_factor)
+    if w <= 0:
+        raise ValueError("weight_kn must be positive")
+    if d < 1:
+        raise ValueError("daf must be at least 1")
     hook = w * d
     out = {"hook_load_kn": hook}
     for n in SLING_COUNTS:
@@ -220,7 +219,7 @@ def sling_cell(weight_kn: float, daf: float, sling_angle_deg: float,
 
 def rsl_cell(rsl_weight_kn: float, rsl_angle_deg: float) -> dict:
     """One cell of the ``rsl_271`` table: ``resultant_sling_load`` for 2 to 6 legs."""
-    w, a = _f(rsl_weight_kn), math.radians(_f(rsl_angle_deg))
+    w, a = _real("rsl_weight_kn", rsl_weight_kn), math.radians(_real("rsl_angle_deg", rsl_angle_deg))
     out = {}
     for n in RSL_LEGS:
         rsl = resultant_sling_load(w, n, a)
@@ -253,7 +252,7 @@ def dnv273_cell(gross_mass_t: float, dnv273_angle_deg: float, dnv273_skl: float)
     or angle. NaN where the module refuses the SKL (below its leg-count
     minimum); ``skl_accepted_n{legs}`` records that.
     """
-    m, a, s = _f(gross_mass_t), _f(dnv273_angle_deg), _f(dnv273_skl)
+    m, a, s = _real("gross_mass_t", gross_mass_t), _real("dnv273_angle_deg", dnv273_angle_deg), _real("dnv273_skl", dnv273_skl)
     out = {}
     for cls in CLASSES:
         out[f"design_factor_{cls}"] = cc.dnv_273_load_factors(m, cls, 1)[0].value
@@ -272,7 +271,7 @@ def n001_cell(static_hook_load_t: float, n001_skl: float) -> dict:
     load); ``daf_via_lift_{location}`` the factor that ``lift_dynamic_factor``
     returns for the same location.
     """
-    load, skl = _f(static_hook_load_t), _f(n001_skl)
+    load, skl = _real("static_hook_load_t", static_hook_load_t), _real("n001_skl", n001_skl)
     out = {}
     for loc in LOCATIONS:
         out[f"daf_{loc}"] = cc.n001_dynamic_factor(load, loc)
@@ -799,12 +798,17 @@ def lookup_sling(table: Table, outputs: Optional[Sequence[str]] = None,
         if v < 0 or (v == 0 and a not in may_be_zero):
             raise ValueError(f"{a} must be {'non-negative' if a in may_be_zero else 'positive'}, got {raw!r}")
         clean[a] = v
+    if clean.get("daf", 1) < 1:
+        raise ValueError("daf must be at least 1")
     extra = {k: v for k, v in point.items() if k not in clean}
     outputs = list(outputs or table.outputs)
     unknown = [c for c in outputs if c not in table.outputs and c not in table.flags]
     if unknown:
         raise KeyError(f"unknown outputs {unknown}; the table has {table.outputs}")
     res = lookup(table, {**extra, **clean}, outputs)
+    if (table.meta.get("table") == "sling" and not res.outside_grid
+            and clean["sling_angle_deg"] not in table.axes["sling_angle_deg"]):
+        res.apply_cell(sling_cell(**clean))
     crossed = []
     for a, limits in STEPS.get(table.meta.get("table"), {}).items():
         vals, x = table.axes.get(a, []), clean.get(a)

@@ -279,6 +279,9 @@ def lookup_drag(table: Table, outputs: Optional[Sequence[str]] = None,
 
     NumPy scalars are accepted; the point is converted to plain floats.
     """
+    extra = set(point) - set(table.inputs)
+    if extra:
+        raise ValueError(f"unsupported inputs {sorted(extra)}")
     clean = {}
     for a in table.inputs:
         if a not in point:

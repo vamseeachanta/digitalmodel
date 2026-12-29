@@ -54,13 +54,11 @@ r.flags     # {"low_kc": False}: True means the cell is in the branch of #6253
   against 0.9771) are outside it. Two separate points show the same: W_s = 50 N/m, D = 0.1 m,
   Hs = 0.5 m, Tp = 4 s, V_ref = 0.0625 m/s, mu = 0.2 gives 12.98 against 0.759 (low KC), and
   W_s = 3,040 N/m, D = 0.5 m, Hs = 4 m, Tp = 11 s, V_ref = 0.75 m/s, mu = 0.6 gives 1.0104
-  against 0.9917. So `lookup_stability` calls `f109_cell` at the point whenever an interpolated
-  demand passes in any requested form: ratio at least 1, utilisation at most 1, or
-  `required_<soil>` (or `log10_required_<soil>`) at most `W_s`, each asked for alone. It then
-  returns the direct values with `verified` True; in the seeded sample that is 366 direct calls
-  for the ratio, the required weight or its log alone, with no false pass left. A demand that is
-  not a number (a missing column) is confirmed the same way. An interpolated fail is returned as
-  is: it can be a false fail, never a false pass. `verify=False` gives the raw interpolation.
+  against 0.9917. The opposite error also occurs. For W_s = 4,400 N/m,
+  D = 1 m, Hs = 1 m, Tp = 5.5 s, V_ref = 0.25 m/s and mu = 0.4, the raw
+  clay ratio is 0.9582 and the direct ratio is 1.0564. Requests for demand,
+  its logarithm, utilisation or ratio return direct values with `verified`
+  true by default. Use `verify=False` for the raw interpolation.
 * **Verdicts are never interpolated.** `stable_` and `governing_` are a boolean and a name, so
   asking for them (the default output set includes them) makes the lookup a direct call.
   With `verify=False` they raise `ValueError`. The shared lookup core holds bool and text columns
@@ -120,10 +118,7 @@ leaves to the user. No passive resistance, no load reduction.
 
 Table 2: Interpolation error of the raw interpolation (`verify=False`). The large errors are all in the low-KC branch, with very weak waves
 (KC* below 1) and a small current. There the module's load is singular (#6253), and it bends
-sharply between V_ref = 0 and 0.125 m/s. Use a direct call there. In the last build one raw
-lookup took about 400 µs and one direct call about 1,070 µs. The default lookup verified 366 of
-the 1,000 points (every interpolated pass) and then averaged about 1,090 µs, so it saves time only
-where most points fail. After verification no point of the sample passes falsely.
+sharply between V_ref = 0 and 0.125 m/s. The default lookup checks all 1,000 ratios directly.
 
 ## What each cell calls
 

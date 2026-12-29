@@ -19,16 +19,15 @@ invariant. They have two causes, filed as #6185 and #6186. Only #6185 is a modul
 No cell breaks the SCF or thickness invariant, and no cell is NaN. Ten hand calculations and
 eleven calls to the MCP tool `sn_fatigue_life` agree with the table to 3e-15 (relative).
 
-A lookup takes 361 µs. A direct cell takes 7,622 µs, because it makes three module calls, one
-per environment. Interpolated log10 N is within 0.026 of the direct call (about 6 % in N) at
-every trusted point tested.
+The lookup uses logarithmic coordinates for stress, thickness and SCF.
+At 22.5 MPa in air, class D at 25 mm and SCF 1 gives 699,982,866 cycles.
+The build records timing and the largest error in log10 N in `summary.json`.
 
 ## What is built
 
 * `src/digitalmodel/lookup/sn_c203.py`: the table definition. Each cell calls
   `digitalmodel.fatigue.weld_fatigue_quickcheck.weld_fatigue_quickcheck` once per environment,
-  with a one-bin histogram. It repeats no S-N formula. The sweep tool (`lookup/table.py`,
-  `lookup/invariants.py`) is unchanged.
+  with a one-bin histogram. It repeats no S-N formula.
 * `scripts/lookup/build_sn_c203_table.py` builds all 14 tables in parallel and writes
   `summary.json` in this folder. It also writes the tables and the full violation list to
   `reports/lookup/sn_c203/`, which git ignores.
@@ -177,16 +176,16 @@ Screening result. Verify with a qualified engineer before use.
 * Build: `python scripts/lookup/build_sn_c203_table.py`. Then load one class:
   `read_csv("reports/lookup/sn_c203/sn_c203_F.csv")`.
 * Query: `sn_c203.sn_lookup(tables, "F", "seawater_cp", stress_range, thickness_mm, scf)`
-  interpolates log10 N, and returns the allowable cycles and two warnings:
+  checks the table's weld class and interpolates log10 N on logarithmic stress,
+  thickness and SCF axes. Outside the grid, `passes` is `None`.
   - `trusted` is False when the point is outside the grid, or when its cell spans a pass,
     refusal, knee or thickness edge. Then call `sn_c203.sn_cell` directly.
   - `refused` is True when the module refuses that bin.
   - A NaN, infinite, zero or negative input raises `ValueError`. A life that is not finite (a
     damaged table) is never trusted and never a PASS.
-* Accuracy: 600 random points were checked against the direct call. 489 of them were trusted.
-  For those, the error in log10 N was 0.0048 (median), 0.0198 (99th percentile) and 0.0259
-  (maximum), that is up to 6.15 % in N. `--classes` restricts the build and the benchmark to the
-  classes named.
+* The seeded comparison against direct calls is in `summary.json` under
+  `lookup_timing`. At 22.5 MPa in air, class D with a 25 mm plate and SCF 1
+  gives 699,982,866 cycles. The benchmark uses the classes selected by `--classes`.
 * `summary.json` holds, for each class: the axis sizes, the boundary probes, the knee steps,
   the counts of each invariant break and their regions.
 

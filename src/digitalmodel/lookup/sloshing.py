@@ -327,4 +327,7 @@ def lookup_period(table: Table, outputs: Optional[Sequence[str]] = None,
         if not math.isfinite(v):
             raise ValueError(f"{a} must be finite, got {point[a]!r}")
         clean[a] = v
-    return lookup(table, clean, outputs)
+    result = lookup(table, clean, outputs)
+    if not result.outside_grid and any(clean[a] not in table.axes[a] for a in table.inputs):
+        result.apply_cell(_CELLS[table.meta["table"]](**clean))
+    return result

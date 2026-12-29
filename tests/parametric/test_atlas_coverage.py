@@ -80,6 +80,8 @@ def test_riser_validation_helper_changes_fingerprint(monkeypatch):
     original_read = Path.read_bytes
     before = refresh.content_fingerprint("riser-fatigue")
     mooring_before = refresh.content_fingerprint("mooring-fatigue")
+    # The mooring curves import this helper's input guards (FIX 066).
+    unrelated_before = refresh.content_fingerprint("inspection-planning")
     reads = []
 
     def changed_bytes(path):
@@ -94,7 +96,8 @@ def test_riser_validation_helper_changes_fingerprint(monkeypatch):
         changed = refresh.content_fingerprint("riser-fatigue")
         assert reads, "validation helper was absent from the source fingerprint"
         assert changed != before
-        assert refresh.content_fingerprint("mooring-fatigue") == mooring_before
+        assert refresh.content_fingerprint("mooring-fatigue") != mooring_before
+        assert refresh.content_fingerprint("inspection-planning") == unrelated_before
     assert refresh.content_fingerprint("riser-fatigue") == before
 
 

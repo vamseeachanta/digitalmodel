@@ -10,22 +10,19 @@ and the combined-loading table 5,775. Collapse and propagation break no invarian
 * the two implementations in the repository agree to within 2e-6 MPa in every cell (largest
   difference 4.93e-7 MPa), and no collapse decision changes between them.
 
-The combined-loading check of the wall-thickness strategy breaks two invariants. They come from
-two differences against the repository comparator `code_checks.dnv_os_f101.local_buckling_lcc`:
+The combined-loading check of the wall-thickness strategy breaks two invariants. Both breaks come from
+the external-pressure difference against the repository comparator `code_checks.dnv_os_f101.local_buckling_lcc`:
 
 * **Pressure term, #5984.** The strategy's external-pressure term carries no gamma_m gamma_SC.
   With no moment, its utilisation is 0.7628 (= 1/(1.15 x 1.14)) of the system collapse check, in
   all 19,635 cells of the first table and all 500 zero-moment cells with a non-zero pressure in the
   second.
-* **Moment term.** The strategy multiplies the moment by gamma_m `DesignFactors.gamma_sc` =
-  1.15 x 1.138 = 1.3087. `DesignFactors.gamma_sc` documents 1.138 as the pressure-containment
-  factor; the other-limit-states factor, `gamma_sc_other`, is 1.14. The comparator, as called
-  here, uses 1.15 x 1.14 = 1.311, so it is 1.0018 times stricter on the moment.
+* **Moment term.** Since #6112 the strategy and comparator both multiply
+  the moment ratio by 1.15 × 1.14 = 1.311 for the medium safety class.
 
-In 348 cells of the second table the strategy passes where `local_buckling_lcc` fails, by up to
-1.31 times; the worst of those cells has a comparator utilisation of 1.308. Giving the strategy's
-pressure term the factor 1.311 clears 345 of them. The other 3 remain because the moment
-multipliers differ too (Table 3a).
+The strategy passes 347 cells that fail the comparator. Its highest missed
+comparator utilisation is 1.308. Applying 1.311 to the external-pressure
+term explains all 347 disagreements. The strategy change is tracked in #5984.
 
 Five cells were checked by hand, plus one combined cell (Table 4). The two solvers have different
 precision:
@@ -105,31 +102,20 @@ pass flags of the first table. The capacities in it do not depend on that pressu
 | collapse and propagation agree between the modules (2e-6 MPa or 1e-6 relative) | 0 |
 | **combined check with no moment not below collapse check** | **19,635 of 19,635** (#5984) |
 | combined table: module and `local_buckling_lcc` utilisations non-decreasing in D/t, p_e and moment | 0 |
-| **combined table: module passes only where the Eq. 5.28 form passes** (`local_buckling_lcc`) | **348 of 5,775** (345 #5984, 3 also the moment multiplier, Table 3a) |
+| **combined table: module passes only where the Eq. 5.28 form passes** (`local_buckling_lcc`) | **347 of 5,775** (#5984) |
 | **combined table: combined with no moment not below collapse** | **500 of 5,775** (#5984) |
 
-Table 3: Invariants and breaks on main (b19f094b, 23 Dec 2026). On the base grids the counts are
+Table 3: Invariants and breaks on the rebuilt grids. On the base grids the counts are
 1,008 of 1,008, 14 of 294 and 42 of 294. The full lists of cells are in the git-ignored
 `violations_*.json`, and the ranges are in `summary.json` under `regions`.
 
-The 348 cells span M/M_p 0 to 0.7 and p_e 2.5 to 30 MPa across the whole D/t range. In
-`local_buckling_lcc` at zero tension, sqrt(UF) = gamma sqrt(m^2 + (p_e/p_c)^2), with
-gamma = 1.15 x 1.14 = 1.311. The strategy computes sqrt((gamma' m)^2 + (p_e/p_c)^2) instead, with
-gamma' = 1.15 x 1.138 = 1.3087. The two therefore nearly agree at zero pressure (ratio
-1.311/1.3087 = 1.0018), and they differ by the factor 1.311 at zero moment.
+The 347 cells span M/M_p from 0 to 0.7 and p_e from 2.5 to 30 MPa. With
+m = M/M_p, q = p_e/p_c and g = 1.311, the strategy gives
+sqrt((g m)^2 + q^2) at zero tension. The comparator gives g sqrt(m^2 + q^2).
+At zero pressure both give 0.9177 for m = 0.7. The pressure factor alone
+explains all 14 base-grid disagreements and all 347 refined-grid disagreements.
+See `combined_disagreement_split` in `summary.json`.
 
-Recomputing each of the 348 cells as sqrt((gamma' m)^2 + (gamma p_e/p_c)^2), that is with the
-pressure term fixed and the strategy's own moment multiplier kept, 345 fail and 3 still pass:
-
-| D/t | p_e (MPa) | M/M_p | p_c (MPa) | strategy, pressure term fixed | `local_buckling_lcc` |
-|---|---|---|---|---|---|
-| 16.25 | 15.00 | 0.7 | 49.285881 | 0.999210 (pass) | 1.000686 (fail) |
-| 17.5 | 13.75 | 0.7 | 44.989249 | 0.999882 (pass) | 1.001358 (fail) |
-| 18.75 | 12.5 | 0.7 | 41.055834 | 0.999271 (pass) | 1.000747 (fail) |
-
-Table 3a: The three disagreements that the pressure factor alone does not clear. All three are on
-refined nodes; on the base grid all 14 disagreements are cleared by the pressure factor. The split
-is `fc.split_disagreements(table)` and is in `summary.json` under `combined_disagreement_split`.
 A row that lacks either pass flag, or carries one that is not a boolean, is not counted as a
 disagreement; it is counted under `not_evaluated`. Both published grids have both flags on every
 row (`not_evaluated` 0).
@@ -164,13 +150,8 @@ gives the same p_c as 0.005.
 Combined cell: D/t 30, p_e 10 MPa, M = 0.4 M_p, X65, seamless.
 
 * p_c = 15.0359 MPa (the same steps on t2).
-* Module: sqrt((1.138 x 1.15 x 0.4)^2 + (10/15.0359)^2) = sqrt(0.27403 + 0.44233) = 0.8464,
-  so it passes.
-* `local_buckling_lcc`: sqrt((1.311 x 0.4)^2 + (1.311 x 10/15.0359)^2) = sqrt(0.27500 + 0.76024)
-  = 1.0175, so it fails. Giving the strategy's pressure term 1.311 alone gives
-  sqrt(0.27403 + 0.76024) = 1.0170, which also fails.
-
-The table gives 0.8464 and 1.0175.
+* The strategy gives sqrt((1.311 × 0.4)^2 + (10/15.0359)^2) = 0.8469, a pass.
+* The comparator gives 1.311 × sqrt(0.4^2 + (10/15.0359)^2) = 1.0175, a failure.
 
 ## How to read the table
 

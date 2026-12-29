@@ -483,7 +483,7 @@
   }
  },
  "total_cells": 84733,
- "build_seconds": 50.1,
+ "build_seconds": 143.4,
  "checks_total": 4025792,
  "invariants_total": 168,
  "sling_rounding": {
@@ -639,8 +639,8 @@
    "rel_error_median": 5.336858016180557e-06,
    "rel_error_p99": 0.0009441855326097759,
    "rel_error_max": 0.0009562966462084432,
-   "lookup_us": 19.990390865132213,
-   "direct_us": 3.336658701300621
+   "lookup_us": 436.3185399949998,
+   "direct_us": 54.58284750943676
   },
   "sling_tension_n4": {
    "output": "tension_n4_kn",
@@ -648,11 +648,11 @@
    "fixed": {},
    "trusted": 230,
    "untrusted": 170,
-   "rel_error_median": 0.0005184474890903568,
-   "rel_error_p99": 0.012150437125820979,
-   "rel_error_max": 0.012274942722519278,
-   "lookup_us": 84.28137400187552,
-   "direct_us": 68.01800032996613
+   "rel_error_median": 0.0,
+   "rel_error_p99": 0.0,
+   "rel_error_max": 0.0,
+   "lookup_us": 2514.5706800037715,
+   "direct_us": 704.3739260691085
   },
   "rsl_271_n3": {
    "output": "rsl_n3_kn",
@@ -663,8 +663,8 @@
    "rel_error_median": 5.011408751753876e-06,
    "rel_error_p99": 0.0009509800394738033,
    "rel_error_max": 0.0009562885735905358,
-   "lookup_us": 19.30265687406063,
-   "direct_us": 11.809255229309201
+   "lookup_us": 410.7127424902046,
+   "direct_us": 111.98758249520324
   },
   "dnv273_R60_n4": {
    "output": "rsf_over_weight_R60_n4",
@@ -677,8 +677,8 @@
    "rel_error_median": 0.0032993881810446934,
    "rel_error_p99": 0.0076013052491443744,
    "rel_error_max": 0.007648262144174467,
-   "lookup_us": 36.05511621572077,
-   "direct_us": 76.66738936677575
+   "lookup_us": 805.2854699917589,
+   "direct_us": 854.0872675087029
   },
   "n001_daf_offshore": {
    "output": "daf_offshore",
@@ -689,8 +689,8 @@
    "rel_error_median": 0.0,
    "rel_error_p99": 1.0224075167375446e-05,
    "rel_error_max": 1.1076971555334936e-05,
-   "lookup_us": 21.86336903832853,
-   "direct_us": 22.801386658102274
+   "lookup_us": 399.4096824931148,
+   "direct_us": 351.86427499411366
   }
  },
  "range_probes": [

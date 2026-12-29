@@ -11,13 +11,9 @@ tip, is reported apart as an equivalence and is not counted as a table match.
 
 Two side findings came from testing unusual inputs. Neither is an invariant break:
 
-* the generic `lookup` returns NaN for a NaN input and marks it trusted (#6170);
+* the generic `lookup` now refuses NaN coordinates (#6170);
 * the module's existing input gaps, with comments added to #5986 (sigma_v' = 0 gives
   `ZeroDivisionError`) and #5987 (`np.float32` wall refused).
-
-A lookup does not save time, as for F101. One lookup takes about 50 to 100 µs, and one direct
-call takes 3 to 6 µs (about 70 µs for the profile; timings vary from run to run). The tables are for review: the invariant sweep, the
-spread over neighbouring cells, and a record that a tool or another code can be checked against.
 
 ## What is built
 
@@ -32,7 +28,6 @@ spread over neighbouring cells, and a record that a tool or another code can be 
 * `tests/lookup/test_pile_clay_lookup.py`: small grids, hand cells, the Deckhand cells
   (`tests/lookup/data/pile_clay_deckhand_cells.json`), unusual inputs, and a rebuild check of
   `summary.json`.
-* The sweep tool (`lookup/table.py`, `lookup/invariants.py`) is unchanged.
 
 ## The four tables
 
@@ -110,19 +105,15 @@ r.flags       # e.g. {"alpha_capped": False, "psi_above_1": False, "unplugged": 
 * Columns: `Q_total_kn`, `Q_shaft_kn`, `Q_tip_kn`, `alpha` and `f_kpa` (for the profile, both at
   the tip layer), `tip_basis` (text), `psi`, the flags, and for the profile `alpha_max_layer`,
   `alpha_min_layer` and `f_over_su_max_layer`.
-* `lookup_capacity` refuses a NaN or infinite input (the generic `lookup` does not, #6170), a
+* `lookup_capacity` refuses a NaN or infinite input, a
   value that is not a real number (text, `True`, `None`), an argument that is not a swept input
   (for example `t_D` on a plugged table), and a `tip` that differs from the table's own. It
   interpolates numeric outputs only: the default is all of them, and `tip_basis` or an unknown
-  name is refused. A name asked for twice is returned once (the generic `lookup` adds one
-  interpolation per occurrence, which doubled the value). On the profile table only the
-  capacities are interpolated. The layer outputs (`alpha`, `f_kpa`, `layers`, `Su_tip_layer`,
-  `psi_tip_layer`, `alpha_max_layer`, `alpha_min_layer`, `f_over_su_max_layer`) come from the
-  layers at the point, clamped to the grid, and only when asked for. Interpolated, they broke what they report: at
-  L 10.5 m 10.6 layers where the profile has 11, and at L 12 m, su0 0, k 2, gamma' 8 a tip
-  friction of 23.4 kPa over a tip Su of 23.0 kPa (direct 23.0 kPa). NumPy scalars
-  such as `int32` and `float32` are accepted.
-* Interpolation is multilinear. Relative error of `Q_total_kn` against a direct call, at 1,000
+  name is refused. Each requested column is returned once. For a profile,
+  shaft resistance, tip resistance and layer properties all use the layers
+  at the requested geometry, clamped to the grid. Strength must be non-negative
+  at both ends of the linear profile.
+* Uniform tables use multilinear interpolation. Relative error of `Q_total_kn` against a direct call, at 1,000
   random points per table (seed 146), all points first, then by `trusted`:
 
 | Table | Median, all 1,000 | 99th percentile, all 1,000 | Trusted points | Median, trusted | Max, trusted | Max where the cell spans a flag change |
@@ -130,7 +121,7 @@ r.flags       # e.g. {"alpha_capped": False, "psi_above_1": False, "unplugged": 
 | `uniform_plugged` | 0.12 % | 1.70 % | 798 | 0.10 % | 1.27 % | 3.54 % |
 | `uniform_open_lower_bound` | 0.18 % | 3.64 % | 705 | 0.12 % | 1.23 % | 5.10 % |
 | `uniform_wall` | 0.47 % | 5.20 % | 590 | 0.37 % | 1.55 % | 6.24 % |
-| `profile_plugged` | 0.94 % | 3.37 % | 642 | 1.05 % | 4.76 % | 4.49 % |
+| `profile_plugged` | 0 | 0 | 642 | 0 | 0 | 0 |
 
 Table 3: Interpolation error. Percentiles take the sorted errors at index int(f (n - 1)). Where
 `trusted` is False, call the module directly.

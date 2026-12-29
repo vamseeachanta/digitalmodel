@@ -38,5 +38,10 @@
     "change": "Rebinds the reviewed source revision to main commit 6fb22c38 (the squash merge of #8848), which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit that the squash merge left off main. No reported value changes. F2 stays open.",
     "date": "2026-12-27",
     "revision": "H"
+  },
+  {
+    "change": "Revision 45d0cc9a combines the CALM input checks of #8848 with the mooring curve checks in digitalmodel.common.validate from #8897. The worked damage values are unchanged. F2 stays open.",
+    "date": "2026-12-27",
+    "revision": "I"
   }
 ]

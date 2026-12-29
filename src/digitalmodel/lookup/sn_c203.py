@@ -55,7 +55,7 @@ from digitalmodel.fatigue.damage import thickness_correction
 from digitalmodel.fatigue.sn_library import get_library_curve
 from digitalmodel.fatigue.weld_fatigue_quickcheck import StressBin, weld_fatigue_quickcheck
 from digitalmodel.lookup.invariants import Monotone, NoNaN, NotAbove
-from digitalmodel.lookup.table import Table, lookup, sweep
+from digitalmodel.lookup.table import Table, _axis_value, lookup, sweep
 
 __all__ = [
     "CLASSES",
@@ -146,7 +146,8 @@ def sn_cell(
     weld_class = str(weld_class).upper()
     if weld_class not in c203.BILINEAR:
         raise ValueError(f"unknown DNV-RP-C203 class {weld_class!r}; use one of {CLASSES}")
-    s, t, f = float(stress_range), float(thickness_mm), float(scf)
+    s, t, f = (_axis_value("stress_range", stress_range), _axis_value("thickness_mm", thickness_mm),
+               _axis_value("scf", scf))
     for name, v in (("stress_range", s), ("thickness_mm", t), ("scf", f)):
         if not math.isfinite(v) or v <= 0:
             raise ValueError(f"{name} must be finite and positive, got {v!r}")
@@ -209,7 +210,7 @@ def build_table(
 ) -> Table:
     """Sweep :func:`sn_cell` for one class; refine where a flag flips or log10 N jumps."""
     weld_class = weld_class.upper()
-    s_axis = set(float(v) for v in stress)
+    s_axis = {_axis_value("stress_range", v) for v in stress}
     if probes:
         lo, hi = min(s_axis), max(s_axis)
         s_axis |= {v for v in boundary_probes(weld_class).values() if lo <= v <= hi}
@@ -279,13 +280,14 @@ def sn_lookup(
     table: Optional[Table] = tables.get(str(weld_class).upper())
     if table is None:
         raise KeyError(f"no table for class {weld_class!r}")
-    point = {"stress_range": float(stress_range), "thickness_mm": float(thickness_mm), "scf": float(scf)}
+    point = {"stress_range": stress_range, "thickness_mm": thickness_mm, "scf": scf}
     # NaN fails both range tests in the interpolation and gives a NaN weight, while
     # the corner flags still agree; refuse it here, as sn_cell does.
     for name, v in point.items():
-        if not math.isfinite(v) or v <= 0:
+        if _axis_value(name, v) <= 0:
             raise ValueError(f"{name} must be finite and positive, got {v!r}")
-    lr = lookup(table, point, [f"log10_N_{key}"])
+    lr = lookup(table, {**point, "weld_class": str(weld_class).upper()},
+                [f"log10_N_{key}"], log_axes=table.inputs)
     log_n = float(lr.values[f"log10_N_{key}"])
     finite = math.isfinite(log_n)
     passes = lr.flags.get(f"pass_{key}")
@@ -296,6 +298,6 @@ def sn_lookup(
         "trusted": lr.trusted and finite,
         "outside_grid": lr.outside_grid,
         "flag_boundary": lr.flag_boundary,
-        "passes": passes if finite else False,
+        "passes": None if lr.outside_grid else (passes if finite else False),
         "refused": lr.flags.get(f"refused_{key}"),
     }

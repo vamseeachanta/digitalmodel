@@ -248,9 +248,9 @@ def cell(
         "bearing_ok": vcap > 0 and V <= vcap,
         "slides": slides,
         "overturns": False,
-        # D >= B': the depth-factor rule changes here. Since #6073 the module
+        # D > B': the depth-factor rule changes here. Since #6073 the module
         # uses k = arctan(D/B') above D/B' = 1 (Brinch Hansen); before, k was 1.
-        "deep_embedment": D >= min(res.effective_width_m, res.effective_length_m),
+        "deep_embedment": D > min(res.effective_width_m, res.effective_length_m),
         # A drained inclination factor reached its floor of zero.
         "inclination_floor": (not slides) and min(i.values()) == 0.0,
     }
@@ -411,4 +411,7 @@ def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
         clean[a] = _num(a, point[a])
-    return lookup(table, clean, outputs)
+    result = lookup(table, clean, outputs)
+    if not result.outside_grid and any(clean[a] not in table.axes[a] for a in clean):
+        result.apply_cell(cell(**table.fixed, **clean))
+    return result

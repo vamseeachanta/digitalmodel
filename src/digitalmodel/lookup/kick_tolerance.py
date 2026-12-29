@@ -521,7 +521,8 @@ def lookup_kick(table: Table, outputs: Optional[Sequence[str]] = None, *,
     (``hole_in``, ``pipe_in``) is passed on, so :func:`lookup` refuses one that
     differs from the table's fixed value or that the table does not hold.
     Without ``outputs``, every output except :data:`REFUSED_ONLY_OUTPUTS` is
-    interpolated (``margin_filled_psi`` is NaN outside refused cells).
+    returned (``margin_filled_psi`` is NaN outside refused cells). Trusted
+    off-node volumes and intensities use the cell calculation.
     """
     if td_ft is not None and "open_ft" in table.inputs:
         if "open_ft" in point:
@@ -541,7 +542,13 @@ def lookup_kick(table: Table, outputs: Optional[Sequence[str]] = None, *,
             clean[k] = _clean(k, v)
     if outputs is None:
         outputs = [c for c in table.outputs if c not in REFUSED_ONLY_OUTPUTS]
-    return lookup(table, clean, outputs)
+    result = lookup(table, clean, outputs)
+    # Height divides by the density difference and KI0 divides by TD.
+    # Only the available margin is multilinear in the swept coordinates.
+    if (result.trusted and set(result.values) != {"available_ft_ppg"}
+            and any(clean[a] not in table.axes[a] for a in table.inputs)):
+        result.apply_cell(_CELLS[table.meta["table"]](**clean))
+    return result
 
 
 def kick_volume(table: Table, *, mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, td_ft,
@@ -565,8 +572,10 @@ def kick_volume(table: Table, *, mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, td_ft
     outside the grid.
 
     Accepted inputs: finite real numbers (Python or NumPy, not booleans) with
-    0 < pipe_in < hole_in and 0 <= rho_ppg < mw_ppg; points beyond the grid
-    are clamped and flagged.
+    0 < pipe_in < hole_in, 0 <= rho_ppg < mw_ppg (not within rounding of it),
+    fg_ppg > 0, ki_ppg >= 0 and 0 <= shoe_ft < td_ft, the domain of the
+    module's ``kick_tolerance``; anything else raises ValueError or TypeError
+    before the table is read. Points beyond the grid are clamped and flagged.
     """
     h, p = _clean("hole_in", hole_in), _clean("pipe_in", pipe_in)
     if not 0.0 < p < h:
@@ -574,12 +583,25 @@ def kick_volume(table: Table, *, mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, td_ft
     mw, rho = _clean("mw_ppg", mw_ppg), _clean("rho_ppg", rho_ppg)
     if not 0.0 <= rho < mw:
         raise ValueError("need 0 <= rho_ppg < mw_ppg")
+    # The requested point must lie in the module's own domain before any
+    # interpolated or direct margin is used (kick_tolerance in casing_seats).
+    validate.positive("mw_ppg", mw)
+    validate.positive("fg_ppg", _clean("fg_ppg", fg_ppg))
+    validate.non_negative("ki_ppg", _clean("ki_ppg", ki_ppg))
+    if validate.non_negative("shoe_ft", _clean("shoe_ft", shoe_ft)) >= validate.positive(
+            "td_ft", _clean("td_ft", td_ft)):
+        raise ValueError("need shoe_ft < td_ft")
+    if within_limit(mw, rho):
+        raise ValueError("influx density must be below mud weight")
     r = lookup_kick(table, ["available_ft_ppg"], mw_ppg=mw, rho_ppg=rho, fg_ppg=fg_ppg,
                     ki_ppg=ki_ppg, shoe_ft=shoe_ft, td_ft=td_ft)
     s = r.values["available_ft_ppg"] / (mw - rho)
     shoe, td = _clean("shoe_ft", shoe_ft), _clean("td_ft", td_ft)
     margin = shoe * (_clean("fg_ppg", fg_ppg) - mw)
     demand = td * _clean("ki_ppg", ki_ppg)
+    if not math.isfinite(s):
+        # A neighbouring invalid density leaves no interpolable margin.
+        s = (margin - demand) / (mw - rho)
     no_height = within_limit(margin, demand)
     direct_height = 0.0 if no_height else (margin - demand) / (mw - rho)
     if within_limit(td - shoe, direct_height):

@@ -147,15 +147,21 @@ class NotAbove(Invariant):
         rel_tol: float = 1e-9,
         name: Optional[str] = None,
     ) -> None:
-        self.output, self.limit, self.factor = output, limit, factor
-        self.abs_tol, self.rel_tol = abs_tol, rel_tol
+        for key, value in (("factor", factor), ("abs_tol", abs_tol), ("rel_tol", rel_tol)):
+            if not math.isfinite(_num(value)) or _num(value) < 0:
+                raise ValueError(f"{key} must be finite and non-negative")
+        self.output, self.limit, self.factor = output, limit, float(factor)
+        self.abs_tol, self.rel_tol = float(abs_tol), float(rel_tol)
         self.name = name or f"{output} not above {limit}"
 
     def evaluate(self, table: Table) -> tuple[list, int]:
         out = []
         for r in table:
-            v, lim = _num(r[self.output]), self.factor * _num(r[self.limit])
-            if _exceeds(v, lim, self.abs_tol, self.rel_tol):
+            v, lim = _num(r.get(self.output)), self.factor * _num(r.get(self.limit))
+            if not (math.isfinite(v) and math.isfinite(lim)):
+                out.append(Violation(self.name, [table.inputs_of(r)],
+                                     f"non-finite {self.output} or {self.limit}", [v, lim]))
+            elif _exceeds(v, lim, self.abs_tol, self.rel_tol):
                 out.append(
                     Violation(
                         self.name,
@@ -169,8 +175,6 @@ class NotAbove(Invariant):
 
 
 def _non_finite(value: Any) -> bool:
-    if isinstance(value, (bool, str)):
-        return False
     return value is None or not math.isfinite(_num(value))
 
 
