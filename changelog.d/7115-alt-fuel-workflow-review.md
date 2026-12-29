@@ -1,0 +1,1 @@
+- `alt_fuel_ship_sizing.workflow` refuses a NaN, infinite, boolean, negative or plain-text `economics.fuel_price_per_kg` (F14), and names a `fuel`, `economics`, `trade_study` or `tonnage` section that is not a mapping (F15); module report revision H reviews the engine route and checks the fuel cost by hand (part of #7115).
