@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever, and one floater line pressure drop",
     package=PACKAGE,
-    reviewed_revision="e2ea8af32d4880d34a33bb0c7f376d32d7388731",
+    reviewed_revision="fdd1197cb54fa7d9f1d2e9d072568230683199b5",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -224,7 +224,8 @@ SPEC = kit.ReportSpec(
               "H18 uses the 24 m straight distance for resultant movement. The criterion "
               "falls from 218.790 to 175.032 mm²/m². The 3 m leg still fails under the "
               "full 30 m run growth. The screen rejects legs that consume the developed "
-              "length. B31.3-2024 clause references and applicability are assumed. "
+              "length or leave too little pipe to reach the specified anchor separation. "
+              "B31.3-2024 clause references and applicability are assumed. "
               "No floater_screen.py reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
@@ -250,8 +251,10 @@ SPEC = kit.ReportSpec(
                   "`line_pressure_drop` of `floater_screen.py` (H20). Revision Z adds\n"
                   "`ballast_time` (H21). Revision AA adds `fire_water_demand` (H22).\n"
                   "Revision AB withholds the H19 exemption without an edition-confirmed\n"
-                  "factor. All inputs are\n"
-                  "synthetic; code values and physical validation are `NOT_EVALUATED`."),
+                  "factor. Revision AD uses fixed-anchor movement in H18 and rejects\n"
+                  "anchor distances shorter than the longest leg minus the remaining pipe.\n"
+                  "All inputs are synthetic. Code values and physical validation are\n"
+                  "`NOT_EVALUATED`."),
 )
 INPUTS = {
     "laminar_friction": {"reynolds": 1000.0, "relative_roughness": 0.0},
