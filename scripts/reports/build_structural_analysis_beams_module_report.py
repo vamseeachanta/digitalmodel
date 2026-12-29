@@ -20,7 +20,7 @@ SPEC = kit.ReportSpec(
     title="Structural analysis beam cases and sections module analysis",
     subtitle="Elastic single-span cases, three-moment continuous beams, pinned portals and built-up section properties",
     package=PACKAGE,
-    reviewed_revision="dad1f0eefe1a86992e48727168bbed7f5bfdb979",
+    reviewed_revision="0876dc03a24cc2861c44b47a6fdad0f2c2810dc6",
     builder="scripts/reports/build_structural_analysis_beams_module_report.py",
     report_test="tests/reporting/test_structural_analysis_beams_module_report.py",
     sources=[f"{PACKAGE}/beam_cases.py", f"{PACKAGE}/beam_sections.py",
@@ -188,7 +188,7 @@ def sections(data):
         "<p>[H8] Plate width min(600, 40 × 12) = 480 mm, area 5760 mm² at y 306 mm; A = 12 560 mm², ȳ = 179.185 mm. I_x = I_tee + 6800 × 107.420² + 480 × 12³/12 + 5760 × 126.815² = 226.653 × 10⁶ mm⁴.</p>"
         "<p>[H9] Angle: horizontal leg 100 × 10 at (50, 5), vertical leg 10 × 140 at (5, 80); A = 2400 mm²; x̄ = 23.750 mm, ȳ = 48.750 mm. I_xy = 1000 × 26.250 × (−43.750) + 1400 × (−18.750) × 31.250 = −1.969 × 10⁶ mm⁴.</p>"
         "<p>[H10] Tube: d = 323.9 − 25.4 = 298.5 mm; I = π(323.9⁴ − 298.5⁴)/64 = 150.558 × 10⁶ mm⁴; A = π(323.9² − 298.5²)/4 = 12 416.3 mm².</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H10 at relative tolerance 1e-12, recomputing each value from the closed forms above, never from builder output. It also checks the beam equilibrium (reaction sum equal to the applied load, a conservation comparator) for every case. A negative control regenerates a consistent report with a wrong knee moment and requires the hand checks to fail. Two clean builds must give identical bytes and every manifest digest is read back. Fix F1 has its own test [F]; 37 of its 38 cases fail on the code before the fix.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H10 at relative tolerance 1e-12, recomputing each value from the closed forms above, never from builder output. It also checks the beam equilibrium (reaction sum equal to the applied load, a conservation comparator) for every case. A negative control regenerates a consistent report with a wrong knee moment and requires the hand checks to fail. Two clean builds must give identical bytes and every manifest digest is read back. Fix F1 has its own test [F]; 37 of its 38 boolean cases fail on the code before the fix, and a generator of loads is kept (Codex review of #9390).</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). <code>Span</code>, its loads, <code>Beam.at</code>, <code>portal_frame</code>, <code>Portal.column</code> and every section builder accepted <code>True</code> or <code>numpy.bool_</code> as 1 and <code>False</code> as 0: <code>Span(True, 1.0)</code> built a 1 m span and <code>beam_case(\"simple.center\", 6, 36000, True)</code> solved a 1 kN load. They now raise <code>TypeError</code>. Numeric results are unchanged.</p>"
