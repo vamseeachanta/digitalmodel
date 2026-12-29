@@ -24,6 +24,7 @@ The test calls check_reviewed_revision, so fast_gate.needs_history fetches the
 history for its shard. Kept out of the report test because that file is a bound
 source: editing it would change the digest the revision must hold.
 """
+from dataclasses import replace
 import hashlib
 import importlib.util
 import json
@@ -71,6 +72,19 @@ def check_revision_on_main(kit, manifest, ref):
     result = kit._git("merge-base", "--is-ancestor", revision, ref)
     assert result.returncode == 0, \
         f"{revision} is not an ancestor of {ref}; name a commit of main that holds the bound bytes"
+
+
+def test_reviewed_revision_binds_every_manifest_source():
+    """Check the package, report test and styles even before main has the new bytes."""
+    module = builder()
+    kit = module.kit
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    sources = kit.all_sources(module.SPEC)
+    assert set(manifest["sources"]) == set(sources)
+    try:
+        kit.check_reviewed_revision(replace(module.SPEC, sources=sources), manifest)
+    except LookupError as error:
+        pytest.skip(str(error))
 
 
 def test_reviewed_revision_is_an_ancestor_of_main():
