@@ -21,7 +21,7 @@ def test_drilling_riser_operability_versions_load(atlas_id):
 
 def test_default_points_at_current_version():
     atlas = Atlas.load(ROOT, "drilling_riser_operability")
-    assert atlas.atlas_id == "0e7fc0b61a6f"  # envelope rejects missing Hs, grid unchanged
+    assert atlas.atlas_id == "facfc61a100b"  # outer-fibre stress and validated wave demand
 
 
 def test_riser_fatigue_grid_bytes_unchanged():

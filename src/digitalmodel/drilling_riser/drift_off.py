@@ -19,7 +19,8 @@ Design (per the #1375 T2 review — conservative in the failure regime):
   * Thrust credit is conservative: :class:`DPState` is scalar (no direction), so
     surviving thrust is credited only through a low ``thrust_efficiency`` (default
     0) and reported separately as a margin — never full opposition.
-  * The effective mass uses the LOW end of its band (time-to-limit ``~ sqrt(m)``).
+  * Both ends of the effective-mass band are solved and the earliest
+    boundary crossing is kept (low mass: drift; high mass: braking).
   * Every result self-marks ``tier="quasi_static_screening"`` + a disclaimer; the
     full time-domain (added mass, recoil, thruster ramp-down) is the deferred
     solver tier (a ``solver.licensed=False`` #1346-style stub).
@@ -219,6 +220,41 @@ def watch_circle_limit(
     return r_watch_m, governing
 
 
+def _first_crossing_s(
+    f_net_n: float, mass_kg: float, x0_m: float, v0_mps: float, r_watch_m: float
+) -> tuple[float, float]:
+    """First time [s] at which ``|x0 + v0 t + a t²/2| = r``, and ``a`` [m/s²].
+
+    ``f_net_n > 0`` is a persistent force towards +r. Surplus thrust
+    (``f_net_n <= 0``) only brakes residual motion until rest, so only a
+    crossing before rest counts. ``inf`` means no crossing. The caller
+    guarantees ``|x0| < r`` and a finite mass greater than zero.
+    """
+    if f_net_n > 0:
+        a = f_net_n / mass_kg
+    else:
+        a = -math.copysign(-f_net_n / mass_kg, v0_mps)
+    # In each direction solve d = v*t + a*t²/2 for the first contact.
+    # Rationalise the smaller root to avoid cancellation at low acceleration.
+    t_limit = math.inf
+    for sign in (-1, 1):
+        distance = r_watch_m - sign * x0_m
+        speed, accel = sign * v0_mps, sign * a
+        if f_net_n <= 0 and speed <= 0:
+            continue
+        discriminant = speed**2 + 2 * accel * distance
+        if discriminant < 0:
+            continue
+        if speed >= 0:
+            time = 2 * distance / (speed + math.sqrt(discriminant))
+        elif accel > 0:
+            time = (math.sqrt(discriminant) - speed) / accel
+        else:
+            continue
+        t_limit = min(t_limit, time)
+    return t_limit, a
+
+
 def drift_off_screen(
     dp_state: DPState,
     condition: EnvironmentalConditions,
@@ -298,18 +334,22 @@ def drift_off_screen(
             provenance=provenance,
         )
 
-    # station held: net drift force does not push the vessel off station
-    if f_net_n <= 0.0:
-        return _result(STATION_HELD, math.inf, r_watch_m, math.inf)
-
-    remaining = r_watch_m - x0_m
-    if remaining <= 0.0:
-        # already at/over the limit — must disconnect now
+    if abs(x0_m) >= r_watch_m:
         return _result(ESCALATE, 0.0, x0_m, -t_eds - t_now_s)
 
-    a = f_net_n / m_eff_low  # LOW m_eff -> higher accel -> shorter time (conservative)
-    # remaining = v0*t + 1/2 a t^2  ->  t_limit
-    t_limit = (-v0_mps + math.sqrt(v0_mps**2 + 2.0 * a * remaining)) / a
+    # The effective mass is known only within a band, and neither end is
+    # conservative for every crossing: the low mass reaches the downstream
+    # boundary first, the high mass coasts further against a braking force
+    # (towards the opposite boundary, or on surplus thrust). Solve both ends
+    # and keep the earliest crossing.
+    t_limit, a, m_used = math.inf, 0.0, m_eff_low if f_net_n > 0 else m_eff_high
+    for mass in (m_eff_low, m_eff_high):
+        time, accel = _first_crossing_s(f_net_n, mass, x0_m, v0_mps, r_watch_m)
+        if time < t_limit:
+            t_limit, a, m_used = time, accel, mass
+    provenance["m_eff_used_kg"] = m_used
+    if math.isinf(t_limit):
+        return _result(STATION_HELD, math.inf, r_watch_m, math.inf)
 
     t_disc = t_limit - t_eds
     lead_time_margin_s = t_limit - t_eds - t_now_s

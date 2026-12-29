@@ -21,12 +21,22 @@ from __future__ import annotations
 
 from typing import Iterable, Mapping, Optional, Sequence
 
+import numpy as np
+
+from digitalmodel.common import validate as _v
 from digitalmodel.drilling_riser.envelope import CurrentProfile, SeaState
 from digitalmodel.orcaflex.weather_window import ScatterDiagram
 
 #: Default Hs / Tp upper-edge bins (match ScatterDiagram's DNV-RP-C205 defaults).
 _DEFAULT_HS_BINS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0]
 _DEFAULT_TP_BINS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+
+
+def _edges(name, values):
+    edges = [_v.positive(name, value) for value in values]
+    if not edges or any(a >= b for a, b in zip(edges, edges[1:])):
+        raise ValueError(f"{name} must be nonempty and strictly increasing")
+    return edges
 
 
 def _bin_index(value: float, upper_edges: Sequence[float]) -> Optional[int]:
@@ -52,16 +62,21 @@ def reduce_to_scatter(
     ``wave_period``). Records missing/None Hs or Tp, or outside the bin ranges,
     are skipped. ``occurrences[i][j]`` is the count in Hs-bin i x Tp-bin j.
     """
-    hs_bins = list(hs_bins)
-    tp_bins = list(tp_bins)
+    hs_bins = _edges("hs_bins", hs_bins)
+    tp_bins = _edges("tp_bins", tp_bins)
     occ = [[0.0] * len(tp_bins) for _ in hs_bins]
     for rec in records:
         hs = rec.get(hs_key)
         tp = rec.get(tp_key)
         if hs is None or tp is None:
             continue
-        i = _bin_index(float(hs), hs_bins)
-        j = _bin_index(float(tp), tp_bins)
+        if isinstance(hs, (bool, np.bool_)) or isinstance(tp, (bool, np.bool_)):
+            continue
+        hs, tp = float(hs), float(tp)
+        if hs < 0 or tp <= 0:
+            continue
+        i = _bin_index(hs, hs_bins)
+        j = _bin_index(tp, tp_bins)
         if i is None or j is None:
             continue
         occ[i][j] += 1.0
@@ -77,13 +92,16 @@ def scatter_to_seastates(
     (lower edge = the previous upper edge, or 0 for the first bin). Only cells
     with ``occurrences > min_occurrence`` are emitted.
     """
+    min_occurrence = _v.non_negative("min_occurrence", min_occurrence)
+    hs_bins = _edges("hs_bins", scatter.hs_bins)
+    tp_bins = _edges("tp_bins", scatter.tp_bins)
     seastates: list[SeaState] = []
     occ = scatter.occurrences or []
-    for i, hs_upper in enumerate(scatter.hs_bins):
-        hs_lower = scatter.hs_bins[i - 1] if i > 0 else 0.0
+    for i, hs_upper in enumerate(hs_bins):
+        hs_lower = hs_bins[i - 1] if i > 0 else 0.0
         hs_mid = (hs_lower + hs_upper) / 2.0
-        for j, tp_upper in enumerate(scatter.tp_bins):
-            tp_lower = scatter.tp_bins[j - 1] if j > 0 else 0.0
+        for j, tp_upper in enumerate(tp_bins):
+            tp_lower = tp_bins[j - 1] if j > 0 else 0.0
             tp_mid = (tp_lower + tp_upper) / 2.0
             count = occ[i][j] if i < len(occ) and j < len(occ[i]) else 0.0
             if count > min_occurrence:

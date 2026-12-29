@@ -102,8 +102,12 @@ class DriftVessel:
     wave_drift_coefficient: float  #: share of the full-reflection force, 0 to 1
 
     def __post_init__(self) -> None:
-        if not 0.0 <= self.wave_drift_coefficient <= 1.0:
-            raise ValueError("wave_drift_coefficient must be between 0 and 1")
+        """Positive displacement, nonnegative hull inputs and reflection in [0, 1]."""
+        _v.positive("displacement_kg", self.displacement_kg)
+        for name in ("added_mass_ratio", "wind_area_m2", "wind_coefficient",
+                     "current_area_m2", "current_coefficient", "exposed_length_m"):
+            _v.non_negative(name, getattr(self, name))
+        _v.in_range("wave_drift_coefficient", self.wave_drift_coefficient, 0, 1)
 
     @property
     def effective_mass_kg(self) -> float:
@@ -211,17 +215,31 @@ def simulate_drift(
 ) -> DriftTrack:
     """Drift-off (``fault_thrust_n = 0``) or drive-off, by fixed-step Runge-Kutta.
 
-    ``fault_thrust_n`` is the unwanted thrust. It stops after ``fault_duration_s``.
+    Duration and step are positive seconds. Initial offset (m), fault thrust
+    (N), wind and current (m/s) are signed. Wave height (m) is nonnegative.
+    All are finite real numbers. The nonnegative fault duration (s) also
+    accepts positive infinity for continuous thrust. Vessel inputs must
+    satisfy DriftVessel and give a positive finite effective mass.
     """
-    if step_s <= 0 or duration_s <= 0:
-        raise ValueError("step_s and duration_s must be positive")
+    duration_s = _v.positive("duration_s", duration_s)
+    step_s = _v.positive("step_s", step_s)
+    initial_offset_m = _v.finite("initial_offset_m", initial_offset_m)
+    fault_thrust_n = _v.finite("fault_thrust_n", fault_thrust_n)
+    fault_duration_s = _v.real("fault_duration_s", fault_duration_s)
+    if fault_duration_s != math.inf:
+        _v.non_negative("fault_duration_s", fault_duration_s)
+    if not isinstance(vessel, DriftVessel) or not isinstance(weather, Weather):
+        raise TypeError("vessel and weather must be DriftVessel and Weather")
+    mass = _v.positive("vessel.effective_mass_kg", vessel.effective_mass_kg)
+    weather = Weather(_v.finite("weather.wind_m_s", weather.wind_m_s),
+                      _v.finite("weather.current_m_s", weather.current_m_s),
+                      _v.non_negative("weather.hs_m", weather.hs_m))
     # Each interpolated segment must stay within one continuous thrust phase.
     t = np.union1d(np.arange(0.0, duration_s, step_s), [duration_s])
     if 0 < fault_duration_s < duration_s:
         t = np.union1d(t, [fault_duration_s])
     x, v = np.empty_like(t), np.empty_like(t)
     x[0], v[0] = initial_offset_m, 0.0
-    mass = vessel.effective_mass_kg
 
     def acceleration(speed: float, thrust_n: float) -> float:
         return (environmental_force_n(vessel, weather, speed) + thrust_n) / mass

@@ -138,10 +138,14 @@ def sourced_tree(node: Any, value: Any) -> Any:
 def column_basis(root: Path) -> dict:
     """Calculate the approximate main-column weight and section properties."""
     spec = read_spec(root)
-    pipe = spec['generic']['line_types'][0]
-    line = spec['generic']['lines'][0]
+    line = next(row for row in spec['generic']['lines'] if row['name'] == 'Riser')
+    sections = generic_tension.sections(line)
+    names = {ref for ref, _ in sections}
+    if len(names) != 1:
+        raise ValueError('Column stress estimate requires a uniform riser')
+    pipe = next(row for row in spec['generic']['line_types'] if row['name'] in names)
     od, bore = pipe['outer_diameter'], pipe['inner_diameter']
-    length = line['properties']['LineType, Length, TargetSegmentLength'][0][1]
+    length = math.fsum(span for _, span in sections)
     section = section_properties(od, bore, float(pipe['properties']['E']) * 1000,
                                  pipe['properties']['PoissonRatio'])
     # Hollow-section area: section.py. Densities: the source specification.

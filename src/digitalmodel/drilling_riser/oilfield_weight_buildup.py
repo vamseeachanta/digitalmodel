@@ -34,6 +34,8 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 __all__ = [
     "FT3_PER_BBL",
     "GAL_PER_BBL",
@@ -69,14 +71,14 @@ FRESHWATER_DENSITY_LB_FT3 = 62.4
 
 def _non_negative(name: str, value: float) -> float:
     """Refuse a NaN, infinite or negative length, density, area or count."""
-    if not math.isfinite(value) or value < 0.0:
+    if isinstance(value, (bool, np.bool_)) or not math.isfinite(value) or value < 0.0:
         raise ValueError(f"{name} must be finite and non-negative, got {value!r}")
     return value
 
 
 def _finite(name: str, value: float) -> float:
     """Refuse a NaN or infinite input or result (F14)."""
-    if not math.isfinite(value):
+    if isinstance(value, (bool, np.bool_)) or not math.isfinite(value):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return value
 
@@ -137,6 +139,8 @@ def fluid_column_weight(outer_diameter_in: float, inner_diameter_in: float, leng
     """
     _non_negative("length_ft", length_ft)
     _non_negative("density_ppg", density_ppg)
+    if _finite("ft3_per_bbl", ft3_per_bbl) <= 0:
+        raise ValueError("ft3_per_bbl must be positive")
     volume = annulus_area(outer_diameter_in / 12.0, inner_diameter_in / 12.0) * length_ft
     return volume / ft3_per_bbl * GAL_PER_BBL * density_ppg
 
@@ -157,6 +161,8 @@ def displaced_seawater_weight(outer_diameter_in: float, inner_diameter_in: float
     ``inner_diameter_in`` must not exceed ``outer_diameter_in`` in either case.
     """
     annulus_area(outer_diameter_in, inner_diameter_in)  # rejects d > D for both geometries
+    if not isinstance(flooded, (bool, np.bool_)):
+        raise ValueError("flooded must be boolean")
     if flooded:
         return -fluid_column_weight(outer_diameter_in, inner_diameter_in, length_ft, seawater_ppg, ft3_per_bbl)
     return -fluid_column_weight(outer_diameter_in, 0.0, length_ft, seawater_ppg, ft3_per_bbl)

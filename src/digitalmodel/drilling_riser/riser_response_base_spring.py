@@ -15,7 +15,9 @@ from functools import lru_cache
 
 import numpy as np
 
+from digitalmodel.common import validate as _v
 from digitalmodel.drilling_riser.riser_response import (
+    _check_beam,
     _FD_MAX_INTERVALS,
     _FD_MIN_INTERVALS,
     _UNIFORM_TENSION_RTOL,
@@ -131,11 +133,10 @@ def solve_static_response_base_spring(
     Returns the response and the lower-end moment ``M(0) = k_theta y'(0)`` [N.m],
     both from the same Richardson extrapolation as the pinned solve.
     """
-    k = float(base_rotational_stiffness_nm_per_rad)
+    k = _v.real("base_rotational_stiffness_nm_per_rad", base_rotational_stiffness_nm_per_rad)
     if math.isnan(k) or k < 0.0:
         raise ValueError(f"base_rotational_stiffness_nm_per_rad must be >= 0 or inf, got {k!r}")
-    if length_m <= 0 or tension_n <= 0 or ei_nm2 <= 0:
-        raise ValueError("length_m, tension_n, ei_nm2 must all be positive")
+    _check_beam(length_m, tension_n, ei_nm2, top_offset_m, line_load_n_per_m, small_angle_limit_deg)
     tb, tt = float(bottom_tension_n), float(tension_n)
     if not (math.isfinite(tb) and 0.0 < tb <= tt):
         raise ValueError(f"bottom_tension_n must be finite, > 0 and <= tension_n, got {bottom_tension_n!r}")

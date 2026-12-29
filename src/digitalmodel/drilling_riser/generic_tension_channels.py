@@ -10,8 +10,8 @@ import math
 from .generic_tension import G, LINKS, MEMBERS, surviving_share
 
 # Newton's vertical balance on the ring: links - weight - slip End B
-# - member End A = 0. Force channels are forces applied by parent to line;
-# their reactions on the ring have the opposite sign (OrcaFlex End loads).
+# + signed member End A = 0. End A is the line load on the ring,
+# whereas End B reports the load on the slip joint (OrcaFlex End loads).
 # 0.1% is an explicit numerical screening tolerance, not a code allowance.
 EQUILIBRIUM_TOLERANCE = 0.001
 EQUILIBRIUM_FIELDS = ('ring_equilibrium_max_abs_kn', 'ring_equilibrium_max_fraction')
@@ -70,7 +70,7 @@ def extract(model, period, end_b, *, end_a, static: bool = False, basis: dict) -
     residuals, fractions = [], []
     for i in range(len(carried)):
         support = math.fsum(v[i] for v in vertical)
-        residual = support - carried[i] - math.fsum(v[i] for v in top_forces)
+        residual = support - carried[i] + math.fsum(v[i] for v in top_forces)
         if support <= 0 or abs(residual) > EQUILIBRIUM_TOLERANCE * abs(support):
             raise ValueError(f'Ring vertical equilibrium failed at sample {i}: '
                              f'residual={residual:.6g} kN; tolerance=0.1% of link support')

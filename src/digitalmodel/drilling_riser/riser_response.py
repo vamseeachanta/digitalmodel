@@ -80,6 +80,8 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common import validate as _v
+
 #: Small-angle model limit [deg]: tan(10 deg) = 0.17633 against 0.17453 rad,
 #: a 1.0 % difference (#4860).
 SMALL_ANGLE_LIMIT_DEG = 10.0
@@ -95,7 +97,7 @@ TENSION_CONSTANT = "constant"
 #: Statement carried by every constant-tension result (#4860).
 CONSTANT_TENSION_NOTE = (
     "constant tension: the lower flex-joint angle is not conservative; with the "
-    "effective tension falling towards the seabed it is up to about 2 times larger "
+    "effective tension falling towards the seabed it can be substantially larger "
     "(#4860). Pass bottom_tension_n for the varying-tension result."
 )
 
@@ -175,6 +177,15 @@ class RiserResponse:
         return largest > self.small_angle_limit_deg
 
 
+def _check_beam(length_m, tension_n, ei_nm2, top_offset_m, load, small_angle_limit_deg):
+    for name, value in (("length_m", length_m), ("tension_n", tension_n), ("ei_nm2", ei_nm2)):
+        _v.positive(name, value)
+    _v.finite("top_offset_m", top_offset_m)
+    _v.finite("line load", load)
+    _v.in_range("small_angle_limit_deg", small_angle_limit_deg, 0, 90,
+                low_inclusive=False, high_inclusive=False)
+
+
 def solve_static_response(
     *,
     length_m: float,
@@ -215,6 +226,8 @@ def solve_static_response(
         Explicit choice of the constant-tension model. Exactly one of
         ``bottom_tension_n`` and ``constant_tension=True`` is required (#4860).
     """
+    if not isinstance(constant_tension, (bool, np.bool_)):
+        raise ValueError("constant_tension must be boolean")
     if bottom_tension_n is None and not constant_tension:
         raise ValueError(
             "give bottom_tension_n (lower flex-joint effective tension: top tension "
@@ -223,14 +236,9 @@ def solve_static_response(
         )
     if bottom_tension_n is not None and constant_tension:
         raise ValueError("give bottom_tension_n or constant_tension=True, not both")
-    if length_m <= 0 or tension_n <= 0 or ei_nm2 <= 0:
-        raise ValueError("length_m, tension_n, ei_nm2 must all be positive")
+    _check_beam(length_m, tension_n, ei_nm2, top_offset_m, current_load_n_per_m, small_angle_limit_deg)
     if n_nodes < 3:
         raise ValueError("n_nodes must be >= 3")
-    if not (math.isfinite(small_angle_limit_deg) and 0.0 < small_angle_limit_deg < 90.0):
-        raise ValueError(
-            f"small_angle_limit_deg must be in (0, 90), got {small_angle_limit_deg!r}"
-        )
     if bottom_tension_n is not None:
         tb = float(bottom_tension_n)
         if not (math.isfinite(tb) and 0.0 < tb <= float(tension_n)):
@@ -290,6 +298,9 @@ def solve_static_response(
         shear_lower_n=float(shear_lower),
         tension_n=np.full(z.size, T),
         small_angle_limit_deg=float(small_angle_limit_deg),
+        # Symmetry gives the peak at L/2 even for an even number of nodes.
+        peak_bending_moment_nm=-EI * w / T * math.expm1(-k * L / 2)**2 / (1 + eps),
+        peak_location_m=L / 2,
         tension_model=TENSION_CONSTANT if constant_tension else TENSION_VARYING,
     )
 

@@ -113,7 +113,7 @@ def generic_model(
     return RiserModel(
         string,
         generic_current(cfg, profile),
-        top_tension_n=top_tension_n or generic_operating_tension(cfg, string),
+        top_tension_n=generic_operating_tension(cfg, string) if top_tension_n is None else top_tension_n,
         mud_density_kg_m3=cfg["mud_density_kg_m3"],
         conductor=generic_conductor(cfg),
     )

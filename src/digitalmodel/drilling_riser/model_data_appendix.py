@@ -172,9 +172,15 @@ def _loading_row(section: dict, density: float) -> dict:
 
 
 def _transition(upper: dict, lower: dict, limits: Mapping[str, float]) -> dict:
+    """Compare adjacent rows with finite nonnegative metrics and limits above one.
+
+    Missing or zero properties leave the ratio unevaluated. An omitted limit
+    leaves the flag unset. The caller checks the row identities and continuity.
+    """
     metrics = {}
     for name in TRANSITION_FIELDS:
-        a, b = upper[name], lower[name]
+        a = None if upper[name] is None else validate.non_negative(name, upper[name])
+        b = None if lower[name] is None else validate.non_negative(name, lower[name])
         # Issue 2153 (2026), C.2: adjacent ratios. Direction is lower/upper;
         # max(b/a,a/b) is an explicitly symmetric screen, not a code criterion.
         valid = a is not None and b is not None and a > 0 and b > 0
@@ -182,17 +188,18 @@ def _transition(upper: dict, lower: dict, limits: Mapping[str, float]) -> dict:
         if valid:
             _number(ratio, "transition ratio")
             _number(factor, "step factor")
-        limit = limits.get(name)
+        limit = validate.positive(name, limits[name]) if name in limits else None
         screened = valid and limit is not None
         metrics[name] = {
             "ratio_lower_over_upper": ratio, "step_factor": factor,
             "ratio_status": "CALCULATED" if valid else "NOT_EVALUATED",
-            "limit": limit, "flag": factor > limit if screened else None,
+            "limit": limit, "flag": bool(factor > limit) if screened else None,
             "screening_status": "EVALUATED" if screened else "NOT_EVALUATED",
         }
     return {"upper_component_id": upper["component_id"],
             "lower_component_id": lower["component_id"],
-            "elevation_m": upper["bottom_elevation_m"], "metrics": metrics}
+            "elevation_m": validate.finite("bottom_elevation_m", upper["bottom_elevation_m"]),
+            "metrics": metrics}
 
 
 def _segment_row(section: dict) -> dict:
