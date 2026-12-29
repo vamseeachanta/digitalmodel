@@ -27,6 +27,7 @@ criteria and operating envelopes is NOT_EVALUATED.
 | ROM 3.1 beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from ROM 3.1-99 Tables 4.1 to 4.3, with the spread against UFC 4-159-03. |
 | ROM 3.1 bollard pull (#7718) | 2026-12-25 | Bollard pull from brake power by ROM 3.1-99 5.4.4 K_PF, with the spread against the toolkit factors. |
 | Push at speed and in waves (#7718) | 2026-12-26 | Compare assumed sustained contact forces with the factored demand at one station. |
+| Zero-load girting (#9073) | 2026-12-29 | Use the end of a neutral interval when the righting arm rises there. |
 
 ## 1. Purpose and scope
 
@@ -147,10 +148,12 @@ The implementation routes are:
   carries half the forward pull. The transverse forces cancel, and the
   vertical components depend on junction elevation.
   [src/digitalmodel/tug/towline.py:L267-L297]
-- Girting uses bisection to find the first rising intersection of linear
-  GZ segments with the cosine heeling arm. At an interior knot, GZ must
-  exceed the arm immediately beyond the crossing. A pass needs positive
-  heel margin and a load below the critical force.
+- Girting finds the first rising intersection of linear GZ segments with
+  the cosine heeling arm. At a knot, the outgoing segment must rise above
+  the arm. Between knots, the solver uses bisection. At zero load a flat
+  zero-GZ interval followed by a rise gives the heel at the end of the
+  interval. A wholly flat zero curve gives no equilibrium. A pass needs
+  positive heel margin and a load strictly below the critical force.
   [src/digitalmodel/tug/stability_girting.py:L96-L261]
 - Fender height is a grid search over mean vertical overlap; berthing energy
   is a coefficient-weighted kinetic-energy screen.
@@ -277,10 +280,10 @@ these negative tests. This is inventory consistency, not equation verification.
   resolution does not define a meaningful search. Tied optima retain the first
   scanned centre; no continuous optimum is established.
   [src/digitalmodel/tug/fendering.py:L85-L111]
-- Girting needs ordered, nonempty, physically qualified GZ samples. The critical
-  load depends on sampled bounds and interpolation; equality at the deck edge
-  has no positive margin. A last-sample angle returned without a crossing is
-  not evidence of self-righting. [src/digitalmodel/tug/stability_girting.py:L96-L301]
+- Girting needs ordered, physically qualified GZ samples. The limiting
+  load can give an unstable contact at an interior peak or zero margin at
+  the deck edge. A last-sample angle alone cannot establish self-righting.
+  [src/digitalmodel/tug/stability_girting.py:L96-L301]
 - `None` for absent selected MBL or missing equilibrium is not a measured zero.
   Nonpositive fender rating yields infinite utilization. Dataclass construction
   alone establishes no domain validity.
@@ -343,7 +346,7 @@ The following is executable test coverage, not measured engineering performance:
 | `test_required_bollard_pull.py` | Generic raked barge, tug capacity comparison, reflection coefficients and padeye force balance | [tests/tug/test_required_bollard_pull.py:L18-L130] |
 | `test_tug_toolkit.py` | Pull/escort behavior, sampled girting, contact/energy screens, DNV 2010, DNV 2020 and ABS 2014 towline factors at hand-worked pulls, LR refusal, recoil trend, duty-cycle and emissions behavior | [tests/tug/test_tug_toolkit.py:L60-L403] |
 | `test_towline_explicit_parameters.py` | Explicit reference/exponent behavior and clipping around explicit caps | [tests/tug/test_towline_explicit_parameters.py:L19-L132] |
-| `test_girting_similarity.py` | Force/displacement scaling and zero-margin deck-edge behavior on synthetic curves | [tests/tug/test_girting_similarity.py:L48-L93] |
+| `test_girting_similarity.py` | Force/displacement scaling, deck-edge limits, unstable contact and zero-load neutral intervals on synthetic curves | [tests/tug/test_girting_similarity.py:L48-L151] |
 | `test_fender_geometry_invariants.py` | Contact-band translation and input-permutation invariance on synthetic geometry | [tests/tug/test_fender_geometry_invariants.py:L63-L101] |
 | `test_hybrid_input_validation.py` | Invalid phase/power rejection, phase endpoints and independent energy/peak-shaving arithmetic | [tests/tug/test_hybrid_input_validation.py:L17-L117] |
 | `test_tug_agent_pack.py` | Real inventory/registry consistency, synthetic drift rejection, exact E1 arithmetic and pack form | [tests/docs/test_tug_agent_pack.py:L43-L129] |

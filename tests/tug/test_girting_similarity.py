@@ -125,10 +125,29 @@ def test_critical_load_at_interior_peak_has_no_restoring_margin():
     assert not result.girting_safe
 
 
-def test_neutral_interval_does_not_give_a_stable_heel():
-    curve = [(0, 0), (5, -.02), (10, 0), (15, 0), (20, .01)]
-    result = assess_girting(curve, 0, 4, 400, 20)
+@pytest.mark.parametrize("curve, edge, heel", [
+    ([(0, 0), (5, 0), (10, .02), (20, .10), (30, .15)], 25, 5),
+    ([(0, 0), (10, 0), (20, .05)], 20, 10),
+    ([(0, 0), (5, -.02), (10, 0), (15, 0), (20, .01)], 20, 15),
+])
+def test_zero_load_equilibrium_at_end_of_neutral_interval(curve, edge, heel):
+    # At zero force the arm vanishes. GZ first rises above zero just
+    # beyond the last neutral knot, also the limit for a small positive load.
+    result = assess_girting(curve, 0, 4, 400, edge)
+    assert result.equilibrium_heel_deg == heel
+    assert result.margin_deg == edge - heel
+    assert result.girting_safe
+    small = assess_girting(curve, 1e-6, 4, 400, edge)
+    # The arm is at most 1e-8 m and the least rising slope is .01 / 5 m/deg.
+    assert heel < small.equilibrium_heel_deg <= heel + 1e-8 / (.01 / 5)
+    assert small.girting_safe
+
+
+def test_zero_load_without_a_rise_has_no_equilibrium():
+    curve = np.array([[0, 0], [5, 0], [10, 0]], dtype=np.int32)
+    result = assess_girting(curve, np.int32(0), np.int32(4), np.int32(400), np.int32(10))
     assert result.equilibrium_heel_deg is None
+    assert result.margin_deg is None
     assert not result.girting_safe
 
 
