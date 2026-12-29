@@ -33,5 +33,10 @@
     "change": "Share the 30 CFR Part 250 burst calculation and retain zero-demand cases in mixed pressure sweeps.",
     "date": "2026-12-28",
     "revision": "G"
+  },
+  {
+    "change": "Retain signed gauge limits for external pressure and collapse propagation.",
+    "date": "2026-12-28",
+    "revision": "H"
   }
 ]

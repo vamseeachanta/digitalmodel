@@ -19,13 +19,14 @@ SPEC = kit.ReportSpec(
     title="Pipe capacity module analysis",
     subtitle="Regime-aware burst pressure and required wall, and the collapse-wall inverse",
     package=PACKAGE,
-    reviewed_revision="e25b7012c69c570389dee859295c85ae6aa25ab2",
+    reviewed_revision="56f8a2938a3efd6458c14ea7b266b86958b5aed1",
     builder="scripts/reports/build_pipe_capacity_module_report.py",
     report_test="tests/reporting/test_pipe_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
              ("burst_regime", "api_std_2rd", "api_tr_5c3", "pipe_capacity", "PipeSizing",
               "common/PipeCapacity", "custom/PipeCapacity", "_pressure_results")]
             + [GEOMETRY_EXAMPLE, "tests/structural/pipe_capacity/test_pipe_capacity_common.py",
+               "tests/structural/pipe_capacity/test_pipe_capacity_custom.py",
                "tests/structural/pipe_capacity/test_required_wall_regime_5381.py",
                "tests/structural/pipe_capacity/test_review_fixes_3323.py"],
     changes=[{"revision": "A", "date": "2026-12-22", "change":
@@ -44,7 +45,9 @@ SPEC = kit.ReportSpec(
              {"revision": "F", "date": "2026-12-28", "change":
               "Restore integer case indices after JSON reload. Size burst only for net internal pressure in API STD 2RD."},
              {"revision": "G", "date": "2026-12-28", "change":
-              "Share the 30 CFR Part 250 burst calculation and retain zero-demand cases in mixed pressure sweeps."}],
+              "Share the 30 CFR Part 250 burst calculation and retain zero-demand cases in mixed pressure sweeps."},
+             {"revision": "H", "date": "2026-12-28", "change":
+              "Retain signed gauge limits for external pressure and collapse propagation."}],
     readme_intro=("inventories the public pressure-capacity API of\n"
                   "`src/digitalmodel/structural/pipe_capacity`, works a synthetic pipe through the\n"
                   "API RP 1111 and modified Barlow burst routes and the collapse-wall inverse\n"
@@ -170,6 +173,12 @@ def sections(data):
         "<p>For API STD 2RD and the shared 30 CFR Part 250 model [W], both engines record zero burst "
         "wall before corrosion allowance when internal pressure is at or below external pressure. "
         "The sweep continues to the next case. External collapse requires a separate load case.</p>"
+        "<p>The custom DNV collapse and propagation models add minimum internal pressure to the "
+        "differential capacity. The writer retains finite negative gauge limits on these routes. "
+        "Both wall values must be finite and nonnegative. Adding the same reference pressure to "
+        "all three pressure inputs shifts the limit by that amount and leaves both required walls "
+        "and the governing index unchanged. The synthetic tests use the model defaults as "
+        "assumptions. DNV conformity is not established.</p>"
         "<p>The 30 CFR model uses the pressure difference. "
         '<a href="https://www.govinfo.gov/content/pkg/CFR-2019-title30-vol2/pdf/CFR-2019-title30-vol2-sec250-1002.pdf">'
         "30 CFR §250.1002(a) (2019)</a> defines P as internal design pressure. Subtracting external "
@@ -183,7 +192,7 @@ def sections(data):
             ("Modified Barlow terms", "hoop stress 324 MPa (0.72 × 450), transition D/t 20, wall 10 mm, external 0 MPa, net pressure 20 MPa", "Synthetic"),
             ("Collapse probe", "E 200 000 MPa, ν 0.3, Fd 0.7, demand 10 MPa; forward model Fd 2E/(1 − ν²) (t/D)³", "Synthetic probe, not API STD 2RD"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[B] API RP 1111 (4th edition, 2009), Sec. 4.3.1, Eqs. (4) and (5) give the minimum burst pressure without a design factor: P_b = 0.45 (SMYS + SMUS) ln(D/(D − 2t)) and P_b = 0.90 (SMYS + SMUS) t/(D − t). The design factor f_d multiplies P_b in a separate pressure check ([R1], [R2]). Package convention: [B] takes the argument strength = f_d (SMYS + SMUS), so <code>rp1111_burst_pressure</code> returns f_d × P_b (equal to the check limit f_d f_e f_t P_b only when f_e = f_t = 1), using the ln form for D/t ≤ the transition ratio (an argument of [B]; 15 in this example), else the thin form. <code>rp1111_required_wall</code> solves f_d × P_b = target; the 30 and 60 MPa of this example are synthetic targets for that product, not design pressures. The licensed 2009 text was not inspected; the equation form is taken from [R1] and [R2]. Modified Barlow: 2tS/D for D/t ≥ transition, else 2tS/(D − t), plus external pressure. The inverse checks each root in its own regime (#5376, #5381). When a pressure jump spans the target, select the first wall in the stronger regime and round upward. For Barlow at 33 MPa, D/t = 20 belongs to the thin branch. Exactly 15.000 mm carries 32.4 MPa. The thick branch starts strictly above 15.000 mm at a limiting 34.105 MPa. [I] The collapse inverse bisects the forward allowance between one OD ulp and OD/2 until the allowance is within relative 1e-10 above the demand.</p>",
+        "<p>[B] API RP 1111 (4th edition, 2009), Sec. 4.3.1, Eqs. (4) and (5) give the minimum burst pressure without a design factor: P_b = 0.45 (SMYS + SMUS) ln(D/(D − 2t)) and P_b = 0.90 (SMYS + SMUS) t/(D − t). The design factor f_d multiplies P_b in a separate pressure check ([R2]). Package convention: [B] takes the argument strength = f_d (SMYS + SMUS), so <code>rp1111_burst_pressure</code> returns f_d × P_b (equal to the check limit f_d f_e f_t P_b only when f_e = f_t = 1), using the ln form for D/t ≤ the transition ratio (an argument of [B]; 15 in this example), else the thin form. <code>rp1111_required_wall</code> solves f_d × P_b = target; the 30 and 60 MPa of this example are synthetic targets for that product, not design pressures. The licensed 2009 text was not inspected; the equation form is taken from [R2]. Modified Barlow: 2tS/D for D/t ≥ transition, else 2tS/(D − t), plus external pressure. The inverse checks each root in its own regime (#5376, #5381). When a pressure jump spans the target, select the first wall in the stronger regime and round upward. For Barlow at 33 MPa, D/t = 20 belongs to the thin branch. Exactly 15.000 mm carries 32.4 MPa. The thick branch starts strictly above 15.000 mm at a limiting 34.105 MPa. [I] The collapse inverse bisects the forward allowance between one OD ulp and OD/2 until the allowance is within relative 1e-10 above the demand.</p>",
         "<p>[H1] SMYS + SMUS = 985 MPa; unfactored P_b: t = 15 mm, D/t = 20 > 15, thin form 0.90 × 985 × 15/285 = 46.658 MPa; t = 25 mm, D/t = 12, ln form 0.45 × 985 × ln(300/250) = 80.814 MPa. Package strength f_d (SMYS + SMUS) = 0.9 × 985 = 886.5 MPa gives f_d × P_b: thin form 0.9 × 886.5 × 15/285 = 41.992 MPa; ln form 0.45 × 886.5 × ln(300/250) = 72.733 MPa.</p>"
         "<p>[H2] 30 MPa: thin solution t = rD/(1 + r) with r = 30/(0.9 × 886.5) = 30/797.85 = 0.0376011, t = 10.872 mm, D/t = 27.6 > 15, so the thin form holds and returns f_d × P_b = 30 MPa. 60 MPa: thin solution 20.98 mm has D/t = 14.3 ≤ 15 and is outside the thin regime; the ln form gives t = (D/2)(1 − exp(−60/(0.45 × 886.5))) = 20.946 mm, D/t = 14.32 ≤ 15, returning f_d × P_b = 60 MPa.</p>"
         "<p>[H3] Barlow t = 10 mm: D/t = 30 ≥ 20, 2 × 10 × 324/300 = 21.6 MPa. Required wall for 20 MPa: 20 × 300/(2 × 324) = 9.259 mm, D/t = 32.4 ≥ 20.</p>"
@@ -202,7 +211,7 @@ def sections(data):
         f"<li>[G] {kit.source_link(GEOMETRY_EXAMPLE)}: section-geometry worked example.</li>"
         f"<li>[F] {kit.source_link('tests/structural/pipe_capacity/test_review_fixes_3323.py')}: tests of fix F1.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        "<li>[R1] <a href=\"https://dmr.ms.gov/wp-content/uploads/2022/08/FCC22-000023_Consis-for-notices.pdf#page=101\">Mississippi DMR permit FCC22-000023, Appendix III</a>: published RP 1111 example, 0.45 × (65 300 + 77 600) × ln(6.625/(6.625 − 2 × 1.01)) = 23 388 psi minimum burst pressure, with design factors applied separately.</li><li>[R2] <a href=\"https://www.bsee.gov/sites/bsee.gov/files/smithpaper.pdf#page=7\">BSEE-hosted burst-criteria comparison, pp. 7-8</a> (third-edition draft): both burst expressions stated without the factor, which multiplies P_b afterwards.</li><li>[H1] to [H4]: hand calculations in section 5.</li></ul>"
+        "<li>[R1] <a href=\"https://dmr.ms.gov/wp-content/uploads/2022/08/FCC22-000023_Consis-for-notices.pdf#page=101\">Mississippi DMR permit FCC22-000023, Appendix III</a> (source unconfirmed). With the assumed example inputs, 0.45 × (65 300 + 77 600) × ln(6.625/(6.625 − 2 × 1.01)) = 23 388 psi minimum burst pressure, with design factors applied separately.</li><li>[R2] <a href=\"https://www.bsee.gov/sites/bsee.gov/files/smithpaper.pdf#page=7\">BSEE-hosted burst-criteria comparison, pp. 7-8</a> (third-edition draft): both burst expressions stated without the factor, which multiplies P_b afterwards.</li><li>[H1] to [H4]: hand calculations in section 5.</li></ul>"
         "<h3>Continual improvement</h3><p>Check the collapse model against a published example "
         "and keep the three engines under comparison as their shared calculations evolve.</p>",
     ]

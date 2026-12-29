@@ -1,23 +1,23 @@
 {
   "artifacts": {
     "README.md": "bd83c758a3f0669ea08c538726bed1a598acce35d221aa2ae7305e68fa6aafe9",
-    "changes.json": "e6a3aab57e538ab15483ccef4dd7ba9316e90843d33673c01306366706b9f408",
-    "index.html": "ddd55931a909c186b77b48e40170998e97671347d9b2985ad79bd7d596fd92a3",
+    "changes.json": "6ba94f55d77d43102ce5ecee1fea13f7a8d5198cd1fa101f12427f07f881d944",
+    "index.html": "75cb9c74bf37b5cd86e4c7600ff13ef765847c195a7d415bee9ceee090124663",
     "results.json": "cccd4e2bc8473a188ea12c93f154a117eb1385013db5b595cbb9829d9d4497a0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_pipe_capacity_module_report.py",
-  "generator_sha256": "6b929e7110b35866ba4bd5ecae67e54c72dd7a2af37c0dff018ecf4c51885a00",
+  "generator_sha256": "90437d0948c1834037d959fabfc38ca42203b12dbbfdd447bb1be5b5357489e1",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "e25b7012c69c570389dee859295c85ae6aa25ab2",
+  "reviewed_source_revision": "56f8a2938a3efd6458c14ea7b266b86958b5aed1",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/reports/modules/pipe_capacity/build_worked_example.py": "02d83a8779feb8792ee986ebe043b789d053ac74120bb50a29f8208028a05c94",
     "src/digitalmodel/structural/pipe_capacity/PipeSizing.py": "882300426f6c32c1bc4d2505051bf151a9c8ebf87dfd91b062352a683bd01c42",
-    "src/digitalmodel/structural/pipe_capacity/_pressure_results.py": "461a8c2811570bbfbc0f2fa2ddf5adf3472fe08461ae0df43d6ed641a4f5471a",
+    "src/digitalmodel/structural/pipe_capacity/_pressure_results.py": "bff604e230e0d810df92cec8d32ee42f28c952c3889efca0f6a33f5a2357355e",
     "src/digitalmodel/structural/pipe_capacity/api_std_2rd.py": "627aa11a3d3c13d283e2ebbdd1569e4c3916e4ed8829fc70939b5184e6ee743c",
     "src/digitalmodel/structural/pipe_capacity/api_tr_5c3.py": "1237f2cdbff20f2cab2610bdf30de8efb32ca937d4d731ee202880650599b9ef",
     "src/digitalmodel/structural/pipe_capacity/burst_regime.py": "c9e17e5bdae87373a87817e9e140267779b1c1838f87ff05bbe49776d5db002a",
@@ -26,7 +26,8 @@
     "src/digitalmodel/structural/pipe_capacity/pipe_capacity.py": "eca64539b987cd01bd8925cda6b6eb44e83ba16fa5f1cde215c42a2604c7fa16",
     "tests/reporting/test_pipe_capacity_module_report.py": "af2546e7a24d59039df75539e5e31c6cf9206d0e4aa4dd7a2d0ffb2ef2bfb616",
     "tests/structural/pipe_capacity/test_pipe_capacity_common.py": "da62ce44949f43623c6ef7337d5d1763e371e948bb6308d2c72111c3451346bb",
-    "tests/structural/pipe_capacity/test_required_wall_regime_5381.py": "9ba62b5010abc26f53d0cace38221e7d3b19080b7919eba17bb4712a1960ce9c",
+    "tests/structural/pipe_capacity/test_pipe_capacity_custom.py": "2bc15d9c5832095af5e2472aca681f56cbd91c7df3d6d832458355fb51c362e3",
+    "tests/structural/pipe_capacity/test_required_wall_regime_5381.py": "57b19a02a556315c8782deba8e612e237196d57ef97b492e264344f2dffa3b58",
     "tests/structural/pipe_capacity/test_review_fixes_3323.py": "5c16a3b6c7e4d69ac4b6faff427dca92e926c272199995e27fc73e190134dccd"
   }
 }
