@@ -175,3 +175,19 @@ def test_arc_length_without_licence_raises(monkeypatch):
             ModelDouble(linear),
             {"ObjectName": "Umbilical", "Variable": "Effective Tension", "ArcLength": 5},
         )
+
+
+def test_failed_trials_are_memory_only(model_file):
+    model = ModelDouble(linear)
+    cfg = iterate_cfg(max_iterations=2)
+    cfg["iterate"]["overwrite_data"] = False
+    cfg["save_sim"] = False
+    with pytest.raises(RuntimeError, match="did not converge"):
+        oca.OrcaFlexCustomAnalysis().iterate_to_target_value(model, cfg)
+    assert not any(event[0].startswith("save") for event in model.events)
+
+
+def test_tolerance_before_rounding(model_file):
+    with pytest.raises(RuntimeError, match="25.2004"):
+        oca.OrcaFlexCustomAnalysis().iterate_to_target_value(
+            ModelDouble(lambda _: 25.2004), iterate_cfg(max_iterations=1))

@@ -41,7 +41,7 @@ def configure(folder, names, skip=(), missing=()):
     """Write one model and one change file for each name, and return the configuration."""
     data, paths = [], []
     for number, name in enumerate(names):
-        path = folder / f"{name}.yml"
+        path = folder / (name if "." in name else f"{name}.yml")
         if name not in missing:
             path.write_text("General: {}\n", encoding="utf-8")
         change = folder / f"change_{name}.yml"
@@ -105,3 +105,64 @@ def test_second_call_does_not_repeat_the_first(tmp_path, runs):
         runner.prepare_iterative_runs(configure(tmp_path / name, ["a"]))
     runner.run_iterative_simulations()
     assert len(saved) == 1 and "two" in saved[0][1]
+
+
+@pytest.mark.parametrize("other", ["_a", "_a_01"])
+def test_iteration_copy_preserves_inputs(tmp_path, runs, other):
+    cfg = configure(tmp_path, ["a", other])
+    target = tmp_path / f"{other}.yml"
+    target.write_text("WaterDepth: 200")
+    with pytest.raises(ValueError, match="overwrite"):
+        runs[0].prepare_iterative_runs(cfg)
+    assert target.read_text() == "WaterDepth: 200"
+
+
+@pytest.mark.parametrize("target, overwrite", [
+    ("_a.yml", False), ("_a_01.yml", False), ("a.sim", False), ("a.yml", True),
+])
+def test_iteration_protects_later_template_before_any_copy(tmp_path, runs, target, overwrite):
+    cfg = configure(tmp_path, ["a", "b"])
+    cfg["orcaflex"]["iterate"]["overwrite_data"] = overwrite
+    template = tmp_path / target
+    template.write_text("Environment: {WaterDepth: 200}\n", encoding="utf-8")
+    cfg["Files"]["data"][1]["iterate_yml"]["name"] = str(template)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(ValueError, match="overwrite"):
+        runs[0].prepare_iterative_runs(cfg)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("source", ["a.dat", "a.yaml"])
+def test_iteration_protects_actual_yaml_trial(tmp_path, runs, source):
+    cfg = configure(tmp_path, [source, "_a_01"], skip=["_a_01"])
+    cfg["orcaflex"]["iterate"]["overwrite_data"] = False
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(ValueError, match="overwrite"):
+        runs[0].prepare_iterative_runs(cfg)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("source", ["a.dat", "a.yaml", "a.dat.dat"])
+def test_iteration_loads_the_written_yaml_trial(tmp_path, runs, source):
+    runner, saved = runs
+    cfg = configure(tmp_path, [source])
+    cfg["orcaflex"]["iterate"]["overwrite_data"] = False
+    runner.prepare_iterative_runs(cfg)
+    runner.run_iterative_simulations()
+    stem = (tmp_path / source).stem
+    trial = tmp_path / f"_{stem}_01.yml"
+    assert saved == [[str(trial), str(tmp_path / f"{stem}.sim"), None]]
+    assert yaml.safe_load(trial.read_text(encoding="utf-8"))["BaseFile"] == "_" + source
+
+
+def test_overwrite_requires_boolean(tmp_path, runs):
+    runner, saved = runs
+    cfg = configure(tmp_path, ["a"])
+    cfg["orcaflex"]["iterate"]["overwrite_data"] = "false"
+    runner.prepare_iterative_runs(cfg)
+    with pytest.raises(ValueError, match="overwrite_data"):
+        runner.run_iterative_simulations()
+    assert not saved
+    cfg["orcaflex"]["iterate"].clear()
+    runner.run_iterative_simulations()
+    assert saved[0][2] is None

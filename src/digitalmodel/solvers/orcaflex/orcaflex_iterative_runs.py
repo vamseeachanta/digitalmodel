@@ -1,9 +1,16 @@
-import os
 import logging
-import glob
-import yaml
+import os
 import pkgutil
 import re
+import shutil
+from pathlib import Path
+
+import yaml
+from assetutilities.common.data import SaveData
+
+import digitalmodel
+from digitalmodel.common.batch_paths import check_outputs
+from digitalmodel.solvers.orcaflex.iterate_settings import iterate_settings
 
 # #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
 # importing this module never loads the binding before
@@ -11,11 +18,6 @@ import re
 from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
 from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
-import shutil
-
-from assetutilities.common.data import SaveData
-
-from digitalmodel.solvers.orcaflex.iterate_settings import iterate_settings
 from digitalmodel.solvers.orcaflex.run_state import check_simulation
 
 OrcFxAPI = _orcfxapi_lazy_api() if _orcfxapi_available() else None
@@ -33,11 +35,12 @@ class OrcaflexIterativeRuns:
         """Write the copy and the changed model file for every entry with ``iterate_yml``.
 
         Args:
-            cfg: Configuration with ``Files.data`` and the matching
-                ``Analysis.input_files.with_ext`` in the same order.
+            cfg: Configuration with matching Files.data entries and model
+                paths in Analysis.input_files.with_ext. Each iterate_yml.name
+                is a local path or a resource relative to digitalmodel.
 
         Raises:
-            ValueError: The two lists differ in length.
+            ValueError: List lengths differ or outputs overlap inputs or each other.
             FileNotFoundError: An input file is missing. Nothing is written then.
         """
         self.cfg = cfg
@@ -51,22 +54,45 @@ class OrcaflexIterativeRuns:
                 f"{len(cfg_files)} files are configured but {len(filenames)} were "
                 "found; check that every configured file exists"
             )
+        filenames = [str(Path(name)) for name in filenames]
         missing = [name for name in filenames if not os.path.isfile(name)]
         if missing:
             raise FileNotFoundError(f"Input files not found: {', '.join(missing)}")
 
-        for cfg_file, filename in zip(cfg_files, filenames):
-            if "iterate_yml" not in cfg_file:
+        templates = []
+        outputs = []
+        jobs = []
+        for entry, filename in zip(cfg_files, filenames):
+            if "iterate_yml" not in entry:
                 logging.warning(f"Iteration analysis for File: {filename} ... SKIP")
                 continue
-            logging.info(f"Iteration analysis for File: {filename} ... START")
+            changes = entry["iterate_yml"]
+            template = Path(changes["name"])
+            templates.append(template)
+            if not template.is_file():
+                # pkgutil.get_data reads from the package when no local file exists.
+                templates.append(Path(digitalmodel.__file__).parent / template)
             filename_copy = self.get_filename_copy(filename)
+            trial = self.get_iterative_filename(filename_copy)
+            outputs.extend((
+                filename_copy,
+                trial["iterative_filename_with_ext"],
+                os.path.splitext(filename)[0] + ".sim",
+            ))
+            jobs.append((filename, filename_copy, changes))
+        check_outputs([*filenames, *templates], outputs)
+        if iterate_settings(cfg).get("overwrite_data") is True:
+            check_outputs(templates, [name for name, _, _ in jobs])
+
+        # Read every template while all inputs are still untouched.
+        trials = [
+            (name, copy, self.get_iterative_yaml(changes, copy))
+            for name, copy, changes in jobs
+        ]
+        for filename, filename_copy, iterative_yml in trials:
+            logging.info(f"Iteration analysis for File: {filename} ... START")
             self.make_copy_per_iterative_guideline(filename, filename_copy)
             cfg["Analysis"]["input_files"]["iterate"].append(filename_copy)
-
-            iterate_cfg = cfg_file["iterate_yml"].copy()
-            iterative_yml = self.get_iterative_yaml(iterate_cfg, filename_copy)
-
             self.save_iterative_file(filename_copy, iterative_yml)
             self.iterative_filenames[-1]["source_filename"] = filename
             logging.info(f"Iteration analysis for File: {filename} ... COMPLETE")
@@ -95,37 +121,12 @@ class OrcaflexIterativeRuns:
         )
 
     def get_iterative_filename(self, filename):
-        related_files, related_files_variations = self.find_related_files(filename)
-        logging.info(f"related_files: {related_files}")
-        logging.info(f"related_files_variations: {related_files_variations}")
-
-        file_ext = filename.split(".")[-1]
-        file_base = filename.replace(f".{file_ext}", "")
-        if len(related_files) > 1:
-            logging.warning("Multiple files found ... FIles will be OVERWRITTEN")
-
-        iterative_filename_with_ext = file_base + "_01" + "." + file_ext
-        iterative_filename_no_ext = file_base + "_01"
-
-        iterative_filename = {
-            "iterative_filename_no_ext": iterative_filename_no_ext,
-            "iterative_filename_with_ext": iterative_filename_with_ext,
+        """Return the stem and actual saveDataYaml path for a model copy path."""
+        stem = os.path.splitext(filename)[0] + "_01"
+        return {
+            "iterative_filename_no_ext": stem,
+            "iterative_filename_with_ext": stem + ".yml",
         }
-
-        return iterative_filename
-
-    def find_related_files(self, filename):
-        file_ext = filename.split(".")[-1]
-        file_base = filename.replace(f".{file_ext}", "")
-        related_files = glob.glob(f"{file_base}*.{file_ext}")
-
-        related_files_variations = []
-        for related_file in related_files:
-            related_file = related_file.replace("file_base", "")
-            related_file = related_file.replace("file_ext", "")
-            related_files_variations.append(related_file)
-
-        return related_files, related_files_variations
 
     def get_iterative_yaml(self, iterate_cfg, filename):
         iterate_cfg_yml = iterate_cfg["name"]
@@ -159,20 +160,18 @@ class OrcaflexIterativeRuns:
             raise (Exception("CODE NOT IMPLEMENTED"))
 
     def get_filename_components(self, filename):
-        file_ext = filename.split(".")[-1]
-        file_base = filename.replace(f".{file_ext}", "")
-        file_base_orcaflex = re.split(r"[\\/]", file_base)[-1]
-        file_base_orcaflex = file_base_orcaflex + "." + file_ext
-        filepath = os.path.split(filename)[0]
-        filename_components = {
-            "file_base_orcaflex": file_base_orcaflex,
-            "file_ext": file_ext,
+        """Split a model path, keeping the complete basename for BaseFile."""
+        return {
+            "file_base_orcaflex": re.split(r"[\\/]", os.fspath(filename))[-1],
+            "file_ext": os.path.splitext(filename)[1][1:],
             "filename": filename,
-            "filepath": filepath,
+            "filepath": os.path.dirname(filename),
         }
-        return filename_components
 
     def run_iterative_simulations(self):
+        overwrite = iterate_settings(self.cfg).get("overwrite_data", False)
+        if not isinstance(overwrite, bool):
+            raise ValueError("overwrite_data must be a boolean")
         for iterative_filename in self.iterative_filenames:
             filename_with_ext = iterative_filename["iterative_filename_with_ext"]
             filename_save_data = iterative_filename["source_filename"]
@@ -188,7 +187,7 @@ class OrcaflexIterativeRuns:
             check_simulation(model, context=filename_with_ext)
 
             model.SaveSimulation(filename_save_simulation)
-            if iterate_settings(self.cfg)["overwrite_data"]:
+            if overwrite:
                 model.SaveData(filename_save_data)
 
             logging.info(f"Finished running iterative file: {filename_with_ext}")

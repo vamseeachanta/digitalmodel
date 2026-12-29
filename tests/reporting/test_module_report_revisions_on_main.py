@@ -125,11 +125,15 @@ def test_reviewed_baseline_survives_squash(report):
     else:
         changed = "src/digitalmodel/common/limits.py"
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
-    # The reviewed revision predates these three corrections. Keep the
-    # pre-correction digests independently of the rebuilt manifests.
+    # Pin the dependency bytes independently of the rebuilt manifests.
+    # Process diagrams revision I was reviewed after the validator correction.
     sources[changed] = {
         "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
-        "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
+        "src/digitalmodel/common/validate.py": (
+            "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835"
+            if report == "process_diagrams" else
+            "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62"
+        ),
         "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py":
             "b62485b7be6ce18673a90687f7239d50c95f235a7e5ab9ba70ff1828b2fd84b0",
     }[changed]

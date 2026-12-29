@@ -1,12 +1,181 @@
 import logging
 import math
 import yaml
-from digitalmodel.common.yaml_dump import NoAliasDumper
-from collections import OrderedDict
+from collections.abc import Mapping
+from copy import copy
+from numbers import Real
+from pathlib import Path
+
+import numpy as np
+
+from digitalmodel.common import validate
+from digitalmodel.common.batch_paths import check_outputs
+from digitalmodel.common.yaml_dump import no_alias_safe_dump
+from digitalmodel.solvers.orcaflex.vessel_reference_point import rotate_to_global
 
 from digitalmodel.units import Q_
 from assetutilities.common.data import SaveData
 from digitalmodel.common.units import KPA_PER_PSI
+
+
+def _has_joints(count):
+    return (isinstance(count, Real) and not isinstance(count, bool)
+            and count > 0 and float(count).is_integer())
+
+
+def _native(value):
+    if isinstance(value, dict):
+        return {_native(k): _native(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_native(item) for item in value]
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
+# Orcina, Environment: Wave data. Regular-wave theories; each has one period.
+_REGULAR_WAVES = {"airy", "dean stream", "dean", "stokes' 5th", "cnoidal"}
+
+
+def _wave_type(train):
+    kind = train.get("WaveType")
+    if not isinstance(kind, str):
+        raise ValueError(f"WaveType must be text, got {kind!r}")
+    return kind.strip().lower()
+
+
+# Orcina, Environment: Data for regular waves and Data for JONSWAP and
+# ISSC spectra, "Setting the data". Fully specified JONSWAP derives Hs and Tz.
+_WAVE_CHECKS = {
+    "WaveDirection": validate.finite,
+    "WaveHeight": validate.non_negative, "WaveHs": validate.non_negative,
+    "WaveHs1": validate.non_negative, "WaveHs2": validate.non_negative,
+    "WavePeriod": validate.positive, "WaveTp": validate.positive,
+    "WaveTz": validate.positive, "WaveFm": validate.positive, "Wavefm": validate.positive,
+    "Wavefm1": validate.positive, "Wavefm2": validate.positive,
+    "WaveGamma": validate.positive, "WaveAlpha": validate.positive,
+    "WaveSigma1": validate.positive, "WaveSigma2": validate.positive,
+}
+_JONSWAP_REQUIRED = {
+    "": ("WaveHs",),  # Legacy trains use the default parameters.
+    "automatic": ("WaveHs", "WaveTz"),
+    "partially specified": ("WaveHs", "WaveGamma"),
+    "fully specified": ("WaveGamma", "WaveAlpha", "WaveSigma1", "WaveSigma2"),
+}
+
+
+def _wave_data(trains):
+    """Validate wave train mappings independently of the damping setting.
+
+    Every train has a text type and finite direction. Regular waves require
+    height >= 0 and period > 0. ISSC and default JONSWAP require Hs >= 0.
+    Explicit JONSWAP modes take the fields above and one linked period or
+    frequency. Periods, frequencies and shape parameters must be positive.
+    Other properties may be OrcaFlex keywords, finite scalars or finite lists.
+    """
+    if not isinstance(trains, (list, tuple)) or not trains:
+        raise ValueError("WaveTrains must be a nonempty sequence of mappings")
+    for index, train in enumerate(trains, 1):
+        if not isinstance(train, Mapping):
+            raise TypeError(f"Wave train {index} must be a mapping")
+        kind = _wave_type(train)
+        label = f"wave train {train.get('Name', index)}"
+        required = ()
+        if kind in _REGULAR_WAVES:
+            required = ("WaveHeight", "WavePeriod")
+        elif kind == "jonswap":
+            mode = train.get("WaveJONSWAPParameters", "")
+            if not isinstance(mode, str) or mode.lower() not in _JONSWAP_REQUIRED:
+                raise ValueError(f"Invalid WaveJONSWAPParameters for {label}")
+            mode = mode.lower()
+            required = _JONSWAP_REQUIRED[mode]
+            linked = train.keys() & {"WaveTp", "WaveTz", "WaveFm", "Wavefm"}
+            if len(linked) != 1:
+                raise ValueError(f"Give one of WaveTp, WaveTz or WaveFm for {label}")
+            if mode == "fully specified" and ("WaveHs" in train or "WaveTz" in train):
+                raise ValueError(f"Fully specified {label} calculates WaveHs and WaveTz")
+            if mode != "fully specified" and train.keys() & {"WaveAlpha", "WaveSigma1", "WaveSigma2"}:
+                raise ValueError(f"WaveAlpha and widths require fully specified JONSWAP for {label}")
+        elif kind == "issc":
+            required = ("WaveHs",)
+
+        for key in ("WaveDirection", *required):
+            if key not in train:
+                raise TypeError(f"Missing {key} for {label}")
+        for key, value in train.items():
+            field = f"{key} of {label}"
+            if (key == "WaveGamma" and isinstance(value, str) and value == "~"
+                    and key not in required):
+                continue  # Legacy default token when gamma is not a required input.
+            if key in _WAVE_CHECKS:
+                _WAVE_CHECKS[key](field, value)
+            elif isinstance(value, str):
+                if not value.strip():
+                    raise ValueError(f"{field} must not be empty")
+            elif key == "Name":
+                raise ValueError(f"{field} must be text")
+            elif isinstance(value, (list, tuple)):
+                validate.finite_values(field, value)
+            else:
+                validate.finite(field, value)
+
+
+def _check_sections(line, line_types):
+    """Every line section needs a defined line type and a length > 0."""
+    sections = line.get("LineType, Length, TargetSegmentLength", [])
+    names = {line_type.get("Name") for line_type in line_types or []}
+    undefined = sorted({str(section[0]) for section in sections} - names)
+    if undefined:
+        raise ValueError(f"Line sections use undefined line types: {undefined}")
+    for index, (_, length, segment) in enumerate(sections, 1):
+        validate.positive(f"length of line section {index}", length)
+        validate.positive(f"target segment length of line section {index}", segment)
+
+
+def _damping_period(damping, trains):
+    """Use a positive period, the default token or WavePeriod1 from a checked train."""
+    period = damping["Period1"]
+    if isinstance(period, str) and period == "~":
+        return period
+    if not isinstance(period, str) or period != "WavePeriod1":
+        return validate.positive("Period1", period)
+    first = trains[0]
+    kind = _wave_type(first)
+    if kind in _REGULAR_WAVES:
+        return validate.positive("WavePeriod", first.get("WavePeriod"))
+    if kind == "jonswap":
+        if "WaveFm" in first or "Wavefm" in first:
+            frequency = validate.positive("WaveFm", first.get("WaveFm", first.get("Wavefm")))
+            return validate.positive("Period1", 1 / frequency)
+        return validate.positive("WaveTp", first.get("WaveTp"))
+    if kind == "ochi-hubble":
+        return 1 / validate.positive("Wavefm1", first.get("Wavefm1"))
+    raise ValueError(f"No damping period from WavePeriod1 for wave type {first['WaveType']!r}")
+
+
+def _fragment_text(path):
+    """Text of a model fragment, as written, without its document markers.
+
+    OrcaFlex applies repeated keys in order (a SelectedDirection, then the
+    RAO rows for it), so the text is copied rather than loaded and dumped,
+    which would keep only the last assignment of each repeated key.
+    """
+    with open(path, encoding="utf-8-sig") as source:
+        text = source.read()
+    lines = text.splitlines()
+    while lines and (lines[0].startswith("%") or not lines[0].strip()):
+        lines.pop(0)
+    if lines and lines[0].rstrip() == "---":
+        lines.pop(0)
+    while lines and (lines[-1].rstrip() == "..." or not lines[-1].strip()):
+        lines.pop()
+    text = "\n".join(lines) + "\n"
+    return yaml.safe_load(text), text
+
+
+def _fragment_paths(fragments):
+    """The model fragments given as files, which a case must not overwrite."""
+    return [fragment for fragment in fragments if isinstance(fragment, (str, Path))]
 
 
 class OrcaflexModelComponents:
@@ -14,8 +183,8 @@ class OrcaflexModelComponents:
         pass
 
     def orcaflex_model(self, riser_model):
-        self.model1 = OrderedDict()
-        self.model2 = OrderedDict()
+        self.model1 = {}
+        self.model2 = {}
         self.riser_model = riser_model
         self.fea_type = riser_model.fea_type
         self.loading_index = riser_model.loading_index
@@ -32,7 +201,7 @@ class OrcaflexModelComponents:
                 self.fea_type
             ]["ImplicitConstantTimeStep"],
         }
-        self.model1["General"] = self.GetGeneral(cfg_general)
+        self.model1.update(self.GetGeneral(cfg_general))
 
         cfg_environment = {
             "Density": self.riser_model.cfg["Material"]["SeaWater"]["Rho"] / 1000,
@@ -59,7 +228,7 @@ class OrcaflexModelComponents:
                     )
                 }
             )
-        self.model1["Environment"] = self.GetEnvironment(cfg_environment)
+        self.model1.update(self.GetEnvironment(cfg_environment))
 
         self.model2["RayleighDampingCoefficients"] = []
         self.model2["RayleighDampingCoefficients"].append(
@@ -78,8 +247,10 @@ class OrcaflexModelComponents:
 
         self.model2["Lines"] = []
         self.model2["Lines"].append(self.lines())
+        if self.riser_model.riser_shape == "catenary":
+            _check_sections(self.model2["Lines"][0], self.model2.get("LineTypes"))
 
-        self.links()
+        self._build_links()
         self.model2["Links"] = self.links
 
         # customData = []
@@ -248,59 +419,31 @@ class OrcaflexModelComponents:
         return model
 
     def wave(self):
-        model = {}
-        if hasattr(self, "riser_model"):
-            if (
-                self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                    self.loading_index
-                ]["Wave"]["WaveTrains"][0]["WaveType"]
-                == "Dean Stream"
-            ):
-                train = self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                    self.loading_index
-                ]["Wave"]["WaveTrains"][0]
-                model.update({"SimulationTimeOrigin": 0})
-                model.update(
-                    {
-                        "WaveTrains": [
-                            {
-                                "Name": train.get("Name", "Wave1"),
-                                "WaveType": "Dean Stream",
-                                "WaveDirection": train["WaveDirection"],
-                                "WaveHeight": train["WaveHeight"],
-                                "WavePeriod": train["WavePeriod"],
-                                "WaveOrigin": train.get("WaveOrigin", [0, 0]),
-                                "WaveTimeOrigin": train.get("WaveTimeOrigin", 0),
-                                "WaveStreamFunctionOrder": train.get(
-                                    "WaveStreamFunctionOrder", 5
-                                ),
-                            }
-                        ]
-                    }
-                )
-            elif (
-                self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                    self.loading_index
-                ]["Wave"]["WaveTrains"][0]["WaveType"]
-                == "JONSWAP"
-            ):
-                model.update(
-                    self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                        self.loading_index
-                    ]["Wave"]
-                )
-            elif (
-                self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                    self.loading_index
-                ]["Wave"]["WaveTrains"][0]["WaveType"]
-                == "Ochi-Hubble"
-            ):
-                model.update(
-                    self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                        self.loading_index
-                    ]["Wave"]
-                )
+        """Copy the selected load's trains, using the input domains of _wave_data."""
+        if not hasattr(self, "riser_model"):
+            return {}
+        from digitalmodel.solvers.orcaflex.modular_generator import EnvironmentBuilder
 
+        wave = self.riser_model.cfg["EnvironmentLoad"][self.fea_type][self.loading_index]["Wave"]
+        _wave_data(wave["WaveTrains"])
+        trains = []
+        for index, source in enumerate(wave["WaveTrains"], 1):
+            train = dict(source)
+            if _wave_type(train) == "jonswap":
+                # OrcaFlex reads in order. Changing gamma holds Tz fixed and resets Tp.
+                train["WaveType"] = "JONSWAP"
+                if "WaveJONSWAPParameters" in train:
+                    train["WaveJONSWAPParameters"] = train["WaveJONSWAPParameters"].capitalize()
+                train = EnvironmentBuilder._order_wave_train(train)
+            elif train["WaveType"] == "Dean Stream":
+                train.setdefault("Name", f"Wave{index}")
+                train.setdefault("WaveOrigin", [0, 0])
+                train.setdefault("WaveTimeOrigin", 0)
+                train.setdefault("WaveStreamFunctionOrder", 5)
+            trains.append(train)
+        model = {**wave, "WaveTrains": trains}
+        if any(train["WaveType"] == "Dean Stream" for train in trains):
+            model.setdefault("SimulationTimeOrigin", 0)
         return model
 
     def current(self):
@@ -399,111 +542,16 @@ class OrcaflexModelComponents:
         return model
 
     def RayleighDampingCoefficients(self):
-        # TODO self.customize_loading_data
-        if (
-            self.riser_model.cfg["FEASettings"]["Damping"][self.fea_type]["Period1"]
-            == "WavePeriod1"
-        ):
-            if (
-                self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                    self.loading_index
-                ]["Wave"]["WaveTrains"][0]["WaveType"]
-                == "Dean Stream"
-            ):
-                customData = {
-                    "Name": self.riser_model.cfg["FEASettings"]["Damping"][
-                        self.fea_type
-                    ]["Name"],
-                    "Mode": self.riser_model.cfg["FEASettings"]["Damping"][
-                        self.fea_type
-                    ]["Mode"],
-                    "DampingRatio": self.riser_model.cfg["FEASettings"]["Damping"][
-                        self.fea_type
-                    ]["DampingRatio"],
-                    "Period1": self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                        self.loading_index
-                    ]["Wave"]["WaveTrains"][0]["WaveTz"],
-                    "ApplyToGeometricStiffness": self.riser_model.cfg["FEASettings"][
-                        "Damping"
-                    ][self.fea_type]["ApplyToGeometricStiffness"],
-                }
-            elif (
-                self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                    self.loading_index
-                ]["Wave"]["WaveTrains"][0]["WaveType"]
-                == "JONSWAP"
-            ):
-                customData = {
-                    "Name": self.riser_model.cfg["FEASettings"]["Damping"][
-                        self.fea_type
-                    ]["Name"],
-                    "Mode": self.riser_model.cfg["FEASettings"]["Damping"][
-                        self.fea_type
-                    ]["Mode"],
-                    "DampingRatio": self.riser_model.cfg["FEASettings"]["Damping"][
-                        self.fea_type
-                    ]["DampingRatio"],
-                    "Period1": self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                        self.loading_index
-                    ]["Wave"]["WaveTrains"][0]["WaveTp"],
-                    "ApplyToGeometricStiffness": self.riser_model.cfg["FEASettings"][
-                        "Damping"
-                    ][self.fea_type]["ApplyToGeometricStiffness"],
-                }
-            elif (
-                self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                    self.loading_index
-                ]["Wave"]["WaveTrains"][0]["WaveType"]
-                == "Ochi-Hubble"
-            ):
-                customData = {
-                    "Name": self.riser_model.cfg["FEASettings"]["Damping"][
-                        self.fea_type
-                    ]["Name"],
-                    "Mode": self.riser_model.cfg["FEASettings"]["Damping"][
-                        self.fea_type
-                    ]["Mode"],
-                    "DampingRatio": self.riser_model.cfg["FEASettings"]["Damping"][
-                        self.fea_type
-                    ]["DampingRatio"],
-                    "Period1": 1
-                    / self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                        self.loading_index
-                    ]["Wave"]["WaveTrains"][0]["Wavefm1"],
-                    "ApplyToGeometricStiffness": self.riser_model.cfg["FEASettings"][
-                        "Damping"
-                    ][self.fea_type]["ApplyToGeometricStiffness"],
-                }
-        else:
-            customData = {
-                "Name": self.riser_model.cfg["FEASettings"]["Damping"][self.fea_type][
-                    "Name"
-                ],
-                "Mode": self.riser_model.cfg["FEASettings"]["Damping"][self.fea_type][
-                    "Mode"
-                ],
-                "DampingRatio": self.riser_model.cfg["FEASettings"]["Damping"][
-                    self.fea_type
-                ]["DampingRatio"],
-                "Period1": self.riser_model.cfg["FEASettings"]["Damping"][
-                    self.fea_type
-                ]["Period1"],
-                "ApplyToGeometricStiffness": self.riser_model.cfg["FEASettings"][
-                    "Damping"
-                ][self.fea_type]["ApplyToGeometricStiffness"],
-            }
-
-        model = {}
-
-        model.update({"Name": customData["Name"]})
-        model.update({"Mode": customData["Mode"]})
-        model.update({"DampingRatio": customData["DampingRatio"]})
-        model.update({"Period1": customData["Period1"]})
-        model.update(
-            {"ApplyToGeometricStiffness": customData["ApplyToGeometricStiffness"]}
-        )
-
-        return model
+        damping = self.riser_model.cfg["FEASettings"]["Damping"][self.fea_type]
+        trains = self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
+            self.loading_index]["Wave"]["WaveTrains"]
+        return {
+            "Name": damping["Name"],
+            "Mode": damping["Mode"],
+            "DampingRatio": damping["DampingRatio"],
+            "Period1": _damping_period(damping, trains),
+            "ApplyToGeometricStiffness": damping["ApplyToGeometricStiffness"],
+        }
 
     def lineTypes(self, data):
         model = {}
@@ -610,10 +658,8 @@ class OrcaflexModelComponents:
         model.update({"WaveCalculationMethod": "Specified by Environment"})
 
         if self.riser_model.riser_shape == "catenary":
-            model.update(
-                self.line_items_catenary(
-                    self.fea_type, self.loading_index, self.riser_model.cfg, model
-                )
+            model = self.line_items_catenary(
+                self.fea_type, self.loading_index, self.riser_model.cfg, model
             )
             model.update({"PyModel": "(none)"})
         if self.riser_model.riser_shape == "vertical":
@@ -661,14 +707,7 @@ class OrcaflexModelComponents:
 
         if self.riser_model.riser_shape == "catenary":
             model.update({"IncludeSeabedFrictionInStatics": "Yes"})
-            model.update(
-                {
-                    "LayAzimuth": self.riser_model.cfg["LazyWaveCatenaryDefinition"][
-                        "lay_azimuth_to_vessel"
-                    ]
-                    + 180
-                }
-            )
+            model.update({"LayAzimuth": self.global_lay_azimuth()})
             model.update({"AsLaidTension": 0})
         if self.riser_model.riser_shape == "vertical":
             model.update({"StaticsStep2": "Full Statics"})
@@ -677,6 +716,20 @@ class OrcaflexModelComponents:
 
         return model
 
+    def global_lay_azimuth(self):
+        """Global azimuth from the anchor towards the hang-off, in [0, 360) degrees.
+
+        Orcina line statics: the line is laid "leading away from the bottom
+        end", so the lay azimuth points from the anchor to the hang-off. The
+        anchor lies at heading + lay_azimuth_to_vessel from the hang-off.
+        """
+        cfg = self.riser_model.cfg
+        shape = "LazyWaveCatenaryDefinition" if cfg["default"]["Analysis"]["SLWR"] else "simpleCatenaryDefinition"
+        heading = cfg["EnvironmentLoad"][self.fea_type][self.loading_index]["Vessel"]["Orientation"][2]
+        towards_anchor = validate.finite("Vessel heading", heading) + validate.finite(
+            "lay_azimuth_to_vessel", cfg[shape]["lay_azimuth_to_vessel"])
+        return (towards_anchor + 180) % 360
+
     def customize_fj_types(self):
         self.fj_types = []
         for line_item_index in range(0, len(self.riser_model.stack_up_table)):
@@ -684,19 +737,8 @@ class OrcaflexModelComponents:
                 "Upper FJ",
                 "Lower FJ",
             ]:
-                if (
-                    isinstance(
-                        self.riser_model.stack_up_table.iloc[line_item_index][
-                            "No. Of. Joints"
-                        ],
-                        int,
-                    )
-                ) and (
-                    self.riser_model.stack_up_table.iloc[line_item_index][
-                        "No. Of. Joints"
-                    ]
-                    != 0
-                ):
+                count = self.riser_model.stack_up_table.iloc[line_item_index]["No. Of. Joints"]
+                if _has_joints(count):
                     component = self.riser_model.stack_up_table.iloc[line_item_index][
                         "Component"
                     ]
@@ -705,7 +747,7 @@ class OrcaflexModelComponents:
                             self.riser_model.project_flexible_joints["Component"]
                             == component
                         ]["Rotational Stiffness"].values[0], 'ft * lbf'
-                    ).to('N * m').magnitude
+                    ).to('kN * m').magnitude
                     self.fj_types.append(
                         {
                             "Name": component,
@@ -747,10 +789,13 @@ class OrcaflexModelComponents:
         py_model = {"Name": self.riser_model.py_model_name, "P-y Curves": py_curves}
         self.py_models.append(py_model)
 
-    def links(self):
+    def _build_links(self):
         self.links = []
-        self.add_tensioners()
-        self.add_support_spring()
+        # Tensioners and the support spring hold a top-tensioned (vertical)
+        # riser. A catenary hangs from its vessel connection and has neither.
+        if self.riser_model.riser_shape == "vertical":
+            self.add_tensioners()
+            self.add_support_spring()
 
     def add_support_spring(self):
         self.tensioner_vessel_locations(type="support_spring")
@@ -831,7 +876,7 @@ class OrcaflexModelComponents:
             )
             link.update({"ReleaseStage": "~"})
             link.update({"LinearSpring": "No"})
-            self.spring_properties(type="tensioner")
+            self.spring_properties(type="tensioner", tensioner_index=tensioner_index)
             link.update(
                 {"SpringLength, SpringTension": self.tensioner_spring_properties}
             )
@@ -926,7 +971,7 @@ class OrcaflexModelComponents:
                 ]
             )
 
-    def spring_properties(self, type="tensioner"):
+    def spring_properties(self, type="tensioner", tensioner_index=0):
         self.tensioner_spring_properties = []
 
         if type == "tensioner":
@@ -954,10 +999,10 @@ class OrcaflexModelComponents:
             )
 
             distance_between_tensioner_ends = math.sqrt(
-                self.tensioner_vessel_hang_off_locations[0][0] ** 2
-                + self.tensioner_vessel_hang_off_locations[0][1] ** 2
+                self.tensioner_vessel_hang_off_locations[tensioner_index][0] ** 2
+                + self.tensioner_vessel_hang_off_locations[tensioner_index][1] ** 2
                 + (
-                    self.tensioner_vessel_hang_off_locations[0][2]
+                    self.tensioner_vessel_hang_off_locations[tensioner_index][2]
                     - self.tensioner_bottom_elevation_above_MSL
                 )
                 ** 2
@@ -1143,19 +1188,8 @@ class OrcaflexModelComponents:
                 "Upper FJ",
                 "Lower FJ",
             ]:
-                if (
-                    isinstance(
-                        self.riser_model.stack_up_table.iloc[line_item_index][
-                            "No. Of. Joints"
-                        ],
-                        int,
-                    )
-                ) and (
-                    self.riser_model.stack_up_table.iloc[line_item_index][
-                        "No. Of. Joints"
-                    ]
-                    != 0
-                ):
+                count = self.riser_model.stack_up_table.iloc[line_item_index]["No. Of. Joints"]
+                if _has_joints(count):
                     self.fj_line_definitions.append(
                         [
                             self.riser_model.stack_up_table.iloc[line_item_index][
@@ -1181,19 +1215,8 @@ class OrcaflexModelComponents:
             if self.riser_model.stack_up_table.iloc[line_item_index][
                 "Component"
             ] not in ["Upper FJ", "Lower FJ", "Tensioners", "Support Spring"]:
-                if (
-                    isinstance(
-                        self.riser_model.stack_up_table.iloc[line_item_index][
-                            "No. Of. Joints"
-                        ],
-                        int,
-                    )
-                ) and (
-                    self.riser_model.stack_up_table.iloc[line_item_index][
-                        "No. Of. Joints"
-                    ]
-                    != 0
-                ):
+                count = self.riser_model.stack_up_table.iloc[line_item_index]["No. Of. Joints"]
+                if _has_joints(count):
                     self.line_items_vertical.append(
                         [
                             self.riser_model.stack_up_table.iloc[line_item_index][
@@ -1299,142 +1322,129 @@ class OrcaflexModelComponents:
         pass
 
     def WriteOrcaflexModel(self, Files):
-        with open(self.riser_model.cfg["Analysis"]["fe_filename"], "w") as f:
-            for file in Files:
-                if isinstance(file, str):
-                    with open(file, "r") as infile:
-                        f.write(infile.read())
-                else:
-                    yaml.dump(file, f, Dumper=NoAliasDumper)
+        keys, parts = set(), []
+        for fragment in Files:
+            if isinstance(fragment, (str, Path)):
+                fragment, text = _fragment_text(fragment)
+            else:
+                text = None
+            if not isinstance(fragment, dict) or keys & fragment.keys():
+                raise ValueError("Expected disjoint OrcaFlex model mappings")
+            keys |= fragment.keys()
+            if text is None and fragment:
+                text = no_alias_safe_dump(_native(fragment), sort_keys=False)
+            parts.append(text or "")
+        document = "".join(parts)
+        if set(yaml.safe_load(document) or {}) != keys:
+            raise ValueError("OrcaFlex model fragments do not join into one mapping")
+        with open(self.riser_model.cfg["Analysis"]["fe_filename"], "w", encoding="utf-8") as f:
+            f.write(document)
         print(
             'Successfully write file: "{0}"'.format(
                 self.riser_model.cfg["Analysis"]["fe_filename"]
             )
         )
 
+    def _check_loads(self, cfg, FEAType):
+        """Check the wave periods of every load before any case is written."""
+        damping = cfg["FEASettings"]["Damping"][FEAType]
+        for load in cfg["EnvironmentLoad"][FEAType]:
+            trains = load["Wave"]["WaveTrains"]
+            _wave_data(trains)
+            _damping_period(damping, trains)
+
     def build_model(self, shear7_flag):
-        save_data = SaveData()
-        cfg = self.riser_model.cfg
-        FEAType = self.riser_model.fea_type
+        """Build enabled riser loads with distinct model and configuration paths.
 
-        if self.riser_model.riser_shape == "catenary":
-            if cfg["default"]["Analysis"]["SLWR"]:
-                for LoadingIndex in range(0, len(cfg["EnvironmentLoad"][FEAType])):
-                    cfg["Analysis"]["fe_filename"] = (
-                        cfg["Analysis"]["fe_folder"]
-                        + cfg["Analysis"]["file_name"]
-                        + "_SLWR_FE_"
-                        + cfg["EnvironmentLoad"][FEAType][LoadingIndex]["Wave"][
-                            "WaveTrains"
-                        ][0]["Name"]
-                        + ".yml"
-                    )
-                    if cfg["default"]["Analysis"][FEAType] == True:
-                        FEAmodel1, FEAmodel2 = orcaflexModel(cfg, FEAType, LoadingIndex)
-                        if FEAType == "Extreme":
-                            self.WriteOrcaflexModel(
-                                [
-                                    FEAmodel1,
-                                    "src/digitalmodel/tests/test_data/catenary_riser/VesselTypes_Extreme.yml",
-                                    FEAmodel2,
-                                ],
-                                cfg,
-                            )
-                        elif FEAType == "Fatigue":
-                            self.WriteOrcaflexModel(
-                                [
-                                    FEAmodel1,
-                                    "src/digitalmodel/tests/test_data/catenary_riser/VesselTypes_Fatigue.yml",
-                                    FEAmodel2,
-                                ],
-                                cfg,
-                            )
+        shear7_flag is a Python bool. Each load needs a first wave train with a
+        nonempty filename component as Name and wave data accepted by _check_loads.
+        The vessel fragment may be a mapping or a file.
+        """
+        if not isinstance(shear7_flag, bool):
+            raise TypeError("shear7_flag must be a boolean")
+        original = self.riser_model
+        cfg = original.cfg
+        fea_type = original.fea_type
+        catenary = original.riser_shape == "catenary"
+        if catenary:
+            flags = cfg["default"]["Analysis"]
+        elif original.riser_shape == "vertical":
+            flags = cfg["default"]["analysis"]["loading_type"]
+        else:
+            return
+        if not flags[fea_type]:
+            return
 
-                save_data.saveDataYaml(
-                    cfg, cfg["Analysis"]["result_folder"] + cfg["Analysis"]["file_name"]
-                )
+        self._check_loads(cfg, fea_type)
+        names = []
+        for load in cfg["EnvironmentLoad"][fea_type]:
+            name = load["Wave"]["WaveTrains"][0].get("Name")
+            if not isinstance(name, str) or not name.strip() or "/" in name or "\\" in name:
+                raise ValueError("Wave train Name must be a nonempty filename component")
+            names.append(name)
 
-            if cfg["default"]["Analysis"]["SCR"]:
-                for LoadingIndex in range(0, len(cfg["EnvironmentLoad"][FEAType])):
-                    cfg["Analysis"]["fe_filename"] = (
-                        cfg["Analysis"]["fe_folder"]
-                        + cfg["Analysis"]["file_name"]
-                        + "_SCR_FE_"
-                        + cfg["EnvironmentLoad"][FEAType][LoadingIndex]["Wave"][
-                            "WaveTrains"
-                        ][0]["Name"]
-                        + "_FE.yml"
-                    )
-                    if cfg["default"]["Analysis"][FEAType] == True:
-                        FEAmodel1, FEAmodel2 = orcaflexModel(cfg, FEAType, LoadingIndex)
-                        if FEAType == "Extreme":
-                            self.WriteOrcaflexModel(
-                                [
-                                    FEAmodel1,
-                                    "src/digitalmodel/tests/test_data/catenary_riser/VesselTypes_Extreme.yml",
-                                    FEAmodel2,
-                                ],
-                                cfg,
-                            )
-                        elif FEAType == "Fatigue":
-                            self.WriteOrcaflexModel(
-                                [
-                                    FEAmodel1,
-                                    "src/digitalmodel/tests/test_data/catenary_riser/VesselTypes_Fatigue.yml",
-                                    FEAmodel2,
-                                ],
-                                cfg,
-                            )
-
-                save_data.saveDataYaml(
-                    cfg,
-                    cfg["Analysis"]["result_folder"] + cfg["Analysis"]["file_name"],
-                    False,
-                )
-        if self.riser_model.riser_shape == "vertical":
-            for LoadingIndex in range(0, len(cfg["EnvironmentLoad"][FEAType])):
-                if shear7_flag:
-                    cfg["Analysis"]["fe_filename"] = (
-                        cfg["Analysis"]["fe_folder"]
-                        + cfg["Analysis"]["file_name"]
-                        + "_shear7"
-                        + "_FE.yml"
-                    )
-                else:
-                    cfg["Analysis"]["fe_filename"] = (
-                        cfg["Analysis"]["fe_folder"]
-                        + cfg["Analysis"]["file_name"]
-                        + "_"
-                        + cfg["EnvironmentLoad"][FEAType][LoadingIndex]["Wave"][
-                            "WaveTrains"
-                        ][0]["Name"]
-                        + "_FE.yml"
-                    )
-
-                if cfg["default"]["analysis"]["loading_type"][FEAType] == True:
-                    self.WriteOrcaflexModel(
-                        [
-                            self.model1,
-                            self.riser_model.cfg["default"]["analysis"]["host"]["raos"][
-                                FEAType
-                            ],
-                            self.model2,
-                        ]
-                    )
-
-            save_data.saveDataYaml(
-                cfg,
-                cfg["Analysis"]["result_folder"] + cfg["Analysis"]["file_name"],
-                False,
+        analysis = cfg["Analysis"]
+        prefix = Path(analysis["fe_folder"]) / analysis["file_name"]
+        result = str(Path(analysis["result_folder"]) / analysis["file_name"])
+        raos = cfg["default"].get("analysis", {}).get("host", {}).get("raos", {})
+        if catenary:
+            fragment = raos.get(
+                fea_type, f"src/digitalmodel/tests/test_data/catenary_riser/VesselTypes_{fea_type}.yml"
             )
-            logging.info(
-                "Writing file successfully: {0}".format(
-                    cfg["Analysis"]["result_folder"] + cfg["Analysis"]["file_name"]
-                )
-            )
+            cases = [
+                (kind, index, f"{prefix}_{kind}_FE_{name}{suffix}.yml")
+                for kind, suffix in (("SLWR", ""), ("SCR", "_FE")) if flags[kind]
+                for index, name in enumerate(names)
+            ]
+            if not cases:
+                return
+            check_outputs(_fragment_paths([fragment]), [result + ".yml"] + [
+                filename for _, _, filename in cases
+            ])
+            # Build every requested shape before writing the first case.
+            built = []
+            try:
+                for kind, index, filename in cases:
+                    case = copy(original)
+                    case.loading_index = index
+                    settings = {**flags, "SCR": kind == "SCR", "SLWR": kind == "SLWR"}
+                    case.cfg = {**cfg, "default": {**cfg["default"], "Analysis": settings}}
+                    self.orcaflex_model(case)
+                    built.append((filename, self.model1, self.model2))
+            finally:
+                self.riser_model = original
+            for filename, model1, model2 in built:
+                analysis["fe_filename"] = filename
+                self.WriteOrcaflexModel([model1, fragment, model2])
+        else:
+            fragment = raos[fea_type]
+            ordinary = [f"{prefix}_{name}_FE.yml" for name in names]
+            shear7 = []
+            # VIV runs both builds. Reserve both sets before either mesh is written.
+            if shear7_flag or flags.get("VIV"):
+                shear7 = [f"{prefix}_{name}_shear7_FE.yml" for name in names]
+                if len(names) == 1:
+                    shear7 = [f"{prefix}_shear7_FE.yml"]
+            check_outputs(_fragment_paths([fragment]), [result + ".yml", *ordinary, *shear7])
+            for index, filename in enumerate(shear7 if shear7_flag else ordinary):
+                analysis["fe_filename"] = filename
+                original.loading_index = index
+                self.orcaflex_model(original)
+                self.WriteOrcaflexModel([self.model1, fragment, self.model2])
+
+        SaveData().saveDataYaml(cfg, result, False)
+        logging.info("Wrote riser configuration %s.yml", result)
 
     def line_items_catenary(self, FEAType, LoadingIndex, data, model):
-        # TODO Refactor
+        vessel = data["EnvironmentLoad"][FEAType][LoadingIndex]["Vessel"]
+        vessels = getattr(self, "model2", {}).get("Vessels")
+        vessel_name = vessels[0]["Name"] if vessels else "Vessel1"
+        hangoff = data["LazyWaveCatenaryDefinition"]["Hangoff"]
+        dx, dy = rotate_to_global(
+            (hangoff["from_midship"], hangoff["from_centerline"]), vessel["Orientation"][2]
+        )
+        origin = vessel.get("InitialPosition", (0, 0))
+        x, y = origin[0] + dx, origin[1] + dy
         if data["default"]["Analysis"]["SLWR"]:
             absolute_orientation_angle_of_riser = (
                 data["EnvironmentLoad"][FEAType][LoadingIndex]["Vessel"]["Orientation"][
@@ -1451,7 +1461,7 @@ class OrcaflexModelComponents:
                 {
                     "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzm, ConnectionDec, ConnectionGamma, ReleaseStage": [
                         [
-                            "Vessel1",
+                            vessel_name,
                             data["LazyWaveCatenaryDefinition"]["Hangoff"][
                                 "from_midship"
                             ],
@@ -1467,20 +1477,8 @@ class OrcaflexModelComponents:
                         ],
                         [
                             "Anchored",
-                            distance_from_hangoff_to_TDP
-                            * math.cos(
-                                math.radians(absolute_orientation_angle_of_riser)
-                            )
-                            + data["LazyWaveCatenaryDefinition"]["Hangoff"][
-                                "from_midship"
-                            ],
-                            data["LazyWaveCatenaryDefinition"]["Hangoff"][
-                                "from_centerline"
-                            ]
-                            + distance_from_hangoff_to_TDP
-                            * math.sin(
-                                math.radians(absolute_orientation_angle_of_riser)
-                            ),
+                            x + distance_from_hangoff_to_TDP * math.cos(math.radians(absolute_orientation_angle_of_riser)),
+                            y + distance_from_hangoff_to_TDP * math.sin(math.radians(absolute_orientation_angle_of_riser)),
                             Q_(data["MainPipe"]["InsulationSection"]["OD"], 'inch').to('m').magnitude / 2,
                             data["LazyWaveCatenaryDefinition"]["lay_azimuth_to_vessel"],
                             data["FEASettings"]["EndOrientation"]["SLWR"]["B"][
@@ -1508,7 +1506,7 @@ class OrcaflexModelComponents:
                 {
                     "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzm, ConnectionDec, ConnectionGamma, ReleaseStage": [
                         [
-                            "Vessel1",
+                            vessel_name,
                             data["LazyWaveCatenaryDefinition"]["Hangoff"][
                                 "from_midship"
                             ],
@@ -1523,20 +1521,8 @@ class OrcaflexModelComponents:
                         ],
                         [
                             "Anchored",
-                            (distance_from_hangoff_to_TDP)
-                            * math.cos(
-                                math.radians(absolute_orientation_angle_of_riser)
-                            )
-                            + data["LazyWaveCatenaryDefinition"]["Hangoff"][
-                                "from_midship"
-                            ],
-                            data["LazyWaveCatenaryDefinition"]["Hangoff"][
-                                "from_centerline"
-                            ]
-                            + distance_from_hangoff_to_TDP
-                            * math.sin(
-                                math.radians(absolute_orientation_angle_of_riser)
-                            ),
+                            x + distance_from_hangoff_to_TDP * math.cos(math.radians(absolute_orientation_angle_of_riser)),
+                            y + distance_from_hangoff_to_TDP * math.sin(math.radians(absolute_orientation_angle_of_riser)),
                             Q_(data["MainPipe"]["InsulationSection"]["OD"], 'inch').to('m').magnitude / 2,
                             data["simpleCatenaryDefinition"]["lay_azimuth_to_vessel"],
                             data["FEASettings"]["EndOrientation"]["SCR"]["B"][
@@ -1951,6 +1937,7 @@ class OrcaflexModelComponents:
                     ]
                 }
             )
+        return model
 
     def variable_data(self):
         # variable_data_1 = {"Type": "BendingConnectionStiffness",

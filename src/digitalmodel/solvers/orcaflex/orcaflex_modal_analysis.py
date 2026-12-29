@@ -1,4 +1,5 @@
 import logging
+from numbers import Real
 from pathlib import Path
 
 import numpy as np
@@ -46,6 +47,9 @@ class OrcModalAnalysis:
         self.all_file_selected_modes = {}
         if cfg["default"]["Analysis"]["Analyze"]["modal"]:
             files = self.cfg["Files"] if "Files" in self.cfg else []
+            stems = [Path(file["Name"]).stem.casefold() for file in files]
+            if len(set(stems)) != len(stems):
+                raise ValueError("Duplicate modal report filename")
             for file in files:
                 all_modes_summary_df, selected_modes = self.run_by_file(
                     file=file["Name"]
@@ -248,7 +252,7 @@ class OrcModalAnalysis:
                 shapeWrtGlobal = ObjectName_mode_df.shapeWrtGlobal.loc[dof_idxmin]
                 node = ObjectName_mode_df.node.loc[dof_idxmin]
 
-            max_dof_values.update({dof: round(shapeWrtGlobal, 3)})
+            max_dof_values.update({dof: shapeWrtGlobal})
             max_dof_nodes.update({dof: node})
 
         max_dof_percentage = {}
@@ -257,8 +261,8 @@ class OrcModalAnalysis:
 
         for dof in dofs:
             # Share of the summed squares, so the percentages add up to 100
-            dof_percent = max_dof_values[dof] ** 2 / max_dof_sum_square * 100
-            max_dof_percentage.update({dof: round(dof_percent, 1)})
+            dof_percent = 100 * max_dof_values[dof] ** 2 / max_dof_sum_square if max_dof_sum_square else 0.0
+            max_dof_percentage.update({dof: dof_percent})
 
         dofs_analysis = self.cfg["default"]["Analysis"]["Analyze"]["modal"][
             "dof_analysis"
@@ -270,7 +274,10 @@ class OrcModalAnalysis:
             "dof_analysis"
         ]["threshold_percentages"]
         for dof in dofs_analysis:
-            if max_dof_percentage[dof] > threshold_values[dof]:
+            threshold = threshold_values[dof]
+            if isinstance(threshold, bool) or not isinstance(threshold, Real) or not 0 <= threshold <= 100:
+                raise ValueError(f"Invalid threshold percentage for {dof}")
+            if max_dof_percentage[dof] > threshold:
                 modes_selected.update({dof: True})
             else:
                 modes_selected.update({dof: False})

@@ -21,6 +21,7 @@ import gc
 import math
 
 from digitalmodel.common import validate
+from digitalmodel.common.batch_paths import check_analysis, output_folder
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 
 # #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
@@ -91,6 +92,7 @@ def process_single_file_worker(file_info: Dict[str, Any]) -> Dict[str, Any]:
     }
 
     try:
+        check_analysis([file_path], config)
         requested = _solver_threads(file_info.get('solver_threads'))
         result['solver_threads_requested'] = requested
 
@@ -112,7 +114,7 @@ def process_single_file_worker(file_info: Dict[str, Any]) -> Dict[str, Any]:
             input_path = Path(file_path)
             if not input_path.is_file():
                 raise FileNotFoundError(f'Input file not found: {file_path}')
-            output_dir = Path(config.get('output_dir', input_path.parent))
+            output_dir = output_folder(file_path, config)
             # Reuse the repository artifact contract: separate directory,
             # .mock filename infix and an in-band marker (core/mock_artifacts.py).
             for enabled, name in (
@@ -155,7 +157,7 @@ def process_single_file_worker(file_info: Dict[str, Any]) -> Dict[str, Any]:
 
             # Get output file names
             input_path = Path(file_path)
-            output_dir = Path(config.get('output_dir', input_path.parent))
+            output_dir = output_folder(file_path, config)
             output_dir.mkdir(parents=True, exist_ok=True)
 
             base_name = input_path.stem
@@ -247,7 +249,7 @@ class SimpleResourceManager:
         max_threads_memory = int(available_memory / memory_per_thread)
 
         # Final decision
-        optimal_threads = min(num_threads, max_threads_memory, cpu_count)
+        optimal_threads = max(1, min(num_threads, max_threads_memory, cpu_count))
 
         logger.info(f"Average file size: {avg_size/1e6:.1f}MB")
         logger.info(f"Optimal threads: {optimal_threads} (CPU: {cpu_count}, Memory allows: {max_threads_memory})")
@@ -310,6 +312,7 @@ class OrcaFlexOptimizedParallelAnalysis:
             return {'status': 'no_files', 'results': []}
 
         config = config or {}
+        check_analysis(file_list, config)
 
         # Quick Win #1: Dynamic thread allocation based on file sizes
         if self.dynamic_threads:

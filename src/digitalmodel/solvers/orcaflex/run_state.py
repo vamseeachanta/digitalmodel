@@ -165,4 +165,8 @@ def check_statics(model: Any, *, context: str = "") -> Optional[str]:
 
 def check_simulation(model: Any, *, context: str = "") -> Optional[str]:
     """Raise unless a dynamic simulation completed. See :func:`check_state`."""
-    return check_state(model, SIMULATION_COMPLETE_STATES, context=context)
+    state = check_state(model, SIMULATION_COMPLETE_STATES, context=context)
+    # SimulationStopped also covers a paused run (Orcina C_GetSimulationComplete).
+    if not getattr(model, "simulationComplete", True):
+        raise SimulationStateError("incomplete simulation", SIMULATION_COMPLETE_STATES, context)
+    return state

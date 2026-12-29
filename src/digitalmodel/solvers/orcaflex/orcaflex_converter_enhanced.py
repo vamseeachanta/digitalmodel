@@ -232,6 +232,10 @@ class OrcaFlexConverterEnhanced:
 
         # Check if already converted
         if all(o.exists() and o.stat().st_size > 0 for o in outputs):
+            for out in outputs:
+                if self.validate and not self._validate_file(out):
+                    self.stats['validation_failed'] += 1
+                    return self._record_failure(input_path, f"Validation failed: {out.name}", attempts=0)
             logger.debug(f"Skipping {input_path.name} - already exists")
             self.stats['skipped'] += 1
             return True, outputs[0], None
@@ -263,7 +267,7 @@ class OrcaFlexConverterEnhanced:
                     # Validate if requested
                     if self.validate and not self._validate_file(out):
                         self.stats['validation_failed'] += 1
-                        logger.warning(f"Validation failed: {out.name}")
+                        return self._record_failure(input_path, f"Validation failed: {out.name}", attempt + 1)
 
                 self.stats['successful'] += 1
                 return True, outputs[0], None
@@ -503,15 +507,15 @@ class OrcaFlexConverterEnhanced:
 
     def _split_output_collisions(self, files: List[Path]) -> Tuple[List[Path], List[Dict]]:
         """Separate inputs whose planned output is already claimed."""
-        claimed: Dict[Path, Path] = {}
+        claimed: Dict[Path, Path] = {f.resolve(): f for f in files}
         keep: List[Path] = []
         collided: List[Dict] = []
         for f in files:
             outs = [o.resolve() for o in self.planned_outputs(f)]
             owner = next((claimed[o] for o in outs if o in claimed), None)
             if owner is not None:
-                msg = (f"Not converted: output {outs[0].name} is also the "
-                       f"output of {owner.name}; rename one input or convert "
+                msg = (f"Not converted: output path conflicts with "
+                       f"{owner.name}; rename one input or convert "
                        "them into separate output directories")
                 self._record_failure(f, msg, attempts=0)
                 collided.append({'input': str(f), 'output': None,

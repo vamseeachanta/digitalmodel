@@ -14,6 +14,7 @@ import time
 from datetime import datetime
 import traceback
 
+from digitalmodel.common.batch_paths import check_analysis, output_folder
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 from digitalmodel.solvers.orcaflex.dynamics_progress import dynamics_progress
 
@@ -105,7 +106,7 @@ class OrcaFlexParallelAnalysis:
             
             # Get output file names
             file_stem = Path(file_path).stem
-            output_dir = Path(config.get('output_dir') or Path(file_path).parent)
+            output_dir = output_folder(file_path, config)
             output_dir.mkdir(parents=True, exist_ok=True)
             
             # Run static analysis
@@ -183,6 +184,7 @@ class OrcaFlexParallelAnalysis:
         if config:
             default_config.update(config)
         
+        check_analysis(file_list, default_config)
         # Prepare file info for processing
         file_infos = [
             {'file_path': file_path, 'config': default_config}

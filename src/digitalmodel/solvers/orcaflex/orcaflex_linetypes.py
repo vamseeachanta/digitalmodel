@@ -1,5 +1,6 @@
 import math
 import os
+from numbers import Real
 
 from assetutilities.common.data import SaveData
 
@@ -69,16 +70,14 @@ class OrcaflexLineTypes:
             umbilical_template["LineTypes"]["New"]
         ].copy()
         ID = line_type["ID"]
-        MassPerUnitLength = round(line_type["mass"]["air"] / 1000, 5)
+        MassPerUnitLength = line_type["mass"]["air"] / 1000
 
         umbilical_properties["OD"] = outer_diameter
         umbilical_properties["ID"] = ID
         umbilical_properties["MassPerUnitLength"] = MassPerUnitLength
-        umbilical_properties["EI"][0] = round(
-            line_type["stiffness"]["bending"] / 1000, 3
-        )
-        umbilical_properties["EA"] = round(line_type["stiffness"]["axial"] / 1000, 3)
-        umbilical_properties["GJ"] = round(line_type["stiffness"]["torsion"] / 1000, 3)
+        umbilical_properties["EI"][0] = line_type["stiffness"]["bending"] / 1000
+        umbilical_properties["EA"] = line_type["stiffness"]["axial"] / 1000
+        umbilical_properties["GJ"] = line_type["stiffness"]["torsion"] / 1000
         umbilical_properties["NormalDragLiftDiameter"] = round(line_type["OD"], 3)
         umbilical_properties["AxialDragLiftDiameter"] = round(line_type["OD"], 3)
 
@@ -97,13 +96,13 @@ class OrcaflexLineTypes:
             raise ValueError(
                 f"seawater_density must be in kg/m3 (about 1025), got {density}"
             )
-        displaced_mass = line_type["mass"]["air"] - line_type["mass"]["water"]
+        air, water = line_type["mass"]["air"], line_type["mass"]["water"]
+        if not all(isinstance(x, Real) and _finite(x) for x in (air, water)) or air <= 0:
+            raise ValueError("Expected finite masses and positive mass in air (kg/m)")
+        displaced_mass = air - water
         if not displaced_mass > 0:
             raise ValueError("mass in air must exceed mass in water (both kg/m)")
-        return round(
-            (displaced_mass * 4 / (math.pi * density) + line_type["ID"] ** 2) ** 0.5,
-            4,
-        )
+        return math.sqrt(displaced_mass * 4 / (math.pi * density) + line_type["ID"] ** 2)
 
     def save_model(self, yaml_data, line_type, cfg):
 

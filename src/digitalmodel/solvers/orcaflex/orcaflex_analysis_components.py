@@ -1,3 +1,61 @@
+import re
+
+import numpy as np
+
+from digitalmodel.common import validate
+
+
+def _legacy_method_one(api, variable):
+    """True when a Method 1 result is a squared unity check (builds before 10.2a)."""
+    if variable != "API STD 2RD Method 1":
+        return False
+    # Orcina release history, 10.2a, Code checks. Earlier builds returned squares.
+    from digitalmodel.solvers.orcaflex.orcaflex_api import _dll_version
+    version = re.fullmatch(r"(\d+)\.(\d+)[a-z]?", _dll_version(api) or "")
+    if not version:
+        raise ValueError("OrcaFlex version required for Method 1")
+    return tuple(map(int, version.groups())) < (10, 2)
+
+
+def _unity_checks(squares):
+    """Square roots of legacy Method 1 samples, which are finite and >= 0."""
+    return np.sqrt(validate.non_negative_values("Method 1 result", squares))
+
+
+def _range_values(api, variable, graph, statistic):
+    values = getattr(graph, statistic)
+    if _legacy_method_one(api, variable):
+        # A root of a squared mean or deviation is not the unity check's own.
+        if statistic not in ("Min", "Max"):
+            raise ValueError("Legacy Method 1 supports only extrema")
+        return _unity_checks(values)
+    return values
+
+
+def _channel_labels(labels):
+    """Fatigue channel labels: non-empty text, each used once.
+
+    A label names the column a channel's cycles are added into, so two
+    channels with one label would be summed into one annual total.
+    """
+    labels = list(labels)
+    for label in labels:
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError(f"time_series Label must be non-empty text, got {label!r}")
+        if label == "bins":
+            # The histogram tables keep the bin starts in a column named "bins".
+            raise ValueError("time_series Label 'bins' is reserved for the bin starts")
+    repeated = sorted({label for label in labels if labels.count(label) > 1})
+    if repeated:
+        raise ValueError(f"time_series Label used by more than one channel: {repeated}")
+    return labels
+
+
+def _time_history_values(api, variable, samples):
+    # Each legacy sample is converted before any statistic is taken.
+    return _unity_checks(samples) if _legacy_method_one(api, variable) else samples
+
+
 class OrcaFlexAnalysis():
 
     def __init__(self, cfg):
@@ -298,8 +356,6 @@ class OrcaFlexAnalysis():
             save_data.DataFrameArray_To_xlsx_openpyxl(self.SummaryDFAllFiles, customdata)
 
     def postProcess(self):
-        import os
-
         import pandas as pd
 
         # Intialize output arrays
@@ -313,43 +369,21 @@ class OrcaFlexAnalysis():
             model = self.get_model_from_filename(file_name=file_name)
             FileDescription = self.simulation_Labels[fileIndex]
             FileObjectName = self.simulation_ObjectNames[fileIndex]
-            histogram_for_file = [[] for item in self.cfg.time_series]
-            if model is not None:
-                self.fileIndex = fileIndex
-                print("Post-processing file: {}" .format(file_name))
-                try:
-                    RangeAllFiles.append(self.postProcessRange(model, self.cfg, FileObjectName))
-                except:
-                    RangeAllFiles.append(None)
-                if self.cfg['default']['Analysis']['time_series']['flag']:
-                    from digitalmodel.solvers.orcaflex.rainflow_bins import RainflowError
-                    try:
-                        histogram_for_file = self.post_process_histograms(model, FileObjectName)
-                    except RainflowError:
-                        # Bad rain_flow settings or out-of-range half cycles stop the run
-                        # instead of dropping this file's histogram (#4436).
-                        raise
-                    except Exception:
-                        pass
-                    histogram_all_files.append(histogram_for_file)
+            if model is None:
+                raise RuntimeError(f"Cannot post-process incomplete campaign: {file_name}")
+            self.fileIndex = fileIndex
+            ranges = self.postProcessRange(model, self.cfg, FileObjectName) if self.cfg.get("RangeGraph") else []
+            RangeAllFiles.append(ranges)
+            if self.cfg['default']['Analysis']['time_series']['flag']:
+                histogram_all_files.append(self.post_process_histograms(model, FileObjectName))
 
-                for SummaryIndex in range(0, len(self.cfg['Summary'])):
-                    try:
-                        SimulationFileName = self.get_SimulationFileName(file_name)
-                        SummaryDFAllFiles[SummaryIndex] = self.postProcessSummary(model,
-                                                                                  SummaryDFAllFiles[SummaryIndex],
-                                                                                  SummaryIndex, FileDescription,
-                                                                                  FileObjectName, SimulationFileName,
-                                                                                  fileIndex)
-                    except:
-                        pass
+            for index, summary in enumerate(SummaryDFAllFiles):
+                SummaryDFAllFiles[index] = self.postProcessSummary(
+                    model, summary, index, FileDescription, FileObjectName,
+                    self.get_SimulationFileName(file_name), fileIndex)
 
-                if self.cfg.default['Analysis'].__contains__('RAOs') and self.cfg.default['Analysis']['RAOs']['flag']:
-                    self.post_process_RAOs(model, FileObjectName)
-
-            else:
-                histogram_all_files.append(histogram_for_file)
-                RangeAllFiles.append(None)
+            if self.cfg['default']['Analysis'].get('RAOs', {}).get('flag'):
+                self.post_process_RAOs(model, FileObjectName)
 
         self.HistogramAllFiles = histogram_all_files
         self.RangeAllFiles = RangeAllFiles
@@ -387,6 +421,11 @@ class OrcaFlexAnalysis():
                     "and is not usable for post-processing"
                 )
                 return None
+            # SimulationStopped also covers a paused run; its results stop
+            # short of the stated duration (Orcina Model.simulationComplete).
+            if RunStatus == 'SimulationStopped' and not getattr(model, 'simulationComplete', True):
+                logging.info(f"Simulation {SimulationFileName} is paused, not complete")
+                return None
 
             try:
                 from assetutilities.common.data import PandasChainedAssignent
@@ -408,8 +447,6 @@ class OrcaFlexAnalysis():
         return model
 
     def postProcessRange(self, model, cfg, FileObjectName):
-        import math
-
         import OrcFxAPI
         import pandas as pd
 
@@ -419,11 +456,7 @@ class OrcaFlexAnalysis():
         for RangeGraphIndex in range(0, len(cfg['RangeGraph'])):
             RangeDF = pd.DataFrame()
             # Read Object
-            try:
-                objectName = cfg['RangeGraph'][RangeGraphIndex]['ObjectName']
-                OrcFXAPIObject = model[objectName]
-            except:
-                OrcFXAPIObject = model[FileObjectName]
+            OrcFXAPIObject = model[cfg['RangeGraph'][RangeGraphIndex].get('ObjectName', FileObjectName)]
 
             SimulationPeriod = cfg['RangeGraph'][RangeGraphIndex]['SimulationPeriod']
             TimePeriod = self.get_TimePeriodObject(SimulationPeriod)
@@ -450,12 +483,12 @@ class OrcaFlexAnalysis():
             AdditionalDataName = 'X'
             RangeDF[AdditionalDataName] = output.X
 
-            for AdditionalDataIndex in range(0, len(cfg['RangeGraph'][RangeGraphIndex]['AdditionalData'])):
-                AdditionalDataName = cfg['RangeGraph'][RangeGraphIndex]['AdditionalData'][AdditionalDataIndex]
-                RangeDF[VariableName] = getattr(output, AdditionalDataName)
-
-                if VariableName == "API STD 2RD Method 1":
-                    RangeDF[VariableName] = [math.sqrt(x) for x in RangeDF[VariableName]]
+            statistics = cfg['RangeGraph'][RangeGraphIndex]['AdditionalData']
+            for index, statistic in enumerate(statistics):
+                values = _range_values(OrcFxAPI, VariableName, output, statistic)
+                if index == 0:
+                    RangeDF[VariableName] = values
+                RangeDF[f"{VariableName} {statistic}"] = values
             RangeFile.append(RangeDF)
 
         if self.cfg['default']['Analysis']['RangeGraph']['flag'] and self.cfg['default']['Analysis']['RangeGraph'][
@@ -466,11 +499,10 @@ class OrcaFlexAnalysis():
 
     def post_process_histograms(self, model, FileObjectName):
         histogram_array = []
-        self.histogram_labels = []
+        self.histogram_labels = _channel_labels(item['Label'] for item in self.cfg['time_series'])
 
         for time_series_index in range(0, len(self.cfg['time_series'])):
             cfg_temp = self.cfg['time_series'][time_series_index]
-            self.histogram_labels.append(cfg_temp['Label'])
             histogram_object = self.get_histogram_object_from_orcaflex_run(FileObjectName, cfg_temp, model)
             histogram_array.append(histogram_object)
 
@@ -531,8 +563,6 @@ class OrcaFlexAnalysis():
         self.cfg_array.append(copy.deepcopy(self.cfg))
 
     def postProcessSummary(self, model, SummaryDF, SummaryIndex, FileDescription, FileObjectName, FileName, fileIndex):
-        import math
-
         import numpy as np
         import OrcFxAPI
         import pandas as pd
@@ -548,12 +578,7 @@ class OrcaFlexAnalysis():
         summary_from_sim_file.append(FileDescription)
         for SummaryColumnIndex in range(0, len(self.cfg['Summary'][SummaryIndex]['Columns'])):
             summary_group_item_cfg = summary_group_cfg['Columns'][SummaryColumnIndex]
-            RangeDF = pd.DataFrame()
-            try:
-                objectName = summary_group_item_cfg['ObjectName']
-                OrcFXAPIObject = model[objectName]
-            except:
-                OrcFXAPIObject = model[FileObjectName]
+            OrcFXAPIObject = model[summary_group_item_cfg.get('ObjectName', FileObjectName)]
 
             SimulationPeriod = summary_group_item_cfg['SimulationPeriod']
             TimePeriod = self.get_TimePeriodObject(SimulationPeriod)
@@ -566,9 +591,6 @@ class OrcaFlexAnalysis():
             if summary_group_item_cfg['Command'] == 'Range Graph':
                 output = self.get_RangeGraph(OrcFXAPIObject, TimePeriod, VariableName, arclengthRange)
 
-                AdditionalDataName = 'X'
-                RangeDF[AdditionalDataName] = output.X
-
             elif summary_group_item_cfg['Command'] == 'TimeHistory':
                 try:
                     output = OrcFXAPIObject.TimeHistory(VariableName, TimePeriod, arclengthRange)
@@ -576,27 +598,23 @@ class OrcaFlexAnalysis():
                     arclengthRange = None
                     output = OrcFXAPIObject.TimeHistory(VariableName, TimePeriod)
 
-            AdditionalDataArray = summary_group_item_cfg['AdditionalData']
-            for AdditionalDataIndex in range(0, len(AdditionalDataArray)):
-                AdditionalDataName = AdditionalDataArray[AdditionalDataIndex]
+            for AdditionalDataName in summary_group_item_cfg['AdditionalData']:
+                if AdditionalDataName not in ('Max', 'Min', 'Mean', 'StdDev'):
+                    raise ValueError(f"Unsupported statistic {AdditionalDataName!r}")
                 if summary_group_item_cfg['Command'] == 'Range Graph':
-                    RangeDF[VariableName] = getattr(output, AdditionalDataName)
-                    if VariableName == "API STD 2RD Method 1":
-                        RangeDF[VariableName] = [math.sqrt(x) for x in RangeDF[VariableName]]
-                    if AdditionalDataName == "Max":
-                        output_value = RangeDF[VariableName].max()
-                    elif AdditionalDataName == "Min":
-                        output_value = RangeDF[VariableName].min()
-                    elif AdditionalDataName == "Mean":
-                        output_value = RangeDF[VariableName].mean()
+                    values = _range_values(OrcFxAPI, VariableName, output, AdditionalDataName)
+                    # For a spread across stations report the greatest deviation.
+                    reduction = {'Max': np.max, 'Min': np.min, 'Mean': np.mean, 'StdDev': np.max}
                 else:
-                    if AdditionalDataName == "Max":
-                        output_value = output.max()
-                    elif AdditionalDataName == "Min":
-                        output_value = output.min()
-                    elif AdditionalDataName == "Mean":
-                        output_value = output.mean()
-
+                    values = _time_history_values(OrcFxAPI, VariableName, output)
+                    reduction = {'Max': np.max, 'Min': np.min, 'Mean': np.mean, 'StdDev': np.std}
+                # A NaN or missing station would be skipped by the campaign
+                # maximum later, so an incomplete result is refused here.
+                values = validate.finite_values(f"{VariableName} {AdditionalDataName}", values)
+                if values.size == 0:
+                    # An empty curve reduces to NaN, which the campaign maximum skips.
+                    raise ValueError(f"{VariableName} {AdditionalDataName} has no values")
+                output_value = reduction[AdditionalDataName](values)
                 if summary_group_item_cfg.__contains__('transform'):
                     trans_cfg = summary_group_item_cfg['transform']
                     trans_cfg['data'] = output_value
@@ -719,11 +737,11 @@ class OrcaFlexAnalysis():
 
     def get_seastate_probability(self, file_index):
         seastate_probability = self.simulation_ProbabilityRatio[file_index]
-        return seastate_probability
+        return validate.in_range("ProbabilityRatio", seastate_probability, 0, 1)
 
     def get_SimulationDuration(self, file_index):
         SimulationDuration = self.simulation_SimulationDuration[file_index]
-        return SimulationDuration
+        return validate.positive("SimulationDuration", SimulationDuration)
 
     def get_AddSummary_array(self, SummaryDF, file_index, AddSummaryColumnsArray):
         filename = self.simulation_filenames[file_index]
@@ -781,7 +799,6 @@ class OrcaFlexAnalysis():
         return columns
 
     def generate_cummulative_histograms(self):
-        import numpy as np
         import pandas as pd
 
         self.all_histogram_file_dfs = []
@@ -793,15 +810,25 @@ class OrcaFlexAnalysis():
         # Bin starts of the per-run histogram edges: "bins" is a count (#4349).
         bins = rainflow_bin_starts(rainflow_settings(self.cfg))
         cummulative_histogram_df = pd.DataFrame(bins, columns=['bins'])
+        _channel_labels(self.histogram_labels)
         for time_series_index in range(0, len(self.HistogramAllFiles[0])):
             label = self.histogram_labels[time_series_index]
             cummulative_histogram_df[label] = pd.Series([0] * len(bins))
 
-        for file_index in range(0, len(self.cfg['Analysis']['input_files']['no_ext'])):
-            file_label = self.simulation_Labels[file_index]['Label']
-            self.file_label_array.append(file_label)
-            self.probability_array.append(self.cfg['Files'][file_index]['probability'])
-            self.simulation_duration_array.append(self.cfg['Files'][file_index]['simulation_duration'])
+        for file_index in range(len(self.HistogramAllFiles)):
+            if isinstance(self.cfg['Files'], list):
+                # Legacy list entries used percentages rather than ProbabilityRatio.
+                entry = self.cfg['Files'][file_index]
+                label = self.simulation_Labels[file_index]['Label']
+                duration = entry['simulation_duration']
+                probability = validate.in_range("probability", entry['probability'], 0, 100) / 100
+            else:
+                label = self.simulation_Labels[file_index]
+                duration = self.get_SimulationDuration(file_index)
+                probability = self.get_seastate_probability(file_index)
+            self.file_label_array.append(label)
+            self.probability_array.append(probability)
+            self.simulation_duration_array.append(validate.positive("simulation_duration", duration))
             histogram_file_df = pd.DataFrame(bins, columns=['bins'])
             for time_series_index in range(0, len(self.HistogramAllFiles[0])):
                 label = self.histogram_labels[time_series_index]
@@ -809,7 +836,7 @@ class OrcaFlexAnalysis():
                                                      (365.25 * 24 * 3600) / self.simulation_duration_array[file_index],
                                                      index=histogram_file_df.index)
                 cummulative_histogram_df[label] = cummulative_histogram_df[
-                    label] + histogram_file_df[label] * self.probability_array[file_index] / 100
+                    label] + histogram_file_df[label] * self.probability_array[file_index]
             self.all_histogram_file_dfs.append(histogram_file_df.copy())
 
         self.file_label_array.append('cummulative_histograms')

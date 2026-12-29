@@ -264,11 +264,9 @@ def test_large_integer_endpoint_conflicts_are_rejected(endpoint, reverse):
         rainflow_settings({"default": {"Analysis": {"rain_flow": nested}, "rain_flow": top}})
 
 
-def test_other_post_processing_errors_keep_their_existing_handling(monkeypatch):
-    # Unchanged behaviour outside the rainflow checks: an OrcaFlex read error
-    # still leaves that file with an empty histogram per time series.
-    stub = _post_process(monkeypatch, RuntimeError("variable not available"))
-    assert stub.HistogramAllFiles == [[[]]]
+def test_read_error_stops_incomplete_campaign(monkeypatch):
+    with pytest.raises(RuntimeError, match="variable not available"):
+        _post_process(monkeypatch, RuntimeError("variable not available"))
 
 
 # --- #4436 P3s (#4349 comment 7434687386): block comparison and bins dtype ---

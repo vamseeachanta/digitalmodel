@@ -204,7 +204,7 @@ def test_workflow_failure_stops_before_dynamics_and_final_saves(module, failure,
             analysis.perform_simulations()
     assert model.events == [
         ("load", "case.yml"), "statics", ("positions", {}),
-        ("save_data", "case_calculated_all.yml"), "statics"
+        "statics"
     ]
     assert len([record for record in caplog.records if record.levelno >= logging.WARNING]) == 1
     assert "Run statics  ....  SUCCESS" not in caplog.text
@@ -297,3 +297,12 @@ def test_rao_save_refuses_only_when_requested(module, flag):
             analysis.save_data()
     else:
         analysis.save_data()
+
+
+def test_calculated_destination_is_an_input(module):
+    model = SolverStub([])
+    analysis = configured_analysis(module, model)
+    analysis.cfg["file_management"]["input_files"]["yml"].append("case_calculated_all.yml")
+    with pytest.raises(ValueError, match="overwrite"):
+        analysis.process_fea()
+    assert model.events == []
