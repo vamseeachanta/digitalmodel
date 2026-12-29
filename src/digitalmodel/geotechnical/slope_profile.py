@@ -7,23 +7,18 @@ from __future__ import annotations
 
 from copy import deepcopy
 import math
-import numbers
 from typing import Any
 
-import numpy as np
+from digitalmodel.common.validate import finite, finite_values
 
 
 def _number(value: Any, name: str, minimum: float | None = None) -> float:
-    # NumPy durations also register as real numbers (F51).
-    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, numbers.Real):
-        raise ValueError(f"{name} must be a finite number")
+    """Read a finite real scalar, optionally bounded below by a finite minimum."""
     try:
-        number = float(value)
-    except OverflowError:  # an integer too large for a float (F49)
-        raise ValueError(f"{name} must be a finite number") from None
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be a finite number")
-    if minimum is not None and number < minimum:
+        number = finite(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
+    if minimum is not None and number < finite("minimum", minimum):
         raise ValueError(f"{name} must be at least {minimum}")
     return number
 
@@ -136,6 +131,33 @@ def _strength_datums(layers: list[dict[str, Any]], bottom: float) -> None:
             )
 
 
+def _overlap(a, b, c, d) -> bool:
+    """Test two segments given four finite real (x, elevation) pairs in metres."""
+    points = finite_values("boundary_m", (a, b, c, d))
+    if points.shape != (4, 2):
+        raise ValueError("boundary_m points need x and elevation")
+
+    # Scale each axis independently so the determinant stays in range. Use
+    # the longer segment as the reference even when a boundary is subdivided.
+    scale = abs(points).max(axis=0)
+    scale[scale == 0] = 1
+    a, b, c, d = (points / scale).tolist()
+    if math.dist(a, b) < math.dist(c, d):
+        a, b, c, d = c, d, a, b
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    # Each scaled coordinate has magnitude <= 1. Allow roundoff in the
+    # endpoint differences and products, proportional to the segment span.
+    tolerance = 4 * math.ulp(1.0) * (abs(dx) + abs(dy))
+    if any(abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) > tolerance for p in (c, d)):
+        return False
+
+    # Keep the length comparison strict in the original coordinates.
+    axis = 0 if abs(dx) >= abs(dy) else 1
+    left, right = sorted(points[:2, axis])
+    start, end = sorted(points[2:, axis])
+    return bool(max(left, start) < min(right, end))
+
+
 def _seepage(profile: dict[str, Any]) -> None:
     if "seepage" not in profile:
         return
@@ -152,6 +174,7 @@ def _seepage(profile: dict[str, Any]) -> None:
         raise ValueError("seepage heads_m must be a sequence")
     if not 2 <= len(heads) <= 5:
         raise ValueError("seepage needs two to five head boundaries")
+    segments = []
     for head in heads:
         if not isinstance(head, dict) or set(head) != {"head_m", "boundary_m"}:
             raise ValueError("head boundary needs head_m and boundary_m")
@@ -159,6 +182,11 @@ def _seepage(profile: dict[str, Any]) -> None:
         # xslope v1.0.3 fileio.py _read_seep_bc_sheet: head coordinates are
         # polylines, including vertical model sides, rather than y(x) surfaces.
         head["boundary_m"] = _line(head["boundary_m"], "boundary_m", increasing_x=False)
+        line = head["boundary_m"]
+        for a, b in zip(line, line[1:]):
+            if any(h != head["head_m"] and _overlap(a, b, c, d) for c, d, h in segments):
+                raise ValueError("conflicting heads on overlapping boundary segments")
+            segments.append((a, b, head["head_m"]))
     if any("permeability_m_s" not in layer for layer in profile["layers"]):
         raise ValueError("seepage needs permeability_m_s for every layer")
 
@@ -174,6 +202,8 @@ def validate_profile(profile: dict[str, Any]) -> dict[str, Any]:
     Validation neither computes a factor of safety nor infers soil properties.
     See docs/examples/slope-profile-preflight.md for executable synthetic inputs.
     """
+    if not isinstance(profile, dict):
+        raise ValueError("profile must be a mapping")
     data = deepcopy(profile)
     allowed = {"units", "ground_surface_m", "bottom_elevation_m", "layers",
                "water_table_m", "water_unit_weight_kn_m3", "seismic_coefficient",
