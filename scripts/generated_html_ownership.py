@@ -88,6 +88,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_structural_analysis_buckling_module_report.py "
         "verifies byte-identical rebuilds, digest bindings and hand values"
     ),
+    "scripts/reports/build_structural_analysis_beams_module_report.py": (
+        "renders the structural_analysis beam-case and section analysis under "
+        "docs/reports/modules/structural_analysis_beams, not docs/api; "
+        "tests/reporting/test_structural_analysis_beams_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_structural_fe_module_report.py": (
         "renders the structural FE workflow analysis under "
         "docs/reports/modules/structural_fe, not docs/api; "
@@ -378,6 +384,18 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the field_development water-injection pump power analysis under "
         "docs/reports/modules/field_development_facility_sizing, not docs/api; "
         "tests/reporting/test_field_development_facility_sizing_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_architecture_patterns_module_report.py": (
+        "renders the field_development subsea architecture pattern statistics under "
+        "docs/reports/modules/field_development_architecture_patterns, not docs/api; "
+        "tests/reporting/test_field_development_architecture_patterns_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_subsea_architecture_module_report.py": (
+        "renders the field_development manifold selection over supplied candidates under "
+        "docs/reports/modules/field_development_subsea_architecture, not docs/api; "
+        "tests/reporting/test_field_development_subsea_architecture_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_field_development_water_production_module_report.py": (
