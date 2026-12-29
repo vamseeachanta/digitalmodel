@@ -57,8 +57,10 @@ Supply at least one condition. Every record must have a finite, nonnegative occu
 percentage, and the total must be at most 100%. A quoted empty field (`""`) is a missing
 value even in a single-column file. Only empty lines are skipped.
 Wind speed and Hs must be nonnegative and Tp positive.
-The CLI accepts finite wind and wave directions. The selector compares bearings modulo
-360°, so a request for 270° matches a signed reference directory such as `wind_-90deg`.
+The CLI accepts finite wind and wave directions in degrees. The sequential selector
+reduces the absolute bearing difference modulo 360° and takes the shorter arc.
+Requests for −90° and 270° both match `wind_-90deg` exactly. For wave references
+with the same peak period, the same rule applies to `wave_-90deg_Tp193cs`.
 An omitted environmental column takes its default (5 m/s, 0°, 0.15 m, 2.0 s, 0°).
 Blank cells in a supplied environmental column are invalid.
 

@@ -394,18 +394,18 @@ def test_signed_reference_directories(cli_case, tmp_path, source):
         (folder / "Strut1.csv").write_text(
             f"time,Vessel End Effective\n0,0\n0.1,{peak}\n0.2,0\n", encoding="utf-8")
     path = tmp_path / "signed.csv"
-    condition = "10,-90,0.1,2,0" if source == "wind" else "0,0,0.5,1.93,-90"
+    condition = "10,{},0.1,2,0" if source == "wind" else "0,0,0.5,1.93,{}"
     path.write_text(
         "Row,Wind Speed (m/s),Wind Dir (°),Hs (m),Tp (s),Wave Dir (°),Occurrence (%)\n"
-        f"1,{condition},0.1\n", encoding="utf-8")
+        f"1,{condition.format(-90)},0.1\n2,{condition.format(270)},0.1\n", encoding="utf-8")
     assert cli_case("--conditions", str(path))
-    row = pd.read_csv(tmp_path / "out/fatigue_analysis_results.csv").iloc[0]
-    # At unit scaling, the exact bearing gives one 100 MPa cycle in three samples.
+    rows = pd.read_csv(tmp_path / "out/fatigue_analysis_results.csv")
+    # Each request gives one 100 MPa cycle in three samples at unit scaling.
     annual = 31_557_600 / (3 * 0.1) * 0.001 / 1_040_000
-    assert row.max_stress_range == pytest.approx(100)
-    assert row.annual_damage == pytest.approx(annual)
-    assert row.fatigue_life_years == pytest.approx(1 / annual)
-    assert row.fatigue_life_years < 25
+    assert rows.max_stress_range.tolist() == pytest.approx([100, 100])
+    assert rows.annual_damage.tolist() == pytest.approx([annual, annual])
+    assert rows.fatigue_life_years.tolist() == pytest.approx([1 / annual, 1 / annual])
+    assert (rows.fatigue_life_years < 25).all()
 
 
 @pytest.mark.parametrize("heading", ["occurrence_pct", "Occurrence (%)"])
