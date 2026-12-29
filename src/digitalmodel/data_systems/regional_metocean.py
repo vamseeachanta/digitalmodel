@@ -421,9 +421,9 @@ def summarise_current_profile(
     near-surface bins (side-lobe rejection) carry no statistic.
 
     Args:
-        time_days: Sample times (float64 days) used only to count distinct
-            hours. Times up to 5 s before an hour count toward that hour.
-            Float32 days near epoch day 20000 can err by about 84 s.
+        time_days: Sample times in days used only to count distinct hours.
+            Times up to 5 s before an hour count toward that hour. A float32
+            day indistinguishable from an exact hour counts toward that hour.
         depth_m: Sample depth below the surface (m).
         u_m_s: East velocity (m/s); NaN or masked means no data.
         v_m_s: North velocity (m/s); NaN or masked means no data.
@@ -478,7 +478,13 @@ def summarise_current_profile(
             validate.finite_values(name, present)
         except (TypeError, ValueError) as exc:
             raise RegionalMetoceanError(str(exc)) from exc
-        arrays.append(np.ma.filled(raw.astype(float), np.nan))
+        samples = np.ma.filled(raw.astype(float), np.nan)
+        if name == "time_days" and raw.dtype.type is np.float32:
+            # At day 20000 a float32 step is 168.75 s. Snap only if the
+            # exact hour rounds back to the stored value at source precision.
+            hourly = np.rint(samples * 24) / 24
+            samples = np.where(hourly.astype(np.float32) == samples, hourly, samples)
+        arrays.append(samples)
     if len({a.size for a in arrays}) != 1:
         raise RegionalMetoceanError("time, depth, u and v must have the same length")
     time, depth, u, v = arrays
