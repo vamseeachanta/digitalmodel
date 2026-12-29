@@ -136,7 +136,7 @@ def evaluate_point(
                           bottom_tension_n=bottom_tension_n)
     watch_frac = snap.vessel_offset_m / dr.r_watch_m if dr.r_watch_m > 0 else None
     return {
-        "t": round((snap.timestamp - t0).total_seconds(), 1),
+        "t": None if snap.timestamp is None or t0 is None else round((snap.timestamp - t0).total_seconds(), 1),
         "offset_m": round(snap.vessel_offset_m, 3),
         "offset_pct": round(off_pct, 4),
         "operability_uc": round(float(scr.governing_utilisation), 6) if scr.governing_utilisation is not None else None,
@@ -192,6 +192,8 @@ def _roll_verdict(point: Mapping, *, wave_hs_m: float, hs_ceiling_m: float):
     no retrospective first-crossing over the replay is claimed.
     """
     states = []
+    if "t" in point and point["t"] is None:
+        states.append(DecisionState.NO_GO)
 
     light = point["light"]
     uc = point["operability_uc"]
@@ -312,12 +314,13 @@ def run_twin_loop(
     index (one metocean condition per telemetry snapshot). Each returned dict is the
     allow-listed track point plus ``go_no_go`` (the DISPLAY_LABEL string) + ``lead_time_s``
     (drift-off physics lead time, rounded). No physics is re-derived downstream — a page
-    just plays these back.
+    just plays these back. Elapsed seconds start at the first dated snapshot.
+    An undated snapshot keeps its metocean pair with no elapsed time and NO-GO.
     """
     ctx = _load_context(atlas_root)
     snaps = parse_snapshots(list(telemetry_records))
     mets = list(metocean_records)
-    t0 = snaps[0].timestamp
+    t0 = next((snap.timestamp for snap in snaps if snap.timestamp is not None), None)
     out = []
     for snap, met in zip(snaps, mets):
         hs = _v.real("wave_hs_m", met["wave_hs_m"])

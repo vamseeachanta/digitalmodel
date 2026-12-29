@@ -172,6 +172,16 @@ def test_rolling_transition_caution_to_nogo_and_back(still_water_loop):
     assert labels[5] == "NO-GO", labels
 
 
+def test_missing_timestamps_preserve_the_remaining_replay():
+    # The demo track has five-minute intervals. Only 00:05 and 00:15 are dated.
+    track = [dict(_TRACK[0], timestamp=None), _TRACK[1], dict(_TRACK[2], timestamp=None), _TRACK[3]]
+    calm = dict(_MET[0], current_speed_mps=0.0, wave_hs_m=0.8)
+    points = run_twin_loop([calm] * len(track), track)
+    assert [point["t"] for point in points] == [None, 0, None, 600]
+    assert [point["offset_m"] for point in points] == [rec["vessel_offset_m"] for rec in track]
+    assert points[0]["go_no_go"] == points[2]["go_no_go"] == "NO-GO"
+
+
 def test_loop_is_deterministic(loop):
     again = run_twin_loop(_MET, _TRACK)
     assert [p["go_no_go"] for p in again] == [p["go_no_go"] for p in loop]
