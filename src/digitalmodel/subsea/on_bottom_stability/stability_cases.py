@@ -43,17 +43,25 @@ mean zero up-crossing period ``Tu`` at the seabed, from
 :func:`~digitalmodel.subsea.pipeline.free_span.wave_velocity.compute_wave_velocity`
 (JONSWAP, transfer ``G = omega / sinh(k h)``, ``Us = 2 sqrt(M0)``); the value
 is not checked against F109 Sec. 3.4.3 and does not enter the peak loads.
+From ``Us`` and ``Tu``, :func:`extreme_cycle_velocity` gives the
+extreme-cycle velocity amplitude ``U* = k_U Us`` of F109 (October 2010)
+Eq. (3.15), ``k_U = 0.5 (sqrt(2 ln tau) + 0.5772 / sqrt(2 ln tau))`` with
+``tau = T / Tu`` and ``T`` the 3 h sea-state duration (the form already
+used and checked in review for :mod:`digitalmodel.lookup.f109`, see
+``docs/lookup/f109/README.md``); it does not enter the peak loads either.
 The near-bed current at the F109 reference height is not computed: the
 regional tables give surface current only.
 
 Not established in this slice (see #7297): peak loads from Tables 3-9 and
-3-10 inside each case spec, since U*, V* and T* at the pipe are not derived
-(so peak loads are caller inputs and every case is ``incomplete``); the
+3-10 inside each case spec, since V*, T* and the per-case peak selection are
+not derived (so peak loads are caller inputs and every case is ``incomplete``); the
 friction coefficient of a pipe that is not concrete-coated; passive
 resistance; qualified coating properties; a solver run of the written spec
 (no licence) and writers for other solvers; the near-bed current of each
-hydrodynamic set; the extreme-cycle velocity U* and period T* from ``Us`` and
-``Tu`` (F109 Sec. 3.4.3 Eqs. (3.15)-(3.16) not read from the standard).
+hydrodynamic set; the extreme-cycle period T* from ``Tu`` (F109 Eq. (3.16):
+its k_T depends on k_t values by spectral peakedness that are not held here);
+U* in the peak loads, since V*, T* and the peak load selection per case are
+not derived.
 """
 
 from __future__ import annotations
@@ -75,6 +83,7 @@ from digitalmodel.data_systems.engineering_databases import (
     load_seabed_roughness,
 )
 from digitalmodel.data_systems.regional_metocean import expand_metocean_cases
+from digitalmodel.lookup.f109 import k_u_factor
 from digitalmodel.lookup.submerged_weight import equivalent_coating_density
 from digitalmodel.materials.line_pipe import od_for_nps, wt_for_schedule
 
@@ -116,12 +125,25 @@ _NEAR_BED_GAP = (
 _SEABED_WAVE_LIMIT = (
     "seabed wave velocity Us is linear theory (DNV-RP-F105 Sec. 3.4 procedure at the "
     "seabed, z = 0), not checked against F109 Sec. 3.4.3 and not used in the peak "
-    "loads; U* and T* are not derived"
+    "loads; U* is extreme_cycle_velocity_m_s, T* is not derived"
 )
 SEABED_WAVE_METHOD = (
     "JONSWAP S(omega) from Hs and Tp (gamma by DNV-RP-F105 Sec. 3.4), linear dispersion, "
     "transfer G = omega / sinh(k h) at the seabed, Us = 2 sqrt(M0), Tu = 2 pi sqrt(M0 / M2); "
     "digitalmodel.subsea.pipeline.free_span.wave_velocity.compute_wave_velocity"
+)
+# F109 (October 2010) Eq. (3.15): tau = T / Tu with T the sea-state duration, 3 h.
+SEA_STATE_DURATION_S = 10800.0
+EXTREME_CYCLE_METHOD = (
+    "DNV-RP-F109 (October 2010) Eq. (3.15): U* = k_U Us, "
+    "k_U = 0.5 (sqrt(2 ln tau) + 0.5772 / sqrt(2 ln tau)), tau = T / Tu, T = 3 h; "
+    "digitalmodel.lookup.f109.k_u_factor"
+)
+_EXTREME_CYCLE_LIMIT = (
+    "U* is k_U times the linear-theory seabed Us (not checked against F109 Sec. 3.4.3) "
+    "and is not used in the peak loads; "
+    f"{NOT_ESTABLISHED}: T* (F109 Eq. (3.16) k_T needs k_t values by spectral "
+    "peakedness that are not held here)"
 )
 # Peak period keys in order of preference: the listed Tp, then the associated mean Tp.
 _TP_KEYS = ("tp_s", "tp_associated_mean_s")
@@ -167,6 +189,46 @@ def seabed_wave_velocity(hs: Any, tp: Any, water_depth_m: Any) -> dict[str, Any]
     }
 
 
+def extreme_cycle_velocity(
+    seabed: Any, *, sea_state_duration_s: float = SEA_STATE_DURATION_S,
+) -> dict[str, Any]:
+    """Extreme-cycle velocity amplitude ``U*`` from a seabed wave velocity.
+
+    ``seabed`` is the dict of :func:`seabed_wave_velocity`. With numeric
+    ``Us`` and ``Tu`` returns ``value`` (``U*`` in m/s), ``unit``, ``k_U``,
+    ``tau`` (number of cycles in the sea state), ``inputs``, ``method`` and
+    ``reason``, the limitation that keeps the value a gap of the case
+    (``T*`` is not established). Without them returns ``not established``
+    with the reason carried from the seabed velocity.
+    """
+    duration = _v.positive("sea_state_duration_s", sea_state_duration_s)
+    us = _numeric(seabed) if isinstance(seabed, dict) else None
+    tu = seabed.get("tu_s") if isinstance(seabed, dict) else None
+    if us == 0.0:
+        # No wave velocity reaches the seabed: U* = k_U x 0 whatever tau is.
+        return {"value": 0.0, "unit": "m/s", "k_U": f"{NOT_ESTABLISHED}: Tu not established",
+                "tau": f"{NOT_ESTABLISHED}: Tu not established",
+                "inputs": {"us_m_s": 0.0, "tu_s": tu, "sea_state_duration_s": duration},
+                "method": EXTREME_CYCLE_METHOD, "reason": _EXTREME_CYCLE_LIMIT}
+    if us is None or isinstance(tu, (str, bool)) or not isinstance(tu, (int, float)):
+        why = seabed.get("reason") if isinstance(seabed, dict) else None
+        if us is None:
+            what = "Us not established"
+        else:
+            what = "Tu not established"
+            why = tu if isinstance(tu, str) else why
+        return {"value": NOT_ESTABLISHED,
+                "reason": (f"{NOT_ESTABLISHED}: extreme-cycle velocity U*; {what}"
+                           + (f" ({why})" if isinstance(why, str) and why else ""))}
+    tau = duration / float(tu)
+    k_u = k_u_factor(tau)
+    return {
+        "value": k_u * us, "unit": "m/s", "k_U": k_u, "tau": tau,
+        "inputs": {"us_m_s": us, "tu_s": float(tu), "sea_state_duration_s": duration},
+        "method": EXTREME_CYCLE_METHOD, "reason": _EXTREME_CYCLE_LIMIT,
+    }
+
+
 def hydrodynamic_input_sets(
     region_ids: Any,
     *,
@@ -180,7 +242,8 @@ def hydrodynamic_input_sets(
     ``surface_current_m_s`` (each the cited value with unit, citation,
     locator and basis status, or ``not established`` with the reason), the
     near-bed current as a named gap, ``seabed_wave_velocity_m_s`` from
-    :func:`seabed_wave_velocity` (``reason`` holds its limitation), and
+    :func:`seabed_wave_velocity` and ``extreme_cycle_velocity_m_s`` from
+    :func:`extreme_cycle_velocity` (each ``reason`` holds its limitation), and
     ``status`` ``incomplete``. ``tp_s`` is the listed Tp where the source gives one,
     else the associated mean Tp (``key`` names which). An unlisted return
     period is refused (no interpolation).
@@ -194,6 +257,7 @@ def hydrodynamic_input_sets(
         region = load["region"]
         hs = _component(wave, "hs_m", f"region {region} lists no Hs")
         tp = _component(wave, tp_key, f"region {region} lists no peak period")
+        seabed = seabed_wave_velocity(hs, tp, env["water_depth_m"])
         sets.append({
             "set_id": case["case_id"],
             "region": region,
@@ -204,7 +268,8 @@ def hydrodynamic_input_sets(
             "surface_current_m_s": _component(
                 current, "surface_current_m_s", f"region {region} lists no surface current"),
             "near_bed_current_m_s": {"value": NOT_ESTABLISHED, "reason": _NEAR_BED_GAP},
-            "seabed_wave_velocity_m_s": seabed_wave_velocity(hs, tp, env["water_depth_m"]),
+            "seabed_wave_velocity_m_s": seabed,
+            "extreme_cycle_velocity_m_s": extreme_cycle_velocity(seabed),
             "combination": ("extreme Hs with associated mean Tp"
                             if tp_key == "tp_associated_mean_s" else load["combination"]),
             "status": "incomplete",
@@ -677,6 +742,9 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     if hset is not None:
         gaps += [hset["near_bed_current_m_s"]["reason"],
                  hset["seabed_wave_velocity_m_s"]["reason"]]
+        extreme = hset.get("extreme_cycle_velocity_m_s")
+        if isinstance(extreme, dict) and isinstance(extreme.get("reason"), str):
+            gaps.append(extreme["reason"])
     margin = absolute_stability_margin(
         weight, load["peak_horizontal_n_per_m"], load["peak_lift_n_per_m"],
         soil["friction_coefficient"], case["criteria"]["gamma_SC"]["value"],
