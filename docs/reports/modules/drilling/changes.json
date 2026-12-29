@@ -28,5 +28,30 @@
     "change": "F3 adds rig_calcs. Triplex pump_output delivered volume and flow, annular_capacity and circulation_times bottoms-up for the H8 annulus are checked by hand [H9] from 231 in³/US gal and 42 US gal/bbl; no defect is found. Eight modules remain.",
     "date": "2026-12-28",
     "revision": "E"
+  },
+  {
+    "change": "Separate shoe capacity from MASP and mud balance from applied pressure. Check shoe and influx geometry and account for rig-floor air gap.",
+    "date": "2026-12-28",
+    "revision": "F"
+  },
+  {
+    "change": "F3 adds swab_surge, reviewed at main 739ec646. Closed- and open-pipe effective velocity, Bingham swab and surge pressure, the swab and surge equivalent mud weights and the safe trip speeds in the pore-to-fracture window are checked by hand [H10]. Fix F7: transient_pressure accepted a boolean trip speed (True gave 1.475 psi); it now refuses it with TypeError, as evaluate does. Seven modules remain.",
+    "date": "2026-12-28",
+    "revision": "G"
+  },
+  {
+    "change": "Hand check H11 of the Joukowsky transient_pressure for the H10 closed string over the TD column at an assumed wave speed of 4 400 ft/s: stopping from 90 ft/min gives 146.071 psi, a 20 s ramp 66.396 psi (attenuation 2L/a over the ramp time) and a reversal to −90 ft/min 292.141 psi, from exact SI unit factors. No defect is found. The wave speed is assumed; reflections and mud compressibility stay excluded.",
+    "date": "2026-12-28",
+    "revision": "H"
+  },
+  {
+    "change": "F3 adds cementing. PrimaryCementing plan, top_of_cement_ft and placement_pressures for the D_p × D_pi body run as casing to TD with an 80 ft shoe track are checked by hand [H12] from 231 in³/US gal, 42 US gal/bbl and 12/231 psi per ppg·ft: 166.483 bbl of slurry, 309.613 bbl of displacement, a 1 677.922 psi fracture margin at the shoe and a 390.026 psi static bump differential. Fix F8: a NumPy Boolean (np.True_) passed the scalar check and became a 100 % annular excess; it is now refused with ValueError, as a Python bool is. Six modules remain.",
+    "date": "2026-12-29",
+    "revision": "I"
+  },
+  {
+    "change": "Part fix of F6: WellboreHydraulics takes an optional measured_depth (flow length along the hole, at least tvd, default tvd) and pressure_drop_annulus multiplies the friction gradient by it; ECD still divides by TVD. The vertical results H8 are unchanged. The flow-regime check and the 120 ft/min cleaning velocity stay open.",
+    "date": "2026-12-29",
+    "revision": "J"
   }
 ]

@@ -117,10 +117,17 @@ Rotation while tripping (optional): assume steady sliding at the tool-joint
 radius r, isotropic kinetic friction, axial speed v and rim speed u = omega r.
 Resolve one friction force opposite the local velocity. For V = hypot(v, u)
 the drag magnitude per metre is mu N v/V and the torque loss per metre is
-mu N r u/V. See OpenStax, University Physics Vol. 1, revision 12ebc76
-(2026-12-08), §§6.2 and 10.3 (m58304 and m58328). This application and
-the curvature sign are assumed. A published combined landing-string case
-and the SPE-11380-PA equation locators are not established. The screen
+mu N r u/V. This is the Coulomb split of Tikhonov et al. (2012), WIT
+Transactions on Engineering Sciences 76, doi:10.2495/TD120061, p. 67,
+eqs (2) and (3) (after Samuel, IADC/SPE 128059, 2010), with equal hoop and
+axial friction factors and hoop speed 0.5 omega d at the tool joint. See
+also OpenStax, University Physics Vol. 1, revision 12ebc76 (2026-12-08),
+§§6.2 and 10.3 (m58304 and m58328). Isotropic friction and the curvature
+sign are assumed. Whirl is not modelled: the paper notes (p. 67) that
+under whirl the contact-point speed can fall toward zero, so the axial
+drag can return toward the full mu N that this split reduces. A published combined
+landing-string case and the SPE-11380-PA equation locators are not
+established. The screen
 requires positive residual torque for the assumed rotation along the string.
 It does not predict stall depth, stick-slip, or a change of speed.
 
@@ -885,6 +892,8 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         if motion is not None:
             contact["method"] = (
                 f"Steady rotation during {trip}, assumed isotropic sliding. "
+                "Velocity split of Tikhonov et al. (2012), WIT Trans. Eng. Sci. 76, "
+                "doi:10.2495/TD120061, p. 67, eqs (2) and (3), with equal hoop and axial factors; "
                 "OpenStax University Physics Vol. 1 (rev 12ebc76), §§6.2, 10.3. "
                 "Soft-string normal load per metre N = hypot(a T sin(theta), W sin(theta) - b T), "
                 "build sign assumed. With tool-joint rim speed u and trip speed v, "

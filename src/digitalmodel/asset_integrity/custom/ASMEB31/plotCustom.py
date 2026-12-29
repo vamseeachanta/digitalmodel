@@ -2,8 +2,15 @@
 
 import matplotlib.pyplot as plt
 
+from .._plot_inputs import check_limit, check_series
+
 
 def plotCustom(DF, data):
+    limit = data["Axhline"]
+    check_limit(limit)
+    for column in data["PltColumns"]:
+        check_series(DF[column], column)
+
     # Define plot settings
     plt.suptitle(data['PltSupTitle'], fontsize=14, color='black')
     #it creates plot Sub-tittle, color and size
@@ -21,7 +28,8 @@ def plotCustom(DF, data):
     plt.legend()
 #     plt.legend(loc='best', bbox_to_anchor=(0.5, -0.05),
 #             fancybox=True, shadow=True, ncol=5)
-    plt.axhline(y=data['Axhline'], color='r',dashes=[4, 2])
+    plt.axhline(y=limit, color='r', dashes=[4, 2])
+
     for TextFieldsIndex in range(0, len(data['TextFields'])):
         plt.text(data['TextFields'][TextFieldsIndex]['x'], data['TextFields'][TextFieldsIndex]['y'], data['TextFields'][TextFieldsIndex]['Text'], color='b')
     # plt.axvline(x=cfg['design']['wallThickness'], color='m',dashes=[4, 2])
