@@ -851,3 +851,51 @@ def test_thread_choice_ignores_small_inputs_and_is_never_zero(monkeypatch):
         performance_monitor.psutil, "virtual_memory", lambda: SimpleNamespace(available=0.3e9, total=8e9)
     )
     assert performance_monitor.ResourceManager().calculate_optimal_threads([__file__]) == 1
+
+
+@pytest.mark.parametrize("kind", ["time_series", "linked_statistics"])
+@pytest.mark.parametrize("existing", [True, False])
+def test_failed_group_export_leaves_no_unrecorded_csv(tmp_path, monkeypatch, kind, existing):
+    from digitalmodel.solvers.orcaflex import opp_linkedstatistics as linked
+    from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
+
+    cfg = _time_series_cfg(tmp_path)
+    cfg["Analysis"]["file_name_for_overwrite"] = "case"
+    cfg.orcaflex["postprocess"]["linked_statistics"] = {}
+    output = tmp_path / "case_T.csv"
+    if existing:
+        output.write_text("tension\n900\n")
+    labels = ["T", "Axial/Shear"]
+    with pytest.raises(OSError):
+        if kind == "time_series":
+            opp = OPPTimeSeries()
+            monkeypatch.setattr(opp, "get_time_series_from_orcaflex_run",
+                                lambda *_: ([400, 410], [0, 1]))
+            cfg["time_series_settings"]["groups"] = [
+                {"Label": label, "Columns": [{"Label": "tension", "SimulationPeriod": [0, 1]}]}
+                for label in labels
+            ]
+            opp.get_time_series_data(cfg, {}, "case.sim")
+        else:
+            monkeypatch.setattr(linked.ou, "add_basic_statistics_to_df", lambda df: df)
+            frames = {label: pd.DataFrame({"tension": [400, 410]}) for label in labels}
+            linked.OPPLinkedStatistics().save_linked_statistics(frames, cfg)
+    assert list(tmp_path.iterdir()) == ([output] if existing else [])
+    if existing:
+        assert output.read_text() == "tension\n900\n"
+
+
+def test_duplicate_history_label_in_later_group_writes_nothing(tmp_path, monkeypatch):
+    from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
+
+    cfg = _time_series_cfg(tmp_path)
+    column = {"Label": "tension", "SimulationPeriod": [0, 1]}
+    cfg["time_series_settings"]["groups"] = [
+        {"Label": "linked_T", "Columns": [column]},
+        {"Label": "U", "Columns": [column, column]},
+    ]
+    opp = OPPTimeSeries()
+    monkeypatch.setattr(opp, "get_time_series_from_orcaflex_run", lambda *_: ([400, 410], [0, 1]))
+    with pytest.raises(ValueError, match="duplicate"):
+        opp.get_time_series_data(cfg, {}, "case.sim")
+    assert not list(tmp_path.iterdir())

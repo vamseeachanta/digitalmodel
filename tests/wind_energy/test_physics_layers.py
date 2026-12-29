@@ -507,3 +507,25 @@ def test_weibull_energy_with_singular_density_at_zero():
     with np.errstate(divide="raise", invalid="raise"):
         energy = curve.aep_mwh_from_weibull(resource.Weibull(0.8, 8))
     assert energy == pytest.approx(577.664126 * 8.76, rel=1e-5)
+
+
+def test_concentrated_weibull_density_and_energy():
+    # Moment solution for 15.02 and 15.04 m/s. At scale A, f(A) = k/(A e).
+    fit = resource.Weibull(1926.942027, 15.034500)
+    curve = PowerCurve.generic(3000, 100, 90)
+    with np.errstate(over="raise", invalid="raise"):
+        assert fit.pdf([fit.A, 24.0]) == pytest.approx([fit.k / (fit.A * math.e), 0.0])
+        with pytest.raises(ValueError, match="reduce du"):
+            curve.aep_mwh_from_weibull(fit)
+        # Essentially all probability lies on the rated plateau.
+        assert curve.aep_mwh_from_weibull(fit, du=0.001) == pytest.approx(26280.0)
+
+
+def test_narrow_weibull_on_linear_ramp():
+    # 100 kW per m/s through the full mass of the distribution.
+    fit = resource.Weibull(961.751053, 8.0)
+    curve = PowerCurve([0, 25], [0, 2500], [0.8, 0.8], 100, 90)
+    with pytest.raises(ValueError, match="reduce du"):
+        curve.aep_mwh_from_weibull(fit)
+    expected = 100 * 8 * math.gamma(1 + 1 / fit.k) * 8.76
+    assert curve.aep_mwh_from_weibull(fit, du=0.001) == pytest.approx(expected)

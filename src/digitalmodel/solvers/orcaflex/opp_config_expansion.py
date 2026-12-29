@@ -33,12 +33,42 @@ detailed strength inputs keep working exactly as before.
 # Standard library imports
 import copy
 import logging
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 # AdditionalData names consumed by opp_range_graph.postProcessRange when building
 # the per-variable RangeGraph DataFrame. "Max" is the canonical strength stat.
 DEFAULT_RANGE_GRAPH_ADDITIONAL_DATA = ["Max"]
 DEFAULT_SIMULATION_PERIOD = "WholeSimulation"
 DEFAULT_STATISTIC_TYPE = "Max"
+
+
+@contextmanager
+def grouped_csv_outputs(folder):
+    """Stage a worker's CSVs and restore earlier files if publication fails."""
+    with TemporaryDirectory(dir=folder) as directory:
+        staged = {}
+
+        def stage(destination):
+            path = Path(destination)
+            if path in staged:
+                raise ValueError(f"duplicate CSV destination: {path}")
+            staged[path] = Path(directory) / f"{len(staged)}.csv"
+            return staged[path]
+
+        yield stage
+        with ExitStack() as rollback:
+            for path, source in staged.items():
+                if path.is_file() or path.is_symlink():
+                    backup = source.with_suffix(".previous")
+                    path.replace(backup)
+                    rollback.callback(backup.replace, path)
+                    source.replace(path)
+                else:
+                    source.replace(path)
+                    rollback.callback(path.unlink, missing_ok=True)
+            rollback.pop_all()
 
 
 def _high_level_flag(cfg, name):

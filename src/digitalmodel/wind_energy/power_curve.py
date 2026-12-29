@@ -155,7 +155,15 @@ class PowerCurve:
         half = np.diff(edges) / 2
         mid = edges[:-1] + half
         u = mid + np.array([[-1.0], [1.0]]) * half / np.sqrt(3)
-        mean_kw = np.sum(half * self.power(u) * weibull.pdf(u))
+        weights = half * weibull.pdf(u)
+        # A finite density can still be unresolved on this speed grid.
+        # Check interval probabilities before reporting a plausible energy.
+        if weibull.k * du > weibull.A / 2:
+            with np.errstate(over="ignore"):
+                probability = np.diff(weibull.cdf(edges))
+            if np.sum(np.abs(weights.sum(axis=0) - probability)) > 1e-3:
+                raise ValueError("Weibull density is unresolved, reduce du")
+        mean_kw = np.sum(self.power(u) * weights)
         return float(mean_kw * HOURS_PER_YEAR / 1000.0)
 
     # --- construction -----------------------------------------------------

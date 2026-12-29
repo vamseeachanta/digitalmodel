@@ -11,10 +11,9 @@ Method (load-transfer marching from the tip): choose a tip displacement
 ``z_b``; the tip carries ``Q(z_b)``. Going up one element of length h, the
 axial force grows by the mobilised shaft friction ``t(z_mid) p h`` and the
 displacement grows by the elastic shortening ``(P_bottom + P_top) / 2 * h / EA``.
-On a two-point t-z spring (linear rise, then a plateau) the rising branch
-is integrated exactly from the hyperbolic solution of EA w'' = k p w and the
-element is split where the spring yields, so the result does not depend on
-the element length. Other springs use the midpoint displacement, iterated to
+Each rising linear t-z branch is integrated exactly from the hyperbolic
+solution of EA w'' = k p w, splitting the element at each crossing.
+Other branches use the midpoint displacement, iterated to
 convergence; an element too long for it to converge is refused.
 The head load and displacement at each chosen tip displacement give one point of the
 load-displacement curve, so the curve is traced without a stiffness matrix
@@ -39,6 +38,7 @@ loading (tension capacity is not established in this package).
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -69,7 +69,7 @@ def _tip_displacements(values: Any) -> list[float]:
 
 def _linear_elastic_step(curve: list[tuple[float, float]], p: float, ea: float, h: float,
                          force: float, z: float) -> tuple[float, float, float] | None:
-    """Exact march over the rising branch of a two-point t-z spring.
+    """Exact march up to the next knot on a rising t-z branch.
 
     On ``t = a + k z`` (k > 0) the element obeys EA w'' = k p w with
     w = z + a / k, so from the element bottom (w0, F) the solution is
@@ -77,16 +77,16 @@ def _linear_elastic_step(curve: list[tuple[float, float]], p: float, ea: float, 
     lam = sqrt(k p / EA), b = F / (EA lam). The spring yields where w reaches
     w_y = z_y + a / k, at x_y = ln((w_y + sqrt(w_y^2 - w0^2 + b^2)) / (w0 + b)) / lam,
     and there F_y = EA lam sqrt(w_y^2 - w0^2 + b^2). The step covers
-    min(h, x_y) whatever the element length; the plateau above x_y is constant
-    friction, which the midpoint iteration then integrates exactly.
+    min(h, x_y) whatever the element length.
 
-    Returns ``(length, force_top, z_top)``, or None when the curve is not two
-    points rising from a non-negative intercept or ``z`` is not on its rising branch.
+    Returns ``(length, force_top, z_top)``, or None off a rising branch.
     """
-    if len(curve) != 2:
+    for (z_0, t_0), (z_y, t_y) in pairwise(curve):
+        if z_0 <= z < z_y:
+            break
+    else:
         return None
-    (z_0, t_0), (z_y, t_y) = curve
-    if not (z_0 <= z < z_y) or t_0 < 0.0 or t_y <= t_0:
+    if t_y <= t_0:
         return None
     k = (t_y - t_0) / (z_y - z_0)
     shift = (t_0 - k * z_0) / k
@@ -117,15 +117,16 @@ def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
         h = segment["thickness_m"]
         p = segment["perimeter_m"]
         curve = segment["tz_kpa"]
-        elastic = _linear_elastic_step(curve, p, ea, h, force, z)
-        if elastic is not None:
+        while h > 0:
+            elastic = _linear_elastic_step(curve, p, ea, h, force, z)
+            if elastic is None:
+                break
             length, force_top, z_top = elastic
             shaft += force_top - force
             force, z = force_top, z_top
             h -= length
-            if h <= 0.0:
-                continue
-        z_mid = z
+        if h <= 0.0:
+            continue
         z_mid = z
         for _ in range(_MAX_ITERATIONS):
             friction = mobilised(curve, z_mid) * p * h

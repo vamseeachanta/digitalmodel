@@ -326,3 +326,19 @@ def test_numpy_integer_inputs_match_float_inputs():
         [{"thickness_m": np.int32(10), "perimeter_m": np.int64(3), "tz_kpa": curve}] * 4, tip,
         np.int32(1000000), [0.001], free_length_m=np.int32(0))
     assert as_int["points"] == as_float["points"]
+
+
+def test_coarse_elements_cross_all_rising_spring_branches():
+    from digitalmodel.geotechnical.pile_load_transfer import qz_curve
+
+    # Synthetic 40 m pile, six-point spring with peak at 0.01 D.
+    spring = [(0, 0), (0.00048, 30), (0.00093, 50), (0.00171, 75),
+              (0.0024, 90), (0.003, 100)]
+    segments = [{"thickness_m": 5, "perimeter_m": math.pi * 0.3, "tz_kpa": spring}] * 8
+    tip = qz_curve(0.3, 5000 * math.pi * 0.3**2 / 4)
+    trace = load_displacement_curve(segments, tip, 950000)
+    answer = head_displacement_at_load(trace, 875)
+    # First integral of EA u'' = p t(u). The area to peak is 0.187875 kPa m,
+    # and the toe terms contribute less than 1e-9 m to the head displacement.
+    expected = 0.003 + (875**2 / (2 * 950000 * math.pi * 0.3) - 0.187875) / 100
+    assert answer["head_displacement_m"] == pytest.approx(expected, abs=1e-9)
