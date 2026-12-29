@@ -16,7 +16,8 @@ infinite-bus bound (FIX 028); revision O reviews protection/arc_flash
 commissioning/test_sequence_validator and records F20; revision Q reviews
 microgrid/microgrid_ems, fixes F21 and records F22; revision R reviews
 protocols/iec61850_goose, fixes F24 and records F23; revision S reviews
-datacenter/topology and datacenter/validator and fixes F25."""
+datacenter/topology and datacenter/validator and fixes F25; revision T
+reviews datacenter/critical_power_capacity."""
 
 import argparse
 import ast
@@ -40,6 +41,7 @@ MODULE_Q = "microgrid/microgrid_ems"
 MODULE_R = "protocols/iec61850_goose"
 MODULE_S = "datacenter/topology"
 MODULE_S2 = "datacenter/validator"
+MODULE_T = "datacenter/critical_power_capacity"
 FAULT_SOURCE = "https://iaeimagazine.org/magazine/topics/short-circuit-calculations"
 OUT = "docs/reports/modules/power"
 CHANGES = [{
@@ -253,6 +255,15 @@ CHANGES = [{
         "in one path of two was reported as a single point of failure shared by both "
         "paths; each path now counts a component once. No published value change."
     ),
+}, {
+    "revision": "T", "date": "2026-12-29",
+    "change": (
+        "Adds datacenter/critical_power_capacity: public API inventory, an N+1 screen of "
+        "four 500 kW modules derated 0.8 worked by hand (one lost leaves 1200 kW: 1200 kW "
+        "carried, 1300 kW leaves 100 kW short) and the capacity-outage table of three 500 kW "
+        "units at q 0.02 (binomial 0.941192, 0.057624, 0.001176, 8e-6; LOLP 0.001184 at "
+        "900 kW, 10.372 h a year). No defect found; no published value change."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/microgrid/droop_control.py",
@@ -281,6 +292,7 @@ SOURCES = [
     "tests/power/datacenter/test_topology.py",
     "tests/power/datacenter/test_validator.py",
     "tests/power/datacenter/test_validator_spof_paths_7106.py",
+    f"{PACKAGE}/{MODULE_T}.py",
     "scripts/reports/build_power_module_report.py",
     "tests/reporting/test_power_module_report.py",
     "tests/power/microgrid/test_droop_control.py",
@@ -411,6 +423,21 @@ INVENTORY_S2 = {
                           "instance in every path); classify_local_tier (local levels 1 to 4, not "
                           "a certified Uptime tier)."),
 }
+INVENTORY_T = {
+    "critical_power_capacity_screen": (
+        "Design IT load [kW]; topology N, N+k, 2N or block_redundant; path or module ratings [kW]; "
+        "derating factors in (0, 1]; maintenance mode.",
+        "Usable capacity, load per unit, worst single failure and its shortfall [kW]; capacity-view "
+        "concurrent maintainability and fault tolerance; single points of failure; warnings."),
+    "capacity_outage_table": (
+        "Unit ratings [kW]; forced outage probability q in [0, 1] per unit.",
+        "Exact table of independent two-state units: capacity out, its probability and the "
+        "cumulative probability of that outage or more."),
+    "power_path_availability": (
+        "Unit ratings [kW]; q per unit; load [kW]; optional reserve count k.",
+        "LOLP, availability 1 - LOLP, loss-of-load hours a year (LOLP x 8760), N and whether "
+        "N + k serviceable units exist."),
+}
 INVENTORY_P = {
     "CommissioningPhase": ("-", "FAT, SAT or IST."),
     "TestStep": ("Step id; phase; description; preconditions; action; acceptance criterion; "
@@ -443,6 +470,10 @@ GOOSE = {"ied": "IED1", "access_point": "AP1", "logical_device": "LD0", "cb_ref"
          "min_time_ms": 4, "attributes": [["stVal", "BOOLEAN", True], ["q", "QUALITY", "good"]],
          "f23_times_ms": [2000, 0]}
 # [H] synthetic path of tests/power/datacenter/test_validator_spof_paths_7106.py; not a real site.
+# [H] synthetic modules and units; not a site on file.
+CRITICAL = {"module_kw": [500.0, 500.0, 500.0, 500.0], "derating": 0.8, "load_at_limit_kw": 1200.0,
+            "load_over_limit_kw": 1300.0, "unit_kw": [500.0, 500.0, 500.0],
+            "forced_outage_rates": [0.02, 0.02, 0.02], "availability_load_kw": 900.0}
 DC = {"ratings_kva": [400.0, 200.0, 100.0], "efficiencies": [0.5, 0.75, 0.8], "ups_kva": 500.0,
       "sts_kva": 500.0, "switchgear_kva": 2000.0}
 # [H] synthetic case of tests/power/protection/test_arc_flash_lee_8056.py; not a real bus.
@@ -547,6 +578,7 @@ def calculate():
         "ems": calculate_ems(),
         "goose": calculate_goose(),
         "datacenter": calculate_datacenter(),
+        "critical_power": calculate_critical_power(),
     }
 
 
@@ -765,6 +797,24 @@ def calculate_datacenter():
     }
 
 
+def calculate_critical_power():
+    """Revision T: an N+1 screen at and over its limit, and a three-unit outage table."""
+    from digitalmodel.power.datacenter import critical_power_capacity as cp
+
+    c = CRITICAL
+    screen = {f"screen_{tag}": cp.critical_power_capacity_screen(
+        load, "N+1", c["module_kw"], {"continuous": c["derating"]})
+        for tag, load in (("at_limit", c["load_at_limit_kw"]), ("over_limit", c["load_over_limit_kw"]))}
+    for result in screen.values():
+        result.pop("references", None)
+        result.pop("notice", None)
+    availability = cp.power_path_availability(c["unit_kw"], c["forced_outage_rates"], c["availability_load_kw"],
+                                              n_plus_k=1)
+    availability.pop("references", None)
+    availability.pop("notice", None)
+    return {"inputs": c, **screen, "availability": availability}
+
+
 def calculate_bess():
     """SOC limits over the sweep, the clamp-then-step example and F11 to F13."""
     from digitalmodel.power.microgrid.bess_controller import BESSController
@@ -930,6 +980,15 @@ def render(data):
     em = data["ems"]
     go = data["goose"]
     dc = data["datacenter"]
+    cpw = data["critical_power"]
+    cpa, cpo, cpv = cpw["screen_at_limit"], cpw["screen_over_limit"], cpw["availability"]
+    copt_hand = ("(1 &minus; q)<sup>3</sup>", "3 q (1 &minus; q)<sup>2</sup>", "3 q<sup>2</sup> (1 &minus; q)",
+                 "q<sup>3</sup>")
+    copt_rows = "".join(
+        f"<tr><td>{r['capacity_out']:g}</td><td>{1500.0 - r['capacity_out']:g}</td><td>{hand}</td>"
+        f"<td>{r['probability']:.6g}</td><td>{r['cumulative_probability']:.6g}</td>"
+        f"<td>{'yes' if 1500.0 - r['capacity_out'] >= cpv['load_kw'] else 'no'}</td></tr>"
+        for r, hand in zip(cpv["capacity_outage_table"], copt_hand))
     bess_rows = "".join(
         f"<tr><td>{r['soc']:.2f}</td><td>{r['max_discharge_kw']:.3f}</td>"
         f"<td>{r['max_discharge_island_kw']:.3f}</td><td>{r['max_charge_kw']:.3f}</td></tr>"
@@ -1006,6 +1065,9 @@ nav a {{ margin-right: 1em; }}
 <p><code>{MODULE_S}</code> and <code>{MODULE_S2}</code> (revision S) model a data-centre power path as an ordered chain of components and inspect several paths for shared components. Ratings are local input-side kVA with equal power factors; the effective capacity is a local lower bound, not a design-load check, and the tier levels are local rules (issue 2749), not Uptime Institute tiers [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_S, INVENTORY_S)}{inventory_rows(MODULE_S2, INVENTORY_S2)}</tbody></table>
 <p class="caption">Table 5h. Module-level public names of <code>{MODULE_S}</code> and <code>{MODULE_S2}</code>.</p>
+<p><code>{MODULE_T}</code> (revision T) screens the capacity and redundancy of data-centre power paths and gives the exact capacity-outage table and loss-of-load probability of independent two-state units. It is a capacity view only: switchgear, transfer time and common-cause failure are outside it [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_T, INVENTORY_T)}</tbody></table>
+<p class="caption">Table 5i. Module-level public names of <code>{MODULE_T}</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Curve: generator A at 59 Hz gives 1000 &times; 1 / (60 &times; 0.04) = {w['curve_a_kw']:.3f} kW. AVR: 600 &times; (480 - 470.4) / (480 &times; 0.04) = 600 &times; 9.6 / 19.2 = {w['reactive_kvar']:.3f} kVAR [H].</p>
 <p>Sharing: below saturation &Sigma;P = &Delta;f / f<sub>nom</sub> &times; (1000 / 0.04 + 500 / 0.05) = 35,000 &Delta;f / 60. For 900 kW: &Delta;f = 900 &times; 60 / 35,000 = 1.542857 Hz, f = 58.457143 Hz, P<sub>A</sub> = 25,000 &times; 1.542857 / 60 = 642.857 kW and P<sub>B</sub> = 257.143 kW. The API gives {d['frequency_hz']:.6f} Hz, {pa:.3f} kW and {pb:.3f} kW [H, S]. A reaches its rating at &Delta;f = 2.4 Hz, where the load is 1400 kW. Above that, B alone takes the increment, and the full 1500 kW is reached at 57.0 Hz. At 1450 kW, B carries 450 kW and the frequency is 60 &minus; 3 &times; 450 / 500 = 57.3 Hz.</p>
@@ -1020,7 +1082,11 @@ nav a {{ margin-right: 1em; }}
 <p>[H22] Microgrid dispatch (revision Q): the fleet is PV 300 kW at 0 $/kWh (priority 1), a BESS at 0.05 $/kWh (priority 1) and a diesel set 400 kW at 0.25 $/kWh (priority 2), so the order is PV, BESS, diesel. The BESS controller holds 100 kWh and 50 kW at 0.32 SOC with a 0.10 floor. Grid-connected, the margin is 0.32 − 0.10 = 0.22 &ge; 0.05, so the BESS gives 50 kW, and 600 kW is met by 300 + 50 + 250; the module gives {em['grid_dispatch_kw']['pv']:g}, {em['grid_dispatch_kw']['bess']:g} and {em['grid_dispatch_kw']['diesel']:g} kW. Islanded, the floor is 0.10 + 0.20 = 0.30, the margin 0.02, and the BESS gives 50 &times; 0.02 / 0.05 = 20 kW, so the diesel set carries 280 kW; the module gives {em['island_dispatch_kw']['bess']:.6f} and {em['island_dispatch_kw']['diesel']:.6f} kW. With the revision L record (H18), which trips, one cycle at 900 kW islands the grid and generates 300 + 20 + 400 = 720 kW, leaving 180 kW unserved; the module gives mode {esc(em['island_update']['mode'])}, {em['island_update']['generation_kw']:.6f} kW, {em['island_update']['unserved_kw']:.6f} kW unserved and {em['island_update']['grid_import_kw']:g} kW import at {em['island_update']['frequency_hz']:g} Hz [H, S].</p>
 <p>[H23] GOOSE publisher (revision R): IED1, access point AP1, logical device LD0, control block IED1/LLN0$GO$gcb01 with app_id 1, confRev 1, maxTime 1000 ms and minTime 4 ms, and a dataset of stVal (BOOLEAN) and q (QUALITY). Python's <code>hex(1)</code> is <code>0x1</code>, so the GOOSEControl entry is appID 0x1, and the FCDA list holds the two names and types in dataset order; the module gives appID {esc(go['scl_goose_control']['appID'])}, maxTime {go['scl_goose_control']['maxTime']} and minTime {go['scl_goose_control']['minTime']}, and FCDA {esc(", ".join(f"{f['daName']} ({f['daType']})" for f in go['scl_fcda']))}. A subscriber with app_id 1, the same dataset reference and inputs stVal and q passes (pass {go['bind_carried']['pass']}). Inputs stVal and mag give one issue, because mag is not in the dataset: “{esc(go['bind_missing']['issues'][0])}”. App_id 0x99 with inputs mag, t, mag gives three issues, the app_id mismatch and mag and t once each; the module gives {len(go['bind_app_id_and_missing']['issues'])}. App_id 0x4000 is outside the range: <code>{esc(go['app_id_above_range'])}</code> [H, S].</p>
 <p>[H24] Data-centre path (revision S): ratings 400, 200 and 100 kVA with efficiencies 0.5, 0.75 and 0.8 give a cascaded efficiency of 0.5 &times; 0.75 &times; 0.8 = 0.3 and an effective capacity of 100 &times; 0.3 = 30 kVA; the module gives {dc['cascaded_efficiency']:.6f}, {dc['bottleneck_kva']:g} kVA and {dc['effective_capacity_kva']:.6f} kVA. Propagating the losses downstream of each component gives min(400 &times; 0.3, 200 &times; 0.6, 100 &times; 0.8) = 80 kVA, so the local estimate is 62.5 % lower, as its docstring states. Two paths of UPS and STS with no shared component have no SPOF ({len(dc['spofs_independent'])} listed) and local level {dc['tier_independent']}; one switchgear in both paths is the SPOF ({esc(", ".join(dc['spofs_shared']))}) and the level falls to {dc['tier_shared']}, from UPS presence alone. An empty topology is level {dc['tier_empty']} [H, S].</p>
+<p>[H25] Critical power (revision T): four 500 kW modules on one bus, N+1, derated 0.8, give 4 &times; 500 &times; 0.8 = 1600 kW usable; the module gives {cpa['usable_kw']:g} kW. At 1200 kW each module carries 300 kW, and the loss of one leaves 1200 kW, so nothing is short (module: {cpa['worst_single_failure']['remaining_kw']:g} kW left, {cpa['worst_single_failure']['shortfall_kw']:g} kW short, concurrently maintainable: {'yes' if cpa['concurrently_maintainable'] else 'no'}); the shared output bus means it is not fault tolerant (module: fault tolerant {'yes' if cpa['fault_tolerant'] else 'no'}). At 1300 kW the loss of one leaves 1300 &minus; 1200 = 100 kW short; the module gives {cpo['worst_single_failure']['shortfall_kw']:g} kW and concurrently maintainable: {'yes' if cpo['concurrently_maintainable'] else 'no'}. Three 500 kW units with q = 0.02 follow the binomial: (0.98)<sup>3</sup> = 0.941192, 3 &times; 0.02 &times; 0.98<sup>2</sup> = 0.057624, 3 &times; 0.02<sup>2</sup> &times; 0.98 = 0.001176 and 0.02<sup>3</sup> = 8 &times; 10<sup>&minus;6</sup> (Table 5j). A 900 kW load is carried with one unit out (1000 kW) but not with two (500 kW), so LOLP = 0.001176 + 0.000008 = 0.001184 and 0.001184 &times; 8760 = 10.372 h a year; the module gives {cpv['loss_of_load_probability']:.6g}, availability {cpv['availability']:.6f} and {cpv['loss_of_load_h_per_yr']:.3f} h, with N = {cpv['units_required_n']} and N+1 met: {'yes' if cpv['meets_n_plus_k'] else 'no'} [H, S].</p>
+<table><thead><tr><th>Capacity out [kW]</th><th>Available [kW]</th><th>Hand form</th><th>Probability</th><th>Cumulative</th><th>Carries 900 kW</th></tr></thead><tbody>{copt_rows}</tbody></table>
+<p class="caption">Table 5j. Capacity-outage table of three 500 kW units with q = 0.02, and the 900 kW load check (revision T) [H, S].</p>
 <h2 id="s6">6. Checks</h2>
+<p>For revision T, the report test repeats H25 from the closed forms on the delivered results and on a fresh run; on the revision S builder its three new tests failed. No module change [T].</p>
 <p>For revision S, <code>tests/power/datacenter/test_validator_spof_paths_7106.py</code> checks H24 and the SPOF cases; it failed on the unfixed module (1 failed, 3 passed: only the case with a component listed twice in one path failed). The report test repeats H24 and F25 [T].</p>
 <p>For revision R, <code>tests/power/protocols/test_goose_binding_inputs_7106.py</code> checks the binding cases of H23; it failed on the unfixed module (2 failed, 2 passed: the cases with every input carried passed, and both cases with a missing input failed). The report test repeats H23, F23 and F24 [T].</p>
 <p>For revision P, <code>tests/power/commissioning/test_commissioning_resistance_criterion.py</code> covers the inclusive limits, unit scaling and refused readings. The report test repeats H21 and F20 [T].</p>
@@ -1082,7 +1148,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F23, open.</b> <code>GOOSEControlBlock</code> checks app_id only. A block with min_time_ms {go['inputs']['f23_times_ms'][0]} above max_time_ms {go['inputs']['max_time_ms']} is {esc(go['f23_min_above_max'])}, and a min_time_ms of {go['inputs']['f23_times_ms'][1]} is {esc(go['f23_zero_min'])}. The module states no rule for the retransmission times and no published limit is held here, so the change waits for a cited basis [S, T].</li>
 <li><b>F24, fixed in revision R.</b> <code>validate_binding</code> compared app_id and the dataset reference but did not read <code>GOOSESubscriber.inputs</code>, which the module documents as the attribute names consumed from the dataset. A subscriber consuming an attribute the dataset does not carry passed. Each missing input is now listed once as an issue [S, T].</li>
 <li><b>F25, fixed in revision S.</b> <code>TopologyValidator.find_spofs</code> counted every listing of a component instance, so a breaker listed twice in path A of two paths reached the count of two and was reported as a single point of failure shared by both paths, although path B does not contain it. Each path now counts a component once; the module gives {len(dc['f25_spofs_repeated_in_one_path'])} SPOFs for that case [S, T].</li>
-<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>microgrid_ems</code> and the rest of <code>microgrid</code>. For <code>datacenter</code>: campus cost and economics, the cooling plant, critical power capacity, commissioning, the ABS checks and EPW weather; power-factor and load-dependent loss models, and any equivalence of the local levels to Uptime Institute tiers. For <code>protocols</code>: frame encoding, retransmission timing and the IEC 61850-8-1 clauses behind the app_id range. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, instantaneous and differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
+<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>microgrid_ems</code> and the rest of <code>microgrid</code>. For <code>datacenter</code>: campus cost and economics, the cooling plant, commissioning, the block-redundant and maintenance-mode paths of <code>critical_power_capacity</code> and a textbook capacity-outage example with a printed page, the ABS checks and EPW weather; power-factor and load-dependent loss models, and any equivalence of the local levels to Uptime Institute tiers. For <code>protocols</code>: frame encoding, retransmission timing and the IEC 61850-8-1 clauses behind the app_id range. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, instantaneous and differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>For the load flow, PV reactive limits should be applied (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
@@ -1194,6 +1260,11 @@ is worked by hand (cascaded efficiency 0.3, effective capacity 30 kVA
 against a propagated 80 kVA), with SPOF cases and local tier levels. It
 fixes F25 (a component listed twice in one path was reported as shared by
 two paths).
+
+Revision T reviews `{MODULE_T}`: an N+1 screen of four 500 kW modules
+derated 0.8 at and over its limit, and the capacity-outage table of three
+500 kW units at q 0.02 (LOLP 0.001184 at 900 kW), both worked by hand. No
+defect found.
 
 Rebuild from the repository root:
 
