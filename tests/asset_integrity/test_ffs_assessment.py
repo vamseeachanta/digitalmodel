@@ -158,6 +158,25 @@ class TestGridParserFromCSV:
         np.testing.assert_allclose(grid.to_numpy(), [[0.30, 0.40], [0.35, 0.45]])
         assert GridParser.mean_thickness(grid) == pytest.approx(0.375)
 
+    @pytest.mark.parametrize("header", [(0, 1), [np.int32(0), np.int32(1)]])
+    def test_multirow_header_keeps_first_unmeasured_station(self, header):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+        from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
+
+        csv_text = "x,UT,UT\nx,A,B\n0,,\n1,0.40,0.40\n2,0.40,0.40\n"
+        grid = GridParser.from_csv(io.StringIO(csv_text), header=header, index_col=0)
+
+        assert grid.index.tolist() == [0, 1, 2]
+        assert GridParser.axial_coordinate_origin(grid) == "supplied"
+        assert grid.columns.tolist() == [("UT", "A"), ("UT", "B")]
+        assert grid.loc[0].isna().all()
+        assert GridParser.unmeasured_count(grid) == 2
+        # Four measured cells average 0.400 in, but station 0 has no readings.
+        result = Level2Engine("GML", 12, 0.5, 0.4).evaluate(grid)
+        assert result["t_am_in"] == pytest.approx(0.4)
+        assert result["rsf"] == pytest.approx(1.0)
+        assert result["verdict"] == "NOT_EVALUATED"
+
 
 class TestGridParserFromNumpy:
     """GridParser.from_numpy — 2-D array input."""

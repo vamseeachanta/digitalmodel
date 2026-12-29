@@ -270,9 +270,9 @@ class GridParser:
             input_units: Inch or millimeter unit name as in :meth:`from_dataframe`.
             skip_rows: Number of leading data rows to skip.
             skip_footer: Number of trailing data rows to skip.
-            index_col: Column to use as row labels, or None.  A column is
-                recorded as supplied axial coordinates (inches); without one
-                the row labels are recorded as generated (#3851).
+            index_col: Position of the supplied axial coordinates (inches),
+                or None for generated labels (#3851). Every record after
+                the header is a station, even when only its label is present.
 
         Returns:
             Normalised DataFrame in inches.
@@ -298,13 +298,16 @@ class GridParser:
         # The CSV reader can discard a suffix before _values sees the cell.
         if "\x00" in csv.getvalue():
             raise ValueError("Thickness grid readings must not contain NUL characters")
-        try:
-            df = pd.read_csv(csv, header=header, index_col=index_col, skip_blank_lines=False)
-        except IndexError as exc:
-            raise ValueError("index_col is outside the CSV columns") from exc
+        # With a multirow header, read_csv(index_col=...) can consume an
+        # unmeasured first station as an index-name row. Read all fields first.
+        df = pd.read_csv(csv, header=header, skip_blank_lines=False)
         # pandas can silently consume the first reading as an implicit index.
-        if index_col is None and not is_default_unit_range(df.index):
+        if not is_default_unit_range(df.index):
             raise ValueError("CSV header does not match the number of readings")
+        if index_col is not None:
+            if index_col >= len(df.columns):
+                raise ValueError("index_col is outside the CSV columns")
+            df = df.set_index(df.columns[index_col])
         df.attrs[AXIAL_COORDINATES_ATTR] = (
             GENERATED_COORDINATES if index_col is None else SUPPLIED_COORDINATES
         )
