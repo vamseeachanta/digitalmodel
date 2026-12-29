@@ -13,8 +13,8 @@ Covered: ``structure.type: mooring`` with ``analysis.solver: moordyn``. Each
 line runs from a fixed ``anchor`` to a ``fairlead`` that is a MoorDyn coupled
 point at a global position (m, z up, still water level at z = 0). Its
 ``segments`` run from the anchor to the fairlead; consecutive segments are
-joined by a free point with no mass or volume, placed on the anchor-fairlead
-chord at the cumulative length fraction (MoorDyn moves it during the initial
+joined by a free point with no mass or volume, placed by cumulative length
+along a level run from the anchor followed by a straight incline to the fairlead (MoorDyn moves it during the initial
 condition solve). Neutral keys name their unit, as in the OrcaFlex bridge.
 
 Segment keys (all required unless marked optional):
@@ -64,7 +64,7 @@ hidden. The JONSWAP shape is that of the SIMA public documentation (SIMO /
 Modelling / Environment / Waves / JONSWAP Spectra, section 1: beta = 5/4,
 sigma = 0.07 / 0.09), scaled so the full spectrum holds Hs^2/16. The band is
 cut into ``components`` equal bands; each component sits at its band midpoint
-with amplitude ``sqrt(2 S(omega) d_omega)`` and a phase drawn uniformly on
+with amplitude equal to the square root of twice its integrated band energy and a phase drawn uniformly on
 [0, 2 pi) by ``numpy.random.default_rng(seed)``, written as ``re = a cos(phase)``
 and ``im = a sin(phase)`` (MoorDyn reads the phase as ``atan2(im, re)``,
 ``SpectrumKin.cpp`` v2.7.2). Energy outside the band is not represented; the
@@ -236,12 +236,19 @@ def _jonswap_components(sea: dict[str, Any]) -> list[tuple[float, float, float, 
     gamma, n = sea["gamma"], sea["components"]
     dw = (sea["omega_max"] - sea["omega_min"]) / n
     omega = sea["omega_min"] + (np.arange(n) + 0.5) * dw
-    x = omega / wp
-    sigma = np.where(x <= 1.0, 0.07, 0.09)
-    enhancement = gamma ** np.exp(-0.5 * ((x - 1.0) / sigma) ** 2)
-    shape = 5.0 * x**-5 * np.exp(-1.25 / x**4) * enhancement
-    s = sea["hs"] ** 2 / 16.0 * normalising_factor(gamma) * shape / wp  # m^2 s/rad
-    amplitude = np.sqrt(2.0 * s * dw)
+    from scipy.integrate import quad
+
+    def shape(x):
+        sigma = 0.07 if x <= 1.0 else 0.09
+        enhancement = gamma ** math.exp(-0.5 * ((x - 1.0) / sigma) ** 2)
+        return 5.0 * x**-5 * math.exp(-1.25 / x**4) * enhancement
+
+    # Integrate in omega/wp, splitting the peak where sigma changes.
+    edges = np.linspace(sea["omega_min"], sea["omega_max"], n + 1) / wp
+    scale = sea["hs"] ** 2 / 16.0 * normalising_factor(gamma)
+    energy = [scale * quad(shape, lo, hi, points=[1.0], epsabs=0.0)[0]
+              for lo, hi in zip(edges, edges[1:])]
+    amplitude = np.sqrt(2.0 * np.array(energy))
     phase = np.random.default_rng(sea["seed"]).uniform(0.0, 2.0 * math.pi, n)
     beta = math.radians(sea["heading"])
     return [(float(w), float(a * math.cos(p)), float(a * math.sin(p)), beta)
@@ -499,21 +506,70 @@ def to_moordyn_wave_frequencies(case: dict[str, Any]) -> str | None:
     return "\n".join(rows) + "\n"
 
 
+def _publish_companion(target: Path, content: str) -> None:
+    """Create ``target`` holding ``content``, or check the one another writer made.
+
+    The text is written to a staged file first and then hard-linked to the
+    companion name, which fails if the name exists, so no writer sees a
+    partly written companion. A companion that appeared after the conflict
+    checks of :func:`write_moordyn_input` is read again and must match
+    (#8944 review round 3, point 2).
+    """
+    fd, staged_name = tempfile.mkstemp(prefix="." + target.name + ".", dir=target.parent)
+    staged = Path(staged_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(content)
+        try:
+            os.link(staged, target)
+            return
+        except FileExistsError:
+            pass
+        except OSError:
+            # No hard links on this file system: create exclusively instead.
+            try:
+                with target.open("x", encoding="utf-8") as stream:
+                    stream.write(content)
+                return
+            except FileExistsError:
+                pass
+        if target.read_text(encoding="utf-8") != content:
+            raise CaseSpecError(f"conflicting {target.name}, use a separate case directory")
+    finally:
+        staged.unlink(missing_ok=True)
+
+
 def write_moordyn_input(case: dict[str, Any], path: str | Path) -> Path:
     """Write :func:`to_moordyn_input` to ``path``.
 
     A case with a current also gets ``current_profile.txt``, and a case with a
     wave ``wave_frequencies.txt``, in the same folder, where MoorDyn looks for
-    them.
+    them. A companion that already exists, or that another writer creates
+    during this call, must hold the same text; otherwise ``CaseSpecError``
+    is raised and the deck is not written.
+
+    Accepted inputs: ``case`` is a case spec that :func:`to_moordyn_input`
+    accepts (its numeric fields are checked there); ``path`` is a str or
+    path-like naming a file whose folder exists.
     """
     path = Path(path)
-    path.write_text(to_moordyn_input(case), encoding="utf-8")
-    profile = to_moordyn_current_profile(case)
-    if profile is not None:
-        (path.parent / CURRENT_PROFILE_FILE).write_text(profile, encoding="utf-8")
-    waves = to_moordyn_wave_frequencies(case)
-    if waves is not None:
-        (path.parent / WAVE_FREQUENCIES_FILE).write_text(waves, encoding="utf-8")
+    deck = to_moordyn_input(case)
+    companions = {
+        path.parent / CURRENT_PROFILE_FILE: to_moordyn_current_profile(case),
+        path.parent / WAVE_FREQUENCIES_FILE: to_moordyn_wave_frequencies(case),
+    }
+    for target, content in companions.items():
+        if path.resolve() == target.resolve():
+            raise CaseSpecError(f"reserved MoorDyn filename {target.name}")
+        # A hard link has its own name but the companion's file identity.
+        if path.exists() and target.exists() and path.samefile(target):
+            raise CaseSpecError(f"{path.name} is the same file as {target.name}")
+        if content is not None and target.exists() and target.read_text(encoding="utf-8") != content:
+            raise CaseSpecError(f"conflicting {target.name}, use a separate case directory")
+    for target, content in companions.items():
+        if content is not None:
+            _publish_companion(target, content)
+    path.write_text(deck, encoding="utf-8")
     return path
 
 

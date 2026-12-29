@@ -1,10 +1,14 @@
 """Workflow (router) tests for the fatg_spectral_fatigue basename."""
 
 import csv
+import math
 
+import numpy as np
 import pytest
+from scipy.integrate import quad
+from scipy.interpolate import PchipInterpolator
 
-from digitalmodel.fatg_spectral_fatigue.workflow import router
+from digitalmodel.fatg_spectral_fatigue.workflow import _refined_response, router
 from digitalmodel.fatigue.fatg import FatgSeaState, fatg_annual_damage
 
 OMEGA = [0.2 + 0.1 * i for i in range(18)]
@@ -146,6 +150,133 @@ def test_router_rejects_bad_inputs(tmp_path):
     del missing_dff["fatg_spectral_fatigue"]["dff"]
     with pytest.raises(ValueError):
         router(missing_dff)
+
+
+def _diagonal(tmp_path, tz=5, omega=(0.5, 1, 1.5), stress=700):
+    return _cfg(tmp_path, member_type="diagonal", sea_states=[{"hs": 3, "tz": tz}],
+                rao={"omega_rad_per_s": list(omega), "stress_per_wave_height": [stress] * len(omega)})
+
+
+def test_coarse_grid_cannot_grant_a_pass(tmp_path):
+    cfg = _diagonal(tmp_path, 10, [0.3 * i for i in range(1, 11)], 850)
+    out = router(cfg)["fatg_spectral_fatigue"]
+    # Constant response permits exact integration of the spectrum over [0.3, 3].
+    stress = 3 * 850 * math.sqrt(math.exp(-700 / 30**4) - math.exp(-700 / 3**4))
+    damage = 31536000 / 10 * stress**3 * (1.271**3 + 0.59**3 + 0.28**3) / 10**18.2845
+    assert out["fatigue_life_years"] == pytest.approx(22.0579, abs=0.0001)
+    assert out["refined_life_years"] == pytest.approx(1 / damage, rel=1e-4)
+    assert cfg["screening_status"] == out["screening_status"] == "not established"
+    assert not out["passes"]
+    with open(out["summary_csv"], encoding="utf-8") as stream:
+        assert next(csv.DictReader(stream))["passes"] == "False"
+
+
+def test_refinement_must_converge_before_a_pass(tmp_path):
+    # Two-point band [0.28, 3] with the spectral peak at 0.389 rad/s: the
+    # 16-subdivision grid agrees with the legacy grid within 0.72% but both
+    # overstate life; the exact band integral is below the 20-year requirement.
+    out = router(_diagonal(tmp_path, 12.5, [0.28, 3.0], 900))["fatg_spectral_fatigue"]
+    stress = 3 * 900 * math.sqrt(math.exp(-700 / 37.5**4) - math.exp(-700 / 3.5**4))
+    damage = 31536000 / 12.5 * stress**3 * (1.271**3 + 0.59**3 + 0.28**3) / 10**18.2845
+    assert 1 / damage == pytest.approx(17.253251, abs=1e-6)
+    assert out["fatigue_life_years"] == pytest.approx(21.521724, abs=1e-6)
+    assert out["refined_life_years"] == pytest.approx(1 / damage, rel=1e-3)
+    assert out["refined_subdivisions"] is not None
+    assert out["screening_status"] == "not established"
+    assert not out["passes"]
+
+
+def test_sea_state_errors_cannot_cancel_in_convergence(tmp_path):
+    # Two exposed states on the band [0.3, 5.2]. From 16 to 32 subdivisions
+    # their damages move from 0.00763027 and 0.04125600 to 0.01334161 and
+    # 0.03556656 a year: the total changes by only 0.0448%, but the summed
+    # per-state change is 23.3% of the annual damage, so refinement goes on.
+    cfg = _diagonal(tmp_path, 12, [0.3, 5.2], 780)
+    cfg["fatg_spectral_fatigue"]["sea_states"] = [
+        {"hs": 3, "tz": 12, "occurrence_fraction": 0.4},
+        {"hs": 3, "tz": 8, "occurrence_fraction": 0.6},
+    ]
+    out = router(cfg)["fatg_spectral_fatigue"]
+    damage = math.fsum(
+        occ * 31536000 / tz
+        * (3 * 780 * math.sqrt(math.exp(-700 / (tz * 5.2)**4) - math.exp(-700 / (tz * 0.3)**4)))**3
+        * (1.271**3 + 0.59**3 + 0.28**3) / 10**18.2845
+        for tz, occ in ((12, 0.4), (8, 0.6))
+    )
+    assert 1 / damage == pytest.approx(19.429516, abs=1e-6)
+    assert out["fatigue_life_years"] == pytest.approx(20.467660, abs=1e-6)
+    assert out["refined_subdivisions"] == 512
+    assert out["refined_life_years"] == pytest.approx(1 / damage, rel=2e-4)
+    assert cfg["screening_status"] == out["screening_status"] == "not established"
+    assert not out["passes"]
+    with open(out["summary_csv"], encoding="utf-8") as stream:
+        assert next(csv.DictReader(stream))["passes"] == "False"
+
+
+@pytest.mark.parametrize("cast", [float, np.int32])
+def test_supplied_zero_endpoint_is_kept(tmp_path, cast):
+    # PCHIP gives -4.5e-14 at a supplied final zero; that must not be refused.
+    cfg = _cfg(tmp_path, member_type="diagonal", sea_states=[{"hs": 3, "tz": 5}],
+               rao={"omega_rad_per_s": [0.2, 0.6, 1.0, 1.4],
+                    "stress_per_wave_height": [cast(v) for v in (2100, 1400, 700, 0)]})
+    out = router(cfg)["fatg_spectral_fatigue"]
+    assert out["fatigue_life_years"] == pytest.approx(31.023366, abs=1e-6)
+    # Independent check: adaptive quadrature of PCHIP(RAO)^2 x spectrum,
+    # scaled by the closed form for a unit RAO over [0.2, 1.4].
+    shape = PchipInterpolator([0.2, 0.6, 1.0, 1.4], [2100, 1400, 700, 0])
+    c = 700 / 5**4
+    m = sum(quad(lambda w: shape(w)**2 * w**-5 * math.exp(-c / w**4), a, b,
+                 epsabs=0, epsrel=1e-12)[0] for a, b in ((0.2, 0.6), (0.6, 1), (1, 1.4)))
+    unit = (math.exp(-c / 1.4**4) - math.exp(-c / 0.2**4)) / (4 * c)
+    stress = 3 * math.sqrt(4 * c * unit) * math.sqrt(m / unit)
+    damage = 31536000 / 5 * stress**3 * (1.271**3 + 0.59**3 + 0.28**3) / 10**18.2845
+    assert 1 / damage == pytest.approx(22.429119, abs=1e-6)
+    assert out["refined_life_years"] == pytest.approx(1 / damage, rel=1e-3)
+    assert out["screening_status"] == "not established"
+
+
+def test_refined_response_keeps_supplied_ordinates():
+    omega, stress = [0.2, 0.6, 1.0, 1.4], [2100.0, 1400.0, 700.0, 0.0]
+    grid, values = _refined_response(omega, stress, 16)
+    assert len(grid) == len(values) == 3 * 16 + 1
+    assert grid[::16] == omega and values[::16] == stress
+    assert min(values) == 0.0
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(3), np.bool_(True), np.nan, None, "1", 1j])
+def test_rao_refuses_non_real_ordinates(tmp_path, bad):
+    cfg = _diagonal(tmp_path)
+    cfg["fatg_spectral_fatigue"]["rao"]["stress_per_wave_height"][2] = bad
+    with pytest.raises(ValueError, match="stress_per_wave_height"):
+        router(cfg)
+
+
+def test_grid_must_cover_exposed_spectral_peak(tmp_path):
+    with pytest.raises(ValueError, match="spectral peak"):
+        router(_diagonal(tmp_path, 2.5, [0.06 + 0.02 * i for i in range(18)]))
+
+
+@pytest.mark.parametrize("field, value", [
+    ("dff", 0.5), ("design_life_years", True), ("hs", True), ("slope", True),
+    ("slope", None), ("stress_per_wave_height", False), ("omega_rad_per_s", True),
+    ("p0", True), ("p0", "1"),
+])
+def test_invalid_inputs_cannot_grant_a_pass(tmp_path, field, value):
+    cfg = _diagonal(tmp_path)
+    settings = cfg["fatg_spectral_fatigue"]
+    state = settings["sea_states"][0]
+    if field == "p0":
+        state["spreading"] = {"p0": value, "p45": 0, "p90": 0}
+    elif field == "slope":
+        settings["sn_curve"] = {"log10_a": 18.2845, "slope": value}
+    elif field in settings["rao"]:
+        settings["rao"][field][1] = value
+    elif field == "hs":
+        state[field] = value
+    else:
+        settings[field] = value
+    with pytest.raises(ValueError, match="design fatigue factor" if field == "dff" else field):
+        router(cfg)
 
 
 def test_engine_registers_basename():

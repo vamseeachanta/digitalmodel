@@ -1,0 +1,1 @@
+- The mudmat APDL generator takes the optional #6787 results-export block (`export_load_case`), and `mudmat_distributed_loads` hands its two pressure totals to `equilibrium_gate` (#6787).

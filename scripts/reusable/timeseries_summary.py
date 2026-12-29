@@ -7,6 +7,8 @@ units. Reject gaps and short steps outside 0.5 to 1.5 times the nominal step.
 Spike and start-up flags are advisory. No samples are repaired or interpolated.
 JSON goes to stdout only. A Rayleigh most probable maximum needs at least
 two mean upcrossings and assumes a stationary narrow-band Gaussian response.
+It is the exact mode of the largest of N independent Rayleigh peaks, not the
+large-N approximation sqrt(2 ln N), which is low for short records.
 """
 
 import argparse
@@ -25,6 +27,7 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
+from digitalmodel.common import validate
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
 EXAMPLE = (
@@ -38,7 +41,9 @@ METHODS = {
     "mpm": (
         "Rayleigh narrow-band approximation for the observed window, assuming "
         "stationary Gaussian response and independent peaks. "
-        "mean + std * sqrt(2 ln N), N = observed upcrossings of the mean"
+        "mean + std * x, x = mode of the largest of N Rayleigh peaks: "
+        "(N - 1) x^2 / (exp(x^2 / 2) - 1) = x^2 - 1, N = observed upcrossings "
+        "of the mean (sqrt(2 ln N) is its large-N limit)"
     ),
     "rainflow": "ASTM E1049-85 section 5.4.4, full ranges with residual half cycles",
     "governing": "Largest absolute observed value per channel, first case name on ties",
@@ -121,7 +126,49 @@ def quality(times, values):
     return {"spike_times": spikes, "startup_transient_times": startup}
 
 
+def rayleigh_mpm_factor(n):
+    """Mode x, in standard deviations, of the largest of n Rayleigh peaks.
+
+    Accepted domain: a whole number of peaks n >= 2 that fits in a float.
+    Booleans, NaN, None, complex, timedelta and text are refused by validate.
+    The density of the largest peak is n F^(n-1) f with F = 1 - exp(-x^2/2)
+    and f = x exp(-x^2/2). Setting the derivative of its logarithm to zero,
+    with u = x^2/2, gives (n - 1) 2u / (exp(u) - 1) = 2u - 1. The left side
+    decreases and the right side increases on u > 1/2, so the root is unique.
+    It rearranges to MARIN report 33327-1-SHIPS, Appendix A3, eq. 7
+    (after Longuet-Higgins 1952): u = ln n - ln(1 - (1 - exp(-u)) / (2u)).
+    """
+    count = validate.in_range("mean upcrossings", n, 2, sys.float_info.max)
+    if not count.is_integer():
+        raise ValueError(f"mean upcrossings must be a whole number, got {n!r}")
+
+    def excess(u):
+        # Logarithm of the left side over the right side, overflow free.
+        return (
+            math.log(count - 1)
+            + math.log(2 * u)
+            - u
+            - math.log1p(-math.exp(-u))
+            - math.log(2 * u - 1)
+        )
+
+    low, high = 0.5, 1.0
+    while excess(high) > 0:
+        low, high = high, 2 * high
+    for _ in range(200):
+        middle = low + (high - low) / 2
+        if middle in (low, high):
+            break
+        low, high = (middle, high) if excess(middle) > 0 else (low, middle)
+    return math.sqrt(2 * (low + (high - low) / 2))
+
+
 def summarize(times, values):
+    """Statistics, MPM and cycles of finite times and values of equal length."""
+    validate.finite_values("times", times)
+    validate.finite_values("values", values)
+    if len(times) != len(values):
+        raise ValueError("times and values must have equal length")
     average, sigma = mean(values), pstdev(values)
     low, high = min(values), max(values)
     # Skip exact mean plateaux. A touch followed by a return is not a crossing.
@@ -129,7 +176,7 @@ def summarize(times, values):
     n = sum(not before and after for before, after in pairwise(sides))
     mpm = {"mean_upcrossings": n}
     if n >= 2:
-        mpm["value"] = average + sigma * math.sqrt(2 * math.log(n))
+        mpm["value"] = average + sigma * rayleigh_mpm_factor(n)
     else:
         mpm["reason"] = "not established, fewer than two mean upcrossings"
 
