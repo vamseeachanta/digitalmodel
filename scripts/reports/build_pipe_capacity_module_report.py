@@ -19,13 +19,14 @@ SPEC = kit.ReportSpec(
     title="Pipe capacity module analysis",
     subtitle="Regime-aware burst pressure and required wall, and the collapse-wall inverse",
     package=PACKAGE,
-    reviewed_revision="9c3fb87dea32c3c7ab44efa6f39c7232ea73932f",
+    reviewed_revision="e25b7012c69c570389dee859295c85ae6aa25ab2",
     builder="scripts/reports/build_pipe_capacity_module_report.py",
     report_test="tests/reporting/test_pipe_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
              ("burst_regime", "api_std_2rd", "api_tr_5c3", "pipe_capacity", "PipeSizing",
               "common/PipeCapacity", "custom/PipeCapacity", "_pressure_results")]
-            + [GEOMETRY_EXAMPLE, "tests/structural/pipe_capacity/test_required_wall_regime_5381.py",
+            + [GEOMETRY_EXAMPLE, "tests/structural/pipe_capacity/test_pipe_capacity_common.py",
+               "tests/structural/pipe_capacity/test_required_wall_regime_5381.py",
                "tests/structural/pipe_capacity/test_review_fixes_3323.py"],
     changes=[{"revision": "A", "date": "2026-12-22", "change":
               "Initial module report for #3323: API inventory, API RP 1111 and modified Barlow "
@@ -41,7 +42,9 @@ SPEC = kit.ReportSpec(
              {"revision": "E", "date": "2026-12-28", "change":
               "Recheck the governing wall when a single pressure case is recalculated."},
              {"revision": "F", "date": "2026-12-28", "change":
-              "Restore integer case indices after JSON reload. Size burst only for net internal pressure in API STD 2RD."}],
+              "Restore integer case indices after JSON reload. Size burst only for net internal pressure in API STD 2RD."},
+             {"revision": "G", "date": "2026-12-28", "change":
+              "Share the 30 CFR Part 250 burst calculation and retain zero-demand cases in mixed pressure sweeps."}],
     readme_intro=("inventories the public pressure-capacity API of\n"
                   "`src/digitalmodel/structural/pipe_capacity`, works a synthetic pipe through the\n"
                   "API RP 1111 and modified Barlow burst routes and the collapse-wall inverse\n"
@@ -164,9 +167,14 @@ def sections(data):
         "the largest required wall for each corrosion tag in <code>governing_load_index</code>. "
         "The highest index wins a tie. A new sweep clears both indices for that pipe, including removed "
         "codes and empty designs. The unindexed summary retains the last result written for each code.</p>"
-        "<p>In the API STD 2RD burst calculation, internal pressure at or below external pressure "
-        "requires zero burst wall before the corrosion allowance. External collapse requires a separate load case. "
-        "The regression tests use synthetic inputs. Standard conformance is not established.</p>"
+        "<p>For API STD 2RD and the shared 30 CFR Part 250 model [W], both engines record zero burst "
+        "wall before corrosion allowance when internal pressure is at or below external pressure. "
+        "The sweep continues to the next case. External collapse requires a separate load case.</p>"
+        "<p>The 30 CFR model uses the pressure difference. "
+        '<a href="https://www.govinfo.gov/content/pkg/CFR-2019-title30-vol2/pdf/CFR-2019-title30-vol2-sec250-1002.pdf">'
+        "30 CFR §250.1002(a) (2019)</a> defines P as internal design pressure. Subtracting external "
+        "pressure is a model assumption under review in #9072. The regression tests use synthetic inputs. "
+        "Regulatory conformance is not established.</p>"
         f"<p>The earlier section example remains in {kit.source_link(GEOMETRY_EXAMPLE, 'build_worked_example.py')}.</p>{inventory}",
         "<p>All inputs are synthetic round numbers; no grade from a product specification is claimed.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
