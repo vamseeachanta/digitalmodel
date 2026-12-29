@@ -45,12 +45,12 @@
     "revision": "I"
   },
   {
-    "change": "Review reconcile and work seam_offset and overlap_error by hand: a forecast on even nodes 0 to 10 s (heave t, roll t squared) against a measured record at 1 s from 2 to 8 s (heave 2t + 0.5, roll t squared) gives the heave seam offset 8.5 m, heave bias 5.5 m and RMSE sqrt(239.75 / 7), and, from the linear resampling, roll bias -3/7 and RMSE sqrt(3/7). One fix: min_overlap_samples accepted True, 0, negative, fractional and NaN values and raised TypeError for None or text (F22). It now shall be an integer >= 1. One open finding: a NaN sample in the overlap gives NaN RMSE and bias without a warning (F23).",
+    "change": "Review reconcile and work seam_offset and overlap_error by hand: a forecast on even nodes 0 to 10 s (heave t, roll t squared) against a measured record at 1 s from 2 to 8 s (heave 2t + 0.5, roll t squared) gives the heave seam offset 8.5 m, heave bias 5.5 m and RMSE sqrt(239.75 / 7), and, from the linear resampling, roll bias -3/7 and RMSE sqrt(3/7). One fix: min_overlap_samples accepted True, 0, negative, fractional and NaN values and raised TypeError for None or text (F22). It now shall be an integer >= 1. One open finding: a NaN in a measured or resampled forecast value at a measured timestamp gives NaN RMSE and bias without a warning (F23).",
     "date": "2026-12-27",
     "revision": "J"
   },
   {
-    "change": "Fix F23 in reconcile.overlap_error: a sample whose measured or forecast value is not finite is dropped from that DOF, as aggregate_skill drops MRU dropouts, and counted in dropped_samples. A DOF left with fewer than min_overlap_samples finite pairs gets None RMSE, bias and correlation instead of NaN. Worked by hand: with the revision J records and the heave sample at 5 s lost, the heave residual t + 0.5 at 2, 3, 4, 6, 7 and 8 s gives bias 33 / 6 = 5.5 m and RMSE sqrt(209.5 / 6).",
+    "change": "Fix F23 in reconcile.overlap_error: an aligned pair with a non-finite measured or resampled forecast value is dropped from that DOF and counted in dropped_samples. A DOF left with fewer than min_overlap_samples finite pairs gets None RMSE, bias and correlation instead of NaN. Worked by hand: with the revision J records and the heave sample at 5 s lost, the heave residual t + 0.5 at 2, 3, 4, 6, 7 and 8 s gives bias 33 / 6 = 5.5 m and RMSE sqrt(209.5 / 6).",
     "date": "2026-12-27",
     "revision": "K"
   },

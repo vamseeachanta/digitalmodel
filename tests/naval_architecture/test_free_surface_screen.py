@@ -18,7 +18,7 @@ from digitalmodel.naval_architecture.semisub_stability import (
 # Issue #9269 hand check: tank 20 m x 16 m, liquid 0.85 t/m3, water
 # 1.025 t/m3, 20,000 m3 displaced, solid GM 1.00 m.
 TANK = {"name": "3C", "length_m": 20.0, "breadth_m": 16.0,
-        "liquid_density_t_m3": 0.85, "fill_state": "slack"}
+        "liquid_density_t_m3": 0.85, "fill_state": "slack", "compartments": 1}
 SHIP = {"displaced_volume_m3": 20_000.0, "water_density_t_m3": 1.025,
         "solid_gm_m": 1.0}
 LOSS_ONE = (0.85 / 1.025) * (20 * 16**3 / 12) / 20_000
@@ -59,12 +59,41 @@ def test_full_and_empty_tanks_lose_nothing(state):
     assert out["effective_gm_m"] == pytest.approx(1.0)
 
 
-def test_pressed_up_and_emptied_options_regain_the_whole_loss():
+def test_fill_options_remove_only_the_free_surface_correction():
     out = slack_tank_free_surface_screen(tanks=[TANK], **SHIP)
     options = out["tanks"][0]["options"]
     for key in ("pressed_full", "emptied"):
         assert options[key]["gm_loss_m"] == 0.0
-        assert options[key]["gm_regained_m"] == pytest.approx(LOSS_ONE)
+        assert options[key]["free_surface_correction_removed_m"] == pytest.approx(LOSS_ONE)
+        assert "gm_regained_m" not in options[key]
+    limits = " ".join(out["limits"])
+    assert "unchanged loading" in limits
+    assert "recalculate displacement, KM and KG" in limits
+
+
+def test_high_tank_can_reduce_gm_when_pressed_full():
+    # USNA EN400, chapters 3–4. Freshwater box, 100 x 20 m, draft 4 m.
+    tank = dict(TANK, breadth_m=8.0)
+    out = slack_tank_free_surface_screen(tanks=[tank], displacement_t=8000, solid_gm_m=1)
+    full = out["tanks"][0]["options"]["pressed_full"]
+    assert full["free_surface_correction_removed_m"] == pytest.approx(0.090666667)
+    # Add the upper metre of liquid at 11.5 m above keel.
+    added = 20 * 8 * 1 * 0.85
+    draft = (8000 + added) / (100 * 20)
+    kg = 4 / 2 + 20**2 / (12 * 4) - 1
+    full_kg = (8000 * kg + added * 11.5) / (8000 + added)
+    full_gm = draft / 2 + 20**2 / (12 * draft) - full_kg
+    assert full_gm - out["effective_gm_m"] == pytest.approx(-0.050850, abs=5e-7)
+
+
+def test_compartments_required_even_for_an_undivided_tank():
+    tank = TANK.copy()
+    del tank["compartments"]
+    with pytest.raises(ValueError, match="compartments"):
+        slack_tank_free_surface_screen(tanks=[tank], **dict(SHIP, solid_gm_m=0.2))
+    divided = slack_tank_free_surface_screen(
+        tanks=[dict(tank, compartments=2)], **dict(SHIP, solid_gm_m=0.2))
+    assert divided["effective_gm_m"] == pytest.approx(0.129236, abs=5e-7)
 
 
 def test_tanks_ranked_by_loss_and_summed():
@@ -81,11 +110,22 @@ def test_km_kg_and_displacement_mass_route_agree():
     assert out["effective_gm_m"] == pytest.approx(1.0 - LOSS_ONE)
 
 
-def test_zero_or_negative_effective_gm_is_said_plainly():
+def test_zero_effective_gm_requires_the_gz_curve():
+    out = slack_tank_free_surface_screen(
+        tanks=[TANK], displacement_t=20_500.0, solid_gm_m=0.2830569105691057)
+    assert out["effective_gm_m"] == 0.0
+    assert out["gm_effective_positive"] is False
+    warning = " ".join(out["warnings"])
+    assert "zero initial slope" in warning and "GZ curve" in warning
+    assert "negative" not in warning and "will loll" not in warning
+
+
+def test_negative_effective_gm_is_said_plainly():
     out = slack_tank_free_surface_screen(
         tanks=[TANK], **{**SHIP, "solid_gm_m": 0.2})
     assert out["gm_effective_positive"] is False
-    assert any("zero or negative" in w for w in out["warnings"])
+    assert any("negative" in w and "unstable" in w for w in out["warnings"])
+    assert all("will loll" not in w for w in out["warnings"])
 
 
 def test_limits_cite_is_code_part_b_3_1_opened_and_checked():

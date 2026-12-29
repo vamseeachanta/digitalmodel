@@ -221,13 +221,36 @@ the hand calculation against `results.json`, a byte-identical rebuild and the ma
 """
 
 
+def _check_destination(directory, outputs):
+    """Only replace an intact earlier delivery from this builder."""
+    manifest = directory / "manifest.json"
+    targets = [manifest, *(directory / name for name in outputs)]
+    if not any(p.exists() or p.is_symlink() for p in targets):
+        return
+    conflict = FileExistsError(f"Unrelated or modified report files in {directory}")
+    if any(p.is_symlink() or not p.is_file() or p.stat().st_nlink != 1 for p in targets):
+        raise conflict
+    try:
+        previous = json.loads(manifest.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise conflict from exc
+    digests = {n: hashlib.sha256((directory / n).read_bytes()).hexdigest() for n in outputs}
+    if (not isinstance(previous, dict) or previous.get("artifacts") != digests
+            or not isinstance(previous.get("sources"), dict)
+            or Path(__file__).resolve().relative_to(ROOT).as_posix() not in previous["sources"]):
+        raise conflict
+
+
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if isinstance(output_dir, str) and not output_dir.strip():
+        raise ValueError("output directory cannot be empty")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
+    _check_destination(output_dir, outputs)
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
@@ -241,8 +264,14 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    build(parser.parse_args().output_dir)
+    parser.add_argument("--output-dir", required=True)
+    output_dir = parser.parse_args().output_dir
+    if not output_dir.strip():
+        parser.error("--output-dir cannot be empty")
+    try:
+        build(output_dir)
+    except FileExistsError as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":

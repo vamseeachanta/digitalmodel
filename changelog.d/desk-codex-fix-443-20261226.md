@@ -1,0 +1,1 @@
+- Require the tank compartment count, distinguish zero from negative initial GM and report the free-surface correction removed at unchanged loading when filling or emptying. Protect existing pump report files and correct the bracelet and motion forecast explanations.

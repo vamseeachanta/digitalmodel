@@ -75,3 +75,38 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_empty_output_dir_preserves_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_text("existing")
+    monkeypatch.setattr("sys.argv", [str(SCRIPT), "--output-dir", ""])
+    with pytest.raises(SystemExit) as exc:
+        builder().main()
+    assert exc.value.code == 2
+    assert readme.read_text() == "existing"
+    assert list(tmp_path.iterdir()) == [readme]
+    with pytest.raises(ValueError, match="empty"):
+        builder().build("")
+
+
+@pytest.mark.parametrize("name", ARTIFACTS)
+def test_unrelated_output_refused_before_writing(tmp_path, name):
+    target = tmp_path / name
+    target.write_text("unrelated")
+    with pytest.raises(FileExistsError):
+        builder().build(tmp_path)
+    assert target.read_text() == "unrelated"
+    assert list(tmp_path.iterdir()) == [target]
+
+
+def test_rebuild_protects_modified_delivery(tmp_path):
+    report = builder()
+    report.build(tmp_path)
+    report.build(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_text("local changes")
+    with pytest.raises(FileExistsError):
+        report.build(tmp_path)
+    assert readme.read_text() == "local changes"

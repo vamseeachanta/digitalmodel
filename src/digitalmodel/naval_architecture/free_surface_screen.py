@@ -1,7 +1,7 @@
 """Slack-tank free-surface screen for a ship or barge (digitalmodel #9269).
 
-One call answers: how much GM is lost to these slack tanks, and what does
-pressing a tank up, emptying it or adding one lengthwise bulkhead give back?
+The screen estimates the GM loss from slack tanks and the reduction in
+free-surface correction from filling, emptying or adding a bulkhead.
 
 The free-surface moment and the GM loss come from
 ``tank_gauging.free_surface`` (USNA EN400, Summer 2020, §4.8.3-4.8.3.1);
@@ -62,6 +62,9 @@ LIMITS = (
     "on the transverse inertia at 0 deg heel, as this tool does. The tool does "
     "not choose the tanks to include (3.1.3 to 3.1.6) or apply the small-tank "
     "exemption of 3.1.12; the fill state is the caller's.",
+    "Filling and emptying show only the free-surface correction removed at "
+    "unchanged loading. For actual GM, recalculate displacement, KM and KG "
+    "for the new loading condition and reassess all slack tanks.",
     "The loss of GM is not a stability verdict; check the GZ curve against "
     "the applicable criteria.",
 )
@@ -212,7 +215,7 @@ def _at_heel(t: Mapping[str, Any], heel_deg: float, displacement_t: float) -> di
 
 def _tank(index: int, raw: Mapping[str, Any]) -> dict:
     name = str(raw.get("name") or f"tank {index + 1}")
-    for key in ("length_m", "breadth_m", "liquid_density_t_m3", "fill_state"):
+    for key in ("length_m", "breadth_m", "liquid_density_t_m3", "fill_state", "compartments"):
         if raw.get(key) is None:
             raise ValueError(f"{name}: {key} is required (no default)")
     length, breadth = float(raw["length_m"]), float(raw["breadth_m"])
@@ -221,7 +224,7 @@ def _tank(index: int, raw: Mapping[str, Any]) -> dict:
     state = raw["fill_state"]
     if state not in _FILL_STATES:
         raise ValueError(f"{name}: fill_state must be one of {_FILL_STATES}")
-    n = raw.get("compartments", 1)
+    n = raw["compartments"]
     if isinstance(n, bool) or not isinstance(n, int) or n < 1:
         raise ValueError(f"{name}: compartments must be a whole number >= 1")
     out = {"name": name, "length_m": length, "breadth_m": breadth,
@@ -243,13 +246,13 @@ def slack_tank_free_surface_screen(
     kg_m: Optional[float] = None,
     heel_deg: Optional[float] = None,
 ) -> dict:
-    """GM lost to slack tanks, effective GM and what each remedy gives back.
+    """GM lost to slack tanks, effective GM and changes in free-surface correction.
 
     Args:
         tanks: 1 to 20 mappings with ``length_m`` (along the ship),
             ``breadth_m`` (across), ``liquid_density_t_m3``, ``fill_state``
-            (``slack``, ``empty`` or ``pressed_full``) and optionally
-            ``name`` and ``compartments`` (equal lengthwise parts, default 1).
+            (``slack``, ``empty`` or ``pressed_full``) and ``compartments`` (equal
+            lengthwise parts, 1 if undivided). The ``name`` is optional.
         displacement_t: displacement mass, or give ``displaced_volume_m3``
             with ``water_density_t_m3``.
         solid_gm_m: solid GM, or give ``km_m`` and ``kg_m``.
@@ -261,8 +264,8 @@ def slack_tank_free_surface_screen(
 
     Returns:
         A dict with ``solid_gm_m``, ``total_gm_loss_m``, ``effective_gm_m``,
-        ``gm_effective_positive``, per-tank results (loss and the pressed-full,
-        emptied and one-more-bulkhead options with the GM each regains),
+        ``gm_effective_positive``, per-tank loss and options (correction removed
+        at unchanged loading for filling or emptying, GM change for a bulkhead),
         ``ranking`` (tank names, largest loss first), ``warnings``,
         ``limits`` and ``units``; with ``heel_deg`` also ``heel_deg``,
         ``total_gz_reduction_m`` and per-tank ``at_heel`` (None for a tank
@@ -283,8 +286,8 @@ def slack_tank_free_surface_screen(
         split = _loss_one_more_bulkhead(
             *geometry, t["fill_state"], t["compartments"], delta_kg)
         options = {
-            "pressed_full": {"gm_loss_m": 0.0, "gm_regained_m": loss},
-            "emptied": {"gm_loss_m": 0.0, "gm_regained_m": loss},
+            "pressed_full": {"gm_loss_m": 0.0, "free_surface_correction_removed_m": loss},
+            "emptied": {"gm_loss_m": 0.0, "free_surface_correction_removed_m": loss},
             "one_more_lengthwise_bulkhead": {
                 "compartments": t["compartments"] + 1,
                 "arrangement": "the new bulkhead bisects one existing compartment",
@@ -300,10 +303,14 @@ def slack_tank_free_surface_screen(
     effective = gm_solid - total
     ranked = sorted(results, key=lambda r: r["gm_loss_m"], reverse=True)
     warnings = []
-    if effective <= 0.0:
+    if effective == 0.0:
         warnings.append(
-            f"Effective GM is zero or negative ({effective:.3f} m): the ship is "
-            "not stable upright with these slack tanks; it will loll or capsize.")
+            "Effective GM is zero. The GZ curve has zero initial slope. "
+            "Check the curve at finite heel to assess stability.")
+    elif effective < 0.0:
+        warnings.append(
+            f"Effective GM is negative ({effective:.3g} m). The upright equilibrium "
+            "is unstable. Check the GZ curve at finite heel.")
     if gm_solid <= 0.0:
         warnings.append("Solid GM is zero or negative before any free-surface loss.")
     extra = {}

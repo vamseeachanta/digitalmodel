@@ -454,3 +454,39 @@ def test_kernel_dropped_fails_cummins_oracle():
     cu = dict(data["cummins"], step_peak_m=2 * 8000.0 / 6000.0)
     with pytest.raises(AssertionError):
         assert_cummins_oracle(cu)
+
+
+def test_roll_correlation_compares_the_two_aligned_series():
+    measured = [t**2 for t in range(2, 9)]
+    resampled = [4, 10, 16, 26, 36, 50, 64]
+    expected = statistics.correlation(measured, resampled)
+    assert builder().calculate_reconcile()["roll"]["correlation"] == pytest.approx(expected)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Correlation compares measured and resampled forecast values" in page
+    assert f"roll correlation is {expected:.6f}" in page
+
+
+def test_f23_counts_only_nonfinite_aligned_pairs():
+    import numpy as np
+
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.models import DOF_NAMES, MotionForecast
+    from digitalmodel.motion_forecast.reconcile import overlap_error
+
+    ft = np.arange(0., 11., 2.)
+    values = np.where(ft == 4, np.nan, ft)
+    forecast = MotionForecast(t=ft, dof=dict.fromkeys(DOF_NAMES, values),
+                              origin_time=0., horizon=10.)
+    for times, dropped in [([2., 6., 8.], 0), ([2., 4., 6., 8.], 1)]:
+        mt = np.array(times)
+        measured = MeasuredMotion(t=mt, dof=dict.fromkeys(DOF_NAMES, 2 * mt + 0.5))
+        heave = overlap_error(measured, forecast)["heave"]
+        assert heave.dropped_samples == dropped
+        assert heave.rmse == pytest.approx(math.sqrt((2.5**2 + 6.5**2 + 8.5**2) / 3))
+        assert heave.bias == pytest.approx(17.5 / 3)
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    for entry in changes:
+        if entry["revision"] in ("J", "K"):
+            assert "resampled forecast" in entry["change"]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "NaN in a measured or resampled forecast value" in page
