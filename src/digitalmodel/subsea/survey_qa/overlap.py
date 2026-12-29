@@ -55,10 +55,12 @@ def _line(line, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def _index(values: np.ndarray, origin: float, cell: float) -> np.ndarray:
-    """Cell number of each value; a value on a cell edge (rel 1e-9) is on it."""
+    """Snap cell edges within the grid tolerance or map coordinate precision."""
     q = (values - origin) / cell
     edge = np.rint(q)
-    on = np.isclose(q, edge, rtol=1e-9, atol=1e-9)
+    # Each coordinate can be rounded by half a spacing before subtraction.
+    rounding = (np.spacing(np.abs(values)) + np.spacing(abs(origin))) / (2 * cell)
+    on = np.isclose(q, edge, rtol=1e-9, atol=np.maximum(1e-9, rounding))
     return np.where(on, edge, np.floor(q)).astype(np.int64)
 
 

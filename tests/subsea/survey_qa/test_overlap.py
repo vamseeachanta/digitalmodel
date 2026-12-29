@@ -74,6 +74,21 @@ def test_result_does_not_depend_on_the_map_origin():
     assert isclose(far.max_difference_m, near.max_difference_m, rel_tol=1e-12)
 
 
+@pytest.mark.parametrize("y", [4_000_000.0, 4_500_000.0])
+def test_northing_translation_preserves_special_order_failure(y):
+    first = ([0, 0], [y, y + 0.1], [10, 10.4])
+    second = ([0, 0], [y, y + 0.15], [10, 10])
+    result = grid_overlap(first, second, cell_m=0.1, order="Special")
+    # IHO S-44 ed. 6.2.0 Table 1, Special, outer-cell mean depth 10.2 m.
+    assert result.cells == 2
+    assert result.max_difference_m == pytest.approx(0.4)
+    assert result.margin_m == pytest.approx(hypot(0.25, 0.0075 * 10.2) - 0.4)
+    assert not result.within_limit
+    # A sounding 1 mm short of the edge still belongs to the first cell.
+    inside = ([0, 0], [y, y + 0.099], [10, 10.4])
+    assert grid_overlap(inside, second, cell_m=0.1, order="Special").cells == 1
+
+
 def test_numpy_integer_inputs_are_accepted():
     x = np.array([0, 1], dtype=np.int32)
     one = grid_overlap((x, x, np.array([10, 10], dtype=np.int32)),
