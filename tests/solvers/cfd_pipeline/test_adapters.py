@@ -196,3 +196,34 @@ def test_real_geometry_export(tmp_path):
     shape = Part.read(str(tmp_path / "hull.step"))
     assert shape.isValid() and len(shape.Solids) == 1 and shape.Solids[0].isClosed()
     assert shape.Volume == pytest.approx(80e9)
+
+
+def test_freecad_step_to_gmsh_volume(tmp_path):
+    """Mesh one native STEP export twice and independently read both MSH files."""
+    pytest.importorskip("FreeCAD")
+    pytest.importorskip("gmsh")
+    import meshio
+
+    adapters.geometry_stage(GEOMETRY, tmp_path, [])
+    counts = {}
+    for size_m in (0.5, 2.0):
+        name = f"hull-{size_m}.msh"
+        spec = _spec(MESH, element_size_m=size_m, output_name=name)
+        adapters.mesh_stage({**spec, "outputs": [name]}, tmp_path, [])
+
+        mesh = meshio.read(tmp_path / name)
+        cells = mesh.get_cells_type("tetra")
+        assert len(cells) > 0
+        counts[size_m] = len(cells)
+        vertices = mesh.points[cells]
+        np.testing.assert_allclose(vertices.min(axis=(0, 1)), [0, -2000, 0], atol=1e-7)
+        np.testing.assert_allclose(vertices.max(axis=(0, 1)), [10000, 2000, 2000], atol=1e-7)
+
+        # Signed tetrahedron volumes in mm³. The box is 10 × 4 × 2 = 80 m³.
+        edges = vertices[:, 1:] - vertices[:, :1]
+        volumes_mm3 = np.linalg.det(edges) / 6
+        assert np.all(volumes_mm3 > 0)
+        assert volumes_mm3.sum() / 1e9 == pytest.approx(80.0, rel=1e-9)
+
+    # Cell counts can vary by mesher version, but refinement must add cells.
+    assert counts[0.5] > counts[2.0]
