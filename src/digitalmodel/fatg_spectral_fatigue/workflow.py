@@ -101,13 +101,14 @@ def router(cfg: dict) -> dict:
         )
 
     result = integrate(omega, stress_rao)
+    fatigue_life_years = result.fatigue_life_years
+    margin = fatigue_life_years / required_years
+    screening_status = "pass" if within_limit(1.0, margin) else "fail"
+
     refined, refined_converged = _converged_refinement(
         integrate, omega, stress_rao, required_years
     )
     grid_agrees = abs(result.annual_damage / refined.annual_damage - 1) <= GRID_TOLERANCE
-    fatigue_life_years = result.fatigue_life_years
-    margin = fatigue_life_years / required_years
-    screening_status = "pass" if within_limit(1.0, margin) else "fail"
     if screening_status == "pass" and (
         not refined_converged or not grid_agrees or not within_limit(required_years, refined.fatigue_life_years)
     ):
