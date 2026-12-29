@@ -53,7 +53,7 @@ Standards declared by source: DNV-OS-E301 (2018-07).
 Interpolation validation: PASS; max_rel_error = 8.353104168761017e-15 (threshold 0.1) (a surrogate check, not independent physical validation).
 
 - Source SHA-256 `synthetic_rope_mooring_fatigue/grid.parquet`: `a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9`
-- Source SHA-256 `synthetic_rope_mooring_fatigue/manifest.yaml`: `fdcfd0dcd115b73af8fd372040a22258b94689094ca20fcaea7cb16bb65fbe21`
+- Source SHA-256 `synthetic_rope_mooring_fatigue/manifest.yaml`: `61953a86e251c0ab628e15d8ce36c7fa103cc624b3d710f376da19edaa7ed8a8`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
@@ -71,7 +71,7 @@ Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only prove
 
 ## Build
 
-Built from digitalmodel commit `d063a165a92054b2be13ac38f09e77656e1455be` on 2026-12-28 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `6f754b268eff7028f7583fc0f4063c17327182d3` on 2026-12-29 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|

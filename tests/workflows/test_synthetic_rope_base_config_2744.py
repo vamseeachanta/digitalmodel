@@ -67,3 +67,26 @@ def test_complete_example_still_runs_with_its_own_values(tmp_path):
     line = {item["line_id"]: item for item in result["lines"]}["polyester-02"]
     assert line["creep_margin"] == pytest.approx(100 * 10**-1.5 / 75, rel=1e-12)
     assert result["screening_status"] == "fail"
+
+
+def test_example_line_one_matches_the_hand_calculation(tmp_path):
+    """#2744 items 7 and 8 (gate G2): polyester-01 damage and margins, relative error <= 1e-12.
+
+    N = aD * R**-m with aD 0.259, m 13.46 (example input; DNV-OS-E301 Ch.2 Sec.2
+    Table F3), R = range / MBL, MBL 18,000 kN, knockdown 0:
+    D = 6e5 x 0.05**13.46 / 0.259 + 2.5e5 x 0.10**13.46 / 0.259 + 6e4 x 0.15**13.46 / 0.259
+      = 1.9173e-6; life = 25 / D = 1.3039e7 yr; fatigue margin = life / (25 x 60) = 8,692.8.
+    Creep: 100 x 10**((0.30 - 3600/18000) x 6.0) = 398.11 yr; margin 398.11 / 75 = 5.3081.
+    Compression: (1500/18000) / 0.05 = 1.6667.
+    """
+    bins = [(900.0, 600000), (1800.0, 250000), (2700.0, 60000)]
+    damage = sum(n * (rng / 18000.0) ** 13.46 / 0.259 for rng, n in bins)
+    result = _run(_example(), tmp_path)[MODULE]
+    line = {item["line_id"]: item for item in result["lines"]}["polyester-01"]
+    assert damage == pytest.approx(1.9173e-6, rel=1e-4)
+    assert line["total_damage"] == pytest.approx(damage, rel=1e-12, abs=0.0)
+    assert line["fatigue_life_years"] == pytest.approx(25.0 / damage, rel=1e-12, abs=0.0)
+    assert line["fatigue_margin"] == pytest.approx(25.0 / damage / 1500.0, rel=1e-12, abs=0.0)
+    assert line["creep_margin"] == pytest.approx(100.0 * 10**0.6 / 75.0, rel=1e-12, abs=0.0)
+    assert line["compression_margin"] == pytest.approx(1500.0 / 18000.0 / 0.05, rel=1e-12, abs=0.0)
+    assert line["passes"] is True
