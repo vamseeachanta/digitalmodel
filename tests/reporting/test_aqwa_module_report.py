@@ -475,3 +475,77 @@ def test_f1_description_separates_the_two_failure_paths():
     assert "AttributeError" in summary[:summary.index("</li>")]
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     assert any("AttributeError" in c["change"] for c in changes)
+
+
+@pytest.mark.parametrize("velocity", ["heave", "omega", "acceleration"])
+def test_lis_output_collision_leaves_input_intact(velocity):
+    import pandas as pd
+    from digitalmodel.hydrodynamics.aqwa.aqwa_lis_files import AqwaLISFiles
+
+    frame = pd.DataFrame({"omega": [0.5], "heave": [1.2]})
+    original = frame.copy()
+    cfg = {"output_transformation": {
+        "flag": True, "input": {"columns": {"frequency": "omega", "transform": ["heave"]}},
+        "output": {"rao_velocity": {"flag": True, "columns": [velocity]},
+                   "rao_acceleration": {"flag": True, "columns": ["acceleration"]}},
+    }}
+    with pytest.raises(ValueError, match="column"):
+        AqwaLISFiles().get_output_transformed_data(frame, cfg)
+    pd.testing.assert_frame_equal(frame, original)
+
+
+def test_heading_rms_requires_every_heading():
+    from digitalmodel.hydrodynamics.aqwa.aqwa_analysis_damping import AqwaDamping
+
+    rms = AqwaDamping().compute_heading_rms
+    with pytest.raises(ValueError, match="finite"):
+        rms([[0.6, np.nan]])
+    assert rms([[0.6, 0.8]])[0] == pytest.approx(math.sqrt(0.5))
+
+
+def test_identified_deck6_header(tmp_path):
+    from digitalmodel.hydrodynamics.aqwa.dat_frequency import (
+        parse_frequency_records, read_frequency_grid_file,
+    )
+
+    # AQWA 2025 R1 section 10.2, optional identifier in columns 5-6.
+    path = tmp_path / "grid.dat"
+    path.write_text("    AB    FDR1\n      FREQ    0    5       0.2       1.0\n"
+                    "      DIRN    1    1       0.0\n END\n")
+    assert read_frequency_grid_file(path)[0] == pytest.approx([0.2, 0.4, 0.6, 0.8, 1])
+    assert parse_frequency_records(path.read_text().splitlines())[1] == [0.0]
+    assert builder().deck6_text().splitlines()[1][10:14] == "FDR1"
+
+
+def test_deck6_explicit_frequency_padding():
+    from digitalmodel.hydrodynamics.aqwa.dat_frequency import parse_frequency_records
+
+    # Section 10.3. Only indices 1 and 2 are declared in the six F10 fields.
+    card = "      FREQ    1    2" + "".join(f"{v:10.3f}" for v in (0.2, 0.4, 0, 0, 0, 0))
+    assert parse_frequency_records([card])[0] == [0.2, 0.4]
+
+
+def test_heading_rms_rejects_hidden_measurements_and_non_numeric_inputs():
+    from io import StringIO
+    from digitalmodel.hydrodynamics.aqwa.aqwa_analysis_damping import AqwaDamping
+
+    rms = AqwaDamping().compute_heading_rms
+    sample = np.genfromtxt(StringIO("0.6,\n"), delimiter=",", usemask=True,
+                           filling_values=0, ndmin=2)
+    with pytest.raises(ValueError, match="heading amplitudes"):
+        rms(sample)
+    for bad in (None, np.nan, True, np.bool_(False), 1j, np.timedelta64(1, "ns"),
+                np.datetime64("2026-01-01"), "invalid"):
+        with pytest.raises(ValueError, match="heading amplitudes"):
+            rms([[0.6, bad], [0.8, bad]])
+    assert rms(np.empty((0, 2))).shape == (0, 2)
+    assert rms([[3, 4]], axis=np.int32(1)) == pytest.approx([math.sqrt(12.5)])
+
+
+def test_heading_rms_requires_an_integer_axis():
+    from digitalmodel.hydrodynamics.aqwa.aqwa_analysis_damping import AqwaDamping
+
+    for axis in (None, True, np.bool_(False), np.timedelta64(1, "ns"), np.nan,
+                 np.ma.masked, np.datetime64("2026-01-01"), 1j, "invalid", 1.5):
+        with pytest.raises(ValueError, match="axis"):
+            AqwaDamping().compute_heading_rms([[3, 4]], axis=axis)

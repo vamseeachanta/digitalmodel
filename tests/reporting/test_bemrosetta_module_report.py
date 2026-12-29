@@ -152,3 +152,62 @@ def test_report_has_ten_sections_and_no_nonfinite_values(committed):
                 walk(item)
 
     walk(committed)
+
+
+def test_symmetry_uses_reduced_surfaces(committed):
+    # WAMIT 7.4 section 6.1. Full wetted area 4*2 + 2*(4+2)*1 = 20.
+    assert [row["supplied_area_m2"] for row in committed["gdf_symmetry"]] == [10, 10, 5]
+
+
+def test_inward_open_surface_fails_validation(tmp_path):
+    from digitalmodel.hydrodynamics.bemrosetta import GDFHandler
+
+    module = builder()
+    path = tmp_path / "open.gdf"
+    path.write_text(module.gdf_text([face[::-1] for face in module.box_faces()[:-1]]))
+    handler = GDFHandler()
+    quality = handler.validate_mesh(handler.read(path))
+    assert not quality.has_consistent_normals
+    assert not quality.is_valid and quality.errors
+
+
+@pytest.mark.parametrize("width", [12, 6, 4])
+def test_panel_coordinates_across_records(tmp_path, width):
+    from digitalmodel.hydrodynamics.bemrosetta import GDFHandler
+
+    path = tmp_path / "box.gdf"
+    lines = builder().gdf_text(builder().box_faces()).splitlines()
+    values = " ".join(lines[4:]).split()
+    rows = [" ".join(values[i:i+width]) for i in range(0, len(values), width)]
+    path.write_text("\n".join(lines[:4] + rows))
+    mesh = GDFHandler().read(path)
+    assert mesh.n_panels == 5 and mesh.total_area == pytest.approx(20)
+
+
+def test_gdf_ignores_text_only_after_panel_read(tmp_path):
+    from digitalmodel.hydrodynamics.bemrosetta import GDFHandler
+    from digitalmodel.hydrodynamics.bemrosetta.core.exceptions import MeshError
+
+    path = tmp_path / "box.gdf"
+    lines = builder().gdf_text(builder().box_faces()).splitlines()
+    for i in range(7, len(lines), 4):
+        lines[i] += " ! panel"
+    path.write_text("\n".join(lines))
+    assert GDFHandler().read(path).total_area == pytest.approx(20)
+    for bad in ("! early", "NaN", "1j", "True", "1_0"):
+        lines[4] = "0 0 " + bad
+        path.write_text("\n".join(lines))
+        with pytest.raises(MeshError, match="line 5"):
+            GDFHandler().read(path)
+
+
+def test_gdf_panels_require_separate_records(tmp_path):
+    from digitalmodel.hydrodynamics.bemrosetta import GDFHandler
+    from digitalmodel.hydrodynamics.bemrosetta.core.exceptions import MeshError
+
+    path = tmp_path / "joined.gdf"
+    lines = builder().gdf_text(builder().box_faces()).splitlines()
+    lines[4:12] = [" ".join(lines[4:12])]
+    path.write_text("\n".join(lines))
+    with pytest.raises(MeshError, match="declares 5 panels"):
+        GDFHandler().read(path)

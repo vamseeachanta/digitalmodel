@@ -2,19 +2,19 @@
   "schema_version": 1,
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings.",
   "generator": "scripts/reports/build_aqwa_module_report.py",
-  "generator_sha256": "eccc35dccd2734c0e6b4b2d2245800b095469e2741d4f9bfe2707bf79cf409a4",
+  "generator_sha256": "081901d25d30f466262d939a97a87eb94b27a862e63483fa631d280de2887d1e",
   "sources_at_build": {
-    "src/digitalmodel/hydrodynamics/aqwa/dat_frequency.py": "ce6f4a9515bc9c15924920e498a07533fb3f459644a8e0343a7d7c15784c93e1",
+    "src/digitalmodel/hydrodynamics/aqwa/dat_frequency.py": "1ff6636af0226214c4abdb438977fe92115a45be874ac481320aab44b7e235ea",
     "src/digitalmodel/hydrodynamics/aqwa/docs/damping-basis.md": "acc4d73256bf2ad656603e69894351f51b1892111ffa106c7f8db53236757074",
     "src/digitalmodel/hydrodynamics/aqwa/damping_physics.py": "01147173923e0a74ae2a52b5c58f458337f8b7faa23a44ceb8276faba700ad1f",
-    "src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py": "d11f596c004e674dba5cef15ba18f8382d1ec13647a5f526b66985d634b5943a",
-    "src/digitalmodel/hydrodynamics/aqwa/aqwa_lis_files.py": "9606bc1254798953fe7e247bf358cd6e0bd07e778bbcaa812c2c5aa3859a3948",
-    "src/digitalmodel/hydrodynamics/aqwa/docs/agent-pack.md": "ba330b9d50429516c4e05eb7b0b831ecaf0681cb20f85b92e80a119cc5e346fb"
+    "src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py": "e4d6dcce622d31a7a100d21ba4aaf9f3e681d4ea58bbf397691e9b04275bbdaf",
+    "src/digitalmodel/hydrodynamics/aqwa/aqwa_lis_files.py": "d193f6233ce95353bb2848aca6c25aec243607b0d185b638dbe26a1f1b0a1482",
+    "src/digitalmodel/hydrodynamics/aqwa/docs/agent-pack.md": "f4d5fc621fe5d1b808d666dccedd2180d2b41fc2c8c3e3fda7ef8e2fd2249552"
   },
   "artifacts": {
-    "index.html": "0a06b32f8a72fc1848ed5755254609bae058644e0a95d71f4a394be059c081ab",
+    "index.html": "7a33dc81f87904d8276e0438562e9dbe92453b0ff9a082ffc1a901b42f89b27a",
     "results.json": "36c5bf6e81b7c92f4c16e789f135f69f82af618944e077495099adb3c6db1c00",
-    "changes.json": "6f1c1e20f665cc23eb5dabb563c1895707a9dd1bc9875600df656bafd7238eb1",
-    "README.md": "af83a8c6f3dc4a40dcaf3ccf129dcaa16cb42610137da9ebd3828a530325530f"
+    "changes.json": "0d8615db19b0b79f5bb7ba04ce05af2ae21c68c0ad2765f0a2a57d000d50c1d5",
+    "README.md": "707cb8cff528266b6e90f9fb31aa49bb24d70590b7d56d6c30ad36dfc18e7af1"
   }
 }

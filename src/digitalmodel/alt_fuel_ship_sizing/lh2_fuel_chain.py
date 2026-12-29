@@ -24,10 +24,8 @@ routed to the fuel cell) the lost mass over the voyage is added to the
 required fuel mass, which grows the tank, which grows the heat leak -- a
 fixed-point iteration that converges in a handful of passes at concept
 scale. When BOG is *consumed* (fed to the fuel-cell plant, the normal LH2
-arrangement) no extra fuel is carried, and the result flags whether the BOG
-generation rate ever exceeds the average consumption rate (in which case
-excess BOG must be vented or reliquefied and the "consumed" assumption is
-optimistic).
+arrangement), the plant takes up to the leg burn. Excess gas is counted
+as vented and added to the required fuel.
 
 Voyage profiles: :func:`size_fuel_chain_voyage` generalises the single sea
 passage to an ordered list of legs -- :class:`SeaLeg` (distance at speed)
@@ -48,6 +46,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+
+import numpy as np
 
 from digitalmodel.alt_fuel_ship_sizing.constants import (
     AMBIENT_TEMPERATURE_K,
@@ -259,6 +259,10 @@ class TankGeometry:
     length_m: float
     surface_area_m2: float
 
+    def __post_init__(self) -> None:
+        for name, value in vars(self).items():
+            _require_finite(name, value)
+
 
 @dataclass(frozen=True)
 class BoilOffResult:
@@ -377,7 +381,8 @@ def electrical_power_kw(
     """Electrical demand = shaft power / drivetrain efficiency + hotel load."""
     _require_finite("shaft_power_kw", shaft_power_kw, allow_zero=True)
     _require_finite("hotel_load_kw", hotel_load_kw, allow_zero=True)
-    if not 0.0 < eta_electric_drivetrain <= 1.0:
+    if (isinstance(eta_electric_drivetrain, (bool, np.bool_))
+            or not 0.0 < eta_electric_drivetrain <= 1.0):
         raise ValueError("eta_electric_drivetrain must be in (0, 1]")
     return shaft_power_kw / eta_electric_drivetrain + hotel_load_kw
 
@@ -389,7 +394,7 @@ def fuel_mass_flow_kg_per_h(
 ) -> float:
     """Fuel mass flow: (P_elec / eta_fc) [kW] * 3600 [s/h] / (LHV [kJ/kg])."""
     _require_finite("electrical_demand_kw", electrical_demand_kw, allow_zero=True)
-    if not 0.0 < eta_fuel_cell_lhv <= 1.0:
+    if isinstance(eta_fuel_cell_lhv, (bool, np.bool_)) or not 0.0 < eta_fuel_cell_lhv <= 1.0:
         raise ValueError("eta_fuel_cell_lhv must be in (0, 1]")
     _require_finite("lhv_mj_per_kg", lhv_mj_per_kg)
     fuel_lhv_power_kw = electrical_demand_kw / eta_fuel_cell_lhv
@@ -441,7 +446,7 @@ def boil_off(
         * tank_geometry.gross_volume_m3
         * (1.0 - tank.ullage_fraction)
     )
-    bor = 100.0 * bog_kg_per_day / full_load_mass if full_load_mass > 0.0 else 0.0
+    bor = 100.0 * bog_kg_per_day / full_load_mass
     return BoilOffResult(
         heat_leak_w=heat_leak_w,
         bog_kg_per_day=bog_kg_per_day,
@@ -459,7 +464,7 @@ def size_fuel_chain_voyage(
     tank: TankParameters,
     fuel: FuelProperties = FuelProperties(),
     fuel_margin_fraction: float = 0.10,
-    max_iterations: int = 50,
+    max_iterations: int = 100,
     tolerance_kg: float = 1e-6,
 ) -> VoyageFuelChainResult:
     """Size the fuel chain over an ordered voyage profile of legs.
@@ -469,10 +474,8 @@ def size_fuel_chain_voyage(
     drivetrain / fuel-cell efficiency chain). Port legs burn nothing but
     keep generating BOG against the inventory:
 
-    - ``bog_handling == "consumed"``: sea-leg BOG feeds the fuel cell (no
-      extra fuel carried; flagged when generation exceeds the leg's average
-      consumption rate), while *port* BOG has no burn to absorb it and is
-      always added to the required fuel.
+    - ``bog_handling == "consumed"``: sea-leg BOG feeds the fuel cell up
+      to the leg burn. Excess and all port BOG are treated as vented.
     - ``bog_handling == "lost"``: all BOG (sea and port) is vented and
       added to the required fuel.
 
@@ -520,12 +523,15 @@ def size_fuel_chain_voyage(
 
     voyage_fuel = sum(burns_kg) * (1.0 + fuel_margin_fraction)
 
+    def bog_consumed(generated: float, burn: float) -> float:
+        # Port burn is zero. Only gas actually burned offsets liquid draw.
+        return min(generated, burn) if tank.bog_handling == "consumed" else 0.0
+
     def _bog_lost_total(bog_kg_per_day: float) -> float:
         lost = 0.0
-        for leg, hours in zip(legs, durations_h):
+        for hours, burn in zip(durations_h, burns_kg):
             generated = bog_kg_per_day * hours / HOURS_PER_DAY
-            if tank.bog_handling == "lost" or isinstance(leg, PortLeg):
-                lost += generated
+            lost += generated - bog_consumed(generated, burn)
         return lost
 
     required = voyage_fuel
@@ -558,12 +564,8 @@ def size_fuel_chain_voyage(
     ):
         generated = bog.bog_kg_per_day * hours / HOURS_PER_DAY
         is_sea = isinstance(leg, SeaLeg)
-        if tank.bog_handling == "lost" or not is_sea:
-            leg_lost = generated
-            leg_consumed = 0.0
-        else:
-            leg_lost = 0.0
-            leg_consumed = generated
+        leg_consumed = bog_consumed(generated, burn)
+        leg_lost = generated - leg_consumed
         bog_lost += leg_lost
         exceeds = is_sea and not within_limit(bog.bog_kg_per_day, mdot * HOURS_PER_DAY)
         if exceeds and tank.bog_handling == "consumed":
@@ -589,8 +591,7 @@ def size_fuel_chain_voyage(
         legs_note = ", ".join(str(i) for i in exceeding_legs)
         warnings.append(
             "BOG generation exceeds the average fuel-cell consumption rate; "
-            "excess BOG must be vented or reliquefied (the 'consumed' "
-            f"assumption is optimistic) on sea leg(s) {legs_note}"
+            f"excess BOG counted as vented on sea leg(s) {legs_note}"
         )
 
     return VoyageFuelChainResult(
@@ -632,7 +633,7 @@ def size_fuel_chain(
     tank: TankParameters,
     fuel: FuelProperties = FuelProperties(),
     fuel_margin_fraction: float = 0.10,
-    max_iterations: int = 50,
+    max_iterations: int = 100,
     tolerance_kg: float = 1e-6,
 ) -> FuelChainResult:
     """Compose the fuel chain into required fuel mass and tank volumes.

@@ -72,7 +72,7 @@ def test_constant_spectrum_reproduces_stawave1():
         ship,
         OperatingPoint(5, 0),
         RegularWaves(lengths, [1, 2]),
-        ReflectionEvidence(2, 0.1, "measured", True),
+        ReflectionEvidence(2, 0.1, "measured", True, spectrum_measured=True),
     )
     assert integrate_regular_table(
         rows, [1, 2, 3], [0, 0.25, 0], omega_min=1, omega_max=3
@@ -85,7 +85,7 @@ def test_unevaluated_table_and_missing_coverage_rejected():
         ship,
         OperatingPoint(5, 0),
         RegularWaves([20 * math.pi, 20 * math.pi / 9], [1, 1]),
-        ReflectionEvidence(2, 0.1, "measured", True),
+        ReflectionEvidence(2, 0.1, "measured", True, spectrum_measured=True),
     )
     with pytest.raises(ValueError, match="coverage"):
         integrate_regular_table(
@@ -173,7 +173,7 @@ def test_calm_pm_has_zero_energy():
 
 
 SHIP_4979 = Ship(100, 20, 80, 6, 1000, 10)
-EVIDENCE_4979 = ReflectionEvidence(2, 0.1, "measured", True)
+EVIDENCE_4979 = ReflectionEvidence(2, 0.1, "measured", True, spectrum_measured=True)
 WAVES_4979 = RegularWaves([2 * math.pi * 10, 2 * math.pi * 10 / 9], [1, 2])
 
 

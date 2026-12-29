@@ -1,4 +1,4 @@
-"""Deck 6 records: AQWA Reference Manual 2025 R1, sections 10.3 and 10.4."""
+"""Deck 6 records: AQWA Reference Manual 2025 R1, sections 10.2 to 10.4."""
 import math
 import re
 from typing import Iterable
@@ -26,7 +26,7 @@ def parse_frequency_grids(lines: Iterable[str]) -> dict[int, tuple[list[float], 
         stripped = line.strip()
         if not stripped or stripped.startswith("*") or stripped == "END":
             continue
-        marker = re.fullmatch(r"FDR(\d+)", stripped, re.I)
+        marker = _fdr_header(line)
         if marker:
             structure = int(marker[1])
             if structure in grids:
@@ -63,8 +63,10 @@ def record_values(line, previous_count):
     """Read I5/I5 indices and up to six F10 values; support generated ranges."""
     try:
         first, last = int(line[10:15].strip() or "0"), int(line[15:20])
+        # Section 10.3 permits unused trailing fields on explicit records.
+        end = min(len(line), 20 + 10 * (last - first + 1)) if first else len(line)
         values = [float(line[i:i+10].replace("D", "E"))
-                  for i in range(20, len(line), 10) if line[i:i+10].strip()]
+                  for i in range(20, end, 10) if line[i:i+10].strip()]
     except ValueError as exc:
         raise ValueError(f"Malformed deck-6 card: {line.strip()}") from exc
     if not values or not all(math.isfinite(v) for v in values):
@@ -79,7 +81,14 @@ def record_values(line, previous_count):
     return values
 
 
-_FDR_HEADER = re.compile(r"FDR\d+", re.I)
+def _fdr_header(line):
+    # Section 10.2 permits an identifier in columns 5-6 before FDRn.
+    if not line[:4].strip() and not line[6:10].strip():
+        marker = re.match(r"FDR(\d+)", line[10:], re.I)
+        if marker:
+            return marker
+    # Retain the compact header accepted by the standalone reader.
+    return re.match(r"FDR(\d+)\b", line.lstrip(), re.I)
 
 
 def read_frequency_grid_file(path, structure: int = 1) -> tuple[list[float], list[float]]:
@@ -87,7 +96,7 @@ def read_frequency_grid_file(path, structure: int = 1) -> tuple[list[float], lis
 
     Only ``FDRn`` blocks are read; each runs to its ``END`` record. A last
     data card that carries ``END`` in columns 2-4 is kept as data. Deck 6
-    records follow AQWA Reference Manual 2025 R1, sections 10.3 and 10.4.
+    records follow AQWA Reference Manual 2025 R1, sections 10.2 to 10.4.
 
     Raises:
         ValueError: The file has no FDR block, the requested structure is
@@ -101,10 +110,10 @@ def read_frequency_grid_file(path, structure: int = 1) -> tuple[list[float], lis
     inside = False
     for raw in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
         stripped = raw.strip()
-        header = stripped.split()[0] if stripped else ""
-        if _FDR_HEADER.fullmatch(header):
+        header = _fdr_header(raw)
+        if header:
             inside = True
-            lines.append(header)
+            lines.append(header[0])
             continue
         if not inside:
             continue

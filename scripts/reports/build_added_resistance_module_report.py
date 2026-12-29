@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Added resistance module analysis",
     subtitle="Reflection, radiated energy in head seas, spectral mean and constant-power speed loss",
     package=PACKAGE,
-    reviewed_revision="d450f24c235b0115c7bd493a2d5fe4e12f424e49",
+    reviewed_revision="e78f5efca31de5cb1c5a0ea54ff4f9737d2f8439",
     builder="scripts/reports/build_added_resistance_module_report.py",
     report_test="tests/reporting/test_added_resistance_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -46,7 +46,9 @@ SPEC = kit.ReportSpec(
              {"revision": "D", "date": "2026-12-27", "change":
               "Rebinds the reviewed source revision to main commit d450f24c (the squash merge "
               "of #8675), which holds the bound source bytes. The earlier revision abb64db6 is "
-              "not a commit of main (#9204). No reported value changes."}],
+              "not a commit of main (#9204). No reported value changes."},
+             {"revision": "E", "date": "2026-12-28", "change":
+              "The higher Hs limit requires confirmation of a measured spectrum. The synthetic 100 m case stipulates that evidence."}],
 
     readme_intro=("covers the screening API, including the Gerritsma-Beukelman\n"
                   "force calculation and the bundled example. Revision C compares the\n"
@@ -60,7 +62,7 @@ INPUTS = {
              "density_kg_m3": 1025.0, "gravity_m_s2": 9.81},
     "operating_point": {"speed_m_s": 6.0, "heading_deg": 0.0},
     "evidence": {"hs_m": 1.5, "bow_acceleration_m_s2": 0.2, "height_basis": "measured",
-                 "short_waves_confirmed": True},
+                 "short_waves_confirmed": True, "spectrum_measured": True},
     "spectrum": {"tp_s": 8.0, "omega_min": 0.4, "omega_max": 3.0, "n_points": 200},
     "regular_table": {"wavelength_m": [400.0, 5.0], "amplitude_m": [1.0, 1.0]},
     "propulsion": {"propulsive_efficiency": 0.7, "curve_speed_m_s": [0.0, 3.0, 6.0, 9.0],
@@ -159,7 +161,7 @@ def calculate(scratch):
     sp, rt, pr = INPUTS["spectrum"], INPUTS["regular_table"], INPUTS["propulsion"]
     result = stawave1(ship, point, evidence)
     beam_sea = stawave1(ship, OperatingPoint(6.0, 60.0), evidence)
-    rough = stawave1(ship, point, ReflectionEvidence(2.3, 0.2, "measured", True))
+    rough = stawave1(ship, point, ReflectionEvidence(2.3, 0.2, "measured", True, spectrum_measured=True))
     rows = stawave1_equivalent_regular_table(
         ship, point, RegularWaves(tuple(rt["wavelength_m"]), tuple(rt["amplitude_m"])), evidence)
     band = pm_spectrum(evidence.hs_m, sp["tp_s"], omega_min=sp["omega_min"],
@@ -184,7 +186,7 @@ def calculate(scratch):
         "gate_heading_60_reason": beam_sea.reason,
         "gate_hs_limit_m": 2.25 * (ship.length_pp_m / 100) ** 0.5,
         "gate_hs_2p3_status": rough.status.value,
-        "gate_hs_2p3_reason": applicability(ship, point, ReflectionEvidence(2.3, 0.2, "measured", True)),
+        "gate_hs_2p3_reason": applicability(ship, point, ReflectionEvidence(2.3, 0.2, "measured", True, spectrum_measured=True)),
         "equivalent_k_n_m2": rows[0].resistance_n / rows[0].amplitude_m**2,
         "equivalent_transfer": rows[0].transfer,
         "equivalent_omega_rad_s": [row.omega_rad_s for row in rows],
@@ -222,7 +224,7 @@ def sections(data):
     numbers = kit.number_rows([
         ("STAWAVE-1 coefficient C", c, "N/m²", "[R, H1]"),
         ("STAWAVE-1 resistance, Hs 1.5 m", ra, "N", "[R, H1]"),
-        ("Hs limit, measured, Lpp 100 m", data["gate_hs_limit_m"], "m", "[R, H1]"),
+        ("Hs limit, measured spectrum, Lpp 100 m", data["gate_hs_limit_m"], "m", "[R, H1]"),
         ("Equivalent regular K = 8C", data["equivalent_k_n_m2"], "N/m²", "[R, H2]"),
         ("Equivalent transfer K/(ρgB²/Lpp)", data["equivalent_transfer"], "dimensionless", "[R, H2]"),
         ("Band variance m0", data["pm_variance_m2"], "m²", "[S, H3]"),
@@ -273,7 +275,7 @@ def sections(data):
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Ship", "Lpp 100 m, B 16 m, bow length L_BWL 20 m, T 6 m, ρ 1025 kg/m³, g 9.81 m/s²", "Synthetic"),
             ("Operating point", "U 6 m/s, heading 0° (head seas)", "Synthetic"),
-            ("Sea-state evidence", "Hs 1.5 m measured, bow acceleration 0.2 m/s², short waves confirmed", "Synthetic"),
+            ("Sea-state evidence", "Hs 1.5 m and spectrum measurement stipulated, bow acceleration 0.2 m/s², short waves confirmed", "Synthetic"),
             ("Gate cases", "heading 60°; Hs 2.3 m", "Synthetic"),
             ("Spectrum", "Pierson-Moskowitz, Tp 8 s, ω 0.4 to 3.0 rad/s, 200 points", "Synthetic"),
             ("Equivalent table", "λ 400 m and 5 m, amplitude 1 m", "Synthetic"),
@@ -283,7 +285,7 @@ def sections(data):
             ("H6 head wave", "λ = 12 m, a = 0.1 m, U = 5 × 0.5144 = 2.572 m/s, g = 9.81 m/s². Station inputs in results.json under sailsim_m7", "[M7]; q assumed (writer's own run)"),
             ("H7 example", "Lpp 200 m, B = L_BWL = 32 m, ρ = 1000 kg/m³, g = 10 m/s², U = 10 m/s, η = 0.5, head seas. A and B have Hs = 1 and 2 m, Tp = 4 and 5 s, bow acceleration = 0.1 and 0.2 m/s²", "assumed [X]"),
         ], "Table 3.1. Inputs and sources."),
-        "<p>[R] STAWAVE-1 (ITTC 7.5-04-01-01.1, 2024 rev. 08, Appendix G.1, Eq. G-1): R = C·Hs² with C = ρ g B √(B/L_BWL)/16. It is evaluated only when |heading| ≤ 45°, the bow acceleration is below 0.05 g, Hs ≤ 2.25 √(Lpp/100) for a measured height (1.5 for an observed one, section 6.3) and short waves are confirmed externally. The equivalent regular table uses K = 8C, from Hs = 4√m0 and R̄ = 2K m0. [S] R̄ = 2∫S(ω)·R/a² dω (ITTC 7.5-02-07-02.2, 2024 rev. 07, Eq. 19), trapezoidal, with cutoffs equal to the grid ends; the PM band is normalised so that its trapezoidal m0 equals Hs²/16, and the omitted fraction is exp(−1.25(ωp/ω_min)⁴) + 1 − exp(−1.25(ωp/ω_max)⁴). [P] Added shaft power R·U/η; speed loss bisects (R0(U) + R_add(U))·U/η = R0(U0)·U0/η on [0, U0] (ITTC 7.5-02-07-02.8, 2024 rev. 02, section 2.5.4). No resistance factor or margin is applied.</p>"
+        "<p>[R] STAWAVE-1 (ITTC 7.5-04-01-01.1, 2024 rev. 08, Appendix G.1, Eq. G-1): R = C·Hs² with C = ρ g B √(B/L_BWL)/16. It is evaluated only when |heading| ≤ 45°, the bow acceleration is below 0.05 g, Hs ≤ 2.25 √(Lpp/100) for measured Hs with a confirmed measured spectrum (factor 1.5 otherwise, sections 6.3 and 7.6.5) and short waves are confirmed externally. The equivalent regular table uses K = 8C, from Hs = 4√m0 and R̄ = 2K m0. [S] R̄ = 2∫S(ω)·R/a² dω (ITTC 7.5-02-07-02.2, 2024 rev. 07, Eq. 19), trapezoidal, with cutoffs equal to the grid ends; the PM band is normalised so that its trapezoidal m0 equals Hs²/16, and the omitted fraction is exp(−1.25(ωp/ω_min)⁴) + 1 − exp(−1.25(ωp/ω_max)⁴). [P] Added shaft power R·U/η; speed loss bisects (R0(U) + R_add(U))·U/η = R0(U0)·U0/η on [0, U0] (ITTC 7.5-02-07-02.8, 2024 rev. 02, section 2.5.4). No resistance factor or margin is applied.</p>"
         "<p>[E] For head waves k = 2π/λ, ω = √(gk), ωₑ = ω + kU. With x forward, positive bow-up pitch "
         "and exp(iωₑt), relative velocity v = a[iωₑ(h + xp) − Up − w]. The corrected damping is "
         "d = b − U dm/dx. For I = ∫d|v|² dx, the encounter work is πI/ωₑ and R = kI/(2ωₑ). "
@@ -305,7 +307,7 @@ def sections(data):
         f"gives 4124.129 W. Multiplication by k/(2ωₑ) gives {m7['resistance_n']:.6f} N, "
         f"a difference of {m7['difference_n']:.3f} N from the energy column [M7].</p>"
         "<p>[H7] For the assumed short head waves, C = 1000 × 10 × 32/16 = 20 000 N/m². "
-        "Both bow accelerations are below 0.5 m/s² and both heights below 2.25√2 m [R]. "
+        "Both bow accelerations are below 0.5 m/s² and both heights below 1.5√2 m without spectrum measurement [R]. "
         "Direct and spectral forces are 20 and 80 kN. At 10 m/s these add 400 and 1600 kW. "
         "With R₀ = 1000U² N sampled every 2 m/s from rest to 10 m/s, interpolate linearly. "
         "For A on [8,10] solve (18 000U − 60 000)U = 10⁶. For B on [6,8] solve "

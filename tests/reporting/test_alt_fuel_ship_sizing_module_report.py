@@ -213,6 +213,77 @@ def test_wrong_trade_study_value_fails_oracle():
         assert_trade_study_oracle(data)
 
 
+def test_sea_boil_off_cannot_exceed_burn():
+    import digitalmodel.alt_fuel_ship_sizing as af
+
+    legs = [af.SeaLeg(200, 10, 950), af.SeaLeg(100, 5, 0)]
+    tank = af.TankParameters(**builder().TANK, bog_handling="consumed")
+    result = af.size_fuel_chain_voyage(legs, 950, 10, 0.95, 0.5, tank)
+    # 20 h at 10 kW hotel demand. Excess gas is vented without reserve margin.
+    burn = 20 * 10 * 3.6 / (0.50 * 119.96)
+    slow = result.legs[1]
+    close(slow.bog_consumed_kg, burn)
+    close(slow.bog_lost_kg, slow.bog_generated_kg - burn)
+    close(result.required_fuel_mass_kg, result.voyage_fuel_kg + slow.bog_lost_kg)
+    assert result.required_fuel_mass_kg == pytest.approx(1377.679, abs=0.001)
+    assert result.gross_tank_volume_m3 == pytest.approx(21.136, abs=0.001)
+
+
+def test_passenger_total_uses_both_counts():
+    import numpy as np
+    from digitalmodel.alt_fuel_ship_sizing import tonnage
+
+    # ITC Reg 4, 260 passengers. The passenger term uses 100 + 160/10.
+    result = tonnage(50000, 30000, 10, 15, np.uint8(100), np.uint8(160))
+    assert result.net_tonnage == pytest.approx(7221.363, abs=0.001)
+
+
+def test_polar_requires_finite_angles():
+    import digitalmodel.alt_fuel_ship_sizing as af
+
+    def polar(end):
+        return af.SailCoefficients.from_lists(
+            "synthetic", [0, 90, end], [0, 1, 0], [0.1, 0.2, 1], "hand check"
+        )
+
+    with pytest.raises(ValueError, match="finite"):
+        polar(math.nan)
+    with pytest.raises(ValueError, match="finite"):
+        polar(180).at(math.nan)
+    result = af.sail_forces_apparent(polar(180), 1000, 10, 120, 1.225)
+    assert result.thrust_n == pytest.approx(49654, abs=1)
+
+
+def test_boil_off_requires_valid_geometry():
+    import digitalmodel.alt_fuel_ship_sizing as af
+
+    tank = af.TankParameters(**builder().TANK)
+    with pytest.raises(ValueError, match="gross_volume"):
+        af.boil_off(af.TankGeometry(math.nan, 2, 10, 22 * math.pi), tank)
+    result = af.boil_off(af.TankGeometry(10 * math.pi, 2, 10, 22 * math.pi), tank)
+    assert result.bog_rate_percent_per_day == pytest.approx(3.2692, abs=0.0001)
+
+
+@pytest.mark.parametrize("drive,cell", [(True, 0.5), (0.95, True)])
+def test_fuel_efficiencies_reject_booleans(drive, cell):
+    import digitalmodel.alt_fuel_ship_sizing as af
+
+    with pytest.raises(ValueError, match="eta_"):
+        af.size_fuel_chain_voyage([af.SeaLeg(300, 10)], 950, 100, drive, cell,
+                                  af.TankParameters(**builder().TANK))
+
+
+def test_signed_lift_in_report():
+    import digitalmodel.alt_fuel_ship_sizing as af
+
+    polar = af.SailCoefficients.from_lists("synthetic", [0, 90], [0, -1], [0, 0.2], "hand")
+    result = af.sail_forces_apparent(polar, 1000, 10, 90, 1.225, 10)
+    assert (result.cl, result.lift_n) == pytest.approx((-1, -61250))
+    assert result.heeling_moment_nm == pytest.approx(122500)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Side force and heeling moment are magnitudes" in page
+
+
 # Revision G: the constants re-read from the NIST Chemistry WebBook (SRD 69).
 # Fluid values: "Thermophysical Properties of Fluid Systems", isobaric data at
 # 0.101325 MPa, default reference state; enthalpy of vaporization is the vapour

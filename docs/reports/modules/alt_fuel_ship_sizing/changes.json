@@ -38,5 +38,10 @@
     "change": "Reviews workflow: the router on a 200 nm single passage at 10 kn returns the size_fuel_chain values and a fuel cost of price x required mass, worked by hand. Fixes F14: economics.fuel_price_per_kg bypassed the numeric parser, so the text 'nan' gave a NaN fuel cost, true a price of 1, a negative price a negative cost and the text '4750' was accepted; the price must now be a finite non-negative number. Fixes F15: a non-mapping fuel, economics, trade_study or tonnage section raised AttributeError; it now raises ValueError naming the section. The worked cases are unchanged.",
     "date": "2026-12-29",
     "revision": "H"
+  },
+  {
+    "change": "Count excess sea boil-off as vented. Check geometry, efficiencies and polar angles, sum passenger counts as integers and identify signed lift.",
+    "date": "2026-12-29",
+    "revision": "I"
   }
 ]

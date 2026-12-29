@@ -18,5 +18,10 @@
     "change": "Show tip displacement to two decimals and correct the conversion and input limits.",
     "date": "2026-12-27",
     "revision": "D"
+  },
+  {
+    "change": "Bind revision D to the squash merge of #9261 on main (4ee63711). The reviewed package and worked values are unchanged.",
+    "date": "2026-12-29",
+    "revision": "E"
   }
 ]

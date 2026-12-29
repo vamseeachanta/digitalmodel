@@ -47,6 +47,10 @@ CHANGES = [
      "the six natural periods and effective masses. F2 now states that the "
      "four-decimal rounding loss depends on frequency, with a worked case. "
      "No value in results.json changed."},
+    {"revision": "C", "date": "2026-12-27", "change":
+     "Refuse conflicting LIS columns and incomplete heading data. Read identified Deck 6 headers and padded explicit records."},
+    {"revision": "D", "date": "2026-12-28", "change":
+     "Reject masked headings and invalid LIS samples. Preserve existing columns and skip disabled outputs."},
 ]
 SOURCES = {
     "A": (f"{PACKAGE}/dat_frequency.py",
@@ -73,7 +77,7 @@ SOURCES = {
           "results against hand arithmetic or the basis, inputs against restated "
           "literals, and a mutation check that each wrong value is refused."),
     "I": ("tests/hydrodynamics/aqwa/test_lis_transform_flags.py",
-          "Regression test for finding F1, all four flag combinations."),
+          "LIS flag combinations, disabled inputs, invalid samples and column collisions."),
 }
 
 # --- Worked example 1: deck-6 frequency and direction grids [A, B] -----------
@@ -88,7 +92,7 @@ DECK6 = {
 def deck6_text():
     lines = ["*synthetic deck-6 records, two structures"]
     for structure, cards in DECK6.items():
-        lines.append(f"FDR{structure}")
+        lines.append(f"    AB    FDR{structure}")
         for card, first, last, values in cards:
             lines.append(f"      {card}{first:5d}{last:5d}"
                          + "".join(f"{v:10.4f}" for v in values))
@@ -345,7 +349,7 @@ def render(data):
 {numbers}
 
 <h2 id="s4">4. Analysis Methodology</h2>
-<p>Deck 6 [A, B]. Cards are read by column: card name in columns 7-10, first and last index in I5 fields, values in F10 fields. HRTZ is in Hz, FREQ in rad/s and PERD in s; all are converted to rad/s and must increase strictly. An index of zero generates evenly spaced values between two endpoints. DIRN is kept in degrees within &plusmn;180.</p>
+<p>Deck 6 [A, B]. The synthetic headers place AB in columns 5-6 and FDRn in columns 11-14 (AQWA 2025 R1 §10.2). Explicit cards use only the declared values (§10.3). Cards are read by column: card name in columns 7-10, first and last index in I5 fields, values in F10 fields. HRTZ is in Hz, FREQ in rad/s and PERD in s; all are converted to rad/s and must increase strictly. An index of zero generates evenly spaced values between two endpoints. DIRN is kept in degrees within &plusmn;180.</p>
 <p>Viscous damping [B, D]. Equating the cycle-mean power of F = &frac12;&rho;C<sub>d</sub>A|u|u and Bu for u = U cos &omega;t gives B = (4/(3&pi;)) &rho; C<sub>d</sub> A U (E1). Translation uses U = &omega;X with X = a &times; RAO (E2). Rotation uses local velocity r&omega;&theta; and a further r<sup>2</sup>, so B44 = (4/(3&pi;)) &rho; C<sub>d</sub> A |r|<sup>3</sup> &omega; &theta; (E3). The RAO across headings is reduced to the root of the mean of squares; this is a representative harmonic amplitude, not a sea-state statistic.</p>
 <p>Combination [D]. Radiation, viscous and optional external damping add; each share is its value over the total, and a zero total gives zero shares.</p>
 <p>Resonance [B, C]. The undamped equation gives &omega;<sub>n</sub><sup>2</sup>(I + A(&omega;<sub>n</sub>)) = C, with A interpolated linearly in the grid and exactly one in-grid root required (E4). B<sub>critical</sub> = 2(I + A(&omega;<sub>n</sub>))&omega;<sub>n</sub> and &zeta; = B(&omega;<sub>n</sub>)/B<sub>critical</sub> (E5).</p>
@@ -369,7 +373,7 @@ def render(data):
 <ol>
 <li>F1 (fixed). <code>transform_by_data_key</code> returned the data frame only from inside its flag branch, and <code>None</code> with its flag off. Two failure paths followed. With velocity on and acceleration off, or with both off, <code>get_output_transformed_data</code> returned <code>None</code> and <code>AqwaLISFiles.router</code> passed it to the CSV writer. With velocity off and acceleration on, the velocity step replaced the frame with <code>None</code> and the acceleration step then raised <code>AttributeError</code> on <code>None.apply</code>, before the writer was reached. The existing tests called the function only with the flag on. The return now follows the branch; [I] covers the four combinations.</li>
 <li>F2 (open). The transform rounds velocity and acceleration to four decimal places, so the loss depends on frequency. For X = 1e-5, at 0.5 rad/s both 5e-6 and 2.5e-6 round to zero, while at 4 rad/s the acceleration 1.6e-4 rounds to 0.0002. The frequency column is not checked to be in rad/s; a period column would give wrong values without an error.</li>
-<li>F3 (open). <code>compute_heading_rms</code> ignores NaN headings through <code>nanmean</code>, while the damping path in [C] refuses non-finite RAOs. A caller using the first function directly gets a value from fewer headings without notice.</li>
+<li>F3 (fixed). <code>compute_heading_rms</code> requires finite real amplitudes at every heading and rejects masked samples before conversion. Enabled LIS outputs require finite real frequency and response columns. Output names must differ from every existing column, including direction, and from one another. The frame stays unchanged on a conflict. With both outputs disabled the transform list may be omitted [H, I].</li>
 <li>F4 (open). <code>combine_damping</code> checks each component against the grid length but does not check the grid itself; an empty grid with empty components returns empty totals.</li>
 <li>The deck-6 reader, the viscous damping and the resonance solution reproduce the hand values and the basis examples (Tables 2, 3 and 5). The basis equations E1-E5 are derived in [B]; their agreement with the solver's own drag linearisation is not established, as [B] states.</li>
 <li>Existing tests in <code>tests/hydrodynamics/aqwa/</code> (before this change 241 passed and 10 command-line tests skipped without a solver) cover the PLT layout and round trip, DAT parsing, the QA gates, the fail-open audits and the damping basis examples. <code>run_raos</code> remains a manual-run placeholder and <code>AQWAValidator.validate_all</code> returns NOT_IMPLEMENTED [F].</li>
@@ -381,7 +385,6 @@ def render(data):
 <h2 id="s8">8. Recommendations</h2>
 <ul>
 <li>The LIS transform should keep full precision in the stored frame and round only for display, and should require the frequency column unit (F2).</li>
-<li><code>compute_heading_rms</code> should refuse non-finite amplitudes, as the damping path does (F3).</li>
 <li><code>combine_damping</code> should validate the frequency grid with the same rule as <code>frequency_grid</code> in [C] (F4).</li>
 <li>One listing from a licensed run, with its DAT and PLT, should be kept as a reader regression, so that parser agreement with the solver can be stated.</li>
 </ul>
@@ -405,7 +408,7 @@ README = f"""# AQWA module analysis
 
 [index.html](index.html) reviews the readers and damping utilities of
 `digitalmodel.hydrodynamics.aqwa`: module inventory, code-review findings F1 to
-F4 (F1 fixed), five worked examples from synthetic inputs and their limits
+F4 (F1 and F3 fixed), five worked examples from synthetic inputs and their limits
 (issue #3314). Agreement of the readers with a licensed AQWA run is not
 established; no solver output or measured data is used.
 

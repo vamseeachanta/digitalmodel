@@ -25,7 +25,7 @@ def hull():
 
 
 def evidence():
-    return ReflectionEvidence(2, 0.1, "measured", True)
+    return ReflectionEvidence(2, 0.1, "measured", True, spectrum_measured=True)
 
 
 def test_closed_form_hand_calculation():

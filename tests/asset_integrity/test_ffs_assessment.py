@@ -392,13 +392,12 @@ class TestLevel1ScreenerASMEVIII:
     """Level1Screener with ASME VIII Div 1 design code (pressure vessel)."""
 
     # UG-27(c)(1): t = P*R / (S*E - 0.6*P)
-    # Using: R = (OD - 2t) / 2 approximated as OD/2 for thin-wall
-    # For t_min from OD: t = P*(OD/2) / (S*E - 0.6*P)
+    # With R = OD/2 - t, solve for t using the supplied outside diameter.
     def _asme8_tmin(
         self, pressure_psi: float, od_in: float, allowable_stress_psi: float
     ) -> float:
         r = od_in / 2.0
-        return (pressure_psi * r) / (allowable_stress_psi * 1.0 - 0.6 * pressure_psi)
+        return (pressure_psi * r) / (allowable_stress_psi + 0.4 * pressure_psi)
 
     def test_asme8_accept(self):
         from digitalmodel.asset_integrity.assessment.level1_screener import (

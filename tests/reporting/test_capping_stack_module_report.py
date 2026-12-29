@@ -153,7 +153,7 @@ def test_report_values_have_independent_oracles(tmp_path):
 def assert_manifest(directory):
     manifest = json.loads((directory / "manifest.json").read_text())
     assert set(manifest["artifacts"]) == ARTIFACTS - {"manifest.json"}
-    assert manifest["reviewed_source_revision"] == "f81c9b5221f289e0986b92272084f71e04ffb9b5"
+    assert manifest["reviewed_source_revision"] == "a38c3a3933eee65a6cd04cb68cc4b12c62e6afdf"
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
         assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == digest
@@ -233,7 +233,7 @@ def test_report_links_and_required_sections():
         elif anchor:
             assert anchor in parsed.ids, target
     for term in ("NOT_EVALUATED", "synthetic", "gauge", "absolute", "datum",
-                 "default", "density", "f81c9b5221f289e0986b92272084f71e04ffb9b5",
+                 "default", "density", "a38c3a3933eee65a6cd04cb68cc4b12c62e6afdf",
                  "changes-panel", 'class="hs-doc"'):
         assert term in page
     embedded = re.search(r'<script id="calculation" type="application/json">(.*?)</script>', page, re.S)
@@ -275,3 +275,12 @@ def test_embedded_values_are_escaped(tmp_path, monkeypatch):
     assert "&lt;/script&gt;" in page
     embedded = re.search(r'<script id="calculation" type="application/json">(.*?)</script>', page, re.S)
     assert json.loads(embedded[1])["inputs"]["pressure_reference"].startswith("</script>")
+
+
+def test_report_states_the_boundary_comparison():
+    assert check_containment(4e6, 4e6 + 0.002, 0, 1000).is_contained
+    assert not check_containment(4e6, 4e6 + 0.008, 0, 1000).is_contained
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "1e-9 × max(|demand|, |limit|)" in page
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    assert "src/digitalmodel/common/limits.py" in manifest["sources"]

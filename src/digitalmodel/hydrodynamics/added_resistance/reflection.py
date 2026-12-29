@@ -31,6 +31,7 @@ class ReflectionEvidence:
     bow_acceleration_m_s2: float
     height_basis: str
     short_waves_confirmed: bool
+    spectrum_measured: bool = False
 
     def __post_init__(self):
         finite(self.hs_m, "significant wave height")
@@ -39,6 +40,8 @@ class ReflectionEvidence:
             raise ValueError("height basis must be measured or observed")
         if not isinstance(self.short_waves_confirmed, bool):
             raise ValueError("short-wave confirmation must be boolean")
+        if not isinstance(self.spectrum_measured, bool):
+            raise ValueError("spectrum measurement confirmation must be boolean")
 
 
 @dataclass(frozen=True)
@@ -59,8 +62,9 @@ def applicability(
     # Same clause: bow vertical acceleration strictly less than 0.05*g.
     if evidence.bow_acceleration_m_s2 >= 0.05 * ship.gravity_m_s2:
         reasons.append("bow acceleration is not below 0.05*g")
-    # ITTC 2024 rev. 08, section 6.3: height <= factor*sqrt(Lpp/100).
-    factor = 2.25 if evidence.height_basis == "measured" else 1.5
+    # ITTC 2024 rev. 08, sections 6.3 and 7.6.5. Height alone is insufficient.
+    measured = evidence.height_basis == "measured" and evidence.spectrum_measured
+    factor = 2.25 if measured else 1.5
     if evidence.hs_m > factor * sqrt(ship.length_pp_m / 100):
         reasons.append("significant height exceeds section 6.3 limit")
     if not evidence.short_waves_confirmed:

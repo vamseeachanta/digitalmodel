@@ -167,6 +167,8 @@ class BaseMeshHandler(MeshHandlerInterface):
         elif issues:
             warnings.extend(issues)
             consistent = self._check_normal_consistency(mesh)
+            if not consistent:
+                errors.append("Open surface fails the outward normal check")
 
         opposed = self._count_opposed_normals(mesh)
         if opposed:

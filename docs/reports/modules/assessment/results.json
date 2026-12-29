@@ -70,8 +70,8 @@
   "interpolated_k_at_3mm": 15.0,
   "level1": {
     "asme_viii": {
-      "margin_in": -0.01289178001183,
-      "t_min_in": 0.2128917800118,
+      "margin_in": -0.01101992966002,
+      "t_min_in": 0.21101992966,
       "verdict": "FAIL_LEVEL_1"
     },
     "asme_viii_inside_radius_t_in": 0.21101992966,

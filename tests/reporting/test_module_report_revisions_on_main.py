@@ -137,4 +137,9 @@ def test_reviewed_baseline_survives_squash(report):
         "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py":
             "b62485b7be6ce18673a90687f7239d50c95f235a7e5ab9ba70ff1828b2fd84b0",
     }[changed]
+    if report == "assessment":
+        # The UG-27 correction also changed the screener after the review.
+        screener = "src/digitalmodel/asset_integrity/assessment/level1_screener.py"
+        assert sources[screener] == hashlib.sha256((ROOT / screener).read_bytes()).hexdigest()
+        sources[screener] = "1382ec7a13e6013b28180ee1db480859d769398aa9c967d3ad688370ac461664"
     assert holds(git, revision, sources)
