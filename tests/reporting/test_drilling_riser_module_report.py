@@ -34,7 +34,7 @@ def close(actual, expected):
 def chain(mud):
     t_sr = 2000.0 * 1.05 - 1500.0 * 0.96 + 0.18 * (mud * 1500.0 - 10.05 * 1500.0)
     t_min = t_sr * 6.0 / (0.9 * 5.0)
-    capacity = 5 * 150.0 * KIPS_TO_KN
+    capacity = 6 * 150.0 * KIPS_TO_KN
     return t_sr, t_min, capacity, t_min / capacity
 
 

@@ -64,3 +64,20 @@ def test_legacy_rejects_multiple_sections(legacy_cfg):
     legacy_cfg['pipeline']['crossection'].append(inner)
     with pytest.raises(ValueError, match='exactly one.*section'):
         VIVTubularMembers().get_natural_frequencies(legacy_cfg)
+
+
+def test_zero_current_has_no_frequency_ratio(legacy_cfg):
+    legacy_cfg["environment"]["current"][0]["data"][0]["speed"] = 0
+    route = VIVTubularMembers()
+    shedding = route.get_vs_frequencies(legacy_cfg)
+    ratios = route.get_safety_factors(legacy_cfg, route.get_natural_frequencies(legacy_cfg), shedding)
+    for axis in ("inline", "crossflow"):
+        assert shedding.loc[0, "shredding_frequency_" + axis] == 0
+        assert pd.isna(ratios.loc[0, "safety_factor_" + axis])
+
+
+@pytest.mark.parametrize("nu", [-1e-6, 0, float("nan")])
+def test_viscosity_domain(legacy_cfg, nu):
+    legacy_cfg["pipeline"]["crossection"][0]["external_fluid"]["kinematic_viscosity"] = nu
+    with pytest.raises(ValueError, match="viscosity"):
+        VIVTubularMembers().get_vs_frequencies(legacy_cfg)

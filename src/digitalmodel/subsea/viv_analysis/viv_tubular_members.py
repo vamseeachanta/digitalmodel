@@ -334,9 +334,10 @@ class VIVTubularMembers:
         if speed_unit not in ("in/s", "m/s"):
             raise ValueError("current speed unit must be in/s or m/s")
         external_fluid_cfg = cfg["pipeline"]["crossection"][0]["external_fluid"]
-        kinematic_viscosity = (
-            external_fluid_cfg["kinematic_viscosity"] * (1 / 0.0254) ** 2
-        )
+        viscosity = external_fluid_cfg["kinematic_viscosity"]
+        if not math.isfinite(viscosity) or viscosity <= 0:
+            raise ValueError("Kinematic viscosity must be finite and positive")
+        kinematic_viscosity = viscosity / 0.0254**2
         OD = cfg["pipeline"]["crossection"][0]["Nominal_OD"]
         current_cfg = cfg["environment"]["current"]
 
@@ -411,8 +412,8 @@ class VIVTubularMembers:
                 boundary_condition = nf_row["boundary_condition"]
                 internal_fluid = nf_row["internal_fluid"]
                 mode_1 = nf_row["mode 1"]
-                safety_factor_inline = mode_1 / shredding_frequency_inline
-                safety_factor_crossflow = mode_1 / shredding_frequency_crossflow
+                safety_factor_inline = mode_1 / shredding_frequency_inline if shredding_frequency_inline else None
+                safety_factor_crossflow = mode_1 / shredding_frequency_crossflow if shredding_frequency_crossflow else None
 
                 safety_factor_df.loc[len(safety_factor_df)] = [
                     span_length,

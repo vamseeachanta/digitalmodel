@@ -179,7 +179,8 @@ def _one_failed_rating_n(row):
 def tensioner_capability(p):
     b, spec = drilling_basis(p), study()["drilling"]
     row = database().rig(spec["tensioner_class"][p["host_type"]]["rig_ref"])
-    check = check_rig_capability(b["top_kn"], row, n_fail=spec["tensioners_failed"]["value"])
+    check = check_rig_capability(b["top_kn"], row, n_fail=spec["tensioners_failed"]["value"],
+                                 failure_adjusted=False)
     if check.utilization is None:
         raise Missing(check.reason)
     hand = b["top_kn"] * 1000 / _one_failed_rating_n(row)

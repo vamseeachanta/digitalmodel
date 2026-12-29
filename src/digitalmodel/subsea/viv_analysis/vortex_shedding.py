@@ -10,9 +10,12 @@ import numpy as np
 from typing import List, Optional
 import logging
 
+from digitalmodel.common import validate as _v
+
 from .models import (
     TubularMember,
     CurrentProfile,
+    CurrentProfileType,
     FluidProperties,
     VortexSheddingResult,
     STROUHAL_NUMBERS
@@ -90,6 +93,10 @@ class VortexSheddingAnalyzer:
         """
         require_positive("Diameter", diameter)
         require_nonnegative("Velocity", velocity)
+        for name, value in (("diameter", diameter), ("velocity", velocity),
+                            ("kinematic_viscosity", self.fluid.kinematic_viscosity)):
+            if isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"{name} must be a real number, not a boolean")
         require_positive("Kinematic viscosity", self.fluid.kinematic_viscosity)
         Re = velocity * diameter / self.fluid.kinematic_viscosity
         return Re
@@ -209,7 +216,10 @@ class VortexSheddingAnalyzer:
         Args:
             member: Tubular member
             current_profile: Current velocity profile
-            n_points: Number of points along length
+            n_points: Uniform grid size, an integer >= 2 (NumPy integers
+                accepted; booleans, timedelta, text and fractions raise).
+                In-range custom knots off the grid are added with
+                ``peak_only=True``: they count for the maximum, not the RMS.
             strouhal_number: Strouhal number (if None, use Re-dependent)
             surface_condition: Surface condition key for the automatic
                 Strouhal selection, passed to ``analyze_member`` (#7850 F1)
@@ -222,10 +232,25 @@ class VortexSheddingAnalyzer:
         results = []
 
         # Depths along member (assuming vertical or near-vertical)
-        depths = np.linspace(0, member.length, n_points)
+        length = _v.positive("Length", member.length)
+        try:
+            _v.real("n_points", n_points)  # refuses bool, timedelta, text, complex
+        except TypeError as exc:
+            raise ValueError("n_points must be an integer of at least two") from exc
+        if not isinstance(n_points, numbers.Integral) or n_points < 2:
+            raise ValueError("n_points must be an integer of at least two")
+        grid = np.linspace(0, length, int(n_points))
+        depths = grid
+        if current_profile.profile_type == CurrentProfileType.CUSTOM:
+            knots, speeds = current_profile.custom_points()
+            depths = np.union1d(grid, knots[(knots >= 0) & (knots <= length)])
+            velocities = np.interp(depths, knots, speeds)
+        else:
+            velocities = map(current_profile.velocity_at_depth, depths)
+        # union1d returns the grid values unchanged, so exact matching is valid.
+        on_grid = np.isin(depths, grid)
 
-        for depth in depths:
-            velocity = current_profile.velocity_at_depth(depth)
+        for depth, velocity, uniform in zip(depths, velocities, on_grid):
             result = self.analyze_member(
                 member,
                 velocity,
@@ -233,6 +258,7 @@ class VortexSheddingAnalyzer:
                 depth=depth,
                 surface_condition=surface_condition
             )
+            result.peak_only = not bool(uniform)
             results.append(result)
 
         return results
@@ -252,12 +278,18 @@ class VortexSheddingAnalyzer:
         Returns:
             Dominant shedding frequency (Hz)
         """
-        if not shedding_results:
-            raise ValueError("No shedding results provided")
+        return max(self._frequencies(shedding_results))
 
-        # Return maximum frequency (corresponds to maximum current)
-        max_freq = max(r.shedding_frequency for r in shedding_results)
-        return max_freq
+    @staticmethod
+    def _frequencies(results):
+        """Finite, non-negative frequencies of a non-empty list of results."""
+        if not results:
+            raise ValueError("No shedding results provided")
+        try:
+            return _v.non_negative_values(
+                "Shedding frequency", [r.shedding_frequency for r in results])
+        except TypeError as exc:
+            raise ValueError(f"Shedding frequency must be finite and nonnegative: {exc}") from exc
 
     def rms_shedding_frequency(
         self,
@@ -270,11 +302,17 @@ class VortexSheddingAnalyzer:
             shedding_results: List of shedding results
 
         Returns:
-            RMS frequency (Hz)
-        """
-        if not shedding_results:
-            raise ValueError("No shedding results provided")
+            RMS frequency (Hz) over the results not marked ``peak_only``.
+            ``analyze_with_profile`` marks custom knots added off its uniform
+            grid that way, so redundant knots cannot reweight the RMS; they
+            still count for ``dominant_shedding_frequency``.
 
-        frequencies = [r.shedding_frequency for r in shedding_results]
-        f_rms = np.sqrt(np.mean(np.array(frequencies)**2))
-        return f_rms
+        Accepted inputs: a non-empty list of results whose frequencies are
+        finite reals >= 0 (NaN, None, booleans, complex and time values
+        raise), with at least one result not marked ``peak_only``.
+        """
+        frequencies = self._frequencies(shedding_results)
+        keep = np.array([not getattr(r, "peak_only", False) for r in shedding_results])
+        if not keep.any():
+            raise ValueError("RMS needs at least one result on the uniform grid")
+        return np.sqrt(np.mean(frequencies[keep]**2))

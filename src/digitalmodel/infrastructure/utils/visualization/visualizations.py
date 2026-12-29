@@ -367,7 +367,11 @@ class Visualization:
         # self.plt.close()
 
     def add_title_and_axis_labels(self, plt_settings=None):
-        sample_plt_settings = {}
+        """Label the plotted axes using a settings mapping or the stored settings.
+
+        The mapping supplies xlabel and ylabel strings and a grid flag.
+        Leave tick formatting to the axes so labels follow later limit changes.
+        """
         if plt_settings == None:
             plt_settings = self.plt_settings
         else:
@@ -402,23 +406,6 @@ class Visualization:
                 self.plot_object.set_title(
                     self.plt_settings["title"], fontsize=10, color="black"
                 )
-
-        try:
-            ax = self.plot_object.axes()
-            if max(ax.get_yticks().tolist()) < 0.001:
-                ax.set_yticklabels(
-                    ["{:.1e}".format(item) for item in ax.get_yticks().tolist()]
-                )
-        except:
-            print("Axis not formatted")
-        try:
-            ax = self.plot_object.axes()
-            if max(ax.get_xticks().tolist()) < 0.001:
-                ax.set_xticklabels(
-                    ["{:.1e}".format(item) for item in ax.get_xticks().tolist()]
-                )
-        except:
-            print("Axis not formatted")
 
         if self.cfg_mult is None:
             self.plot_object.xlabel(

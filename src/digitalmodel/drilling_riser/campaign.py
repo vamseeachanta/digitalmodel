@@ -175,8 +175,6 @@ def case_spec(case: dict) -> RiserGlobalModelSpec:
             raise ValueError(f"stack_segment_m must be > 0, got {cap}")
         for s in d["stack"]:
             s["segment_length_m"] = min(s["segment_length_m"], cap)
-    if p.get("coupling_segment_m") is not None:
-        d["riser"] = split_at_couplings(d["riser"], p["coupling_segment_m"])
     if p.get("structural_damping_pct") is not None:
         if not d.get("structural_damping"):
             raise ValueError("structural_damping_pct needs structural damping in the base spec (its period is kept)")
@@ -235,11 +233,18 @@ def case_spec(case: dict) -> RiserGlobalModelSpec:
                              "or line tension)")
         if p.get("running"):
             r = p["running"]
-            return hom.running_spec(spec, deployed_pct_wd=float(r["deployed_pct_wd"]), payload=r["payload"])
-        h = p["hang_off"]
-        return hom.hang_off_spec(spec, h["mode"], with_lmrp=bool(h.get("with_lmrp", True)),
-                                 stiffness_fraction=float(h.get("stiffness_fraction", hom.DEFAULT_STIFFNESS_FRACTION)),
-                                 half_stroke_m=float(h.get("half_stroke_m", hom.DEFAULT_HALF_STROKE_M)))
+            spec = hom.running_spec(spec, deployed_pct_wd=float(r["deployed_pct_wd"]), payload=r["payload"])
+        else:
+            h = p["hang_off"]
+            spec = hom.hang_off_spec(spec, h["mode"], with_lmrp=bool(h.get("with_lmrp", True)),
+                                     stiffness_fraction=float(h.get("stiffness_fraction", hom.DEFAULT_STIFFNESS_FRACTION)),
+                                     half_stroke_m=float(h.get("half_stroke_m", hom.DEFAULT_HALF_STROKE_M)))
+    if p.get("coupling_segment_m") is not None:
+        # Trim whole joints first. The final open-water section defines the EDP top.
+        d = spec.model_dump()
+        stop = -1 if cls is OpenWaterRiserSpec else None
+        d["riser"][:stop] = split_at_couplings(d["riser"][:stop], p["coupling_segment_m"])
+        spec = cls.model_validate(d)
     return spec
 
 
@@ -254,6 +259,7 @@ def seeded_statics(model, spec: RiserGlobalModelSpec, *, seed_pct: float = SEED_
     x0, y0 = start if start is not None else (seed_pct / 100.0 * wd, 0.0)
     x1, y1 = target if target is not None else spec.vessel_offset_m
     solve = solve or model.CalculateStatics
+    step_pct = _v.positive("step_pct", step_pct)
     n = math.ceil(math.hypot(x1 - x0, y1 - y0) / (step_pct / 100.0 * wd) - 1e-9)
     top = "TensionFrame" if isinstance(spec, OpenWaterRiserSpec) else "TensionRing"
     if n <= 0:  # start == target: one solve there
@@ -394,7 +400,7 @@ def calibrate_line_tension(model, spec: RiserGlobalModelSpec, *, solve, tol: flo
         raise RuntimeError(f"tensioner line tension calibration did not converge ({max_iter} iterations)")
     line = _ring_tensioners(model)[0]
     return {"factor": factor, "statics_calls": calls, "target_n": target,
-            "line_tension_n": line.GetData("StageValue", line.GetDataRowCount("StageValue") - 1) * KN}
+            "line_tension_n": line.GetData("StageValue", 0) * KN}
 
 
 def _ring_yaw_deg(model) -> float:
@@ -483,6 +489,7 @@ def _statics_path(model, spec: RiserGlobalModelSpec, path: str, *, speed: float,
             solve()
     elif path == "heading_walk":
         x1, y1 = spec.vessel_offset_m
+        relative = spec.current.direction_deg - heading_deg if spec.current is not None else 0.0
         h = math.radians(heading_deg)
         p = math.hypot(x1, y1) / wd * 100.0 * (1.0 if (x1 * math.cos(h) + y1 * math.sin(h)) >= 0 else -1.0)
         if abs(p) < 1e-9 and not speed:
@@ -496,7 +503,7 @@ def _statics_path(model, spec: RiserGlobalModelSpec, path: str, *, speed: float,
                 if abs((h0 - heading_deg + 180.0) % 360.0 - 180.0) < 1e-9:
                     continue
                 try:
-                    env.RefCurrentDirection = h0
+                    env.RefCurrentDirection = (h0 + relative) % 360.0
                     _place(model, wd, p, h0)
                     _capped_probe(model, solve)
                     turn = (heading_deg - h0 + 180.0) % 360.0 - 180.0
@@ -504,7 +511,7 @@ def _statics_path(model, spec: RiserGlobalModelSpec, path: str, *, speed: float,
                     for i in range(1, k + 1):
                         model.UseCalculatedPositions(True)  # before the data change (both reset the model)
                         hh = h0 + turn * i / k
-                        env.RefCurrentDirection = hh
+                        env.RefCurrentDirection = (hh + relative) % 360.0
                         _place(model, wd, p, hh)
                         solve()
                     return
@@ -667,7 +674,7 @@ def open_water_statics(model, spec: OpenWaterRiserSpec, params: dict, *, reload=
     Licence faults propagate; the physical-state checks run on the state reached."""
     from digitalmodel.solvers.orcaflex.parallel_runner import CaseFailed
 
-    step = float(params.get("statics_step_pct", STEP_PCT))
+    step = _v.positive("statics_step_pct", params.get("statics_step_pct", STEP_PCT))
     if params.get("statics") == "seeded":
         info = seeded_statics(model, spec, step_pct=step)
         _frame_branch_check(model, spec)
@@ -800,7 +807,7 @@ def physical_state_checks(model, spec: RiserGlobalModelSpec) -> dict[str, Any]:
         return chk
     if spec.hang_off is not None:  # no tensioner lines: the ring yaw is the branch check
         yaw = (float(model["TensionRing"].StaticResult("Rotation 3")) + 180.0) % 360.0 - 180.0
-        if abs(yaw) > HANG_OFF_YAW_MAX_DEG:
+        if not math.isfinite(yaw) or abs(yaw) > HANG_OFF_YAW_MAX_DEG:
             raise CaseFailed("nonphysical_static", f"non-physical static state: tension ring yaw {yaw:.2f} deg")
         return {"ring_yaw_deg": yaw, "physical": True}
     target = tensioner_vertical_target_n(spec)
@@ -810,7 +817,7 @@ def physical_state_checks(model, spec: RiserGlobalModelSpec) -> dict[str, Any]:
     yaw = (yaw + 180.0) % 360.0 - 180.0
     out: dict[str, Any] = {"ring_yaw_deg": yaw}
     bad = []
-    if abs(yaw) > RING_YAW_MAX_DEG:
+    if not math.isfinite(yaw) or abs(yaw) > RING_YAW_MAX_DEG:
         bad.append(f"tension ring yaw {yaw:.2f} deg")
     if spec.tensioners.representation == "lines":
         tv = _tensioner_vertical_n(model)
@@ -818,9 +825,9 @@ def physical_state_checks(model, spec: RiserGlobalModelSpec) -> dict[str, Any]:
         bal = (tv - tension_references(spec)["ring_weight_n"] + buoy + _end_gz_n(model, "Riser", "A")
                - _end_gz_n(model, "InnerBarrel", "B"))
         out.update(tensioner_vertical_n=tv, ring_balance_n=bal, ring_buoyancy_n=buoy)
-        if abs(tv - target) > tol_tv:
+        if not math.isfinite(tv - target) or abs(tv - target) > tol_tv:
             bad.append(f"tensioner vertical {tv / KN:.1f} kN against {target / KN:.1f} kN")
-        if abs(bal) > tol:
+        if not math.isfinite(bal) or abs(bal) > tol:
             bad.append(f"ring balance {bal / KN:.1f} kN")
     if bad:
         raise CaseFailed("nonphysical_static", "non-physical static state: " + "; ".join(bad))
@@ -871,8 +878,12 @@ class RiserCampaignAdapter:
 
     def prepare(self, model, case: dict) -> None:
         t = case.get("params", {}).get("tensioner_line_tension_n")
-        if t:
-            set_line_tension(model, float(t))  # the calibrated tensioner setting of this model variant
+        if t is not None:
+            t = _v.positive("tensioner_line_tension_n", t)
+            rated = getattr(self.spec(case).tensioners, "rated_tension_each_n", None)
+            if rated is not None and t > rated:
+                raise ValueError("tensioner_line_tension_n exceeds rated_tension_each_n")
+            set_line_tension(model, t)  # the calibrated tensioner setting of this model variant
         proxy = case.get("params", {}).get("proxy")
         if not proxy:
             return

@@ -124,3 +124,10 @@ def test_resolve_wiki_root_rejects_rootless_env(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
     resolved = resolve_wiki_root()
     assert resolved != tmp_path
+
+
+def test_repeated_failure_count(wiki_root):
+    page = wiki_root / REGISTRY_REL
+    page.write_text(_REGISTRY_PAGE.replace("n_fail: 1", "n_fail: 2\n    n_fail: 1"))
+    with pytest.raises(CalcContractError, match="duplicate"):
+        load_calc_contracts(wiki_root)

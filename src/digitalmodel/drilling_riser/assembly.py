@@ -154,14 +154,14 @@ class RiserStackupModel:
                 raise ValueError(
                     f"Component {item.component_id} lacks weight_air_kn"
                 )
-            total += float(item.component["weight_air_kn"]) * item.count
+            total += _v.positive("weight_air_kn", item.component["weight_air_kn"]) * item.count
         return total
 
     def gross_submerged_weight_and_uplift(self) -> tuple[float, float]:
         """(gross submerged steel weight Ws, buoyancy uplift Bn), both kN.
 
         The 16Q factored split (f_wt*Ws - f_bt*Bn) needs the gross/uplift
-        decomposition. A buoyed item (negative net submerged weight) WITHOUT
+        decomposition. A joint with buoyancy coverage or negative net weight but no
         ``buoyancy_uplift_kn`` raises — silently degrading to net weight
         under-estimates the factored demand (non-conservative), so the split
         fails closed and the caller must supply uplift data.
@@ -170,13 +170,15 @@ class RiserStackupModel:
         uplift = 0.0
         offenders: list[str] = []
         for item in self.items:
-            net = float(item.component["submerged_weight_kn"]) * item.count
+            net = compute_riser_string_weight_kn([item.component]) * item.count
             item_uplift = item.component.get("buoyancy_uplift_kn")
             if item_uplift is not None:
-                item_uplift_total = float(item_uplift) * item.count
+                item_uplift_total = _v.non_negative("buoyancy_uplift_kn", item_uplift) * item.count
                 gross += net + item_uplift_total
                 uplift += item_uplift_total
-            elif net < 0:
+            elif net < 0 or _v.non_negative(
+                "buoyancy_coverage_pct", item.component.get("buoyancy_coverage_pct", 0)
+            ) > 0:
                 offenders.append(item.component_id)
             else:
                 gross += net
@@ -199,13 +201,13 @@ class RiserStackupModel:
         offenders: list[str] = []
         for item in self.items:
             if item.component_id in overrides:
-                total += overrides[item.component_id] * item.count
+                total += _v.positive("length override", overrides[item.component_id]) * item.count
                 continue
             value = item.component.get("length_m", item.component.get("height_m"))
             if value is None:
                 offenders.append(item.component_id)
                 continue
-            total += float(value) * item.count
+            total += _v.positive("length_m/height_m", value) * item.count
         if offenders:
             raise ValueError(
                 f"components with no length_m/height_m and no override: {offenders}"
@@ -251,7 +253,8 @@ def tensioner_system_factor(
         raise ValueError(f"n_units must be >= 1, got {n_units}")
     if not 0 <= f < n:
         raise ValueError(f"n_fail must be in [0, n_units), got {n_fail}")
-    if not 0.0 < efficiency <= 1.0:
+    efficiency = _v.positive("efficiency", efficiency)
+    if efficiency > 1.0:
         raise ValueError(f"efficiency must be in (0, 1], got {efficiency}")
     return n / (efficiency * (n - f))
 
@@ -315,7 +318,7 @@ def _unit_count(rig) -> Optional[int]:
         if getattr(rig, "tensioner_type", "") == "wireline"
         else rig.n_tensioners
     )
-    return None if raw is None else int(raw)
+    return None if raw is None else _whole_count("n_units", raw)
 
 
 def check_rig_capability(
@@ -323,6 +326,7 @@ def check_rig_capability(
     rig,
     *,
     n_fail: int,
+    failure_adjusted: bool = True,
 ) -> RigCapabilityCheck:
     """Check a 16Q minimum-top-tension demand against a
     ``RigRiserInterfaceRow``. Missing capability data yields
@@ -330,8 +334,10 @@ def check_rig_capability(
     caller-supplied (failure allowances are prose-only in the rig table).
 
     ``tensioner_capacity_basis`` (#4866) selects the capacity arithmetic:
-    ``per_unit`` gives surviving units x unit capacity; ``system`` gives the
-    system rating x surviving / installed units, which assumes equal units.
+    ``per_unit`` gives installed units x unit capacity and ``system`` gives
+    the installed rating. The minimum setting from ``minimum_top_tension_16q``
+    already includes N/(N-n) (ABS 2017, Eq. 3.1). For a load without that
+    allowance, pass ``failure_adjusted=False`` to use surviving capacity.
     Any other basis (``unconfirmed``, empty or absent) yields
     ``INSUFFICIENT_DATA``: a per-unit and a system reading of one number
     differ by the unit count.
@@ -368,6 +374,9 @@ def check_rig_capability(
                 f"{basis or 'not stated'!s}; per-unit or system rating not established"
             ),
         )
+    if not isinstance(failure_adjusted, bool):
+        raise ValueError("failure_adjusted must be boolean")
+    capacity_kips = _v.positive("tensioner_capacity_kips", capacity_kips)
     surviving = n_units - n_fail
     if surviving < 1:
         return RigCapabilityCheck(
@@ -378,10 +387,9 @@ def check_rig_capability(
             verdict="INSUFFICIENT_DATA",
             reason=f"n_fail={n_fail} leaves no surviving units of {n_units}",
         )
-    if basis == "per_unit":
-        capacity_kn = surviving * float(capacity_kips) * KIPS_TO_KN
-    else:
-        capacity_kn = float(capacity_kips) * surviving / n_units * KIPS_TO_KN
+    capacity_kn = (n_units if basis == "per_unit" else 1) * capacity_kips * KIPS_TO_KN
+    if not failure_adjusted:
+        capacity_kn *= surviving / n_units
     utilization = min_top_tension_kn / capacity_kn
     return RigCapabilityCheck(
         min_top_tension_kn=min_top_tension_kn,

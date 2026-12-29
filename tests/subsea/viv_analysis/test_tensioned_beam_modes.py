@@ -82,3 +82,12 @@ def test_wkb_with_varying_tension_matches_string_phase_sum():
     w_ref = 2 * math.pi / math.fsum(d * math.sqrt(m / t) for d, t in zip(dx, tensions))
     w = TB.wkb_natural_circular_frequency(2, dx, tensions, 0.0, m)
     assert w == pytest.approx(w_ref, rel=1e-11)
+
+
+def test_wkb_euler_limit():
+    # Pinned Euler load pi² EI / L² = 98696 N. Above it no positive root exists.
+    with pytest.raises(ValueError, match="buckling"):
+        TB.wkb_natural_circular_frequency(1, [10], [-120000], 1e6, 100)
+    assert TB.wkb_local_wavenumber(0, -120000, 1e6, 100) == pytest.approx(math.sqrt(.12))
+    expected = TB.tensioned_beam_natural_frequency(1, 10, 1e6, -90000, 100)
+    assert TB.wkb_natural_circular_frequency(1, [10], [-90000], 1e6, 100) == pytest.approx(2 * math.pi * expected)

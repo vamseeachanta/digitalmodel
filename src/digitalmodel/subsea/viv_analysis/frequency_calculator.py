@@ -10,6 +10,7 @@ import numpy as np
 from typing import List, Optional
 import logging
 
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 
 from .models import (
@@ -25,12 +26,20 @@ from .validation import require_positive, require_nonnegative
 logger = logging.getLogger(__name__)
 
 
+def validate_section(member: TubularMember) -> None:
+    require_positive("Diameter", member.outer_diameter)
+    require_positive("Wall thickness", member.wall_thickness)
+    if member.wall_thickness >= member.outer_diameter / 2:
+        raise ValueError("Wall thickness must be less than the radius")
+    require_positive("Young's modulus", member.material.youngs_modulus)
+
+
 def beam_modal_length(member: TubularMember) -> float:
     """Beam span in metres. The eigenvalues already account for the end conditions."""
     # Only an explicit override scales the span, including for cantilevers.
     factor = (
         member.effective_length_factor
-        if getattr(member, "_custom_effective_length_factor", False)
+        if not getattr(member.effective_length_factor, "_viv_default_length_factor", False)
         else 1.0
     )
     require_positive("Effective length factor", factor)
@@ -100,15 +109,14 @@ class FrequencyCalculator:
         Returns:
             NaturalFrequencyResult with frequency and properties
         """
+        if isinstance(mode, (bool, np.timedelta64)) or not isinstance(mode, (int, np.integer)):
+            raise ValueError("Mode number must be an integer")
+        mode = int(mode)
         if mode < 1 or mode > 6:
             raise ValueError("Mode number must be between 1 and 6")
 
         require_positive("Length", member.length)
-        require_positive("Diameter", member.outer_diameter)
-        require_positive("Wall thickness", member.wall_thickness)
-        if member.wall_thickness >= member.outer_diameter / 2:
-            raise ValueError("Wall thickness must be less than the radius")
-        require_positive("Young's modulus", member.material.youngs_modulus)
+        validate_section(member)
         require_positive("Material density", member.material.density)
         require_positive("Effective length factor", member.effective_length_factor)
         if include_added_mass:
@@ -171,8 +179,8 @@ class FrequencyCalculator:
         # Period
         T_n = 1 / f_n
 
-        # Wavelength (approximate for mode 1)
-        wavelength = 2 * L_eff / mode
+        # Oscillatory component has wavenumber lambda_n / L_eff.
+        wavelength = 2 * np.pi * L_eff / lambda_n
 
         return NaturalFrequencyResult(
             member_name=member.name,
@@ -335,6 +343,13 @@ class FrequencyCalculator:
 
         Returns:
             True if tension is positive throughout
+
+        Accepted inputs, tension-controlled members only: min_tension a finite
+        real >= 0 N; top_tension a finite real N (None returns False); length,
+        outer diameter, material density and fluid density finite and > 0;
+        wall thickness finite, > 0 and below the radius. Booleans, NaN,
+        infinities, complex, timedelta and text raise. Both endpoint tensions
+        must be finite before the check can pass.
         """
         boundary = canonical_boundary_condition(member.boundary_condition)
         if boundary is None:
@@ -342,14 +357,24 @@ class FrequencyCalculator:
         if boundary != BoundaryCondition.TENSION_CONTROLLED:
             return True
 
+        min_tension = _v.non_negative("min_tension", min_tension)
         if member.top_tension is None:
             return False
+        top = _v.finite("top_tension", member.top_tension)
+        _v.positive("Length", member.length)
+        diameter = _v.positive("Diameter", member.outer_diameter)
+        wall = _v.positive("Wall thickness", member.wall_thickness)
+        if wall >= diameter / 2:
+            raise ValueError("Wall thickness must be less than the radius")
+        _v.positive("Material density", member.material.density)
+        _v.positive("Fluid density", self.fluid.density)
 
-        # Check tension at bottom
-        T_bottom = self.calculate_effective_tension(
-            member.top_tension,
+        # With uniform submerged weight either endpoint can govern.
+        # min() would drop a NaN, so both endpoints must be finite first.
+        T_bottom = _v.finite("bottom tension", self.calculate_effective_tension(
+            top,
             member,
             depth=member.length
-        )
+        ))
 
-        return within_limit(min_tension, T_bottom)
+        return within_limit(min_tension, min(top, T_bottom))

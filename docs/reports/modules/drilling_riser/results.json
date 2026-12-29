@@ -866,57 +866,57 @@
   },
   "mud_sweep": [
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 10.05,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 880.0,
       "t_srmin_kn": 660.0,
-      "utilization": 0.2637759223539603,
+      "utilization": 0.21981326862830025,
       "verdict": "PASS"
     },
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 12.0,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 1581.9999999999993,
       "t_srmin_kn": 1186.4999999999995,
-      "utilization": 0.47419716950450574,
+      "utilization": 0.3951643079204214,
       "verdict": "PASS"
     },
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 14.0,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 2301.999999999999,
       "t_srmin_kn": 1726.4999999999995,
-      "utilization": 0.690013833248655,
+      "utilization": 0.5750115277072124,
       "verdict": "PASS"
     },
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 16.0,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 3021.999999999999,
       "t_srmin_kn": 2266.4999999999995,
-      "utilization": 0.9058304969928044,
+      "utilization": 0.7548587474940036,
       "verdict": "PASS"
     },
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 18.0,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 3741.999999999999,
       "t_srmin_kn": 2806.4999999999995,
-      "utilization": 1.1216471607369538,
-      "verdict": "EXCEEDS"
+      "utilization": 0.9347059672807947,
+      "verdict": "PASS"
     },
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 20.0,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 4461.999999999999,
       "t_srmin_kn": 3346.4999999999995,
-      "utilization": 1.337463824481103,
+      "utilization": 1.1145531870675858,
       "verdict": "EXCEEDS"
     }
   ],
@@ -1135,7 +1135,7 @@
   },
   "worked": {
     "barlow_wall_mm": 7.247282608695652,
-    "capacity_kn": 3336.165,
+    "capacity_kn": 4003.398,
     "effective_tension_kn": 2411.999999999999,
     "f1_negative_demand": "ValueError: min_top_tension_kn must be finite and nonnegative, got -5.0",
     "f1_negative_n_fail": "ValueError: n_fail must be >= 0, got -1",
@@ -1147,7 +1147,7 @@
     "system_factor": 1.3333333333333333,
     "t_min_kn": 2661.999999999999,
     "t_srmin_kn": 1996.4999999999995,
-    "utilization": 0.7979221651207297,
+    "utilization": 0.6649351376006081,
     "verdict": "PASS"
   }
 }

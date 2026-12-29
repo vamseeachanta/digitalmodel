@@ -90,7 +90,6 @@ class TubularMember:
             self.effective_length_factor is None
             or getattr(self.effective_length_factor, "_viv_default_length_factor", False) is True
         )
-        self._custom_effective_length_factor = not default_factor
         if default_factor:
             self.effective_length_factor = _DefaultEffectiveLengthFactor(
                 2.0 if canonical_boundary_condition(self.boundary_condition) == BoundaryCondition.CANTILEVER else 1.0
@@ -126,6 +125,12 @@ class FluidProperties:
     name: str = "Seawater"
 
 
+def _require_valid_speeds(values) -> None:
+    values = np.asarray(values, dtype=float)
+    if not np.all(np.isfinite(values)) or np.any(values < 0):
+        raise ValueError("Current profile velocities must be finite and nonnegative")
+
+
 @dataclass
 class CurrentProfile:
     """Current velocity profile with depth."""
@@ -155,6 +160,21 @@ class CurrentProfile:
             raise ValueError("reference_depth must be finite and nonnegative")
         return float(z_ref) if z_ref > 0 else 1.0
 
+    def custom_points(self) -> Tuple[np.ndarray, np.ndarray]:
+        """Return nonempty, equal-length 1-D arrays of finite real knots.
+
+        Depths in metres must increase strictly. Speeds in m/s must be nonnegative.
+        """
+        from digitalmodel.common.validate import finite_values, non_negative_values
+
+        depths = finite_values("Custom profile depths", self.depths)
+        speeds = non_negative_values("Custom profile velocities", self.velocities)
+        if depths.ndim != 1 or depths.shape != speeds.shape or depths.size == 0:
+            raise ValueError("Custom profile depths and velocities must be equal-length 1-D lists")
+        if np.any(np.diff(depths) <= 0):
+            raise ValueError("Custom profile depths must be strictly increasing")
+        return depths, speeds
+
     def velocity_at_depth(self, depth: float) -> float:
         """
         Calculate current velocity at given depth.
@@ -177,9 +197,7 @@ class CurrentProfile:
             return self.surface_velocity + self.velocity_gradient * depth
 
         elif self.profile_type == CurrentProfileType.CUSTOM:
-            if self.depths is None or self.velocities is None:
-                raise ValueError("Custom profile requires depths and velocities")
-            return np.interp(depth, self.depths, self.velocities)
+            return np.interp(depth, *self.custom_points())
 
         else:
             raise ValueError(f"Unknown profile type: {self.profile_type}")
@@ -208,6 +226,9 @@ class VortexSheddingResult:
     shedding_frequency: float         # Hz
     reynolds_number: float
     depth: Optional[float] = None     # m (if depth-specific)
+    # A custom-profile knot off the uniform grid: it counts for the maximum
+    # but not for the RMS, which keeps the uniform grid's spatial weighting.
+    peak_only: bool = False
 
 
 @dataclass

@@ -618,6 +618,39 @@ class TestSaveAndClose:
 
 class TestAddTitleAndAxisLabels:
 
+    @pytest.mark.parametrize("change", ["limits", "reference"])
+    def test_ticks_follow_later_changes(self, viz, change):
+        ax = viz.plt.gca()
+        ax.plot([1e-5, 4e-4], [1e-5, 4e-4])
+        viz.add_title_and_axis_labels(
+            _base_settings(xlim=[0, 1e-3], ylim=[0, 1e-3], ayhline=1e-3)
+        )
+        if change == "limits":
+            viz.add_x_y_lim_formats()
+        else:
+            viz.add_reference_lines_and_spans()
+
+        viz.fig.canvas.draw()
+        assert viz.fig.axes == [ax]
+        for axis in (ax.yaxis, ax.xaxis):
+            labels = [float(t.get_text().replace("−", "-")) for t in axis.get_ticklabels()]
+            assert labels == pytest.approx(axis.get_ticklocs().tolist())
+
+    def test_small_subplot_ticks_keep_significant_digits(self, viz):
+        viz.multiple_plots({"nrows": 2, "suptitle": "Wave probabilities"})
+        viz.autoselect_current_subplot(1)
+        ax = viz.current_ax
+        ax.plot(np.array([3, 2, 1], dtype=np.int32), [1e-6, 1e-5, 2e-5])
+        # Eight equal intervals include 1.25e-5 and 1.75e-5.
+        ax.set_ylim(0, 2e-5)
+        ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(2e-5 / 8))
+        viz.add_title_and_axis_labels(_base_settings())
+        viz.fig.canvas.draw()
+
+        scale = float(ax.yaxis.get_offset_text().get_text().replace("−", "-") or 1)
+        labels = [float(t.get_text().replace("−", "-")) * scale for t in ax.get_yticklabels()]
+        assert labels == pytest.approx(ax.get_yticks().tolist())
+
     def test_basic_labels(self, viz):
         viz.plt.plot([1, 2], [3, 4])
         settings = _base_settings(

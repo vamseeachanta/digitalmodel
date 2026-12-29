@@ -381,3 +381,37 @@ class TestEdgeCases:
 
         # Should handle gracefully
         assert result.exit_code == 0 or 'Error' in result.output
+
+
+def test_screening_susceptible_mode_outranks_safe_mode_with_lower_factor(runner, tmp_path):
+    """Mode 1 is SAFE at factor 1.075; mode 2 is MARGINAL at 1.093 (review r3 #1)."""
+    output = tmp_path / "screen.json"
+    result = runner.invoke(cli, [
+        "screening", "--length", "30", "--diameter", "0.3",
+        "--thickness", "0.015", "--current", "1.28",
+        "--boundary", "cantilever", "--output", str(output),
+    ])
+
+    assert result.exit_code == 0, result.output
+    data = json.loads(output.read_text())
+    assert data["mode"] == 2
+    assert data["lock_in_status"] == "marginal"
+    assert data["is_susceptible"] is True
+    assert data["reduced_velocity"] == pytest.approx(2.75, abs=0.01)
+
+
+def test_governing_rank_orders_lock_in_marginal_safe():
+    from types import SimpleNamespace
+
+    from digitalmodel.subsea.viv_analysis.cli import _governing_rank
+
+    modes = [
+        SimpleNamespace(lock_in_status="safe", is_susceptible=False, safety_factor=1.01),
+        SimpleNamespace(lock_in_status="marginal", is_susceptible=True, safety_factor=1.20),
+        SimpleNamespace(lock_in_status="marginal", is_susceptible=True, safety_factor=1.10),
+        SimpleNamespace(lock_in_status="lock-in", is_susceptible=True, safety_factor=1.0),
+    ]
+    ordered = sorted(modes, key=_governing_rank)
+    assert [m.lock_in_status for m in ordered] == ["lock-in", "marginal", "marginal", "safe"]
+    assert ordered[1].safety_factor == 1.10
+    assert min(modes[:3], key=_governing_rank).safety_factor == 1.10

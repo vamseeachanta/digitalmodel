@@ -408,7 +408,7 @@ def compare_with_prediction(
     current = screening.details.get("current_velocity")
 
     calc = VIVFatigueCalculator()
-    stress = measured.scf * calc.calculate_stress_range(
+    stress = _positive_scalar("scf", measured.scf) * calc.calculate_stress_range(
         member=member, viv_amplitude_ratio=ad, location="crown", mode=mode
     )
     if screening.lock_in_status == "safe" or stress == 0.0:

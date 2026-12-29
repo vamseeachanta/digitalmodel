@@ -4,7 +4,7 @@
 
 Implements formulae from:
   - Strouhal (1878), Bearman (1984) — vortex shedding frequency
-  - Griffin (1980), Vandiver (1993) — VIV amplitude response (Griffin curve)
+  - Vandiver (1993), Eq. 3 — Skop-Griffin parameter definition
   - DNV-RP-C203 (October 2011) Tables 2-1 and 2-2, bilinear D-curve — VIV
     fatigue damage (Palmgren-Miner)
   - Sparks (1984) — effective tension accounting for internal/external pressure
@@ -258,25 +258,21 @@ def viv_lock_in(Vr: float) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# VIV amplitude response  (Griffin curve / Vandiver correlation)
+# VIV amplitude response (unverified fit)
 # ---------------------------------------------------------------------------
 
 
 def viv_amplitude_response(Vr: float, Ks: float) -> float:
-    """Cross-flow VIV amplitude response using the Griffin-Vandiver model.
+    """Cross-flow VIV amplitude response from an unverified fit.
 
-    The Griffin curve (Griffin, 1980; Vandiver, 1993) gives the normalised
-    steady-state cross-flow amplitude A/D as a function of reduced velocity
-    and the mass-damping parameter (Skop-Griffin parameter) Ks.
-
-    Outside lock-in: A/D = 0.
-    Inside lock-in:  A/D = A_max / (1 + 0.21 * Ks^1.29)
-    where A_max is the peak amplitude at the resonant reduced velocity,
-    modelled here as a Gaussian centred at Vr = 6.0 with sigma = 1.5.
+    The source of the peak and Gaussian envelope is not established.
+    Within lock-in the peak 1.29 / (1 + 0.21 * Ks^1.29) is scaled by a
+    Gaussian centred at Vr = 6 with sigma = 1.5. Outside, A/D = 0.
 
     Args:
         Vr: Reduced velocity (dimensionless).
-        Ks: Mass-damping parameter (Skop-Griffin): Ks = 2 * pi^3 * St^2 * m* * zeta
+        Ks: Mass-damping parameter (Skop-Griffin): Ks = 8 * pi^2 * St^2 * m* * zeta
+            (Vandiver 1993, Eq. 3),
             where m* = m / (rho * D^2) and zeta is the structural damping ratio.
             Zero or positive.
 
@@ -290,7 +286,6 @@ def viv_amplitude_response(Vr: float, Ks: float) -> float:
     if not viv_lock_in(Vr):
         return 0.0
 
-    # Peak A/D at resonance (Vandiver 1993, Eq 9)
     A_max_peak = 1.29 / (1.0 + 0.21 * Ks**1.29)
 
     # Gaussian envelope within lock-in band
@@ -427,8 +422,13 @@ def viv_fatigue_damage(
             f"cycle_counts length ({len(cycle_counts)})"
         )
 
+    if len(stress_ranges) == 0:
+        raise ValueError("stress_ranges and cycle_counts must be nonempty")
     fractions = []
     for i, (sigma_Pa, n_i) in enumerate(zip(stress_ranges, cycle_counts)):
+        for name, value in (("stress_ranges", sigma_Pa), ("cycle_counts", n_i)):
+            if isinstance(value, bool) or not isinstance(value, numbers.Real):
+                raise ValueError(f"{name}[{i}] must be a real number")
         _require_non_negative(f"stress_ranges[{i}]", sigma_Pa)
         _require_non_negative(f"cycle_counts[{i}]", n_i)
         if sigma_Pa == 0.0 or n_i == 0.0:

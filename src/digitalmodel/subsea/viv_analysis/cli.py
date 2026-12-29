@@ -93,6 +93,23 @@ def natural_frequency(length, diameter, thickness, material, boundary, n_modes, 
         sys.exit(1)
 
 
+def _governing_rank(result):
+    """Rank screened modes: lock-in, then other susceptible (marginal), then safe.
+
+    ``is_susceptible`` is true exactly for lock-in and marginal modes, so this
+    orders lock-in before marginal before safe. Within one category the
+    lowest safety factor governs, so a susceptible mode is never hidden
+    behind a safe mode with a smaller factor.
+    """
+    if str(result.lock_in_status) == "lock-in":
+        category = 0
+    elif bool(result.is_susceptible):
+        category = 1
+    else:
+        category = 2
+    return (category, float(result.safety_factor))
+
+
 @cli.command('screening')
 @click.option('--length', type=float, required=True, help='Member length (m)')
 @click.option('--diameter', type=float, required=True, help='Outer diameter (m)')
@@ -120,10 +137,12 @@ def screening_cmd(length, diameter, thickness, current, material, boundary, outp
 
         # Screen
         screening = VIVScreening()
-        result = screening.screen_member(member, current, mode=1)
+        results = screening.screen_multiple_modes(member, current, n_modes=6)
+        result = min(results, key=_governing_rank)
 
         # Output
         output_data = {
+            'mode': result.details['mode'],
             'natural_frequency_hz': round(float(result.natural_frequency), 4),
             'shedding_frequency_hz': round(float(result.shedding_frequency), 4),
             'reduced_velocity': round(float(result.reduced_velocity), 2),
@@ -136,6 +155,7 @@ def screening_cmd(length, diameter, thickness, current, material, boundary, outp
         }
 
         click.echo("\n=== VIV Screening Results ===\n")
+        click.echo(f"Governing mode (1-6): {result.details['mode']}")
         click.echo(f"Natural Frequency:    {result.natural_frequency:.4f} Hz")
         click.echo(f"Shedding Frequency:   {result.shedding_frequency:.4f} Hz")
         click.echo(f"Reduced Velocity:     {result.reduced_velocity:.2f}")

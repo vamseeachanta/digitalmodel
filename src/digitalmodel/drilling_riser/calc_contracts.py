@@ -67,6 +67,14 @@ def _contract_pages(wiki_root: Path) -> Iterator[Path]:
         yield from sorted(sources_dir.glob("*.md"))
 
 
+class _ContractLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(mapping) != len(node.value):
+            raise yaml.YAMLError(f"duplicate mapping key at line {node.start_mark.line + 1}")
+        return mapping
+
+
 def _blocks(page: Path) -> Iterator[dict]:
     if page.stat().st_size > MAX_PAGE_BYTES:
         raise CalcContractError(
@@ -75,11 +83,11 @@ def _blocks(page: Path) -> Iterator[dict]:
     text = page.read_text(encoding="utf-8")
     for block in _FENCED_YAML.findall(text):
         try:
-            doc = yaml.safe_load(block)
+            doc = yaml.load(block, Loader=_ContractLoader)
         except yaml.YAMLError as exc:
             if "calc_contracts" in block:
                 raise CalcContractError(
-                    f"{page.name}: malformed calc_contracts YAML block"
+                    f"{page.name}: malformed calc_contracts YAML block (invalid or duplicate key)"
                 ) from exc
             continue  # unrelated fenced YAML (not a contract block)
         if isinstance(doc, dict) and "calc_contracts" in doc:

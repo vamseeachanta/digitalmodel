@@ -264,3 +264,162 @@ def test_modal_peak_curvature_sign_invariance(component_class, tmp_path):
     assert component.ModalSolutiondfArray[0]["Mode Curvature"].tolist() == [
         value for values in curvatures for value in values
     ]
+
+
+def test_modal_fractional_range(component_class, tmp_path):
+    path = tmp_path / "modes.txt"
+    path.write_text("1 5\n1 6.283185307179586\n" + "".join(
+        f"1 {i} 0 0 {k} 0\n" for i, k in enumerate([0, -10, 2, 1, 0])))
+    component = component_class(Config(
+        modal_sets=[{"io": str(path), "label": "synthetic", "x_by_L_range": [.1, .9]}],
+        model_state_information={"from_dict": {"model_length": 10., "model_start": 0.}},
+    ))
+    component.modal_analysis()
+    row = component.ModesSummarydfArray[0].iloc[0]
+    assert row["Mode Curvature"] == 10 and row["Mode Curvature Node Number"] == 1
+
+
+@pytest.mark.parametrize("values", [[.8, .6], [1.1, -.1], [.5, float("inf")]])
+def test_current_probability_mass(current_case, values):
+    current_case.component.current_data[0].loc[[19, 3], "probability"] = values
+    with pytest.raises(ValueError, match="probabilit"):
+        current_case.component.plot_current_exceedance()
+    assert not list(current_case.output.glob("*.csv"))
+
+
+@pytest.fixture
+def wave_case(current_case):
+    component = current_case.component
+    component.cfg["wave_data"] = deepcopy(component.cfg.current_data)
+    component.wave_data = [pd.DataFrame({"Hs": [1, 2, 2], "probability": [.6, .1, .3]})]
+    return current_case
+
+
+def test_wave_preserves_current(wave_case):
+    wave_case.component.plot_current_non_exceedance()
+    path = wave_case.output / "current_non_exceedance_0.csv"
+    before = path.read_bytes()
+    wave_case.component.plot_wave_exceedance()
+    assert path.read_bytes() == before
+    assert (wave_case.output / "current_wave_exceedance_0.csv").exists()
+
+
+def test_wave_tied_heights(wave_case):
+    wave_case.component.plot_wave_exceedance()
+    frame, settings = wave_case.plotted[0]
+    assert settings["y"] == ["exceedance"]
+    assert frame["exceedance"].tolist() == pytest.approx([.4, .4, 1])
+
+
+@pytest.mark.parametrize("hs, probability", [
+    ([1, 2], [.8, .6]),                       # total 1.4
+    ([1, 2], [1.1, -.1]),                     # outside [0, 1]
+    ([1, float("nan"), 2], [.2, .6, .2]),     # missing height
+    ([1, 2], [.5, float("inf")]),
+    ([1, 2], [True, False]),                  # booleans
+    ([1, 2], ["0.5", "0.5"]),                 # text
+    ([1, 2], [.5 + 0j, .5]),                  # complex
+    ([1, -2], [.5, .5]),                      # negative height
+    ([pd.Timedelta(1), pd.Timedelta(2)], [.5, .5]),
+])
+def test_wave_invalid_data_writes_nothing(wave_case, hs, probability):
+    """Review r3 #2: no wave CSV or plot from invalid heights or probabilities."""
+    wave_case.component.wave_data = [pd.DataFrame({"Hs": hs, "probability": probability})]
+    with pytest.raises(ValueError):
+        wave_case.component.plot_wave_exceedance()
+    assert not list(wave_case.output.glob("*.csv"))
+    assert not wave_case.plotted and not wave_case.saved
+
+
+@pytest.mark.parametrize("column", ["Hs", "probability"])
+def test_wave_missing_column_refused(wave_case, column):
+    wave_case.component.wave_data[0] = wave_case.component.wave_data[0].drop(columns=column)
+    with pytest.raises(ValueError, match=column):
+        wave_case.component.plot_wave_exceedance()
+    assert not list(wave_case.output.glob("*.csv"))
+
+
+def test_wave_invalid_second_dataset_preserves_first(wave_case):
+    wave_case.component.cfg.wave_data["from_xlsx"].append({"label": "second"})
+    wave_case.component.wave_data.append(pd.DataFrame({"Hs": [1, 2], "probability": [.8, .6]}))
+    with pytest.raises(ValueError, match="Wave data 1"):
+        wave_case.component.plot_wave_exceedance()
+    assert not list(wave_case.output.glob("*.csv"))
+
+
+def test_wave_numpy_integer_heights(wave_case):
+    import numpy as np
+
+    wave_case.component.wave_data = [pd.DataFrame({
+        "Hs": np.array([1, 2, 2], dtype=np.int32),
+        "probability": np.array([.6, .1, .3], dtype=np.float64),
+    })]
+    wave_case.component.plot_wave_exceedance()
+    frame, _ = wave_case.plotted[0]
+    assert frame["exceedance"].tolist() == pytest.approx([.4, .4, 1])
+    assert frame["exceedance"].max() <= 1
+
+
+@pytest.mark.parametrize("empty_index", [0, 1])
+def test_empty_wave_filter_preserves_export(wave_case, empty_index):
+    component = wave_case.component
+    component.plot_wave_exceedance()
+    path = wave_case.output / "current_wave_exceedance_0.csv"
+    before = path.read_bytes()
+    assert pd.read_csv(path).exceedance.tolist() == pytest.approx([.4, .4, 1])
+
+    df = component.wave_data[0]
+    if empty_index:
+        component.cfg.wave_data["from_xlsx"].append({"label": "second"})
+        component.wave_data = [df.assign(Hs=df.Hs + 1), df]
+    component.wave_data[empty_index] = df[df.Hs > 3]
+    with pytest.raises(ValueError, match=f"Wave data {empty_index}"):
+        component.plot_wave_exceedance()
+    assert path.read_bytes() == before
+    assert not (wave_case.output / "current_wave_exceedance_1.csv").exists()
+    assert len(wave_case.plotted) == len(wave_case.saved) == 1
+
+
+@pytest.mark.parametrize("missing", [[None, None, None], [.6, float("nan"), .3]])
+def test_missing_probabilities_skip_wave_output(wave_case, missing):
+    wave_case.component.wave_data[0]["probability"] = missing
+    wave_case.component.plot_wave_exceedance()
+    assert not list(wave_case.output.glob("*.csv"))
+    assert not wave_case.plotted and not wave_case.saved
+
+
+def test_wave_render_matches_export_and_survives_missing_data(component_class, tmp_path):
+    """Exercise the real Matplotlib renderer, including its save and close calls."""
+    import matplotlib.pyplot as plt
+    from PIL import Image
+
+    plot = dict(x=["Hs"], xlabel="Hs (m)", y=["non_exceedance"],
+                file_suffix="exceedance", grid=True, legend=True)
+    component = component_class(Config(
+        wave_data={"plot": {"exceedance": [plot]}, "from_xlsx": [{"label": "synthetic"}]},
+        Analysis={"result_folder": str(tmp_path) + "/", "file_name": "case"},
+    ))
+    component.wave_data = [pd.DataFrame({"Hs": [1, 2, 2], "probability": [.6, .1, .3]})]
+    fig = plt.figure(figsize=(4, 3), layout="constrained")
+    try:
+        component.plot_wave_exceedance()
+        assert not plt.fignum_exists(fig.number)
+        # An extra opaque axes can hide the curve even when the line data are correct.
+        assert len(fig.axes) == 1
+        line, = fig.axes[0].lines
+        assert fig.axes[0].get_legend().get_texts()[0].get_text() == "synthetic"
+        assert fig.axes[0].get_ylabel() == "Exceedance probability P(Hs >= h)"
+        assert list(line.get_xdata()) == [2, 2, 1]
+        assert list(line.get_ydata()) == pytest.approx([.4, .4, 1])
+        csv = tmp_path / "case_wave_exceedance_0.csv"
+        assert pd.read_csv(csv).exceedance.tolist() == pytest.approx(line.get_ydata())
+        png = tmp_path / "case_wave_exceedance.png"
+        with Image.open(png) as image:
+            assert image.format == "PNG"
+            image.verify()
+        saved = png.read_bytes(), csv.read_bytes()
+        component.wave_data[0]["probability"] = float("nan")
+        component.plot_wave_exceedance()
+        assert (png.read_bytes(), csv.read_bytes()) == saved
+    finally:
+        plt.close(fig)

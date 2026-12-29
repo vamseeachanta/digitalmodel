@@ -336,3 +336,61 @@ def test_worked_example(tmp_path):
         [8, 0],
         [9, 0],
     ]
+
+
+def test_truncated_case_cannot_borrow_nodes():
+    truncated = SAMPLE.split("mode number: 3")[0]
+    with pytest.raises(ModeParseError):
+        parse_modes(truncated + SAMPLE.replace("7", "6").replace("4 0.1", "42 0.1"))
+
+
+def test_malformed_mode_label():
+    with pytest.raises(ModeParseError):
+        parse_modes(SAMPLE.replace("mode number: 3", "mode number: 7.0"))
+
+
+@pytest.mark.parametrize("failure", ["readonly", "replace"])
+def test_export_pair_survives_failure(tmp_path, monkeypatch, failure):
+    (tmp_path / "case.out").write_text(SAMPLE)
+    first, second = tmp_path / "ExcitedModes.csv", tmp_path / "PowerInRegion.csv"
+    first.write_text("previous modes")
+    second.write_text("previous nodes")
+    if failure == "readonly":
+        second.chmod(0o444)
+    else:
+        replace = Path.replace
+
+        def fail_second(self, target):
+            if target == second:
+                raise OSError("second destination unavailable")
+            return replace(self, target)
+
+        monkeypatch.setattr(Path, "replace", fail_second)
+    try:
+        assert main([str(tmp_path), "--output-dir", str(tmp_path)]) == 2
+        assert first.read_text() == "previous modes"
+        assert second.read_text() == "previous nodes"
+    finally:
+        second.chmod(0o644)
+    assert not list(tmp_path.glob(".*.previous"))
+
+
+def test_failed_rollback_keeps_recovery_copy(tmp_path, monkeypatch, capsys):
+    (tmp_path / "case.out").write_text(SAMPLE)
+    first, second = tmp_path / "ExcitedModes.csv", tmp_path / "PowerInRegion.csv"
+    first.write_text("previous modes")
+    second.write_text("previous nodes")
+    replace = Path.replace
+
+    def locked(self, target):
+        # The first replacement succeeds; a consumer then locks both names.
+        if Path(target) == second or (Path(target) == first and self.suffix == ".previous"):
+            raise PermissionError("locked by a consumer")
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", locked)
+    assert main([str(tmp_path), "--output-dir", str(tmp_path)]) == 2
+    kept = list(tmp_path.glob(".ExcitedModes.csv.*.previous"))
+    assert len(kept) == 1 and kept[0].read_text() == "previous modes"
+    assert str(kept[0]) in capsys.readouterr().err
+    assert second.read_text() == "previous nodes"
