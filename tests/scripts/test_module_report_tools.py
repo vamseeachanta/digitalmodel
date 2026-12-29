@@ -165,6 +165,25 @@ def test_replay_requires_source_text_and_repository_paths(tmp_path, monkeypatch)
         report.replay(report.code, {"pyproject.toml": True})
 
 
+@pytest.mark.parametrize(
+    "operation",
+    [
+        'if output_dir.resolve() == ROOT / OUT:\n        (output_dir / "summary.html").touch()',
+        'shutil.copy2(output_dir / "index.html", ROOT / "summary.html")',
+        'shutil.copy2(output_dir / "index.html", ROOT / "pyproject.toml")',
+        '(ROOT / "pyproject.toml").rename(ROOT / "other.toml")',
+    ],
+    ids=["module-output", "extra-file", "overwrite-input", "rename-input"],
+)
+def test_replay_refuses_other_changes_to_checkout(tmp_path, monkeypatch, operation):
+    report = fixture_report(tmp_path, monkeypatch, "power")
+    marker = "    manifest = {"
+    assert report.code.count(marker) == 1
+    code = report.code.replace(marker, f"    import shutil\n    {operation}\n{marker}")
+    with pytest.raises(ValueError, match="unexpected report outputs"):
+        report.replay(code)
+
+
 @pytest.mark.parametrize("name", tool.kit.ARTIFACTS)
 def test_append_refuses_generated_evidence(tmp_path, monkeypatch, name):
     report = fixture_report(tmp_path, monkeypatch, "power")
@@ -494,6 +513,14 @@ def test_ownership_refuses_output_mutation(tmp_path, monkeypatch, mutation):
             '    from shutil import copy2 as duplicate\n    duplicate(output_dir / "index.html", '
             'output_dir / "summary.html")\n    manifest = {',
         ),
+        (
+            "    manifest = {",
+            "    import shutil\n"
+            '    module = ROOT / "docs/reports/modules/power"\n'
+            "    module.mkdir(parents=True, exist_ok=True)\n"
+            '    shutil.copy2(output_dir / "index.html", module / "summary.html")\n'
+            "    manifest = {",
+        ),
     ],
     ids=[
         "alias",
@@ -504,6 +531,7 @@ def test_ownership_refuses_output_mutation(tmp_path, monkeypatch, mutation):
         "indirect-write",
         "copy",
         "aliased-copy",
+        "hardcoded-module-copy",
     ],
 )
 def test_ownership_requires_direct_output_loop(tmp_path, monkeypatch, old, new):

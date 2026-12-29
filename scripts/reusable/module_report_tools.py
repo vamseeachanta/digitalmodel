@@ -214,14 +214,13 @@ class Report:
         )
 
     def replay(self, code, additional=()):
-        """Replay trusted Python source text with a list or tuple of extra file paths."""
+        """Replay nonempty trusted Python source with a list or tuple of local files."""
         require(isinstance(code, str) and code.strip(), "expected builder source text")
         require(isinstance(additional, (list, tuple)), "expected a sequence of sources")
         paths = set(self.bound) | {posix(local(p)) for p in additional}
-        builder_bytes = code.encode("utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"
-            output = Path(tmp) / "output"
+            output = root / self.directory
             root.mkdir()
             shutil.copyfile(ROOT / "pyproject.toml", root / "pyproject.toml")
             for folder in ("src", "scripts/reports"):
@@ -250,14 +249,26 @@ class Report:
                 target = root / local(name)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, target)
-            # Hash the exact bytes edits() will publish, even on CRLF platforms.
-            (root / self.builder).write_bytes(builder_bytes)
+
+            # Compare exact repository spellings even on case-insensitive systems.
+            def snapshot():
+                hashes = {}
+                for path in root.rglob("*"):
+                    name = path.relative_to(root).as_posix()
+                    require(not path.is_symlink(), f"unexpected report outputs: {name}")
+                    if path.is_file():
+                        hashes[name] = digest(path.read_bytes())
+                return hashes
+
+            # Include the exact bytes edits() will publish, even on CRLF platforms.
+            (root / self.builder).write_bytes(code.encode("utf-8"))
+            inputs = snapshot()
             args = [
                 sys.executable,
                 "-B",
                 os.fspath(self.builder),
                 "--output-dir",
-                os.fspath(output),
+                posix(self.directory),
             ]
             if "--scratch" in code or "kit" in self.manifest:
                 args.extend(["--scratch", os.fspath(Path(tmp) / "scratch")])
@@ -271,24 +282,23 @@ class Report:
                 raise ValueError(
                     f"{self.builder} failed: {proc.stderr.decode(errors='replace')}"
                 )
+            rebuilt = snapshot()
+            expected = {posix(self.directory / name) for name in kit.ARTIFACTS}
+            added = rebuilt.keys() - inputs.keys()
+            changed = {name for name, sha in inputs.items() if rebuilt.get(name) != sha}
             require(
-                output.is_dir()
-                and {p.name for p in output.iterdir()} == set(kit.ARTIFACTS),
-                "unexpected report outputs",
+                added == expected and not changed,
+                f"unexpected report outputs: {sorted((added ^ expected) | changed)}",
             )
             files = {n: (output / n).read_bytes() for n in kit.ARTIFACTS}
             after = read(output / "manifest.json")
             self.check_artifacts(after, files)
             require(
-                (root / self.builder).read_bytes() == builder_bytes,
-                "replayed builder differs from the source to publish",
-            )
-            require(
                 files["results.json"] == self.files["results.json"],
                 f"{self.directory}: calculation results changed, review separately",
             )
             require(
-                sources(after) == {p: digest((root / p).read_bytes()) for p in paths},
+                sources(after) == {p: inputs[p] for p in paths},
                 "rebuilt source declarations or digests disagree",
             )
             for key in ("generator", "kit"):
@@ -296,8 +306,7 @@ class Report:
                     path = self.manifest[key]
                     require(
                         after[key] == path
-                        and after[key + "_sha256"]
-                        == digest((root / local(path)).read_bytes()),
+                        and after[key + "_sha256"] == inputs[posix(local(path))],
                         f"inconsistent {key} binding",
                     )
             return after, files
@@ -734,8 +743,7 @@ def owner(cfg, path):
         writes == {"output_dir / name", "output_dir / 'manifest.json'"},
         "ambiguous builder write",
     )
-    # An indirect copy can bypass the write loop. Check the entire output
-    # directory before making a claim about the number of HTML pages.
+    # Verify the effects of the builder, including indirect copies through ROOT.
     report.replay(source)
     return posix(builder), posix(directory), posix(test)
 

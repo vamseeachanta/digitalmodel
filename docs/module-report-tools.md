@@ -12,10 +12,15 @@ Builder edits require a module report with the standard five files, a
 SHA-256 manifest and a builder accepting `--output-dir`. Existing scratch
 arguments are supplied separately. Any change to the calculation file
 stops the rebuild. Handle changed calculations under separate review.
-Replay accepts trusted Python source text and an optional list or tuple of
-extra repository files. It writes the exact UTF-8 builder bytes proposed
-for publication, checks them again after execution and verifies the
-manifest against the replayed files.
+Replay accepts nonempty trusted Python source text and an optional list or
+tuple of existing repository file paths with exact spelling. It runs the
+proposed UTF-8 builder in the temporary checkout with the module's usual
+relative `--output-dir`. Replay compares file paths and SHA-256 digests
+across that checkout before and after the run. The copy must be free of
+symlinks. Every input, including the builder, must keep its original bytes
+and path. The only new files allowed are the five report artifacts in the
+module directory. Replay checks the manifest against those artifacts and
+the original input digests.
 
 ## Append a revision
 
@@ -121,8 +126,11 @@ for name, text in outputs.items():
 Only that loop may write to `output_dir / name`. Write `manifest.json`
 separately. Aliases, changes to the mapping, extra filenames, indirect
 writers and assignments to the filename inside the loop stop the command.
-Replay must produce exactly the five files above. An extra page, including
-a copy of `index.html`, stops registration. Review other layouts manually.
+An extra file anywhere in the replayed checkout stops registration. This
+includes a copy of `index.html` written through the builder's `ROOT` even
+when the direct loop writes only the declared files. Review other layouts
+manually.
+
 A successful check with no diff preserves an existing entry. The repository
 registry validator runs before writing.
 
