@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="269219451cfec84ea7b910960250ef7c9bd4b229",
+    reviewed_revision="108c064c818538f1f1b58039bbef8a23506174de",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -65,16 +65,53 @@ SPEC = kit.ReportSpec(
              {"revision": "H", "date": "2026-12-26", "change":
               "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
               "It holds the source files for revision G. All calculated results are unchanged."},
-             {"revision": "I", "date": "2026-12-26", "change":
-              "Reviewed source revision moved to 26921945 for audit 036. Rainflow "
-              "histograms retain single ranges and clear prior counts, and masked "
-              "samples are refused. Mean stress "
-              "extraction applies the gate. Batch totals preserve distinct ranges. "
-              "The worked example results are unchanged."}],
+             {"revision": "I", "date": "2026-12-27", "change":
+              "Reviewed source revision moved to c7f2f45 for audit 034. "
+              "Damage calculations now separate repeated histogram labels, apply "
+              "rate changes within blocks and check model inputs. "
+              "The worked example results are unchanged."},
+             {"revision": "J", "date": "2026-12-27", "change":
+              "PowerLawSNCurve and BilinearSNCurve now reject non-finite, negative "
+              "and non-numeric stress ranges (#6564 item 5). A NaN previously gave "
+              "infinite life on two-slope power laws and zero cycles on single-slope "
+              "and bilinear curves."},
+             {"revision": "K", "date": "2026-12-27", "change":
+              "Both curves reject byte buffers and nested masked ranges. Extreme "
+              "stresses retain representable lives or raise ValueError. Bilinear "
+              "curves return arrays for numeric sequences."},
+             {"revision": "L", "date": "2026-12-27", "change":
+              "The source review combined the response PSD changes from revision H "
+              "with the stress range checks from revision K. The worked results "
+              "were unchanged."},
+             {"revision": "M", "date": "2026-12-27", "change":
+              "S-N coefficients and slopes are converted to float before evaluation "
+              "so that integer coefficients above int64 no longer produce object "
+              "arrays (#6564). Reviewed source revision 9f02ab2d6b includes these "
+              "changes and the damage corrections from audit 034. The worked "
+              "results are unchanged."},
+             {"revision": "N", "date": "2026-12-28", "change":
+              "Reviewed source revision e4b68435e6 combines the stress range checks "
+              "from revision M with audit 037. S-N curves preserve unsigned slopes, "
+              "validate inputs and handle the Gerber and Walker limits. "
+              "The worked results are unchanged."},
+             {"revision": "O", "date": "2026-12-28", "change":
+              "Reviewed source revision 6a3b62e635 retains revision N and adds "
+              "the spectral checks from audit 035. Static spectra give zero "
+              "cyclic range. Each mode needs a damping ratio and any supplied "
+              "participation factors must be finite and real. "
+              "The worked results are unchanged."},
+             {"revision": "P", "date": "2026-12-28", "change":
+              "Record main commit 108c064c81 for revision O after the squash merge of #8738. "
+              "The bound package and worked results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"
-                  "synthetic; standard curve values and physical validation are `NOT_EVALUATED`."),
+                  "synthetic; standard curve values and physical validation are `NOT_EVALUATED`.\n\n"
+                  "The ninth revision updated damage accumulation. Revisions J through M cover\n"
+                  "S-N stress range checks, numeric sequences and large integer coefficients.\n"
+                  "Revision N covers slope and mean stress checks. Revision O checks spectral\n"
+                  "bins and modal inputs and gives zero cyclic range for static spectra.\n"
+                  "The worked example gives the same results."),
 )
 # Synthetic inputs, chosen so every hand value is a short closed form.
 INPUTS = {

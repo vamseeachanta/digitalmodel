@@ -73,6 +73,10 @@ def _line_pressure_drop(result):
             result["pressure_drop_kpa"]]
 
 
+def _service_line_pressure_drop(result):
+    return [result["velocity_m_s"], result["minor_loss_k"], result["minor_head_m"]]
+
+
 def _fire_water_demand(result):
     ring = result["ring_main"]
     return [result["demand_m3_h"], ring["path_a_flow_m3_h"], ring["head_loss_m"],
@@ -108,6 +112,9 @@ PREPARE = {
 
 # Reduction of each function's result to the table's ``output``, keyed by name.
 REDUCE = {
+    "push_capacity_at_condition": lambda r: [
+        r["push_fraction_of_bollard_pull"], r["minimum_push_fraction"], r["margin_tf"]
+    ],
     "arc_flash_incident_energy": lambda result: result["incident_energy_j_per_cm2"],
     "rainflow_count": _rainflow_count,
     "dirlik_damage": _dirlik_damage,
@@ -115,6 +122,7 @@ REDUCE = {
     "spudcan_punch_through": _spudcan_punch_through,
     "stiff_over_soft_clay_screen": _stiff_over_soft_clay_screen,
     "line_pressure_drop": _line_pressure_drop,
+    "service_line_pressure_drop": _service_line_pressure_drop,
     "fire_water_demand": _fire_water_demand,
     "ballast_list_trim": _ballast_list_trim,
     "static_embedment": _static_embedment,

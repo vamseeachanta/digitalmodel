@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: cable and flowline sizing screens</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: cable and flowline sizing screens</h1>
+<p>Conductor-loss-only cable sizing and a Darcy-Weisbach flowline diameter sweep with the API RP 14E erosional limit, through the public API of <code>screening.py</code>; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For an invented 300 kW, 690 V, 200 m three-phase feeder at power factor 0.9, <code>size_cable</code> selects 120 mm2 copper: the load current is 278.9 A, 95 mm2 fails on ampacity (272.2 A) and 120 mm2 passes with 305.9 A and a 2.919 % drop against the 5 % limit. For the module's own 300 m3/d, 2000 m, +15 m oil flowline example, <code>flowline_diameter_sweep</code> selects NPS 3 STD: NPS 2 arrives at 833.3 kPa against the 1500 kPa target and NPS 3 at 1723.8 kPa, both below the 4.184 m/s erosional limit. Both results equal the hand calculation in section 5 [H, S, T].</p>
+<p>The cable thermal resistance (3.5 K m/W) and reactance (0.1 ohm/km) are screening assumptions, and the IEC and API values in <code>data/screening_defaults.yml</code> are not re-read against the standards here, so the sizes are screening aids and not rated designs. No code change; five open findings on input refusals and defaults are recorded in section 8.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-27</td><td>Initial module report for field_development/screening.py: public API review of the API RP 14E erosional velocity, the conductor-loss-only cable screens and the two sizing sweeps, with an invented 300 kW, 690 V, 200 m cable (120 mm2 selected) and the module&#x27;s own 300 m3/d, 2000 m flowline example (NPS 3 selected) worked by hand. No code change and no published value change; five open findings are recorded.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>screening.py</code> in <code>src/digitalmodel/field_development</code>, one of the follow-up groups listed for issue #7104. It reuses <code>onshore_layout.darcy_weisbach_pressure_drop</code> and the ASME B36.10M catalogue of <code>materials.line_pipe</code>; both are taken as reviewed inputs. <code>sweep_layout_flowlines</code> and <code>screening_report</code> are listed in the inventory but not worked here. No cable rating, multiphase flow or transient model is run.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>Cable case [H]: 300 kW, 690 V line to line, 200 m, power factor 0.9, copper. Flowline case [H] (the module docstring example): 300 m3/d, 2000 m, elevation change +15 m, roughness 4.5e-05 m, density 850 kg/m3, viscosity 0.002 Pa s, inlet 2000 kPa, target arrival 1500 kPa. Constants come from <code>data/screening_defaults.yml</code>: copper rho20 1.7241e-8 ohm m and alpha20 3.93e-3 1/K, conductor limit 90 deg C, ambient 30 deg C, lumped thermal resistance 3.5 K m/W, reactance 1.0e-4 ohm/m, drop limit 5 %, RP 14E C = 100, candidate NPS 2 to 12 STD, grade B [S].</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Cable: I = P / (sqrt(3) U pf); for each IEC 60228 size ascending, R(90) = rho20 (1 + alpha20 x 70) / A, ampacity = sqrt(60 / (R x 3.5)) and drop = sqrt(3) I L (R pf + X sin phi); the smallest size passing both screens is selected. Flowline: for each NPS ascending, v = Q / A, Re = rho v D / mu, Swamee-Jain f = 0.25 / [log10(e / 3.7D + 5.74 / Re^0.9)]^2, friction drop f (L/D) rho v^2 / 2, elevation drop rho g dz with g = 9.80665 m/s2; arrival = inlet - drop shall be at least the target and v at most Ve [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>load_screening_defaults</code></td><td>path (optional YAML path).</td><td>Defaults mapping; bundled data/screening_defaults.yml. [S]</td></tr><tr><td><code>erosional_velocity_api_rp_14e</code></td><td>density_kg_per_m3 [kg/m3, &gt; 0]; c_factor [field units, &gt; 0].</td><td>Ve = C / sqrt(rho in lb/ft3) ft/s, converted to m/s. [S]</td></tr><tr><td><code>conductor_resistance_ohm_per_m</code></td><td>area_mm2 [mm2, &gt; 0]; temperature_c [deg C]; material; materials.</td><td>rho20 (1 + alpha20 (theta - 20)) / A [ohm/m]. [S]</td></tr><tr><td><code>cable_ampacity_screening</code></td><td>resistance [ohm/m]; max and ambient temperature [deg C]; lumped thermal resistance [K m/W].</td><td>sqrt(dTheta / (R T)) [A]; dielectric and sheath losses set to zero. [S]</td></tr><tr><td><code>voltage_drop_three_phase_v</code></td><td>current [A, &gt; 0]; length [m, &gt;= 0]; R and X [ohm/m]; power factor (0, 1].</td><td>sqrt(3) I L (R cos phi + X sin phi) [V]. [S]</td></tr><tr><td><code>size_cable</code></td><td>load_kw [kW]; line_voltage_v [V]; length_m [m]; power_factor; defaults.</td><td>Load current, every IEC 60228 size screened, smallest passing size. [S]</td></tr><tr><td><code>flowline_diameter_sweep</code></td><td>rate [m3/d]; length, elevation change, roughness [m]; density [kg/m3]; viscosity [Pa s]; inlet and target pressure [kPa]; defaults.</td><td>Darcy-Weisbach and Swamee-Jain drop per NPS, arrival and erosional screens, smallest passing size. [S]</td></tr><tr><td><code>sweep_layout_flowlines</code></td><td>layout (tracer or layout model); fluid and pressure inputs.</td><td>flowline_diameter_sweep per hydraulic connection in route order (not worked in this report). [S]</td></tr><tr><td><code>screening_report</code></td><td>results mapping; output path.</td><td>Deterministic one-page markdown (not worked in this report). [S]</td></tr></tbody></table>
+<p class="caption">Table 2. Top-level public names of screening.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Cable current: 300 000 / (1.7320508 x 690 x 0.9) = 278.913 A. Resistance coefficient at 90 deg C: 1.7241e-8 x (1 + 3.93e-3 x 70) = 2.198400e-08 ohm m. At 95 mm2, R = 2.198400e-08 / 95e-6 = 0.23141 ohm/km and ampacity sqrt(60 / (2.314105e-04 x 3.5)) = 272.2 A, below 278.9 A: fail. At 120 mm2, R = 0.18320 ohm/km and ampacity 305.9 A: pass. Its drop is 1.7320508 x 278.91 x 200 x (1.832000e-04 x 0.9 + 1.0e-4 x 0.43589) = 20.14 V, 2.919 % of 690 V, within 5 %: pass [H].</p>
+<p>Erosional limit: 850 kg/m3 = 850 x 0.3048^3 / 0.45359237 = 53.0638 lb/ft3, Ve = 100 / sqrt(53.0638) = 13.7278 ft/s = 4.1842 m/s [H].</p>
+<p>NPS 2 STD, ID 2.067 in = 52.50 mm: Q = 300 / 86 400 = 3.4722e-3 m3/s, v = 1.6039 m/s, Re = 850 x 1.6039 x 0.05250 / 0.002 = 35788. The friction drop is 1041.6 kPa and the elevation drop 850 x 9.80665 x 15 = 125.0 kPa, so arrival = 2000 - 1041.6 - 125.0 = 833.3 kPa, below 1500 kPa: fail. NPS 3 STD, ID 3.068 in = 77.93 mm: v = 0.7280 m/s, friction drop 151.2 kPa, arrival 1723.8 kPa: pass, and v is below Ve [H].</p>
+<table><thead><tr><th>Size, mm2</th><th>R at 90 deg C, ohm/km</th><th>Ampacity, A</th><th>Drop, V</th><th>Drop, %</th><th>Screen</th></tr></thead><tbody><tr><td>70</td><td>0.31406</td><td>233.6</td><td>31.52</td><td>4.568</td><td>fail</td></tr><tr><td>95</td><td>0.23141</td><td>272.2</td><td>24.33</td><td>3.527</td><td>fail</td></tr><tr><td>120</td><td>0.18320</td><td>305.9</td><td>20.14</td><td>2.919</td><td>pass</td></tr><tr><td>150</td><td>0.14656</td><td>342.0</td><td>16.96</td><td>2.457</td><td>pass</td></tr></tbody></table>
+<p class="caption">Table 3. Cable sweep from the API, 70 to 150 mm2 (load current 278.9 A).</p>
+<table><thead><tr><th>NPS</th><th>ID, mm</th><th>Velocity, m/s</th><th>Friction drop, kPa</th><th>Elevation drop, kPa</th><th>Arrival, kPa</th><th>Screen</th></tr></thead><tbody><tr><td>2</td><td>52.50</td><td>1.604</td><td>1041.6</td><td>125.0</td><td>833.3</td><td>fail</td></tr><tr><td>3</td><td>77.93</td><td>0.728</td><td>151.2</td><td>125.0</td><td>1723.8</td><td>pass</td></tr><tr><td>4</td><td>102.26</td><td>0.423</td><td>40.7</td><td>125.0</td><td>1834.3</td><td>pass</td></tr><tr><td>6</td><td>154.05</td><td>0.186</td><td>5.7</td><td>125.0</td><td>1869.2</td><td>pass</td></tr><tr><td>8</td><td>202.72</td><td>0.108</td><td>1.6</td><td>125.0</td><td>1873.4</td><td>pass</td></tr><tr><td>10</td><td>254.51</td><td>0.068</td><td>0.5</td><td>125.0</td><td>1874.4</td><td>pass</td></tr><tr><td>12</td><td>304.80</td><td>0.048</td><td>0.2</td><td>125.0</td><td>1874.7</td><td>pass</td></tr></tbody></table>
+<p class="caption">Table 4. Flowline sweep from the API (target 1500 kPa, Ve 4.184 m/s).</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_screening_module_report.py</code> writes the constants out independently and checks the load current, the 95 and 120 mm2 rows, the erosional velocity and the NPS 2 and NPS 3 rows against the API replay and the committed <a href="results.json">results.json</a>. The NPS inside diameters are taken from ASME B36.10M (2.067 in and 3.068 in) rather than the catalogue. A misread thermal resistance must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_screening.py</code> covers the module's own contract [T]. The comparator is a hand calculation of the same formulas; no published sizing example is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Probe</th><th>API result</th></tr></thead><tbody>
+<tr><td><code>conductor_resistance_ohm_per_m(nan, 90)</code></td><td>nan</td></tr>
+<tr><td><code>conductor_resistance_ohm_per_m(95, -300)</code></td><td>-4.6750e-05 ohm/m</td></tr>
+<tr><td><code>cable_ampacity_screening(1e-4, nan, 30, 3.5)</code></td><td>nan</td></tr>
+<tr><td><code>voltage_drop_three_phase_v(100, 100, 1e-4, -5e-3, 0.8)</code></td><td>-50.58 V</td></tr>
+<tr><td><code>size_cable(..., defaults={})</code></td><td>120 mm2 (bundled defaults used)</td></tr>
+</tbody></table>
+<p class="caption">Table 5. API probes behind findings F1 to F4.</p>
+<p><a href="results.json">results.json</a> keeps every candidate row of both sweeps.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> <code>conductor_resistance_ohm_per_m</code> returns NaN for a NaN area (<code>area_mm2 &lt;= 0</code> is false for NaN) and a negative resistance below -234.5 deg C, where 1 + alpha20 (theta - 20) changes sign; it refuses neither [T].</li>
+<li><b>F2, open.</b> <code>cable_ampacity_screening</code> returns NaN for a NaN temperature: the <code>delta_theta &lt;= 0</code> refusal is false for NaN [T].</li>
+<li><b>F3, open.</b> <code>voltage_drop_three_phase_v</code> accepts a negative reactance (its check is <code>isfinite(v) and True</code>) and returns a negative drop, which then passes the percent limit; the docstring assumes a lagging power factor [S, T].</li>
+<li><b>F4, open.</b> <code>size_cable</code> and <code>flowline_diameter_sweep</code> read <code>defaults or load_screening_defaults()</code>, so an empty mapping is replaced by the bundled file without notice [S, T].</li>
+<li><b>F5, open.</b> The thermal resistance 3.5 K m/W and reactance 1.0e-4 ohm/m are screening assumptions with no source; the copper and aluminium constants (IEC 60228 / IEC 60287-1-1 Table 1), the 90 deg C XLPE limit (IEC 60502), the 5 % planning limit (IEC 60364-5-52 Annex G) and C = 100 (API RP 14E, 5th ed., 1991, 2.5a) are cited in the YAML but not re-read here, because the standards are not held [S].</li>
+<li>NOT_EVALUATED: <code>sweep_layout_flowlines</code> rate resolution and <code>screening_report</code> text; AC skin and proximity effects; dielectric and sheath losses; multiphase flow; sand and corrosion C factors.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F1 to F4 are small refusal changes, each with a test. A cited thermal-resistance build-up and vendor reactance should replace the lumped values before a size is quoted. The remaining #7104 groups include the layout and schematic modules, <code>benchmarks.py</code> and the subsea modules.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for field_development/screening.py: public API review of the API RP 14E erosional velocity, the conductor-loss-only cable screens and the two sizing sweeps, with an invented 300 kW, 690 V, 200 m cable (120 mm2 selected) and the module&#x27;s own 300 m3/d, 2000 m flowline example (NPS 3 selected) worked by hand. No code change and no published value change; five open findings are recorded.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Invented cable inputs, the module docstring flowline inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and defaults file; digests below.</li>
+<li>[T] The test files named in section 6 and the probes in Table 5.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/screening.py</code>; SHA-256: <code>88659e9bb6ae5f5a8ff7ef8974330fe2c209d335ed84be6b07f6de169ad4d632</code></li><li><code>src/digitalmodel/field_development/data/screening_defaults.yml</code>; SHA-256: <code>41b10db369981144416159446506d8b89d81099b417b7506eef31475d41077bf</code></li><li><code>src/digitalmodel/field_development/onshore_layout.py</code>; SHA-256: <code>c756599e36393f7b10fd3b98fabf3c64e7ab770581074fbccc2db451cd528fb2</code></li><li><code>src/digitalmodel/materials/line_pipe.py</code>; SHA-256: <code>4fe5ac6d5895cee16c45a3855c5091c17d31d6ce821fe9359954b4dd02316f09</code></li><li><code>tests/field_development/test_screening.py</code>; SHA-256: <code>4ea3fd94e68a2412334786bcc906d6ea0c2baae45472896cb5cbb51eb07cb0a9</code></li><li><code>scripts/reports/build_field_development_screening_module_report.py</code>; SHA-256: <code>ad69c176872dff45e26282d16d3f73bda36bff90701ee37824a3376acaf30cff</code></li><li><code>tests/reporting/test_field_development_screening_module_report.py</code>; SHA-256: <code>fd0c8586f8192c06e30a348a3bfd8ba2a02fa341f05fab6480360b5095144ca2</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"cable": {"ambient_temp_c": 30.0, "candidates": [{"ampacity_a": 34.20061248608262, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.014655999400000001, "size_mm2": 1.5, "voltage_drop_ok": false, "voltage_drop_pct": 185.3110473911, "voltage_drop_v": 1278.64622699859}, {"ampacity_a": 44.15280086289714, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.008793599640000002, "size_mm2": 2.5, "voltage_drop_ok": false, "voltage_drop_pct": 111.43077316299669, "voltage_drop_v": 768.8723348246771}, {"ampacity_a": 55.84936632104111, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.0054959997750000005, "size_mm2": 4.0, "voltage_drop_ok": false, "voltage_drop_pct": 69.87311890968853, "voltage_drop_v": 482.1245204768508}, {"ampacity_a": 68.40122497216524, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.0036639998500000003, "size_mm2": 6.0, "voltage_drop_ok": false, "voltage_drop_pct": 46.78553321340623, "voltage_drop_v": 322.820179172503}, {"ampacity_a": 88.30560172579428, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.0021983999100000005, "size_mm2": 10.0, "voltage_drop_ok": false, "voltage_drop_pct": 28.315464656380403, "voltage_drop_v": 195.3767061290248}, {"ampacity_a": 111.69873264208222, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.0013739999437500001, "size_mm2": 16.0, "voltage_drop_ok": false, "voltage_drop_pct": 17.92605109305337, "voltage_drop_v": 123.68975254206826}, {"ampacity_a": 139.62341580260278, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.0008793599640000002, "size_mm2": 25.0, "voltage_drop_ok": false, "voltage_drop_pct": 11.692402955057156, "voltage_drop_v": 80.67758038989437}, {"ampacity_a": 165.20465349541794, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.0006281142600000001, "size_mm2": 35.0, "voltage_drop_ok": false, "voltage_drop_pct": 8.526105488138441, "voltage_drop_v": 58.83012786815524}, {"ampacity_a": 197.45732825289875, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.0004396799820000001, "size_mm2": 50.0, "voltage_drop_ok": false, "voltage_drop_pct": 6.151382387949403, "voltage_drop_v": 42.44453847685089}, {"ampacity_a": 233.6346615403678, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.00031405713000000004, "size_mm2": 70.0, "voltage_drop_ok": true, "voltage_drop_pct": 4.568233654490046, "voltage_drop_v": 31.52081221598132}, {"ampacity_a": 272.17614390954384, "ampacity_ok": false, "passes": false, "resistance_ohm_per_m": 0.0002314105168421053, "size_mm2": 95.0, "voltage_drop_ok": true, "voltage_drop_pct": 3.526688435108891, "voltage_drop_v": 24.334150202251347}, {"ampacity_a": 305.89957756403527, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 0.00018319999250000004, "size_mm2": 120.0, "voltage_drop_ok": true, "voltage_drop_pct": 2.919120390469883, "voltage_drop_v": 20.141930694242195}, {"ampacity_a": 342.00612486082616, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 0.00014655999400000003, "size_mm2": 150.0, "voltage_drop_ok": true, "voltage_drop_pct": 2.4573686765442377, "voltage_drop_v": 16.95584386815524}, {"ampacity_a": 379.8167544736016, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 0.00011883242756756758, "size_mm2": 185.0, "voltage_drop_ok": true, "voltage_drop_pct": 2.1079349470869917, "voltage_drop_v": 14.544751134900244}, {"ampacity_a": 432.60733131525916, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 9.159999625000002e-05, "size_mm2": 240.0, "voltage_drop_ok": true, "voltage_drop_pct": 1.7647411056557685, "voltage_drop_v": 12.176713629024803}, {"ampacity_a": 483.6697001928465, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 7.327999700000002e-05, "size_mm2": 300.0, "voltage_drop_ok": true, "voltage_drop_pct": 1.5338652486929456, "voltage_drop_v": 10.583670215981325}, {"ampacity_a": 558.4936632104111, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 5.495999775000001e-05, "size_mm2": 400.0, "voltage_drop_ok": true, "voltage_drop_pct": 1.3029893917301227, "voltage_drop_v": 8.990626802937847}, {"ampacity_a": 624.4148979706763, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 4.39679982e-05, "size_mm2": 500.0, "voltage_drop_ok": true, "voltage_drop_pct": 1.164463877552429, "voltage_drop_v": 8.03480075511176}, {"ampacity_a": 700.9039846211034, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 3.4895236666666676e-05, "size_mm2": 630.0, "voltage_drop_ok": true, "voltage_drop_pct": 1.0501253579136978, "voltage_drop_v": 7.245864969604514}, {"ampacity_a": 789.829313011595, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 2.7479998875000006e-05, "size_mm2": 800.0, "voltage_drop_ok": true, "voltage_drop_pct": 0.9566756062858884, "voltage_drop_v": 6.60106168337263}, {"ampacity_a": 883.0560172579428, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 2.19839991e-05, "size_mm2": 1000.0, "voltage_drop_ok": true, "voltage_drop_pct": 0.8874128491970416, "voltage_drop_v": 6.123148659459587}], "current_a": 278.9131735215583, "length_m": 200.0, "line_voltage_v": 690.0, "load_kw": 300.0, "material": "copper", "max_conductor_temp_c": 90.0, "passes": true, "power_factor": 0.9, "selected": {"ampacity_a": 305.89957756403527, "ampacity_ok": true, "passes": true, "resistance_ohm_per_m": 0.00018319999250000004, "size_mm2": 120.0, "voltage_drop_ok": true, "voltage_drop_pct": 2.919120390469883, "voltage_drop_v": 20.141930694242195}, "thermal_resistance_k_m_per_w": 3.5, "voltage_drop_limit_pct": 5.0}, "cable_case": {"length_m": 200.0, "line_voltage_v": 690.0, "load_kw": 300.0, "power_factor": 0.9}, "flowline": {"candidates": [{"arrival_ok": false, "arrival_pressure_kpa": 833.3301885936517, "dp_elevation_kpa": 125.03478750000001, "dp_friction_kpa": 1041.6350239063484, "dp_total_kpa": 1166.6698114063483, "erosional_velocity_m_per_s": 4.184233633632123, "inner_diameter_m": 0.0525018, "nps": 2.0, "passes": false, "product": "API 5L B line pipe, NPS 2 STD", "schedule": "STD", "velocity_m_per_s": 1.6038702965111862, "velocity_ok": true}, {"arrival_ok": true, "arrival_pressure_kpa": 1723.7948138184142, "dp_elevation_kpa": 125.03478750000001, "dp_friction_kpa": 151.17039868158588, "dp_total_kpa": 276.2051861815859, "erosional_velocity_m_per_s": 4.184233633632123, "inner_diameter_m": 0.0779272, "nps": 3.0, "passes": true, "product": "API 5L B line pipe, NPS 3 STD", "schedule": "STD", "velocity_m_per_s": 0.7280135910316593, "velocity_ok": true}, {"arrival_ok": true, "arrival_pressure_kpa": 1834.267978891037, "dp_elevation_kpa": 125.03478750000001, "dp_friction_kpa": 40.69723360896302, "dp_total_kpa": 165.73202110896304, "erosional_velocity_m_per_s": 4.184233633632123, "inner_diameter_m": 0.10226039999999999, "nps": 4.0, "passes": true, "product": "API 5L B line pipe, NPS 4 STD", "schedule": "STD", "velocity_m_per_s": 0.42276853453488633, "velocity_ok": true}, {"arrival_ok": true, "arrival_pressure_kpa": 1869.2382267986245, "dp_elevation_kpa": 125.03478750000001, "dp_friction_kpa": 5.726985701375363, "dp_total_kpa": 130.76177320137538, "erosional_velocity_m_per_s": 4.184233633632123, "inner_diameter_m": 0.154051, "nps": 6.0, "passes": true, "product": "API 5L B line pipe, NPS 6 STD", "schedule": "STD", "velocity_m_per_s": 0.18628959015096228, "velocity_ok": true}, {"arrival_ok": true, "arrival_pressure_kpa": 1873.4120252872, "dp_elevation_kpa": 125.03478750000001, "dp_friction_kpa": 1.5531872127999222, "dp_total_kpa": 126.58797471279993, "erosional_velocity_m_per_s": 4.184233633632123, "inner_diameter_m": 0.2027174, "nps": 8.0, "passes": true, "product": "API 5L B line pipe, NPS 8 STD", "schedule": "STD", "velocity_m_per_s": 0.1075809997885245, "velocity_ok": true}, {"arrival_ok": true, "arrival_pressure_kpa": 1874.4362581158002, "dp_elevation_kpa": 125.03478750000001, "dp_friction_kpa": 0.5289543841998798, "dp_total_kpa": 125.56374188419989, "erosional_velocity_m_per_s": 4.184233633632123, "inner_diameter_m": 0.25450799999999996, "nps": 10.0, "passes": true, "product": "API 5L B line pipe, NPS 10 STD", "schedule": "STD", "velocity_m_per_s": 0.06825190137958397, "velocity_ok": true}, {"arrival_ok": true, "arrival_pressure_kpa": 1874.739423131715, "dp_elevation_kpa": 125.03478750000001, "dp_friction_kpa": 0.22578936828485174, "dp_total_kpa": 125.26057686828486, "erosional_velocity_m_per_s": 4.184233633632123, "inner_diameter_m": 0.30479999999999996, "nps": 12.0, "passes": true, "product": "API 5L B line pipe, NPS 12 STD", "schedule": "STD", "velocity_m_per_s": 0.047586931939380434, "velocity_ok": true}], "density_kg_per_m3": 850.0, "elevation_change_m": 15.0, "erosional_c_factor": 100.0, "erosional_velocity_m_per_s": 4.184233633632123, "inlet_pressure_kpa": 2000.0, "length_m": 2000.0, "passes": true, "rate_m3_per_day": 300.0, "roughness_m": 4.5e-05, "selected": {"arrival_ok": true, "arrival_pressure_kpa": 1723.7948138184142, "dp_elevation_kpa": 125.03478750000001, "dp_friction_kpa": 151.17039868158588, "dp_total_kpa": 276.2051861815859, "erosional_velocity_m_per_s": 4.184233633632123, "inner_diameter_m": 0.0779272, "nps": 3.0, "passes": true, "product": "API 5L B line pipe, NPS 3 STD", "schedule": "STD", "velocity_m_per_s": 0.7280135910316593, "velocity_ok": true}, "target_arrival_pressure_kpa": 1500.0, "viscosity_pa_s": 0.002}, "flowline_case": {"density_kg_per_m3": 850.0, "elevation_change_m": 15.0, "inlet_pressure_kpa": 2000.0, "length_m": 2000.0, "rate_m3_per_day": 300.0, "roughness_m": 4.5e-05, "target_arrival_pressure_kpa": 1500.0, "viscosity_pa_s": 0.002}, "probes": {"ampacity_nan_temperature": "nan", "resistance_below_minus_234_5_c": -4.6750332631578956e-05, "resistance_nan_area": "nan", "size_cable_empty_defaults_selected_mm2": 120.0, "voltage_drop_negative_reactance_v": -50.5758835810112}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/screening.py: public API review of the API RP 14E erosional velocity, the conductor-loss-only cable screens and the two sizing sweeps, with an invented 300 kW, 690 V, 200 m cable (120 mm2 selected) and the module's own 300 m3/d, 2000 m flowline example (NPS 3 selected) worked by hand. No code change and no published value change; five open findings are recorded.", "date": "2026-12-27", "revision": "A"}]</script></body></html>

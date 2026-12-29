@@ -10,9 +10,8 @@ previously had no schema validation -- the spec audit only flagged them as a
 This module mirrors the convention of
 ``digitalmodel.hydrodynamics.passing_ship.input_schemas`` and
 ``digitalmodel.hydrodynamics.diffraction.input_schemas`` (Pydantic v2,
-``from_yaml``/``from_dict`` constructors, composable sub-models). Extra keys
-are ignored (the repo norm; these models are not ``extra="forbid"``) so the
-two real specs -- which differ in their optional sections -- both validate.
+``from_yaml``/``from_dict`` constructors, composable sub-models). Extra top-level
+keys are ignored. The jumper block retains calculation overrides.
 
 Example usage::
 
@@ -30,7 +29,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
+
+from digitalmodel.common import validate
 
 
 # ---------------------------------------------------------------------------
@@ -90,7 +91,7 @@ class WindSpec(BaseModel):
 class WaveSpec(BaseModel):
     """Wave metocean data within ``environment.metocean.wave``."""
 
-    significant: float = Field(..., ge=0, description="Significant wave height Hs (m)")
+    significant: float = Field(..., strict=True, allow_inf_nan=False, ge=0, description="Significant wave height Hs (m)")
     period: float = Field(..., gt=0, description="Peak/zero-up period (s)")
     direction: Optional[float] = Field(
         None, description="Wave direction (deg, from-convention)"
@@ -128,8 +129,8 @@ class PipeSpec(BaseModel):
     """``pipe`` block: jumper steel-pipe geometry and material."""
 
     name: str = Field(..., description="Pipe identifier")
-    outer_diameter: float = Field(..., gt=0, description="Steel OD (m)")
-    wall_thickness: float = Field(..., gt=0, description="Wall thickness (m)")
+    outer_diameter: float = Field(..., strict=True, allow_inf_nan=False, gt=0, description="Steel OD (m)")
+    wall_thickness: float = Field(..., strict=True, allow_inf_nan=False, gt=0, description="Wall thickness (m)")
     bend_radius: Optional[float] = Field(
         None, gt=0, description="Bend radius (m)"
     )
@@ -141,6 +142,15 @@ class PipeSpec(BaseModel):
         7850.0, gt=0, description="Steel density (kg/m3)"
     )
 
+    @field_validator("outer_diameter", "wall_thickness", "bend_radius", "insulated_od", mode="before")
+    @classmethod
+    def validate_dimension(cls, value, info: ValidationInfo):
+        """Supplied dimensions in metres must be finite positive real scalars."""
+        try:
+            return validate.positive(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
 
 # ---------------------------------------------------------------------------
 # Jumper segment / module geometry
@@ -149,6 +159,26 @@ class PipeSpec(BaseModel):
 
 class JumperGeometrySpec(BaseModel):
     """``jumper`` block: segment lengths and module counts (JumperConfig)."""
+
+    # Retain all JumperConfig overrides across YAML round trips.
+    # parse_jumper_config checks the keys against the calculation dataclass.
+    model_config = {"extra": "allow", "allow_inf_nan": False}
+    sling_mbl_te: Optional[float] = Field(None, strict=True, gt=0)
+    buoyancy_length_m: Optional[float] = Field(None, gt=0)
+    strake_length_m: Optional[float] = Field(None, gt=0)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def validate_measurement(cls, value, info: ValidationInfo):
+        """Only omitted overrides inherit defaults. Check supplied values before coercion."""
+        if info.field_name == "config_name":
+            return value
+        try:
+            if info.field_name in ("sling_mbl_te", "connector_length_m", "buoyancy_length_m", "strake_length_m"):
+                return validate.positive(info.field_name, value)
+            return validate.finite(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     config_name: str = Field(..., description="Jumper config name")
     seg_a_inch: float = Field(..., gt=0, description="Segment A length (in)")
@@ -162,7 +192,7 @@ class JumperGeometrySpec(BaseModel):
         None, ge=0, description="Per-connector weight (kg)"
     )
     connector_length_m: Optional[float] = Field(
-        None, ge=0, description="Connector length (m)"
+        None, gt=0, description="Connector length (m)"
     )
     clamp_weight_kg: Optional[float] = Field(
         None, ge=0, description="Clamp weight (kg)"
@@ -205,6 +235,26 @@ class CraneSpec(BaseModel):
     )
 
 
+class SimulationSpec(BaseModel):
+    """``simulation`` block, passed to the modular OrcaFlex spec.
+
+    ``north_direction`` (deg) orients incoming wave bearings in the model, so a
+    YAML round trip has to keep it; other simulation keys are kept as given.
+    """
+
+    model_config = {"extra": "allow", "allow_inf_nan": False}
+    north_direction: Optional[float] = Field(
+        None, strict=True, description="Model north direction (deg)"
+    )
+
+    @field_validator("north_direction", mode="before")
+    @classmethod
+    def reject_boolean_north(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("north_direction must be numeric")
+        return value
+
+
 # ---------------------------------------------------------------------------
 # Top-level spec
 # ---------------------------------------------------------------------------
@@ -219,7 +269,8 @@ class JumperInstallationSpec(BaseModel):
     configurations. Optional sub-blocks (``seabed``, ``metocean``,
     ``rigging``-style extras) vary between the MF-PLET and PLET-PLEM specs;
     extra/unmodeled keys (e.g. ``rigging``, ``buoyancy_modules``,
-    ``weight_check``) are ignored.
+    ``weight_check``) are ignored. The ``simulation`` block is kept, so model
+    north survives a YAML round trip.
 
     Example::
 
@@ -235,6 +286,9 @@ class JumperInstallationSpec(BaseModel):
     crane_configuration: Dict[str, CraneSpec] = Field(
         default_factory=dict,
         description="Crane configurations keyed by crane id (SZ, DZ, ...)",
+    )
+    simulation: Optional[SimulationSpec] = Field(
+        None, description="Simulation settings, including model north"
     )
 
     @field_validator("crane_configuration")
@@ -273,8 +327,8 @@ class JumperInstallationSpec(BaseModel):
         return cls.model_validate(data)
 
     def to_dict(self) -> dict:
-        """Serialise to a plain dictionary (Pydantic v2 model_dump)."""
-        return self.model_dump()
+        """Omit absent overrides as in the YAML representation."""
+        return self.model_dump(exclude_none=True)
 
     def to_yaml(self, path: Union[str, Path]) -> Path:
         """Save spec to a YAML file.
@@ -295,6 +349,7 @@ class JumperInstallationSpec(BaseModel):
 
 
 __all__ = [
+    "SimulationSpec",
     "JumperMetadata",
     "WaterSpec",
     "SeabedSpec",
