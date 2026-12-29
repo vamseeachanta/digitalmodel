@@ -88,6 +88,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_structural_analysis_buckling_module_report.py "
         "verifies byte-identical rebuilds, digest bindings and hand values"
     ),
+    "scripts/reports/build_structural_analysis_beams_module_report.py": (
+        "renders the structural_analysis beam-case and section analysis under "
+        "docs/reports/modules/structural_analysis_beams, not docs/api; "
+        "tests/reporting/test_structural_analysis_beams_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_structural_fe_module_report.py": (
         "renders the structural FE workflow analysis under "
         "docs/reports/modules/structural_fe, not docs/api; "
