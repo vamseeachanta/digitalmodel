@@ -8,8 +8,8 @@ no cell. Each cell seen by both lines gives one difference of the two lines'
 mean depths, compared with the depth TVU hypot(a, b*d) at the cell's mean
 depth d (a, b from survey._TVU, IHO S-44 ed. 6.2.0 Table 1). As in
 ``calibrate``, this is a repeatability diagnostic; it does not establish total
-survey uncertainty or S-44 compliance. Import from this module: the package
-``__init__`` and its pinned module report are left unchanged.
+survey uncertainty or S-44 compliance. The package
+``__init__`` re-exports ``OverlapResult`` and ``grid_overlap``.
 """
 
 from dataclasses import dataclass
@@ -55,10 +55,17 @@ def _line(line, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def _index(values: np.ndarray, origin: float, cell: float) -> np.ndarray:
-    """Cell number of each value; a value on a cell edge (rel 1e-9) is on it."""
+    """Index finite real coordinates from a finite origin with positive finite cell size."""
+    values = validate.finite_values("values", values)
+    origin = _scalar(validate.finite, "origin", origin)
+    cell = _scalar(validate.positive, "cell", cell)
     q = (values - origin) / cell
     edge = np.rint(q)
-    on = np.isclose(q, edge, rtol=1e-9, atol=1e-9)
+    # Each coordinate can be rounded by half a spacing before subtraction.
+    # At zero the spacing is subnormal, far below the grid tolerance.
+    with np.errstate(under="ignore"):
+        rounding = (np.spacing(np.abs(values)) + np.spacing(abs(origin))) / (2 * cell)
+    on = np.isclose(q, edge, rtol=1e-9, atol=np.maximum(1e-9, rounding))
     return np.where(on, edge, np.floor(q)).astype(np.int64)
 
 

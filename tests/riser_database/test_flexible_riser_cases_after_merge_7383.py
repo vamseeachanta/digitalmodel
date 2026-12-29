@@ -82,6 +82,13 @@ def test_duplicate_wave_names_are_refused(rows):
                      vessel_offsets_m=[0])
 
 
+def test_case_ids_cannot_differ_only_by_case(rows):
+    row = rows["orcina-a01-free-hanging-catenary"]
+    waves = [WAVE, {"name": "S", "height_m": 8, "period_s": 9}]
+    with pytest.raises(ValueError, match="case IDs must be unique"):
+        expand_cases([row], waves=waves, vessel_offsets_m=[0])
+
+
 def test_offsets_with_the_same_id_tag_are_refused(rows):
     row = rows["orcina-a01-free-hanging-catenary"]
     with pytest.raises(ValueError, match="case IDs must be unique"):

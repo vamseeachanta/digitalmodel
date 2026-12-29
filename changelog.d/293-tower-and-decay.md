@@ -1,0 +1,1 @@
+- Resolve hybrid tower base tension after a zero-tension trial. Before writing an OpenFAST decay case, protect linked inputs and WAMIT files for every root. Preserve the repeat count when replacing a shared root. Refuse ambiguous roots and a single replacement for a list of separate roots.

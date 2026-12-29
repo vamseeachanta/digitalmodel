@@ -1,0 +1,1 @@
+- Generate parameterized pytest cases from numeric input contracts, including optional arguments and declared boundaries. The generator keeps `4` and `4.0` distinct, reads `1e-3` as a float and preserves quoted strings. It refuses ambiguous numbers such as `12:30`, `01350` and `0o5` even in rejection lists.
