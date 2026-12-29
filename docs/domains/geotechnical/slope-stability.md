@@ -95,7 +95,10 @@ angles degrees, conductivity m/s and seismic coefficient dimensionless.
 Head boundaries are ordered polylines with finite coordinates and no consecutive
 duplicate points. Vertical segments and either traversal direction are supported;
 the increasing-x restriction still applies to ground, layer and water-table
-surfaces. Each head is a prescribed **total** head in metres above the model
+surfaces. Two different heads cannot share a boundary segment of positive
+length. Reversing a polyline or adding a vertex on a slope leaves this check
+unchanged. A shared endpoint or a single crossing is allowed.
+Each head is a prescribed **total** head in metres above the model
 datum, held along its polyline. This maps to the upstream plain specified-head
 condition, rather than a reservoir level or an exit face. Boundary placement on
 the intended mesh edges remains the engineer's responsibility. An omitted
@@ -308,3 +311,7 @@ that dependency is unavailable.
 xslope is Apache-2.0; gmsh is GPL and is not vendored. Workbooks retain the
 upstream Apache-2.0 licence and notice. See
 [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Continual improvement
+
+Extend the confined-flow benchmark to cover sloping boundaries with a known discharge.
