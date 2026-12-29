@@ -124,7 +124,8 @@ class RainflowCounter:
             warning. Masked entries, booleans, None, text, complex, datetime
             and timedelta values raise ValueError.
         time_array : np.ndarray, optional
-            Time array corresponding to time series
+            If supplied, one finite real coordinate per original sample.
+            Cycle counting uses sample order only.
 
         Returns
         -------
@@ -144,36 +145,34 @@ class RainflowCounter:
         except TypeError as exc:
             raise ValueError(str(exc)) from exc
 
-        # Keep the existing warning and omission policy for floating NaN/inf.
-        # A masked entry is not a NaN: the cast below would drop its mask and
-        # count the hidden value, so finite_values refuses it first.
-        if np.ma.isMaskedArray(time_series) and np.ma.is_masked(time_series):
+        # Preserve cell types in mixed sequences and masks before any float cast.
+        if np.ma.is_masked(time_series):
             finite_values("time_series", time_series)
-        data = np.asarray(time_series)
-        if data.ndim != 1:
+        dtype = object if isinstance(time_series, (list, tuple)) else None
+        samples = np.asarray(time_series, dtype=dtype)
+        if samples.ndim != 1:
             raise ValueError("time_series must be one-dimensional")
-        if data.dtype.kind == "f" and not np.isfinite(data).all():
-            if isinstance(time_series, (list, tuple)):
-                # Omit only real floating NaN/inf cells. A masked constant also
-                # casts to NaN, so it stays in the checked cells and is refused.
-                finite_values("time_series", [
-                    v for v in time_series
-                    if not (isinstance(v, (float, np.floating)) and not np.isfinite(v))
-                ])
-            data = data.astype(np.float64)
-        else:
-            data = finite_values("time_series", time_series)
+        if time_array is not None:
+            if finite_values("time_array", time_array).shape != samples.shape:
+                raise ValueError("time_array must have one coordinate per sample")
 
-        # Validate input
+        # A numeric slice of a mixed pandas row can still have object dtype.
+        # Only floating gaps may be omitted. Validate every retained cell.
+        if samples.dtype.kind == "O":
+            gaps = np.fromiter(
+                (isinstance(v, (float, np.floating)) and not np.isfinite(v) for v in samples),
+                dtype=bool, count=samples.size,
+            )
+            samples = samples[~gaps]
+        elif samples.dtype.kind == "f":
+            samples = samples[np.isfinite(samples)]
+        data = finite_values("time_series", samples)
+        removed = len(time_series) - len(data)
+        if removed:
+            logger.warning("Removed %d non-finite values", removed)
         if len(data) < 2:
             logger.warning("Time series too short for rainflow counting")
             return self._empty_result()
-
-        # Remove NaN values
-        finite_mask = np.isfinite(data)
-        if not np.all(finite_mask):
-            data = data[finite_mask]
-            logger.warning(f"Removed {np.sum(~finite_mask)} non-finite values")
 
         original_points = len(data)
 

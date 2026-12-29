@@ -804,3 +804,47 @@ def test_refuse_masked_sample(history):
 def test_unmasked_masked_array_keeps_nan_omission():
     history = np.ma.array([0., 100., 0., np.nan], mask=False)
     assert RainflowCounter().count_cycles(history)["counts"].sum() == pytest.approx(1)
+
+
+@pytest.mark.parametrize("gap", [np.nan, np.inf, -np.inf])
+def test_mixed_table_row_omits_floating_gaps(gap, caplog):
+    samples = pd.DataFrame([["A", 0., 100., gap, 0.]]).iloc[0, 1:]
+    assert samples.dtype == object
+    cycles = rainflow_count(samples)
+    # 0 -> 100 -> 0 gives two half cycles of the same range.
+    assert cycles[["range", "count"]].values.tolist() == [[100., 1.]]
+    assert "Removed 1 non-finite" in caplog.text
+
+
+def test_object_history_with_numpy_scalars(caplog):
+    samples = np.array([0, np.int32(100), np.float32(np.inf), 0], dtype=object)
+    cycles = rainflow_count(samples)
+    assert cycles[["range", "count"]].values.tolist() == [[100., 1.]]
+    assert "Removed 1 non-finite" in caplog.text
+
+
+def test_entirely_missing_object_column(caplog):
+    column = pd.DataFrame({"stress": [np.nan, np.nan]}, dtype=object)["stress"]
+    assert rainflow_count(column).empty
+    assert "Removed 2 non-finite" in caplog.text
+
+
+@pytest.mark.parametrize("times", [
+    [0, np.nan, 2], [0, None, 2], [0, True, 2], [0, np.bool_(True), 2],
+    [0, "missing", 2], [0, 1j, 2], [0, np.timedelta64(1, "s"), 2],
+    np.array(["2026-12-29"] * 3, dtype="datetime64[D]"),
+    np.ma.array([0, 1, 2], mask=[0, 1, 0]), [0, 1], [[0, 1, 2]],
+])
+def test_refuse_invalid_time_coordinates(times):
+    with pytest.raises(ValueError, match="time_array"):
+        RainflowCounter().count_cycles([0, 100, 0], time_array=times)
+
+
+@pytest.mark.parametrize("invalid", [
+    None, True, np.bool_(False), "100", "bad", 100 + 0j, np.ma.masked,
+    np.timedelta64(100, "s"), np.datetime64("2026-12-29"), pd.NA,
+])
+def test_object_gap_does_not_hide_invalid_sample(invalid):
+    samples = np.array([0., invalid, np.nan, 0.], dtype=object)
+    with pytest.raises(ValueError, match="time_series"):
+        rainflow_count(samples)
