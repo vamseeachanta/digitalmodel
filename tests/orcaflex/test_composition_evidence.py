@@ -231,3 +231,32 @@ def test_data_names_ignore_case_but_object_names_are_preserved():
 def test_invalid_collections_and_names_raise_value_error(deck):
     with pytest.raises(ValueError):
         orcaflex_line_domain([deck], 'L1')
+
+
+def test_file_extraction_binds_include_files_in_order():
+    import hashlib
+    from digitalmodel.orcaflex.composition_evidence import orcaflex_line_domain_from_files
+    paths = [A01 / 'A01 Catenary riser' / 'includes' / p for p in PARTS]
+    out = orcaflex_line_domain_from_files(paths, 'Catenary Hose')
+    expected = orcaflex_line_domain(_deck('A01 Catenary riser'), 'Catenary Hose')
+    assert {k: v for k, v in out.items() if k != 'artifacts'} == expected
+    assert [a['path'] for a in out['artifacts']] == [str(p) for p in paths]
+    for artifact, path in zip(out['artifacts'], paths):
+        raw = path.read_bytes()
+        assert artifact == {'path': str(path), 'bytes': len(raw),
+                            'sha256': hashlib.sha256(raw.replace(b'\r\n', b'\n')).hexdigest()}
+
+
+def test_file_extraction_passes_half_counts_and_refuses_bad_paths(tmp_path):
+    from digitalmodel.orcaflex.composition_evidence import orcaflex_line_domain_from_files
+    deck = tmp_path / 'half.yml'
+    deck.write_text(_yml(sections='[[pipe, 10, 4]]'))        # 10 / 4 = 2.5
+    with pytest.raises(ValueError, match='section 1'):
+        orcaflex_line_domain_from_files([deck], 'L1')
+    out = orcaflex_line_domain_from_files((deck,), 'L1', half_counts={1: 3})
+    assert out['sections'][0]['segments'] == 3 and len(out['artifacts']) == 1
+    bad = tmp_path / 'bad.yml'
+    bad.write_bytes(b'\xff' + _yml().encode())
+    for paths in ([], str(deck), [tmp_path / 'absent.yml'], [bad], [b'half.yml'], None):
+        with pytest.raises(ValueError):
+            orcaflex_line_domain_from_files(paths, 'L1')

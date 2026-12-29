@@ -7,7 +7,8 @@ target segment length rounded to the nearest integer (OrcaFlex help, "Line
 data: Structure"). The help does not say how a ratio of exactly k + 0.5 is
 rounded, so such a section is refused unless the caller supplies the count the
 solver reported. The output carries ``readiness: NOT_EVALUATED``: it is a
-sub-check input, not whole-model qualification.
+sub-check input, not whole-model qualification. ``orcaflex_line_domain_from_files``
+reads each file once and adds their ``artifacts`` digests.
 """
 import math
 import re
@@ -16,6 +17,7 @@ from numbers import Integral
 import yaml
 
 from digitalmodel.common import validate
+from digitalmodel.common.source_digest import read_text_artifact
 
 _KEYS = ('LineType, Length, TargetSegmentLength',
          'LineType, Length, TargetSegmentLength, ClashCheck')
@@ -222,3 +224,23 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
         raise ValueError(f'half_counts names sections {sorted(half)} that are not on a half step')
     return {'unit': 'm', 'line': line_name, 'sections': sections, 'nodes': nodes,
             'readiness': 'NOT_EVALUATED'}
+
+
+def orcaflex_line_domain_from_files(paths, line_name, half_counts=None):
+    """Run ``orcaflex_line_domain`` on YAML files and bind it to their bytes.
+
+    Accepted input: ``paths`` a non-empty list or tuple of nonempty ``str``
+    or ``os.PathLike`` values, each naming a readable UTF-8 OrcaFlex YAML
+    (one model file or its include files); ``line_name`` and ``half_counts``
+    as for ``orcaflex_line_domain``. Each file is read once. ``artifacts``
+    lists one record per path, in the given order, with path, byte count and
+    SHA-256 with CRLF read as LF (``common.source_digest.read_text_artifact``).
+    The digests name the inputs; they do not prove these are the files the
+    governing run solved. Raises ValueError otherwise.
+    """
+    if not isinstance(paths, (list, tuple)) or not paths:
+        raise ValueError('paths must be a non-empty list of OrcaFlex YAML files')
+    read = [read_text_artifact(p, 'OrcaFlex YAML') for p in paths]
+    result = orcaflex_line_domain([text for text, _ in read], line_name, half_counts)
+    result['artifacts'] = [artifact for _, artifact in read]
+    return result

@@ -421,34 +421,64 @@ def _bridge(bridge: Any) -> dict[str, float]:
     if missing or extra:
         raise ValueError(f"bridge: missing {missing}, unknown {extra}; no value is defaulted")
     b = {k: validate.non_negative(k, bridge[k]) for k in BRIDGE_KEYS if k != "segment_length_m"}
-    b["segment_length_m"] = validate.positive("segment_length_m", bridge["segment_length_m"])
+    b["segment_length_m"] = validate.in_range(
+        "segment_length_m", bridge["segment_length_m"], 0, 50, low_inclusive=False)
     return b
 
 
 def _lumped_can(can: dict[str, Any], name: str) -> dict[str, Any]:
-    """One lumped buoy from the stacked cylinders (OrcaFlex units: te, te.m2)."""
+    """One lumped buoy from the stacked cylinders (OrcaFlex units: te, te.m2).
+
+    Accepted domain: a non-empty list of cylinders, each with real, finite
+    ``length_m`` > 0, ``outer_diameter_m`` > 0 and ``inner_diameter_m`` >= 0
+    with a positive displaced area; ``stack_base_centre_m`` is three real,
+    finite coordinates. Booleans, NaN, None, complex, timedelta, masked and
+    text values are refused (``digitalmodel.common.validate``); NumPy integer
+    types are accepted.
+    """
     cylinders = can["cylinders"]
+    if not isinstance(cylinders, list) or not cylinders:
+        raise ValueError("cylinders must be a non-empty list")
+    cylinders = [dict(c, length_m=validate.positive("length_m", c["length_m"]),
+                      outer_diameter_m=validate.positive("outer_diameter_m",
+                                                         c["outer_diameter_m"]),
+                      inner_diameter_m=validate.non_negative("inner_diameter_m",
+                                                             c["inner_diameter_m"]))
+                 for c in cylinders]
     for key in ("drag_coefficient_normal_axial", "added_mass_coefficient_normal_axial"):
         if len({tuple(c[key]) for c in cylinders}) != 1:
             raise ValueError(f"the cylinders differ in {key}: one lumped buoy holds one value "
                              "per axis")
     first = cylinders[0]
-    height = sum(c["length_m"] for c in cylinders)
+    base = [float(v) for v in validate.finite_values("stack_base_centre_m",
+                                                     can["stack_base_centre_m"])]
+    if len(base) != 3:
+        raise ValueError("stack_base_centre_m must hold three coordinates")
+    height = volume = first_moment = 0.0
+    # OrcaFlex numbers spar cylinders backwards along the stack axis: the
+    # first listed is at the top, the last listed sits on the stack base.
+    for cylinder in reversed(cylinders):
+        length = cylinder["length_m"]
+        area = math.pi / 4 * (cylinder["outer_diameter_m"] ** 2 - cylinder["inner_diameter_m"] ** 2)
+        if area <= 0:
+            raise ValueError("can cylinder must have positive displaced area")
+        displaced = area * length
+        first_moment += displaced * (base[2] + height + length / 2)
+        volume += displaced
+        height += length
     normal = sum(c["drag_area_normal_axial_m2"][0] for c in cylinders)
     axial = sum(c["drag_area_normal_axial_m2"][1] for c in cylinders)
     cd_n, cd_a = first["drag_coefficient_normal_axial"]
     ca_n, ca_a = first["added_mass_coefficient_normal_axial"]
-    base = can["stack_base_centre_m"]
     return {
         "name": name, "connection": "Free",
         "position": list(can["initial_position_m"]),
         "mass": can["mass_kg"] / 1000.0,
         "moments_of_inertia": [v / 1000.0 for v in can["moments_of_inertia_kg_m2"]],
         "centre_of_mass": list(can["centre_of_mass_m"]),
-        "volume": sum(math.pi / 4 * (c["outer_diameter_m"] ** 2 - c["inner_diameter_m"] ** 2)
-                      * c["length_m"] for c in cylinders),
+        "volume": volume,
         "height": height,
-        "centre_of_volume": [base[0], base[1], base[2] + height / 2.0],
+        "centre_of_volume": [base[0], base[1], first_moment / volume],
         "drag_area": [normal, normal, axial],
         "drag_coefficient": [cd_n, cd_n, cd_a],
         "added_mass_coefficient": [ca_n, ca_n, ca_a],
@@ -546,7 +576,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
             target segment length (m), end bending stiffness at the can and
             the anchor (kN.m/rad), seabed normal and shear stiffness
             (kN/m/m2). Each is finite and non-negative, the segment length
-            positive. No value is defaulted.
+            positive and at most 50 m. No value is defaulted.
         jumpers: Optional ``data/flexible_jumpers`` rows
             (:func:`~digitalmodel.riser_database.flexible_jumper_cases.load_jumper_rows`)
             whose End B hangs from this case's can in the same source model.
@@ -802,9 +832,12 @@ def _jumper_is_slack(jumper: dict[str, Any], can_shift_m: list[float]) -> bool:
     return length > math.dist(a_end, b_end) * (1.0 + 1e-9)
 
 
+_OFFSET_TOLERANCE_M = 1e-9
+
+
 def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
                       riser_contents_density_kg_m3: float | None = None, *,
-                      tolerance_m: float = 1e-9, max_iterations: int = 500
+                      tolerance_m: float = _OFFSET_TOLERANCE_M, max_iterations: int = 500
                       ) -> dict[str, Any]:
     """Static position of the can under its jumper loads, by force balance, m and N.
 
@@ -825,7 +858,9 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
     ``tolerance_m``. The step is safeguarded: the relaxation is halved when
     the change grows, and a step that would make any jumper taut (no longer
     than its chord) is halved until every jumper hangs slack. If the trial
-    loads exhaust the uplift, the next step uses zero base tension. A
+    loads exhaust the uplift, the next step uses zero base tension. From
+    then on the tolerance is capped at the default 1e-9 m to resolve the
+    tension sign even when a coarser displacement was requested. A
     displacement is accepted only when the forces recomputed at it place the
     can within ``tolerance_m`` of it again and give positive base tension;
     otherwise the iteration continues (a converged zero-tension trial is
@@ -895,6 +930,8 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
         _, H, ux, uy, _, v_base = forces(shift)
         # Trial loads can exhaust the uplift before the can moves. Use the
         # limiting taut geometry for the step only, then check the actual load.
+        if v_base <= 0.0:
+            tolerance_m = min(tolerance_m, _OFFSET_TOLERANCE_M)
         span, rise = _bundle_ends(H, max(v_base, 0.0), w, length, ea)
         top = [base[0] + span * ux, base[1] + span * uy, base[2] + rise]
         new = [top[i] - top_on_can[i] - initial[i] for i in range(3)]
@@ -904,6 +941,8 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
             # forces recomputed there are taut and place the can within the
             # tolerance; a zero-tension trial step alone proves neither.
             loads, H, ux, uy, v_top, v_base = forces(new)
+            if v_base <= 0.0:
+                tolerance_m = min(tolerance_m, _OFFSET_TOLERANCE_M)
             span, rise = _bundle_ends(H, max(v_base, 0.0), w, length, ea)
             top = [base[0] + span * ux, base[1] + span * uy, base[2] + rise]
             check = [top[i] - top_on_can[i] - initial[i] for i in range(3)]

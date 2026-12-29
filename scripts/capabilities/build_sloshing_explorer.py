@@ -6,7 +6,7 @@ Client-facing capability page. Three tiers, all engine-driven:
 1. NORMALIZED MASTER CURVE (top) — the dimensionless fundamental sloshing
    frequency parameter Omega1 = omega_1*sqrt(Lc/g) vs the fill/slenderness ratio
    h/Lc, one curve per tank shape (rectangular, upright cylinder, horizontal
-   cylinder = road tanker, elliptical/obround). Any physical size collapses onto
+   cylinder = road tanker, elliptical). Any physical size collapses onto
    these curves; read Omega1 off the curve and de-normalise to a real period.
 2. SHAPE LOOKUP (dropdown) — pick a shape and a real size + fill, get the actual
    natural period(s) and a small lookup table.
@@ -127,7 +127,7 @@ SHAPES = [
         "default": {"span": 2.4, "fill_ratio": 0.5, "span_label": "Diameter D (m)"},
     },
     {
-        "key": "elliptical", "label": "Elliptical / obround (fuel tanker)",
+        "key": "elliptical", "label": "Elliptical (fuel tanker)",
         "lc": "W (cross-section width)",
         "formula": "equivalent rectangle on the oval cross-section (a, b_s, h_eq)",
         "ratio": "fill fraction F (at width/height = 1.5)", "deep": None,
