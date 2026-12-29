@@ -38,7 +38,9 @@ SPEC = kit.ReportSpec(
              {"revision": "B", "date": "2026-12-26", "change":
               "The manifest binds the correction to the reviewed main baseline. Reject NumPy arrays "
               "as scalar demands (F1). Correct the sweep description "
-              "because the velocities and their ratio stay fixed (F2)."}],
+              "because the velocities and their ratio stay fixed (F2)."},
+             {"revision": "C", "date": "2026-12-27", "change":
+              "Require positive submerged weight before either utilisation check."}],
     readme_intro=("reviews the absolute static check of\n"
                   "`src/digitalmodel/subsea/on_bottom_stability` (`dnv_rp_f109`), works one\n"
                   "synthetic concrete-coated pipe by hand, sweeps the concrete thickness and\n"
@@ -159,7 +161,7 @@ def sections(data):
           "[(1 + 1/x) ln(1 + x) − 1] / ln(1 + z<sub>r</sub>/z<sub>0</sub>), x = D<sub>c</sub>/z<sub>0</sub>. "
           "Peak loads: q = ½ ρ<sub>w</sub> D<sub>c</sub> (U + V)², F<sub>H</sub> = r<sub>H</sub> "
           "C<sub>H</sub> q, F<sub>Z</sub> = r<sub>Z</sub> C<sub>Z</sub> q, KC = U T / D<sub>c</sub>. "
-          "No-slip check: η<sub>h</sub> = γ (F<sub>H</sub> + μ F<sub>Z</sub>) / (μ w + F<sub>R</sub>) "
+          "Require w &gt; 0 before computing either utilisation. A pipe with w ≤ 0 fails for lack of support. η<sub>h</sub> = γ (F<sub>H</sub> + μ F<sub>Z</sub>) / (μ w + F<sub>R</sub>) "
           "and η<sub>z</sub> = γ F<sub>Z</sub> / w, both ≤ 1. Required weight = max((γ(F<sub>H</sub> + "
           "μ F<sub>Z</sub>) − F<sub>R</sub>)/μ, γ F<sub>Z</sub>) [S]. Equation numbers are those "
           "cited in the module docstrings; no standard text is reproduced.</p>"

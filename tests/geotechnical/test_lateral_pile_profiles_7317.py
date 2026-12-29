@@ -139,6 +139,7 @@ _REFUSED = [True, np.bool_(True), np.ma.masked, float("nan"), float("inf"), None
 @pytest.mark.parametrize("block, key", [
     ("load_case", "head_shear_kn"), ("load_case", "head_moment_kn_m"),
     ("geometry", "embedded_length_m"), ("geometry", "ei_kn_m2"), ("geometry", "diameter_m"),
+    ("geometry", "shear_rigidity_kn"),
     ("soil", "modulus_kn_m2"), ("numerics", "nodes"), ("numerics", "relaxation"),
     ("numerics", "max_iterations"), ("numerics", "force_tolerance_kn"),
 ])
@@ -147,6 +148,30 @@ def test_malformed_inputs_are_refused(block, key, value):
     spec[block][key] = value
     with pytest.raises((TypeError, ValueError)):
         run_lateral_pile_case(spec)
+
+
+def test_timoshenko_winkler_profiles_converge():
+    # Synthetic semi-infinite solution with u = exp(-z), y = .04u² - .01u.
+    # V' = 40000 y, M' = -V, M = 10000 theta', V = 8000 (y' - theta).
+    # V(0) = -400, M(0) = 0. The far end has negligible effect at the head.
+    spec = winkler(400, 0)
+    spec["geometry"]["shear_rigidity_kn"] = np.int32(8000)
+    errors = []
+    for n in (121, 241, 481):
+        spec["numerics"]["nodes"] = n
+        r = run_lateral_pile_case(spec)
+        errors.append(abs(r["head_displacement_m"] - 0.03))
+    assert errors[0] > errors[1] > errors[2]
+    assert errors[-1] < 2e-5
+    h = r["depths_m"][1]
+    u = np.exp(-np.array(r["depths_m"]))
+    mid = u[:-1] * math.exp(-h / 2)
+    theta = np.array(r["element_rotation_rad"])
+    shear = 8000 * (np.diff(r["displacement_profile_m"]) / h - theta)
+    assert r["head_rotation_rad"] == pytest.approx(-0.02, abs=2e-5)
+    np.testing.assert_allclose(theta, 0.02 * mid**2 - 0.04 * mid, atol=2e-5)
+    np.testing.assert_allclose(shear, 400 * mid - 800 * mid**2, atol=0.3)
+    np.testing.assert_allclose(r["moment_profile_kn_m"], 400 * (u - u**2), atol=0.15)
 
 
 @pytest.mark.parametrize("key, value", [("nodes", 4), ("nodes", 121.5), ("relaxation", 0.0),

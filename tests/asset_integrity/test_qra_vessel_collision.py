@@ -135,7 +135,7 @@ def test_real_passing_ship_output_is_context_not_collision_consequence():
         VesselConfig,
     )
 
-    dimensions = VesselConfig(length=100, beam=20, draft=5, block_coefficient=0.8)
+    dimensions = VesselConfig(length=100, beam=20, draft=5, block_coefficient=2 * 0.8 / 3, midship_coefficient=0.8)
     calculator = PassingShipCalculator(
         dimensions,
         dimensions,
