@@ -4,7 +4,7 @@ F110 (2007) p. 25, Step 1b, after Hobbs (1984):
     Lbar = [(EI)^3 / ((fL_LB)^2 E As)]^0.125            Eq. (11)
     S_inf = 2.29 EI / Lbar^2                            Eq. (10)
     R_inf = 2.41 (D - t) sqrt(E t / fL_LB)              Eq. (13)
-    no buckling: S(op) < S_inf(100 yr), S(des) < S_inf(1 yr)   Eq. (9)
+    Assumed infinite-mode check: S(op) < S_inf(100 yr), S(des) < S_inf(1 yr)   Eq. (9)
 p. 26: S_LB = fL_LB R_LB                                Eq. (14)
 
 Hand case (inputs for the arithmetic only, not a soil value): OD 0.3239 m,
@@ -57,11 +57,11 @@ def test_radius_capacity_hand_value():
 
 def test_no_buckling_check_both_conditions():
     ok = no_buckling_check(s_op_n=8.0e5, s_des_n=9.0e5, s_inf_100yr_n=1.0e6, s_inf_1yr_n=1.1e6)
-    assert ok["no_buckling"] is True
+    assert ok["eq9_pass"] is True
     fail = no_buckling_check(s_op_n=8.0e5, s_des_n=1.2e6, s_inf_100yr_n=1.0e6,
                              s_inf_1yr_n=1.1e6)
     assert fail["operating_ok"] is True and fail["design_ok"] is False
-    assert fail["no_buckling"] is False
+    assert fail["eq9_pass"] is False
     assert fail["source"].startswith(SOURCE)
     assert any("k_mb" in gap for gap in fail["gaps"])
 
@@ -84,7 +84,7 @@ def test_radius_refuses_wall_not_thinner_than_diameter():
 
 
 # --- Figure 6-6 (p. 25): design flow for imperfection-triggered buckling ------
-# Read from the rendered figure. Entry is the Step 1a outcome. The No Buckling
+# Assumed flow pending verification. Entry is the Step 1a outcome. The No Buckling
 # column checks S < S_inf, then R > R_inf, then S < S(R); a failed S < S_inf or
 # S < S(R) moves to the Maybe Buckling column, where every limit is multiplied
 # by k_mb. A failed k_mb S < k_mb S_inf or k_mb S(R) check goes to Engineering
@@ -175,3 +175,29 @@ def test_figure_6_6_needs_k_mb_only_in_the_maybe_column():
 def test_figure_6_6_refuses_invalid_inputs(kw):
     with pytest.raises(ValueError):
         _flow(**kw)
+
+
+def test_infinite_mode_pass_leaves_radius_decision_open():
+    loads = dict(s_op_n=950000, s_des_n=1000000,
+                 s_inf_100yr_n=1045290.3942, s_inf_1yr_n=1045290.3942)
+    screen = no_buckling_check(**loads)
+    assert screen["no_buckling"] is None
+    assert screen["eq9_pass"] is True
+    # The hand case above gives 600 N/m x 1500 m = 900 kN for each period.
+    flow = _flow(**loads, r_op_m=1500, r_des_m=1500,
+                 r_inf_100yr_m=1738.505, r_inf_1yr_m=1738.505,
+                 s_r_100yr_n=900000, s_r_1yr_n=900000, k_mb=1.5)
+    assert flow["outcome"] == "maybe_buckling"
+    check = flow["path"][2]
+    for condition, ratio in (("operating", 19 / 18), ("design", 10 / 9)):
+        assert check[condition]["value"] / check[condition]["limit"] == pytest.approx(ratio)
+        assert check[condition]["passed"] is False
+
+
+def test_step_1b_identifies_unverified_provisions():
+    screen = no_buckling_check(s_op_n=1, s_des_n=1, s_inf_100yr_n=2, s_inf_1yr_n=2)
+    for result in (screen, _flow()):
+        assert "assumed" in result["source"]
+        for reference in ("Eq. (7)", "Eq. (9)", "Eq. (12)", "Figure 6-6"):
+            assert any(reference in gap and "assumed" in gap for gap in result["gaps"])
+        assert "dimensionally inconsistent" not in " ".join(result["gaps"])

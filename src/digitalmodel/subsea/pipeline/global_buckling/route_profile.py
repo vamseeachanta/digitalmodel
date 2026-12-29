@@ -25,7 +25,7 @@ is a screening input, not a DNV-RP-F110 check.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence, Set
 from typing import Any
 
 from digitalmodel.common import validate as _v
@@ -101,8 +101,11 @@ def restrained_force_profile(
     """
     t_inst = _finite("installation_temperature_c", installation_temperature_c)
     points = len(temperature_profile["temperature_c"])
-    if isinstance(internal_pressure_pa, (str, bytes)) or not hasattr(
-            internal_pressure_pa, "__iter__"):
+    if isinstance(internal_pressure_pa, (Mapping, Set)):
+        raise ValueError("internal_pressure_pa must be a scalar or an ordered sequence")
+    if (getattr(internal_pressure_pa, "ndim", None) == 0
+            or isinstance(internal_pressure_pa, (str, bytes))
+            or not hasattr(internal_pressure_pa, "__iter__")):
         pressures = [internal_pressure_pa] * points
         per_point = False
     else:
@@ -111,8 +114,10 @@ def restrained_force_profile(
         if len(pressures) != points:
             raise ValueError(f"internal_pressure_pa holds {len(pressures)} values for "
                              f"{points} profile points")
-    pressures = [_v.non_negative("internal_pressure_pa", _finite("internal_pressure_pa", p))
-                 for p in pressures]
+    try:
+        pressures = [_v.non_negative("internal_pressure_pa", p) for p in pressures]
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     rises = [t - t_inst for t in temperature_profile["temperature_c"]]
     if min(rises) < 0:
         raise ValueError(
