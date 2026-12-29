@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
+from scipy.interpolate import CubicHermiteSpline
 
 from digitalmodel.common.validate import positive
 from digitalmodel.common import validate as _v
@@ -101,8 +102,12 @@ class DriftVessel:
     wave_drift_coefficient: float  #: share of the full-reflection force, 0 to 1
 
     def __post_init__(self) -> None:
-        if not 0.0 <= self.wave_drift_coefficient <= 1.0:
-            raise ValueError("wave_drift_coefficient must be between 0 and 1")
+        """Positive displacement, nonnegative hull inputs and reflection in [0, 1]."""
+        _v.positive("displacement_kg", self.displacement_kg)
+        for name in ("added_mass_ratio", "wind_area_m2", "wind_coefficient",
+                     "current_area_m2", "current_coefficient", "exposed_length_m"):
+            _v.non_negative(name, getattr(self, name))
+        _v.in_range("wave_drift_coefficient", self.wave_drift_coefficient, 0, 1)
 
     @property
     def effective_mass_kg(self) -> float:
@@ -118,28 +123,54 @@ class Weather:
 
 @dataclass(frozen=True)
 class DriftTrack:
+    """Paired, one-dimensional finite real samples with strictly increasing times.
+
+    Offsets and speeds are signed. Queries use the current contents of all
+    three arrays, including edits made in place since the preceding query.
+    """
+
     time_s: np.ndarray
     offset_m: np.ndarray
     speed_m_s: np.ndarray
 
-    def time_to(self, offset_m: float) -> Optional[float]:
-        """First time at or beyond radius ``offset_m``; ``None`` if it is never reached.
-
-        ``offset_m`` is a finite, nonnegative radius [m].
-        """
-        _v.non_negative("offset_m", offset_m)
-        hit = np.flatnonzero(np.abs(self.offset_m) >= offset_m)
-        if hit.size == 0:
+    def _curve(self) -> Optional[CubicHermiteSpline]:
+        """Interpolate the current samples when at least two are available."""
+        times = _v.finite_values("track.time_s", self.time_s)
+        offsets = _v.finite_values("track.offset_m", self.offset_m)
+        speeds = _v.finite_values("track.speed_m_s", self.speed_m_s)
+        if times.ndim != 1 or offsets.shape != times.shape or speeds.shape != times.shape:
+            raise ValueError("track times, offsets and speeds must be paired 1-D samples")
+        if times.size < 2:
             return None
-        i = int(hit[0])
-        if i == 0:
+        # Matching both position and velocity preserves a turn inside a step.
+        return CubicHermiteSpline(times, offsets, speeds, extrapolate=False)
+
+    def time_to(self, offset_m: float) -> Optional[float]:
+        """First contact with either side of a finite, nonnegative radius in metres."""
+        offset_m = _v.non_negative("offset_m", offset_m)
+        curve = self._curve()
+        if len(self.time_s) == 0:
+            return None
+        if abs(float(self.offset_m[0])) >= offset_m:
             return float(self.time_s[0])
-        x0, x1 = self.offset_m[i - 1], self.offset_m[i]
-        f = (math.copysign(offset_m, x1) - x0) / (x1 - x0)
-        return float(self.time_s[i - 1] + f * (self.time_s[i] - self.time_s[i - 1]))
+        if curve is None:
+            return None
+        # Solve both signed boundaries so the first of two contacts wins.
+        hits = [float(t) for x in (-offset_m, offset_m)
+                for t in curve.solve(x) if math.isfinite(t)]
+        return min(hits, default=None)
 
     def offset_at(self, time_s: float) -> float:
-        return float(np.interp(time_s, self.time_s, self.offset_m))
+        """Offset at a finite real time in seconds, clamped to a nonempty track."""
+        time_s = _v.finite("time_s", time_s)
+        curve = self._curve()
+        if len(self.time_s) == 0:
+            raise ValueError("an empty track has no offset")
+        if curve is None or time_s <= self.time_s[0]:
+            return float(self.offset_m[0])
+        if time_s >= self.time_s[-1]:
+            return float(self.offset_m[-1])
+        return float(curve(time_s))
 
 
 def environmental_force_n(
@@ -184,34 +215,37 @@ def simulate_drift(
 ) -> DriftTrack:
     """Drift-off (``fault_thrust_n = 0``) or drive-off, by fixed-step Runge-Kutta.
 
-    ``fault_thrust_n`` is the unwanted thrust [N], finite and signed. It stops
-    after ``fault_duration_s`` [s], which is nonnegative or ``+inf`` (the
-    default: the fault never stops). A NaN, negative or ``-inf`` cutoff is
-    refused: a missing cutoff must not silently remove the fault.
-    ``duration_s`` and ``step_s`` are finite and positive; ``initial_offset_m``
-    is finite. Booleans, None, complex and NumPy time values are refused.
+    Duration and step are positive seconds. Initial offset (m), fault thrust
+    (N), wind and current (m/s) are signed. Wave height (m) is nonnegative.
+    All are finite real numbers. The nonnegative fault duration (s) also
+    accepts positive infinity for continuous thrust. Vessel inputs must
+    satisfy DriftVessel and give a positive finite effective mass.
     """
-    _v.positive("duration_s", duration_s)
-    _v.positive("step_s", step_s)
-    _v.finite("initial_offset_m", initial_offset_m)
-    _v.finite("fault_thrust_n", fault_thrust_n)
-    if _v.real("fault_duration_s", fault_duration_s) != math.inf:
+    duration_s = _v.positive("duration_s", duration_s)
+    step_s = _v.positive("step_s", step_s)
+    initial_offset_m = _v.finite("initial_offset_m", initial_offset_m)
+    fault_thrust_n = _v.finite("fault_thrust_n", fault_thrust_n)
+    fault_duration_s = _v.real("fault_duration_s", fault_duration_s)
+    if fault_duration_s != math.inf:
         _v.non_negative("fault_duration_s", fault_duration_s)
-    _v.positive("vessel.effective_mass_kg", vessel.effective_mass_kg)
-    # Split at a thrust discontinuity and retain the final partial interval.
-    t = np.append(np.arange(0.0, duration_s, step_s), duration_s)
+    if not isinstance(vessel, DriftVessel) or not isinstance(weather, Weather):
+        raise TypeError("vessel and weather must be DriftVessel and Weather")
+    mass = _v.positive("vessel.effective_mass_kg", vessel.effective_mass_kg)
+    weather = Weather(_v.finite("weather.wind_m_s", weather.wind_m_s),
+                      _v.finite("weather.current_m_s", weather.current_m_s),
+                      _v.non_negative("weather.hs_m", weather.hs_m))
+    # Each interpolated segment must stay within one continuous thrust phase.
+    t = np.union1d(np.arange(0.0, duration_s, step_s), [duration_s])
     if 0 < fault_duration_s < duration_s:
         t = np.union1d(t, [fault_duration_s])
-    n = len(t) - 1
-    x, v = np.empty(n + 1), np.empty(n + 1)
+    x, v = np.empty_like(t), np.empty_like(t)
     x[0], v[0] = initial_offset_m, 0.0
-    mass = vessel.effective_mass_kg
 
     def acceleration(speed: float, thrust_n: float) -> float:
         return (environmental_force_n(vessel, weather, speed) + thrust_n) / mass
 
-    for i in range(n):
-        h, vi = t[i + 1] - t[i], v[i]
+    for i, h in enumerate(np.diff(t)):
+        vi = v[i]
         thrust_n = fault_thrust_n if t[i] < fault_duration_s else 0.0
         k1 = acceleration(vi, thrust_n)
         k2 = acceleration(vi + h * k1 / 2, thrust_n)
@@ -224,7 +258,7 @@ def simulate_drift(
 
 @dataclass(frozen=True)
 class WatchCircles:
-    """Offsets and times for one scenario. Red is the last point to start the EDS."""
+    """Radii and times for one scenario. Red is the last point to start the EDS."""
 
     status: str  #: ``ok``, ``limit_not_reached`` or ``not_enough_time``
     disconnect_offset_m: float
@@ -242,15 +276,17 @@ def watch_circles(
     disconnect_sequence_s: float,
     preparation_s: float,
 ) -> WatchCircles:
-    """Step back from the point of disconnect by the EDS time, then the preparation time."""
-    if disconnect_sequence_s < 0 or preparation_s < 0:
-        raise ValueError("times must be non-negative")
-    _v.non_negative("disconnect_sequence_s", disconnect_sequence_s)
-    _v.non_negative("preparation_s", preparation_s)
-    _v.non_negative("disconnect_offset_m", disconnect_offset_m)
+    """Return watch-circle radii by stepping back from disconnect on a signed track.
+
+    The DriftTrack must pair finite 1-D real times, offsets and speeds with
+    strictly increasing times. The disconnect radius (m) and both durations
+    (s) must be finite, nonnegative real scalars.
+    """
+    disconnect_sequence_s = _v.non_negative("disconnect_sequence_s", disconnect_sequence_s)
+    preparation_s = _v.non_negative("preparation_s", preparation_s)
+    disconnect_offset_m = _v.non_negative("disconnect_offset_m", disconnect_offset_m)
     for name in ("time_s", "offset_m", "speed_m_s"):
-        if not np.isfinite(np.asarray(getattr(track, name), dtype=float)).all():
-            raise ValueError(f"track.{name} must be finite")
+        _v.finite_values(f"track.{name}", getattr(track, name, None))
     at = track.time_to(disconnect_offset_m)
     if at is None:
         return WatchCircles("limit_not_reached", disconnect_offset_m, *([None] * 5))

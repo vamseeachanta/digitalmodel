@@ -2,6 +2,7 @@
 from dataclasses import FrozenInstanceError, replace
 from math import inf, nan
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.rectangular_surface_grid import (
@@ -102,3 +103,13 @@ def test_input_and_results_are_immutable(geometry):
         geometry.height_m = 2
     with pytest.raises(FrozenInstanceError):
         cell.x_m = 2
+
+
+def test_unsigned_face_area():
+    grid = RectangularSurfaceGrid(np.uint8(30), np.uint8(10), np.uint8(8), 2, 2, 0)
+    assert [c.area_z_m2 for c in rectangular_surface_cells(grid)] == [75] * 4
+
+
+def test_duration_is_not_height():
+    with pytest.raises(ValueError, match="height_m"):
+        RectangularSurfaceGrid(8, 4, np.timedelta64(10, "ns"), 2, 2, 0)

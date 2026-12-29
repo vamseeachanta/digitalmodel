@@ -399,11 +399,52 @@ def compute_operating_envelope(
     run populates it), and ``EnvelopeResult.dynamic_provenance`` is populated
     with the solver marker + disclaimer. A point outside the atlas coverage
     ESCALATES (its von Mises → NaN), never extrapolates. ``dynamic=False``
-    (default) is the pure C1 static path, byte-for-byte unchanged.
+    (default) uses the static model.
+
+    Numeric inputs must be finite reals. Depth, length, tensions, section
+    dimensions, material properties, periods, criteria and supplied capacities
+    are positive. Offset percentages and current speeds are nonnegative 1-D
+    sequences, possibly empty. Wave heights, response amplitudes, stand-off
+    and hull drop are nonnegative. The shorter specified stroke governs.
     """
-    rig_limits = rig_limits or RigEnvelopeLimits()
-    _v.positive("flexjoint_angle_mean_deg", criteria.flexjoint_angle_mean_deg)
-    _v.positive("flexjoint_angle_max_deg", criteria.flexjoint_angle_max_deg)
+    if not isinstance(dynamic, bool) or not isinstance(constant_tension, bool):
+        raise ValueError("dynamic and constant_tension must be boolean")
+    if atlas_root is not None and not isinstance(atlas_root, Path):
+        raise TypeError("atlas_root must be a Path")
+    if not isinstance(mode, OperatingMode):
+        raise TypeError("mode must be an OperatingMode")
+    water_depth_m = _v.positive("water_depth_m", water_depth_m)
+    length_m = _v.positive("length_m", length_m)
+    tension_n = _v.positive("tension_n", tension_n)
+    if bottom_tension_n is not None:
+        bottom_tension_n = _v.positive("bottom_tension_n", bottom_tension_n)
+    rao_angle_deg_per_m = _v.non_negative("rao_angle_deg_per_m", rao_angle_deg_per_m)
+    rao_heave_m_per_m = _v.non_negative("rao_heave_m_per_m", rao_heave_m_per_m)
+    if not isinstance(section, RiserSection) or not isinstance(criteria, EnvelopeCriteria):
+        raise TypeError("section and criteria must be RiserSection and EnvelopeCriteria")
+    if conductor is not None and not isinstance(conductor, ConductorInput):
+        raise TypeError("conductor must be a ConductorInput")
+    for name in ("flexjoint_angle_mean_deg", "flexjoint_angle_max_deg", "von_mises_design_factor"):
+        _v.positive(name, getattr(criteria, name))
+    for pipe in (section, conductor):
+        if pipe is not None:
+            for name in ("outer_diameter_m", "wall_thickness_m", "youngs_modulus_pa"):
+                _v.positive(name, getattr(pipe, name))
+    _v.positive("smys_pa", section.smys_pa)
+    if section.drag_diameter_m is not None:
+        _v.positive("drag_diameter_m", section.drag_diameter_m)
+    if conductor is not None:
+        _v.positive("soil_modulus_n_per_m2", conductor.soil_modulus_n_per_m2)
+        _v.non_negative("stand_off_m", conductor.stand_off_m)
+    if rig_limits is None:
+        rig_limits = RigEnvelopeLimits()
+    elif not isinstance(rig_limits, RigEnvelopeLimits):
+        raise TypeError("rig_limits must be RigEnvelopeLimits")
+    for name in ("moonpool_half_min_m", "conductor_moment_capacity_kn_m", "flexjoint_angle_rating_deg"):
+        if getattr(rig_limits, name) is not None:
+            _v.positive(name, getattr(rig_limits, name))
+    if rig_limits.ufj_to_hull_bottom_m is not None:
+        _v.non_negative("ufj_to_hull_bottom_m", rig_limits.ufj_to_hull_bottom_m)
     strokes = [_v.positive(name, getattr(rig_limits, name))
                for name in ("tj_stroke_m", "tensioner_stroke_m")
                if getattr(rig_limits, name) is not None]
@@ -415,9 +456,17 @@ def compute_operating_envelope(
         from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
 
         dyn_atlas = Atlas.load(atlas_root or DEFAULT_ATLAS_ROOT, DYNAMIC_ATLAS_BASENAME)
-    offsets = np.asarray(offsets_pct, dtype=float)
-    currents = np.asarray(current_speeds_mps, dtype=float)
+    offsets = _v.non_negative_values("offsets_pct", offsets_pct)
+    currents = _v.non_negative_values("current_speeds_mps", current_speeds_mps)
+    if offsets.ndim != 1 or currents.ndim != 1:
+        raise ValueError("offsets_pct and current_speeds_mps must be one-dimensional")
     seas = tuple(seastates)
+    if not all(isinstance(sea, SeaState) for sea in seas):
+        raise TypeError("seastates must contain SeaState records")
+    seas = tuple(
+        SeaState(_v.non_negative("sea.hs_m", sea.hs_m), _v.positive("sea.tp_s", sea.tp_s))
+        for sea in seas
+    )
     shape = (offsets.size, currents.size, len(seas))
 
     util = {
@@ -537,6 +586,8 @@ def compute_operating_envelope(
 
     # Stress is required in every mode. An uncovered prediction cannot pass.
     allowable &= np.isfinite(util["von_mises"])
+    if stroke_avail is not None and "stroke" in active:
+        allowable &= np.isfinite(util["stroke"])
     dynamic_provenance = None
     if dyn_atlas is not None:
         from digitalmodel.parametric.query import SCREENING_DISCLAIMER

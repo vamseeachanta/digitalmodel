@@ -169,8 +169,9 @@ class CurrentProfileShape:
             raise ValueError("depths_m and ratios must have the same length (>= 2)")
         # F45 (#7102): a NaN depth passed the ``b <= a`` test and gave NaN ratios.
         try:
-            _v.finite_values("depths_m", list(self.depths_m))
-            _v.finite_values("ratios", list(self.ratios))
+            for name, values in (("depths_m", self.depths_m), ("ratios", self.ratios)):
+                if _v.finite_values(name, list(values)).ndim != 1:
+                    raise ValueError(f"{name} must be one-dimensional")
         except TypeError as exc:
             raise ValueError(str(exc)) from None
         if any(b <= a for a, b in zip(self.depths_m, self.depths_m[1:])):

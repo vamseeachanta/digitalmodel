@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import replace
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import numpy as np
@@ -11,7 +12,8 @@ from digitalmodel.drilling_riser import operability_atlas as atlas
 from digitalmodel.drilling_riser import operations_generic as generic
 from digitalmodel.drilling_riser.conductor_response import solve_conductor_moment
 from digitalmodel.drilling_riser.envelope import (
-    EnvelopeCriteria, RigEnvelopeLimits, RiserSection, SeaState, compute_operating_envelope,
+    EnvelopeCriteria, OperatingMode, RigEnvelopeLimits, RiserSection, SeaState,
+    compute_operating_envelope,
 )
 from digitalmodel.drilling_riser.operability_screening import screen_operability_direct
 from digitalmodel.drilling_riser.operations_events import (
@@ -53,6 +55,31 @@ def test_shorter_stroke():
     result = envelope(offsets_pct=[2], rao_heave_m_per_m=1, rig_limits=limits)
     assert result.per_limit_utilisation["stroke"].item() == (30**2 / 3000 + 3) / 2
     assert not result.allowable_mask.item()
+
+
+BAD_NUMBERS = (True, np.bool_(False), np.ma.masked, math.nan, None, timedelta(seconds=1),
+               np.timedelta64(1, "s"), datetime(2026, 1, 1), np.datetime64("2026-01-01"),
+               1j, "1", "bad")
+
+
+def test_hang_off_requires_known_stroke_demand():
+    args = dict(mode=OperatingMode.HANG_OFF, offsets_pct=np.array([6], dtype=np.int32),
+                rig_limits=RigEnvelopeLimits(tj_stroke_m=6, tensioner_stroke_m=2))
+    for bad in BAD_NUMBERS:
+        with pytest.raises((TypeError, ValueError), match="rao_heave"):
+            envelope(**args, rao_heave_m_per_m=bad)
+        with pytest.raises((TypeError, ValueError), match="hs_m"):
+            envelope(**args, seastates=[SeaState(bad, 10)], rao_heave_m_per_m=1)
+    calm = envelope(**args, seastates=[SeaState(np.int32(0), 10)], rao_heave_m_per_m=1)
+    assert calm.per_limit_utilisation["stroke"].item() == (90**2 / 3000) / 2
+    assert not calm.allowable_mask.item()
+
+
+@pytest.mark.parametrize("axis", ["offsets_pct", "current_speeds_mps"])
+def test_sweep_refuses_invalid_or_missing_column(axis):
+    for column in ([0, True], np.ma.masked_all(2), [np.nan, np.nan], [None, None]):
+        with pytest.raises(ValueError, match=axis):
+            envelope(**{axis: column})
 
 
 def test_required_angles():
@@ -122,6 +149,26 @@ def test_reverse_circle():
     assert reverse.disconnect_time_s == pytest.approx(85.88, abs=0.01)
     forward = simulate_drift(vessel, CALM, duration_s=120, fault_thrust_n=3e6)
     assert reverse == circles(forward, 100)
+
+
+def test_reverse_crossing_after_off_grid_cutoff():
+    cfg = generic.load_generic()
+    row = cfg["station_loss"]["scenarios"]["loop_current"]
+    # The 70 s cutoff is between step boundaries. The vessel crosses -25 m
+    # and returns inside the circle between 90 and 105 s.
+    track = simulate_drift(generic.generic_vessel(cfg, row["heading"]),
+                           generic.scenario_weather(row), duration_s=np.int32(180),
+                           step_s=np.int32(15), fault_thrust_n=-5e6, fault_duration_s=np.int32(70))
+    assert np.max(np.abs(track.offset_m[track.time_s <= 105])) < 25
+    # Independent integration of each thrust phase gives first contact at 91.55997 s.
+    assert circles(track, np.int32(25)).disconnect_time_s == pytest.approx(91.56, abs=0.05)
+
+
+def test_drift_rejects_invalid_mass_inputs_before_arithmetic():
+    for name in ("displacement_kg", "added_mass_ratio", "wave_drift_coefficient"):
+        for bad in BAD_NUMBERS:
+            with pytest.raises((TypeError, ValueError), match=name):
+                simulate_drift(replace(NO_DRAG, **{name: bad}), CALM, duration_s=1)
 
 
 @pytest.mark.parametrize("cutoff", [5, 5.2])
