@@ -15,33 +15,62 @@ import math
 from pathlib import Path
 from typing import Any, List
 
-import yaml
+from ruamel.yaml import YAML
+from ruamel.yaml.nodes import MappingNode
+
+from digitalmodel.common import validate
+
+
+def model_yaml_reader() -> YAML:
+    """Use the model's YAML directive, with the legacy 1.1 default if absent."""
+    reader = YAML(typ="safe", pure=True)
+    reader.version = (1, 1)
+    return reader
 
 
 def stage_durations(general: Any) -> List[float]:
-    """Every ``General.StageDuration`` value as a float; raises if unreadable."""
+    """Read an indexed, one-dimensional sequence of positive finite seconds."""
     values = general.StageDuration
     try:
-        return [float(values[i]) for i in range(len(values))]
-    except TypeError as exc:
+        # OrcFxAPI exposes an indexed property rather than a Python list.
+        stages = validate.finite_values(
+            "General.StageDuration", [values[i] for i in range(len(values))]
+        )
+    except (TypeError, KeyError) as exc:
         raise ValueError("General.StageDuration is not a list of stages") from exc
+    if stages.ndim != 1 or (stages <= 0).any():
+        raise ValueError("General.StageDuration requires positive seconds")
+    return stages.tolist()
 
 
 def _check_restart(path: Path | None, first_stage: float) -> None:
-    """Restart defaults depend on the parent. Require an explicit build-up."""
+    """For YAML restarts require finite times and a positive first stage in seconds."""
+    first_stage = validate.positive("first stage", first_stage)
     if path is None or path.suffix.lower() not in {".yml", ".yaml"}:
         return
+    reader = model_yaml_reader()
     with path.open(encoding="utf-8-sig") as stream:
-        for document in yaml.safe_load_all(stream):
-            if not isinstance(document, dict) or "RestartingFrom" not in document:
+        for document in reader.compose_all(stream):
+            if not isinstance(document, MappingNode):
                 continue
-            general = document.get("General") or {}
-            times = [general.get(key) for key in ("StartTime", "RampStartTime", "RampFinishTime")]
-            if not all(type(t) in (int, float) and math.isfinite(t) for t in times):
-                raise ValueError("restart override requires explicit start and ramp times")
-            start, ramp_start, ramp_end = times
-            if max(start, ramp_start) >= min(start + first_stage, ramp_end):
-                raise ValueError("restart override requires a build-up in the first stage")
+            # Read only the top level and General. Other sections can repeat keys.
+            reader.constructor.flatten_mapping(document)
+            if not any(key.value == "RestartingFrom" for key, _ in document.value):
+                continue
+            general = {}
+            for key, section in document.value:
+                if key.value == "General" and isinstance(section, MappingNode):
+                    general.update(reader.constructor.construct_pairs(section, deep=True))
+            try:
+                start, ramp_start, ramp_end = (
+                    validate.finite(key, general.get(key))
+                    for key in ("StartTime", "RampStartTime", "RampFinishTime")
+                )
+            except (ValueError, TypeError) as exc:
+                raise ValueError("restart override requires explicit start and ramp times") from exc
+            boundary = validate.finite("first stage end", start + first_stage)
+            if not max(start, ramp_start) < ramp_end <= boundary:
+                raise ValueError("restart override requires a build-up within the first stage")
 
 
 def set_main_stage_duration(
@@ -52,11 +81,13 @@ def set_main_stage_duration(
     Stage 0, the build-up stage, is left as it is in the model. Raises
     ValueError for a duration that is not positive and finite, for a model
     without exactly two stages, and when the value read back is not the one
-    written.
+    written. For YAML restarts, the explicit ramp must finish by the end
+    of the first stage and after both the restart and the ramp start.
     """
-    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) \
-            or not math.isfinite(seconds) or seconds <= 0:
-        raise ValueError(f"the duration must be a positive number of seconds, got {seconds!r}")
+    try:
+        seconds = validate.positive("duration", seconds)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("the duration must be a positive number of seconds") from exc
     before = stage_durations(general)
     if len(before) != 2:
         raise ValueError(

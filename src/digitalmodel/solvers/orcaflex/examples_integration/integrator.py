@@ -49,7 +49,8 @@ class KnowledgeIntegrator:
         Integrate analyzed examples into knowledge base.
         
         Args:
-            analyses: List of analysis dictionaries from FeatureAnalyzer
+            analyses: FeatureAnalyzer records with optional legacy category and
+                source identifiers. Only matching sources replace a known record.
             
         Returns:
             Updated knowledge base
@@ -66,6 +67,12 @@ class KnowledgeIntegrator:
             category = analysis['metadata'].get('category')
             if category:
                 example_name = f"{category}/{example_name}"
+                source = analysis['metadata'].get('source_id')
+                previous = knowledge['examples'].get(example_name)
+                if previous and source != previous['features']['metadata'].get('source_id'):
+                    # Keep the original lookup key and qualify only colliding sources.
+                    source = source or 'legacy'
+                    example_name = f"{example_name}@{source}"
             
             # Store example data
             knowledge['examples'][example_name] = {

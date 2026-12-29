@@ -178,3 +178,99 @@ def test_equal_size_examples_keep_distinct_legacy_buoys(tmp_path):
     assert saved["examples"]["model"]["features"]["components"]["buoys"]["6d_buoys"] == 1
     assert saved["examples"]["B02/model"]["features"]["components"]["buoys"]["3d_buoys"] == 1
     assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 2
+
+
+def test_indexed_stage_edits_follow_one_based_source_order(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    text = "General:\n  StageDuration: [10, 100]\n  StageDuration[2]: 50\n"
+    path.write_text(text)
+    analyzer = FeatureAnalyzer()
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    assert analyzer.analyze_file(path)["analysis"]["time_domain_duration"] == 10 + 50
+    path.write_text(text + "  StageDuration[1]: 8\n  StageDuration[2]: 16\n")
+    assert analyzer.analyze_file(path)["analysis"]["time_domain_duration"] == 8 + 16
+
+
+@pytest.mark.parametrize("edit", [
+    "StageDuration[2]: .nan", "StageDuration[2]: null", "StageDuration[1]: true",
+    "StageDuration[2]: 0", "StageDuration[2]: bad", "StageDuration[2]: 2026-01-01",
+    "StageDuration[0]: 20", "StageDuration[3]: 20", "StageDuration[x]: 20",
+])
+def test_invalid_stage_edit_refused_by_both_readers(tmp_path, edit):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text(f"General:\n  StageDuration: [10, 100]\n  {edit}\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises(ValueError, match="StageDuration"):
+        FeatureAnalyzer().analyze_file(path)
+
+
+def test_missing_stage_table_cannot_be_edited(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text("General:\n  StageDuration[2]: 50\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises(ValueError, match="StageDuration"):
+        FeatureAnalyzer().analyze_file(path)
+
+
+@pytest.mark.parametrize("prefix", ["IncludeFile: ", "- includefile: "])
+def test_include_masters_keep_directory_results(tmp_path, prefix):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    (tmp_path / "first.yml").write_text("General: {StageDuration: [10, 100]}\n")
+    (tmp_path / "second.yml").write_text("Lines: [{}]\n")
+    master = tmp_path / "master.yml"
+    master.write_text(f"%YAML 1.1\n---\n{prefix}first.yml\n{prefix}second.yml\n")
+    files = FeatureAnalyzer().analyze_directory(tmp_path)
+    results = {item["metadata"]["name"]: item for item in files}
+    assert set(results) == {"first", "second", "master"}
+    assert YamlConverter(use_mock=True).validate_yaml(master)
+    assert results["master"]["analysis"]["time_domain_duration"] == 10 + 100
+    assert results["master"]["components"]["lines"]["count"] == 1
+
+
+def test_nested_sources_survive_separate_imports_and_reloads(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer, KnowledgeIntegrator
+
+    analyzer = FeatureAnalyzer()
+    for folder, dimension in (("A01", "6"), ("B02", "3")):
+        path = tmp_path / folder / "models" / "model.yml"
+        path.parent.mkdir(parents=True)
+        path.write_text(f"Vessels: [{{}}]\nLines: [{{}}]\nBuoys: {{B: {{Type: {dimension}DOF}}}}\n")
+        db = KnowledgeIntegrator(tmp_path / "db")
+        db.save_knowledge(db.integrate_examples([analyzer.analyze_file(path)]))
+    db.save_knowledge(db.integrate_examples(analyzer.analyze_directory(tmp_path)))
+    saved = db.load_existing_knowledge()
+    assert len(saved["examples"]) == 2
+    buoys = [row["features"]["components"]["buoys"] for row in saved["examples"].values()]
+    assert sorted(b["6d_buoys"] for b in buoys) == [0, 1]
+    assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 2
+
+
+def test_bad_includes_do_not_hide_other_examples(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    models = tmp_path / "models"
+    models.mkdir()
+    (tmp_path / "outside.yml").write_text("General: {StageDuration: [1]}\n")
+    (models / "valid.yml").write_text("General: {StageDuration: [10]}\n")
+    (models / "cycle.yml").write_text("IncludeFile: cycle.yml\n")
+    (models / "escape.yml").write_text("IncludeFile: ../outside.yml\n")
+    (models / "missing.yml").write_text("IncludeFile: absent.yml\n")
+    analyses = FeatureAnalyzer().analyze_directory(models)
+    assert [row["metadata"]["name"] for row in analyses] == ["valid"]
+
+
+def test_stage_total_must_fit_in_finite_seconds(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "overflow.yml"
+    path.write_text("%YAML 1.2\n---\nGeneral: {StageDuration: [1.0e+308, 1.0e+308]}\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises(ValueError, match="StageDuration"):
+        FeatureAnalyzer().analyze_file(path)

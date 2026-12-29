@@ -4,38 +4,99 @@ Feature Analyzer Module
 Analyzes OrcaFlex YAML files to extract model features and characteristics.
 """
 
+import hashlib
 import json
 import logging
+import re
 from pathlib import Path
-from typing import Dict, List, Any
+from typing import Any, Dict, Iterator, List
 
-from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
+from ruamel.yaml.nodes import MappingNode, SequenceNode
 
 from digitalmodel.common import validate
+from digitalmodel.solvers.orcaflex.simulation_stages import model_yaml_reader
 
 logger = logging.getLogger(__name__)
 
 
-def load_example(path: Path) -> Dict:
-    """Read the entire prefix so the document directive selects number syntax."""
-    reader = YAML(typ="safe", pure=True)
-    reader.version = (1, 1)  # Legacy default only. An explicit directive takes precedence.
+def _model_entries(
+    path: Path, root: Path, parents: tuple[Path, ...] = (),
+) -> Iterator[tuple[str, Any]]:
+    """Yield top-level assignments in order, expanding local YAML includes only."""
+    if path in parents or not path.is_relative_to(root):
+        raise ValueError("Cyclic or external IncludeFile")
+    reader = model_yaml_reader()
     with path.open(encoding="utf-8-sig") as stream:
-        data = reader.load(stream)
-    if not isinstance(data, dict):
-        raise ValueError("Expected an OrcaFlex mapping")
-    general = data.get("General", {})
-    if not isinstance(general, dict):
-        raise ValueError("General must be a mapping")
-    if "StageDuration" in general:
-        stages = general["StageDuration"]
-        if not isinstance(stages, list) or not stages:
-            raise ValueError("General.StageDuration requires a list of seconds")
-        for i, stage in enumerate(stages):
-            try:
-                validate.positive(f"General.StageDuration[{i}]", stage)
-            except TypeError as exc:
-                raise ValueError(str(exc)) from exc
+        document = reader.compose(stream)
+    sequence = isinstance(document, SequenceNode)
+    sections = document.value if sequence else [document]
+    if not sections:
+        raise ValueError("Expected a non-empty include sequence")
+    for section in sections:
+        if not isinstance(section, MappingNode):
+            raise ValueError("Expected an OrcaFlex mapping")
+        reader.constructor.flatten_mapping(section)
+        if sequence and len(section.value) != 1:
+            raise ValueError("Expected one IncludeFile per sequence entry")
+        for key, node in section.value:
+            name = key.value
+            if not isinstance(name, str):
+                raise ValueError("Expected an OrcaFlex property name")
+            if name in ("IncludeFile", "includefile"):
+                target = reader.constructor.construct_object(node, deep=True)
+                if not isinstance(target, str) or not target.strip():
+                    raise ValueError("IncludeFile requires a relative YAML path")
+                relative = Path(target.replace("\\", "/"))
+                if relative.is_absolute():
+                    raise ValueError("IncludeFile requires a relative YAML path")
+                child = (path.parent / relative).resolve()
+                if child.suffix.lower() not in (".yml", ".yaml"):
+                    raise ValueError("IncludeFile requires a YAML file")
+                yield from _model_entries(child, root, (*parents, path))
+            elif sequence:
+                raise ValueError("Expected an IncludeFile sequence")
+            elif name == "General":
+                if not isinstance(node, MappingNode):
+                    raise ValueError("General must be a mapping")
+                reader.constructor.flatten_mapping(node)
+                yield name, reader.constructor.construct_pairs(node, deep=True)
+            else:
+                yield name, reader.constructor.construct_object(node, deep=True)
+
+
+def load_example(path: Path) -> Dict:
+    """Read a model with positive finite stage seconds and one-based row edits."""
+    path = path.resolve()
+    data = {}
+    for section, value in _model_entries(path, path.parent):
+        if section != "General":
+            data[section] = value
+            continue
+        general = data.setdefault("General", {})
+        for name, setting in value:
+            if name == "StageDuration":
+                if not isinstance(setting, list) or not setting:
+                    raise ValueError("General.StageDuration requires a list of seconds")
+                stages = validate.finite_values("General.StageDuration", setting)
+                if stages.ndim != 1 or (stages <= 0).any():
+                    raise ValueError("General.StageDuration requires positive seconds")
+                general[name] = stages.tolist()
+            elif isinstance(name, str) and name.startswith("StageDuration["):
+                match = re.fullmatch(r"StageDuration\[([1-9][0-9]*)\]", name)
+                stages = general.get("StageDuration", [])
+                index = int(match[1]) if match else 0
+                if not 1 <= index <= len(stages):
+                    raise ValueError(f"Unresolved General.StageDuration edit: {name}")
+                try:
+                    stages[index - 1] = validate.positive(f"General.{name}", setting)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+            else:
+                general[name] = setting
+    stages = data.get("General", {}).get("StageDuration")
+    if stages:
+        validate.finite("General.StageDuration total", sum(stages))
     return data
 
 
@@ -104,7 +165,7 @@ class FeatureAnalyzer:
         Analyze a single YAML file to extract features.
         
         Args:
-            yaml_path: Path to YAML file
+            yaml_path: YAML model or include master with positive stage seconds
             
         Returns:
             Dictionary of extracted features
@@ -120,7 +181,11 @@ class FeatureAnalyzer:
         try:
             # Extract metadata
             features['metadata']['name'] = yaml_path.stem
-            features['metadata']['category'] = yaml_path.parent.name
+            features['metadata']['category'] = yaml_path.resolve().parent.name
+            # Distinguish nested folders without exporting local absolute paths.
+            features['metadata']['source_id'] = hashlib.sha256(
+                yaml_path.resolve().as_posix().encode("utf-8")
+            ).hexdigest()
             features['metadata']['file_size'] = yaml_path.stat().st_size
             
             # Extract components (simplified for now)
@@ -165,7 +230,7 @@ class FeatureAnalyzer:
     
     def analyze_directory(self, directory: Path) -> List[Dict]:
         """
-        Analyze all YAML files in a directory.
+        Analyze YAML files recursively, logging and skipping unreadable examples.
         
         Args:
             directory: Directory containing YAML files
@@ -178,8 +243,10 @@ class FeatureAnalyzer:
         
         for yaml_file in yaml_files:
             logger.info(f"Analyzing {yaml_file}")
-            features = self.analyze_file(yaml_file)
-            results.append(features)
+            try:
+                results.append(self.analyze_file(yaml_file))
+            except (ValueError, OSError, YAMLError) as exc:
+                logger.warning("Skipping %s: %s", yaml_file, exc)
         
         return results
     

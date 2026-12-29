@@ -280,3 +280,49 @@ def test_restart_needs_explicit_build_up_in_first_stage(api, tmp_path, finish, a
     result = solve_model(path, tmp_path, "dynamic", simulation_time=50.0)
     assert result["success"] is allowed
     assert api.made[-1].general.StageDuration == [10, 50 if allowed else 100]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+@pytest.mark.parametrize("start, ramp, finish", [
+    ("900", "900", "1000"),  # The proposed run would stop at 900 + 10 + 50.
+    ("0", "010", "020"),  # YAML 1.2 decimal, not the legacy 8 to 16 s.
+    ("0", "000", "012"),  # The finish alone distinguishes 12 from octal 10.
+])
+def test_restart_build_up_cannot_extend_into_main_stage(api, tmp_path, route, start, ramp, finish):
+    path = tmp_path / "restart.yml"
+    path.write_text(
+        "  # model\n%YAML 1.2\n---\nRestartingFrom: parent.yml\nGeneral:\n"
+        f"  StartTime: {start}\n  RampStartTime: {ramp}\n  RampFinishTime: {finish}\n"
+        "  StageDuration: [10, 100]\n", encoding="utf-8-sig",
+    )
+    if route == "wrapper":
+        wrapper = OrcaFlexModelWrapper()
+        wrapper.load_file(path)
+        with pytest.raises(ModelError, match="restart"):
+            wrapper.run_dynamic_simulation(duration=50)
+    else:
+        result = solve_model(path, tmp_path, "dynamic", simulation_time=50)
+        assert not result["success"] and "restart" in result["error"]
+    assert api.made[-1].general.StageDuration == [10, 100]
+    assert "dynamics" not in api.made[-1].calls
+
+
+def test_duration_checks_native_values_before_writing():
+    import numpy as np
+
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, 0, -1,
+                np.timedelta64(10, "s"), np.datetime64("2026-01-01"), 10j, "10", "bad"):
+        for stages in ([bad, 100], [10, bad], [bad, bad]):
+            general = SimpleNamespace(StageDuration=stages.copy())
+            with pytest.raises(ValueError):
+                set_main_stage_duration(general, 50)
+            assert general.StageDuration == stages
+        with pytest.raises(ValueError):
+            set_main_stage_duration(SimpleNamespace(StageDuration=[10, 100]), bad)
+
+
+def test_numpy_integer_seconds_apply_to_main_stage():
+    import numpy as np
+
+    general = SimpleNamespace(StageDuration=[np.int32(10), np.int32(100)])
+    assert set_main_stage_duration(general, np.int32(50)) == [10, 50]

@@ -1,1 +1,1 @@
-- OrcaFlex rejects ambiguous restart duration overrides, respects YAML version directives when reading example stage durations and preserves same-name legacy examples from unknown folders.
+- OrcaFlex restart overrides require the ramp to finish within the first stage. Example analysis respects YAML versions, ordered stage edits and local includes, and keeps nested sources and legacy records distinct.
