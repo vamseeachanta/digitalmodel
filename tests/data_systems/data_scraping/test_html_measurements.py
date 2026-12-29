@@ -1,8 +1,13 @@
 """Synthetic vessel tables with decimal commas and grouped tonnages."""
 
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
+import numpy as np
 import pandas as pd
 import pytest
 
+from digitalmodel.data_systems.data_scraping.scrapers.base_scraper import _parse_html_column
 from digitalmodel.data_systems.data_scraping.scrapers.fpso_scraper import FPSOScraper
 
 
@@ -34,3 +39,82 @@ def test_inconsistent_draft_separators_stop_extraction(tmp_path):
         "<tr><td>12,5</td></tr><tr><td>9,750.0</td></tr></table>"
     )
     assert scraper.extract_tables(html) == []
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    "decimal, grouped",
+    [
+        ("125,5", "1,500.0 m"),
+        ("125,5m", "1,500.0"),
+        ("125,5", "1,500.0FT"),
+        ("125,5", "1,500,000'"),
+        ("125,5", "1,500.0 m [1]"),
+        ("125,5", "1,500.0 metres"),
+    ],
+)
+def test_conflicting_water_depths_never_reach_csv(
+    tmp_path, monkeypatch, decimal, grouped, reverse
+):
+    scraper = FPSOScraper(output_dir=tmp_path)
+    rows = [("A", decimal), ("B", "1,250"), ("C", grouped)]
+    if reverse:
+        rows.reverse()
+    html = (
+        "<table><tr><th>Name</th><th>Water_depth</th></tr>"
+        + "".join(f"<tr><td>{name}</td><td>{depth}</td></tr>" for name, depth in rows)
+        + "</table>"
+    )
+    monkeypatch.setattr(scraper, "fetch_page", lambda url: SimpleNamespace(text=html))
+
+    result = scraper.scrape(custom_url="https://example.org")
+
+    assert not list(tmp_path.rglob("*.csv"))
+    assert result is None
+
+
+def test_consistent_units_keep_the_column_convention_and_missing_cells(tmp_path):
+    scraper = FPSOScraper(output_dir=tmp_path)
+    html = (
+        "<table><tr><th>Name</th><th>Water_depth</th><th>Draft</th></tr>"
+        "<tr><td>A</td><td>12,5 m</td><td></td></tr>"
+        "<tr><td>B</td><td>9,750</td><td></td></tr>"
+        "<tr><td>C</td><td>9,750ft</td><td></td></tr>"
+        "<tr><td>D</td><td>,5 m</td><td></td></tr></table>"
+    )
+    (table,) = scraper.extract_tables(html)
+    path = scraper.save_vessel_data(table, "depths.csv", "https://example.org", "Synthetic")
+    saved = pd.read_csv(path).set_index("vessel_name")
+    # The vessel writer rounds 9.75 ft * 0.3048 m/ft = 2.9718 m to centimetres.
+    assert saved.water_depth_m.to_dict() == {"A": 12.5, "B": 9.75, "C": 2.97, "D": 0.5}
+    assert saved.draft_m.isna().all()
+
+
+def test_unit_evidence_ignores_missing_cells_and_preserves_numeric_values():
+    column = pd.Series(["0,750 m", np.nan, np.int32(1250), "9,750", None], dtype=object)
+    parsed = _parse_html_column(column)
+    assert parsed.iloc[[0, 2, 3]].tolist() == ["0.750 m", 1250, 9.75]
+    assert parsed.iloc[[1, 4]].isna().all()
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.inf,
+        1 + 2j,
+        datetime(2026, 1, 1),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        "1,,500 m",
+        "1,500.0.0 ft",
+        pytest.param("9" * 310 + ",5", id="overflow"),
+    ],
+)
+def test_invalid_measurements_rejected_before_conversion(invalid):
+    column = pd.Series(["125,5", invalid], name="Water_depth", dtype=object)
+    with pytest.raises(ValueError, match="Water_depth"):
+        _parse_html_column(column)

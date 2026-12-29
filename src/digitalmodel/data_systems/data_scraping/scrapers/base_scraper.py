@@ -22,30 +22,65 @@ from urllib.parse import urljoin, urlparse
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from digitalmodel.common.validate import finite, finite_values
+
+
+# Keep the suffix for VesselScraper.parse_dimension, which converts feet to metres.
+_MEASUREMENT = re.compile(
+    r"([+-]?(?=[.,]?\d)[\d.,]+(?:[ \u00a0\u202f]\d[\d.,]*)*)"
+    r"(\s*(?:m|metres?|meters?|ft|')\.?(?:\s*\((?:LOA|overall)\))?"
+    r"(?:\s*(?:\[\d+\]|\*))?)?",
+    re.IGNORECASE,
+)
+_GROUPED = re.compile(r"[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
+_DECIMAL_COMMA = re.compile(r"[+-]?(?:\d*|\d{1,3}(?:[ \u00a0\u202f]\d{3})+),\d+")
+
 
 def _parse_html_column(column: pd.Series) -> pd.Series:
-    """Infer decimal commas per column before pandas can strip them as grouping."""
-    cells = column.dropna().astype(str)
-    if not cells.str.contains(",", regex=False).any():
+    """Parse one HTML Series of text, finite real scalars and missing cells.
+
+    Infer separators from signed numbers, optionally followed by a metre or
+    foot suffix and a footnote. Ignore other text and missing cells.
+    Reject malformed comma numbers and conflicting conventions before conversion.
+    """
+    if not isinstance(column, pd.Series):
+        raise TypeError("column must be a pandas Series")
+    cells = column.dropna()
+    name = str(column.name)
+    finite_values(name, [cell for cell in cells if not isinstance(cell, str)])
+    tokens = {}
+    for cell in cells:
+        if isinstance(cell, str) and (match := _MEASUREMENT.fullmatch(cell.strip())):
+            tokens[cell] = match.groups()
+    numbers = [number for number, _ in tokens.values()]
+    if not any("," in number for number in numbers):
         return column
 
-    grouped = re.compile(r"[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
-    decimal = re.compile(r"[+-]?(?:\d*|\d{1,3}(?:[ \u00a0\u202f]\d{3})+),\d+")
     # A leading zero or a non-grouped fraction establishes the convention
     # for ambiguous values such as 9,750, in either row order.
-    use_comma = any(decimal.fullmatch(s) and not grouped.fullmatch(s) for s in cells)
-    if use_comma:
-        if cells.str.fullmatch(r"[+-]?[\d,]*\.\d+|[+-]?\d+(?:,\d+){2,}").any():
-            raise ValueError(f"Conflicting decimal separators in {column.name}")
-    pattern = decimal if use_comma else grouped
+    use_comma = any(
+        _DECIMAL_COMMA.fullmatch(number) and not _GROUPED.fullmatch(number)
+        for number in numbers
+    )
+    if use_comma and any("." in n or n.count(",") > 1 for n in numbers):
+        raise ValueError(f"Conflicting decimal separators in {name}")
+
+    pattern = _DECIMAL_COMMA if use_comma else _GROUPED
     separator = "." if use_comma else ""
+    parsed = {}
+    for cell, (number, suffix) in tokens.items():
+        if "," not in number:
+            continue
+        if not pattern.fullmatch(number):
+            raise ValueError(f"Malformed measurement in {name}: {cell!r}")
+        normalized = "".join(number.split()).replace(",", separator)
+        # The vessel writer looks for a digit before the decimal point.
+        if normalized.lstrip("+-").startswith("."):
+            normalized = normalized.replace(".", "0.", 1)
+        value = finite(name, float(normalized))
+        parsed[cell] = normalized + suffix if suffix else value
 
-    def parse(cell):
-        if isinstance(cell, str) and pattern.fullmatch(cell):
-            return float("".join(cell.split()).replace(",", separator))
-        return cell
-
-    return column.map(parse)
+    return column.map(lambda cell: parsed.get(cell, cell), na_action="ignore")
 
 
 class BaseScraper:
