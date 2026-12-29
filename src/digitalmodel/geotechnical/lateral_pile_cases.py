@@ -358,7 +358,10 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
         elif cycles is not None:
             raise ValueError(f"{method}: load_case.cycles is given but load_case.cyclic "
                              "is false")
-        grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+        # The quarter-power law is steep near zero, even at N = 1. Resolve
+        # six decades below the first knot without changing the upper range.
+        near_zero = tuple(numerics["grid_first_m"] * 10 ** (i / 16) for i in range(-96, 0))
+        grid = (0.0,) + near_zero + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
                               for i in range(int(numerics["grid_points"])))
         return _welch_reese_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                                    grid, cycles)

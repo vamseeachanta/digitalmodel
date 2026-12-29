@@ -20,7 +20,7 @@
     "revision": "D"
   },
   {
-    "change": "The reviewed source revision moves from revision A's commit to the revision D merge on main (#8792, dd571f0c), which holds every bound source byte for byte. A test checks this against main. Values are unchanged.",
+    "change": "The reviewed source moves from the revision B merge (#8524, afb48bc57) to the revision D merge (#8792, dd571f0c), which holds every bound source byte for byte. A test checks this against main. Values are unchanged.",
     "date": "2026-12-27",
     "revision": "E"
   },

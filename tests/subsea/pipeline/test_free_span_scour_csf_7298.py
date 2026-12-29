@@ -54,3 +54,11 @@ def test_zero_csf_unchanged():
     inp = dataclasses.replace(BASE, bc=BC.FIXED_FIXED)
     length = SpanAllowableLength(inp, W_SUB).expected_scour_span_m()
     assert length == pytest.approx((_ei(inp) * inp.od_m / (W_SUB / 384)) ** 0.25, rel=1e-12)
+
+
+def test_coated_scour_span_documents_the_steel_diameter_assumption():
+    inp = dataclasses.replace(BASE, hydrodynamic_od_m=0.4249, coating_mass_kgm=120.0)
+    length = SpanAllowableLength(inp, W_SUB).expected_scour_span_m()
+    assert 5 / 384 * W_SUB * length**4 / _ei(inp) == pytest.approx(inp.od_m)
+    note = SpanAllowableLength.expected_scour_span_m.__doc__
+    assert "Sec. 2.2.2" in note and "assumes the steel outer diameter" in note

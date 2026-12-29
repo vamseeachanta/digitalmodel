@@ -53,8 +53,8 @@ SPEC = kit.ReportSpec(
               "The reviewed baseline stays at revision C; the manifest hashes identify the "
               "updated sources pending a new main revision."},
              {"revision": "E", "date": "2026-12-27", "change":
-              "The reviewed source revision moves from revision A's commit to the revision D merge "
-              "on main (#8792, dd571f0c), which holds every bound source byte for byte. A test "
+              "The reviewed source moves from the revision B merge (#8524, afb48bc57) "
+              "to the revision D merge (#8792, dd571f0c), which holds every bound source byte for byte. A test "
               "checks this against main. Values are unchanged."},
              {"revision": "F", "date": "2026-12-27", "change":
               "Part of F5: binds demand_projection.py and checks project_rig_days on a synthetic "

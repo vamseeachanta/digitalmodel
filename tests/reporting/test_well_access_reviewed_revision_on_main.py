@@ -3,7 +3,7 @@
 
 """The well_access report's reviewed revision must hold the bound bytes (#7860).
 
-Revisions B to D left the reviewed revision at revision A's commit afb48bc5
+Revisions C and D used the revision B merge (afb48bc57) as their baseline
 while their fixes changed the bound sources, so the manifest digests named
 bytes that commit does not hold. The revision must be an ancestor of
 ``refs/remotes/origin/main`` (skip if unavailable) and hold every bound source
@@ -61,3 +61,10 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     revision = manifest["reviewed_source_revision"]
     assert kit._git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
+
+
+def test_revision_e_identifies_the_previous_reviewed_merge():
+    changes = json.loads(MANIFEST.with_name("changes.json").read_text(encoding="utf-8"))
+    entry = next(row["change"] for row in changes if row["revision"] == "E")
+    assert "revision B merge (#8524, afb48bc57)" in entry
+    assert "revision D merge" in entry and "dd571f0c" in entry

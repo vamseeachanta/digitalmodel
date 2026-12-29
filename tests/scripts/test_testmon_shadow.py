@@ -90,5 +90,34 @@ def test_nightly_job_records_and_uploads_the_testmon_database():
     assert "TESTMON_WORKERS=auto" in run and "--continue-on-collection-errors" in run
     upload = next(s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact@"))
     assert upload["with"]["path"] == ".testmondata" and upload["with"]["if-no-files-found"] == "error"
+    assert upload["with"]["include-hidden-files"] is True
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     assert "TESTMON_WORKERS ?= logical" in makefile and "-n $(TESTMON_WORKERS)" in makefile
+
+
+def test_cli_refuses_collection_counts_without_ids(shadow, tmp_path):
+    selection = tmp_path / "selection.json"
+    selection.write_text('{"selected":[]}', encoding="utf-8")
+    collected = tmp_path / "collected.txt"
+    collected.write_text("tests/scripts/test_testmon_shadow.py: 11\n", encoding="utf-8")
+    out = tmp_path / "shadow.json"
+    assert shadow.main(["--selection", str(selection), "--testmon", str(collected),
+                        "--out", str(out)]) == 2
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("source", ["selection.json", "collected.txt"])
+@pytest.mark.parametrize("alias", ["direct", "hardlink"])
+def test_cli_preserves_both_inputs(shadow, tmp_path, source, alias):
+    selection = tmp_path / "selection.json"
+    selection.write_text('{"selected":[]}', encoding="utf-8")
+    collected = tmp_path / "collected.txt"
+    collected.write_text(COLLECTED, encoding="utf-8")
+    out = tmp_path / source
+    if alias == "hardlink":
+        out = tmp_path / "alias"
+        out.hardlink_to(tmp_path / source)
+    before = out.read_bytes()
+    assert shadow.main(["--selection", str(selection), "--testmon", str(collected),
+                        "--out", str(out)]) == 2
+    assert out.read_bytes() == before

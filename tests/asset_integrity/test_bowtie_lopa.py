@@ -899,3 +899,18 @@ def test_displayed_pfd_limit_passes_the_numeric_check(target):
     assert limit == req.required_pfd
     if target == 1e-6:
         assert not req.check(0.0667).meets
+
+
+def test_initiating_conflict_preserves_both_valve_holders():
+    data = shared_sdv_data()
+    data["threats"][0]["initiating_elements"] = ["GD-1"]
+    result = analyse_bowtie(BowTie.model_validate(data))
+    m1 = credit(result, "M1")
+    assert m1.conflicting_barrier_ids == ("P1", "P2")
+    assert m1.conflicts_with == "P1, P2"
+    assert m1.shared_elements == ("GD-1", "SDV-1")
+    assert m1.reason == (
+        "T1: not credited: shares GD-1 with the initiating cause and SDV-1 with credited P1; "
+        "T2: not credited: shares SDV-1 with credited P2"
+    )
+    assert result.consequences[0].frequency_per_year == pytest.approx((0.1 + 0.2) * 0.01 * 0.1)
