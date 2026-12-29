@@ -58,7 +58,8 @@ SPEC = kit.ReportSpec(
               "to its main merge. Worked values are unchanged."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
-                  "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
+                  "hand derivations and records fixes F1, F2 and F4, the refusal of non-text tags (#8459)\n"
+                  "and open findings F3 and F5. All inputs\n"
                   "are synthetic; agreement of the letter tables and symbols with ISA-5.1-2009 is `NOT_EVALUATED`."),
     inventory_modules=[],
 )
