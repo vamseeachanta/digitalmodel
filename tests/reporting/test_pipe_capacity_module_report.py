@@ -152,3 +152,15 @@ def test_printed_cited_results():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "cited collapse pressure [psi] and minimum wall [in]" in page
     assert "citation lookups only" not in page
+
+
+def test_pressure_reference_scope_in_report():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "evaluable positive residual wall" in page
+    assert "collapse reports zero on either pressure basis" in page
+
+
+def test_fourth_edition_equation_mapping_is_assumed():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Sec. 4.3.1, Eqs. (4) and (5) is assumed pending licensed verification" in page
+    assert page.count("4.3.1") == 1

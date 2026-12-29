@@ -384,3 +384,36 @@ def test_preparation_readback_rejects_tampered_bytes(tmp_path, name):
         stream.write(b" ")
     with pytest.raises(AssertionError):
         assert_committed_outputs(tmp_path, DATA)
+
+
+def test_report_uses_supplied_and_inferred_midship_coefficients(tmp_path, monkeypatch):
+    from digitalmodel.hydrodynamics.passing_ship import preparation_report as report
+
+    read = report._read
+    model = read(DATA / "model.json")
+    model["moored_vessel"]["hull"]["midship_coefficient"] = 0.98
+    passing = model["passing_ship"]["dimensions"]
+    passing.pop("midship_coefficient")
+    passing["block_coefficient"] = 0.5
+    monkeypatch.setattr(report, "_read", lambda path: model if path.name == "model.json" else read(path))
+    report.build(DATA, tmp_path)
+    basis = (tmp_path / "report.html").read_text().split("3. Input basis")[1].split("</section>")[0]
+    assert "Moored hull Cm = 0.98 (supplied)" in basis
+    assert "Passing hull Cm = 0.75 (inferred from Cb)" in basis
+
+
+@pytest.mark.parametrize("field", ["block_coefficient", "midship_coefficient"])
+def test_report_rejects_invalid_hull_coefficients(tmp_path, monkeypatch, field):
+    import numpy as np
+    from digitalmodel.hydrodynamics.passing_ship import preparation_report as report
+
+    read = report._read
+    model = read(DATA / "model.json")
+    hull = model["moored_vessel"]["hull"]
+    hull["block_coefficient"] = 0.5
+    monkeypatch.setattr(report, "_read", lambda path: model if path.name == "model.json" else read(path))
+    for bad in (None, True, np.bool_(True), np.ma.masked, math.nan, math.inf,
+                np.datetime64("2026-01-01"), np.timedelta64(1, "D"), 1j, "bad", "0.5", 0, 2):
+        hull[field] = bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            report.build(DATA, tmp_path)

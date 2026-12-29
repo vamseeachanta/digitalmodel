@@ -850,6 +850,47 @@ class TestPipeCapacityEvaluateLoadConditions:
                         minimum + limit, abs=1e-8
                     )
 
+    @pytest.mark.parametrize("allowance", [0.250, 0.249])
+    def test_vacuum_burst_sweep_retains_signed_limit_and_governing_wall(self, allowance):
+        # Synthetic DNV defaults. Solve delta_p = K t / (D - t) for each load.
+        strength = min(65000, 77000 / 1.15) * 0.96
+        k = 4 * strength / (math.sqrt(3) * 1.15 * 1.046)
+        tags = ("Zero Corrosion Allowance", "With Corrosion Allowance")
+        for offset in (0, 14.7):
+            cfg = _make_pipe_capacity_cfg_dnv(
+                wt=0.250, corrosion=allowance, p_internal=offset,
+                p_external=-14 + offset, p_min_internal=offset,
+            )
+            cfg["Design"] += _make_pipe_capacity_cfg_dnv(
+                p_internal=1000 + offset, p_external=offset, p_min_internal=offset,
+            )["Design"]
+            PipeCapacity(cfg).evaluate_load_conditions("Outer_Pipe")
+            result = cfg["test_pipe"]["Outer_Pipe"]["internal_pressure"]["DNV-OS-F101-2013"]
+            assert result["governing_load_index"] == dict.fromkeys(tags, 1)
+            for i, demand in enumerate((14, 1000)):
+                row = result["by_load_index"][i]
+                for tag, loss in zip(tags, (0, allowance)):
+                    wall = 0.250 - loss
+                    external = offset - 14 if i == 0 else offset
+                    assert row["Design_WT_Max_Pressure"][tag] == pytest.approx(
+                        external + k * wall / (12.75 - wall)
+                    )
+                    assert row["minimum_thickness"][tag] == pytest.approx(
+                        12.75 * demand / (k + demand) + loss
+                    )
+
+    def test_consumed_wall_collapse_keeps_zero_on_both_pressure_bases(self):
+        for offset in (0, 14.7):
+            cfg = _make_pipe_capacity_cfg_dnv(
+                load_condition="external_pressure", od=30, wt=0.375, corrosion=0.375,
+                p_internal=offset, p_external=10 + offset, p_min_internal=-14 + offset,
+            )
+            PipeCapacity(cfg).evaluate_load_conditions("Outer_Pipe")
+            result = cfg["test_pipe"]["Outer_Pipe"]["external_pressure"]["DNV-OS-F101-2013"]
+            limits = result["by_load_index"][0]["Design_WT_Max_Pressure"]
+            assert limits["Zero Corrosion Allowance"] == pytest.approx(88.60987057 + offset)
+            assert limits["With Corrosion Allowance"] == 0
+
     def test_evaluate_load_conditions_dispatches_internal_pressure(self):
         cfg = _make_pipe_capacity_cfg_dnv(load_condition="internal_pressure")
         pc = PipeCapacity(cfg)

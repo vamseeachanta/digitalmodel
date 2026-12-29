@@ -11,6 +11,8 @@ from html import escape
 import json
 from pathlib import Path
 
+from digitalmodel.common.validate import in_range
+
 from .input_schemas import PassingShipSpec
 from .preparation import execute_cases, prepare_campaign
 from .formulations import finite_depth_correction
@@ -47,11 +49,20 @@ def _revision(data: dict) -> str:
 def build(data: Path, output: Path) -> dict:
     """Write deterministic force samples, a manifest template and one HTML file.
 
+    Both arguments are directory paths. Input JSON resides under the
+    repository root. Each hull requires a finite real Cb in (0, 1] and
+    optionally a finite real Cm in (0, 1]. Omission requires Cb <= 2/3.
     The native force samples are computational examples, not reproduced paper
     values. The template deliberately contains no solver-ready or approval state.
     """
     root = Path(__file__).resolve().parents[4]
     model_record = _read(data / "model.json")
+    # Check the raw coefficients before model conversion can coerce booleans
+    # or turn an explicit null into an omitted coefficient.
+    for hull in (model_record["moored_vessel"]["hull"], model_record["passing_ship"]["dimensions"]):
+        in_range("block_coefficient", hull.get("block_coefficient"), 0, 1, low_inclusive=False)
+        if "midship_coefficient" in hull:
+            in_range("midship_coefficient", hull["midship_coefficient"], 0, 1, low_inclusive=False)
     model = PassingShipSpec.model_validate(model_record)
     matrix_record = _read(data / "matrix.json")
     matrix = prepare_campaign(model, matrix_record, mooring_layout=model_record["mooring_layout"])
@@ -118,10 +129,22 @@ def build(data: Path, output: Path) -> dict:
         "These isolated static lines pass the excess-length and swept-track checks. "
         "Elastic extension, seabed properties and whole-vessel equilibrium remain unqualified before #2016.</p>"
     )
+    coefficients = []
+    for label, hull in (("Moored", model.moored_vessel.hull), ("Passing", model.passing_ship.dimensions)):
+        cm = hull.midship_coefficient
+        if cm is None:
+            coefficients.append(f"{label} hull Cm = {1.5 * hull.block_coefficient} (inferred from Cb).")
+        else:
+            coefficients.append(f"{label} hull Cm = {cm} (supplied).")
     sections = [
         ("Summary", f"<p>Preparation only: {len(matrix)} force cases; {len(candidates['cases'])} published input candidates; zero qualified published benchmarks. No vessel response has been computed.</p><p>{escape(benchmark_status['statement'])}</p>"),
         ("Scope", "<p>Parallel passing-ship forces are sampled with the existing native calculator. Tension, motion and fender response remain open under #2016. Published benchmark qualification remains open under #2017.</p>"),
-        ("Input basis", "<p>Hull dimensions and block coefficients follow Table 3. The example assumes independent midship coefficients of 0.75 and 0.80 to retain the original areas. The parabolic areas do not reproduce the displacement volumes. Separation and depth ratios: Table 2. Speed and density remain assumed inputs. The layout assumptions and sizing results are recorded in model.json.</p>" + layout_limit),
+        ("Input basis", "<p>The reference campaign uses hull dimensions and block coefficients from Table 3. "
+         + " ".join(coefficients)
+         + " Supplied midship coefficients are model assumptions. The parabolic section distribution "
+         "matches the block volume only when Cm = 1.5 × Cb. Table 2 gives the reference separations "
+         "and depth ratios. Speed and density remain assumed inputs. The layout assumptions and "
+         "sizing results are recorded in model.json.</p>" + layout_limit),
         ("Method", "<p>Existing surge, sway and yaw integrals are used unchanged. Samples at half a hull length astern, abeam and half a hull length ahead are not coefficient peaks. The sectional-area approximation is unvalidated. There is no time-domain response integration. Wind is excluded unless an explicit force and moment vector is supplied.</p>" + depth_limit),
         ("Case matrix", f"<p>{len(matrix)} Cartesian entries vary passing speed, centreline separation and water depth divided by moored draft. The case data are recorded in campaign.json.</p>"),
         ("Force examples", '<p>Computed abeam force samples below are numerical examples only. Forces are in N; yaw moment is in N m. The depth trend is entirely placeholder-driven by the uncited correction described in section 4. They carry no measured-data agreement verdict.</p><table><tr><th>Case</th><th>Depth/draft (placeholder-driven)</th><th>Surge</th><th>Sway</th><th>Yaw</th></tr>' + force_rows + '</table>'),
@@ -140,7 +163,9 @@ def build(data: Path, output: Path) -> dict:
             '<title>Passing-ship mooring analysis preparation</title>'
             '<style>body{font-family:sans-serif;max-width:72em;margin:2em auto;padding:1em}table{border-collapse:collapse}td,th{border:1px solid #888;padding:.4em;text-align:left}section{margin:2em 0}</style>'
             '</head><body><h1>Passing-ship mooring analysis preparation</h1>'
-            f'<p>Revision: {escape(revisions["revision"])}</p>' + ''.join(content) + '</body></html>\n')
+            f'<p>Revision: {escape(revisions["revision"])}</p>' + ''.join(content)
+            + '<h2>Continual improvement</h2><p>Validate the sectional areas and depth correction '
+            'against measured hull geometry and force data.</p></body></html>\n')
     (output / "report.html").write_text(page, encoding="utf-8", newline="\n")
     inputs = {(data / name).relative_to(root).as_posix(): _digest(data / name) for name in INPUT_NAMES}
     for module in (Path(__file__), Path(__file__).with_name("preparation.py"),

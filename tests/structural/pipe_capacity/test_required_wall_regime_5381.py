@@ -472,20 +472,24 @@ def test_repeated_sweep_discards_absent_codes_and_empty_design(cls):
 def test_pressure_result_numeric_domain(cls, field):
     cfg = {"basename": "Result"}
     engine = cls(cfg)
-    values = dict(minimum_thickness=np.int32(1), pipe_flag=PIPE, pressure=np.int32(30),
+    values = dict(minimum_thickness=np.int32(1), pipe_flag=PIPE, pressure=np.int32(-1),
                   specification_code=RISER, thickness=np.int32(25), load_condition="internal_pressure",
                   custom_tag="tag", load_condition_index=np.int32(0))
     for bad in (True, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True), math.nan,
-                math.inf, -1, None, np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"):
+                math.inf, None, np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"):
         with pytest.raises((TypeError, ValueError), match=field):
             engine.update_pressure_results(**{**values, field: bad})
+    if field != "pressure":
+        with pytest.raises(ValueError, match=field):
+            engine.update_pressure_results(**{**values, field: -1})
     assert "Result" not in cfg
     engine.update_pressure_results(**values)
     result = cfg["Result"][PIPE]["internal_pressure"][RISER]
     assert result["by_load_index"][0]["minimum_thickness"]["tag"] == 1
+    assert result["by_load_index"][0]["Design_WT_Max_Pressure"]["tag"] == -1
 
 
-@pytest.mark.parametrize("condition", ["external_pressure", "collapse_propagation"])
+@pytest.mark.parametrize("condition", ["internal_pressure", "external_pressure", "collapse_propagation"])
 def test_signed_pressure_limit_requires_finite_scalar(cls, condition):
     cfg = {"basename": "Result"}
     engine = cls(cfg)

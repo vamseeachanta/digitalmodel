@@ -44,9 +44,8 @@ class PressureResults:
     ):
         """Record finite nonnegative walls and a finite pressure under nonblank text keys.
 
-        External pressure and collapse propagation limits include the minimum
-        internal pressure and may be negative on a gauge basis. Other pressure
-        results must be nonnegative. Walls and pressures are real scalars.
+        Pressure limits can include a signed reference pressure even when
+        differential capacity is zero. Walls and pressures are real scalars.
         Supply a nonnegative integer design index for a sweep. Omit it for
         a standalone summary. A fully consumed wall can have zero capacity.
         Stored indices may also be canonical decimal strings after JSON.
@@ -64,8 +63,7 @@ class PressureResults:
         path = (self._result_key, pipe_flag, load_condition, specification_code)
         if any(not isinstance(key, str) or not key.strip() for key in (*path, custom_tag)):
             raise ValueError("pressure result keys must be nonempty strings")
-        signed = load_condition in ("external_pressure", "collapse_propagation")
-        pressure = finite("pressure", pressure) if signed else non_negative("pressure", pressure)
+        pressure = finite("pressure", pressure)
         result = self.cfg
         for key in path:
             if result.get(key) is None:
