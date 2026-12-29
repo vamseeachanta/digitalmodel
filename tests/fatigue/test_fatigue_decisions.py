@@ -46,6 +46,9 @@ def test_governing_detail(description, joint, full, expected):
     ("load\ncarrying bracket, partial penetration tee-butt joint, root cracking", ""),
     ("load carrying bracket attachment, partial-penetration tee-butt joint, root\ncracking", " butt "),
     ("load carrying bracket, partial penetration tee-butt joint, root cracking", " fillet "),
+    ("load\ncarrying bracket, partial penetration tee-butt joint, cracking at the weld root", ""),
+    ("bracket, partial penetration tee-butt joint, cracking at the weld root", " attachment "),
+    ("load-carrying bracket, partial-penetration tee-butt joint, root-cracking", ""),
 ])
 def test_tee_root_cracking_governs_attachment(description, joint):
     from digitalmodel.structural.structural_analysis.connection_scf import assess_connection

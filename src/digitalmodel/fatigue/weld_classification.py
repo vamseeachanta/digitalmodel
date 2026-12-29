@@ -112,7 +112,7 @@ class ClassificationResult(BaseModel):
 # ---------------------------------------------------------------------------
 
 _NON_LOAD_CARRYING_NOTE = "Non-load-carrying attachment fillet weld"
-_ROOT_KEYWORDS = ("fillet weld root", "root failure", "root crack")
+_BACKING_KEYWORDS = ("backing strip", "backing bar", "permanent backing")
 
 # Words that show the detail is not plain base material.
 _JOINT_WORDS = (
@@ -194,7 +194,7 @@ _RULES: List[dict] = [
     },
     # Transverse butt weld with backing strip
     {
-        "keywords": ["backing strip", "backing bar", "permanent backing"],
+        "keywords": _BACKING_KEYWORDS,
         "joint_types": ["butt"],
         "requires_keyword": True,
         "overrides": True,
@@ -233,7 +233,7 @@ _RULES: List[dict] = [
         "table": _APPENDIX_A, "note": "Fillet weld, toe failure",
     },
     {
-        "keywords": [*_ROOT_KEYWORDS, "partial penetration"],
+        "keywords": ["partial penetration"],
         "joint_types": ["fillet"],
         "conditions": lambda d: not d.full_penetration,
         "dnv": "W3", "aws": "E'", "bs": "W1",
@@ -397,9 +397,22 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     if _has(desc_lower, "partial pen") and detail.full_penetration:
         detail = detail.model_copy(update={"full_penetration": False})
 
-    root_assessment = not detail.full_penetration and any(
-        _has(desc_lower, keyword) for keyword in _ROOT_KEYWORDS
-    )
+    # An explicit failure location settles the root check before scoring.
+    # Keep the crack and location together so a toe check mentioning root
+    # geometry does not become a root check.
+    if not detail.full_penetration and not any(_has(desc_lower, kw) for kw in _BACKING_KEYWORDS):
+        failure = r"(?:crack(?:s|ing)?|failure)"
+        if re.search(
+            rf"\b(?:fillet weld root|root[- ]{failure}|"
+            rf"{failure} (?:at|from|in) (?:the )?(?:weld[- ])?root)\b",
+            desc_lower,
+        ):
+            return ClassificationResult(
+                dnv_class="W3", aws_category="E'", bs_class="W1",
+                dnv_table="DNV-RP-C203 (2011), Table A-8, detail 2",
+                notes="Partial penetration, weld root failure",
+            )
+
     best_match = None
     best_rank = None
     best_score = 0
@@ -413,8 +426,7 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
         score = 2 * hits + (3 if joint_match else 0) + 1
         # The T-curve has the class D coefficients.
         curve = BILINEAR["D" if rule["dnv"] == "T" else rule["dnv"]]
-        root = root_assessment and rule["dnv"] == "W3"
-        rank = (bool(rule.get("overrides")), root, score, -curve.log_a1_air)
+        rank = (bool(rule.get("overrides")), score, -curve.log_a1_air)
         if best_rank is None or rank > best_rank:
             best_match, best_rank, best_score = rule, rank, score
 
