@@ -259,9 +259,22 @@ def test_results_replay_public_api_separately():
         EnvironmentalConfig(water_density=1025),
     )
     for row in data["stations"]:
-        fresh = calc.calculate_forces(48, row["stagger_m"], 4, use_cache=False)
-        close(row["calculator_deep"]["sway_n"], fresh["sway"], rel=1e-9)
-        close(row["calculator_deep"]["surge_n"] + 1, fresh["surge"] + 1, rel=1e-9)
+        x = row["stagger_m"]
+        reported = row["calculator_deep"]
+        fresh = calc.calculate_forces(Y, x, U, use_cache=False)
+        assert fresh == pytest.approx(
+            {"surge": reported["surge_n"], "sway": reported["sway_n"],
+             "yaw": reported["yaw_nm"]}, rel=1e-9, abs=1e-9,
+        )
+        first = calc.calculate_forces(Y, x, U)
+        cached = calc.calculate_forces(Y, x, U)
+        assert cached == first == fresh
+    assert calc.get_cache_stats()["hits"] == 2
+
+    # Only Cm changes. A stale abeam cache entry would still use 128 m².
+    calc.moored_vessel.midship_coefficient = 0.98
+    changed = calc.calculate_forces(Y, 0, U)
+    close(changed["sway"], RHO * U**2 * 156.8 * A2 / (1875 * math.pi), rel=1e-9)
 
 
 def test_scratch_must_be_external(tmp_path):

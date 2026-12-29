@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "7474586b08d08724fac7ebcaef88196542560c616f1ce8bf0d4a1614d4532ded",
     "changes.json": "3a492bf084b200e5db4992a816fd5164500c4dbcb70b41a2ac6b212e567884a1",
-    "index.html": "8fadad4b1617447ab9f1b2e603c8aafe7c99ebdf3c0542f74f7132dc5ee1b5a8",
+    "index.html": "ccf2c715ae01edd39a00dc37cb0e0f7a61961497b5d957691968f8b0da438834",
     "results.json": "26472b13694d7819c99139d66f4b4a625ed0dd79c292216266bd3878caf7ee0f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -26,6 +26,6 @@
     "src/digitalmodel/hydrodynamics/passing_ship/workflow.py": "5d823ac471ae08be3a057e1bee35493fab460335ce8fba9aa690797a56d477e7",
     "src/digitalmodel/hydrodynamics/wang_passing_ship.py": "a45febad276ff4d899484dbd3494541ca08fa81800a4afdcb6e802fb1a19be38",
     "tests/hydrodynamics/passing_ship/test_review_fixes_3326.py": "dd4f1fe72278761bbf5674f971441db2ffcce4f889e6abc8acdaa0fc42ed3fc9",
-    "tests/reporting/test_passing_ship_module_report.py": "2fceae82aeae9f73ad5fae9a8ebe38caf3d250cdb067db1ac22b3cb1c34e5803"
+    "tests/reporting/test_passing_ship_module_report.py": "07c3dff8684d4648545e11e17cef47f30edb97685932fe506c3468dcd04705e7"
   }
 }
