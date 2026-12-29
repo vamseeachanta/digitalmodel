@@ -59,6 +59,15 @@ def test_wave_in_deck_at_end_of_life_by_hand():
     assert load.screening_only is True
 
 
+def test_duplicate_year_cannot_hide_a_lift_above_capacity(tmp_path):
+    text = EXAMPLE_PATH.read_text(encoding="utf-8").replace("capacity_m: 3.0", "capacity_m: 2.0")
+    path = tmp_path / "duplicate.yml"
+    # Overwriting 4.2 m with 3.6 m would cut the lift from 2.2 to 1.6 m.
+    path.write_text(text.replace("2030: 4.2", "2030: 4.2\n  2030: 3.6"), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate.*2030"):
+        screen_example_platform(path)
+
+
 def test_edited_copy_changes_the_answer(tmp_path):
     text = EXAMPLE_PATH.read_text(encoding="utf-8").replace("capacity_m: 3.0", "capacity_m: 2.0")
     path = tmp_path / "edited.yml"

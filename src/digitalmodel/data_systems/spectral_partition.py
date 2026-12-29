@@ -27,15 +27,16 @@ hours from the held stdmet extract.
 
 ``read_ndbc_data_spec`` reads an NDBC realtime spectral file
 (``<station>.data_spec``), whose rows carry the separation frequency NDBC
-reports for the hour (``Sep_Freq``; "the frequency that separates wind waves
+reports for each observation (``Sep_Freq``; "the frequency that separates wind waves
 (WWH, WWP, WWD) from swell waves (SWH, SWP, SWD)", 9.999 when missing; NDBC
 measurement descriptions, https://www.ndbc.noaa.gov/faq/measdes.shtml, section
 "Spectral Wave Data", read 27 Dec 2026). The file prints frequencies to 0.001 Hz,
 so the caller gives the band centres (for example from a historical header of the
 same station) and the reader checks each against the printed value.
 ``compare_reported_split`` splits those spectra at the reported frequency and
-counts the hours whose WVHT, SwH and WWH equal NDBC's ``<station>.spec`` values at
-their 0.1 m print step. For the held 44008 excerpt they do not all agree, so the
+counts matches with NDBC's ``<station>.spec`` values at the 0.1 m print step.
+Of 23 paired half-hourly observations in the held 44008 excerpt, 17 match
+WVHT, 18 match SwH and 14 match WWH. They do not all agree, so the
 rule NDBC uses to choose Sep_Freq, and the reason for the difference, stay not
 established; the reported frequency itself is read, not derived.
 
@@ -69,7 +70,7 @@ NDBC_44008_DATA_SPEC_20261227 = (
 
 Source: https://www.ndbc.noaa.gov/data/realtime2/44008.data_spec, fetched 27 Dec 2026
 16:37 UTC, sha256 of the whole file e59525639cfa583f860bad972a444dbf2937ce078b278c7166b0ec7dbfeeceb0
-(the realtime file is replaced as new hours arrive), United States Government work,
+(the realtime file is replaced as new observations arrive), United States Government work,
 public domain.
 """
 
@@ -166,7 +167,7 @@ def read_ndbc_data_spec(path: str | Path, *, centres_hz: Sequence[float],
         values = [float(v) for v in pairs[0::2]]
         printed = [float(f.strip("()")) for f in pairs[1::2]]
         for centre, freq in zip(centres, printed):
-            if abs(centre - freq) > 0.0005 + 1e-9:
+            if not math.isfinite(freq) or abs(centre - freq) > 0.0005 + 1e-9:
                 raise ValueError(
                     f"{path}: printed frequency {freq} Hz does not match band centre {centre} Hz")
         yy, mo, dd, hh, mm = parts[:5]

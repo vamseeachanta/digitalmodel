@@ -20,7 +20,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Sampled air gap against a supplied minimum, a supplied-coefficient wave-in-deck "
               "screen and a topside-raise lift screen, run on synthetic and invented inputs"),
     package=PACKAGE,
-    reviewed_revision="2190eebe857665dbf23bf8146f18aa2aff7f86db",
+    reviewed_revision="caee20485da1a78ef6daa8ad2e6eaf00c54eeb5d",
     builder="scripts/reports/build_air_gap_module_report.py",
     report_test="tests/reporting/test_air_gap_module_report.py",
     sources=[f"{PACKAGE}/air_gap.py", f"{PACKAGE}/air_gap_example.py",
@@ -36,7 +36,10 @@ SPEC = kit.ReportSpec(
               "worked by hand on the synthetic case of the method document and on the invented "
               "example platform. Corrects the 2015 margin in the docstring of "
               "test_air_gap_example_platform.py (-0.3 m, not -0.8 m). No code change; API RP 2A-WSD C17.6.2 conformance and the "
-              "constant-rate subsidence forecast question stay open."}],
+              "constant-rate subsidence forecast question stay open."},
+             {"revision": "B", "date": "2026-12-29", "change":
+              "The example loader rejects duplicate YAML keys before screening. "
+              "A repeated year could hide a lift above capacity. The example results are unchanged."}],
     readme_intro=("is the capability page of the fixed-platform air-gap engine\n"
                   "(`src/digitalmodel/asset_integrity/air_gap.py`, issue #3443). It runs the public\n"
                   "functions on the synthetic case of the method document and on the invented example\n"
@@ -166,8 +169,8 @@ def sections(data):
         "Every value equals an independent hand calculation. The choice between continuing, raising "
         "the topside and decommissioning is not made by the engine; API RP 2A-WSD C17.6.2 conformance "
         "is not established (section 8).</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>, with no code change in "
-        "this report. The engine sits on the fixed-platform fitness-for-service line, catalog entry "
+        f"<p>The reviewed baseline is <code>{SPEC.reviewed_revision}</code>. Revision B changes "
+        "the example loader [X] and its test [T4] to reject duplicate keys. The engine sits on the fixed-platform fitness-for-service line, catalog entry "
         "<code>upstream-offshore-fixed</code>, mechanism \"scour, subsidence, marine growth beyond "
         "design\", engine <code>air-gap</code>, status <code>engine</code> [C]. It is geometry and "
         "supplied-coefficient drag only: the caller supplies every elevation, the crest height, the "
@@ -220,7 +223,8 @@ def sections(data):
         "<p>The report test [Q] compares a fresh run and the delivered results with H1 to H4 at a "
         "relative 1e-12. A negative control regenerates a consistent report with a wrong force and "
         "requires the hand checks to fail. Two clean builds must give identical bytes, every manifest "
-        "digest is read back and every bound source must equal its bytes at the reviewed revision. The "
+        "digest is read back and the method, engine and tests are checked against the baseline "
+        "with separate revision B checksums for [X] and [T4]. The "
         "engine's own tests [T1] to [T4] assert the same hand values and the input refusals "
         "(datum mismatch, non-finite, boolean and negative magnitudes, unordered labels).</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in "

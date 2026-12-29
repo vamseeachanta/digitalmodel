@@ -34,10 +34,22 @@ from digitalmodel.asset_integrity.air_gap import (
 EXAMPLE_PATH = Path(__file__).parent / "data" / "air_gap_example_platform.yml"
 
 
+class _PlatformLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in seen:
+                raise ValueError(f"duplicate platform key: {key!r}")
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
 def load_example_platform(path: str | Path | None = None) -> dict[str, Any]:
     """Read the example platform; it must be labelled ``invented: true``."""
     with open(path or EXAMPLE_PATH, encoding="utf-8") as fh:
-        platform = yaml.safe_load(fh)
+        platform = yaml.load(fh, Loader=_PlatformLoader)
     if not isinstance(platform, dict) or platform.get("invented") is not True:
         raise ValueError("the example platform must be labelled invented: true")
     return platform

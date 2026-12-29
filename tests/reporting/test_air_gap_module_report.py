@@ -125,9 +125,8 @@ def test_page_states_the_2015_margin_by_hand():
 
 
 def test_sources_match_the_reviewed_revision():
-    # No code changed with this page; the only bound source that differs from
-    # the reviewed revision is the example-platform test, whose docstring gave
-    # the 2015 margin as -0.8 m instead of 2.0 - 2.3 = -0.3 m.
+    # Pin the two revision B files independently of the regenerated manifest.
+    # The baseline remains a main commit after a squash merge.
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     revision = manifest["reviewed_source_revision"]
@@ -135,10 +134,15 @@ def test_sources_match_the_reviewed_revision():
     if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{revision}^{{commit}}"],
                       capture_output=True).returncode:
         pytest.skip(f"{revision} is not in this checkout")
-    changed = set()
+    changed = {}
     for path in module.SPEC.sources:
         shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
         assert shown.returncode == 0, path
         if hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
-            changed.add(path)
-    assert changed == {"tests/asset_integrity/test_air_gap_example_platform.py"}
+            changed[path] = manifest["sources"][path]
+    assert changed == {
+        "src/digitalmodel/asset_integrity/air_gap_example.py":
+            "80ce335c3b4892e3feb392b34d6620c36dcb700756de299d93532ac65effffe4",
+        "tests/asset_integrity/test_air_gap_example_platform.py":
+            "e47315f0987638f7588bb15d88768ff4d52e9924aa78bc3b2b0dfd288d906d78",
+    }

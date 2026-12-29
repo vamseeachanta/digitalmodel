@@ -40,6 +40,9 @@ def test_distributed_loads_enter_the_applied_sum():
     out = rx.equilibrium_gate(gate_export(reactions), distributed_loads={"self_weight": weight})
     assert out["fz"]["applied_n"] == pytest.approx(-24516.625)
     assert out["fz"]["residual_n"] == pytest.approx(0.0, abs=1e-9)
+    # Both references describe the load direction even when supports balance it.
+    for doc in (rx.__doc__, rx.inertia_load_n.__doc__):
+        assert "opposite to the reference-frame acceleration" in " ".join(doc.split())
     assert out["fy"]["applied_n"] == -10000.0
     assert out["distributed_loads"] == {"self_weight": weight}
 

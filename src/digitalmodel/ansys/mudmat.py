@@ -124,12 +124,15 @@ def mudmat_distributed_loads(geom: MudmatGeometry) -> dict[str, tuple[float, flo
     p_uniform * L * B (the moment gradient integrates to zero force), and
     ``soil_reaction_pressure`` is q = V / A_eff over the effective patch on
     face 2, q * A_eff. Both equal V. Their directions are the ones the deck
-    intends (field downward, -Z; patch upward, +Z); the SFE face sign
-    convention is not established from the held command reference, so a patch
-    acting on the wrong face shows as a reaction of 2V and the gate fails. The
-    totals are the intended ones: if the meshed patch (elements selected by
-    centroid) covers a different area, the gate also fails. The overturning
-    moment is not gated (the gate checks forces only).
+    intends (field downward, -Z and patch upward, +Z). SHELL181 faces 1 and
+    2 load in opposite normal directions. Reversing both preserves balance.
+
+    With the SFCUM default, a second SFE pressure on face 1 replaces the
+    field on the selected elements. On the default aligned 100 mm mesh the
+    first 1,000 mm retain 87,500 N. The 800,000 N patch brings the restraint
+    resultant magnitude to 887,500 N (800,000 N at zero moment). A patch
+    area error fails the force gate only if the residual exceeds tolerance.
+    The gate does not check overturning moment.
     """
     issues = geom.validate()
     if issues:

@@ -1,0 +1,1 @@
+- Air-gap screening rejects duplicate platform keys and the NDBC reader rejects nonfinite printed frequencies. Concurrent exception ledger updates now protect approved entries. The ANSYS examples clarify same-face pressure replacement and static inertia loads.

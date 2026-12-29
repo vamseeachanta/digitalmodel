@@ -671,6 +671,9 @@ docs/reports/abstracted-hulls/*
 .testmondata*
 .venv-testmon/
 
+# Shared lock for the orphan exception ledger
+/scripts/ci/orphan_exceptions.toml.lock
+
 # Local lock and retained recovery files from scripts/reusable/mcp_bindings.py
 tests/contracts/.mcp_bindings.lock
 tests/contracts/.mcp_bindings-*/

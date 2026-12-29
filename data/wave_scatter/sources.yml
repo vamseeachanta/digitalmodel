@@ -37,7 +37,8 @@
 # 16:37 UTC; whole-file sha256 e59525639cfa583f860bad972a444dbf2937ce078b278c7166b0ec7dbfeeceb0
 # and 0f0a8a1f22d282500cc15bed25e0e06e7509cd07aeb575a12a1e9f11cdafab13; public domain). Sep_Freq
 # is defined at https://www.ndbc.noaa.gov/faq/measdes.shtml ("Spectral Wave Data"). The split at
-# Sep_Freq equals NDBC's SwH and WWH in 18 and 14 of 23 hours: agreement not established.
+# Sep_Freq matches NDBC's WVHT, SwH and WWH in 17, 18 and 14 of 23 paired half-hourly
+# observations, respectively. The 24 spectra span 04:20 to 15:50 UTC and 13:20 lacks Sep_Freq.
 # Not established (#7313): NDBC multi-year (long-term) scatter, wave direction
 # distributions, other buoys; NDBC was not reachable from the run that built this
 # slice.
