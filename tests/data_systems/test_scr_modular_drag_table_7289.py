@@ -142,10 +142,17 @@ def test_unknown_reynolds_basis_is_refused(value):
         to_modular_spec(case)
 
 
-def test_cross_flow_basis_is_preserved():
+@pytest.mark.parametrize("mode", ["Nominal", "Cross flow", "Flow direction"])
+def test_reynolds_basis_is_preserved(mode, tmp_path):
     case = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
-    case["environment"]["reynolds_number_calculation"] = "Cross flow"
-    assert to_modular_spec(case).environment.raw_properties["ReynoldsNumberCalculation"] == "Cross flow"
+    case["environment"]["reynolds_number_calculation"] = mode
+    spec = to_modular_spec(case)
+    assert spec.environment.raw_properties["ReynoldsNumberCalculation"] == mode
+
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    path = tmp_path / "includes" / "03_environment.yml"
+    env = yaml.safe_load(path.read_text(encoding="utf-8"))["Environment"]
+    assert env["ReynoldsNumberCalculation"] == mode
 
 
 @pytest.mark.parametrize("column, value", [("reynolds_number", True), ("drag_coefficient", False)])

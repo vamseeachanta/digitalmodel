@@ -1,0 +1,1 @@
+- The OrcaFlex case bridge now accepts `Nominal` for `reynolds_number_calculation` and preserves it in the generated environment YAML (#8638).
