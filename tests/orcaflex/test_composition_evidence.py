@@ -43,6 +43,26 @@ def test_native_benchmark_single_file_deck():
     assert out['sections'][0]['segments'] == 600 and out['nodes'][-1] == 600.0
 
 
+@pytest.mark.parametrize('lowercase', [False, True], ids=['canonical', 'lowercase'])
+def test_c1_refuses_length_calculated_after_section_table(lowercase):
+    deck = C1.read_text(encoding='utf-8').replace('  LengthAndEndOrientations: Explicit\n', '')
+    header = 'LineType, Length, TargetSegmentLength'
+    mode = 'LengthAndEndOrientations'
+    if lowercase:
+        deck = deck.replace(header, header.lower())
+        mode = mode.lower()
+    # The fixed ends are hypot(520, 150) m apart, so the 600 m table is stale.
+    deck += f'  {mode}: Calculated from end positions\n'
+    with pytest.raises(ValueError, match='LengthAndEndOrientations'):
+        orcaflex_line_domain([deck], 'catenary_c1')
+
+
+@pytest.mark.parametrize('mode', ['.nan', 'null', 'false', '[]', '2026-01-01', 'Explicitly'])
+def test_refuses_invalid_length_mode(mode):
+    with pytest.raises(ValueError, match='LengthAndEndOrientations'):
+        orcaflex_line_domain([_yml() + f'  lengthandendorientations: {mode}\n'], 'L1')
+
+
 def test_native_half_ratio_is_not_settled_by_the_deck():
     deck = _deck('A01 Lazy wave riser')
     with pytest.raises(ValueError, match='section 1'):         # 50 / 4 = 12.5
@@ -208,6 +228,8 @@ def test_refuses_unresolved_line_include(fragments, directive):
     _yml() + 'LINES: []\n',
     _yml() + '  name: L2\n',
     _yml() + '  rEPRESENTATION: Analytic catenary\n',
+    _yml() + '  LengthAndEndOrientations: Calculated from end positions\n'
+             '  lengthandendorientations: Explicit\n',
     _yml() + '  lineTYPE, Length, TARGETSEGMENTLENGTH: [[pipe, 20, 1]]\n',
     _yml('[[pipe, 10, 1, Yes]]', key=CLASH) + f'  {CLASH.lower()}: [[pipe, 20, 1, Yes]]\n',
 ])

@@ -22,7 +22,8 @@ from digitalmodel.common.source_digest import read_text_artifact
 _KEYS = ('LineType, Length, TargetSegmentLength',
          'LineType, Length, TargetSegmentLength, ClashCheck')
 _MODEL_KEYS = {name.casefold(): name for name in (
-    'General', 'UnitsSystem', 'LineTypes', 'Lines', 'Name', 'Representation', *_KEYS)}
+    'General', 'UnitsSystem', 'LineTypes', 'Lines', 'Name', 'Representation',
+    'LengthAndEndOrientations', *_KEYS)}
 _SECTION_FIELDS = {field.strip().casefold() for key in _KEYS for field in key.split(',')}
 _SECTION_FIELDS.update({'numberofsections', 'numberofsegments'})
 
@@ -123,8 +124,9 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     one ``General`` with ``UnitsSystem: SI``, a ``LineTypes`` list naming each
     type once, and exactly one line named ``line_name`` (a ``str``) with
     ``Representation: Finite element`` and a non-empty ``LineType, Length,
-    TargetSegmentLength`` table (``ClashCheck`` is allowed only as its fourth column). Each
-    section names a defined line type. Data names are case insensitive.
+    TargetSegmentLength`` table (``ClashCheck`` is allowed only as its fourth column).
+    ``LengthAndEndOrientations`` must be omitted or set to ``Explicit`` (any case).
+    Each section names a defined line type. Data names are case insensitive.
     Line and type names match exactly. Duplicate model keys and section
     edits are refused. The selected line must have a standalone section
     table. An ``IncludeFile`` on that line is refused because it can edit the
@@ -182,6 +184,10 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
         raise ValueError(f'line {line_name!r} has an unresolved IncludeFile that may edit sections')
     if line.get('Representation') != 'Finite element':
         raise ValueError('only a finite element line has a segmented domain')
+    # Calculated lengths override the table with the distance between the ends.
+    mode = line.get('LengthAndEndOrientations', 'Explicit')
+    if not isinstance(mode, str) or mode.casefold() != 'explicit':
+        raise ValueError('LengthAndEndOrientations must be Explicit to use section lengths')
     # OrcaFlex processes row edits in order. Only a standalone table is supported.
     for key in line:
         if not isinstance(key, str) or key in _KEYS:

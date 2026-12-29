@@ -444,7 +444,7 @@ WORKFLOW = {"sea": {"hs": 2.0, "tp": 10.0, "n_components": 16, "horizon": 60.0, 
 
 def calculate_workflow():
     """Run the fixed demonstration case with finite positive resonance periods in seconds."""
-    from digitalmodel.common.validate import positive
+    from digitalmodel.common.validate import non_negative, positive
     from digitalmodel.motion_forecast.workflow import generic_vessel_rao, router
 
     w, rao = WORKFLOW, generic_vessel_rao()
@@ -465,7 +465,8 @@ def calculate_workflow():
         "heave_at_0_01_rad_s": abs(rao.H("heave", 0.01, 0.0)),
         "router_run": {"n_components": res["n_components"], "horizon": res["horizon"],
                        "n_samples": len(res["t"]), "t_first": res["t"][0], "t_last": res["t"][-1],
-                       "significant": res["significant"]},
+                       "significant": {dof: round(non_negative(dof, value), 12)
+                                       for dof, value in res["significant"].items()}},
         "f26_empty_config": {"n_components": empty["n_components"], "horizon": empty["horizon"],
                              "n_samples": len(empty["t"])},
         "f27_roll_head_over_beam": abs(rao.H("roll", roll_w, 0.0)) / abs(rao.H("roll", roll_w, 90.0)),
@@ -1023,7 +1024,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4. Wave-amplitude sweep at the 55 m crane tip, caution 0.35 m/s, limit 0.50 m/s, 60 s horizon. The hand amplitude of the velocity is 0.785118 x a m/s.</p>
 <table><thead><tr><th>Counted as operable</th><th>Operable fraction [-]</th><th>Waiting on weather [-]</th><th>Longest operable run [samples]</th><th>States</th></tr></thead><tbody>{loop_rows}</tbody></table>
 <p class="caption">Table 5. Operability of the eight synthetic go/no-go states of section 5.2. Waiting on weather counts motion-driven downtime only.</p>
-<p><a href="results.json">results.json</a> gives more precision than the displayed values. The mirror and resonance amplitudes use 12 decimal places for reproducible builds.</p>
+<p><a href="results.json">results.json</a> gives more precision than the displayed values. The mirror, resonance and significant motion amplitudes use 12 decimal places for reproducible builds.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>GridRAO.H</code> held the edge value outside the RAO grid (agent pack items S17 and S18): frequency by <code>np.interp</code> end values, heading by clipping. A 180 deg component on a 0-90 deg grid read the 90 deg transfer. It now checks finite coordinates against each endpoint with 1e-9 relative tolerance and tries a one-turn shift for headings before raising ValueError [S, T].</li>
