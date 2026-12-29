@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever, and one floater line pressure drop",
     package=PACKAGE,
-    reviewed_revision="7db741e8820fd00be3c673d134f8c3f7f8aa84b9",
+    reviewed_revision="e2ea8af32d4880d34a33bb0c7f376d32d7388731",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -213,7 +213,13 @@ SPEC = kit.ReportSpec(
              {"revision": "AB", "date": "2026-12-27", "change":
               "H19 now requires formal analysis because the displacement factor is assumed. "
               "The screen caps displacement allowables, checks inverse pressure limits, "
-              "preserves contraction and withholds the exemption for a straight run."}],
+              "preserves contraction and withholds the exemption for a straight run."},
+             {"revision": "AC", "date": "2026-12-28", "change":
+              "Rebinds floater_screen.py after #7720 adds service_line_pressure_drop, "
+              "fitting K and service velocity checks. The ballast suction line and both "
+              "fire-water paths now report K, its basis, velocity checks and warnings. "
+              "Each velocity check returns 'not established' because neither duty supplies a limit. "
+              "No earlier reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"

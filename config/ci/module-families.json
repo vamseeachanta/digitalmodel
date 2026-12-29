@@ -7560,6 +7560,7 @@
   "tests/scripts/test_ittc_watch_restart.py": "platform",
   "tests/scripts/test_kcs_yplus_diagnostic.py": "platform",
   "tests/scripts/test_main_health.py": "platform",
+  "tests/scripts/test_mcp_bindings.py": "platform",
   "tests/scripts/test_merge_shared_lists.py": "platform",
   "tests/scripts/test_model_inventory.py": "platform",
   "tests/scripts/test_module_report_ignore_rules.py": "platform",
