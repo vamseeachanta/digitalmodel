@@ -61,6 +61,7 @@ MODES_WITHOUT_DATA = {
     "towline_parting",
     "umbilical_leak",
     "vortex_fatigue",
+    "wave_in_deck",
     "weather_exceedance",
 }
 

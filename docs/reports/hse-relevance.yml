@@ -10,6 +10,12 @@
   failure_mode: null
   sources_held: []
   records_matched: 0
+- module: air_gap
+  relevant: yes
+  reason: Wave impacts on the deck could inform the clearance check under subsidence.
+  failure_mode: wave_in_deck
+  sources_held: []
+  records_matched: 0
 - module: alt_fuel_ship_sizing
   relevant: no
   reason: The energy balance sizes propulsion and storage without assessing fuel release.

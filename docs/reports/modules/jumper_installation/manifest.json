@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "d9b8be8372cadd30336f0b8477fbfad335c2ed4fcaaaaef3e40460d5affe7dd1",
     "changes.json": "b7e4693f29fdcb3b456f607ebaad11ea9db44db2229c5691eb1a6b4521eea1a9",
-    "index.html": "5d2920fcb5f530e62469b4a276cd1f327f551c50fb9deb1e2fe0144f6d565d86",
+    "index.html": "186a429ee7362abacfd90f1561e0d4574afccb184907d6adf5d0f06a4d0dbcbe",
     "results.json": "f8dc9477e230d96f3289d5e1e22c8a9645a450a5f0a1b9c0efaaf0da0455b9fa"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -17,7 +17,7 @@
     "src/digitalmodel/installation/jumper_installation/calculations.py": "43a040feef537d7bba2692d46dcdce29345482a870762e96f590f7d175dcf821",
     "src/digitalmodel/installation/jumper_installation/workflow.py": "5f27f6e24dbf485d0331d1b42f86697de269ac8239611ee17dcf59de043a0b25",
     "src/digitalmodel/lifting_lug/code_checks.py": "759d7bc9965af9a9841198589d4523b49f8280f8d75d6d6a654157fcfe9e70fb",
-    "src/digitalmodel/reporting/public_incidents.py": "1ead5b03f41dd3d0d02ea447edfa1dbc2ceb59877624213364bd4b39ffe06eba",
+    "src/digitalmodel/reporting/public_incidents.py": "c7b33f70020010eed1aafacffdf8a50ae5bf8a83c58c38d5b99df8d1ae16043b",
     "tests/installation/test_review_findings_8000.py": "afe2ee05626833eb0dc11bb022ea6169d34aa8de33bcfc82c4908f6f2bae3dea",
     "tests/reporting/test_jumper_installation_module_report.py": "7e57e2aad5c6710f05aef7e0fdfcd1f511922fa4f24d7869f69ff2f2b3bb216a"
   }

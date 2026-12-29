@@ -197,6 +197,50 @@ def test_old_matches_explain_the_gap(module, latest):
     assert "no matching entry after" not in public_incident_record("drilling_riser")
 
 
+@pytest.mark.parametrize(
+    "module, count, event, report",
+    [
+        ("well_barriers", 68, "20 April 2010 in block MC 252", "dwhfinal.pdf"),
+        (
+            "well_barriers",
+            68,
+            "23 July 2013 in block ST 220",
+            "st-220-panel-report9-8-2015.pdf",
+        ),
+        (
+            "subsea_pipeline",
+            28,
+            "11 May 2016 in block GC 248",
+            "bsee-releases-panel-investigation-2",
+        ),
+    ],
+)
+def test_investigated_gaps_beside_count_only_for_reviewed_table(
+    tmp_path, module, count, event, report
+):
+    section = public_incident_record(module)
+    intro, tables = section.split("<table>", 1)
+    assert f"{count} records matched" in intro
+    assert event in intro
+    assert report in intro
+    assert event not in tables
+    for other in CASES.keys() - {module}:
+        assert event not in public_incident_record(other)
+    if report == "dwhfinal.pdf":
+        assert "BSEE list" in intro and "investigated separately" in intro
+        assert "BOEMRE, 2011" in intro
+        assert (
+            "Report Regarding the Causes of the April 20, 2010 … Well Blowout"
+            in intro
+        )
+
+    data = json.loads(SNAPSHOT.read_bytes())
+    data["table_sha256"] = "0" * 64
+    changed = tmp_path / "refreshed.json"
+    changed.write_text(json.dumps(data), encoding="utf-8")
+    assert event not in public_incident_record(module, changed)
+
+
 def test_refresh_updates_the_reviewed_table_without_changing_reasons():
     data = hse_incidents.Snapshot.model_validate_json(SNAPSHOT.read_bytes())
     table = hse_incidents.RELEVANCE.read_text(encoding="utf-8")
