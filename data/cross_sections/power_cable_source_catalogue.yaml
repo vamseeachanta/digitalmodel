@@ -53,7 +53,7 @@ sources:
   source: Janocha, Ong, Lee, Chen and Ye, Sustainability 16(7), 2024, doi 10.3390/su16072899
   type: Journal paper
   family: 33, 66, 132 kV dynamic cables
-  usable_fields: Structural property database; 66 kV reference cable (Tables 1 and 5, pp. 4, 5, 12, 15, 19)
+  usable_fields: Structural property database; 66 kV reference cable (Tables 1 and 5, pp. 4, 5, 12, 15, 19; EA in section 2.4)
   access: Open, read 2026-12-26 from the publisher PDF (CC BY 4.0)
   doi: 10.3390/su16072899
   url: https://www.mdpi.com/2071-1050/16/7/2899
@@ -239,6 +239,12 @@ reference_cable_66kv:
       source_id: 7
       locator: p. 19, text above Figure 19; Figure 21, p. 20
       basis: printed as approximately 600 kN, the axial force at which the copper conductor reaches its plastic limit (armour yield at approximately 1000 kN); the source defines the maximum handling tension as this limit at zero bending
+    axial_stiffness:
+      value: 658.0
+      unit: MN
+      source_id: 7
+      locator: section 2.4, text with Figure 10 (page not confirmed)
+      basis: printed as the constant slope of the axial force against axial strain line of the UFLEX cross-section model (Figure 10)
   with_buoyancy_modules:
     outer_diameter:
       value: 390.0

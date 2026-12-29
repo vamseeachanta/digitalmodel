@@ -224,7 +224,7 @@ class TestGasBreakoutAndDamage:
 
     def test_compare_passes_gor_and_skin_through(self):
         ipr = VogelIpr(reservoir=make_reservoir(), qmax_bopd=2000.0)
-        test = make_test_record(oil_rate_bopd=50.0, gas_rate_mscfd=25.0)  # 500 scf/STB
+        test = make_test_record(oil_rate_bopd=50.0, gas_rate_mscfd=25.0, water_rate_bwpd=0)  # 500 scf/STB
         result = detector.compare(
             test=test, ipr=ipr, tubing=make_tubing(), fluid=make_fluid(),
             whp_psi=test.flowing_wellhead_pressure_psi,

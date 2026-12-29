@@ -65,9 +65,10 @@ True
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass
 from math import isfinite, pi
-from numbers import Real
+from numbers import Rational, Real
 
 
 @dataclass(frozen=True)
@@ -127,9 +128,15 @@ class PipelineCostEstimate:
         }
 
 
+def _real_scalar(value: object) -> bool:
+    # NumPy timedelta64 registers as a Real and can convert to nanoseconds.
+    kind = getattr(getattr(value, "dtype", None), "kind", None)
+    return isinstance(value, Real) and not isinstance(value, bool) and kind not in ("m", "M")
+
+
 def _number(name: str, value: float, *, allow_zero: bool = False) -> float:
     """Validate a finite real scalar, rejecting boolean and implicit coercion."""
-    if isinstance(value, bool) or not isinstance(value, Real):
+    if not _real_scalar(value):
         raise ValueError(f"{name} must be a finite real number, not a boolean")
     try:
         number = float(value)
@@ -139,6 +146,12 @@ def _number(name: str, value: float, *, allow_zero: bool = False) -> float:
         bound = "nonnegative" if allow_zero else "positive"
         raise ValueError(f"{name} must be finite and {bound}")
     return number
+
+
+def _ratio(original: Real, converted: float) -> tuple[int, int]:
+    if isinstance(original, Rational):
+        return int(original.numerator), int(original.denominator)
+    return converted.as_integer_ratio()
 
 
 def estimate_pipeline_cost(
@@ -204,8 +217,8 @@ def estimate_pipeline_cost(
         )
         mass = area * inputs.length_m * inputs.steel_density_kg_m3
         coating_area = pi * inputs.outer_diameter_m * inputs.length_m
-        length_num, length_den = inputs.length_m.as_integer_ratio()
-        joint_num, joint_den = inputs.joint_length_m.as_integer_ratio()
+        length_num, length_den = _ratio(length_m, inputs.length_m)
+        joint_num, joint_den = _ratio(joint_length_m, inputs.joint_length_m)
         # For positive integer ratios, ceil(n/d) - 1 equals (n - 1) // d.
         welds = (length_num * joint_den - 1) // (length_den * joint_num)
         steel = mass * inputs.steel_rate_per_kg
@@ -286,6 +299,7 @@ def estimate_pipeline_capex(
     *,
     concrete_thickness_m: float | None = None,
     concrete_rate_per_m3: float | None = None,
+    anticorrosion_coating_thickness_m: float = 0.0,
     vessel_day_rate: float | None = None,
     lay_rate_m_per_day: float | None = None,
     mobilisation_cost: float = 0.0,
@@ -298,8 +312,10 @@ def estimate_pipeline_capex(
 ) -> PipelineCapexEstimate:
     """Combine the steel/coating/weld base with the optional categories.
 
-    Concrete volume is pi/4*((OD+2t)^2-OD^2)*length, taken over the steel OD
-    (anti-corrosion coating thickness is neglected). Lay days are
+    Concrete volume is pi/4*((D+2t)^2-D^2)*length over the bore
+    D = OD + 2*anticorrosion_coating_thickness_m (#8241 F4). The default 0.0
+    places the concrete on the steel OD; a nonzero thickness without the
+    concrete group is refused, since it would be dropped. Lay days are
     length/lay_rate; installation is days*vessel_day_rate + mobilisation_cost.
     Survey is fixed + per-km*length/1000. Tie-in is per_end*tie_in_ends.
     Category inputs must be supplied as complete groups, otherwise ValueError.
@@ -332,7 +348,15 @@ def estimate_pipeline_capex(
              (concrete_thickness_m, concrete_rate_per_m3)):
         t = _number("concrete_thickness_m", concrete_thickness_m)
         r = _number("concrete_rate_per_m3", concrete_rate_per_m3, allow_zero=True)
-        bd["concrete_coating"] = pi * t * (od + t) * length * r
+        t_ac = _number("anticorrosion_coating_thickness_m",
+                       anticorrosion_coating_thickness_m, allow_zero=True)
+        bore = od + 2.0 * t_ac
+        bd["concrete_coating"] = pi * t * (bore + t) * length * r
+    elif (isinstance(anticorrosion_coating_thickness_m, bool)
+          or anticorrosion_coating_thickness_m != 0.0):
+        raise ValueError("anticorrosion_coating_thickness_m given without "
+                         "concrete_thickness_m and concrete_rate_per_m3; "
+                         "concrete coating would drop it")
     lay_days = None
     if group(("vessel_day_rate", "lay_rate_m_per_day"),
              (vessel_day_rate, lay_rate_m_per_day)):
@@ -341,7 +365,7 @@ def estimate_pipeline_capex(
         mob = _number("mobilisation_cost", mobilisation_cost, allow_zero=True)
         lay_days = length / lay
         bd["installation"] = lay_days * day + mob
-    elif isinstance(mobilisation_cost, bool) or mobilisation_cost != 0.0:
+    elif not _real_scalar(mobilisation_cost) or mobilisation_cost != 0.0:
         raise ValueError("mobilisation_cost given without vessel_day_rate and "
                          "lay_rate_m_per_day; installation would drop it")
     if survey_fixed_cost is not None or survey_rate_per_km is not None:
@@ -361,7 +385,7 @@ def estimate_pipeline_capex(
             _number("tie_in_cost_per_end", tie_in_cost_per_end, allow_zero=True)
             * tie_in_ends
         )
-    elif isinstance(tie_in_ends, bool) or tie_in_ends != 2:
+    elif not isinstance(tie_in_ends, int) or tie_in_ends != 2:
         raise ValueError("tie_in_ends given without tie_in_cost_per_end; "
                          "tie-in would drop it")
     total = sum(v for v in bd.values() if v is not None)
@@ -383,5 +407,31 @@ def capex_sensitivity(
 
     Use for cost vs pipe size (outer_diameter_m, wall_thickness_m), cost vs
     wall thickness, or cost vs vessel (vessel_day_rate, lay_rate_m_per_day).
+
+    Raises:
+        ValueError: a case or the common inputs hold a key that neither
+            estimate_pipeline_capex nor estimate_pipeline_cost accepts; the
+            message names the key and the case index (#8241 F3).
     """
-    return [(c, estimate_pipeline_capex(**{**common, **c})) for c in cases]
+    known = _capex_input_names()
+    results = []
+    for i, c in enumerate(cases):
+        merged = {**common, **c}
+        unknown = sorted(set(merged) - known)
+        if unknown:
+            raise ValueError(
+                f"unknown input {unknown[0]!r} in case {i} of capex_sensitivity; "
+                f"accepted inputs: {', '.join(sorted(known))}"
+            )
+        results.append((c, estimate_pipeline_capex(**merged)))
+    return results
+
+
+def _capex_input_names() -> frozenset[str]:
+    """Keyword names accepted by estimate_pipeline_capex, its base included."""
+    names = set()
+    for fn in (estimate_pipeline_capex, estimate_pipeline_cost):
+        for p in inspect.signature(fn).parameters.values():
+            if p.kind is inspect.Parameter.KEYWORD_ONLY:
+                names.add(p.name)
+    return frozenset(names)

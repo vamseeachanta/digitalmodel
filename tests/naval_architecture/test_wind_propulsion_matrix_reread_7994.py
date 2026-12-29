@@ -88,13 +88,14 @@ def test_csv_cells_rebuild_the_record_comparison():
     assert round(sum(float(v) for v in cells.values()), 4) == 0.996
 
 
-def test_open_top_bin_is_zero_so_its_centre_does_not_change_the_result():
+def test_open_top_bin_is_zero_so_its_centre_does_not_change_power():
     top = [c for c in load_circ896_wind_matrix() if c.tws10_mps == 25.5]
     assert len(top) == 72
     assert all(c.probability == 0.0 for c in top)
     ref = REFERENCES["open_top_bin_centre_25p5"]
     assert ref.status == "to verify"
     assert "2.4.3.1.2" in ref.locator
+    assert "power is unchanged but q can vary" in ref.note
 
 
 def test_f2_operational_domain_basis_is_recorded():
@@ -102,3 +103,24 @@ def test_f2_operational_domain_basis_is_recorded():
     assert ref.status == "confirmed"
     assert "2.4.4.2" in ref.locator and "Annex page 16" in ref.locator
     assert "operations manual" in ref.note
+
+
+@pytest.mark.parametrize("defect", ["lower", "upper", "missing_column", "duplicate", "missing", "top"])
+def test_csv_speed_bins_must_match_the_printed_intervals(tmp_path, defect):
+    rows = CSV.read_text(encoding="utf-8").splitlines()
+    if defect == "lower":
+        rows[6] = rows[6].replace("<6,5,6,", "<6,6,6,")
+    elif defect == "upper":
+        rows[6] = rows[6].replace("<6,5,6,", "<6,5,7,")
+    elif defect == "missing_column":
+        rows = [",".join(row.split(",")[:1] + row.split(",")[2:]) for row in rows]
+    elif defect == "duplicate":
+        rows.append(rows[6])
+    elif defect == "missing":
+        del rows[6]
+    else:
+        rows[-1] = rows[-1].replace(">=25,25,,", ">=25,25,26,")
+    path = tmp_path / "matrix.csv"
+    path.write_text("\n".join(rows), encoding="utf-8")
+    with pytest.raises(ValueError, match="speed bin"):
+        _script().read_csv_cells(path)

@@ -876,3 +876,32 @@ def test_tensile_scope_flag_survives_zero_pressure_capacity():
     assert r.acceptable is False
     assert DNV_F101_FACTORED_DEPTH_FLAG in r.applicability.flags
     assert DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG in r.applicability.flags
+
+
+@pytest.mark.parametrize("bad", [True, None, "1", math.nan])
+def test_part5_folias_requires_finite_lambda(bad):
+    with pytest.raises((TypeError, ValueError), match="lambda"):
+        part5_folias_mt(bad)
+
+
+@pytest.mark.parametrize("bad", [True, None, "1", math.nan, math.inf])
+def test_part5_shell_parameter_requires_finite_length(bad):
+    with pytest.raises((TypeError, ValueError), match="^s "):
+        part5_shell_parameter(12, 0.5, bad)
+
+
+def test_shell_parameter_product_does_not_wrap():
+    lam = part5_shell_parameter(np.uint8(90), np.uint8(3), 10)
+    assert lam == pytest.approx(12.85 / math.sqrt(270))
+
+
+def test_unsigned_consumed_ligament_cannot_pass():
+    # 1 - 2 = -1 in, not 255 in.
+    with pytest.raises(ValueError, match="ligament"):
+        api579_part5_longitudinal_rsf(12, 1, 5, np.uint8(1), FCA=np.uint8(2))
+
+
+def test_mean_diameter_must_leave_a_bore():
+    # Inside diameter = Dm - t = 0.
+    with pytest.raises(ValueError, match="geometry"):
+        api579_part5_circumferential_netsection(1, 1, 0.2, 1, 50000, s=1)

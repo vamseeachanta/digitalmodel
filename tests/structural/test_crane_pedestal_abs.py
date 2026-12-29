@@ -139,11 +139,7 @@ def test_spec_bolt_check_uses_3_75_not_pf():
 
 
 def test_spec_marks_bolt_area_as_assumed():
-    # ABS Lifting Appliances 2-2/5.13.3: "The maximum calculated bolt tensile stress
-    # is not to exceed the minimum specified ultimate tensile strength of the bolt
-    # material." The clause names no area, so the spec and the changelog must not
-    # state Fu times the tensile stress area as the clause's limit; the area is this
-    # spec's assumption. On the nominal area Ab the limit is about 1.3 times Fu As.
+    # ABS 2-2/5.13.3 limits stress. The spec assumes the tensile stress area.
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[2]
@@ -156,3 +152,5 @@ def test_spec_marks_bolt_area_as_assumed():
     assert "assumed, because 2-2/5.13.3 does not name the area" in spec
     assert "the bolt limit is Fu times tensile stress area" not in log
     assert "assumed" in log
+    assert "πd²/(4As)" in spec
+    assert "1.3 times" not in spec

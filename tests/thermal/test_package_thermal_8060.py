@@ -133,17 +133,16 @@ EQUAL = ([3.0, 17.0], [100.0, 100.0], [0.5, 0.5], -200.0)  # curvature 1.5 x 14e
 
 
 def test_single_layer_substrate_runs_straight_beyond_the_die():
-    """By hand: half die diagonal 7.0711 mm, sin = 4.2 x 7.0711e-3 = 0.029698, cos = 0.999559.
-
-    Arc 7.0711e-3 x 0.029698 / 1.999559 = 105.02 um; tangent 0.029712 x 17.9289 mm = 532.70 um.
+    """By hand: the substrate diagonal crosses 10/40 of 50 mm. Half-span 6.25 mm.
+    With s = 4.2 x 0.00625 and c = sqrt(1-s²), sag = (1-c)/4.2 + 0.01875 s/c.
     """
     r = package_warpage_screen([10.0, 10.0], [40.0, 30.0], *EQUAL, die_layers=1)
-    assert r["warpage"]["substrate"]["warpage_um"] == pytest.approx(637.72, abs=0.01)
+    assert r["warpage"]["substrate"]["warpage_um"] == pytest.approx(574.40, abs=0.01)
     assert r["warpage"]["die"]["warpage_um"] == pytest.approx(105.02, abs=0.01)
     assert r["die_footprint"] == {"die_layers": 1, "curvature_outside_die_1_m": 0.0}
     assert not any("die smaller" in x for x in r["not_established"])
     full = package_warpage_screen([10.0, 10.0], [40.0, 30.0], *EQUAL)
-    assert full["warpage"]["substrate"]["warpage_um"] > 2 * 637.72  # every layer full width
+    assert full["warpage"]["substrate"]["warpage_um"] > 2 * 574.40  # every layer full width
     assert full["die_footprint"] is None
 
 
@@ -214,3 +213,16 @@ def test_a_wide_substrate_is_not_refused_for_the_arc_it_does_not_follow():
     with pytest.raises(ValueError, match="arc diameter"):
         package_warpage_screen(*dims, *EQUAL)
     assert package_warpage_screen(*dims, *EQUAL, die_layers=1)["warpage"]["substrate"]["warpage_um"] > 0
+
+
+@pytest.mark.parametrize("field", ["conductivity_w_mk", "tj_limit_c"])
+def test_stack_rejects_durations_in_thermal_inputs(field):
+    # At 5 W/(m K) the 100 W stack reaches 90 degC, 5 K above the limit.
+    control = package_thermal_resistance_stack(100.0, TWO_LAYER, {"rth_k_w": 0.5}, 25.0, 85.0)
+    assert control["margin_k"] == pytest.approx(-5.0)
+    assert control["status"] == "exceeds limit"
+    duration = np.timedelta64(100, "ns")
+    tim = TWO_LAYER[1] if field == "tj_limit_c" else {**TWO_LAYER[1], field: duration}
+    limit = duration if field == "tj_limit_c" else 85.0
+    with pytest.raises(ValueError, match=field):
+        package_thermal_resistance_stack(100.0, [TWO_LAYER[0], tim], {"rth_k_w": 0.5}, 25.0, limit)

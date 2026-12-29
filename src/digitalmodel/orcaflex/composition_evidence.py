@@ -7,24 +7,65 @@ target segment length rounded to the nearest integer (OrcaFlex help, "Line
 data: Structure"). The help does not say how a ratio of exactly k + 0.5 is
 rounded, so such a section is refused unless the caller supplies the count the
 solver reported. The output carries ``readiness: NOT_EVALUATED``: it is a
-sub-check input, not whole-model qualification.
+sub-check input, not whole-model qualification. ``orcaflex_line_domain_from_files``
+reads each file once and adds their ``artifacts`` digests.
 """
 import math
+import re
 from numbers import Integral
 
 import yaml
 
 from digitalmodel.common import validate
+from digitalmodel.common.source_digest import read_text_artifact
 
 _KEYS = ('LineType, Length, TargetSegmentLength',
          'LineType, Length, TargetSegmentLength, ClashCheck')
+
+
+_INT, _FLOAT = 'tag:yaml.org,2002:int', 'tag:yaml.org,2002:float'
+# PyYAML follows YAML 1.1, whose int and float forms include base 60: plain
+# ``12:30`` loads as 750 and ``1:30.5`` as 90.5. These copies of PyYAML's
+# patterns drop that branch, so such a scalar stays text and is refused.
+_PLAIN = {
+    _INT: re.compile(r'''^(?:[-+]?0b[0-1_]+
+                |[-+]?0[0-7_]+
+                |[-+]?(?:0|[1-9][0-9_]*)
+                |[-+]?0x[0-9a-fA-F_]+)$''', re.X),
+    _FLOAT: re.compile(r'''^(?:[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+][0-9]+)?
+                |\.[0-9_]+(?:[eE][-+][0-9]+)?
+                |[-+]?\.(?:inf|Inf|INF)
+                |\.(?:nan|NaN|NAN))$''', re.X)}
+
+
+class _Loader(yaml.SafeLoader):
+    """SafeLoader that never reads a base-60 (``H:MM``) scalar as a number."""
+
+    def construct_yaml_int(self, node):
+        if ':' in str(node.value):
+            raise yaml.constructor.ConstructorError(
+                None, None, f'base-60 number {node.value!r} is refused', node.start_mark)
+        return super().construct_yaml_int(node)
+
+    def construct_yaml_float(self, node):
+        if ':' in str(node.value):
+            raise yaml.constructor.ConstructorError(
+                None, None, f'base-60 number {node.value!r} is refused', node.start_mark)
+        return super().construct_yaml_float(node)
+
+
+_Loader.yaml_implicit_resolvers = {
+    first: [(tag, _PLAIN.get(tag, regexp)) for tag, regexp in resolvers]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()}
+_Loader.add_constructor(_INT, _Loader.construct_yaml_int)
+_Loader.add_constructor(_FLOAT, _Loader.construct_yaml_float)
 
 
 def _load(text):
     if not isinstance(text, str):
         raise ValueError(f'each OrcaFlex YAML must be text, got {type(text).__name__}')
     try:
-        data = yaml.safe_load(text.lstrip('\ufeff'))
+        data = yaml.load(text.lstrip('\ufeff'), Loader=_Loader)
     except yaml.YAMLError as error:
         raise ValueError('OrcaFlex YAML does not parse') from error
     if not isinstance(data, dict):
@@ -42,7 +83,13 @@ def _length(name, value):
 
 
 def _whole(name, value):
-    if isinstance(value, bool) or not isinstance(value, Integral):
+    # validate refuses bool, np.bool_, np.timedelta64, datetime, complex, None,
+    # masked and NaN; the Integral test then refuses floats such as 2.0.
+    try:
+        validate.positive(name, value)
+    except TypeError as error:
+        raise ValueError(f'{name} must be a whole number, got {value!r}') from error
+    if not isinstance(value, Integral):
         raise ValueError(f'{name} must be a whole number, got {value!r}')
     return int(value)
 
@@ -61,8 +108,15 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     section number (whole number, NumPy integers allowed) to the segment count
     the solver reported, only for sections whose ratio is k + 0.5 within
     rel_tol 1e-9, and only k or k + 1 (at least 1). A ratio that rounds to no
-    segment is refused. Booleans, NaN, infinity, text numbers, bytes and
-    malformed YAML are refused with ValueError.
+    segment is refused. Each row has exactly as many cells as its table key
+    names (3, or 4 with ``ClashCheck``). Booleans, NaN, infinity, text
+    numbers, bytes and malformed YAML are refused with ValueError. A number in
+    a table cell is a plain YAML int or decimal: YAML 1.1 base-60 forms
+    (``12:30``, ``1:30.5``) and dates stay text and are refused, and so is an
+    exponent written without a dot (``1e-3``), which PyYAML reads as text.
+    Section numbers and reported counts are whole numbers of at least 1,
+    checked with ``validate.positive``; NumPy booleans, ``np.timedelta64``,
+    datetimes, complex, None, masked and NaN values are refused.
 
     Output nodes are arc lengths from End A in metres; each section boundary
     is one shared node at the running sum of the section lengths.
@@ -99,9 +153,10 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     rows = line.get(keys[0]) if len(keys) == 1 else None
     if not isinstance(rows, list) or not rows:
         raise ValueError(f'line needs one non-empty {_KEYS[0]} table')
+    width = 4 if keys[0] == _KEYS[1] else 3
     sections, nodes, start = [], [0.0], 0.0
     for number, row in enumerate(rows, 1):
-        if not isinstance(row, list) or len(row) not in (3, 4):
+        if not isinstance(row, list) or len(row) != width:
             raise ValueError(f'section {number} must list line type, length and target')
         if not isinstance(row[0], str) or row[0] not in names:
             raise ValueError(f'section {number} line type {row[0]!r} is not defined')
@@ -129,3 +184,23 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
         raise ValueError(f'half_counts names sections {sorted(half)} that are not on a half step')
     return {'unit': 'm', 'line': line_name, 'sections': sections, 'nodes': nodes,
             'readiness': 'NOT_EVALUATED'}
+
+
+def orcaflex_line_domain_from_files(paths, line_name, half_counts=None):
+    """Run ``orcaflex_line_domain`` on YAML files and bind it to their bytes.
+
+    Accepted input: ``paths`` a non-empty list or tuple of nonempty ``str``
+    or ``os.PathLike`` values, each naming a readable UTF-8 OrcaFlex YAML
+    (one model file or its include files); ``line_name`` and ``half_counts``
+    as for ``orcaflex_line_domain``. Each file is read once. ``artifacts``
+    lists one record per path, in the given order, with path, byte count and
+    SHA-256 with CRLF read as LF (``common.source_digest.read_text_artifact``).
+    The digests name the inputs; they do not prove these are the files the
+    governing run solved. Raises ValueError otherwise.
+    """
+    if not isinstance(paths, (list, tuple)) or not paths:
+        raise ValueError('paths must be a non-empty list of OrcaFlex YAML files')
+    read = [read_text_artifact(p, 'OrcaFlex YAML') for p in paths]
+    result = orcaflex_line_domain([text for text, _ in read], line_name, half_counts)
+    result['artifacts'] = [artifact for _, artifact in read]
+    return result

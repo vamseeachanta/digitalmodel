@@ -152,7 +152,8 @@ _ZONE_FACTORS = {
 def zone_factor(zone: str) -> float:
     """Return the fatigue life factor for a structural zone.
 
-    DNV-RP-C203 (2021), Section 2.4.3.
+    The splash-zone value 0.7 has no held source (see the module docstring)
+    and is reported as an assumption.
 
     Parameters
     ----------

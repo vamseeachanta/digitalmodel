@@ -38,6 +38,8 @@ def restriction(
     speed = scalar(tool_speed, "m/s", "tool speed")
     rho = scalar(density, "kg/m**3", "density", positive=True)
     loss = scalar(k, "dimensionless", "K", positive=True)
+    if geometry.plug_area.magnitude == 0:
+        raise ValueError("plug restriction requires positive plug area")
     ac = geometry.casing_area.to("m**2").magnitude
     ab = geometry.bypass_area.to("m**2").magnitude
     relative_flow = q - speed * ac

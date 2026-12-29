@@ -14,7 +14,7 @@ count. ``load_frames`` validates the catalogue against ``schema.json``,
 resolves citations and checks that every member names existing joints and
 cross-sections. ``frame_summary`` gives member lengths and the frame mass
 (sum of length x ``pi (D^2 - d^2) / 4`` x density, ``d = D - 2 t``, using the
-cross-section at joint 1 of each member; no marine growth, flooding or
+same cross-section at both ends of each member; no marine growth, flooding or
 concentrated masses). ``expand_frame_cases`` turns rows x sea states x
 headings into solver-neutral case specs; the sea states are caller inputs.
 
@@ -49,7 +49,7 @@ DEFAULT_DIRECTORY = Path(__file__).resolve().parents[3] / "data" / DATABASE
 # SubDyn table: (count keyword, number of columns read, header lines after the count line)
 _TABLES = {
     "joints": ("NJoints", 4, 2),
-    "reaction_joints": ("NReact", 1, 2),
+    "reaction_joints": ("NReact", 7, 2),
     "interface_joints": ("NInterf", 1, 2),
     "members": ("NMembers", 5, 2),
     "cross_sections": ("NPropSetsCyl", 6, 2),
@@ -81,6 +81,10 @@ def parse_subdyn_frame(text: str) -> dict[str, Any]:
     """
     lines = text.splitlines()
     tables = {name: _table(lines, *spec) for name, spec in _TABLES.items()}
+    # SubDyn v4.0.5 NReact specifies three translation and three rotation flags.
+    for reaction in tables["reaction_joints"]:
+        if reaction[1:] != ["1"] * 6:
+            raise ValueError(f"NReact joint {reaction[0]}: only clamped supports are supported")
     return {
         "joints": [{"id": int(r[0]), "x_m": float(r[1]), "y_m": float(r[2]),
                     "z_m": float(r[3])} for r in tables["joints"]],
@@ -191,6 +195,8 @@ def frame_summary(frame: dict[str, Any]) -> dict[str, Any]:
     by_section: dict[int, float] = {}
     for member in frame["members"]:
         length = math.dist(points[member["joint_1"]], points[member["joint_2"]])
+        if member["section_1"] != member["section_2"]:
+            raise ValueError(f"member {member['id']}: tapered sections are unsupported for mass")
         section = sections[member["section_1"]]
         diameter, wall = section["outer_diameter_m"], section["wall_thickness_m"]
         area = math.pi * (diameter**2 - (diameter - 2 * wall) ** 2) / 4

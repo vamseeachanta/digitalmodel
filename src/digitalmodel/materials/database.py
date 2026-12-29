@@ -16,11 +16,11 @@ from types import MappingProxyType
 from . import grades
 from .database_schema import MaterialRecord, RepositoryProvenance, Strengths
 
-# Digest-only pin (issue #2778): grades.py changed for issue #5999 (S275,
-# S355 tensile minima; S420 product standard unresolved), so the
-# merge revision is assigned after merge. Repository traceability does not
+# PR #6121 merge (issue #5999: S275, S355 tensile minima; S420 product
+# standard unresolved), reachable from main; normalised grades.py digest
+# checked at this revision (issue #2778). Repository traceability does not
 # establish original-standard qualification.
-_SOURCE_REVISION: str | None = None
+_SOURCE_REVISION: str | None = "03bdebdd81855ffac1c33920d4a87681136fe0c0"
 # SHA-256 of UTF-8-decoded grade text, CRLF and lone CR replaced by LF,
 # then encoded as UTF-8.
 _SOURCE_SHA256 = "45fb84436b8228a9d4a6b94b28be851afffad24131e3f5f85a0e952fee6c76ec"

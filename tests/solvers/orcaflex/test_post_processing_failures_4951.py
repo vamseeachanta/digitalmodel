@@ -28,6 +28,7 @@ def _fake_api():
         arSpecifiedArclengths=lambda start, end: ("arc", start, end),
         SpecifiedPeriod=lambda start, end: ("period", start, end),
         PeriodNum=SimpleNamespace(WholeSimulation="whole", StaticState="static"),
+        rtRangeGraph="range-graph",
     )
 
 
@@ -39,6 +40,11 @@ class _Line:
     def RangeGraph(self, variable, period, arclengthRange=None):
         self.calls.append((variable, period, arclengthRange))
         return SimpleNamespace(**self.data)
+
+    def varDetails(self, result_type):
+        # #2519: range-graph columns record the units OrcFxAPI reports.
+        names = ("Arc length", "Effective tension", "API STD 2RD Method 1")
+        return [SimpleNamespace(VarName=name, VarUnits="") for name in names]
 
 
 @pytest.fixture

@@ -24,6 +24,18 @@ ENTRIES = yaml.safe_load(TABLE.read_text(encoding="utf-8"))["functions"]
 REL_TOL = 1e-9
 
 
+def test_printed_ttr_weight_reproduces_base_tension():
+    entry = next(e for e in ENTRIES if e["tool"] == "ttr_static_screen")
+    weight = entry["source"].split("w = ")[1].split()[0]
+    assert f"0.4 x {weight} x 1500 = {0.4 * float(weight) * 1500:.3f} N" in entry["source"]
+    assert 0.4 * float(weight) * 1500 == pytest.approx(entry["expected"], rel=REL_TOL)
+
+
+def test_preheat_method_attribution_is_assumed():
+    entry = next(e for e in ENTRIES if e["tool"] == "weld_preheat")
+    assert "EN 1011-2 method B, CET, assumed" in entry["source"]
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
@@ -637,6 +649,47 @@ def _icp05_axial_capacity(fn):
     return result
 
 
+def _package_thermal_resistance_stack(fn):
+    # Issue #8060 tool example: 100 W die (0.5 mm, k 100) under a 0.05 mm TIM (k 5), 100 mm2, 0.5 K/W sink.
+    result = fn(
+        100.0,
+        [
+            {"name": "die", "thickness_mm": 0.5, "conductivity_w_mk": 100.0, "area_mm2": 100.0},
+            {"name": "TIM", "thickness_mm": 0.05, "conductivity_w_mk": 5.0, "area_mm2": 100.0},
+        ],
+        {"rth_k_w": 0.5},
+        25.0,
+        105.0,
+    )
+    # R = t / (k A): 0.05 + 0.10 K/W junction to case.
+    assert math.isclose(result["theta_jc_k_w"], 0.5e-3 / (100.0 * 100e-6) + 0.05e-3 / (5.0 * 100e-6),
+                        rel_tol=REL_TOL)
+    assert math.isclose(result["junction_temp_c"], 25.0 + 100.0 * 0.65, rel_tol=REL_TOL)
+    assert math.isclose(result["margin_k"], 15.0, rel_tol=REL_TOL)
+    return result
+
+
+def _package_warpage_screen(fn):
+    # Issue #8060 tool example: two equal 0.5 mm layers, 100 GPa, CTE 3 and 17 ppm/K, heated 200 K.
+    result = fn([10.0, 10.0], [40.0, 30.0], [3.0, 17.0], [100.0, 100.0], [0.5, 0.5], 200.0)
+    assert math.isclose(result["cte_mismatch_strain"], 14e-6 * 200.0, rel_tol=REL_TOL)
+    radius = 1.0 / 4.2
+    sagitta_um = (radius - math.sqrt(radius**2 - 0.025**2)) * 1e6
+    assert math.isclose(result["warpage"]["substrate"]["warpage_um"], sagitta_um, rel_tol=REL_TOL)
+    return result
+
+
+def _fault_current_point_to_point(fn):
+    # Issue #8056 tool example (IAEI Magazine, July/August 2018): 1500 kVA, 5.75 %Z, 480 V on 13200 V at 6740 A.
+    result = fn(transformer_kva=1500.0, transformer_percent_z=5.75, secondary_volts_ll=480.0,
+                primary_volts_ll=13200.0, primary_short_circuit_a=6740.0)
+    fla = 1500e3 / (math.sqrt(3.0) * 480.0)
+    assert math.isclose(result.full_load_current_a, fla, rel_tol=REL_TOL)
+    assert math.isclose(result.fault_current_infinite_source_a, fla * 100.0 / 5.75, rel_tol=REL_TOL)
+    assert result.x_over_r is None
+    return result
+
+
 def _stiff_over_soft_clay_screen(fn):
     # Issue #7713 tool example: 12 m spudcan, 3 m crust of 80 kPa over 15 kPa, 30000 kN preload.
     result = fn(diameter_m=12.0, crust_thickness_m=3.0, su_crust_kpa=80.0, su_soft_kpa=15.0,
@@ -670,6 +723,144 @@ def _alpha_method_capacity(fn):
     assert math.isclose(result.alpha, 0.5 * 0.4 ** -0.5, rel_tol=REL_TOL)
     assert math.isclose(result.end_bearing_kn, 9.0 * 60.0 * math.pi / 4.0, rel_tol=REL_TOL)
     assert result.tip_condition == "plugged"
+    return result
+
+
+def _mudmat_bearing_capacity(fn):
+    # Issue #7319 tool example of mudmat_bearing_capacity: 4 m x 8 m mudmat 0.5 m deep in
+    # undrained clay, su 10 kPa, gamma' 6 kN/m3, V 800 kN, H 100 kN, M 200 kN m about B.
+    result = fn(4.0, 8.0, 0.5, "undrained", 6.0, 800.0, moment_knm=200.0,
+                undrained_shear_strength_kpa=10.0, horizontal_load_kn=100.0)
+    b_eff = 4.0 - 2.0 * 200.0 / 800.0
+    area = b_eff * 8.0
+    assert math.isclose(result.effective_width_m, b_eff, rel_tol=REL_TOL)
+    assert math.isclose(result.effective_area_m2, area, rel_tol=REL_TOL)
+    # Undrained sliding resistance su A'.
+    assert math.isclose(result.sliding_capacity_kn, 10.0 * area, rel_tol=REL_TOL)
+    sc, dc = 1.0 + 0.2 * b_eff / 8.0, 1.0 + 0.4 * 0.5 / b_eff
+    ic = 0.5 + 0.5 * math.sqrt(1.0 - 100.0 / (area * 10.0))
+    assert math.isclose(result.Nc, math.pi + 2.0, rel_tol=REL_TOL)
+    assert math.isclose(result.shape_factors["sc"], sc, rel_tol=REL_TOL)
+    assert math.isclose(result.depth_factors["dc"], dc, rel_tol=REL_TOL)
+    assert math.isclose(result.inclination_factors["ic"], ic, rel_tol=REL_TOL)
+    q_ult = 10.0 * (math.pi + 2.0) * sc * dc * ic + 6.0 * 0.5
+    assert math.isclose(result.q_ult_kpa, q_ult, rel_tol=REL_TOL)
+    return result
+
+
+def _evaluate_case(fn):
+    # Issue #7319 tool example of mudmat_vhm_capacity: 6 m x 10 m mudmat at the mudline on clay
+    # with su 5 kPa rising 1.5 kPa/m; V 800 kN, H 120 kN, M 300 kN m about B and 200 kN m about L.
+    from digitalmodel.geotechnical.mudmat_vhm import expand_cases
+
+    case = expand_cases(
+        widths_m=[6.0], lengths_m=[10.0], embedments_m=[0.0],
+        soil_profiles=[{"name": "gradient", "condition": "undrained", "su_mudline_kpa": 5.0,
+                        "su_gradient_kpa_per_m": 1.5}],
+        load_cases=[{"name": "example", "vertical_kn": 800.0, "horizontal_kn": 120.0,
+                     "moment_knm": 300.0, "moment_other_axis_knm": 200.0}],
+    )[0]
+    result = fn(case)
+    assert math.isclose(result["eccentricity_ratio"], 300.0 / 800.0 / 6.0, rel_tol=REL_TOL)
+    assert math.isclose(result["eccentricity_ratio_l"], 200.0 / 800.0 / 10.0, rel_tol=REL_TOL)
+    # Sliding on the mudline su over B' L' = (6 - 0.75) x (10 - 0.5).
+    area = (6.0 - 2.0 * 300.0 / 800.0) * (10.0 - 2.0 * 200.0 / 800.0)
+    assert math.isclose(result["sliding_utilisation"], 120.0 / (5.0 * area), rel_tol=REL_TOL)
+    assert result["governing"] == "bearing" and result["status"] == "pass"
+    return result
+
+
+def _mudmat_vhm_capacity(fn):
+    # Issue #7319 hand case of mudmat_vhm_capacity: 5 m x 5 m mudmat at the mudline on uniform
+    # clay, su 20 kPa, central V 1000 kN; q = su Nc sc with sc = 1 + 0.2 B/L.
+    result = fn({"width_b_m": 5.0, "length_l_m": 5.0, "embedment_depth_m": 0.0},
+                {"condition": "undrained", "submerged_unit_weight_kn_m3": 6.0,
+                 "undrained_shear_strength_kpa": 20.0}, 1000.0, 0.0, 0.0)
+    assert math.isclose(result.vertical_capacity_kn, 20.0 * (math.pi + 2.0) * 1.2 * 25.0,
+                        rel_tol=REL_TOL)
+    assert math.isclose(result.sliding_capacity_kn, 20.0 * 25.0, rel_tol=REL_TOL)
+    return result
+
+
+def _minimum_curvature_survey(fn):
+    # aceengineer-website well_path tool example (#767): build, turn and hold.
+    rows = [(0, 0, 0), (500, 0, 90), (800, 30, 90), (1100, 30, 120), (2000, 30, 120)]
+    stations = [
+        {"measured_depth_m": md, "inclination_deg": inc, "azimuth_deg": azi}
+        for md, inc, azi in rows
+    ]
+    result = fn(stations, vertical_section_azimuth_deg=100.0)
+    # By hand, USGS WRI 83-4275 Eqs. 1 to 5: the build is a 30 deg arc over 300 m.
+    radius = 300.0 / (math.pi / 6.0)
+    build = result["stations"][2]
+    assert math.isclose(build["tvd"], 500.0 + radius * 0.5, rel_tol=REL_TOL)
+    assert math.isclose(build["east"], radius * (1.0 - math.cos(math.pi / 6.0)), rel_tol=REL_TOL)
+    assert math.isclose(result["max_dls"], 3.0, rel_tol=REL_TOL)
+    assert result["max_dls_depth"] == 800.0
+    # The turn at 30 deg inclination from azimuth 90 to 120 deg.
+    c30 = math.cos(math.radians(30.0))
+    dogleg = math.acos(c30**2 + 0.25 * c30)
+    rf = 2.0 / dogleg * math.tan(dogleg / 2.0)
+    assert math.isclose(result["stations"][3]["dls"], math.degrees(dogleg) / 10.0, rel_tol=REL_TOL)
+    hand_tvd = 500.0 + radius * 0.5 + 150.0 * 2.0 * c30 * rf + 900.0 * c30
+    assert math.isclose(result["total_tvd"], hand_tvd, rel_tol=REL_TOL)
+    # Engine value from the website parity case (digitalmodel 07f575f8).
+    assert math.isclose(result["horizontal_displacement"], 661.610885273695, rel_tol=REL_TOL)
+    return result
+
+
+def _mattress_restraint_spacing(fn):
+    # aceengineer-website#684: line 400 N/m horizontal, 200 N/m lift, 500 N/m submerged,
+    # friction 0.5; mattress 50 kN, friction 0.5; SF 1.5.
+    case1 = fn(400.0, 200.0, 500.0, 0.5, 50.0, 0.0, 0.0, 0.5, 1.5)
+    assert math.isclose(case1["unrestrained_line_load_n_per_m"], 250.0, rel_tol=REL_TOL)
+    assert math.isclose(case1["mattress_restraint_kn"], 25.0, rel_tol=REL_TOL)
+    assert math.isclose(case1["max_spacing_m"], 25000.0 / 375.0, rel_tol=REL_TOL)
+    case2 = fn(400.0, 200.0, 500.0, 0.5, 50.0, 5.0, 10.0, 0.5, 1.5)
+    assert math.isclose(case2["mattress_restraint_kn"], 15.0, rel_tol=REL_TOL)
+    assert math.isclose(case2["max_spacing_m"], 40.0, rel_tol=REL_TOL)
+    # Follow-up: lift 2500 N/m above the weight; the net uplift 2000 N/m loads the mattress.
+    result = fn(400.0, 2500.0, 500.0, 0.5, 50.0, 0.0, 0.0, 0.5, 1.5, spacing_m=40.0)
+    assert math.isclose(result["utilisation"], 2.56, rel_tol=REL_TOL)
+    assert math.isclose(result["mattress_normal_force_kn"], -30.0, rel_tol=REL_TOL)
+    assert math.isclose(result["uplift_spacing_limit_m"], 25.0, rel_tol=REL_TOL)
+    return result
+
+
+def _soft_string_torque_drag(fn):
+    # aceengineer-website soft_string_torque_drag tool example (digitalmodel#9329):
+    # build-and-hold well, 200 m of 730 N/m pipe at the bit below 2300 m of 284.7 N/m.
+    section = {"od_m": 0.127, "tool_joint_od_m": 0.1683}
+    result = fn(
+        [(0.0, 0.0, 0.0), (500.0, 0.0, 0.0), (950.0, 45.0, 90.0), (2500.0, 45.0, 90.0)],
+        [
+            {"length_m": 200.0, "weight_in_air_n_per_m": 730.0, **section},
+            {"length_m": 2300.0, "weight_in_air_n_per_m": 284.7, **section},
+        ],
+        mud_density_kg_m3=1200.0,
+        friction_cased=0.2,
+        friction_open=0.3,
+        casing_shoe_md_m=1200.0,
+        bit_weight_kn=100.0,
+        bit_torque_knm=5.0,
+    )
+    # By hand: rotating off bottom carries no axial friction, so the hook load is the
+    # buoyed weight times the TVD projection of each section.
+    bf = 1.0 - 1200.0 / 7850.0
+    radius = 450.0 / (math.pi / 4.0)
+    tvd_950 = 500.0 + radius * math.sin(math.pi / 4.0)
+    tvd_2300 = tvd_950 + 1350.0 * math.cos(math.pi / 4.0)
+    tvd_2500 = tvd_950 + 1550.0 * math.cos(math.pi / 4.0)
+    hand = bf * (284.7 * tvd_2300 + 730.0 * (tvd_2500 - tvd_2300)) / 1.0e3
+    assert math.isclose(result["hook_load_rotate_off_bottom_kn"], hand, rel_tol=REL_TOL)
+    assert math.isclose(result["hook_load_rotate_on_bottom_kn"], hand - 100.0, rel_tol=REL_TOL)
+    assert math.isclose(result["buoyancy_factor"], bf, rel_tol=REL_TOL)
+    # Engine values from the website parity case (digitalmodel d433f5e4).
+    assert math.isclose(result["hook_load_pull_out_kn"], 695.1976170306398, rel_tol=REL_TOL)
+    assert math.isclose(result["hook_load_run_in_kn"], 412.40034811057023, rel_tol=REL_TOL)
+    assert math.isclose(result["surface_torque_off_bottom_knm"], 11.789638952889327, rel_tol=REL_TOL)
+    assert math.isclose(result["surface_torque_on_bottom_knm"], 15.467813843892069, rel_tol=REL_TOL)
+    assert result["element_count"] == 250
     return result
 
 

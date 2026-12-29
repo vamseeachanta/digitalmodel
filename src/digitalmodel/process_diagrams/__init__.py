@@ -1,11 +1,11 @@
 """Piping and instrumentation diagram (P&ID) authoring to ISA-5.1.
 
-Builds P&ID sheets as standalone SVG: the ISA-5.1 symbol set, pipe runs with
+Builds P&ID sheets as inline ``<svg>`` fragments (no ``xmlns``): ISA-5.1 symbols, pipe runs with
 line-crossing jumps, instrument-tag and line-number parsing, and the sheet
 scaffold (zone-gridded border, numbered notes column, title block).
 
-Pure standard library, no plotting or CAD dependency, so a sheet can be
-generated in a report pipeline or embedded in an HTML page.
+Sheet dimensions and grid counts use the shared NumPy-aware validators.
+Rendering requires no plotting or CAD software.
 
     >>> from digitalmodel.process_diagrams import Sheet, TitleBlock, symbols
     >>> sheet = Sheet(width=800, height=600,

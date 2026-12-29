@@ -100,3 +100,24 @@ class TestDetect:
             voltage_angle_curr=2.0,  # small shift
         )
         assert result.tripped is False
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "", "1", 0, -1])
+def test_invalid_threshold_cannot_mask_or_force_a_trip(bad):
+    for key in ("rocof_threshold", "vector_shift_threshold"):
+        with pytest.raises((ValueError, TypeError), match=key):
+            IslandDetector(**{key: bad})
+
+
+def test_trip_at_both_default_limits():
+    trip = IslandDetector().detect([0, 1], [60, 59], 0, 10)
+    assert trip.rocof_tripped and trip.vector_shift_tripped
+
+
+def test_vector_shift_threshold_must_be_reachable():
+    # The smaller angle between the phasors is at most a half-turn.
+    assert IslandDetector(vector_shift_threshold=180).detect(
+        [0, 1], [60, 60], 0, 180
+    ).vector_shift_tripped
+    with pytest.raises(ValueError, match="vector_shift_threshold"):
+        IslandDetector(vector_shift_threshold=181)

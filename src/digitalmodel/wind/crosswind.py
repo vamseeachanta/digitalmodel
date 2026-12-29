@@ -18,7 +18,7 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.wind.coefficients import interpolate
-from digitalmodel.wind.sources import Register
+from digitalmodel.wind.sources import Register, positive_number
 from digitalmodel.wind.vortex import critical_speed, scruton_number
 
 
@@ -53,6 +53,8 @@ def en1991_crosswind(register: Register, approach: int, *, height: float, diamet
     v_cr = critical_speed(natural_frequency, diameter, st)
     re = v_cr * diameter / register["viscosity.en1991"].require()
     sc = scruton_number(mass_per_length, log_decrement, rho, diameter)
+    if mean_speed_top is not None:
+        mean_speed_top = positive_number(mean_speed_top, "mean_speed_top")
     ratio = 0.0 if mean_speed_top is None else v_cr / mean_speed_top
     if approach == 1:
         c = register["vortex.en1991.approach1"].require()

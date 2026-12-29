@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEWED_REVISION = "3ca34e9a0bef989fd81e1a546270926a1b6d1ea5"
+REVIEWED_REVISION = "3e6c000b7bef3fa962d261efa8cc57c3a870aa19"
 SCRIPT = "scripts/reports/build_subsea_trees_connectors_module_report.py"
 TEST = "tests/reporting/test_subsea_trees_connectors_module_report.py"
 DESTINATION = "docs/reports/modules/subsea_trees_connectors"
@@ -29,7 +29,11 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
            {"revision": "C", "date": "2026-12-26", "change":
             "Rebinds the reviewed source revision to main commit 5ca2ebb6 (the merge of #8135), which holds the bound package bytes. The earlier revision 88bea35d is not a commit of main (#8557). No reported value changes."},
            {"revision": "D", "date": "2026-12-26", "change":
-            "Add the Fp and FLP fitting-factor helpers to Table A (issue #2003); repin the reviewed source."}]
+            "Add the Fp and FLP fitting-factor helpers to Table A (issue #2003); repin the reviewed source."},
+           {"revision": "E", "date": "2026-12-26", "change":
+            "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."},
+            {"revision": "F", "date": "2026-12-26", "change":
+             "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {
@@ -375,7 +379,10 @@ def build(output_dir):
     sources = source_evidence()
     files = {"index.html": render(data, sources), "results.json": json_text(data),
              "changes.json": json_text(CHANGES), "README.md": readme()}
+    # Only the inventoried subsea package is reviewed at REVIEWED_REVISION.
+    shared = "src/digitalmodel/common/limits.py"
     manifest = {"schema_version": "1", "reviewed_source_revision": REVIEWED_REVISION,
+                "dependencies": {shared: sources.pop(shared)},
                 "case_status": data["status"], "sources": sources,
                 "files": {name: hashlib.sha256(text.encode("utf-8")).hexdigest()
                           for name, text in files.items()}}

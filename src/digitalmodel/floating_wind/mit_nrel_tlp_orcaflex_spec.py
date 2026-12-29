@@ -83,6 +83,10 @@ def build_mit_nrel_tlp_spec(basis: dict, data: dict, **kwargs) -> dict:
     non-zero ``AddCLin`` entry is refused here because the hull spec has no
     added-stiffness field.
     """
+    mooring = basis["mooring"]
+    if (mooring["line_count"]["value"] != 8 or len(mooring["anchors"]["value"]) != 8
+            or len(mooring["fairleads"]["value"]) != 8):
+        raise ValueError("MIT/NREL TLP requires eight paired anchors and fairleads")
     damping, spring = _linear_terms(data)
     if spring != 0.0:
         raise ValueError("non-zero AddCLin cannot be written; the hull spec has no "

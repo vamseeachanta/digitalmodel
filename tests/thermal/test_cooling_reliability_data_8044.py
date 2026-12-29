@@ -5,8 +5,9 @@ Power Distribution, Power Generation and HVAC Components, appendix B (PREP
 database version 4.2), approved for public release. Rows: chillers on page
 B-4 (H10-000, H10-200), cooling towers on page B-5 (H14-000), pumps on page
 B-9 (H26-000, H26-100). Table 5-1 (page 5-1) defines Ai = MTBF / (MTBF + MTTR)
-and failures per year = 8760 / MTBF. The printed MTBF and MTTR are rounded,
-so the recomputed Ai agrees with the printed Ai to 1e-7, not exactly.
+and failures per year = 8760 / MTBF. The recomputed Ai agrees within 1e-7.
+For H14-000 the printed Ai falls below the range allowed by rounding MTBF
+and MTTR to the displayed precision. The cause is not established.
 """
 
 import pytest
@@ -73,3 +74,12 @@ def test_every_row_names_its_source_and_item():
 def test_unknown_item_is_refused():
     with pytest.raises(KeyError, match="not held"):
         tm5_698_5_unit("H99-000")
+
+
+def test_h14_discrepancy_exceeds_input_rounding():
+    row = tm5_698_5_unit("H14-000")
+    # The lowest possible Ai takes the shortest MTBF and the longest repair.
+    minimum = unit_availability(row["mtbf_h"] - 0.05, row["mttr_h"] + 0.005)
+    assert minimum == pytest.approx(0.9997029310781924, abs=1e-15)
+    assert row["inherent_availability"] < minimum
+    assert "H14-000" in __doc__ and "not established" in __doc__

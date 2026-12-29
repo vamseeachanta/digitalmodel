@@ -153,7 +153,7 @@ pipe_pressure_containment_dnv,derated,typical,t1_m,m,0.0159,absent,,,not returne
 pipe_pressure_containment_dnv,derated,typical,f_cb_mpa,MPa,403.2,absent,,,not returned
 pipe_pressure_containment_dnv,design_within,limit,design_pressure_within_maop,-,True,absent,,,not returned
 pipe_pressure_containment_dnv,design_within,limit,maop_mpa,MPa,35.7764077008,35.7764077008,0,1e-09,match
-pipe_pressure_containment_dnv,wall_consumed,unusual,outcome,,REFUSED,"ValueError: wall after deductions t1 = t_nom*(1 - t_fab_neg/100) - t_corr must be > 0, got t1=-0.0011000000000000003 (t_nom=0.0159, t_fab_neg=0.0, t_corr=0.017)",,,match
+pipe_pressure_containment_dnv,wall_consumed,unusual,outcome,,REFUSED,"ValueError: wall after deductions t1 = t_nom*(1 - t_fab_neg/100) - t_corr must be > 0, got t1=-0.0011000000000000003, rounding margin 1.15e-16 m (t_nom=0.0159, ",,,match
 ovality_collapse,typical,typical,collapse_pressure_mpa,MPa,36.2946552134,36.2946552134,0,1e-08,match
 ovality_collapse,typical,typical,elastic_collapse_pressure_mpa,MPa,53.8167513144,absent,,,not returned
 ovality_collapse,typical,typical,plastic_collapse_pressure_mpa,MPa,42.41309046,absent,,,not returned

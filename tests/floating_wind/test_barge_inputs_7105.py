@@ -66,8 +66,8 @@ def test_barge_hand_values():
     assert p.heave_natural_period_s == pytest.approx(
         2 * math.pi * math.sqrt(1.8 * disp * 1000.0 / (1025.0 * 9.80665 * 3000.0)), rel=1e-12)
     i55 = (3000.0 * (5.0 - kg) ** 2 + ballast * (0.5 - kg) ** 2 + 2280.0 * (top_cg - kg) ** 2
-           + disp * 50.0**2 / 12.0)
-    gm = 5.0 + 60.0 * 50.0**3 / 12.0 / v - kg
+           + disp * 60.0**2 / 12.0)
+    gm = 5.0 + 50.0 * 60.0**3 / 12.0 / v - kg
     assert p.pitch_natural_period_s == pytest.approx(
         2 * math.pi * math.sqrt(1.3 * i55 * 1000.0 / (1025.0 * 9.80665 * v * gm)), rel=1e-12)
     assert p.feasible is True

@@ -1103,7 +1103,9 @@ def test_propagation_is_opt_in_and_old_packets_are_unchanged():
 def test_propagation_row_matches_hand_calculation_and_governs():
     medium = {"pressure_containment": 1.3087, "collapse": 1.311,
               "propagation_buckling": 1.311}  # fmt: skip
-    result = run_appraisal(_prop_packet(resistance_factors=medium))
+    packet = _prop_packet(resistance_factors=medium)
+    packet["pipe"]["t2"] = 20.0
+    result = run_appraisal(packet)
     row = _row(result, "propagation_buckling")
     assert row["capacity"] == pytest.approx(PPR, rel=1e-12)
     assert row["demand"] == 5.0  # pe - pmin, pmin default 0
@@ -1113,6 +1115,143 @@ def test_propagation_row_matches_hand_calculation_and_governs():
     assert row["d_over_t"] == 25.0 and row["d_over_t_in_range"] is True
     assert result["governing"]["check"] == "propagation_buckling"
     assert result["code_pass"] is False
+
+
+# DNV Sesam, DNV-OS-F101 Spreadsheet v3.4 (2018), PDF pages 6-7.
+# https://sesam.dnv.com/download/userdocumentation/os-f101-user-manual.pdf#page=6
+# Compare the DNVGL-ST-F101:2017 example at the printed precision.
+def test_dnv_figure_2_containment_walls():
+    # 30 mm nominal less 10% fabrication tolerance. Only operation also
+    # deducts 2 mm corrosion and derates both strengths by 66 MPa.
+    uncorroded = 30 - 0.10 * 30
+    operation = _packet(
+        internal_pressure=23.966, external_pressure=10.055,
+        resistance_factors={"pressure_containment": 1.15 * 1.138},
+    )
+    operation["pipe"].update(diameter=600, t=uncorroded - 2, SMYS=384, Fu=469)
+    row = _row(run_appraisal(operation), "pressure_containment")
+    assert round(row["capacity"] * 10, 2) == 385.57  # MPa to barg
+    assert round(row["utilization"], 2) == 0.47
+
+    # Use the actual test pressure in the containment row. The figure
+    # supplies this load directly, independently of the assumed 1.03 factor.
+    system = _packet(
+        internal_pressure=33.165, external_pressure=10.055,
+        resistance_factors={"pressure_containment": 1.15 * 1.046},
+    )
+    system["pipe"].update(diameter=600, t=uncorroded)
+    row = _row(run_appraisal(system), "pressure_containment")
+    assert round(row["capacity"] * 10, 2) == 489.69
+    assert round(row["utilization"], 2) == 0.57
+
+
+def test_dnv_figure_3_collapse_and_propagation_walls():
+    # Both columns use uncorroded steel. Only collapse deducts tolerance.
+    packet = _prop_packet(
+        internal_pressure=0, external_pressure=10.06,
+        resistance_factors={
+            "pressure_containment": 1.3087,
+            "collapse": 1.15 * 1.14,
+            "propagation_buckling": 1.15 * 1.14,
+        },
+    )
+    packet["pipe"].update(
+        diameter=600, t=30 - 0.10 * 30, t2=30, ovality=0.01, alpha_fab=0.85
+    )
+    result = run_appraisal(packet)
+    collapse = _row(result, "collapse")
+    propagation = _row(result, "propagation_buckling")
+    assert round(collapse["capacity"] * 10, 1) == 257.7  # MPa to barg
+    assert round(collapse["utilization"], 2) == 0.51
+    assert round(propagation["utilization"], 2) == 1.76
+    assert result["governing"]["check"] == "propagation_buckling"
+    assert result["code_pass"] is False
+
+
+def test_operating_wall_erosion_changes_propagation_verdict():
+    from digitalmodel.code_checks.plan_appraisal_report import appraisal_markdown
+
+    packet = _prop_packet(
+        internal_pressure=10, external_pressure=3.6,
+        resistance_factors={"pressure_containment": 1.3087, "collapse": 1.311,
+                            "propagation_buckling": 1.311},
+    )
+    nominal, fabrication, corrosion, erosion = 22, 2.2, 2, 1
+    pipe = packet["pipe"]
+    pipe["t"] = nominal - fabrication - corrosion - erosion
+    pipe["t2"] = nominal - corrosion
+    omitted = run_appraisal(packet)
+    row = _row(omitted, "propagation_buckling")
+    assert row["capacity"] == pytest.approx(5.04)
+    assert row["utilization"] == pytest.approx(0.936429, abs=5e-7)
+    assert omitted["code_pass"] is True
+
+    # Karamanos (2023), Table 8.1, operation. Ppr = 35 x 450 x (19/500)^2.5.
+    pipe["t2"] = np.int32(nominal - corrosion - erosion)
+    result = run_appraisal(packet)
+    row = _row(result, "propagation_buckling")
+    assert row["capacity"] == pytest.approx(4.433427, abs=5e-7)
+    assert row["utilization"] == pytest.approx(1.064549, abs=5e-7)
+    assert result["governing"]["check"] == "propagation_buckling"
+    assert result["code_pass"] is False
+    report = appraisal_markdown(result)
+    assert "Code pass: no" in report
+    assert "propagation_buckling | 3.600 | 4.433 | 1.3110 | 1.0645 | FAIL" in report
+
+
+def test_shared_wall_cannot_establish_a_propagation_code_pass():
+    # Karamanos (2023), §8.3.1, Table 8.1. Only t1 loses fabrication tolerance.
+    # Synthetic 600 mm pipe with 10% tolerance and no corrosion or erosion.
+    packet = _prop_packet(
+        internal_pressure=44, external_pressure=5,
+        resistance_factors={"pressure_containment": 1.3087, "collapse": 1.311,
+                            "propagation_buckling": 1.311},
+    )
+    pipe = packet["pipe"]
+    pipe.update(diameter=600, t=30, ovality=0.01, alpha_fab=0.85)
+    shared = run_appraisal(packet)
+    assert shared["code_pass"] is None
+    assert shared["basis"] == "unfactored screen"
+    assert "Missing pipe.t2" in _row(shared, "propagation_buckling")["reference"]
+
+    pipe.update(t=27, t2=30)
+    result = run_appraisal(packet)
+    # Pb = 54/573 x 450 x 2/sqrt(3). Pc is the first positive cubic root
+    # with Pel = 2E (27/600)^3 / 0.91 and Pp = 0.85 x 450 x 54/600.
+    containment = _row(result, "pressure_containment")
+    assert containment["capacity"] == pytest.approx(48.968976)
+    assert containment["utilization"] == pytest.approx(1.042278)
+    assert _row(result, "collapse")["capacity"] == pytest.approx(25.769902)
+    propagation = _row(result, "propagation_buckling")
+    assert propagation["d_over_t"] == 20
+    assert propagation["utilization"] == pytest.approx(0.875887)
+    assert result["governing"]["check"] == "pressure_containment"
+    assert result["passes"] is False and result["code_pass"] is False
+
+
+@pytest.mark.parametrize("t2", [None, True, float("nan"), 0, 19])
+def test_propagation_requires_valid_t2_at_least_t1(t2):
+    packet = _prop_packet()
+    packet["pipe"]["t2"] = t2
+    with pytest.raises(ValueError, match=r"pipe\.t2"):
+        run_appraisal(packet)
+
+
+@pytest.mark.parametrize("factor", [None, 1.311])
+def test_low_class_system_test_survives_incomplete_propagation_class(factor):
+    from digitalmodel.code_checks.plan_appraisal_report import appraisal_markdown
+
+    factors = {"pressure_containment": 1.2029, "collapse": 1.196}
+    if factor is not None:
+        factors["propagation_buckling"] = factor
+    packet = _prop_packet(
+        internal_pressure=36.5, external_pressure=1, resistance_factors=factors
+    )
+    result = run_appraisal(packet)
+    assert result["passes"] is False and result["code_pass"] is None
+    assert result["governing"]["check"] == "system_pressure_test"
+    assert result["governing"]["utilization"] == pytest.approx(1.2029 * 1.03 * 35.5 / PB)
+    assert "Recomputed checks within unity: no" in appraisal_markdown(result)
 
 
 def test_propagation_demand_subtracts_min_internal_pressure():
@@ -1167,7 +1306,7 @@ def test_propagation_outside_eq_5_16_range_is_a_screen(d, t, in_range):
                           resistance_factors={
         "pressure_containment": 1.3087, "collapse": 1.311,
         "propagation_buckling": 1.311})  # fmt: skip
-    packet["pipe"].update(diameter=d, t=t)
+    packet["pipe"].update(diameter=d, t=t, t2=t)
     result = run_appraisal(packet)
     row = _row(result, "propagation_buckling")
     assert row["d_over_t_in_range"] is in_range
@@ -1218,3 +1357,117 @@ def test_propagation_result_renders_in_markdown_report():
 
     text = appraisal_markdown(run_appraisal(_prop_packet()))
     assert "propagation_buckling" in text and "5.040" in text
+
+
+# --- Local buckling, load-controlled combined loading (#5945 item 2) ----------
+# Mp = fy (D - t)^2 t = 450 * 480^2 * 20; Sp = fy pi (D - t) t = 450 pi 480 * 20.
+MP = 450.0 * 480.0**2 * 20.0
+SP = 450.0 * math.pi * 480.0 * 20.0
+
+
+def _lcc(g, m, s, p_term):
+    """Eq. 5.20 / 5.28 written out: {g|M|/Mp + (g S/Sp)^2}^2 + p_term^2."""
+    return (g * abs(m) / MP + (g * s / SP) ** 2) ** 2 + p_term**2
+
+
+def _lb_packet(m=5e8, s=2e6, **case):
+    packet = _packet(design_moment=m, design_effective_tension=s, **case)
+    packet["additional_checks"] = ["local_buckling"]
+    return packet
+
+
+MEDIUM_LB = {"pressure_containment": 1.3087, "collapse": 1.311, "local_buckling": 1.311}
+
+
+def test_local_buckling_internal_regime_matches_hand_calculation():
+    result = run_appraisal(_lb_packet(resistance_factors=MEDIUM_LB))
+    row = _row(result, "local_buckling")
+    # Internal overpressure: (pi - pe)/Pb = 25 / (25 sqrt 3), no factor (Eq. 5.20).
+    assert row["utilization"] == pytest.approx(_lcc(1.311, 5e8, 2e6, 25.0 / PB),
+                                               rel=1e-12)  # fmt: skip
+    assert row["utilization"] == pytest.approx(0.45825, abs=1e-5)
+    assert row["pressure_regime"] == "internal" and row["pressure_capacity"] == PB
+    assert row["moment_capacity"] == pytest.approx(MP, rel=1e-15)
+    assert row["axial_capacity"] == pytest.approx(SP, rel=1e-15)
+    assert row["safety_class"] == "medium" and row["passes"] is True
+    # alpha_c and alpha_p are not computed: a screen, never a code pass.
+    assert row["basis"] == "unfactored screen" and result["code_pass"] is None
+
+
+def test_local_buckling_external_regime_uses_pmin_and_collapse():
+    case = dict(internal_pressure=2.0, external_pressure=10.0, min_internal_pressure=1.0)
+    row = _row(run_appraisal(_lb_packet(m=-5e8, s=-2e6, **case)), "local_buckling")
+    # Factor 1 (none given); |M| and S^2, so signs do not matter; (pe - pmin)/Pc.
+    assert row["pressure_regime"] == "external"
+    assert row["pressure_capacity"] == pytest.approx(PC, abs=1e-8)
+    assert row["utilization"] == pytest.approx(_lcc(1.0, 5e8, 2e6, 9.0 / PC), rel=1e-9)
+
+
+def test_local_buckling_on_the_limit_passes():
+    for pe in (PC, 0.1 * (PC * 10)):
+        row = _row(run_appraisal(_lb_packet(m=0, s=0, internal_pressure=0.0,
+                                            external_pressure=pe)), "local_buckling")
+        assert row["passes"] is True
+    row = _row(run_appraisal(_lb_packet(m=0, s=0, internal_pressure=5.0 + PB)),
+               "local_buckling")  # fmt: skip
+    assert row["passes"] is True
+    row = _row(run_appraisal(_lb_packet(m=0, s=0, internal_pressure=0.0,
+                                        external_pressure=PC * (1 + 1e-6))),
+               "local_buckling")  # fmt: skip
+    assert row["passes"] is False
+
+
+def test_local_buckling_governs_and_is_compared():
+    result = run_appraisal(_lb_packet(m=2e9, submitted={"local_buckling": 0.5}))
+    row = _row(result, "local_buckling")
+    assert row["passes"] is False and result["governing"]["check"] == "local_buckling"
+    assert row["discrepancy"] is True
+
+
+def test_local_buckling_accepts_numpy_integers():
+    row = _row(run_appraisal(_lb_packet(m=np.int64(500_000_000), s=np.int32(2_000_000))),
+               "local_buckling")  # fmt: skip
+    assert row["utilization"] == pytest.approx(_lcc(1.0, 5e8, 2e6, 25.0 / PB))
+
+
+@pytest.mark.parametrize("key", ["design_moment", "design_effective_tension"])
+@pytest.mark.parametrize("bad", [True, np.bool_(False), float("nan"), float("inf"),
+                                 None, "1e8", complex(1, 0), np.timedelta64(1, "s"),
+                                 np.datetime64("2026-01-01"),
+                                 np.ma.masked])  # fmt: skip
+def test_local_buckling_loads_bad_values_refused(key, bad):
+    packet = _lb_packet()
+    packet["load_cases"][0][key] = bad
+    with pytest.raises(ValueError, match=key):
+        run_appraisal(packet)
+
+
+@pytest.mark.parametrize("key", ["design_moment", "design_effective_tension"])
+def test_local_buckling_loads_required_when_opted_in(key):
+    packet = _lb_packet()
+    del packet["load_cases"][0][key]
+    with pytest.raises(ValueError, match=key):
+        run_appraisal(packet)
+
+
+def test_local_buckling_loads_refused_without_opt_in():
+    with pytest.raises(ValueError, match="additional_checks"):
+        run_appraisal(_packet(design_moment=5e8, design_effective_tension=2e6))
+
+
+def test_local_buckling_renders_in_markdown_report():
+    from digitalmodel.code_checks.plan_appraisal_report import appraisal_markdown
+
+    text = appraisal_markdown(run_appraisal(_lb_packet()))
+    assert "local_buckling" in text and "Eq. 5.20" in text
+    assert "combined utilisation of Eq. 5.20 or 5.28" in text
+    assert "combined utilisation" not in appraisal_markdown(run_appraisal(_packet()))
+
+
+def test_local_buckling_first_and_last_case_each_get_their_own_loads():
+    packet = _lb_packet()
+    second = dict(packet["load_cases"][0], name="installation", design_moment=2e9)
+    packet["load_cases"].append(second)
+    rows = [r for r in run_appraisal(packet)["checks"] if r["check"] == "local_buckling"]
+    assert [r["design_moment"] for r in rows] == [5e8, 2e9]
+    assert [r["passes"] for r in rows] == [True, False]

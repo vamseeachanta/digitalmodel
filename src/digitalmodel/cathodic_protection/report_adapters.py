@@ -47,7 +47,7 @@ from typing import Any, Literal, Mapping, Sequence, cast
 import yaml  # type: ignore[import-untyped]
 
 from digitalmodel.cathodic_protection import _kernels as kernel
-from digitalmodel.cathodic_protection._edition import normalize_edition
+from digitalmodel.cathodic_protection._edition import ASSUMED_LOCATOR, normalize_edition
 from digitalmodel.cathodic_protection.anode_depletion import DepletionProfile
 from digitalmodel.cathodic_protection.b401_tables import (
     B401_WIKI_PATH,
@@ -80,6 +80,7 @@ from digitalmodel.cathodic_protection.f103_tables import (
     BANK_METALLIC_DROP_REFERENCE,
     F103_WIKI_PATH,
     F103_WIKI_PATH_2019,
+    edition_source as f103_edition_source,
     ISOLATED_BANK_LENGTH_REFERENCE,
     METALLIC_DROP_LENGTH_REFERENCE,
 )
@@ -90,6 +91,7 @@ from digitalmodel.cathodic_protection.report_elevation import (
     percentage_text,
 )
 from digitalmodel.cathodic_protection.report_recommendations import (
+    _count as _anode_count,
     arrangement_options,
     conclusions_block,
     failed_keys,
@@ -97,9 +99,10 @@ from digitalmodel.cathodic_protection.report_recommendations import (
     recommendation_caveats,
 )
 from digitalmodel.cathodic_protection.report_verification import (
-    aggregate_table, measured_options, published_outputs, published_recommendations, published_status, verification_summary,
+    aggregate_table, measured_options, published_basis_matches, published_recommendations, published_status, verification_summary,
 )
 from digitalmodel.citations.schema import Citation
+from digitalmodel.common import validate
 from digitalmodel.reporting._metadata import package_code_edition
 from digitalmodel.reporting.adapters import report_adapter
 from digitalmodel.reporting.figures import figure_from_columns
@@ -232,13 +235,26 @@ def _require_inputs_in_file(data: bytes, inputs: Any, identifier: str) -> None:
 
 
 def _provenance(
-    cfg: Mapping[str, Any], results: Mapping[str, Any], what: str
+    cfg: Mapping[str, Any],
+    results: Mapping[str, Any],
+    what: str,
+    *,
+    bind_inputs: bool,
 ) -> Provenance:
     """Input YAML (relative to the config dir, sha256) plus the results digest.
 
-    The input file is read once; its digest is recorded only when those bytes
-    hold the reported ``cfg['inputs']`` (see :func:`_require_inputs_in_file`).
+    The input file is read once. With ``bind_inputs`` (the reports that show
+    ``cfg['inputs']``) its digest is recorded only when those bytes hold the
+    reported ``cfg['inputs']`` (see :func:`_require_inputs_in_file`). Reports
+    that never show ``cfg['inputs']`` (the assessment report) pass ``False``:
+    the file is then recorded as read, with no input binding (#7380 follow-up).
+
+    Accepted domain: ``cfg`` and ``results`` are mappings; ``what`` is a
+    string; ``bind_inputs`` is exactly ``True`` or ``False`` (no default, so a
+    new adapter must choose; ``np.bool_``, 0/1 and None are refused).
     """
+    if type(bind_inputs) is not bool:
+        raise TypeError(f"bind_inputs must be True or False, got {bind_inputs!r}")
     prov = Provenance(
         code_edition=package_code_edition(),
         units_system="SI",
@@ -254,12 +270,17 @@ def _provenance(
             except ValueError:
                 identifier = path.name
             data = path.read_bytes()
-            _require_inputs_in_file(data, cfg.get("inputs"), identifier)
+            if bind_inputs:
+                _require_inputs_in_file(data, cfg.get("inputs"), identifier)
             prov.add(
                 "file",
                 identifier,
                 digest=_sha256(data),
-                description="routed input YAML (cathodic_protection)",
+                description=(
+                    "routed input YAML (cathodic_protection)" if bind_inputs
+                    else "routed input YAML (cathodic_protection); not bound to "
+                    "the reported block"
+                ),
             )
     prov.add(
         "results",
@@ -437,7 +458,9 @@ def _status_block(status: Mapping[str, Any], label: str) -> StatusBlock:
 def _checks_table(status: Mapping[str, Any]) -> TableBlock:
     rows: list[Row] = []
     for name, ok in sorted(_mapping(status.get("checks")).items()):
-        verdict = "not run" if ok is None else ("PASS" if ok else "FAIL")
+        if ok is not None and not isinstance(ok, bool):
+            raise ValueError(f"{name} check must be boolean")
+        verdict = "not run" if ok is None else ("PASS" if ok is True else "FAIL")
         rows.append([name.replace("_", " "), verdict])
     if not rows:
         rows.append(["(no checks recorded)", "not evaluated"])
@@ -557,6 +580,12 @@ def _references_section(
 def _b401_sections(
     inputs: Mapping[str, Any], results: Mapping[str, Any]
 ) -> list[Section]:
+    """Lay out B401 engine results for the specified edition.
+
+    The single-family demand curve uses positive life and zone areas, a
+    coating fraction in [0, 1] and nonnegative rates, densities and currents.
+    Sizing counts are nonnegative integers.
+    """
     if results.get("mode") == "b401_components":
         from digitalmodel.cathodic_protection.b401_component_report import (
             build_b401_component_sections,
@@ -584,8 +613,13 @@ def _b401_sections(
     req = _mapping(results.get("anode_requirements"))
     ver = _mapping(results.get("current_output_verification"))
     status = _mapping(results.get("status"))
-    design_life = float(results.get("design_life_years") or 0.0)
+    design_life = validate.positive("design_life_years", results.get("design_life_years"))
     edition = normalize_edition(str(results.get("edition")))
+    # The 2021 mass and output locators follow b401_structures_phases_schema.RULES.
+    # Omit the unchecked demand locator even though reference_data records one.
+    chapter = 4 if edition == "2021" else 7
+    assumption = f" {ASSUMED_LOCATOR}" if edition == "2021" else ""
+    demand_clause = "" if edition == "2021" else " Sec. 7.4"
     coating_table = table_label(edition, 4)
     resistance_table = table_label(edition, 7)
     zones = [z for z in areas if z != "total_m2"]
@@ -597,7 +631,7 @@ def _b401_sections(
         ["Standard", results.get("standard", ""), "-"],
         ["Edition provenance", results.get("provenance", ""), "-"],
         ["Design life", design_life, "yr"],
-        ["Seawater temperature", environment.get("seawater_temperature_C", ""), "degC"],
+        ["Seawater temperature", environment.get("seawater_temperature_C", 10.0), "degC"],
         [
             "Seawater resistivity",
             environment.get("seawater_resistivity_ohm_m", ""),
@@ -683,7 +717,7 @@ def _b401_sections(
                 d.get("I_final_A", ""),
             ]
         )
-    connected = results.get("connected_current_allowance_A")
+    connected = validate.non_negative("connected_current_allowance_A", results.get("connected_current_allowance_A", 0))
     if connected:
         demand_rows.append(["Connected allowances", "", *([""] if has_area_basis else []),
                             *([""] * 6), connected, connected, connected])
@@ -698,9 +732,8 @@ def _b401_sections(
             "",
             "",
             "",
-            round(float(demand.get("total_initial_A", 0.0)), 4),
-            round(float(demand.get("total_mean_A", 0.0)), 4),
-            round(float(demand.get("total_final_A", 0.0)), 4),
+            *(round(validate.non_negative(key, demand.get(key)), 4)
+              for key in ("total_initial_A", "total_mean_A", "total_final_A")),
         ]
     )
     steps = max(DEMAND_CURVE_SAMPLES - 1, 1)
@@ -708,10 +741,10 @@ def _b401_sections(
     series: dict[str, list[float]] = {}
     for z in zones:
         fc = _mapping(breakdown.get(z))
-        a = float(fc.get("a", 1.0))
-        b = float(fc.get("b_per_yr", 0.0))
-        area = float(areas.get(z, 0.0))
-        i_mean = float(_mapping(densities.get(z)).get("i_mean_A_m2", 0.0))
+        a = validate.in_range("a", fc.get("a", 1.0), 0, 1)
+        b = validate.non_negative("b_per_yr", fc.get("b_per_yr", 0.0))
+        area = validate.positive("area_m2", areas[z])
+        i_mean = validate.non_negative("i_mean_A_m2", _mapping(densities.get(z)).get("i_mean_A_m2"))
         series[z] = [
             round(
                 kernel.current_demand(
@@ -722,11 +755,11 @@ def _b401_sections(
             for t in t_years
         ]
     if connected:
-        series["Connected allowances"] = [float(connected) for _ in t_years]
+        series["Connected allowances"] = [connected] * len(t_years)
     current_demand = Section(
         key="current-demand",
         title="Current demand",
-        subtitle="DNV-RP-B401 Sec. 7.4: I = A x i x f_c per zone and design phase",
+        subtitle=f"DNV-RP-B401{demand_clause}: I = A x i x f_c per zone and design phase",
         blocks=[
             TableBlock(
                 title="Current density, coating breakdown and demand by zone",
@@ -771,15 +804,13 @@ def _b401_sections(
     )
 
     # Anode requirements --------------------------------------------------
-    n_mass = ver.get("count_by_mass", req.get("anode_count", 0))
-    n_initial = ver.get("count_by_initial_current", 0)
-    n_final = ver.get("count_by_final_current", 0)
-    recommended = ver.get(
-        "recommended_anode_count", max(int(n_mass), int(n_initial), int(n_final))
-    )
+    n_mass = _anode_count(ver.get("count_by_mass", req.get("anode_count", 0)))
+    n_initial = _anode_count(ver.get("count_by_initial_current", 0))
+    n_final = _anode_count(ver.get("count_by_final_current", 0))
+    recommended = _anode_count(ver.get("recommended_anode_count", max(n_mass, n_initial, n_final)))
     req_rows: list[Row] = [
         [
-            "Total net anode mass required (Sec. 7.7)",
+            f"Total net anode mass required (Sec. {chapter}.7{assumption})",
             req.get("total_mass_kg", ""),
             "kg",
         ],
@@ -795,7 +826,7 @@ def _b401_sections(
     anode_requirements = Section(
         key="anode-requirements",
         title="Anode requirements",
-        subtitle="N = max(N_mass, N_initial, N_final), DNV-RP-B401 Sec. 7.7-7.8",
+        subtitle=f"N = max(N_mass, N_initial, N_final), DNV-RP-B401 Sec. {chapter}.7-{chapter}.8{assumption}",
         blocks=[
             _kv_table(
                 "Anode mass and count",
@@ -835,7 +866,7 @@ def _b401_sections(
     adequacy = Section(
         key="adequacy",
         title="Adequacy",
-        subtitle=f"DNV-RP-B401 Sec. 7.8 current-output verification ({resistance_table} resistance)",
+        subtitle=f"DNV-RP-B401 Sec. {chapter}.8{assumption} current-output verification ({resistance_table} resistance)",
         blocks=[
             _use_status_block(status),
             _status_block(status, "Anode design adequacy"),
@@ -889,11 +920,14 @@ def _b401_sections(
 def _f103_sections(
     inputs: Mapping[str, Any], results: Mapping[str, Any]
 ) -> list[Section]:
+    """Lay out F103 results with Boolean spacing, nonnegative integer counts and finite nonnegative output."""
     geom = _mapping(results.get("pipeline_geometry_m"))
     fc = _mapping(results.get("coating_breakdown_factors"))
     dens = _mapping(results.get("current_densities_A_m2"))
     demand = _mapping(results.get("current_demand_A"))
     req = _mapping(results.get("anode_requirements"))
+    tables = f103_edition_source(results.get("edition"))
+    assumption = f". Table numbers {ASSUMED_LOCATOR}" if tables.revision == "2019-09" else ""
     spacing = _mapping(results.get("anode_spacing_m"))
     atten = _mapping(results.get("attenuation_analysis"))
     status = _mapping(results.get("status"))
@@ -947,7 +981,8 @@ def _f103_sections(
     current_demand = Section(
         key="current-demand",
         title="Coating breakdown and current demand",
-        subtitle="DNV-RP-F103 Table 5-1 density, Table A.1 breakdown, field joints included",
+        subtitle=(f"DNV-RP-F103 {tables.current_density_table} density, "
+                  f"{tables.linepipe_table} breakdown, {tables.field_joint_table} field joints{assumption}"),
         blocks=[
             TableBlock(
                 title="Coating breakdown factors",
@@ -1007,9 +1042,9 @@ def _f103_sections(
         ],
     )
 
-    n_mass = req.get("anode_count_by_mass", 0)
-    n_final = req.get("anode_count_by_final_current", 0)
-    n_total = req.get("anode_count", max(int(n_mass), int(n_final)))
+    n_mass = _anode_count(req.get("anode_count_by_mass", 0))
+    n_final = _anode_count(req.get("anode_count_by_final_current", 0))
+    n_total = _anode_count(req.get("anode_count", max(n_mass, n_final)))
     anode_requirements = Section(
         key="anode-requirements",
         title="Anode requirements",
@@ -1055,7 +1090,9 @@ def _f103_sections(
         ],
     )
 
-    spacing_ok = bool(spacing.get("spacing_ok"))
+    spacing_ok = spacing.get("spacing_ok")
+    if not isinstance(spacing_ok, bool):
+        raise ValueError("spacing_ok must be boolean")
     adequacy = Section(
         key="adequacy",
         title="Adequacy",
@@ -1086,8 +1123,8 @@ def _f103_sections(
                     [
                         "Total output (N anodes)",
                         round(
-                            float(req.get("anode_current_output_A", 0.0))
-                            * float(n_total),
+                            validate.non_negative("anode_current_output_A", req.get("anode_current_output_A"))
+                            * n_total,
                             4,
                         ),
                         "A",
@@ -1719,11 +1756,13 @@ def _published_checkpoint_section(
         difference = 100 * (calculated - value) / value
         rows.append(["Independent-estimate count" if target["quantity"] == "count" else target["label"], target["printed"], calculated, percentage_text(difference, suffix=""),
                      target["unit"], target.get("locator", "not established")])
+    basis = ("The resistance estimate is independent of the aggregate verdict"
+             if published_basis_matches(inputs) else
+             "The calculated outputs govern because the published output basis is not established for these inputs")
     summary = (
         f"Calculated initial, mean and final demands are {quantities['initial_demand']:.3f}, "
         f"{quantities['mean_demand']:.3f} and {quantities['final_demand']:.3f} A. "
-        "The resistance estimate is independent of the aggregate verdict; "
-        f"the published installed arrangement contains {verification['anode_count']} anodes. "
+        f"{basis}. The checked arrangement contains {verification['anode_count']} anodes. "
         "Aggregate mass and output checks do not establish protection at remote or shielded areas."
     )
     return Section(key="published-comparison", title="Published values and comparison", blocks=[
@@ -1767,7 +1806,8 @@ def _b401_report_additions(
     failures = failed_keys(results)
     evidence = _mapping(_mapping(inputs.get("structure")).get("verification_evidence"))
     modern = bool(evidence or _mapping(inputs.get("structure")).get("report_geometry"))
-    if published_outputs(inputs):
+    published = published_basis_matches(inputs)
+    if published:
         verdict = published_status(inputs, results)
         adequacy.blocks = [adequacy.blocks[0], verdict, aggregate_table(inputs, results)]
         options = _report_options(inputs, results, published=True)
@@ -1794,18 +1834,20 @@ def _b401_report_additions(
     caveats.extend(evidence.get("limitations", []))
     if modern and not evidence:
         life = float(results["design_life_years"])
-        temperature = float(_mapping(inputs.get("environment"))["seawater_temperature_C"])
+        temperature = float(_mapping(inputs.get("environment")).get("seawater_temperature_C", 10.0))
+        density = float(inputs["anode"].get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI))
         by_key["design-basis"].blocks.append(TextBlock(markdown=(
             f"Design life {life:g} years and seawater temperature {temperature:g} °C, "
             "nominal mass interpreted as net alloy, and equivalent-cylinder alternatives "
-            f"with alloy density {kernel.ANODE_DENSITY_ALZNI:g} kg/m³ are declared illustrative inputs (source: illustrative input). "
+            f"with alloy density {density:g} kg/m³ are declared illustrative inputs (source: illustrative input). "
             "The original radius is the stated input; alternative radii follow net mass, length "
             "and alloy density. Capacity and utilisation are illustrative inputs; governing practice is listed in References [1].")))
     if modern:
         sections[sections.index(by_key["references"])] = _verification_references(inputs, results)
         sections.insert(0, Section(key="summary", title="Summary", blocks=[
             TextBlock(markdown=verification_summary(inputs, results, options_available=any(isinstance(b, TableBlock) for b in options), options=options))]))
-        _verification_presentation(sections, published=bool(evidence))
+        _verification_presentation(sections, published=published, cited=bool(evidence),
+                                   provenance=_design_input_provenance(inputs, results))
     if modern:
         caveats = [_verification_wording(str(item), bool(evidence)) for item in caveats]
     return [Section(
@@ -1815,12 +1857,62 @@ def _b401_report_additions(
     )]
 
 
-def _verification_wording(text: str, published: bool) -> str:
-    """Translate implementation labels into engineering wording for verification."""
-    number = "2" if published else "1"
+# Design-data rows whose value the cited paper prints, keyed to the published basis.
+_PUBLISHED_INPUT_ROWS = {
+    "Seawater resistivity": ("environment", "seawater_resistivity_ohm_m"),
+    "Anode net mass": ("anode", "individual_anode_mass_kg"),
+    "Anode length": ("anode", "length_m"),
+}
+_PUBLISHED_INPUT_LOCATOR = "[1], p. 242, Section 2"
+
+
+def _design_input_provenance(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> dict[str, str]:
+    """Give each Design-data row its source from that input alone.
+
+    The source of an input does not depend on which output calculation governs. A row
+    the cited paper prints keeps its locator while the stated value equals the
+    published basis value exactly; a changed value is a declared input. Without a cited
+    paper every stated input is illustrative. A radius the engine resolved from mass,
+    length and density is calculated.
+
+    Accepted inputs: with a cited paper, the stated resistivity, net mass and length
+    are finite positive real scalars (NumPy integers and floats included). Booleans,
+    NaN, None, infinities, complex, timedelta, datetime and text are refused by
+    :func:`digitalmodel.common.validate.positive`.
+    """
+    evidence = _mapping(_mapping(inputs.get("structure")).get("verification_evidence"))
+    basis = _mapping(evidence.get("output_basis"))
+    label = "based on previous project experience" if evidence else "illustrative input"
+    provenance = {"Total surface area": "calculated from declared inputs",
+                  "Utilisation factor source": ""}
+    for row, (group, key) in _PUBLISHED_INPUT_ROWS.items():
+        if not evidence:
+            provenance[row] = label
+            continue
+        stated = validate.positive(f"inputs.{group}.{key}", _mapping(inputs.get(group)).get(key))
+        published = _mapping(basis.get(group)).get(key)
+        same = published is not None and stated == validate.positive(
+            f"verification_evidence.output_basis.{group}.{key}", published)
+        provenance[row] = (_PUBLISHED_INPUT_LOCATOR if same else
+                           f"declared input; differs from {_PUBLISHED_INPUT_LOCATOR}")
+    radius = _mapping(results.get("current_output_verification")).get("radius_source")
+    if radius == "mass" or (evidence and _mapping(inputs.get("anode")).get("radius_m") is None):
+        provenance["Anode equivalent radius (fresh)"] = "calculated from declared inputs"
+    provenance["*"] = label
+    return provenance
+
+
+def _verification_wording(text: str, cited: bool) -> str:
+    """Translate implementation labels into engineering wording for verification.
+
+    ``cited`` is True when the published paper is reference [1], so the standard is [2].
+    """
+    number = "2" if cited else "1"
     text = re.sub(r"\[published-jacket-paper(?:,\s*([^]]+))?\]", lambda m: "[1]" + (", " + m[1] if m[1] else ""), text)
     text = re.sub(r"\[b401-[^]]+\]", f"[{number}]", text)
-    text = re.sub(r"Sec\.\s*\d+(?:\.\d+)*(?:-\d+(?:\.\d+)*)?", "", text)
+    # The verification layout omits section numbers and their qualification together.
+    text = re.sub(r"Sec\.\s*\d+(?:\.\d+)*(?:-\d+(?:\.\d+)*)?"
+                  rf"(?: {re.escape(ASSUMED_LOCATOR)})?", "", text)
     replacements = {
         "stand_off": "stand-off", "buried_mudline": "buried at mudline",
         "Count verified": "Installed count",
@@ -1836,7 +1928,6 @@ def _verification_wording(text: str, published: bool) -> str:
         "published basis": "published effective density",
         "Input echo: structure zones, environment and anode data": "Engineering inputs",
         "Use status: approved for client use subject to an engineer-of-record check of this deliverable.": "Draft for review",
-        "the existing aluminium calculation basis": "based on previous project experience" if published else "illustrative input",
         "Elevation drawn from the design data of the case.": "Illustrative elevation.",
         "DNV-RP-B401 :": "DNV-RP-B401:",
         "citation not held": "source evidence is not established",
@@ -1850,9 +1941,6 @@ def _verification_wording(text: str, published: bool) -> str:
     text = re.sub(r"\brouted\b", "calculated", text)
     text = re.sub(r"\broute(?:'s|s)?\b", "calculation", text)
     text = text.replace("regression case", "illustrative example")
-    if not published:
-        text = text.replace("alloy density is based on previous project experience.", "alloy density is stated in Design basis.")
-    text = re.sub(r"(\d+(?:\.\d+)?) kg", lambda m: f"{float(m[1]):.0f} kg", text)
     text = re.sub(r"dnv-rp-b401\s+\d{4}(?:-\d{2})?\s+.*?\((anode mass|output adequacy|retrofit evidence|retrofit documentation)\)", r"\1", text)
     text = re.sub(r"\s*\((?:B401)?\s*\)", "", text)
     return text.strip()
@@ -1933,63 +2021,75 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
     return Section(key="references", title="References", blocks=blocks)
 
 
-def _verification_presentation(sections: list[Section], *, published: bool = False) -> None:
-    """Apply engineering labels and declared precision only to verification reports."""
+def _verification_presentation(sections: list[Section], *, published: bool = False,
+                               cited: bool | None = None,
+                               provenance: Mapping[str, str] | None = None) -> None:
+    """Apply engineering labels and declared precision only to verification reports.
+
+    ``published`` says whether the published outputs govern and selects their labels.
+    ``cited`` says whether the published paper is reference [1]; it alone sets the
+    number given to the standard, as in :func:`_verification_references`, and the
+    source captions of cited quantities. ``provenance`` gives each Design-data row its
+    source (:func:`_design_input_provenance`).
+    """
+    cited = published if cited is None else cited
     for section in sections:
-        section.subtitle = _verification_wording(section.subtitle, published)
+        section.subtitle = _verification_wording(section.subtitle, cited)
         if section.key == "adequacy":
             section.subtitle = "Current-output check"
         for block in section.blocks:
             if isinstance(block, FigureBlock):
-                block.caption = _verification_wording(block.caption, published)
-                if not published and block.figure_id == FIG_DEMAND_VS_TIME:
+                block.caption = _verification_wording(block.caption, cited)
+                if not cited and block.figure_id == FIG_DEMAND_VS_TIME:
                     block.caption = block.caption.replace(
                         "with declared input basis breakdown constants",
                         "with the declared coating breakdown constants",
                     )
-                if published and block.svg and 'data-type="depth_true"' in block.svg:
-                    block.caption += " Criterion input: based on previous project experience."
                 if block.svg:
-                    block.svg = re.sub(r">([^<>]+)<", lambda m: ">" + _verification_wording(m[1], published) + "<", block.svg)
+                    block.svg = re.sub(r">([^<>]+)<", lambda m: ">" + _verification_wording(m[1], cited) + "<", block.svg)
                 if block.plotly:
                     for trace in block.plotly.get("data", []):
                         if "name" in trace:
-                            trace["name"] = _verification_wording(str(trace["name"]), published)
-                if published and block.figure_id == FIG_DEMAND_VS_TIME:
+                            trace["name"] = _verification_wording(str(trace["name"]), cited)
+                if cited and block.figure_id == FIG_DEMAND_VS_TIME:
                     block.caption = "Published effective mean densities are held constant over the assumed design life and connected allowances are added. Initial and final effective densities determine the endpoint checks; no independent coating deterioration is inferred. [1], p. 242, Tables 1–2."
                 if published and block.figure_id == FIG_ANODE_COUNTS:
                     block.title = "Independent estimate: anode counts"
                     block.caption = "Independent resistance estimate; these counts do not govern the installed-arrangement verdict."
             elif isinstance(block, TextBlock):
-                block.markdown = _verification_wording(block.markdown, published)
+                block.markdown = _verification_wording(block.markdown, cited)
             elif isinstance(block, StatusBlock):
-                block.detail = _verification_wording(block.detail, published)
+                block.detail = _verification_wording(block.detail, cited)
             elif isinstance(block, TableBlock):
-                _verification_table(block, published)
+                _verification_table(block, published, cited, provenance)
 
 
-def _verification_table(block: TableBlock, published: bool) -> None:
-    """Keep published locators and remove framework cells without changing quantities."""
+def _verification_table(block: TableBlock, published: bool, cited: bool | None = None,
+                        provenance: Mapping[str, str] | None = None) -> None:
+    """Keep published locators and remove framework cells without changing quantities.
+
+    Sources and locators follow ``cited`` and ``provenance``; only the labels of the
+    independent estimates follow ``published`` (whether the published outputs govern).
+    """
+    cited = published if cited is None else cited
     block.source = None
     if block.title == "Design data":
         block.rows = [r for r in block.rows if r[0] not in {"Edition provenance", "Standard"}]
-        label = "based on previous project experience" if published else "illustrative input"
+        label = "based on previous project experience" if cited else "illustrative input"
+        sources = dict(provenance or {})
+        label = sources.pop("*", label)
         for row in block.rows:
             if row[0] == "Utilisation factor source":
                 row[1] = label
-            source = "" if row[0] == "Utilisation factor source" else label
-            if published and row[0] in {"Seawater resistivity", "Anode net mass", "Anode length"}:
-                source = "[1], p. 242, Section 2"
-            elif row[0] == "Total surface area" or (published and row[0] == "Anode equivalent radius (fresh)"):
-                source = "calculated from declared inputs"
-            row.append(source)
+            row.append(sources.get(row[0], label))
         block.columns.append("Source")
         if block.units:
             block.units.append("-")
-    if published:
+    if cited:
         if block.title.startswith("Zones and coating breakdown"):
             block.title = "Published zone areas and effective-density treatment"
-        block.source = "Published quantities: [1], p. 242, Section 2; other inputs: based on previous project experience."
+        if published:
+            block.source = "Published quantities: [1], p. 242, Section 2; other inputs: based on previous project experience."
         if block.title.startswith("Published zone areas"):
             columns = [block.columns.index(c) for c in ("Zone", "Area")]
             block.columns = ["Zone", "Area"]
@@ -2000,17 +2100,17 @@ def _verification_table(block: TableBlock, published: bool) -> None:
             block.source = "Effective densities: [1], p. 242, Table 2; unity coating multipliers: based on previous project experience; demand is calculated from declared inputs."
         elif block.title.startswith("Measured potentials"):
             block.source = "[1], pp. 243–244, Section 3; day 52 and day 518."
-        elif block.title == "Anode mass and count":
+        elif published and block.title == "Anode mass and count":
             block.title = "Independent estimate: anode mass and count"
-        elif block.title.startswith("Anode resistance"):
+        elif published and block.title.startswith("Anode resistance"):
             block.title = "Independent estimate: anode resistance and output"
-    if not published and (block.title.startswith("Zones and coating") or block.title.startswith("Current density")):
+    if not cited and (block.title.startswith("Zones and coating") or block.title.startswith("Current density")):
         block.source = "illustrative input; demands are calculated from the declared inputs."
         block.title = re.sub(r"\s*\(Table 8-\d+\)", "", block.title)
     for row in block.rows:
         for i, value in enumerate(row):
             if isinstance(value, str):
-                row[i] = _verification_wording(value, published)
+                row[i] = _verification_wording(value, published if cited is None else cited)
             elif isinstance(value, float) and value != 0 and (abs(value) < .001 or abs(value) >= 1e6):
                 row[i] = f"{value:.10f}".rstrip("0").rstrip(".")
         mass_columns = [i for i, unit in enumerate(block.units or []) if unit == "kg"]
@@ -2020,7 +2120,7 @@ def _verification_table(block: TableBlock, published: bool) -> None:
             mass_columns.extend(range(1, len(row)))
         for i in mass_columns:
             try:
-                row[i] = f"{float(row[i]):.0f}"
+                row[i] = f"{float(row[i]):.12g}"
             except (ValueError, TypeError):
                 continue
 
@@ -2057,7 +2157,8 @@ def anode_design_report(cfg: Mapping[str, Any]) -> ReportSpec:
         document, _ = _document(cfg, f"Cathodic protection analysis: jacket at {depth:g} m water depth")
         return ReportSpec(document=document, sections=reference_sections(cfg),
                           standards=_standards(results, calc_type),
-                          provenance=_provenance(cfg, results, "results"),
+                          provenance=_provenance(
+                              cfg, results, "results", bind_inputs=True),
                           verification_presentation=True)
     display = _mapping(_mapping(inputs.get("structure")).get("report_geometry"))
     default_title = f"Cathodic protection anode design - {standard}".strip(" -")
@@ -2098,7 +2199,7 @@ def anode_design_report(cfg: Mapping[str, Any]) -> ReportSpec:
             for c in _citations_from_labels(results.get("citations") or [], note)
         ],
         sections=sections,
-        provenance=_provenance(cfg, results, "results"),
+        provenance=_provenance(cfg, results, "results", bind_inputs=True),
         input_echo=echo,
         appendices=appendices,
     )
@@ -2109,13 +2210,17 @@ def anode_design_report(cfg: Mapping[str, Any]) -> ReportSpec:
 # ---------------------------------------------------------------------------
 
 
-def _compliance_status_block(report: CPAssessmentReport) -> StatusBlock:
+def _compliance_status_block(report: CPAssessmentReport) -> StatusBlock | TextBlock:
+    if not report.compliance_checks:
+        return TextBlock(markdown="**NOT ASSESSED** — no compliance checks recorded.")
     failing = [
         c.check_id
         for c in report.compliance_checks
         if c.status in (ComplianceStatus.NON_COMPLIANT, ComplianceStatus.MARGINAL)
     ]
-    passed = report.overall_status == ComplianceStatus.COMPLIANT
+    passed = report.overall_status == ComplianceStatus.COMPLIANT and all(
+        c.status == ComplianceStatus.COMPLIANT for c in report.compliance_checks
+    )
     counts = {
         s.value: sum(1 for c in report.compliance_checks if c.status == s)
         for s in ComplianceStatus
@@ -2243,6 +2348,7 @@ def build_assessment_spec(
     if cis_points or cis_result is not None:
         survey_blocks: list[Block] = []
         if cis_points:
+            electrode = cis_result.reference_electrode.value if cis_result else "CSE"
             distances = [p.distance_m for p in cis_points]
             series: dict[str, list[float]] = {
                 "ON potential": [p.on_potential_V for p in cis_points]
@@ -2254,7 +2360,7 @@ def build_assessment_spec(
             survey_blocks.append(
                 FigureBlock(
                     title="Structure-to-electrolyte potential vs distance",
-                    caption="Close-interval survey; potentials vs CSE.",
+                    caption=f"Close-interval survey; potentials vs {electrode}.",
                     figure_id=FIG_POTENTIAL_VS_DISTANCE,
                     plotly=figure_from_columns(
                         "line",
@@ -2262,7 +2368,7 @@ def build_assessment_spec(
                         series,
                         title="Potential vs distance",
                         x_label="distance (m)",
-                        y_label="potential (V vs CSE)",
+                        y_label=f"potential (V vs {electrode})",
                     ),
                 )
             )
@@ -2425,6 +2531,7 @@ def assessment_report(cfg: Mapping[str, Any]) -> ReportSpec:
         cfg,
         {"report": report.model_dump(), "cis_points": len(cis_points)},
         "assessment",
+        bind_inputs=False,
     )
     return build_assessment_spec(
         report,

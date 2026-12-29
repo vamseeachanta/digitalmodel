@@ -68,6 +68,8 @@ def evaluate_shell_loss(inputs: ShellInputs, metal_loss_mm: float) -> ShellLossR
     The caller establishes applicability of the thin-shell approximation.
     An absent wall is rejected. Results supply no service decision.
     """
+    if not isinstance(inputs, ShellInputs):
+        raise ValueError("inputs must be ShellInputs")
     pressure = _number("pressure_mpa", inputs.pressure_mpa)
     radius = _number("inner_radius_mm", inputs.inner_radius_mm, positive=True)
     nominal = _number("nominal_thickness_mm", inputs.nominal_thickness_mm, positive=True)

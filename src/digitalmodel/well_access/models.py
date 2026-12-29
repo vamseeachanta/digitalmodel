@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from numbers import Integral
 from typing import Optional
 
 
@@ -77,6 +78,9 @@ class WellProgram:
     facility_availability: float = 0.95   # A_facility (topsides/host uptime fraction)
 
     def __post_init__(self) -> None:
+        # A boolean is an Integral; a fractional or non-numeric count is not a well count.
+        if isinstance(self.n_wells, bool) or not isinstance(self.n_wells, Integral):
+            raise ValueError(f"n_wells must be a whole number of wells, got {self.n_wells!r}")
         if self.n_wells <= 0:
             raise ValueError(f"n_wells must be > 0, got {self.n_wells!r}")
         if self.field_life_years <= 0:

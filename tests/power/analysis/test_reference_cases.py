@@ -73,5 +73,6 @@ def test_independently_derived_solved_network():
 def test_reference_criteria_reject_one_iteration():
     result = solve_power_flow(reference_network(), tol=1e-12, max_iter=1)
     assert not result.converged
-    with pytest.raises(AssertionError):
-        assert_reference_solution(result)
+    # F10 (#7106): a non-converged result carries no bus values to compare.
+    assert result.bus_results == []
+    assert result.branch_results == []

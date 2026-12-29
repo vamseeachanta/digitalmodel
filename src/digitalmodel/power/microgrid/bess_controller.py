@@ -156,7 +156,7 @@ class BESSController:
         max_avail = self.max_charge_kw()
         return max(requested_kw, -max_avail)
 
-    def update_soc(self, power_kw: float, dt_hours: float) -> None:
+    def update_soc(self, power_kw: float, dt_hours: float) -> float:
         """Update SOC based on power delivered over a time step.
 
         Parameters
@@ -166,8 +166,14 @@ class BESSController:
         dt_hours : float
             Time step duration [hours].
 
-        The result is clamped to [soc_min, soc_max]; energy beyond either
-        limit is not reported.
+        The result is clamped to [soc_min, soc_max].
+
+        Returns
+        -------
+        float
+            Energy actually delivered [kWh], positive = discharge, negative =
+            charge. It equals power_kw * dt_hours unless SOC was clamped; the
+            difference is the energy beyond soc_min or soc_max (#7106 F13).
 
         Raises
         ------
@@ -183,4 +189,6 @@ class BESSController:
         energy_kwh = power_kw * dt_hours
         delta_soc = energy_kwh / self.capacity_kwh
         new_soc = self.soc - delta_soc  # discharge decreases SOC
+        old_soc = self.soc
         self.soc = max(self.soc_min, min(self.soc_max, new_soc))
+        return (old_soc - self.soc) * self.capacity_kwh

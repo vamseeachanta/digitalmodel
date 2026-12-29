@@ -77,7 +77,10 @@ RANGES = {
 
 
 def test_sweeps_leave_out_coefficients_the_method_removes():
-    keys = lambda method: [s.parameter for s in fd.standard_sweeps(CASE, method, FENDER, RANGES, citations="off")]  # noqa: E731
+    def keys(method):
+        sweeps = fd.standard_sweeps(CASE, method, FENDER, RANGES, capacity_knm=600, citations="off")
+        return [s.parameter for s in sweeps]
+
     assert keys("wg211") == ["velocity_m_s", "factor"]
     assert keys("pianc2002") == ["velocity_m_s", "cs", "factor"]      # keel-clearance Cm pairs with Cc = 1
     assert keys("eau") == ["velocity_m_s", "cs", "factor"]
@@ -166,7 +169,7 @@ def test_range_of_an_excluded_sweep_is_not_checked():
     # the method does not sweep Cs at all, so its range is not constrained
     assert [s.parameter for s in fd.standard_sweeps(
         CASE, "wg211", FENDER, {"cs": fd.SweepRange(0.7, 0.8, "test"), "factor": RANGES["factor"]},
-        citations="off")] == ["factor"]
+        capacity_knm=600, citations="off")] == ["factor"]
 
 
 def test_velocity_sweep_recomputes_rom_factor():
@@ -205,8 +208,10 @@ def test_standard_sweeps_carry_reaction_factor():
 V_660 = 0.115308285
 
 
-def test_wg211_default_sweep_capacity_is_divided_by_gamma_m():
-    sweeps = fd.standard_sweeps(CASE, "wg211", FENDER, RANGES, velocity_m_s=V_660, citations="off")
+def test_wg211_sweep_with_worked_example_gamma_m():
+    capacity = fd.wg211_fender_capacity(FENDER.rated_energy_knm, gamma_m=fd.WG211_GAMMA_M)
+    sweeps = fd.standard_sweeps(CASE, "wg211", FENDER, RANGES, velocity_m_s=V_660,
+                                capacity_knm=capacity, citations="off")
     assert sweeps
     for s in sweeps:
         assert s.capacity_knm == pytest.approx(700.0 / fd.WG211_GAMMA_M)
@@ -226,11 +231,12 @@ def test_wg211_default_sweep_capacity_is_divided_by_gamma_m():
     assert v.limit_value() < V_660
 
 
-def test_wg211_default_capacity_equals_the_explicit_design_capacity():
+def test_wg211_worked_example_matches_explicit_design_capacity():
     kw = dict(velocity_m_s=V_660, citations="off")
-    dflt = fd.standard_sweeps(CASE, "wg211", FENDER, RANGES, **kw)
+    capacity = fd.wg211_fender_capacity(FENDER.rated_energy_knm, gamma_m=fd.WG211_GAMMA_M)
+    calculated = fd.standard_sweeps(CASE, "wg211", FENDER, RANGES, capacity_knm=capacity, **kw)
     expl = fd.standard_sweeps(CASE, "wg211", FENDER, RANGES, capacity_knm=700.0 / 1.10, **kw)
-    for a, b in zip(dflt, expl):
+    for a, b in zip(calculated, expl):
         assert a.capacity_knm == pytest.approx(b.capacity_knm)
         assert [p.utilisation for p in a.points] == pytest.approx([p.utilisation for p in b.points])
 
@@ -535,3 +541,70 @@ def test_standard_sweeps_refuse_a_base_of_another_case(tmp_path):
     stale = fd.energy_by_method(CASE, method="ufc", velocity_m_s=0.12, citations="record", citation_root=tmp_path)
     with pytest.raises(ValueError, match="does not match"):
         fd.standard_sweeps(CASE, "ufc", FENDER, RANGES, base=stale, citations="record", citation_root=tmp_path)
+
+
+class TestBerthingInputs:
+    ship = fd.Ship(40000, 200, 30, 9, dwt_t=30000)
+    berth = fd.Berth(13.5, 100)
+    case = fd.Case(ship, berth)
+
+    def test_case_tug_override(self):
+        result = fd.energy_by_method(self.case, method="rom", tugs=False, citations="off")
+        # ROM 2.0-11 Tables 4.6.4.37 and 4.6.4.43, continuous berth.
+        assert result.velocity_m_s.value == 0.43
+        assert result.design_energy_knm == pytest.approx(0.5 * 40000 * 0.43**2 * 1.5 * 0.95 * 1.875)
+
+    def test_rom_requires_boolean_tugs(self):
+        with pytest.raises(ValueError, match="tugs"):
+            fd.rom_velocity(40000, "moderate", "false")
+
+    def test_clearance_boundary(self):
+        # TFADM p. 27 threshold at (9.2 - 8) / 8 = 0.15.
+        result = fd.energy_by_method(fd.Ship(30000, 180, 26, 8), fd.Berth(9.2, 90, structure="closed"),
+                                     "bs6349", velocity_m_s=0.15, citations="off")
+        assert result.cc.value == 1.0
+        assert result.design_energy_knm == pytest.approx(0.5 * 30000 * 0.15**2 * (1 + 16 / 26) * 1.75)
+        assert fd.berth_configuration_factor("closed", 0.149999, 0, "vasco_costa") == 0.9
+
+    @pytest.mark.parametrize("angle", [0, 10, -10])
+    def test_contact_peak_between_samples(self, angle):
+        # PIANC 2002 §4.2.4 geometry. Ce = 1 when the offset equals half-beam * tan(angle).
+        case = fd.Case(self.ship, fd.Berth(13.5, 50 if angle >= 0 else 150, berthing_angle_deg=angle))
+        lo, hi = (0.5 if angle < 0 else 0.25), (0.5 if angle > 0 else 0.75)
+        ranges = {"contact_x_over_lbp": fd.SweepRange(lo, hi, "synthetic")}
+        sweep, = fd.standard_sweeps(case, "pianc2002", FENDER, ranges, velocity_m_s=0.15,
+                                    capacity_knm=1150, points=6, citations="off")
+        peak = 0.5 - 15 * math.tan(math.radians(angle)) / 200
+        assert sweep.at(peak).utilisation == pytest.approx(1181.25 / 1150)
+        if angle == 0:
+            assert sweep.limit_value() == pytest.approx(0.457399, abs=1e-6)
+
+    def test_wg211_requires_design_capacity(self):
+        fender = dataclasses.replace(FENDER, fender_type="extruded", rated_energy_knm=1400)
+        ranges = {"velocity_m_s": fd.SweepRange(0.10, 0.20, "synthetic")}
+        with pytest.raises(ValueError, match="capacity_knm"):
+            fd.standard_sweeps(self.case, "wg211", fender, ranges, citations="off")
+        # Trelleborg WG211 guidance p. 16, 20% tolerance for this example.
+        sweep, = fd.standard_sweeps(self.case, "wg211", fender, ranges, capacity_knm=1400 / 1.20,
+                                    citations="off")
+        assert sweep.at(0.15).utilisation == pytest.approx(1227.656 / (1400 / 1.20))
+
+    @pytest.mark.parametrize("letter, multiple", [("B", "false"), ("", False), ("AB", False)])
+    def test_wg211_factor_selectors(self, letter, multiple):
+        assert fd.wg211_gamma_eref("moderate", "low", "B", False) == 1.82
+        with pytest.raises(ValueError, match="multiple_contact|consequence_class"):
+            fd.wg211_gamma_eref("moderate", "low", letter, multiple)
+
+    def test_skip_requires_boolean(self):
+        with pytest.raises(ValueError, match="allow_skip"):
+            fd.compare_methods(dataclasses.replace(self.ship, dwt_t=None), self.berth, ["eau", "bs6349"],
+                               allow_skip="false", citations="off")
+
+    @pytest.mark.parametrize("kind", ["gas", "car_carrier", "passenger"])
+    def test_vendor_factor_source(self, kind):
+        result = fd.energy_by_method(dataclasses.replace(self.ship, ship_type=kind), self.berth, citations="off")
+        assert result.factor.value == 2.0
+        assert result.factor.source == "sft-2026"
+        assert "SFT p. 22" in result.factor.note
+        if kind == "passenger":
+            assert "cruise" in result.factor.note

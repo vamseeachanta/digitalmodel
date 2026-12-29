@@ -1,0 +1,1 @@
+- `orcaflex.sacs_matched_case` checks a SECT WF group converted in pipe mode against the annulus of equal area and sqrt(Iy Iz), with OD and ID within half a final digit and area and member mass within the resulting rounding bound; the `wf_local` pipe conversion now passes 21 of 21 checks (#6154).
