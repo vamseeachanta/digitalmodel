@@ -650,6 +650,27 @@ def test_environmental_load_case_rules_are_registered_with_resolved_citations(bu
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+def test_rules_selector_resolves_one_citation_per_table(builder, tmp_path):
+    relative = "data/environmental_load_cases/data.json"
+    path = tmp_path / relative
+    path.parent.mkdir(parents=True)
+    for name in ("schema.json", "sources.yml"):
+        shutil.copyfile((ROOT / relative).with_name(name), path.with_name(name))
+    data = json.loads((ROOT / relative).read_text(encoding="utf-8"))
+    tables = [key for key in data if key.endswith("_rules")]
+    for key in tables:
+        data[key] = data[key][:1]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert builder.count_input(tmp_path, relative, "rules") == (
+        6, "citation_id per row resolved in sources.yml", "populated")
+
+    for key in tables:
+        del data[key][0]["citation_id"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="citation_id"):
+        builder.count_input(tmp_path, relative, "rules")
+
+
 @pytest.mark.parametrize("invalid", [None, {}, {"clause": "6.4.2.2.1"}, "scalar"])
 def test_environmental_load_case_invalid_citation(builder, inputs, invalid):
     folder = inputs / "data/environmental_load_cases"
