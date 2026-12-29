@@ -953,9 +953,8 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
     Booleans, NumPy booleans, masked entries, NaN, infinity, ``None``,
     timedelta, datetime, complex values and text are refused with
     ``TypeError`` or ``ValueError``, as is a missing wave key. A case list
-    with two equal case IDs (for example offsets that agree to 6 significant
-    figures, which the ID tag cannot tell apart) is refused, because each
-    case ID names one output folder.
+    with IDs that coincide after case folding or offset rounding to 6
+    significant figures is refused because each ID names an output folder.
     """
     offsets = _offsets(vessel_offsets_m)
     waves = _waves(waves)
@@ -1019,7 +1018,7 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                                 "source_dir": row["source_dir"], "line_name": row["line_name"],
                                 "gaps": list(row["gaps"])},
                 })
-    ids = [case["case_id"] for case in cases]
+    ids = [case["case_id"].casefold() for case in cases]
     if len(set(ids)) != len(ids):
         repeated = sorted({case_id for case_id in ids if ids.count(case_id) > 1})
         raise ValueError(f"case IDs must be unique, got repeats {repeated}")

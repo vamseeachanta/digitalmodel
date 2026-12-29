@@ -125,8 +125,8 @@ def test_reviewed_baseline_survives_squash(report):
     else:
         changed = "src/digitalmodel/common/limits.py"
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
-    # Keep baseline digests independent of the rebuilt manifests.
-    # The process diagrams review at 8d0064e4 includes the revised validator.
+    # Pin the reviewed dependencies independently of the rebuilt manifests.
+    # Process diagrams was reviewed again after the validator correction (#9383).
     sources[changed] = {
         "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
         "src/digitalmodel/common/validate.py": (

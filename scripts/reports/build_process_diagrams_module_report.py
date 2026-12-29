@@ -57,7 +57,7 @@ SPEC = kit.ReportSpec(
               "item tag or index entry as invalid-tag. Binds branch commit 4ba15edf, to be rebound "
               "to its main merge. Worked values are unchanged."},
              {"revision": "J", "date": "2026-12-29", "change":
-              "Bind the reviewed sources to main commit 8d0064e4 after the squash merge of #9383. Worked values are unchanged."}],
+              "Bind revision I to its squash commit 8d0064e4 on main. Worked values are unchanged."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4, the refusal of non-text tags (#8459)\n"
