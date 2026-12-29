@@ -1,0 +1,1 @@
+- Search each seabed span direction independently through the final interval, reject invalid span inputs, preserve solver logs and cost report files, correct residual rates and plot units, and document rig scoring and well inventory sources. The well report now pins the revision that matches its source files.

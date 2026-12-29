@@ -32,3 +32,21 @@ def test_riser_fatigue_grid_bytes_unchanged():
     assert rebuilt == previous
     assert sha256(rebuilt).hexdigest() == "c96e6cc7c319e772f3625636a484f9eb092231d269affb6b26ac9319b1d28438"
     assert len(Atlas.load(ROOT, "riser_fatigue", "8c59f41db2ce").grid) == 25
+
+
+def test_free_span_grid_delivery():
+    """The refreshed Parquet file preserves all 7 × 5 × 4 × 5 points."""
+    payload = (ROOT / "free_span/1ddb4237a416/grid.parquet").read_bytes()
+    assert sha256(payload).hexdigest() == "89045c81f0d4a5f24412adaaa6c26754565123f13cce0e4d4d5e04ca189d6480"
+    grid = Atlas.load(ROOT, "free_span", "1ddb4237a416").grid
+    assert len(grid) == 700
+    assert grid.equals(Atlas.load(ROOT, "free_span", "4e3627c10c91").grid)
+
+
+def test_span_rectification_grid_delivery():
+    """The refreshed Parquet file preserves all 5 × 5 points."""
+    payload = (ROOT / "span_rectification/fcb6c74f8626/grid.parquet").read_bytes()
+    assert sha256(payload).hexdigest() == "a4c3b7b02e82a46d7ebbc23b4305288109e80f4c4ad8f221602b3679630c3773"
+    grid = Atlas.load(ROOT, "span_rectification", "fcb6c74f8626").grid
+    assert len(grid) == 25
+    assert grid.equals(Atlas.load(ROOT, "span_rectification", "4fe598404439").grid)

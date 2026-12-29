@@ -134,3 +134,44 @@ def test_html_is_offline_with_svg_per_field(tmp_path):
     assert text.count("<svg") == len(out) == 6
     assert "http" not in text
     assert "coolant/p_rgh" in text and "diverging" in text
+
+
+@pytest.mark.parametrize("alias", ["same", "symlink", "hardlink"])
+def test_report_preserves_input_log(two_field, alias):
+    original = two_field.read_bytes()
+    dest = two_field.with_suffix(".html")
+    if alias == "same":
+        dest = two_field
+    elif alias == "symlink":
+        dest.symlink_to(two_field)
+    else:
+        dest.hardlink_to(two_field)
+    with pytest.raises(ValueError, match="html_path"):
+        write_residual_report(two_field, dest, 10)
+    assert two_field.read_bytes() == original
+
+
+def test_single_decimal_time_in_fitted_half_has_no_rate(tmp_path):
+    path = _log(tmp_path, {"p": ["1", "0.5", "0.3", "0.2", "0.1"]},
+                ["0.01", "0.05", "0.1", "0.1", "0.1"])
+    assert math.isnan(summarize_residuals(path, 10)["p"]["rate"])
+
+
+@pytest.mark.parametrize("rate", [-0.0006, 0.0004])
+def test_html_retains_small_rates(tmp_path, rate):
+    # log10(r) = -1 + rate * i, so the fitted slope is exactly rate.
+    steps = range(5001)
+    path = _log(tmp_path, {"p": [str(0.1 * 10**(rate * i)) for i in steps]},
+                [str(i) for i in steps])
+    html = tmp_path / "residuals.html"
+    out = write_residual_report(path, html, 10)
+    assert out["p"]["rate"] == pytest.approx(rate)
+    assert f"<td>{rate}</td>" in html.read_text()
+
+
+def test_steady_iterations_are_not_seconds(tmp_path):
+    html = tmp_path / "residuals.html"
+    out = write_residual_report(_FIX / "good" / "log.chtMultiRegionFoam", html, 10)
+    text = html.read_text()
+    assert "time (s)" not in text
+    assert text.count(">Time or iteration</text>") == len(out) == 6

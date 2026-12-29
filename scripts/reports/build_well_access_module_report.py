@@ -20,7 +20,7 @@ SPEC = kit.ReportSpec(
     title="Well access module analysis",
     subtitle="Age-banded intervention demand, resource-pool loading and lifecycle uptime, dry tree against subsea",
     package=PACKAGE,
-    reviewed_revision="dd571f0c8c3386d68a14023d26873ad63cd23ceb",
+    reviewed_revision="193235fc53ac090ef311140b0e6c4e85ad412031",
     builder="scripts/reports/build_well_access_module_report.py",
     report_test="tests/reporting/test_well_access_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in CORE] + [
@@ -104,12 +104,16 @@ SPEC = kit.ReportSpec(
               "assesses unrounded realized counts, so display rounding cannot hide an overload, "
               "and reads demand within 1e-9 of capacity, relative, as equal to it. Values in "
               "this report are unchanged. The manifest hashes identify the updated sources "
-              "pending a new main revision."}],
+              "pending a new main revision."},
+             {"revision": "M", "date": "2026-12-29", "change":
+              "Section 3 identifies the source and unresolved inventory discrepancy for H8 "
+              "and separates the reported counts from the projection assumptions. The reviewed "
+              "source is the revision L merge (#8898). Values are unchanged."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and\n"
                   "subsea access against hand calculations and records findings F1 to F5 (F1\n"
-                  "fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 open;\n"
+                  "fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 closed in K;\n"
                   "revision E names the revision D merge on main as the reviewed source;\n"
                   "revision F checks `project_rig_days` of the demand projection, H5;\n"
                   "revision G checks `compare_recovery` of the recovery comparison, H6;\n"
@@ -117,7 +121,8 @@ SPEC = kit.ReportSpec(
                   "the ninth revision checks `scenario_rig_days` on the shipped scenario YAML, H8;\n"
                   "revision J checks `wed_calibration` on the shipped snapshot, H9, and fixes F6\n"
                   "and F7; revision K checks `router` on the shipped example, H10, and fixes F8\n"
-                  "and F9; revision L applies the after-merge read of #8669). Calibration\n"
+                  "and F9. Revision L applies the after-merge read of #8669. Revision M names\n"
+                  "the revision L merge as the reviewed source and clarifies H8). Calibration\n"
                   "against field history is `NOT_EVALUATED`."),
 )
 CALIBRATION = {"base_rates": {
@@ -402,8 +407,14 @@ def sections(data):
         f"Uptime is {sub['uptime']['field_uptime']:.4f} subsea and {dry['uptime']['field_uptime']:.4f} "
         "dry tree [H3]. The uptime model excludes queue delays. "
         "Screening result. Verify with a qualified engineer before use.</p>",
-        f"<p>Reviewed source revision (the revision D merge on main, F1 to F4 fixed): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below and, from revision F, <code>project_rig_days</code> of <code>demand_projection</code> and, from revision G, <code>compare_recovery</code> of <code>recovery_comparison</code> and, from revision H, its <code>field_ooip</code> and <code>recovery_table</code> and, from revision I, <code>scenario_rig_days</code> on the shipped scenario YAML and, from revision J, <code>wed_calibration</code> on the shipped worldenergydata snapshot and, from revision K, <code>router</code> on the shipped example input.</p>{inventory}",
-        "<p>All inputs are assumed and synthetic. They are not calibrated rates, durations or access multipliers of any field or fleet.</p>"
+        f"<p>Reviewed source revision (the revision L merge on main): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below and, from revision F, <code>project_rig_days</code> of <code>demand_projection</code> and, from revision G, <code>compare_recovery</code> of <code>recovery_comparison</code> and, from revision H, its <code>field_ooip</code> and <code>recovery_table</code> and, from revision I, <code>scenario_rig_days</code> on the shipped scenario YAML and, from revision J, <code>wed_calibration</code> on the shipped worldenergydata snapshot and, from revision K, <code>router</code> on the shipped example input.</p>{inventory}",
+        "<p>Table 3.1 gives the synthetic inputs for H1 to H7.</p>"
+        "<p>For H8, the scenario YAML [Y] attributes the four first-production decade counts "
+        "to BSEE OGOR-A production records for wells active in 2025. H8 uses their sum of "
+        "859 wells. The difference from about 808 active wells reported in the same source "
+        "remains unresolved [Y]. The projection assumes an even distribution across the "
+        "years of each cohort, places pre-2000 wells in 1990–1999 and uses scenario "
+        "assumptions for intervention rates, durations and new wells per year.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Well program", "10 wells, 20-year life, A_facility 0.95", "Synthetic"),
             ("LWI demand rate", "0.15 per well-year for ages 0–10 years, 0.25 for 10–30; 8 days per event; LWI vessel", "Synthetic"),
@@ -429,7 +440,7 @@ def sections(data):
         "<p>[H6] [C] Oil per well is cumulative over wells, per well-year over 10 years, and the recovery factor cumulative over OOIP: A 30/10 = 3.0 MMbbl, 0.30; B 8/4 = 2.0, 0.20; C 5/5 = 1.0, 0.10; D 6/4 = 1.5, 0.20. Play P holds both architectures, so its ratio pools the dry-tree fields: (30 + 6)/(10 + 4) = 2.571 MMbbl per well against 8/4 = 2.0 subsea, 36/28 = 9/7 = 1.2857. The mean of the per-well values would give 1.125; the module pools. Play Q holds subsea only, which gives the single caveat; every field has an OOIP that is not a lower bound and the same age, so no other caveat applies. "
         + "Module ratio line: " + ", ".join(f"{play}: {ratio:.2f}" for play, ratio in sorted(data["recovery_comparison"]["within_play_dry_to_subsea_ratio"].items()))
         + ".</p>"
-        f"<p>[H8] [P] [Y] <code>scenario_rig_days</code> on the shipped scenario: the four decade rows (55, 165, 333 and 306 wells, 859 in all) are spread evenly over 1990–1999, 2000–2009, 2010–2019 and 2020–2025. Low: 859 × 0.10 × 37 = 3178.3 rig-days in every year, with no new wells. Central 2026: the 1990s at 0.20 give 11.0; 2000–2006 at 0.20 give 7 × 16.5 × 0.20 = 23.1 and 2007–2009 at 0.15 give 7.425; 2010–2016 at 0.15 give 7 × 33.3 × 0.15 = 34.965 and 2017–2019 at 0.10 give 9.99; 2020–2025 and the 33.3 new wells at 0.10 give 30.6 + 3.33. That is 120.41 interventions and 120.41 × 55 = 6622.55 rig-days. Central 2027: 2007 reaches age 20 and 2017 age 10, giving 11.0 + 26.4 + 4.95 + 39.96 + 6.66 + 30.6 + 6.66 = 126.23 interventions and 6942.65 rig-days. High: (859 + 51) × 0.20 × 74 = 13 468.0 in 2026 and (859 + 510) × 0.20 × 74 = 20 261.2 in 2035. "
+        f"<p>[H8] [P] [Y] <code>scenario_rig_days</code> on the shipped scenario: the calculation distributes the four reported counts (55, 165, 333 and 306 wells, 859 in all) evenly by assumption over 1990–1999, 2000–2009, 2010–2019 and 2020–2025. Low: 859 × 0.10 × 37 = 3178.3 rig-days in every year, with no new wells. Central 2026: the 1990s at 0.20 give 11.0; 2000–2006 at 0.20 give 7 × 16.5 × 0.20 = 23.1 and 2007–2009 at 0.15 give 7.425; 2010–2016 at 0.15 give 7 × 33.3 × 0.15 = 34.965 and 2017–2019 at 0.10 give 9.99; 2020–2025 and the 33.3 new wells at 0.10 give 30.6 + 3.33. That is 120.41 interventions and 120.41 × 55 = 6622.55 rig-days. Central 2027: 2007 reaches age 20 and 2017 age 10, giving 11.0 + 26.4 + 4.95 + 39.96 + 6.66 + 30.6 + 6.66 = 126.23 interventions and 6942.65 rig-days. High: (859 + 51) × 0.20 × 74 = 13 468.0 in 2026 and (859 + 510) × 0.20 × 74 = 20 261.2 in 2035. "
         + "Module: " + "; ".join(f"{case} {rows[0]['year']} {rows[0]['rig_days']:.2f}, {rows[-1]['year']} {rows[-1]['rig_days']:.2f}" for case, rows in data["scenario_rig_days"].items())
         + ". The YAML's committed one-decimal curve gives 3178.3 (low), 6622.6 and 6942.7 (central, 2026 and 2027) and 13468.0 and 20261.2 (high, 2026 and 2035); 6622.55 and 6942.65 lie on the half-step.</p>"
         f"<p>[H9] [W] <code>wed_calibration</code> on the shipped snapshot (as of 2026-06-26). Supply: 2 GoM-resident heavy units × 365 days × 0.7 utilisation = 511.0 rig-days per year (module {data['wed_calibration']['gom_resident_days_per_year']:.1f}); the global pool 471 × 365 × 0.7 = 120 340.5 (module {data['wed_calibration']['global_days_per_year']:.1f}). Band 500–3,000 ft: 114 subsea wells × 0.15 per well-year = 17.1 interventions per year, × 48 days median heavy duration = 820.8 rig-days per year (snapshot {data['wed_calibration']['band_500_3000']['demand_rig_days_per_yr']:.1f}); gap 820.8 − 511.0 = 309.8 (snapshot {data['wed_calibration']['band_500_3000']['gap_vs_gom_resident']:.1f}); ratio 820.8/511.0 = 1.6063, held as 1.606; m_access = min(1, 1/1.606) = 0.6227 (module {data['wed_calibration']['m_access']['band_500_3000']['m_access']:.4f}). Band 5,000–10,000 ft: 1/4.359 = 0.2294 (module {data['wed_calibration']['m_access']['band_5000_10000']['m_access']:.4f}). Band above 10,000 ft has a null ratio and keeps m_access 1.0 (module {data['wed_calibration']['m_access']['band_gt_10000']['m_access']:.1f}). The calibrated pool carries 511.0 days per year. The snapshot's own caveat applies: a ratio above 1 is a forward-looking access-risk indicator, not a measured shortfall.</p>"
@@ -465,7 +476,7 @@ def sections(data):
             ("n_wells = 2.5", data["f4_refusals"]["n_wells_2p5"]),
             ("n_wells = \"4\"", data["f4_refusals"]["n_wells_string"]),
         ], "Table 8.3. F4 probes on the well program.") +
-        "<p>F5 (open, in part). Revision F reviews <code>project_rig_days</code> [H5], revision G <code>compare_recovery</code> [H6] and revision H <code>field_ooip</code> and <code>recovery_table</code> [H7]; and revision I <code>scenario_rig_days</code> on the shipped scenario YAML [H8]; none finds a defect. Revision J reviews <code>wed_calibration</code> [H9] and fixes F6 and F7. Revision K reviews <code>router</code> [H10] and fixes F8 and F9; with it every module of the package is reviewed (F5 closed).</p>"
+        "<p>F5 (closed in K). Revision F reviews <code>project_rig_days</code> [H5], revision G <code>compare_recovery</code> [H6] and revision H <code>field_ooip</code> and <code>recovery_table</code> [H7]; and revision I <code>scenario_rig_days</code> on the shipped scenario YAML [H8]; none finds a defect. Revision J reviews <code>wed_calibration</code> [H9] and fixes F6 and F7. Revision K reviews <code>router</code> [H10] and fixes F8 and F9; with it every module of the package is reviewed (F5 closed).</p>"
         "<p>F6 (fixed in J). <code>access_multiplier_from_supply_ratio</code> took the global ratio for any <code>supply_scope</code> other than <code>gom_resident</code>, so a misspelt scope returned m_access 1.0 for the 500–3,000 ft band in place of 0.6227. F7 (fixed in J). A NaN ratio passed the ≤ 0 test, and min(1, 1/NaN) returned 1.0, full access. Both are now refused:</p>"
         + kit.table(["Invalid input", "Refusal"], [
             ("supply_scope = \"gom-resident\"", data["wed_calibration"]["f6_refusal_misspelt_scope"]),
@@ -479,7 +490,7 @@ def sections(data):
             ("first_production_year = True", data["router"]["f9_refusal_year_true"]),
         ], "Table 8.5. F8 and F9 probes on the shipped example.") +
         "<p>NOT_EVALUATED: the demand rates, durations, multipliers and deferred loss of any real field (calibration is a worldenergydata input); queue dynamics beyond the deterministic excess; production or recovery effects of uptime; economics.</p>",
-        "<p>Every module of the package is now reviewed. A later revision should move the reviewed source revision to the merge that holds the revision J, K and L source bytes, so that the reviewed-revision test checks them on main.</p>",
+        "<p>Every module of the package is now reviewed. The revision L merge holds the revision J, K and L source bytes. The reviewed-revision test checks them against the manifest on main.</p>",
         f"<ul><li>[R] {kit.source_link(PACKAGE + '/intervention_rates.py')}: age-banded demand, realized and deferred events.</li>"
         f"<li>[Q] {kit.source_link(PACKAGE + '/resource_queue.py')}: pool demand days, mobilisation and utilisation.</li>"
         f"<li>[U] {kit.source_link(PACKAGE + '/uptime_rollup.py')}: lifecycle uptime fraction.</li>"

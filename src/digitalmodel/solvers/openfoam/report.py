@@ -134,6 +134,7 @@ def _line_plot_svg(
     ylabel: str,
     width: int = 540,
     height: int = 220,
+    xlabel: str = "time (s)",
 ) -> str:
     """Build a self-contained inline-SVG line plot.
 
@@ -142,6 +143,7 @@ def _line_plot_svg(
         series: List of ``{"label", "values", "color"}`` traces.
         title: Plot title (rendered as a caption above the SVG).
         ylabel: Y-axis label.
+        xlabel: X-axis label.
         width: SVG width in px.
         height: SVG height in px.
 
@@ -225,7 +227,7 @@ def _line_plot_svg(
     # axis titles
     parts.append(
         f'<text x="{ml + pw / 2:.0f}" y="{height - 4}" text-anchor="middle" '
-        f'font-size="10" fill="#24292f">time (s)</text>'
+        f'font-size="10" fill="#24292f">{_esc(xlabel)}</text>'
     )
     parts.append(
         f'<text x="12" y="{mt + ph / 2:.0f}" text-anchor="middle" font-size="10" '

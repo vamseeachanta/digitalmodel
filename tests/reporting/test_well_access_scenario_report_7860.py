@@ -77,3 +77,13 @@ def test_delivered_curve_matches_the_committed_yaml_curve_every_year():
         assert len(rows) == len(committed[case]) == 10
         for row, value in zip(rows, committed[case], strict=True):
             assert abs(row["rig_days"] - value) <= 0.05 + 1e-9, (case, row["year"])
+
+
+def test_h8_inventory_basis_and_projection_assumptions():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    basis = page.split('id="s3"')[1].split('id="s4"')[0]
+    assert "All inputs are assumed and synthetic" not in basis
+    assert "BSEE OGOR-A" in basis and f"{INVENTORY_WELLS} wells" in basis
+    assert "about 808" in basis and "unresolved" in basis
+    assert "assumes an even distribution" in basis
+    assert "rates, durations and new wells" in basis

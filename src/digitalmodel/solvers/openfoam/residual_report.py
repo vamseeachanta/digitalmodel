@@ -62,7 +62,7 @@ def _fields(requested: Iterable[str] | None, available: list[str]) -> list[str]:
 def _slope(points: list[tuple[float, float]]) -> float:
     pts = [(t, math.log10(r)) for t, r in points
            if math.isfinite(t) and math.isfinite(r) and r > 0]
-    if len(pts) < 2:
+    if len(pts) < 2 or all(t == pts[0][0] for t, _ in pts):
         return math.nan
     t_mean = sum(t for t, _ in pts) / len(pts)
     y_mean = sum(y for _, y in pts) / len(pts)
@@ -129,11 +129,14 @@ def write_residual_report(
     """
     factor = _factor(factor)
     summary = summarize_residuals(log_path, factor, fields)
+    html_path = Path(html_path)
+    if html_path.exists() and html_path.samefile(log_path):
+        raise ValueError("html_path must differ from the input log")
     rows, plots = [], []
     for name, res in summary.items():
         rows.append(
             f"<tr><td>{_esc(name)}</td><td>{res['first']:.3e}</td>"
-            f"<td>{res['last']:.3e}</td><td>{res['rate']:.3f}</td>"
+            f"<td>{res['last']:.3e}</td><td>{res['rate']:.6g}</td>"
             f"<td>{_verdict(res['diverging'])}</td></tr>"
         )
         pts = [(t, math.log10(r)) for t, r in zip(res["times"], res["residuals"])
@@ -141,17 +144,17 @@ def write_residual_report(
         plots.append(_line_plot_svg(
             [t for t, _ in pts],
             [{"label": name, "values": [y for _, y in pts]}],
-            title=f"{name}: initial residual", ylabel="log10 residual",
+            title=f"{name}: initial residual", ylabel="log10 residual", xlabel="Time or iteration",
         ))
     doc = (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
         f"<title>Residual history</title></head><body><h1>Residual history</h1>"
         f"<p>Log: {_esc(Path(log_path).name)}; divergence factor {factor:g}.</p>"
         "<table><tr><th>Field</th><th>First</th><th>Last</th>"
-        "<th>Rate, decades per unit time</th><th>Verdict</th></tr>"
+        "<th>Rate, decades per time unit or iteration</th><th>Verdict</th></tr>"
         + "".join(rows) + "</table>"
         "<p>Table 1. Initial residual per field.</p>"
         + "".join(plots) + "</body></html>"
     )
-    Path(html_path).write_text(doc, encoding="utf-8")
+    html_path.write_text(doc, encoding="utf-8")
     return summary
