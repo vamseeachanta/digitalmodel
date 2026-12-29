@@ -69,14 +69,31 @@ def test_bothkennar_clay_base_moment_matches_openpile_103():
     _check(s, "rad", "kN*m", (0.0374000006, 0.374), (21055.4214, 21291.5207))
 
 
-def test_catalogue_rows_match_the_bothkennar_constants():
+# Burd et al. (2020), doi:10.1680/jgeot.20.PISA.009, p. 1081, Table 12.
+# Constant n_m and v_Hu have zero slope in the two-coefficient representation.
+TABLE_12_BOTHKENNAR = {
+    "py": {"v_pu": 173.8, "k_p1": 12.05, "k_p2": -1.547, "n_p1": 0.7204,
+           "n_p2": -0.002679, "p_u1": 7.743, "p_u2": -3.945, "p_u_decay": -0.8456},
+    "mt": {"k_m1": 1.698, "k_m2": -0.1576, "n_m1": 0.0, "n_m2": 0.0,
+           "m_u1": 0.4862, "m_u2": -0.05674},
+    "hb": {"v_hu1": 291.5, "v_hu2": 0.0, "k_h1": 3.008, "k_h2": -0.2701,
+           "n_h1": 0.3113, "n_h2": 0.04263, "h_u1": 0.5279, "h_u2": 0.06864},
+    "mb": {"psi_u": 187.0, "k_m1": 0.3409, "k_m2": -0.01995, "n_m1": 0.6990,
+           "n_m2": -0.1155, "m_u1": 0.8756, "m_u2": -0.09195},
+}
+
+
+def test_bothkennar_catalogue_and_springs_match_burd_table_12():
     methods = load_py_methods()
-    for component in ("py", "mt", "hb", "mb"):
+    for component, published in TABLE_12_BOTHKENNAR.items():
         row = methods[f"pisa_bothkennar_clay_{component}"]
         suffix = "" if component == "py" else f"_{component.upper()}"
         assert row["status"] == "implemented"
-        assert row["constants"] == getattr(pisa_py, f"BOTHKENNAR_CLAY{suffix}")
+        assert row["constants"] == published == getattr(pisa_py, f"BOTHKENNAR_CLAY{suffix}")
         assert "openpile-pisa" in row["source_ids"]
+        assert "burd-pisa-layered" in row["source_ids"]
+    source = pisa_py.CALIBRATION_SOURCES["bothkennar_clay"]
+    assert "10.1680/jgeot.20.PISA.009" in source and "Table 12" in source
 
 
 @pytest.mark.parametrize("bad, message", [
@@ -118,3 +135,4 @@ def test_case_runner_solves_all_four_bothkennar_components():
     # The moment and base springs add resistance, so the head moves less.
     assert 0 < full["head_displacement_m"] < load_only["head_displacement_m"]
     assert "OpenPile 1.0.3" in full["not_established"]
+    assert "Burd et al. (2020) Table 12" in full["not_established"]
