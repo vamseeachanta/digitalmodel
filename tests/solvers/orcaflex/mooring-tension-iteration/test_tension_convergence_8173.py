@@ -83,6 +83,12 @@ def test_defaults_on_and_past_each_edge(analyzer):
     assert not analyzer.line_converged(5.11, 5.0)
 
 
+@pytest.mark.parametrize("target, limit", [(5.0, 0.1), (100.0, 1.0)])
+def test_first_float_outside_each_limit_fails(analyzer, target, limit):
+    assert not analyzer.line_converged(math.nextafter(target + limit, math.inf), target)
+    assert not analyzer.line_converged(math.nextafter(target - limit, -math.inf), target)
+
+
 def test_edge_built_from_decimal_steps_counts_as_on_it(analyzer):
     # Ten 0.1 kN steps are 0.9999999999999999 in binary floating point.
     total = 0.0
