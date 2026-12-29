@@ -754,6 +754,29 @@ def test_sloshing_convergence_bundle_preserves_both_sweeps():
     assert rows[2]["freq_meas_hz"] == rows[6]["freq_meas_hz"] == 0.755701
 
 
+@pytest.mark.parametrize("missing", [("mesh_sweep", "dt_sweep"), ("mesh_sweep",), ("dt_sweep",)])
+def test_sloshing_convergence_requires_shared_run(missing):
+    doc = builder._load("cfd/sloshing-convergence.json")
+    # A failed shared simulation drops out of both sweeps in the generator.
+    for sweep in missing:
+        doc[sweep] = [
+            p for p in doc[sweep] if (p["cells_per_breadth"], p["dt"]) != (80, 0.002)
+        ]
+    with pytest.raises(ValueError, match="shared run"):
+        builder.sloshing_convergence_rows(doc)
+
+
+def test_sloshing_convergence_rejects_ambiguous_shared_run():
+    doc = builder._load("cfd/sloshing-convergence.json")
+    shared = doc["dt_sweep"][1]
+    # Both steps match the mesh step within tolerance, but differ from each other.
+    doc["dt_sweep"] = [
+        {**shared, "dt": shared["dt"] * (1 + offset)} for offset in (-0.75e-9, 0.75e-9)
+    ]
+    with pytest.raises(ValueError, match="shared run"):
+        builder.sloshing_convergence_rows(doc)
+
+
 def test_sloshing_convergence_numeric_edges():
     doc = builder._load("cfd/sloshing-convergence.json")
     doc["mesh_sweep"][0].update(cells_per_breadth=np.int32(1), cells=np.int32(1),

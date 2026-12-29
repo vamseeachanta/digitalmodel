@@ -422,7 +422,9 @@ def sloshing_convergence_rows(doc=_COMMITTED) -> list[dict]:
     Omit doc to load the committed sidecar. A dict must contain nonempty mesh and dt
     lists of records with positive whole counts, positive frequencies (Hz) and
     time steps (s), and nonnegative runtimes (s) and absolute errors (%).
-    Each sweep varies one coordinate without repeats. Shared results must agree.
+    All numeric fields must be finite reals. Each sweep varies one coordinate
+    without repeats. Exactly one (cells_per_breadth, dt) pair must occur in
+    both sweeps with matching frequency, error and runtime.
     """
     if doc is _COMMITTED:
         doc = _load("cfd/sloshing-convergence.json")
@@ -431,6 +433,7 @@ def sloshing_convergence_rows(doc=_COMMITTED) -> list[dict]:
     target = positive("analytical_freq_hz", doc.get("analytical_freq_hz"))
     out = []
     mesh_runs = {}
+    shared_runs = 0
     for sweep in ("mesh_sweep", "dt_sweep"):
         points = doc.get(sweep)
         if not isinstance(points, list) or not points:
@@ -461,10 +464,10 @@ def sloshing_convergence_rows(doc=_COMMITTED) -> list[dict]:
                 mesh_runs[width] = dt, results
             elif width in mesh_runs:
                 step, shared = mesh_runs[width]
-                if math.isclose(dt, step, rel_tol=1e-9) and any(
-                    not math.isclose(v, shared[k], rel_tol=1e-9) for k, v in results.items()
-                ):
-                    raise ValueError("conflicting results for the shared run")
+                if math.isclose(dt, step, rel_tol=1e-9):
+                    shared_runs += 1
+                    if any(not math.isclose(v, shared[k], rel_tol=1e-9) for k, v in results.items()):
+                        raise ValueError("conflicting results for the shared run")
             out.append({
                 "sweep": "mesh" if mesh else "dt", "cells_per_breadth": width,
                 "dt_s": dt, "analytical_freq_hz": target, **results,
@@ -473,6 +476,8 @@ def sloshing_convergence_rows(doc=_COMMITTED) -> list[dict]:
                 if mesh else None,
                 "timesteps": None if mesh else _whole("timesteps", p.get("timesteps"), 1),
             })
+    if shared_runs != 1:
+        raise ValueError("mesh_sweep and dt_sweep require exactly one shared run")
     return out
 
 
