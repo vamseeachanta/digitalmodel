@@ -19,6 +19,7 @@ two-state model (swing equation plus first-order governor with droop).
 from __future__ import annotations
 
 import math
+from itertools import permutations
 
 import numpy as np
 import pytest
@@ -340,6 +341,47 @@ def test_fractional_outages_share_one_row_before_accumulating():
     assert row["capacity_available_mw"] == 10
     assert row["probability"] == pytest.approx(exact)
     assert row["cumulative_probability"] == pytest.approx(tail)
+
+
+@pytest.mark.parametrize(
+    "ratings, half_mw",
+    [
+        ([1 / 3, 2 / 3, 1], 1.0),
+        ([mva * 0.8 for mva in (1, 2, 3)], 2.4),
+    ],
+)
+def test_equivalent_outages_from_thirds_and_power_factor(ratings, half_mw):
+    # The largest unit alone or the smaller pair removes half the capacity.
+    # The three larger outages also lose the load at half capacity.
+    half = 0.1 * 0.9**2 + 0.1**2 * 0.9
+    larger = 2 * 0.1**2 * 0.9 + 0.1**3
+    for order in permutations(ratings):
+        rows = capacity_outage_table(order, [0.1] * 3)
+        assert len(rows) == 7
+        assert rows[3]["capacity_out_mw"] == half_mw
+        assert rows[3]["capacity_available_mw"] == half_mw
+        assert rows[3]["probability"] == pytest.approx(half)
+        assert rows[3]["cumulative_probability"] == pytest.approx(half + larger)
+        result = generation_capacity_reliability(order, [0.1] * 3, half_mw)
+        assert result["loss_of_load_probability"] == pytest.approx(larger)
+
+
+def test_outage_tolerance_does_not_chain_or_decide_load_loss():
+    # Adjacent single outages differ by 0.75e-9 MW, the extremes by 1.5e-9.
+    # Only the largest single outage and the four multi-unit outages lose load.
+    result = generation_capacity_reliability(
+        [1, 1.00000000075, 1.0000000015], [0.5] * 3, load_mw=2.000000002
+    )
+    singles = [r for r in result["capacity_outage_table"] if 0 < r["capacity_out_mw"] < 2]
+    assert [r["probability"] for r in singles] == [1 / 8, 2 / 8]
+    assert result["loss_of_load_probability"] == 5 / 8
+
+
+def test_sub_tolerance_outages_remain_distinct_from_no_outage():
+    rows = capacity_outage_table([1e-12, 2e-12], [0.5, 0.5])
+    # Three of four states lose some capacity. Only the intact state loses none.
+    assert [r["capacity_out_mw"] for r in rows] == [0, 3e-12]
+    assert [r["probability"] for r in rows] == [1 / 4, 3 / 4]
 
 
 def test_four_unit_outages_combine_with_the_fourth_unit_up_or_down():

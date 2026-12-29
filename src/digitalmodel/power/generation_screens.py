@@ -340,12 +340,15 @@ def capacity_outage_table(
 
     Supply equal-length, nonempty vectors of finite positive ratings in MW
     and finite outage probabilities in [0, 1]. Total MW must fit in a float.
-    Each reported outage has one row, in increasing capacity out. When several
-    states share a row, it shows the least remaining capacity in the group.
+    Rows are ordered by increasing outage. Starting at the largest outage,
+    group positive outages within 1e-9 MW of it or with the same float value.
+    Repeat from the next ungrouped outage. Combined rows show the largest
+    outage and least remaining capacity to nine decimal places, preserving
+    positive values that would round to zero.
 
     Fields are ``capacity_out_mw``,
-    ``capacity_available_mw``, ``probability`` (exactly this capacity out) and
-    ``cumulative_probability`` (this capacity out or more).
+    ``capacity_available_mw``, ``probability`` (this group) and
+    ``cumulative_probability`` (this group and all larger outages).
     """
     rows, _ = _outage_distribution(unit_ratings_mw, forced_outage_rates, load_mw=0.0)
     return rows
@@ -353,7 +356,8 @@ def capacity_outage_table(
 
 # Capacity comparisons use this tolerance so that decimal ratings summing to the
 # load (10.1 + 20.2 = 30.299999999999997) count as carrying it.
-_MW_TOL = 1e-9
+_MW_DIGITS = 9
+_MW_TOL = 10.0 ** -_MW_DIGITS
 
 
 def _outage_distribution(
@@ -392,16 +396,16 @@ def _outage_distribution(
         # Check the load on each state before grouping for display.
         if available < load - _MW_TOL:
             lost += weight
-        if groups:
-            prev_out, prev_available, prev_weight = groups[-1]
-            # For complementary states the availability can match while the
-            # outages straddle a rounding boundary by less than half a ULP.
-            # Keep the smaller reported value on each side.
-            if out == prev_out or (
-                available == prev_available and group_max - mw < math.ulp(out) / 2
-            ):
-                groups[-1] = out, prev_available, prev_weight + weight
-                continue
+        # Anchor at the largest outage so successive small gaps cannot
+        # widen a group. Keep zero separate for the installed capacity.
+        if groups and mw and (out == float(group_max) or group_max - mw <= _MW_TOL):
+            largest, least, previous = groups[-1]
+            groups[-1] = (
+                round(largest, _MW_DIGITS) or largest,
+                round(least, _MW_DIGITS) or least,
+                previous + weight,
+            )
+            continue
         group_max = mw
         groups.append((out, available, weight))
 
