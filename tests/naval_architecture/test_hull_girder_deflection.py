@@ -9,10 +9,10 @@ import math
 import numpy as np
 import pytest
 
+from digitalmodel.naval_architecture.hull_girder_deflection import hull_girder_deflection
 from digitalmodel.naval_architecture.hull_girder_screening import (
     G_M_S2,
     LoadStrip,
-    hull_girder_deflection,
     still_water_from_strips,
     still_water_sf_bm,
 )

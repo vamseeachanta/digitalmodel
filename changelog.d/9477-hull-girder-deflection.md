@@ -1,1 +1,1 @@
-- Hull girder midship deflection from still-water bending: `hull_girder_screening.hull_girder_deflection` integrates EI w'' = -M with the caller's E and I and reports deflection from the chord through the ends, hogging positive (#9477).
+- Hull girder midship deflection from still-water bending: `naval_architecture.hull_girder_deflection` integrates EI w'' = -M with the caller's E and I and reports deflection from the chord through the ends, hogging positive (#9477).
