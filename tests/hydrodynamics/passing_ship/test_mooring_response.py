@@ -54,7 +54,7 @@ def vessel():
             )
         )
     return MooredVesselSpec(
-        hull=HullSpec(loa=10, beam=2, draft=1, block_coefficient=0.75), mooring_lines=lines,
+        hull=HullSpec(loa=10, beam=2, draft=1, block_coefficient=0.75, midship_coefficient=0.75), mooring_lines=lines,
     )
 
 
