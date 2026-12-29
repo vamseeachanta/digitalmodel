@@ -1,18 +1,22 @@
 # Mudmat calculator input validation
 
-The mudmat calculator passes every numeric argument through
-`digitalmodel.common.validate` before bearing or sliding arithmetic starts. NaN,
-positive infinity, negative infinity, out-of-domain values, Python and NumPy
-Booleans (including 0-d Boolean arrays), arrays with one or more elements,
-masked values, `np.timedelta64`, `np.datetime64`, complex values, text, and
-`None` for `condition` or for any numeric argument other than
-`undrained_shear_strength_kpa`, `friction_angle_deg` and
-`interface_friction_angle_deg` raise a `ValueError` that names the argument.
-NumPy integer and float scalars and 0-d numeric arrays are accepted and
-converted to `float`. `condition` must be `'undrained'` or `'drained'`, and
-`eccentricity_axis` must be `'B'` or `'L'`; any other value of either,
-including `None`, raises a `ValueError`. This applies to soil
-arguments even when the selected drainage condition does not use them.
+The mudmat calculator checks every supplied number with
+`digitalmodel.common.validate` before bearing or sliding arithmetic starts.
+Type and finiteness checks apply even to unused soil arguments. The soil
+friction angle (`friction_angle_deg`) must be in [0, 90) degrees for drained
+soil. For undrained soil, the calculator accepts any finite value for this
+argument or `None` and uses zero degrees in the calculation.
+
+Python and NumPy real scalars and zero-dimensional numeric arrays are
+converted to `float`. The calculator rejects NaN, infinities, Booleans
+(including NumPy Booleans and zero-dimensional Boolean arrays), arrays with
+one or more dimensions, masked values, time and date values, complex numbers
+and text in numeric arguments. Only the three optional soil arguments listed
+below may be `None`. Invalid inputs raise `ValueError`.
+
+`condition` must be text matching `undrained` or `drained` after trimming
+whitespace and ignoring case. `eccentricity_axis` must be `B` or `L`.
+Neither accepts `None`.
 
 ## Revision history
 
