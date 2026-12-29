@@ -43,7 +43,7 @@ class Weibull:
 
 
 def _clean(speeds) -> np.ndarray:
-    u = np.asarray(speeds, dtype=float)
+    u = _v.real_values("speeds", speeds)
     u = u[np.isfinite(u)]
     if u.size < 2:
         raise ValueError("need at least two finite wind speeds")

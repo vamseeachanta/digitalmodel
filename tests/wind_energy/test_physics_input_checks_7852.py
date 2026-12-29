@@ -43,3 +43,28 @@ def test_sector_frequencies_still_drop_missing_directions():
     np.testing.assert_allclose(
         resource.sector_frequencies([0.0, np.nan, 180.0, 180.0], n_sectors=4),
         [1 / 3, 0.0, 2 / 3, 0.0])
+
+
+@pytest.mark.parametrize("fit", [resource.fit_weibull_mle, resource.fit_weibull_moments])
+def test_weibull_rejects_nested_masked_speeds(fit):
+    row = np.ma.array([5., 10., 15.], mask=[False, False, True])
+    with pytest.raises(ValueError, match="speeds"):
+        fit([[row]])
+
+
+@pytest.mark.parametrize("fit", [resource.fit_weibull_mle, resource.fit_weibull_moments])
+def test_weibull_rejects_timestamp_rows(fit):
+    row = np.array(["2026-01-01", "2026-01-02"], dtype="datetime64[ns]")
+    with pytest.raises(ValueError, match="speeds"):
+        fit([row])
+
+
+@pytest.mark.parametrize("missing", [None, np.nan])
+def test_weibull_unmasked_missing_speeds(missing):
+    speeds = np.ma.array([5., missing, 10.], mask=False)
+    # For the two retained speeds, mean = 7.5 m/s and population variance = 6.25.
+    moments = resource.fit_weibull_moments(speeds)
+    assert moments.mean == pytest.approx(7.5)
+    mle = resource.fit_weibull_mle(speeds)
+    assert mle.k == pytest.approx(3.46154085)
+    assert mle.A == pytest.approx(8.39338707)
