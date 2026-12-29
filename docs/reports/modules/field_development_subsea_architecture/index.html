@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: manifold selection over supplied candidates</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: manifold selection over supplied candidates</h1>
+<p>Total straight-line flowline length of a star layout for each manifold location the caller supplies, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For two synthetic wells at (0, 0) and (6, 0) m and a host at (3, 8) m, <code>optimize_manifold</code> chooses the <code>centre</code> candidate at (3, 4) m with a total planar length of 14.000000 m (5 + 5 + 4 by hand). The west candidate gives 16.211103 m and the at-host candidate 17.088007 m. Each value equals the hand value in Table 3 to 1e-12 relative [H, S, T]. The same layout in km gives 0.014000 km. Reversing the input order gives the same result, and an exact tie takes the smaller identifier (<code>option-a</code>).</p>
+<p>No defect was found and no code changed. The module ranks only the candidates supplied; it does not generate locations or check routes [S].</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-29</td><td>Initial module report for field_development/subsea_architecture.py: public API review of PlanarPoint, ManifoldCandidate, FlowlineLeg, CandidateEvaluation, ArchitectureResult and optimize_manifold, worked by hand on a synthetic two-well star layout (centre 14 m, west 9 + sqrt 52 = 16.211 m, at-host 2 sqrt 73 = 17.088 m; centre chosen), an exact tie decided by identifier and the same layout in km. No defect found; no code change.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>subsea_architecture.py</code> in <code>src/digitalmodel/field_development</code>, one of the subsea modules issue #7104 lists as not yet in a report. The module scores each candidate manifold location by the sum of straight well-to-manifold legs and one manifold-to-host leg, and returns the shortest [S]. <code>subsea_bridge.py</code> and <code>architecture_patterns.py</code> are outside this report.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>Wells well-a (0, 0) m and well-b (6, 0) m; host (3, 8) m; candidates west (0, 4), centre (3, 4) and at-host (3, 8) m. The same layout is scaled by 0.001 to km. The tie case has wells at (0, 0) and (2, 0) m, a host at (1, 10) m and two candidates, option-a and option-b, both at (1, 1) m. All coordinates are synthetic, chosen for arithmetic only [H]; <a href="results.json">results.json</a> holds them.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>For candidate c, wells w and host h the objective is &Sigma; hypot(w<sub>x</sub> &minus; c<sub>x</sub>, w<sub>y</sub> &minus; c<sub>y</sub>) + hypot(c<sub>x</sub> &minus; h<sub>x</sub>, c<sub>y</sub> &minus; h<sub>y</sub>), summed with <code>math.fsum</code> after sorting by identifier. The smallest objective wins; exactly equal totals take the smallest identifier in code-point order, with no tolerance [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>PlanarPoint</code></td><td>identifier (trimmed, nonempty text); coordinates (x, y) [m or km], finite reals, no booleans; units &#x27;m&#x27; or &#x27;km&#x27;.</td><td>Frozen record; a coordinate list is copied to a tuple of floats. [S]</td></tr><tr><td><code>ManifoldCandidate</code></td><td>As PlanarPoint, plus provenance (nonempty text).</td><td>Candidate location; provenance is kept verbatim and is not evidence of feasibility. [S]</td></tr><tr><td><code>FlowlineLeg</code></td><td>-</td><td>source_id, target_id and straight planar length [result units]. [S]</td></tr><tr><td><code>CandidateEvaluation</code></td><td>-</td><td>A candidate and its total length [result units]. [S]</td></tr><tr><td><code>ArchitectureResult</code></td><td>-</td><td>Chosen candidate, well legs and one host leg sorted by identifier, objective, units and every candidate evaluation. [S]</td></tr><tr><td><code>optimize_manifold</code></td><td>wells (PlanarPoint, nonempty); host (PlanarPoint); candidates (ManifoldCandidate, nonempty); one unit tag; identifiers unique across all records.</td><td>Minimum of sum of hypot(well - candidate) + hypot(candidate - host) over the supplied candidates; an exact tie takes the smallest identifier. [S]</td></tr></tbody></table>
+<p class="caption">Table 2. Top-level public names of subsea_architecture.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Centre (3, 4): each well leg is hypot(3, 4) = 5 m and the host leg is 8 &minus; 4 = 4 m, so the total is 14 m. West (0, 4): well-a 4 m, well-b hypot(6, 4) = sqrt 52 = 7.211103 m, host hypot(3, 4) = 5 m, so the total is 16.211103 m. At-host (3, 8): each well leg is hypot(3, 8) = sqrt 73 = 8.544004 m and the host leg is 0, so the total is 17.088007 m. The centre candidate is shortest by 2.211103 m. In km every length scales by 0.001, so the total is 0.014 km. In the tie case both candidates give 2 sqrt 2 + 9 = 11.828427 m, and option-a is chosen because "option-a" sorts before "option-b" [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_subsea_architecture_module_report.py</code> writes the hand values out independently and checks them against the API replay and the committed <a href="results.json">results.json</a>. A result that chose the west candidate, or a host leg dropped from the total, must fail the oracle. The report must rebuild byte for byte, and the manifest digests must match [T]. <code>tests/field_development/test_subsea_architecture.py</code> holds the module's own tests, and <code>examples/field_development/subsea_architecture.py</code> runs the same three-candidate layout [S]. The comparator is planar geometry by hand; no installed route is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Candidate</th><th>API total [m]</th><th>Hand calculation [m]</th></tr></thead><tbody><tr><td>centre</td><td>14.000000</td><td>5 + 5 + 4 = 14</td></tr><tr><td>west</td><td>16.211103</td><td>4 + sqrt 52 + 5 = 9 + 7.211103 = 16.211103</td></tr><tr><td>at-host</td><td>17.088007</td><td>sqrt 73 + sqrt 73 + 0 = 17.088007</td></tr></tbody></table>
+<p class="caption">Table 3. Total planar length of each supplied candidate against the hand calculation.</p>
+<table><thead><tr><th>From</th><th>To</th><th>Length [m]</th></tr></thead><tbody><tr><td>well-a</td><td>centre</td><td>5.000000</td></tr><tr><td>well-b</td><td>centre</td><td>5.000000</td></tr><tr><td>centre</td><td>host</td><td>4.000000</td></tr></tbody></table>
+<p class="caption">Table 4. Legs of the chosen candidate.</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal</th></tr></thead><tbody><tr><td>Candidate named like a well</td><td>ValueError: duplicate identifier across wells, host or candidates</td></tr><tr><td>Host in km, wells and candidates in m</td><td>ValueError: wells, host and candidates must use the same units</td></tr><tr><td>Boolean coordinate</td><td>ValueError: coordinates must be finite real numbers, excluding booleans</td></tr><tr><td>NaN coordinate</td><td>ValueError: coordinates must be finite real numbers</td></tr><tr><td>Three coordinates</td><td>ValueError: coordinates must be an ordered pair of finite real numbers</td></tr><tr><td>Unit tag &#x27;deg&#x27; (geographic)</td><td>ValueError: units must be explicit planar &#x27;m&#x27; or &#x27;km&#x27;</td></tr><tr><td>No candidates</td><td>ValueError: candidates must be a finite nonempty sequence</td></tr><tr><td>Host given as a bare tuple</td><td>ValueError: host must be an explicit PlanarPoint record</td></tr><tr><td>Blank provenance</td><td>ValueError: provenance must be nonempty text without surrounding whitespace</td></tr><tr><td>Leg of 2e308 m</td><td>ValueError: leg length exceeds finite numeric range</td></tr></tbody></table>
+<p class="caption">Table 5. Refusals from the public API.</p>
+<p><a href="results.json">results.json</a> keeps the unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li>No defect was found in the reviewed paths: the objective, the order-independent sum, the identifier tie rule, the unit and identifier checks and the refusals in Table 5 [S, T].</li>
+<li>The search is over the supplied candidates only. A location between candidates can be shorter, for example the geometric median of the wells and host; the module does not search for it [S].</li>
+<li>A ManifoldCandidate record is also accepted as a well, because it is a PlanarPoint; its provenance is then ignored [S].</li>
+<li>NOT_EVALUATED: seabed routing, bathymetry, crossings, flowline sizing, pressure and thermal limits, installation feasibility and cost. The objective is a planar length, not a qualified route.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>A worked case on a cited public field layout should follow once one is held. The remaining #7104 groups include <code>subsea_bridge.py</code>, <code>architecture_patterns.py</code>, the layout and schematic modules, <code>benchmarks.py</code> and <code>fdp_summary</code>.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for field_development/subsea_architecture.py: public API review of PlanarPoint, ManifoldCandidate, FlowlineLeg, CandidateEvaluation, ArchitectureResult and optimize_manifold, worked by hand on a synthetic two-well star layout (centre 14 m, west 9 + sqrt 52 = 16.211 m, at-host 2 sqrt 73 = 17.088 m; centre chosen), an exact tie decided by identifier and the same layout in km. No defect found; no code change.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and example; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/subsea_architecture.py</code>; SHA-256: <code>f42c05d74e11ba552efbe3bceed48010bfa307f7011b4f307d8d8f256d2c5ad9</code></li><li><code>examples/field_development/subsea_architecture.py</code>; SHA-256: <code>184efff8c3160872702386be4b01e537a2e7f854f60478c0bec5ec92031bfc89</code></li><li><code>tests/field_development/test_subsea_architecture.py</code>; SHA-256: <code>4d86f7265ec4cbacc444bd50e7bb97e47ae412683a5dd7bf5b8b650c30ff67b1</code></li><li><code>scripts/reports/build_field_development_subsea_architecture_module_report.py</code>; SHA-256: <code>e4b1a5c43cc78fc1a0259ac4f9c3ccaad3348475c4313fb53c634358c62227a9</code></li><li><code>tests/reporting/test_field_development_subsea_architecture_module_report.py</code>; SHA-256: <code>c009726688327b023ed8974c860305afdff7ff140676db3d280b755d86c3770f</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"inputs": {"candidates": [["west", [0.0, 4.0], "synthetic west option"], ["centre", [3.0, 4.0], "synthetic centre option"], ["at-host", [3.0, 8.0], "synthetic host option"]], "host": ["host", [3.0, 8.0]], "tie": {"candidates": [["option-b", [1.0, 1.0], "synthetic"], ["option-a", [1.0, 1.0], "synthetic"]], "host": ["h", [1.0, 10.0]], "wells": [["w1", [0.0, 0.0]], ["w2", [2.0, 0.0]]]}, "wells": [["well-a", [0.0, 0.0]], ["well-b", [6.0, 0.0]]]}, "refusals": {"blank_provenance": "ValueError: provenance must be nonempty text without surrounding whitespace", "boolean_coordinate": "ValueError: coordinates must be finite real numbers, excluding booleans", "duplicate_identifier": "ValueError: duplicate identifier across wells, host or candidates", "empty_candidates": "ValueError: candidates must be a finite nonempty sequence", "geographic_units": "ValueError: units must be explicit planar 'm' or 'km'", "host_as_tuple": "ValueError: host must be an explicit PlanarPoint record", "leg_overflow": "ValueError: leg length exceeds finite numeric range", "mixed_units": "ValueError: wells, host and candidates must use the same units", "nan_coordinate": "ValueError: coordinates must be finite real numbers", "three_coordinates": "ValueError: coordinates must be an ordered pair of finite real numbers"}, "star": {"chosen": "centre", "chosen_provenance": "synthetic centre option", "evaluations": [["at-host", 17.08800749063506], ["centre", 14.0], ["west", 16.21110255092798]], "host_leg": ["centre", "host", 4.0], "objective": 14.0, "units": "m", "well_legs": [["well-a", "centre", 5.0], ["well-b", "centre", 5.0]]}, "star_km": {"chosen": "centre", "chosen_provenance": "synthetic centre option", "evaluations": [["at-host", 0.017088007490635063], ["centre", 0.014], ["west", 0.01621110255092798]], "host_leg": ["centre", "host", 0.004], "objective": 0.014, "units": "km", "well_legs": [["well-a", "centre", 0.005], ["well-b", "centre", 0.005]]}, "star_reversed_input": {"chosen": "centre", "chosen_provenance": "synthetic centre option", "evaluations": [["at-host", 17.08800749063506], ["centre", 14.0], ["west", 16.21110255092798]], "host_leg": ["centre", "host", 4.0], "objective": 14.0, "units": "m", "well_legs": [["well-a", "centre", 5.0], ["well-b", "centre", 5.0]]}, "tie": {"chosen": "option-a", "chosen_provenance": "synthetic", "evaluations": [["option-a", 11.82842712474619], ["option-b", 11.82842712474619]], "host_leg": ["option-a", "h", 9.0], "objective": 11.82842712474619, "units": "m", "well_legs": [["w1", "option-a", 1.4142135623730951], ["w2", "option-a", 1.4142135623730951]]}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/subsea_architecture.py: public API review of PlanarPoint, ManifoldCandidate, FlowlineLeg, CandidateEvaluation, ArchitectureResult and optimize_manifold, worked by hand on a synthetic two-well star layout (centre 14 m, west 9 + sqrt 52 = 16.211 m, at-host 2 sqrt 73 = 17.088 m; centre chosen), an exact tie decided by identifier and the same layout in km. No defect found; no code change.", "date": "2026-12-29", "revision": "A"}]</script></body></html>

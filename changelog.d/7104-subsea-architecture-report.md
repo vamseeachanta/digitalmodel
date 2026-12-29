@@ -1,0 +1,1 @@
+- `field_development` module report for `subsea_architecture.py` (`docs/reports/modules/field_development_subsea_architecture/`): manifold selection over supplied candidates worked by hand on a synthetic two-well layout (centre 14 m chosen; west 16.211 m; at-host 17.088 m), in km and for an exact tie; no defect found (part of #7104).
