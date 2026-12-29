@@ -25,13 +25,20 @@ CHANGES = [{
         "taken as 1 and gave a frequency."
     ),
 }, {
-    "revision": "B", "date": "2026-12-27",
+    "revision": "B", "date": "2026-12-26",
+    "change": "Reject empty output paths and preserve unrelated or edited files during rebuilds.",
+}, {
+    "revision": "C", "date": "2026-12-27",
     "change": (
         "Current profiles refuse Boolean quantities before interpolation or arithmetic. "
         "Linear profiles resolve cancellation at still water. A computed Reynolds "
         "number one rounding step below 1000 uses the inclusive boundary."
     ),
 }]
+MANIFEST_HEADER = {
+    "schema_version": 1,
+    "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+}
 SOURCES = [
     CORE, f"{PACKAGE}/models.py", f"{PACKAGE}/validation.py", f"{PACKAGE}/__init__.py",
     "scripts/reports/build_viv_analysis_module_report.py",
@@ -248,23 +255,58 @@ uv run python scripts/reports/build_viv_analysis_module_report.py --output-dir d
 
 The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
+Use an empty destination or an intact previous build. The builder checks
+the previous manifest against all four artifacts and the source digests in
+the page before writing. Save any edits separately before rebuilding.
 `tests/reporting/test_viv_analysis_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
 """
 
 
+def _check_outputs(directory, names):
+    """Accept an unused target set or a complete, unedited VIV report.
+
+    directory is a Path and names are the four artifact filenames. Reconstruct
+    the previous manifest from those files so a source update can still rebuild.
+    """
+    manifest = directory / "manifest.json"
+    targets = [directory / name for name in names] + [manifest]
+    for path in targets:
+        if path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_nlink > 1)):
+            raise ValueError(f"Unsafe report target: {path.name}")
+    if not any(path.exists() for path in targets):
+        return
+    if not all(path.is_file() for path in targets):
+        raise ValueError("Incomplete VIV report or missing manifest")
+    page = (directory / "index.html").read_text(encoding="utf-8")
+    sources = dict(re.findall(
+        r"<li><code>([^<]+)</code>; SHA-256: <code>([0-9a-f]{64})</code></li>", page))
+    if sources.keys() != set(SOURCES):
+        raise ValueError("Unexpected VIV report sources in manifest or page")
+    expected = {
+        **MANIFEST_HEADER,
+        "sources": sources,
+        "artifacts": {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
+                      for name in names},
+    }
+    if manifest.read_bytes() != json_text(expected).encode("utf-8"):
+        raise ValueError("Edited VIV report artifact or manifest")
+
+
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if not str(output_dir).strip():
+        raise ValueError("Empty output directory")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
+    _check_outputs(output_dir, outputs.keys())
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
-        "schema_version": 1,
-        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+        **MANIFEST_HEADER,
         "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
         "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},
     }
@@ -273,8 +315,11 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    build(parser.parse_args().output_dir)
+    parser.add_argument("--output-dir", required=True)
+    try:
+        build(parser.parse_args().output_dir)
+    except ValueError as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":

@@ -350,6 +350,8 @@ def load_fender_catalogue(path: str | Path) -> list[FenderRating]:
             raise ValueError(f"{path.name}: missing columns {', '.join(missing)}")
         rows = []
         for row in reader:
+            if None in row or None in row.values():
+                raise ValueError(f"{path.name}: wrong field count at line {reader.line_num}")
             fid = row["fender_id"].strip()
             try:
                 rating = FenderRating(
@@ -606,6 +608,8 @@ def fender_size_sensitivity(
     """
     design_energy_knm = _finite("design_energy_knm", design_energy_knm, positive=True)
     by_id = {f.fender_id: f for f in catalogue}
+    if len(by_id) != len(catalogue):
+        raise ValueError("duplicate fender_id in catalogue")
     base = by_id[base_id]
     ids = fender_ids if fender_ids is not None else [f.fender_id for f in catalogue]
     ids = [base_id] + [i for i in ids if i != base_id]

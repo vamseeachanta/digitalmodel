@@ -5,8 +5,13 @@
     "revision": "A"
   },
   {
+    "change": "Reject empty output paths and preserve unrelated or edited files during rebuilds.",
+    "date": "2026-12-26",
+    "revision": "B"
+  },
+  {
     "change": "Current profiles refuse Boolean quantities before interpolation or arithmetic. Linear profiles resolve cancellation at still water. A computed Reynolds number one rounding step below 1000 uses the inclusive boundary.",
     "date": "2026-12-27",
-    "revision": "B"
+    "revision": "C"
   }
 ]
