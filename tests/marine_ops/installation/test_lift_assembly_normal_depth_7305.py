@@ -23,7 +23,9 @@ import math
 from pathlib import Path
 
 import pytest
+import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.marine_ops.installation.lift_structure_cases import (
     airy_surface_elevation,
     airy_surface_slope,
@@ -140,6 +142,52 @@ def test_wave_kinematics_accept_the_sloped_snapshot():
     assert kin["point_m"] == pytest.approx([x, y, z_local + 0.5], abs=1e-12)
     assert kin["surface_elevation_m"] == pytest.approx(eta(x, y), abs=1e-12)
     assert kin["snapshot_surface_elevation_m"] == pytest.approx(eta(1.7, -1.8), abs=1e-12)
+
+
+def test_f01_lumped_cone_wave_drag_against_original_yaml():
+    # The original model is in still water. Apply the test wave to the
+    # converted assembly with its parent origin at still water level.
+    path = ROOT / "docs/domains/orcaflex/examples/raw/F01/F01 Lowered cone.yml"
+    model = yaml.safe_load(path.read_text(encoding="utf-8"))
+    env = model["Environment"]
+    cone = next(b for b in model["6DBuoys"] if b["Name"] == "Lumped Cone")
+    assert model["General"]["UnitsSystem"] == "SI"
+    assert validate.non_negative("WaveHeight", env["WaveTrains"][0]["WaveHeight"]) == 0
+    depth = validate.positive("WaterDepth", env["WaterDepth"])
+    rho = 1000 * validate.positive("Density", env["Density"])
+    assert (depth, rho) == (100, 1025)
+
+    wave = AiryWave(height=2, period=8, depth=depth, stretching="none")
+    hydro = assembly_lumped_hydrodynamics(
+        MANIFOLD.with_name("F01 Lowered cone"), "Lumped Cone", parent_depth_m=0,
+        surface_elevation_m=airy_surface_elevation(wave, time_s=1.5),
+        surface_slope=airy_surface_slope(wave, time_s=1.5),
+    )
+    assert hydro["water_density_kg_m3"] == rho
+    assert set(hydro["proportion_wet_by_part"]) == {"Lumped Cone", "Slam Buoy"}
+
+    # Original height and centre in metres. For a 1 m amplitude at t = 1.5 s,
+    # phase = -3 pi/8 and k = 0.062901655282 per metre from linear dispersion.
+    height = validate.positive("Height", cone["Height"])
+    x, y, z = validate.finite_values("CentreOfVolume", cone["CentreOfVolume"])
+    assert (x, y, z, height) == (0, 0, 2.567, 10)
+    phase = -3 * math.pi / 8
+    slope = -0.062901655282 * math.sin(phase)
+    wet = 0.5 + (math.cos(phase) - z) / (height * math.hypot(1, slope))
+    assert wet == pytest.approx(0.281936254, abs=1e-9)
+    assert hydro["proportion_wet_by_part"]["Lumped Cone"] == pytest.approx(wet, abs=1e-12)
+
+    kin = assembly_wave_kinematics(hydro, wave, time_s=1.5)
+    part = kin["by_part"]["Lumped Cone"]
+    assert part["point_m"] == pytest.approx([0.208294745, 0, -1.017271459], abs=1e-9)
+    u, w = 0.290824532, -0.676884529
+    assert part["velocity_m_s"] == pytest.approx([u, 0, w], abs=1e-9)
+    area = validate.non_negative_values("DragArea", cone["DragArea"])[0]
+    cd = validate.non_negative_values("DragForceCoefficient", cone["DragForceCoefficient"])[0]
+    assert (area, cd) == (52.5, 0.85)
+    force = 0.5 * rho * cd * area * wet * math.hypot(u, w) * u
+    assert force == pytest.approx(1381.511824, abs=1e-5)
+    assert assembly_wave_drag(hydro, kin)["force_n"][0] == pytest.approx(force, abs=1e-5)
 
 
 @pytest.mark.parametrize("heading, axis", [(0, 0), (90, 1)])

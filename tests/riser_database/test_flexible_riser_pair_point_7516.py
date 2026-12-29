@@ -15,12 +15,15 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.riser_database import flexible_riser_cases as cases
 from digitalmodel.riser_database.flexible_riser_cases import extract_row
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "docs/domains/orcaflex/examples/modular"
+LAZY = EXAMPLES / "A02/A02 Lazy S detailed"
 STEEP = EXAMPLES / "A02/A02 Steep S"
 PLIANT = EXAMPLES / "A02/A02 Pliant S"
 
@@ -54,6 +57,34 @@ def test_true_pairs_meet_at_one_buoy_frame_x_y(source, upper, lower, z_gap):
     down = row["lower_line"]["end_a"]["position_on_buoy_m"]
     assert max(abs(up[0] - down[0]), abs(up[1] - down[1])) < 1e-15
     assert abs(up[2] - down[2]) == pytest.approx(z_gap, abs=1e-9)
+
+
+def test_a02_converted_line_order_matches_original():
+    for source in (LAZY, STEEP):
+        path = EXAMPLES.parent / "raw/A02" / f"{source.name}.yml"
+        original = yaml.safe_load(path.read_text(encoding="utf-8"))["Lines"]
+        lines = cases._include(source, "07_lines.yml")["Lines"]
+        assert [line["Name"] for line in lines] == [line["Name"] for line in original]
+        if source == STEEP:
+            # The unnamed-line regression removes the last Steep S name.
+            assert lines[-1]["Name"] == '10" lower West'
+
+
+def test_lazy_s_detailed_north_set_connections():
+    groups = cases._include(LAZY, "01_general.yml")["Groups"]["Structure"]
+    assert groups['10" N set'] == "Risers and umbilicals"
+    members = {name for name, group in groups.items() if group == '10" N set'}
+    assert members == {'10" up N', '10" down N'}
+
+    lines = cases._include(LAZY, "07_lines.yml")["Lines"]
+    upper, lower = lines[0], lines[4]
+    assert (upper["Name"], lower["Name"]) == ('10" up N', '10" down N')
+    end_b = upper[cases._CONNECTION][1]
+    end_a = lower[cases._CONNECTION][0]
+    assert end_b[0] == end_a[0] == "Arch"
+    # Finite arch-frame coordinates in metres, allowing for export rounding.
+    assert validate.finite_values("End B", end_b[1:4]) == pytest.approx([-0.5, -3, 0.19], abs=1e-12)
+    assert validate.finite_values("End A", end_a[1:4]) == pytest.approx([0.5, -3, 0.19], abs=1e-12)
 
 
 def test_lazy_s_detailed_gutter_pair_is_refused():
