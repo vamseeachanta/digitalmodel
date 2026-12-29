@@ -44,6 +44,9 @@ from digitalmodel.common.validate import in_range, positive
 KG_PER_UNIT = {"per_tonne": 1000.0, "per_short_ton": 2000 * 0.45359237}
 STEEL_CATEGORIES = ("line_pipe", "steel_plate")
 FIRST_YEAR, LAST_YEAR = 1950, 2100
+# RFC 3986 sections 3.4 and 3.5 allow pchar, "/" and "?" in both components.
+# Check percent escapes separately across the entire URL.
+_QUERY_OR_FRAGMENT = re.compile(r"[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*")
 # Supported monetary currencies only. Exclude fund, metal, test and no-currency
 # codes. ISO 4217 overview https://www.iso.org/iso-4217-currency-codes.html
 # Code snapshot https://www.iban.com/currency-codes (November 2026).
@@ -108,8 +111,9 @@ def steel_rate_per_kg(row: dict, *, money_year: object, escalator=None) -> Sourc
 
     Pass a dict of nonempty text fields as in the module example. RATE_VALUE
     is a positive finite ASCII decimal (optional exponent), CURRENCY a supported
-    ISO 4217 code, SOURCE_URL an HTTPS URL and ACCESSED_DATE a calendar date
-    in YYYY-MM-DD form. The URL is checked for syntax only.
+    ISO 4217 code and ACCESSED_DATE a YYYY-MM-DD calendar date no later than
+    today (local date). SOURCE_URL must be an HTTPS URL with any query and
+    fragment in RFC 3986 syntax. Only the URL syntax is checked.
 
     Both years are in [1950, 2100]. MONEY_YEAR has four ASCII digits.
     ``money_year`` also accepts whole real scalars including NumPy integers.
@@ -139,8 +143,16 @@ def steel_rate_per_kg(row: dict, *, money_year: object, escalator=None) -> Sourc
     if currency not in SUPPORTED_CURRENCIES:
         raise ValueError(f"CURRENCY must be a supported ISO 4217 code, got {currency!r}")
     source_url = _text(row, "SOURCE_URL")
-    if (not source_url.startswith("https://") or not validators.url(source_url)
-            or re.search(r"%(?![0-9a-fA-F]{2})", source_url)):
+    # validators 0.22 checks only a query prefix and rejects "/" and "?" in fragments.
+    before_fragment, _, fragment = source_url.partition("#")
+    base, _, query = before_fragment.partition("?")
+    if (
+        not base.startswith("https://")
+        or not validators.url(base)
+        or re.search(r"%(?![0-9a-fA-F]{2})", source_url)
+        or not _QUERY_OR_FRAGMENT.fullmatch(query)
+        or not _QUERY_OR_FRAGMENT.fullmatch(fragment)
+    ):
         raise ValueError("SOURCE_URL must be a valid HTTPS URL")
     accessed = _text(row, "ACCESSED_DATE")
     try:
@@ -149,6 +161,8 @@ def steel_rate_per_kg(row: dict, *, money_year: object, escalator=None) -> Sourc
         raise ValueError("ACCESSED_DATE must be a calendar date in YYYY-MM-DD form") from None
     if parsed.isoformat() != accessed:
         raise ValueError("ACCESSED_DATE must use YYYY-MM-DD form")
+    if parsed > date.today():
+        raise ValueError("ACCESSED_DATE must not be in the future")
     if escalator is not None and not callable(getattr(escalator, "factor", None)):
         raise ValueError("escalator must provide a factor method")
     factor, basis = 1.0, "same money year, no index"

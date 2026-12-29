@@ -10,6 +10,7 @@ pi*0.025*0.475 = 0.011875 pi m^2; mass = 93218.75 pi kg; steel at 0.8 USD/kg
 = 74575 pi USD.
 """
 
+from datetime import date, timedelta
 from decimal import Decimal
 from math import isclose, nan, pi
 from types import SimpleNamespace
@@ -145,6 +146,31 @@ def test_unsupported_currency(code):
 def test_malformed_row_text(key, value):
     with pytest.raises(ValueError, match=key):
         prb.steel_rate_per_kg(_row(**{key: value}), money_year=2020)
+
+
+def test_access_date_allows_today_and_rejects_tomorrow():
+    today = date.today()
+    rate = prb.steel_rate_per_kg(_row(ACCESSED_DATE=today.isoformat()), money_year=2020)
+    assert rate.accessed_date == today.isoformat()
+    tomorrow = today + timedelta(days=1)
+    with pytest.raises(ValueError, match="ACCESSED_DATE"):
+        prb.steel_rate_per_kg(_row(ACCESSED_DATE=tomorrow.isoformat()), money_year=2020)
+
+
+@pytest.mark.parametrize("suffix", [
+    '?edition=1"', "?item={id}", '?edition=1&item="bad"', "?item=[id]",
+    '#edition=1"', "#item={id}", "?edition=1#item={id}", "#page=1#extra",
+])
+def test_malformed_query_or_fragment(suffix):
+    with pytest.raises(ValueError, match="SOURCE_URL"):
+        prb.steel_rate_per_kg(_row(SOURCE_URL="https://example.org/rate" + suffix),
+                              money_year=2020)
+
+
+def test_encoded_query_and_fragment_preserved():
+    url = "https://example.org/rate?edition=1%22&item=%7Bid%7D#page/2?item=%7bid%7d%22"
+    rate = prb.steel_rate_per_kg(_row(SOURCE_URL=url), money_year=np.int32(2020))
+    assert rate.source_url == url and url in rate.provenance
 
 
 def test_calendar_date_and_same_year_currency_preserved():
