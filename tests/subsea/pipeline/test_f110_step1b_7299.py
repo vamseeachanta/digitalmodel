@@ -194,6 +194,20 @@ def test_infinite_mode_pass_leaves_radius_decision_open():
         assert check[condition]["passed"] is False
 
 
+def test_assumed_period_pairing_with_load_between_capacities():
+    # Equal compression isolates the assumed pairing of operation with 100 years
+    # and design with 1 year. Only the 1,200 kN limit clears 1,100 kN.
+    loads = dict(s_op_n=1.1e6, s_des_n=1.1e6, s_inf_100yr_n=1.0e6, s_inf_1yr_n=1.2e6)
+    screen = no_buckling_check(**loads)
+    assert screen["operating_ratio"] == pytest.approx(11 / 10)
+    assert screen["design_ratio"] == pytest.approx(11 / 12)
+    flow = _flow(**loads, k_mb=1.5)
+    first = flow["path"][0]
+    assert first["operating"]["passed"] is screen["operating_ok"] is False
+    assert first["design"]["passed"] is screen["design_ok"] is True
+    assert flow["outcome"] == "maybe_buckling"
+
+
 def test_step_1b_identifies_unverified_provisions():
     screen = no_buckling_check(s_op_n=1, s_des_n=1, s_inf_100yr_n=2, s_inf_1yr_n=2)
     for result in (screen, _flow()):

@@ -70,7 +70,7 @@
     "revision": "N"
   },
   {
-    "change": "Record the 3 t minimum in the offshore dynamic factor and the constant R60 design factor from 50 t. The lift calculations are unchanged.",
+    "change": "Mark the 3 t minimum for the offshore dynamic factor and the constant R60 design factor from 50 t as assumed. The lift calculations are unchanged.",
     "date": "2026-12-29",
     "revision": "O"
   }

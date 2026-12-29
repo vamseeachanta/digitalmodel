@@ -76,6 +76,7 @@ def test_offshore_dynamic_factor_uses_three_tonne_minimum():
     for mass in (1, 3):
         assert n001_dynamic_factor(mass, "offshore") == pytest.approx(2.443376, abs=5e-7)
     html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"{N001}: Table 16-1 (assumed)" in html
     assert "1 + 0.25 (100 / max(mass, 3))^0.5" in html
 
 
@@ -87,5 +88,6 @@ def test_r60_design_factor_levels_off_at_fifty_tonnes():
         assert design == pytest.approx(2.2)
         assert design * 1.4 == pytest.approx(3.08)
     html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"{D273}: Table 3-4 (assumed)" in html
     assert "1.4 + 0.8 (50 / mass)^0.5 below 50 t, 2.2 at and above 50 t" in html
     assert "R60 design factor decreases as mass rises to 50 t and stays at 2.2 thereafter" in html
