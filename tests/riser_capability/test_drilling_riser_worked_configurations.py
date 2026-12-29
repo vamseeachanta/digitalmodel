@@ -229,9 +229,10 @@ def test_check_mode_reproduces_and_detects_drift(builder, tmp_path):
 
 
 def test_outputs_ignore_few_ulp_exp_differences(builder, monkeypatch):
-    """NumPy's AVX-512F float64 exp differs from libm by a few ULP but returns
-    x + 1 for |x| < 2**-54 (numpy v1.26.4 loops_exponent_log.dispatch.c.src,
-    lines 748 and 843). The committed bytes must survive that (#5614)."""
+    """Check four uniform shifts of exp results for nonzero inputs (#5614).
+
+    Agreement across NumPy builds and CPU dispatch paths remains assumed.
+    """
     import numpy as np
     from digitalmodel.drilling_riser import riser_response
 

@@ -1,10 +1,13 @@
 # Nightly failures on 21 December 2026
 
-[Full Matrix Sweep 50750743067](https://github.com/vamseeachanta/digitalmodel/actions/runs/50750743067)
-ran at `24d653026`. The twelve failures in [#5614](https://github.com/vamseeachanta/digitalmodel/issues/5614)
-include eight covered by later merges. Two checks failed again after #5672.
-The remaining two concern query time and reproducibility. No published engineering
-values, acceptance limits or report snapshots changed in this repair.
+The exact OCIMF lookup avoids interpolation at regular grid knots. The
+subsea workflows pin the OpenBLAS kernel on eligible CPUs. All nine riser
+files reproduce locally. Agreement across runner implementations is assumed.
+
+The earlier audit recorded twelve failures in #5614 from Full Matrix Sweep
+50750743067 at `24d653026`. The run log is unconfirmed here. Later merges
+covered eight failures. Two checks failed again after #5672. The remaining
+two concern query time and reproducibility.
 
 | Failing test | Cause | Fix | PR |
 | --- | --- | --- | --- |
@@ -31,21 +34,28 @@ one or two relative differences. All stored periods, verdicts and Markdown
 matched. Haswell reproduced all nine current files byte for byte. CPUs without
 AVX2 and FMA keep their native kernel and can still show the rounding difference.
 
-On a self-hosted Linux X64 runner, the 23 Dec sweep
-([run 50999179503](https://github.com/vamseeachanta/digitalmodel/actions/runs/50999179503),
-commit `a1b2a34c45`) passed this byte check with its native kernel. The
-762 m results JSON and its YAML input are unchanged at this branch. The
-builder, the hand checks and the stack-up module have changed since then. The
-1524 m and 3048 m files (#5637) came later. Neither has yet run on that runner
-class. Their match there is assumed until the first push run of the subsea
-domain after merge. The static solver uses `np.exp`. An AVX-512 CPU
-takes NumPy's own float64 exp, which returns `x + 1` for |x| < 2⁻⁵⁴
-([NumPy v1.26.4 source, lines 748 and 843](https://github.com/numpy/numpy/blob/v1.26.4/numpy/core/src/umath/loops_exponent_log.dispatch.c.src#L748-L843)).
-`test_outputs_ignore_few_ulp_exp_differences` shifts every other exp value by
-±1 and ±4 ULP and all nine files stay byte-identical. Shifting `exp(0)` as
-well changes them. With the Haswell kernel pinned, any remaining runner
-difference would come from glibc's scalar `math` functions. Their agreement is
-assumed.
+The earlier audit reported a Linux x64 pass at 762 m in the 23 Dec sweep
+(run 50999179503, commit `a1b2a34c45`). The run result is unconfirmed here.
+The 762 m results JSON and YAML input have the same Git blobs at both
+revisions. The builder, hand checks and stack-up module have since changed.
+The 1,524 m and 3,048 m files (#5637) came later. Their agreement on that
+runner is assumed pending a direct subsea byte comparison.
+
+The static solver calls `np.exp` on contiguous float64 arrays. NumPy 1.26.4
+selects the implementation by build and runtime CPU dispatch. Its
+[Linux x86-64 build](https://github.com/numpy/numpy/blob/v1.26.4/numpy/core/meson.build)
+enables SVML [by default](https://github.com/numpy/numpy/blob/v1.26.4/meson_options.txt)
+when it includes the AVX512_SKX target. With that target selected and SVML
+linked, the [double-precision loop](https://github.com/numpy/numpy/blob/v1.26.4/numpy/core/src/umath/loops_exponent_log.dispatch.c.src)
+uses `simd_exp_f64` and `__svml_exp8` for contiguous, non-overlapping arrays.
+The small-input `x + 1` shortcut belongs to the alternative AVX512F loop.
+
+`test_outputs_ignore_few_ulp_exp_differences` keeps `exp(±0)` exact and
+uniformly shifts results for nonzero inputs by +1, −1, +4 or −4 ULP.
+All nine files match the local baseline byte for byte in each case.
+The control shifts every result by +1 ULP, including at zero, and the
+output changes. These four uniform shifts leave other rounding patterns
+untested. Pinning OpenBLAS leaves NumPy's dispatch independent.
 
 The merged lookup and main returned identical coefficients by `repr` for
 1,776 queries (10,656 values). The sample generator produced 13 × 3 knots
@@ -84,3 +94,8 @@ gives 7,705,192.48 N at the same point, 32.13 % lower. That atlas is no
 longer used as a reference.
 
 [pr]: https://github.com/vamseeachanta/digitalmodel/pulls?q=is%3Apr+head%3Adesk%2Fnightly-feed-2
+
+## Continual improvement
+
+Record the NumPy build, active CPU dispatch and OpenBLAS kernel alongside
+future riser byte comparisons so that a mismatch can be reproduced.
