@@ -67,6 +67,9 @@ def _workflow_config(settings: dict[str, Any]) -> SimpleNamespace:
     wire_factor = _float(constants, "wire_allowable_factor")
     if not 0 < wire_factor <= 1:
         raise ValueError("wire_allowable_factor must be in (0, 1]")
+    rigging_mass = _float(constants, "rigging_mass_kg")
+    if rigging_mass < 0:
+        raise ValueError("rigging_mass_kg must be non-negative")
     splash = _float(constants, "daf_splash")
     if splash <= 0:
         raise ValueError("daf_splash must be positive")
@@ -80,7 +83,7 @@ def _workflow_config(settings: dict[str, Any]) -> SimpleNamespace:
         daf_liftoff=_optional_float(constants, "daf_liftoff"),
         lift_location=constants.get("lift_location"),
         daf_splash=splash,
-        rigging_mass_kg=_float(constants, "rigging_mass_kg"),
+        rigging_mass_kg=rigging_mass,
         cs_slamming=_float(constants, "cs_slamming"),
         cd_cylinder=_float(constants, "cd_cylinder"),
         ca_cylinder=_float(constants, "ca_cylinder"),

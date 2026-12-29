@@ -41,16 +41,32 @@ RISKCLS = {"Low": "rk-low", "Medium": "rk-med", "High": "rk-high", "Critical": "
 LIVE_WEATHER_MONITOR_WIDGET = """<script>
 const ENV = __ENV_JS__;
 const TPGRID = __TP_JS__;
-// interpolate limiting Hs at a given Tp for an operation
 function hsLimitAt(op, tp){
-  if(!ENV[op] || !Number.isFinite(tp)) return NaN;
+  if(!ENV[op] || !Number.isFinite(tp) || tp<=0) return NaN;
+  let limit = gridLimitAt(op, tp);
+  for(const model of ENV[op].snap_models || []){
+    // Solve the snap balance in wave velocity u = pi*Hs/Tp. The stable
+    // positive root also covers inertia alone (k_qs = 0).
+    const {k_qs, k_in, v_low, target} = model;
+    const margin = target - k_qs*v_low*v_low;
+    if(margin<0) return NaN;
+    const b = 2*(k_qs*v_low + Math.PI*k_in/tp);
+    const u = 2*margin/(b + Math.sqrt(b*b + 4*k_qs*margin));
+    limit = Math.min(limit, u*tp/Math.PI);
+  }
+  return limit;
+}
+function gridLimitAt(op, tp){
   const e = ENV[op].hs_by_tp, status = ENV[op].status_by_tp; const ks = TPGRID;
   const at = t => { const k=t.toFixed(1);
     return e[k] != null && (!status || status[k]==='evaluated') ? e[k] : NaN; };
   for(const t of ks){ if(tp===t) return at(t); }
-  if(tp<=0 || tp<ks[0] || tp>ks[ks.length-1]) return NaN;
+  if(tp<ks[0] || tp>ks[ks.length-1]) return NaN;
   for(let i=0;i<ks.length-1;i++){ if(tp>=ks[i]&&tp<=ks[i+1]){
     const a=at(ks[i]), b=at(ks[i+1]);
+    // Older payloads only have sampled limits. Upward force at fixed Hs
+    // decreases with period, so retain the lower bound across the interval.
+    if(ENV[op].sampled_only) return Math.min(a,b);
     return a+(b-a)*(tp-ks[i])/(ks[i+1]-ks[i]); } }
   return NaN;
 }
@@ -617,7 +633,10 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
                 s.get("combined_hs_by_tp", s["hs_by_tp"]).get(key) for s in SZ
             ]
             limits[key] = None if None in values else min(values)
-        monitor["heavy_lift"] = dict(heavy, hs_by_tp=limits)
+        models = [s["snap_model"] for s in SZ if "snap_model" in s]
+        monitor["heavy_lift"] = dict(
+            heavy, hs_by_tp=limits, snap_models=models, sampled_only=len(models) < len(SZ),
+        )
     script = _live_monitor_script(monitor, TP, DPCLASS)
 
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">

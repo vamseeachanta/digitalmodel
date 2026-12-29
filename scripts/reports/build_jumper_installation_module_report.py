@@ -29,6 +29,9 @@ CHANGES = [{
     "revision": "B", "date": "2026-12-26",
     "change": "Include submerged steel rigging in static lowering tension. Use unrounded "
               "utilisations for decisions and reject invalid inputs before export.",
+}, {
+    "revision": "C", "date": "2026-12-29",
+    "change": "Reject negative rigging mass in the workflow and the lowering calculation. Zero rigging mass remains valid.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "calculations.py", "workflow.py")

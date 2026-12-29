@@ -1067,9 +1067,6 @@ def test_monitor_dp_sources(monitor_data):
 def test_monitor_forecast(monitor_data, peak, height, structure, expected):
     """Run the emitted widget at UTC noon in a UTC-6 browser."""
     import copy
-    import json
-    import os
-    import subprocess
 
     data = copy.deepcopy(monitor_data)
     data["tp_grid_s"] = [6, 8, 10, 16]
@@ -1080,6 +1077,38 @@ def test_monitor_forecast(monitor_data, peak, height, structure, expected):
             row["combined_hs_by_tp"] = dict.fromkeys(limits, structure)
     else:
         data["splashzone"] = []
+    _check_monitor(data, peak, height, expected)
+
+
+@pytest.mark.parametrize("height, verdict", [(0.73, "MARGINAL"), (0.72, "MARGINAL"), (0.71, "GO")])
+def test_monitor_between_structure_periods(monitor_data, height, verdict):
+    import copy
+
+    data = copy.deepcopy(monitor_data)
+    grid = data["tp_grid_s"] = [6, 10, 14]
+    vessel = {"hs_by_tp": {f"{t:.1f}": 1.1 for t in grid}, "alpha": 1.0}
+    data["envelopes"]["heavy_lift"] = vessel
+    structure = {
+        "mass_properties": {"submerged_weight_kn": 20, "displaced_volume_m3": 20},
+        "projected_areas": {"bottom_m2": 5},
+        "hydrodynamic_coefficients": {
+            "slamming_coefficient_Cs": 3, "drag_coefficient_Cd": 1,
+            "added_mass_coefficient_Ca": 1,
+        },
+    }
+    data["splashzone"] = calc.compute_splashzone_set(
+        [{"item": "Lift", "catalog_record": structure}], grid, vessel,
+    )
+    # At 8 s, 10250*(pi*Hs/8 + 0.5)^2 + 41000*2*pi^2*Hs/64 = 20000/1.3
+    # gives Hs = 0.71999 m. The rounded display value is already too high.
+    _check_monitor(data, 8, height, "limit 0.72 m", verdict)
+
+
+def _check_monitor(data, peak, height, expected, verdict=None):
+    import json
+    import os
+    import subprocess
+
     widget = render_pamphlet_html(data).split("<script>")[-1].split("refresh(); setInterval")[0]
     script = f"const peak={json.dumps(peak)}, height={height};" + """
 const elements={}, document={getElementById(id){return elements[id] ||= {value:1}}};
@@ -1096,5 +1125,9 @@ async function fetch(url){
         ["node", "-e", script], env={**os.environ, "TZ": "Etc/GMT+6"}, text=True))
     lift = elements["golist"]["innerHTML"].split("DP station-keep")[0]
     assert expected in lift
-    assert "NO-GO" in lift or "UNAVAILABLE" in lift
-    assert "No heavy-lift window" in elements["win"]["innerHTML"]
+    if verdict:
+        assert f">{verdict}</div>" in lift
+    else:
+        assert "NO-GO" in lift or "UNAVAILABLE" in lift
+    window = "~1 h long" if verdict == "GO" else "No heavy-lift window"
+    assert window in elements["win"]["innerHTML"]

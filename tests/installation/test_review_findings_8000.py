@@ -83,6 +83,23 @@ def test_sweep_rigging():
     assert result["utilisation"] > 1
 
 
+def test_lowering_rejects_negative_rigging_before_wire_check(sweep_settings):
+    from digitalmodel.installation.jumper_installation.workflow import _workflow_config
+
+    sweep_settings["constants"]["rigging_mass_kg"] = 0
+    config = _workflow_config(sweep_settings)
+    ship = dict(SHIP, crane_main=dict(SHIP["crane_main"], main_wire_mbl_te=21))
+    out = jc.calc_phase_4_lowering(SPAN, PIPE, ship, 3000, 2, config=config)
+    # Pipe and wire alone give 700 * 40 + 50 * 3000 N, MBL factor 0.85.
+    assert out["static_tension_kn"] == 178
+    assert out["allowable_te"] == 17.85
+    assert out["max_tension_te"] == 18.48
+    assert out["status"] == "FAIL"
+    config.rigging_mass_kg = -1500
+    with pytest.raises(ValueError, match="rigging_mass_kg"):
+        jc.calc_phase_4_lowering(SPAN, PIPE, ship, 3000, 2, config=config)
+
+
 def test_sweep_duplicate_selection(sweep_settings):
     from digitalmodel.installation.jumper_installation.workflow import _workflow_config
 
@@ -103,6 +120,7 @@ def test_sweep_unrounded_summary(sweep_settings, tmp_path):
 
 
 @pytest.mark.parametrize("section,key,value", [
+    ("constants", "rigging_mass_kg", -1500),
     ("constants", "wire_allowable_factor", 1.5),
     ("constants", "daf_splash", 0),
     ("lift_span_model", "lift_span_m", True),

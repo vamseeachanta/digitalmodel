@@ -286,7 +286,9 @@ def calc_phase_4_lowering(
     )
     if wire_factor > 1:
         raise ValueError("wire_allowable_factor cannot exceed 1")
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
+    rigging_kg = _checked_real(
+        _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG), "rigging_mass_kg", positive=False,
+    )
     depth = _checked_real(depth, "water depth depth_m", positive=False)
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
 

@@ -8,5 +8,10 @@
     "change": "Include submerged steel rigging in static lowering tension. Use unrounded utilisations for decisions and reject invalid inputs before export.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Reject negative rigging mass in the workflow and the lowering calculation. Zero rigging mass remains valid.",
+    "date": "2026-12-29",
+    "revision": "C"
   }
 ]
