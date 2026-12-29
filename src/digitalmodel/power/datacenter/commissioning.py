@@ -17,9 +17,8 @@ Process sources, cited by document and section name:
 * NETA Acceptance Testing Specifications (ATS): the two test categories for
   each electrical device, visual and mechanical inspection and electrical
   tests, named by category.
-* NFPA 70E, Standard for Electrical Safety in the Workplace: establishing an
-  electrically safe work condition and the approach boundaries, for the gate
-  before any energized work.
+* NFPA 70E, Standard for Electrical Safety in the Workplace, informs the
+  assumed project screening rule for enclosure work.
 
 Locators are given to document and section-name level. Section, clause and
 table numbers were not checked against the standards in this run, so they are
@@ -37,7 +36,10 @@ from digitalmodel.common import validate
 ASHRAE_0 = "ASHRAE Guideline 0, The Commissioning Process (phase structure and construction checklists)"
 ASHRAE_11 = "ASHRAE Guideline 1.1, HVAC&R Technical Requirements for the Commissioning Process"
 NETA_ATS = "NETA Acceptance Testing Specifications (ATS), visual and mechanical inspection and electrical test categories"
-NFPA_70E = "NFPA 70E, Standard for Electrical Safety in the Workplace (electrically safe work condition, approach boundaries)"
+NFPA_70E = (
+    "assumed project screening rule informed by NFPA 70E, Standard for Electrical "
+    "Safety in the Workplace (electrically safe work condition, approach boundaries)"
+)
 
 SCREENING_NOTICE = (
     "Generated checklist for screening and planning. It is not a sign-off, not a "
@@ -564,7 +566,7 @@ def energization_readiness_check(
         result names that default as its basis. A reading equal to the limit
         (within a relative 1e-9) passes.
     safe_work_condition_confirmed:
-        Electrical equipment only: the caller confirms the NFPA 70E gate
+        Electrical equipment only: the caller confirms the assumed project rule
         returned as ``energized_work_gate`` (an electrically safe work
         condition established and the approach boundaries posted before any
         work inside the enclosure). The default ``False`` is not confirmed,
@@ -580,6 +582,8 @@ def energization_readiness_check(
         test_records_present, Sequence
     ):
         raise ValueError("test_records_present must be a sequence of record names")
+    if any(not isinstance(record, str) for record in test_records_present):
+        raise ValueError("test_records_present must contain only record names")
     unknown = sorted(set(test_records_present) - _KNOWN_RECORDS)
     if unknown:
         raise ValueError(
@@ -663,8 +667,8 @@ def energization_readiness_check(
         })
 
     energized_work_gate = (
-        "an electrically safe work condition shall be established, and the "
-        "approach boundaries posted, before any work inside the enclosure"
+        "assumed project screening rule: establish an electrically safe work "
+        "condition and post the approach boundaries before any work inside the enclosure"
         if electrical else
         "stored energy shall be isolated and the equipment locked out before any "
         "work inside the enclosure"
@@ -679,15 +683,15 @@ def energization_readiness_check(
         sources.add(NFPA_70E)
 
     not_established = []
-    if "ground_resistance" in required and r_ground is None:
+    if r_ground is None:
         not_established.append(
             "measured ground resistance value: not given, so the resistance screen "
-            "is not evaluated"
+            "was not performed"
         )
     if ground_resistance_limit_ohm is None:
         not_established.append(
             "project ground-resistance limit: not established. The assumed "
-            f"{limit:g} ohm screen needs confirmation against the project specification "
+            f"{limit:g} ohm default needs confirmation against the project specification "
             "and the requirements of the authority having jurisdiction. A supporting "
             "standard edition and clause are not established."
         )
