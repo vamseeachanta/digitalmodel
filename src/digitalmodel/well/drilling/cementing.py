@@ -32,6 +32,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+import numpy as np
+
 __all__ = ["CementingVolumes", "PlacementPressures", "PrimaryCementing"]
 
 # pi * diameter^2 / 4 [in^2] * 12 [in/ft] / (42 * 231) [in^3/bbl].
@@ -41,8 +43,12 @@ PSI_PER_PPG_FT = 12.0 / 231.0
 
 
 def _nonnegative(name: str, value: float) -> None:
-    """Reject nonfinite, negative and Boolean quantities."""
-    if isinstance(value, bool) or not math.isfinite(value) or value < 0.0:
+    """Reject nonfinite, negative and Boolean quantities, NumPy Booleans included.
+
+    ``np.True_`` is not a Python ``bool`` and ``math.isfinite`` takes it as
+    1.0, so an unguarded flag became a 100 % annular excess (#7856 F8).
+    """
+    if isinstance(value, (bool, np.bool_)) or not math.isfinite(value) or value < 0.0:
         raise ValueError(f"{name} must be finite and >= 0")
 
 
