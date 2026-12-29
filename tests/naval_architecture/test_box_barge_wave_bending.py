@@ -126,3 +126,27 @@ def test_result_feeds_midship_deflection():
     m0 = RHO * B * H * L**2 / (4 * math.pi**2) * 9.81e3
     expected = m0 * (L**2 / 16 + (L / (2 * math.pi)) ** 2) / (e_pa * i_m4)
     assert defl.midship_deflection_m == pytest.approx(expected, rel=1e-3)
+
+
+def test_trough_between_stations_is_refused():
+    """Review of #9495: a 50 m wave on two stations per strip samples only crests.
+
+    Mean draft 4.0 m minus the 4.5 m half height leaves -0.5 m at the troughs
+    (x = 25 m and 75 m), which the stations never see.
+    """
+    with pytest.raises(ValueError):
+        box_barge_wave_bending(
+            _uniform(), breadth_m=B, depth_m=D, water_density_t_m3=RHO,
+            wave_height_m=9.0, wave_length_m=50.0, case="hogging", stations_per_strip=2,
+        )
+
+
+def test_continuous_waterline_minimum_is_checked_between_stations():
+    """The analytic trough is found even when the grid resolves the wave."""
+    # 5 m wave, 50 m long: troughs at x = 25 and 75 m give 4.0 - 2.5 = 1.5 m.
+    out = box_barge_wave_bending(
+        _uniform(), breadth_m=B, depth_m=D, water_density_t_m3=RHO,
+        wave_height_m=5.0, wave_length_m=50.0, case="hogging", stations_per_strip=401,
+    )
+    assert out.equilibrium["min_draft_m"] == pytest.approx(1.5, abs=1e-6)
+    assert out.equilibrium["max_draft_m"] == pytest.approx(6.5, abs=1e-6)
