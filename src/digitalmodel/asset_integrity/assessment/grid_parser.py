@@ -54,7 +54,7 @@ def is_default_unit_range(index: pd.Index) -> bool:
 
 
 def _grid_csv(source: Union[str, IO], skip_rows: int, skip_footer: int) -> StringIO:
-    """Read a UTF-8 path or stream using the nonnegative counts checked by from_csv."""
+    """Read a UTF-8 path or stream with nonnegative integer skips checked by from_csv."""
     grid = StringIO(newline="")
     pending = 0
     with get_handle(source, "r", compression="infer", encoding="utf-8-sig") as handles:
@@ -73,7 +73,8 @@ def _grid_csv(source: Union[str, IO], skip_rows: int, skip_footer: int) -> Strin
                 pending += 1
                 continue
             if pending and grid.tell():
-                grid.write("\n" * pending)
+                # A lone LF would join a preceding CR and erase one station.
+                grid.write("\r\n" * pending)
             pending = 0
             grid.write(line)
     grid.seek(0)

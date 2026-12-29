@@ -181,6 +181,27 @@ class TestGridParserFromCSV:
         assert grid.index.tolist() == [0, 1]
         np.testing.assert_array_equal(grid, np.full((2, 2), 0.4))
 
+    @pytest.mark.parametrize("source", ["path", "bytes", "text"])
+    @pytest.mark.parametrize("header, prefix", [(np.int32(0), ""), ((0, 1), "x,UT,UT\r")])
+    def test_blank_station_between_cr_records(self, source, header, prefix, tmp_path):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+        from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
+
+        text = prefix + "x,A,B\r0,.4,.4\r\r2,.4,.4\r"
+        path = tmp_path / "grid.csv"
+        path.write_bytes(text.encode())
+        data = {"path": str(path), "bytes": io.BytesIO(text.encode()), "text": io.StringIO(text)}
+        grid = GridParser.from_csv(data[source], header=header, index_col=np.int32(0))
+
+        assert grid.shape == (3, 2)
+        np.testing.assert_allclose(grid.index, [0, np.nan, 2])
+        assert grid.iloc[1].isna().all()
+        assert GridParser.unmeasured_count(grid) == 2
+        result = Level2Engine("GML", 12, 0.5, 0.4).evaluate(grid)
+        assert result["t_am_in"] == pytest.approx(0.4)
+        assert result["rsf"] == pytest.approx(1.0)
+        assert result["verdict"] == "NOT_EVALUATED"
+
     def test_skipped_cr_lines_preserve_quoted_header_line_break(self):
         from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
 
