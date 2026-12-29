@@ -40,7 +40,7 @@
     "revision": "H"
   },
   {
-    "change": "F1 follow-up. Rig rejects non-finite max_aws_mps and spin_ratio settings. The force calculations accept finite NumPy real scalars and Rig accepts positive NumPy integer counts.",
+    "change": "F1 follow-up. Rig rejects non-finite max_aws_mps and spin_ratio settings. The force calculations accept finite NumPy real scalars and Rig accepts positive NumPy integer counts. Both reject NumPy durations.",
     "date": "2026-12-29",
     "revision": "J"
   }

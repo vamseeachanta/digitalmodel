@@ -248,7 +248,7 @@ def test_sources_match_the_reviewed_revision_except_documented_corrections():
             # Pin the F1 implementation independently of revision G's docstring.
             implementation = (ROOT / path).read_bytes().split(b'"""', 2)[2]
             assert hashlib.sha256(implementation).hexdigest() == (
-                "4e632ae6b52ab8083056ecae3293f2e668556ded6e07e5e48e5987190c2883d8"
+                "63164d6c1e0d8e1d4e9ee550590758bdd84e4324b7ba862c98758b860273cefa"
             )
         if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
             changed.add(path)

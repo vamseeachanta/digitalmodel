@@ -89,3 +89,36 @@ def test_rotor_requires_finite_spin(value):
     rotor = RotorCoefficients((0, 4), (0, 10), (0, 1), SRC, cp=(0, 0.2))
     with pytest.raises(ValueError, match="spin_ratio"):
         _rig(rig_type="rotor_sail", coefficients=rotor, spin_ratio=value)
+
+
+@pytest.mark.parametrize("field", [
+    "count", "area_m2", "z_ref_m", "heel_lever_m", "max_aws_mps", "spin_ratio",
+])
+def test_rig_rejects_nanosecond_duration(field):
+    with pytest.raises(ValueError, match=field):
+        _rig(**{field: np.timedelta64(5, "ns")})
+
+
+@pytest.mark.parametrize("function, inputs", [
+    (sail_forces, dict(aws_mps=10, awa_deg=90, rho=1.225)),
+    (force_from_coefficient, dict(coefficient=1, aws_mps=10, area_m2=100, rho=1.225)),
+    (heel_angle_deg, dict(heel_moment_nm=1, displacement_t=1000, gm_m=2, g=9.80665)),
+])
+@pytest.mark.parametrize("bad", [
+    np.timedelta64(5, "ns"), np.timedelta64(5, "s"), np.datetime64("2026-01-01"),
+    True, np.bool_(True), np.ma.masked, NAN, None, 1 + 0j, np.complex64(1), "5 ns",
+])
+def test_force_and_heel_require_real_scalars(function, inputs, bad):
+    args = (_rig(),) if function is sail_forces else ()
+    for field in inputs:
+        with pytest.raises(ValueError, match=field):
+            function(*args, **{**inputs, field: bad})
+
+
+def test_rig_requires_matching_polar_and_text_name():
+    with pytest.raises(ValueError, match="coefficients"):
+        _rig(coefficients=None)
+    with pytest.raises(ValueError, match="name"):
+        _rig(name=None)
+    with pytest.raises(ValueError, match="rig"):
+        sail_forces(None, 10, 90)

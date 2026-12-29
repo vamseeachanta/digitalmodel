@@ -39,9 +39,10 @@ from __future__ import annotations
 import math
 from bisect import bisect_right
 from dataclasses import dataclass, field
-from numbers import Integral, Real
+from numbers import Integral
 from typing import Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.wind_propulsion.sources import Source
 
 #: Air density [kg/m^3], MEPC.1/Circ.896 para 2.4.3.1.6.2.
@@ -55,15 +56,14 @@ RIG_TYPES = ("square_rig", "wing_sail", "rotor_sail", "other")
 
 
 def _finite(name: str, value: float, *, minimum: float | None = None, strict: bool = False) -> float:
-    """Return ``value`` if it is a finite real number above the bound; else ValueError."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    """Accept finite real scalars, with an optional inclusive or strict lower bound."""
     try:
-        number = float(value)
-    except (TypeError, OverflowError) as exc:
-        raise ValueError(f"{name} must be a finite number") from exc
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be finite, got {value}")
+        number = validate.finite(name, value)
+        if minimum is not None:
+            minimum = validate.finite("minimum", minimum)
+    except TypeError as exc:
+        # The force and performance APIs report invalid inputs as ValueError.
+        raise ValueError(str(exc)) from exc
     if minimum is not None and (number <= minimum if strict else number < minimum):
         relation = ">" if strict else ">="
         raise ValueError(f"{name} must be finite and {relation} {minimum:g}, got {value}")
@@ -193,6 +193,11 @@ class RotorCoefficients:
 class Rig:
     """One rig installation (``count`` identical units, forces summed).
 
+    Supply a text name and the polar for the rig type. Numeric inputs must
+    be finite real scalars. Area and reference height must be positive,
+    count a positive integer, and the heel lever may be signed. The wind
+    limit and spin ratio are optional except that a rotor needs a spin ratio.
+
     ``area_m2`` is per unit: sail area for a square rig or wing, projected
     area ``height * diameter`` for a rotor. ``z_ref_m`` is the reference
     height above the waterline used for the wind correction (Circ.896
@@ -214,8 +219,10 @@ class Rig:
     name: str = ""
 
     def __post_init__(self) -> None:
-        if self.rig_type not in RIG_TYPES:
+        if not isinstance(self.rig_type, str) or self.rig_type not in RIG_TYPES:
             raise ValueError(f"rig_type must be one of {RIG_TYPES}")
+        if not isinstance(self.name, str):
+            raise ValueError("name must be text")
         for name in ("area_m2", "z_ref_m"):
             object.__setattr__(self, name, _finite(name, getattr(self, name), minimum=0.0, strict=True))
         object.__setattr__(self, "heel_lever_m", _finite("heel_lever_m", self.heel_lever_m))
@@ -223,12 +230,14 @@ class Rig:
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, _finite(name, value))
-        if isinstance(self.count, bool) or not isinstance(self.count, Integral) or self.count < 1:
+        # NumPy durations can satisfy Integral. Validate before converting to int.
+        _finite("count", self.count, minimum=1)
+        if not isinstance(self.count, Integral):
             raise ValueError("count must be an integer >= 1")
         object.__setattr__(self, "count", int(self.count))
-        is_rotor = isinstance(self.coefficients, RotorCoefficients)
-        if is_rotor != (self.rig_type == "rotor_sail"):
-            raise ValueError("rotor_sail needs RotorCoefficients; other rigs AngleCoefficients")
+        is_rotor = self.rig_type == "rotor_sail"
+        if not isinstance(self.coefficients, RotorCoefficients if is_rotor else AngleCoefficients):
+            raise ValueError("coefficients must be RotorCoefficients for rotors and AngleCoefficients otherwise")
         if is_rotor and self.spin_ratio is None:
             raise ValueError("rotor_sail needs a spin_ratio setting")
 
@@ -264,9 +273,13 @@ class SailForces:
 def sail_forces(rig: Rig, aws_mps: float, awa_deg: float, rho: float = RHO_AIR_CIRC896) -> SailForces:
     """Forces of all units of ``rig`` in one apparent wind (AWS at ``z_ref``).
 
+    Supply a Rig and finite real scalars. Speed must be nonnegative,
+    density positive and the angle may be signed.
     ``awa_deg`` of the result is folded to [0, 180]; ``side_force_n`` and
     ``heel_moment_nm`` carry ``side_sign(awa_deg)`` of the input angle.
     """
+    if not isinstance(rig, Rig):
+        raise ValueError("rig must be a Rig")
     aws_mps = _finite("aws_mps", aws_mps, minimum=0.0)
     rho = _finite("rho", rho, minimum=0.0, strict=True)
     awa_deg = _finite("awa_deg", awa_deg)
@@ -308,7 +321,11 @@ def sail_forces_true_wind(
 
 def force_from_coefficient(coefficient: float, aws_mps: float, area_m2: float, rho: float = RHO_AIR_CIRC896) -> float:
     """``F = C 0.5 rho AWS^2 A`` [N]: thrust from CFx (Circ.896 para 2.4.3.1.6,
-    Li et al. 2021 Eq. 4) or side force from a heel coefficient."""
+    Li et al. 2021 Eq. 4) or side force from a heel coefficient.
+
+    All inputs are finite real scalars. The coefficient may be signed,
+    speed must be nonnegative and area and density must be positive.
+    """
     coefficient = _finite("coefficient", coefficient)
     aws_mps = _finite("aws_mps", aws_mps, minimum=0.0)
     area_m2 = _finite("area_m2", area_m2, minimum=0.0, strict=True)
@@ -319,15 +336,15 @@ def force_from_coefficient(coefficient: float, aws_mps: float, area_m2: float, r
 def heel_angle_deg(heel_moment_nm: float, displacement_t: float, gm_m: float, g: float = 9.80665) -> float:
     """Steady heel angle from the small-angle righting moment ``Delta g GM sin(phi)``.
 
+    Use a finite signed moment and finite positive displacement, GM and
+    gravity. The moment magnitude must be below the righting moment scale.
     Screening only: valid while GZ is linear in heel; the stability file of
     the ship governs (Circ.896 2.4.4.4).
     """
     displacement_t = _finite("displacement_t", displacement_t, minimum=0.0, strict=True)
     gm_m = _finite("gm_m", gm_m, minimum=0.0, strict=True)
-    if not math.isfinite(g) or g <= 0.0:
-        raise ValueError(f"g must be finite and positive, got {g}")
-    if not math.isfinite(heel_moment_nm):
-        raise ValueError(f"heel_moment_nm must be finite, got {heel_moment_nm}")
+    g = _finite("g", g, minimum=0.0, strict=True)
+    heel_moment_nm = _finite("heel_moment_nm", heel_moment_nm)
     s = heel_moment_nm / (displacement_t * 1000.0 * g * gm_m)
     if abs(s) >= 1.0:
         raise ValueError("heel moment exceeds the linear righting-moment range")
