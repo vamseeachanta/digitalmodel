@@ -106,7 +106,13 @@ class StiffOverSoftClay:
     def su_crust_used_kpa(self) -> float:
         return self.su_crust_kpa * (self.crust_cone_factor or 1.0)
 
+    def _check_depth(self, depth_m: float) -> None:
+        finite("depth_m", depth_m)
+        if depth_m > self.soft_bottom_m:
+            raise ValueError("depth_m extends below soft_bottom_m")
+
     def overburden_kpa(self, depth_m: float) -> float:
+        self._check_depth(depth_m)
         crust = min(depth_m, self.crust_thickness_m)
         soft = max(0.0, depth_m - self.crust_thickness_m)
         return self.crust_weight_kn_m3 * crust + self.soft_weight_kn_m3 * soft
@@ -115,6 +121,10 @@ class StiffOverSoftClay:
 def net_pressure_kpa(profile: StiffOverSoftClay, diameter_m: float, depth_m: float,
                      factor: float) -> tuple[float, str]:
     """Net bearing pressure and mechanism at a bearing-plane depth."""
+    profile.validate()
+    profile._check_depth(depth_m)
+    finite("diameter_m", diameter_m, strict=True)
+    finite("factor", factor, strict=True)
     k = profile.soft_gradient_kpa_m
     if k > 0.0:
         if factor != FACTORS["punching_6.34"]:

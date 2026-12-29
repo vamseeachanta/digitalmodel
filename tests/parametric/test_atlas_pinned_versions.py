@@ -1,5 +1,6 @@
 """Previously published atlas versions stay loadable by explicit ID (PR #2164 r1)."""
 
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -21,3 +22,13 @@ def test_drilling_riser_operability_versions_load(atlas_id):
 def test_default_points_at_current_version():
     atlas = Atlas.load(ROOT, "drilling_riser_operability")
     assert atlas.atlas_id == "f6477a8788c1"  # Full-precision station utilisation (FIX 059).
+
+
+def test_riser_fatigue_grid_bytes_unchanged():
+    """Compare both published payloads independently of the provenance index."""
+    directory = ROOT / "riser_fatigue"
+    previous = (directory / "691ba19d5142/grid.parquet").read_bytes()
+    rebuilt = (directory / "8c59f41db2ce/grid.parquet").read_bytes()
+    assert rebuilt == previous
+    assert sha256(rebuilt).hexdigest() == "c96e6cc7c319e772f3625636a484f9eb092231d269affb6b26ac9319b1d28438"
+    assert len(Atlas.load(ROOT, "riser_fatigue", "8c59f41db2ce").grid) == 25

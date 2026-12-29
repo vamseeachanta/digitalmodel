@@ -1,19 +1,21 @@
 {
   "artifacts": {
-    "README.md": "fe111296bea82932b4b65d11d40307096eae7d46f5470e50a77c4380572ab431",
-    "changes.json": "1115aa10aeb77125ff49db51499a2a12f3067dd9eae8564925d458cba6465c51",
-    "index.html": "815c6721d2184383fc1eb403b7a9667a4214611564d707fbd4569dc3493a7eff",
-    "results.json": "1afd3c709c370efce120540e1e9eb9a042c59820f372ba89201b7e86c45be0a3"
+    "README.md": "f86ee19b6ad0334f2f24749a2c477dad201e19b7c2fbdd54e922210fa1d3b244",
+    "changes.json": "a7751e4bb43efe61bd2b06fc834f1b693445ffadcf218fbb9b562eba98e3a8f0",
+    "index.html": "9ef2b69731d205b3a3e6b917daa5012199fd60ecbe077a0e2d0534195de26cd0",
+    "results.json": "6283aaed50fa8cf23da500b1208a61339bd23c501b08f2c2c0d4f2574e149fc8"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "52d1888f664e71f65d5ed16c86c619069888ba37c5ac1ad8beec76d7ba276e64",
+    "scripts/reports/build_power_module_report.py": "37a413ac919a5018035550b810a3d4019a152a1c2aaa660eaa1dd6113ee8689a",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
     "src/digitalmodel/power/analysis/load_flow.py": "361853bdf7fb69f9db142dc4f4c58ac94f1fb7938ad276c414239ffdddb56db8",
     "src/digitalmodel/power/commissioning/test_sequence_validator.py": "470a269cee3c3f510d46df386cc0d0fb5978c6cc1e5124416d8d770064166b46",
+    "src/digitalmodel/power/datacenter/topology.py": "63a943ef86ef247f2806a5fb78343b7aa2244aa8199b2b4fb98b097e43721e61",
+    "src/digitalmodel/power/datacenter/validator.py": "8ef05b586637aaf2e07bdc1fe308fa3ec33f01f02ba58a10cb913dba18fdb75a",
     "src/digitalmodel/power/microgrid/bess_controller.py": "09707452856c643804c8be7e465e3dc52c6f7ab70397d5e26952966e386432d1",
     "src/digitalmodel/power/microgrid/droop_control.py": "12a3b64700e538645a2246223d57630f5425a37a80a029b56d2c6bd4775b2410",
     "src/digitalmodel/power/microgrid/island_detector.py": "2d65882dd1da950d9046677f31a9177dbb53f51b87c6a20afd17da3699273eac",
@@ -26,6 +28,9 @@
     "tests/power/analysis/test_load_flow_inputs_7106.py": "17bcf17fecea019b3182594b23d4610539687427f7ffeb62fef19444dadc21ea",
     "tests/power/analysis/test_load_flow_q_limits_7106.py": "d043f8093e7bdf7a106f2ce2758025c0bddeff48b5dc86043b4dc4be40897d22",
     "tests/power/commissioning/test_commissioning_resistance_criterion.py": "9d46a447388e3dd3c637cf9ac2bd9aaffd9298d527b8d67c63f1c61b49ac07d4",
+    "tests/power/datacenter/test_topology.py": "dc1d4296a9d26c49a1119e7cbeb45be13753e78b6adfaa80b9777a5328590dbf",
+    "tests/power/datacenter/test_validator.py": "e28cc1ba76d5f261682b8679ce23183c556966964074438580d51309a339c0b7",
+    "tests/power/datacenter/test_validator_spof_paths_7106.py": "e96fb46c4cbb9466f8c0534144e86989922d6ab0299e914ea722be0a4085d5cf",
     "tests/power/microgrid/test_bess_controller.py": "2ef7cf2276d624cc2708d25f955e16752d5f3cb91a6d6289f70e074e74583169",
     "tests/power/microgrid/test_bess_inputs_7106.py": "66db7778f5e9785419e9ec8cda70ddfb675d9144a159bb352de50463618bac6d",
     "tests/power/microgrid/test_droop_control.py": "9d3c23f83ee9fd299341322c55ee60066041b86deac9b3b2a19b95e78cd1040f",
@@ -42,6 +47,6 @@
     "tests/power/protection/test_relay_inputs_7106.py": "4d2557bbc95c2417274aad097213bd675da8fdf89330ff86e86f924f649dda84",
     "tests/power/protocols/test_goose_binding_inputs_7106.py": "d3c2898fea799cf0b067cc14a84f2606832b8ec7ff4788bb718e09acf2381185",
     "tests/power/protocols/test_iec61850_goose.py": "6e90db90b672378d3f2ee15401b16be0b15a84c11ec96027775842a380f78985",
-    "tests/reporting/test_power_module_report.py": "ca57189ed0df4e440bb7aba9d102c1e9795a1540c3d1142bb3346709450473c1"
+    "tests/reporting/test_power_module_report.py": "c2cf9858ebbd789260cc2cb1612bda4b2019c56328a54f7eaebaeed97c3650b7"
   }
 }

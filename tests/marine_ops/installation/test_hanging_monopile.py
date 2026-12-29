@@ -193,3 +193,82 @@ def test_sweep_and_stage_inputs():
     config["typo"] = {}
     with pytest.raises(ValueError, match="typo"):
         calculate(config)
+
+
+@pytest.fixture
+def lowering_system():
+    base = published_system()
+    return replace(base, pile=replace(base.pile, steel_density_kg_m3=7850),
+                   jackup=replace(base.jackup, leg_mass_per_length_kg_m=10000))
+
+
+def test_hold_at_soil_entry(lowering_system):
+    time, depths = lowering_profile([
+        dict(from_m=49.5, to_m=50.03, speed_m_s=.01),
+        dict(from_m=50.03, to_m=50.03, hold_s=60),
+        dict(from_m=50.03, to_m=50.5, speed_m_s=.01)], .2)
+    run = simulate(lowering_system, time, depths, hs_m=1.5, tp_s=17, components=30)
+    # Direct generalised eigenvalue at 0.03 m penetration.
+    assert run.coupled_periods_s[300, 0] == pytest.approx(2*math.pi/math.sqrt(.1305264))
+    assert time_near_resonance(run, 17, .05)["any_mode_s"] == pytest.approx(61.6)
+
+
+def test_stationary_at_crane_limit(lowering_system):
+    time = np.arange(51) * .2
+    run = simulate(lowering_system, time, np.full_like(time, 98.8), hs_m=1.5, tp_s=10, components=30)
+    assert run.coupled_periods_s[0] == pytest.approx([5.34431, .99750, .07788], abs=5e-6)
+
+
+def test_elapsed_resonance():
+    run = Lowering(np.arange(51) * .2, None, None, None, None, np.full((51, 3), 10.))
+    assert time_near_resonance(run, 10, .1)["any_mode_s"] == pytest.approx(10)
+    with pytest.raises(ValueError, match="tp_s"):
+        time_near_resonance(run, np.nan, .1)
+
+
+def test_short_wave_profile(lowering_system):
+    waves = hm.wave_field(lowering_system, [1, 3.5])
+    load = hm.wave_load(lowering_system, hm.position(lowering_system, 50), waves)
+    # Integral of cosh(k*z) through the water column.
+    integral = np.sinh(50 * waves.wave_number_rad_m) / waves.wave_number_rad_m
+    np.testing.assert_allclose(load[:, 1], waves.pile_seabed_load_N_m * integral)
+    np.testing.assert_allclose(waves.legs_total_N, 4 * waves.leg_seabed_load_N_m * integral)
+
+
+def test_rigid_gripper_added_inertia(lowering_system):
+    rows = run_checks(replace(lowering_system, added_mass_coefficient=.5), [20])
+    row = next(r for r in rows if r["check"].startswith("hand formula, pile") and r["tip_depth_m"] == 50)
+    # Rod and internal water plus half the external cylinder, I = 1.98412e10 kg m².
+    assert [row["model_s"], row["reference_s"]] == pytest.approx([19.1545]*2, abs=.0001)
+
+
+@pytest.mark.parametrize("transfer,spectrum,omega", [([], [], []), ([1, 2], [1, 1], [1, 2, 3])])
+def test_spectral_shape(transfer, spectrum, omega):
+    with pytest.raises(ValueError):
+        hm.standard_deviation(transfer, spectrum, omega)
+
+
+@pytest.fixture
+def partial_sweep(lowering_system):
+    from dataclasses import asdict
+    data = asdict(lowering_system)
+    data["model"] = {k: data.pop(k) for k in ("damping_ratio", "added_mass_coefficient")}
+    return calculate(dict(data, sweep=[dict(start_m=10, stop_m=30, step_m=10)],
+                          waves=dict(frequency=dict(start_rad_s=.2, stop_rad_s=2.2, count=201),
+                                     sea_states=[dict(hs_m=h, tp_s=8) for h in [3, 1]]),
+                          check_tip_depths_m=[20], rao_tip_depths_m=[20], sensitivity=[]))
+
+
+def test_equal_peak_periods(partial_sweep):
+    row = partial_sweep["rows"][1]
+    # Linear response triples at three times Hs.
+    for name, small in (("gripper", .84214), ("base_shear", 3.29451)):
+        values = sorted(v for k, v in row.items() if k.startswith(name + "_sig_"))
+        assert values == pytest.approx([small, 3*small], abs=.00002)
+
+
+def test_actual_seabed(partial_sweep):
+    from digitalmodel.marine_ops.installation.hanging_monopile_report import summarise
+    expected = 2 * math.pi / math.sqrt(.08091822)
+    assert summarise(partial_sweep)["pile_alone_s"]["at_seabed"] == pytest.approx(expected)
+    assert partial_sweep["sensitivity"][0]["pile_alone_at_seabed_s"] == pytest.approx(expected)

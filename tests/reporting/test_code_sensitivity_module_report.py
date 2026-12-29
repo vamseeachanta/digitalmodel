@@ -257,6 +257,16 @@ def test_committed_tubular_results_match_hand_calculation():
     assert_tubular_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
+def test_tubular_inventory_documents_grade_and_curve_selection():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    (rev_l,) = [c for c in changes if c["revision"] == "L"]
+    assert "S460" in rev_l["change"] and "section 5.3" in rev_l["change"]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "steel_grade" in page
+    assert "S460NH" in page and "S460NLH" in page
+    assert "440 MPa" in page and "curve a0" in page
+
+
 def test_api_replay_matches_tubular_hand_calculation():
     assert_tubular_oracle(builder().calculate())
 
