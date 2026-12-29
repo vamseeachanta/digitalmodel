@@ -101,7 +101,6 @@ from digitalmodel.cathodic_protection.anode_sizing import (
     calculate_anode_resistance,
     final_anode_geometry,
     governing_case,
-    remaining_alloy_fraction,
     resolve_anode_utilization,
 )
 from digitalmodel.cathodic_protection.b401_tables import (
@@ -625,15 +624,13 @@ class _AnodeGeometry(NamedTuple):
 
 
 def _optional_anode_number(anode: Mapping[str, Any], key: str) -> float | None:
-    value = anode.get(key)
-    if value is None:
+    """Read a positive finite real from an anode mapping when the key is present."""
+    if key not in anode:
         return None
-    if isinstance(value, bool):
-        raise ValueError(f"inputs.anode.{key} must be a positive finite number")
     try:
-        return _positive(value, f"inputs.anode.{key}")
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"inputs.anode.{key} must be a positive finite number, got {value!r}") from exc
+        return validate.positive(f"inputs.anode.{key}", anode[key])
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _b401_stand_off_factor(anode: Mapping[str, Any], kind: AnodeType, edition: Edition) -> float | None:
@@ -646,8 +643,17 @@ def _b401_final_geometry(
     anode: Mapping[str, Any], kind: AnodeType, initial: _ResistanceGeometry, utilization: float,
     net_mass_kg: float, density_kg_m3: float,
 ) -> FinalAnodeGeometry:
-    """End-of-life geometry, DNV-RP-B401 (2010) 7.9.3-7.9.6; supplied final dimensions win."""
-    remaining_alloy_fraction(utilization)
+    """Resolve final dimensions for an anode type and its fresh geometry.
+
+    Dimensions, areas, net mass and density are positive finite reals.
+    Utilisation is in (0, 1) and insert volume is finite and nonnegative.
+    Omit unspecified dimensions. A bracelet cannot gain exposed area.
+    """
+    utilization = validate.in_range(
+        "utilization_factor", utilization, 0, 1, low_inclusive=False, high_inclusive=False
+    )
+    net_mass_kg = validate.positive("individual_anode_mass_kg", net_mass_kg)
+    density_kg_m3 = validate.positive("density_kg_m3", density_kg_m3)
     fields = {"final_length_m", "length_final", "final_radius_m", "final_width_m",
               "final_thickness_m", "final_exposed_area_m2"}
     for key in anode:
@@ -664,17 +670,12 @@ def _b401_final_geometry(
     thickness = _optional_anode_number(anode, "final_thickness_m")
     area = _optional_anode_number(anode, "final_exposed_area_m2")
     inner_radius = _optional_anode_number(anode, "inner_radius_m")
-    insert = anode.get("insert_volume_m3")
-    if insert is None:
-        insert_volume = 0.0
-    elif isinstance(insert, bool) or not isinstance(insert, (int, float)) or not (
-        math.isfinite(insert) and insert >= 0
-    ):
-        raise ValueError(
-            f"inputs.anode.insert_volume_m3 must be a finite number >= 0, got {insert!r}"
+    try:
+        insert_volume = validate.non_negative(
+            "inputs.anode.insert_volume_m3", anode.get("insert_volume_m3", 0.0)
         )
-    else:
-        insert_volume = float(insert)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
     if kind is not AnodeType.FLUSH_MOUNT and (width is not None or thickness is not None):
         raise ValueError("final_width_m and final_thickness_m require a flush-mounted anode")
@@ -691,13 +692,12 @@ def _b401_final_geometry(
         raise ValueError("final_width_m supersedes final_radius_m for a flush-mounted anode")
 
     # Compare like-for-like declared dimensions; an equivalent-cylinder estimate
-    # is not a measured fresh dimension. Bracelet areas share the same area basis.
+    # is not a measured fresh dimension. Compare areas after resolving the shape.
     for key, final_value, fresh_value in (
         ("final_length_m/length_final", given_length, initial.length_m),
         ("final_radius_m", radius, initial.radius_m if anode.get("radius_m") is not None else None),
         ("final_width_m", width, initial.width_m),
         ("final_thickness_m", thickness, initial.thickness_m),
-        ("final_exposed_area_m2", area, initial.exposed_area_m2 if kind is AnodeType.BRACELET else None),
     ):
         if final_value is not None and fresh_value is not None and final_value > fresh_value:
             raise ValueError(f"{key} exceeds the declared fresh anode geometry")
@@ -709,6 +709,9 @@ def _b401_final_geometry(
         final_length_m=given_length, final_radius_m=radius, final_width_m=width,
         final_thickness_m=thickness, final_exposed_area_m2=area,
     )
+    if kind is AnodeType.BRACELET:
+        fresh_area = initial.exposed_area_m2 or 2 * math.pi * initial.radius_m * initial.length_m
+        final.check_bracelet_area(fresh_area)
     if kind is AnodeType.FLUSH_MOUNT and area is not None:
         final_width = final.width_m or 2 * final.radius_m
         if _long_flush(final.length_m, final_width, final.thickness_m or final_width):
@@ -719,7 +722,11 @@ def _b401_final_geometry(
 def _b401_anode_geometry(
     anode: Mapping[str, Any], utilization: float | None, edition: Edition = DEFAULT_EDITION
 ) -> _AnodeGeometry:
-    """Resolve the fresh utilisation row and the geometry for each output check."""
+    """Resolve an anode mapping with positive finite dimensions, mass and density.
+
+    Omit the radius to calculate it from mass. Legacy stand-off inputs also
+    use a null radius for this choice. A supplied utilisation is in (0, 1).
+    """
     kind = _lookup(_ANODE_TYPE_BY_NAME, anode.get("type", "stand_off"), "anode type")
     L = _positive(_require(anode, "length_m", "anode"), "inputs.anode.length_m")
     m_a = _positive(
@@ -729,7 +736,8 @@ def _b401_anode_geometry(
     density = _positive(
         anode.get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI), "density"
     )
-    radius_in = _optional_anode_number(anode, "radius_m")
+    radius_in = (None if kind is AnodeType.STAND_OFF and anode.get("radius_m") is None
+                 else _optional_anode_number(anode, "radius_m"))
     r_initial = (
         radius_in if radius_in is not None
         else kernel.equivalent_radius_from_mass(m_a, L, density)

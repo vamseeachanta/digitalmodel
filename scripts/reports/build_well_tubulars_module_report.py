@@ -111,7 +111,7 @@ INVENTORY = {
         "packer_fluid_annulus_profile": "Annulus packer-fluid profile. NOT_EVALUATED.",
         "shut_in_piston_force_lbf": "Packer piston force at shut-in. NOT_EVALUATED.",
         "TubingWell": "Well-side inputs for the tubing check. NOT_EVALUATED.",
-        "check_production_tubing": "Shut-in burst, evacuated collapse with applied casing pressure and maximum free-seal hook load over shut-in and evacuation with casing pressure applied or bled off. NOT_EVALUATED.",
+        "check_production_tubing": "Shut-in burst and maximum free-seal hook load over shut-in and evacuation. Evacuated collapse combines full external pressure with maximum evacuated tension. Below tubing OD, only hydrostatic annulus pressure contributes to end force because surface pressure can bleed off. NOT_EVALUATED.",
     },
     "sucker_rod.py": {
         "RodGrade": "Rod grade record. NOT_EVALUATED.",

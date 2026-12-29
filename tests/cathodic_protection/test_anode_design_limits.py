@@ -64,6 +64,19 @@ def test_bracelet_growth():
             anode_final_exposed_area_m2=1.5), "2010")
 
 
+def test_sizing_refuses_non_real_inputs_before_conversion():
+    for bad in (None, np.bool_(True), True, np.ma.masked, math.nan, math.inf, 1j,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "bad"):
+        for key in sizing.AnodeSizingInput.model_fields:
+            with pytest.raises((TypeError, ValueError), match=key):
+                sizing_input(**{key: bad})
+        with pytest.raises((TypeError, ValueError), match="edition"):
+            sizing.design_cp_system(sizing_input(), bad)
+        with pytest.raises((TypeError, ValueError), match="input_params"):
+            sizing.design_cp_system(bad, "2010")
+    assert sizing_input(anode_exposed_area_m2=np.int32(1)).anode_exposed_area_m2 == 1.0
+
+
 def test_bracelet_length_preserves_inner_face():
     geom = sizing.final_anode_geometry("bracelet", .3, .25, 50, .8, 2700,
                                        inner_radius_m=.2, final_length_m=.3)

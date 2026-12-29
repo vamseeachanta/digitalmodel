@@ -474,6 +474,34 @@ def test_surface_casing_pressure_cannot_relieve_tension(n80_278_65, bore, state)
         assert result["collapse"].max_load == pytest.approx(hydrostatic + scp)
 
 
+@pytest.mark.parametrize("od,diameter,weight,depth,bore,scp", [
+    (2.875, 2.441, 6.5, 10_920, 2.855, np.int32(250)),
+    (3.5, 2.992, 9.3, 10_900, 3.48, 500),
+])
+def test_surface_casing_pressure_cannot_hide_collapse_limit(
+        od, diameter, weight, depth, bore, scp):
+    # King (1975), Table 1, tension positive. At bleed-off the annulus
+    # gives less lift. API TR 5C3 Addendum §8.4.6, Eq. 42 then falls
+    # below the validity limit even though the applied pressure clears it.
+    product = build_tubing("J55", od_in=od, weight_ppf=weight)
+    area = math.pi / 4 * (od**2 - diameter**2)
+    seal = math.pi / 4 * (bore**2 - od**2)
+    hydrostatic = .052 * 8.5 * depth
+    stress = (weight * depth + seal * hydrostatic) / area
+    loaded = stress + scp * seal / area
+    equivalent = math.sqrt(55_000**2 - .75 * stress**2) - .5 * stress
+    assert equivalent < 24_000 < math.sqrt(55_000**2 - .75 * loaded**2) - .5 * loaded
+    for pressure in (0, scp):
+        well = TubingWell(depth, 8.5, 6552, pressure, bore)
+        result = check_production_tubing(product, weight, well)
+        assert result["burst"].passes and result["tension"].passes
+        collapse = result["collapse"]
+        assert not collapse.passes
+        assert math.isnan(collapse.rating) and math.isnan(collapse.min_design_factor)
+        assert f"equivalent yield {equivalent:,.2f} psi" in collapse.load_case
+        assert collapse.max_load == pytest.approx(hydrostatic + pressure)
+
+
 def test_tubing_rejects_missing_or_non_real_inputs(n80_278_65):
     well = TubingWell(18_000, 8.5, 8_100, 500, 2.475)
     for bad in (True, np.bool_(True), np.ma.masked, math.nan, math.inf, 1j, "bad",
