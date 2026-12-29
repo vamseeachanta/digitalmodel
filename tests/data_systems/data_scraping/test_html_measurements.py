@@ -51,6 +51,9 @@ def test_inconsistent_draft_separators_stop_extraction(tmp_path):
         ("125,5", "1,500,000'"),
         ("125,5", "1,500.0 m [1]"),
         ("125,5", "1,500.0 metres"),
+        ("125,5", "1,500.0 mm"),
+        ("125,5", "1,500.0 feet"),
+        ("125,5", "1,500,000 cm"),
     ],
 )
 def test_conflicting_water_depths_never_reach_csv(

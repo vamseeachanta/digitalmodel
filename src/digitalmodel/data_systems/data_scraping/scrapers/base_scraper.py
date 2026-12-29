@@ -25,13 +25,15 @@ from urllib3.util.retry import Retry
 from digitalmodel.common.validate import finite, finite_values
 
 
-# Keep the suffix for VesselScraper.parse_dimension, which converts feet to metres.
+# Any unit can follow evidence of grouping. Only normalize known length
+# suffixes, keeping them attached for VesselScraper.parse_dimension.
 _MEASUREMENT = re.compile(
     r"([+-]?(?=[.,]?\d)[\d.,]+(?:[ \u00a0\u202f]\d[\d.,]*)*)"
-    r"(\s*(?:m|metres?|meters?|ft|')\.?(?:\s*\((?:LOA|overall)\))?"
+    r"(\s*([a-z]+|')\.?(?:\s*\((?:LOA|overall)\))?"
     r"(?:\s*(?:\[\d+\]|\*))?)?",
     re.IGNORECASE,
 )
+_LENGTH_UNITS = {"m", "metre", "metres", "meter", "meters", "ft", "'"}
 _GROUPED = re.compile(r"[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
 _DECIMAL_COMMA = re.compile(r"[+-]?(?:\d*|\d{1,3}(?:[ \u00a0\u202f]\d{3})+),\d+")
 
@@ -40,7 +42,8 @@ def _parse_html_column(column: pd.Series) -> pd.Series:
     """Parse one HTML Series of text, finite real scalars and missing cells.
 
     Infer separators from signed numbers, optionally followed by a metre or
-    foot suffix and a footnote. Ignore other text and missing cells.
+    foot suffix and a footnote. A decimal point or repeated grouping before
+    another unit can still contradict a decimal comma. Ignore unrelated text.
     Reject malformed comma numbers and conflicting conventions before conversion.
     """
     if not isinstance(column, pd.Series):
@@ -49,28 +52,30 @@ def _parse_html_column(column: pd.Series) -> pd.Series:
     name = str(column.name)
     finite_values(name, [cell for cell in cells if not isinstance(cell, str)])
     tokens = {}
+    explicit_grouping_or_point = False
     for cell in cells:
         if isinstance(cell, str) and (match := _MEASUREMENT.fullmatch(cell.strip())):
-            tokens[cell] = match.groups()
-    numbers = [number for number, _ in tokens.values()]
-    if not any("," in number for number in numbers):
+            number, suffix, unit = match.groups()
+            if "." in number or number.count(",") > 1:
+                explicit_grouping_or_point = True
+            if "," in number and (unit is None or unit.lower() in _LENGTH_UNITS):
+                tokens[cell] = number, suffix
+    if not tokens:
         return column
 
     # A leading zero or a non-grouped fraction establishes the convention
     # for ambiguous values such as 9,750, in either row order.
     use_comma = any(
         _DECIMAL_COMMA.fullmatch(number) and not _GROUPED.fullmatch(number)
-        for number in numbers
+        for number, _ in tokens.values()
     )
-    if use_comma and any("." in n or n.count(",") > 1 for n in numbers):
+    if use_comma and explicit_grouping_or_point:
         raise ValueError(f"Conflicting decimal separators in {name}")
 
     pattern = _DECIMAL_COMMA if use_comma else _GROUPED
     separator = "." if use_comma else ""
     parsed = {}
     for cell, (number, suffix) in tokens.items():
-        if "," not in number:
-            continue
         if not pattern.fullmatch(number):
             raise ValueError(f"Malformed measurement in {name}: {cell!r}")
         normalized = "".join(number.split()).replace(",", separator)
