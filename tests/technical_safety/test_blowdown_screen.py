@@ -434,6 +434,50 @@ def test_rupture_inside_a_step_with_both_ends_below_strength(step):
     assert result.time_to_rupture_s <= result.stop_time_s <= 24 * math.log(1.25) + 1e-6
 
 
+@pytest.mark.parametrize("step", [1.0, 0.25])
+def test_collinear_strength_knot_preserves_convective_rupture(step):
+    thin = wall(wall_thickness_m=0.0012, outside_diameter_m=0.0612,
+                density_kg_m3=8000, convection_coefficient_w_m2_k=200)
+    result = screen_time_to_rupture(
+        thin, rupture(curve=[(0, 10), (24, 2)],
+                      strength=[(20, 255.37), (100, 215.37), (520, 5.37)]),
+        FLUX, start_delay_s=0, duration_s=30, time_step_s=step,
+    )
+    # Same linear strength law and first root as the two-point case above.
+    assert result.status == "rupture"
+    assert result.time_to_rupture_s == pytest.approx(5.269305804, abs=1e-5)
+    knot = result.wall_temperature_c.index(100)
+    # T(t) = 20 + 500 (1 - exp(-t/24)).
+    assert result.times_s[knot] == pytest.approx(-24 * math.log1p(-80 / 500), abs=1e-8)
+
+
+def test_cooling_reaches_knot_on_integrated_trajectory():
+    thin = wall(wall_thickness_m=0.0012, outside_diameter_m=0.0612,
+                density_kg_m3=8000, convection_coefficient_w_m2_k=200,
+                initial_temperature_c=620)
+    result = screen_time_to_rupture(
+        thin, rupture(strength=[(520, 400), (600, 400), (620, 400)]),
+        FLUX, start_delay_s=0, duration_s=10,
+    )
+    # T(t) = 520 + 100 exp(-t/24) falls to 600 when exp(-t/24) = 0.8.
+    knot = result.wall_temperature_c.index(600)
+    assert result.times_s[knot] == pytest.approx(24 * math.log(1.25), abs=1e-8)
+
+
+def test_rupture_accepts_integer_curve_and_rechecks_copied_models():
+    inputs = rupture(curve=np.array([[0, 10], [24, 2]], dtype=np.int32))
+    settings = dict(start_delay_s=0, duration_s=30)
+    for invalid in (True, np.bool_(True), np.ma.masked, None, math.nan, 1j,
+                    "bad", np.timedelta64(1, "ns"), np.datetime64("2026-01-01")):
+        for w, r, flux in (
+            (wall().model_copy(update={"initial_temperature_c": invalid}), inputs, FLUX),
+            (wall(), inputs.model_copy(update={"strength_curve": [(20, 400), (520, invalid)]}), FLUX),
+            (wall(), inputs, FLUX.model_copy(update={"value": invalid})),
+        ):
+            with pytest.raises(ValueError):
+                screen_time_to_rupture(w, r, flux, **settings)
+
+
 def test_numpy_integer_run_settings_match_floats():
     plain = screen_time_to_rupture(wall(), rupture(), FLUX, start_delay_s=117.9, duration_s=200.0)
     numpy = screen_time_to_rupture(

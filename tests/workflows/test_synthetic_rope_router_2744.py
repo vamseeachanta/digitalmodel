@@ -210,18 +210,25 @@ def test_failed_summary_publication_restores_both_csvs(cfg, monkeypatch):
 
 
 def test_failed_restore_keeps_previous_detail_and_names_it(cfg, monkeypatch):
-    # Review round 2, point 4: publishing the summary and restoring the
-    # backup named "previous" both fail; the backup must survive cleanup.
+    import errno
     from pathlib import Path
     import os
+    from digitalmodel.synthetic_rope_mooring_fatigue import workflow
 
     result = router(deepcopy(cfg))[MODULE]
     paths = [Path(result[k]) for k in ("results_csv", "summary_csv")]
     previous = [p.read_bytes() for p in paths]
     replace = os.replace
 
+    def no_space(*args, **kwargs):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
     def deny(source, target):
-        if Path(target) == paths[1] or Path(source).name == "previous":
+        if Path(target) == paths[1]:
+            # Once publication has failed, recovery cannot create a new file.
+            monkeypatch.setattr(workflow, "mkstemp", no_space)
+            raise PermissionError("summary locked")
+        if Path(target) == paths[0] and Path(source).name != paths[0].name:
             raise PermissionError("locked")
         replace(source, target)
 
@@ -233,3 +240,23 @@ def test_failed_restore_keeps_previous_detail_and_names_it(cfg, monkeypatch):
     assert len(kept) == 1 and str(kept[0]) in str(caught.value)
     assert kept[0].read_bytes() == previous[0]
     assert paths[1].read_bytes() == previous[1]
+
+
+def test_no_space_for_backup_leaves_both_csvs_untouched(cfg, monkeypatch):
+    import errno
+    from pathlib import Path
+    from digitalmodel.synthetic_rope_mooring_fatigue import workflow
+
+    result = router(deepcopy(cfg))[MODULE]
+    paths = [Path(result[k]) for k in ("results_csv", "summary_csv")]
+    previous = [p.read_bytes() for p in paths]
+
+    def no_space(*args, **kwargs):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(workflow, "mkstemp", no_space)
+    _line(cfg)["tension_range_bins"][0]["n_cycles"] = 1200
+    with pytest.raises(OSError) as caught:
+        router(cfg)
+    assert caught.value.errno == errno.ENOSPC
+    assert [p.read_bytes() for p in paths] == previous

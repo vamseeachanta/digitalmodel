@@ -25,7 +25,7 @@ from digitalmodel.naval_architecture.floating_platform_stability import (
     compute_gz_curve,
 )
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.common.validate import finite_values, non_negative, positive
 from digitalmodel.tug._inputs import _checked
 
 
@@ -94,11 +94,14 @@ def _interp(curve: list[tuple[float, float]], angle: float) -> float:
 
 
 def _girting_inputs(curve, lever, displacement, edge):
+    """Ordered finite heel/GZ pairs spanning upright and positive finite geometry."""
     lever = _checked(positive, "tow_point_lever_m", lever)
     displacement = _checked(positive, "displacement_t", displacement)
     edge = _checked(positive, "deck_edge_angle_deg", edge)
-    points = [(_checked(finite, "heel_deg", angle), _checked(finite, "gz_m", gz))
-              for angle, gz in curve]
+    pairs = finite_values("gz_curve", curve)
+    if pairs.ndim != 2 or pairs.shape[1] != 2:
+        raise ValueError("gz_curve must contain (heel, GZ) pairs")
+    points = [(float(angle), float(gz)) for angle, gz in pairs]
     if len(points) < 2 or any(b[0] <= a[0] for a, b in zip(points, points[1:])):
         raise ValueError("gz_curve needs at least two strictly increasing heel angles")
     # The towline heels the tug to positive angles only; the deck edge on that
@@ -121,13 +124,33 @@ def _girting_inputs(curve, lever, displacement, edge):
 
 
 def _equilibrium_heel(curve, arm, edge):
-    """Find the first rising intersection of linear GZ and the cosine arm."""
+    """First rising crossing on the validated towline side up to the deck edge."""
+    arm = non_negative("arm", arm)
     if arm == 0 and curve[0] == (0, 0) and curve[1][1] > 0:
         return 0.0
-    for (h0, g0), (h1, g1) in zip(curve, curve[1:]):
+    for i, ((h0, g0), (h1, g1)) in enumerate(zip(curve, curve[1:]), start=1):
         if h1 > edge:
             break
-        if g0 < arm * math.cos(math.radians(h0)) and g1 >= arm * math.cos(math.radians(h1)):
+        gap0 = g0 - arm * math.cos(math.radians(h0))
+        gap1 = g1 - arm * math.cos(math.radians(h1))
+        # After a touch the gap can dip below zero and cross later in
+        # this segment. A neutral interval supplies no restoring slope.
+        if gap0 == 0:
+            slope = (g1 - g0) / (h1 - h0) + math.radians(arm) * math.sin(math.radians(h0))
+            if slope >= 0:
+                continue
+        if gap0 > 0 or gap1 < 0:
+            continue
+        if gap1 == 0:
+            if i + 1 == len(curve):
+                return h1
+            # GZ - arm*cos must be positive immediately to the right.
+            # At zero slope the cosine gives positive curvature below 90°.
+            h2, g2 = curve[i + 1]
+            slope = (g2 - g1) / (h2 - h1) + math.radians(arm) * math.sin(math.radians(h1))
+            if slope > 0 or (slope == 0 and arm > 0 and h1 < 90):
+                return h1
+        else:
             lo, hi = h0, h1
             for _ in range(55):
                 mid = (lo + hi) / 2
@@ -154,11 +177,10 @@ def critical_towline_force(
     displacement_t: float,
     deck_edge_angle_deg: float,
 ) -> float:
-    """Largest transverse towline force with a stable equilibrium below deck edge.
+    """Limiting transverse towline force for equilibrium up to the deck edge.
 
-    Defined operationally as the greatest force for which a stable equilibrium
-    still exists at or below the deck-edge / down-flooding angle, so it is
-    always consistent with `assess_girting`'s verdict. This is the smaller of
+    The limiting load itself can give only an unstable contact at an interior
+    peak or zero margin at the deck edge. The limit is the smaller of
     the down-flooding limit (equilibrium reaches the deck edge) and the
     loss-of-equilibrium / tangency limit (heeling arm overtakes the GZ peak);
     evaluated at the curve knots and the interpolated deck edge.

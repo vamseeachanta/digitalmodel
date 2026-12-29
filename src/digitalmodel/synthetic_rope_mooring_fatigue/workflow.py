@@ -538,29 +538,37 @@ def _input_stem(cfg: dict) -> str:
 
 
 def _publish_csvs(detail: Path, rows: list[dict], summary: Path, summaries: list[dict]) -> None:
-    """Stage both tables and undo the first replacement if the second fails."""
+    """Publish two nonempty tables of computed rows to distinct sibling paths."""
     detail.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=detail.parent) as staging:
         staged = Path(staging)
         _write_csv(staged / detail.name, rows)
         _write_csv(staged / summary.name, summaries)
-        backup = staged / "previous"
+        backup = None
         if detail.exists():
-            shutil.copy2(detail, backup)
-        (staged / detail.name).replace(detail)
+            # Reserve recovery storage before changing either destination.
+            # Even if the disk fills, cleanup cannot remove this sibling.
+            fd, name = mkstemp(prefix=f"{detail.name}.previous-", suffix=".csv", dir=detail.parent)
+            os.close(fd)
+            backup = Path(name)
+        try:
+            if backup is not None:
+                shutil.copy2(detail, backup)
+            (staged / detail.name).replace(detail)
+        except OSError:
+            if backup is not None:
+                backup.unlink(missing_ok=True)
+            raise
         try:
             (staged / summary.name).replace(summary)
         except OSError as publish_error:
             try:
-                if backup.exists():
+                if backup is not None:
                     backup.replace(detail)
                 else:
                     detail.unlink()
             except OSError as restore_error:
-                # The staging folder is removed on exit; keep the only copy of
-                # the previous detail table beside it and name it.
-                kept = _keep_backup(backup, detail) if backup.exists() else None
-                where = (f"the previous detail table is kept at {kept}" if kept
+                where = (f"the previous detail table is kept at {backup}" if backup is not None
                          else "no previous detail table existed")
                 raise OSError(
                     f"synthetic_rope_mooring_fatigue could not publish {summary} "
@@ -568,18 +576,8 @@ def _publish_csvs(detail: Path, rows: list[dict], summary: Path, summaries: list
                     f"{detail} holds the new detail table and {where}"
                 ) from publish_error
             raise
-
-
-def _keep_backup(backup: Path, detail: Path) -> Path:
-    """Move (or, failing that, copy) ``backup`` to a new file beside ``detail``."""
-    fd, name = mkstemp(prefix=f"{detail.name}.previous-", suffix=".csv", dir=detail.parent)
-    os.close(fd)
-    kept = Path(name)
-    try:
-        backup.replace(kept)
-    except OSError:
-        shutil.copy2(backup, kept)
-    return kept
+        if backup is not None:
+            backup.unlink()
 
 
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:

@@ -27,6 +27,7 @@ precision accounts for floating-point trigonometry and the bisection search.
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.tug.stability_girting import (
@@ -104,6 +105,41 @@ def test_deck_edge_between_gz_samples(curve, force, edge, gz, safe):
     if safe:
         heel = result.equilibrium_heel_deg
         assert .015 * heel == pytest.approx(.24 * math.cos(math.radians(heel)))
+
+
+def test_interior_contact_needs_a_rising_crossing():
+    curve = [(0, 0), (5, -.02), (10, 0), (15, -.01), (20, .01)]
+    result = assess_girting(curve, 0, 4, 400, 20)
+    # GZ only touches zero at 10. The sign changes halfway from 15 to 20.
+    assert result.equilibrium_heel_deg == pytest.approx(17.5)
+    assert result.margin_deg == pytest.approx(2.5)
+    small = assess_girting(curve, .00001, 4, 400, 20)
+    assert small.equilibrium_heel_deg == pytest.approx(17.5, abs=.000025)
+
+
+def test_critical_load_at_interior_peak_has_no_restoring_margin():
+    # The positive arm equals GZ at the peak but exceeds it on either side.
+    curve = [(0, 0), (10, .1 * math.cos(math.radians(10))), (20, 0)]
+    result = assess_girting(curve, 10, 4, 400, 20)
+    assert result.equilibrium_heel_deg is None
+    assert not result.girting_safe
+
+
+def test_neutral_interval_does_not_give_a_stable_heel():
+    curve = [(0, 0), (5, -.02), (10, 0), (15, 0), (20, .01)]
+    result = assess_girting(curve, 0, 4, 400, 20)
+    assert result.equilibrium_heel_deg is None
+    assert not result.girting_safe
+
+
+def test_girting_requires_both_finite_curve_columns():
+    curve = np.array([[0, 0], [10, 1], [20, 2]], dtype=np.int32)
+    assert assess_girting(curve, np.int32(0), 4, 400, 20).equilibrium_heel_deg == 0
+    masked = np.ma.array(curve, mask=[[False, True]] * len(curve))
+    for invalid in (None, curve[:, :1], masked,
+                    [(0, 0), (10, np.nan), (20, np.nan)]):
+        with pytest.raises(ValueError, match="gz_curve"):
+            assess_girting(invalid, 0, 4, 400, 20)
 
 
 def test_unstable_upright_under_zero_load():

@@ -49,10 +49,10 @@ import math
 from typing import Annotated, Literal
 
 import numpy as np
-from pydantic import Field, StrictBool, field_validator, model_validator
+from pydantic import BeforeValidator, Field, StrictBool, field_validator, model_validator
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import finite_values, non_negative, positive
 from digitalmodel.foam_system.sizing import Citation
 from .criteria import (
     CitedValue,
@@ -60,6 +60,7 @@ from .criteria import (
     NonNegative,
     Positive,
     ScreeningModel,
+    _quantity,
     validate_citation,
 )
 
@@ -69,8 +70,8 @@ STEFAN_BOLTZMANN = 5.670374419e-8
 LUMPED_BIOT_LIMIT = 0.1
 KELVIN_OFFSET = 273.15
 
-Fraction = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
-Celsius = Annotated[float, Field(strict=True, gt=-KELVIN_OFFSET, allow_inf_nan=False)]
+Fraction = Annotated[float, Field(ge=0, le=1), BeforeValidator(_quantity)]
+Celsius = Annotated[float, Field(gt=-KELVIN_OFFSET), BeforeValidator(_quantity)]
 Initiation = Literal["manual", "automatic"]
 
 
@@ -174,17 +175,13 @@ class WallThermalInputs(ScreeningModel):
 
 
 def _curve(points, name: str) -> tuple[tuple[float, float], ...]:
-    rows = tuple(tuple(row) for row in points)
-    if len(rows) < 1 or any(len(row) != 2 for row in rows):
+    """Finite real pairs with increasing abscissae and nonnegative ordinates."""
+    rows = finite_values(name, points)
+    if rows.ndim != 2 or not len(rows) or rows.shape[1] != 2:
         raise ValueError(f"{name} must be non-empty (x, y) pairs")
-    for x, y in rows:
-        for value in (x, y):
-            if type(value) not in (int, float) or not math.isfinite(value):
-                raise ValueError(f"{name} values must be finite numbers")
-        if y < 0:
-            raise ValueError(f"{name} ordinates must be non-negative")
-    xs = [row[0] for row in rows]
-    if any(b <= a for a, b in zip(xs, xs[1:])):
+    if (rows[:, 1] < 0).any():
+        raise ValueError(f"{name} ordinates must be non-negative")
+    if (rows[1:, 0] <= rows[:-1, 0]).any():
         raise ValueError(f"{name} abscissae must be strictly increasing")
     return tuple((float(x), float(y)) for x, y in rows)
 
@@ -352,14 +349,18 @@ def screen_time_to_rupture(
     first time stress reaches strength, also inside a step whose ends are both
     below strength, is located by bisection of that cubic.
 
+    The wall and rupture data must satisfy their input models, including the
+    cited curves. Flux must be a positive cited value in kW/m2.
     Accepted inputs: ``start_delay_s`` finite and >= 0; ``duration_s`` and
     ``time_step_s`` finite and > 0 with the step not above the duration. Each
     is a Python or NumPy real number (int or float); booleans, NaN, None,
     complex, datetime, timedelta, masked values and text are refused.
     """
+    wall = WallThermalInputs.model_validate(wall)
+    rupture = RuptureInputs.model_validate(rupture)
+    incident_flux = CitedValue.model_validate(incident_flux)
     if incident_flux.unit != "kW/m2":
         raise ValueError("incident_flux must be in kW/m2")
-    validate_citation(incident_flux.citation)
     try:
         start_delay_s = non_negative("start_delay_s", start_delay_s)
         duration_s = positive("duration_s", duration_s)
@@ -445,7 +446,17 @@ def screen_time_to_rupture(
                  if min(temp_c, next_c) < x < max(temp_c, next_c))
         knot = (min if next_c > temp_c else max)(knots, default=None)
         if knot is not None:
-            end = t + (end - t) * (knot - temp_c) / (next_c - temp_c)
+            # Solve on the same RK4 trajectory for heating or cooling. A
+            # linear time fraction shifts the pressure at this temperature.
+            lo, hi = t, end
+            heating = next_c > temp_c
+            while lo < (mid := lo + (hi - lo) / 2) < hi:
+                mid_c = advance(temp_k, mid - t) - KELVIN_OFFSET
+                if (heating and mid_c < knot) or (not heating and mid_c > knot):
+                    lo = mid
+                else:
+                    hi = mid
+            end = hi
             next_c = knot
         found = _first_crossing(
             t, end, temp_c, next_c, rate, hoop(_pressure(t, rupture, start_delay_s)),
