@@ -147,9 +147,15 @@ class LoadScalingCLI:
                 self.logger.info(f"  Fatigue conditions: {len(fatigue_df)} entries")
                 
                 # Check occurrence sum
-                occurrence_sum = fatigue_df['Occurrence (%)'].sum() if 'Occurrence (%)' in fatigue_df.columns else 0
+                occurrences = fatigue_df['Occurrence (%)']
+                if (not pd.api.types.is_numeric_dtype(occurrences)
+                        or pd.api.types.is_bool_dtype(occurrences)
+                        or not occurrences.between(0, 100).all()):
+                    raise ValueError("Occurrence (%) must be numeric and between 0 and 100")
+                occurrence_sum = occurrences.sum()
                 if abs(occurrence_sum - 100.0) > 0.1:
-                    self.logger.warning(f"  Occurrence sum: {occurrence_sum:.1f}% (should be 100%)")
+                    self.logger.error(f"  Occurrence sum: {occurrence_sum:.1f}% (should be 100%)")
+                    return False
                 
             except Exception as e:
                 self.logger.error(f"Validation failed: {e}")
@@ -302,10 +308,13 @@ Examples:
     args = parser.parse_args()
     
     # Handle special arguments
-    if args.struts:
-        args.struts = [int(s) for s in args.struts.split(',')]
-    if args.conditions:
-        args.conditions = [int(c) for c in args.conditions.split(',')]
+    try:
+        if args.struts is not None:
+            args.struts = [int(s) for s in args.struts.split(',')]
+        if args.conditions is not None:
+            args.conditions = [int(c) for c in args.conditions.split(',')]
+    except ValueError:
+        parser.error("--struts and --conditions require comma-separated integers")
     
     # Dry run mode
     if args.dry_run:
