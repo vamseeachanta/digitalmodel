@@ -9,6 +9,7 @@ expansion coefficient 1.2e-5 /C. Every allowable is a test input, not a value
 read from a code table.
 """
 
+from dataclasses import replace
 import math
 
 import pytest
@@ -152,26 +153,36 @@ def test_governing_leg_is_the_shortest_and_drives_the_verdict(case):
 
 def test_long_legs_pass_but_no_code_exemption_without_the_constant(case):
     """A passing utilisation is not a 319.4.1 exemption on its own."""
-    long_case = type(case)(**{**case.__dict__, "leg_lengths_m": (30.0, 30.0)})
+    long_case = replace(case, leg_lengths_m=(8.0, 8.0))
     r = screen_flexibility(long_case)
     assert r.governing_leg.utilisation < 1.0
     assert r.formal_analysis_required is True
     assert any("319.4.1" in note for note in r.notes)
 
 
-def test_simplified_criterion_is_screened_only_from_a_supplied_constant(case):
-    """D y/(L - U)^2 <= K1 is evaluated only with the caller's K1 (#8064)."""
-    passing = type(case)(
-        **{
-            **case.__dict__,
-            "leg_lengths_m": (30.0, 30.0),
-            "simplified_criterion_constant": 208000.0,
-            "straight_line_distance_m": 20.0,
-        }
-    )
-    r = screen_flexibility(passing)
-    # D in mm, y in mm, (L - U) in m: 323.9*64.8/(30-20)^2 = 209.8872
-    assert r.simplified_criterion_value == pytest.approx(209.8872, rel=1e-9)
+@pytest.mark.parametrize("legs", [(15.0, 15.0), (30.0, 30.0)])
+def test_legs_must_leave_some_developed_length(case, legs):
+    with pytest.raises(ValueError, match="leg_lengths_m"):
+        screen_flexibility(replace(case, leg_lengths_m=legs, straight_line_distance_m=20,
+                                   simplified_criterion_constant=220))
+
+
+def test_simplified_criterion_uses_resultant_movement(case):
+    # Opposing 5 m legs cancel. Uniform strain gives 20,000 * 12e-6 * 180 = 43.2 mm.
+    loop = replace(case, leg_lengths_m=(5.0, 5.0), straight_line_distance_m=20,
+                   simplified_criterion_constant=150)
+    r = screen_flexibility(loop)
+    assert r.simplified_criterion_value == pytest.approx(139.9248, rel=1e-9)
+    assert r.simplified_criterion_satisfied is True
+    assert r.absorbed_growth_m == pytest.approx(0.0648)
+    assert not r.governing_leg.adequate
+
+
+def test_simplified_criterion_and_legs_pass_on_a_feasible_loop(case):
+    loop = replace(case, leg_lengths_m=(8.0, 8.0), straight_line_distance_m=14,
+                   simplified_criterion_constant=150)
+    r = screen_flexibility(loop)
+    assert r.governing_leg.adequate
     assert r.simplified_criterion_satisfied is True
     assert r.formal_analysis_required is False
 
@@ -180,7 +191,7 @@ def test_simplified_criterion_failure_requires_formal_analysis(case):
     strict = type(case)(
         **{
             **case.__dict__,
-            "leg_lengths_m": (30.0, 30.0),
+            "leg_lengths_m": (5.0, 5.0),
             "simplified_criterion_constant": 100.0,
             "straight_line_distance_m": 20.0,
         }
@@ -213,6 +224,9 @@ def test_cooling_case_uses_the_growth_magnitude(case):
 
 def test_citations_name_the_code_and_the_method(case):
     r = screen_flexibility(case)
+    assert "assumed" in r.edition_basis
+    assert "319.2.3" in r.edition_basis
+    assert "applicability" in r.edition_basis
     ids = {c.code_id for c in r.citations}
     assert "asme-b31-3" in ids
     assert "guided-cantilever" in ids

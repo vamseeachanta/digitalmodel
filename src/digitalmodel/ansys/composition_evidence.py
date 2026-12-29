@@ -7,14 +7,12 @@ each output carries ``readiness: NOT_EVALUATED``. A pass of either one is a
 sub-check, not whole-model qualification. ``shape_settings_from_file`` adds
 the original log's digest so the result names the bytes it came from.
 """
-import os
 import re
-from pathlib import Path
 
 import numpy as np
 
 from digitalmodel.common import validate
-from digitalmodel.common.source_digest import text_sha256
+from digitalmodel.common.source_digest import read_text_artifact
 
 _SUMMARY = 'SHAPE TESTING SUMMARY'
 _STATUS = re.compile(r'ELEMENT SHAPE CHECKING IS ([^\r\n]+)')
@@ -86,18 +84,9 @@ def shape_settings_from_file(path):
     artifact; it does not prove the log came from the governing run.
     Raises ValueError otherwise.
     """
-    if isinstance(path, (bytes, bytearray)) or not isinstance(path, (str, os.PathLike)):
-        raise ValueError('MAPDL log path must be str or os.PathLike')
-    if not os.fspath(path):
-        raise ValueError('MAPDL log path is empty')
-    try:
-        raw = Path(path).read_bytes()
-        text = raw.decode('utf-8')
-    except (OSError, UnicodeDecodeError) as error:
-        raise ValueError('MAPDL log is unreadable or not UTF-8 text') from error
+    text, artifact = read_text_artifact(path, 'MAPDL log')
     result = shape_settings_history(text)
-    result['artifact'] = {'path': str(path), 'bytes': len(raw),
-                          'sha256': text_sha256(raw)}
+    result['artifact'] = artifact
     return result
 
 

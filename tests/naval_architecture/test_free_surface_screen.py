@@ -1,10 +1,13 @@
 """Golden cases for the slack-tank free-surface screen (digitalmodel #9269)."""
 
 import math
+from decimal import Decimal
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.free_surface_screen import (
+    _loss_one_more_bulkhead,
     slack_tank_free_surface_screen,
 )
 from digitalmodel.naval_architecture.semisub_stability import (
@@ -85,6 +88,17 @@ def test_zero_or_negative_effective_gm_is_said_plainly():
     assert any("zero or negative" in w for w in out["warnings"])
 
 
+def test_limits_cite_is_code_part_b_3_1_opened_and_checked():
+    # 2008 IS Code free-surface paragraph is Part B, 3.1 (IMO copy of
+    # MSC.267(85), annex p. 38); Part B, 3.3 is the loading conditions.
+    limits = " ".join(slack_tank_free_surface_screen(
+        tanks=[TANK], **SHIP)["limits"])
+    assert "MSC.267(85)) Part B, 3.1 " in limits
+    assert "3.1.2" in limits and "3.1.8" in limits
+    assert "Part B, 3.3" not in limits
+    assert "paragraph assumed" not in limits
+
+
 def test_matches_semisub_stability_transverse_correction():
     tank = Tank("P1", x_m=(0.0, 20.0), y_m=(0.0, 16.0), z_m=(0.0, 10.0),
                 density_t_m3=0.85)
@@ -141,6 +155,26 @@ def test_one_more_bulkhead_bisects_one_existing_compartment(n, fraction):
     assert option["gm_regained_m"] == pytest.approx(
         LOSS_ONE / n**2 - LOSS_ONE * fraction, rel=1e-12)
     assert option["compartments"] == n + 1
+
+
+def test_bulkhead_density_conversion_for_both_compartment_widths():
+    # Synthetic tank, length 12 m. Widths 2, 1, 1 m give 8 + 1 + 1 m^4.
+    # 0.85 t/m³ gives 850 kg/m³, hence 8500 kg m / 10000 kg = 0.85 m.
+    loss = _loss_one_more_bulkhead(
+        12, 4, Decimal("0.85"), "slack", np.int32(2), 10_000)
+    assert loss == pytest.approx(0.85)
+
+
+def test_bulkhead_rejects_invalid_inputs_before_arithmetic():
+    inputs = dict(length=12, breadth=4, density_t_m3=0.85, fill_state="slack",
+                  compartments=2, displacement_kg=10_000)
+    for name in inputs:
+        for bad in (np.bool_(True), True, np.ma.masked, math.nan, math.inf, None,
+                    np.timedelta64(1, "D"), np.datetime64("NaT"), 1j, "bad", 0, -1):
+            with pytest.raises((TypeError, ValueError), match=name):
+                _loss_one_more_bulkhead(**{**inputs, name: bad})
+    with pytest.raises(ValueError, match="compartments"):
+        _loss_one_more_bulkhead(**{**inputs, "compartments": 1.5})
 
 
 # Large-angle mode (#9269 item "heel-dependent moment with the filling").
@@ -213,3 +247,21 @@ def test_heel_mode_needs_height_and_fill_and_skips_unslack_tanks():
     assert out["tanks"][0]["at_heel"] is None
     plain = slack_tank_free_surface_screen(tanks=[TANK], displacement_t=DELTA_T, solid_gm_m=1.0)
     assert "at_heel" not in plain["tanks"][0] and "heel_deg" not in plain
+
+
+# Codex finding on #9292: past the first contact the surface no longer passes
+# through the upright fill at mid-breadth. Filled to 1 m at 50 deg, the liquid
+# is a wedge of area 16 x 1 whose high side reaches sqrt(2 x 16 x 1 x tan 50)
+# = 6.175 m, below the 10 m roof; filled to 9 m the 1 m air wedge leaves the
+# low side at 10 - 6.175 = 3.825 m, above the bottom. At 80 deg a 5 m fill
+# (80 m2) exceeds the 8.8 m2 corner triangle 10 x 10 / tan 80 / 2, so the
+# surface crosses both the roof and the bottom.
+@pytest.mark.parametrize("fill, heel, top, bottom", [
+    (1.0, 50.0, False, True), (9.0, 50.0, True, False), (5.0, 80.0, True, True)])
+def test_heel_flags_follow_the_volume_conserving_surface(fill, heel, top, bottom):
+    assert math.sqrt(2 * 16 * 1 * math.tan(math.radians(50.0))) == pytest.approx(6.175, abs=5e-4)
+    out = slack_tank_free_surface_screen(
+        tanks=[{**HEELED, "fill_height_m": fill}], displacement_t=DELTA_T,
+        solid_gm_m=1.0, heel_deg=heel)
+    at = out["tanks"][0]["at_heel"]
+    assert (at["touches_top"], at["uncovers_bottom"]) == (top, bottom)
