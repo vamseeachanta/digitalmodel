@@ -372,3 +372,23 @@ def test_unparseable_manifest_refused(tmp_path):
     (root / "manifest.yaml").write_text("tables: [unclosed\n")
     with pytest.raises(RiserDatabaseError, match="malformed manifest"):
         RiserDatabase.load(root)
+
+
+@pytest.mark.parametrize("case", ["encoding", "date", "key"])
+def test_malformed_database_uses_loader_error(tmp_path, case):
+    root = _copy_db(tmp_path)
+    path = root / "manifest.yaml"
+    manifest = yaml.safe_load(path.read_text())
+    tables = manifest["tables"]
+    if case == "encoding":
+        entry = tables["config_catalog"]
+        table = root / entry["file"]
+        raw = table.read_bytes() + "20°C".encode("cp1252")
+        table.write_bytes(raw)
+        entry["sha256"] = hashlib.sha256(raw).hexdigest()
+    elif case == "key":
+        tables[1] = tables.pop("config_catalog")
+    path.write_text(yaml.safe_dump(manifest) + ("date: 2026-02-29\n" if case == "date" else ""))
+    with pytest.raises(RiserDatabaseError) as exc:
+        RiserDatabase.load(root)
+    assert exc.value.table == ("config_catalog" if case == "encoding" else "manifest")

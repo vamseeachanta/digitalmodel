@@ -37,7 +37,7 @@ SOURCES = [
 ]
 INVENTORY = {
     "RAOAnalysis": (
-        "An OrcaFlex vessel type (VesselTypes entry) and caller limits: body length [m], "
+        "An OrcaFlex VesselTypes entry with model LengthUnits (m or ft, here m) and caller limits: body length [m], "
         "relative amplitude tolerance [-], phase tolerance [deg], water depth [m].",
         "check_units, check_definitions, check_locations, check_amplitudes and check_phases "
         "results (verdict not_implausible, implausible or not_applicable); plotting and "
@@ -66,7 +66,7 @@ def hand_row(period_s, heading_deg):
 
 def vessel(rows):
     return {
-        "Name": "Synthetic vessel", "RAOResponseUnits": "degrees", "RAOWaveUnit": "amplitude",
+        "Name": "Synthetic vessel", "LengthUnits": "m", "RAOResponseUnits": "degrees", "RAOWaveUnit": "amplitude",
         "WavesReferredToBy": "period (s)", "RAOPhaseConvention": "lags",
         "RAOPhaseUnitsConvention": "degrees", "RAOPhaseRelativeToConvention": "crest",
         "SurgePositive": "forward", "SwayPositive": "port", "HeavePositive": "up",
@@ -189,7 +189,7 @@ nav a {{ margin-right: 1em; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>In waves much longer than the body a free-floating body follows the surface: per metre of wave amplitude, heave 1, surge |cos β|, sway |sin β|, roll k |sin β| and pitch k |cos β| rad/m, with k = ω² / g in deep water [S]. For η = a cos(ωt) at the phase origin the lags after the crest are heave 0 deg, surge and sway 90 deg for a positive heading component, roll as sway, and pitch 270 deg for cos β &gt; 0 [S]. Amplitudes are judged with a relative tolerance; phases with an absolute tolerance on the wrapped error. Phases are compared only where the heading component is at least 0.5 [S].</p>
+<p>In waves much longer than the body a free-floating body follows the surface: per metre of wave amplitude, heave 1, surge |cos β|, sway |sin β|, roll k |sin β| and pitch k |cos β| rad/m, with k = ω² / g in deep water [S]. For η = a cos(ωt) at the phase origin the lags after the crest are heave 0 deg, surge and sway 90 deg for a positive heading component, roll as sway, and pitch 270 deg for cos β &gt; 0 [S]. The absolute amplitude difference may reach max(0.05 × max(observed, expected), 0.0125 × full-heading amplitude) for the 5 % tolerance. The floor uses one quarter of the tolerance times the full-heading limit at the same period. Directions separated by at most 1e-12 deg around the circle count as duplicates. Phase tolerance applies to the absolute wrapped error. Phases are compared only where the heading component is at least 0.5 [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>

@@ -93,3 +93,15 @@ def test_results_carry_no_local_path():
 def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module = builder()
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+
+
+def test_published_phase_cutoff():
+    from digitalmodel.hydrodynamics.rao_tabulation import workflow
+
+    data = copy.deepcopy(builder().DATABASE)
+    data["amplitudes"][0][0][2] = 1e-9
+    query = {"frequency": 0.75, "heading_deg": 0, "period_s": 2 * math.pi / 0.75}
+    row = workflow._interpolated_rows(workflow._rao_data(data), [query], "linear")[0]
+    assert row["heave_phase_deg"] == pytest.approx(90)  # only the 3 m/m sample contributes
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "at or below 10⁻⁹ times the peak" in text and "translation or rotation" in text

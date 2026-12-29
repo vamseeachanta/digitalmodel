@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.citations import CitationResolutionError, resolver
@@ -155,3 +156,12 @@ assert callable(get_dnv_safety_class_factor)
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.parametrize("flag", [np.bool_(True), np.array(True)])
+def test_high_class_refuses_boolean_override(flag):
+    from digitalmodel.riser_database.getters import get_riser_dff
+
+    for getter in (get_riser_dff, get_dnv_safety_class_factor):
+        with pytest.raises(ValueError, match="override"):
+            getter(safety_class="high", override=flag, repo_root=FIXTURE_ROOT)

@@ -80,3 +80,17 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_published_floor_for_small_nonzero_sway():
+    from tests.hydrodynamics.rao_analysis.test_rao_checks_36 import HEADER, _following_row, _vessel, rc
+
+    vt = _vessel()
+    row = _following_row(40, 5)
+    row[3] += 0.010  # 11.47% of sin(5 deg), within 0.05 / 4 x 1.
+    vt["Draughts"][0]["DisplacementRAOs"]["RAOs"] = [{"RAODirection": 5, HEADER: [row]}]
+    result = rc.check_amplitudes(vt, body_length_m=50, tolerance=0.05)
+    assert result["verdict"] == "not_implausible"
+    assert result["results"][1]["basis"] == "floor"
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "max(0.05 × max(observed, expected), 0.0125 × full-heading amplitude)" in text

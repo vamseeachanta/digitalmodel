@@ -14,6 +14,8 @@ from typing import Union, Optional, Tuple, Dict, Any
 import logging
 import warnings
 
+from digitalmodel.common.validate import finite_values
+
 logger = logging.getLogger(__name__)
 
 
@@ -269,15 +271,18 @@ class TimeSeriesProcessor:
         Parameters
         ----------
         signal : array-like
-            Input signal
+            Nonempty, one-dimensional sequence of finite real readings.
+            Masked or missing readings invalidate the entire record.
             
         Returns
         -------
         dict
             Dictionary of statistics
         """
-        signal = np.asarray(signal)
-        
+        signal = finite_values("signal", signal)
+        if signal.ndim != 1 or signal.size == 0:
+            raise ValueError("signal must be a nonempty one-dimensional record")
+
         stats = {
             # Basic statistics
             'mean': np.mean(signal),

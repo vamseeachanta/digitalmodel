@@ -160,3 +160,10 @@ def test_irpa_is_a_probability():
 def test_malformed_threshold_record():
     with pytest.raises(ValueError, match="thresholds"):
         classify_risk(1e-5, False)
+
+
+def test_rationale_only_rules_out_the_assessed_measure():
+    expensive = gross_disproportion_check(cost=4e6, benefit=1e6, gdf=3)
+    assert not expensive.measure_required
+    assert gross_disproportion_check(cost=2e6, benefit=1e6, gdf=3).measure_required
+    assert "overall ALARP is not established" in expensive.rationale

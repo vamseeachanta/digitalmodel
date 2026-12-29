@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 
@@ -300,3 +301,109 @@ def test_revision_must_match_latest_record(tmp_path):
     p.write_text(json.dumps(data))
     with pytest.raises(ValueError, match='revision'):
         build(p, tmp_path / 'output')
+
+
+def test_one_slice_refined_before_towing_decision():
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load, towing_assessment
+
+    loads = current_load(_vessel(), lambda z: z, 3, profile_depth=3, n_slices=1)
+    # Integral of z² over [1, 3] divided by draft is 13/3.
+    result = towing_assessment(loads, 310_000, efficiency=0.8, reserve_factor=1.2)
+    assert result["required_bollard_pull_N"] == pytest.approx(49_500 * (13 / 3) * 1.5)
+    assert not result["go"]
+
+
+def test_layer_boundary_survives_midpoint_refinement():
+    from digitalmodel.hydrodynamics.models import VesselProperties
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load, towing_assessment
+
+    vessel = VesselProperties("generic", 130, 24, 5.9, 14_000)
+    loads = current_load(vessel, lambda z: 1 if z < 4.9 else 3, 7.9,
+                         vessel_speed=2, profile_depth=7.9, n_slices=np.int32(59))
+    result = towing_assessment(loads, 15_000, efficiency=0.8, reserve_factor=1.2)
+    # Relative speeds of -1 and +1 occupy 29 and 30 equal intervals.
+    # The signed mean square is 1/59. Use the generic head-current coefficient.
+    surge = 0.5 * 1000 * 24 * 5.9 * 0.55 * (7.9 / 2) ** 2 / 59
+    assert result["required_bollard_pull_N"] == pytest.approx(surge * 1.2 / 0.8)
+    assert not result["go"]
+
+
+@pytest.mark.parametrize("draft,depth,boundary,count,available", [
+    (5.9, 7.9, 4.9, np.int32(125), 15_000),
+    (6.1, 8.1, 5.0, 64, 15_750),
+])
+def test_unresolved_current_layer_cannot_clear_tow(draft, depth, boundary, count, available):
+    from digitalmodel.hydrodynamics.models import VesselProperties
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load
+
+    vessel = VesselProperties("generic", 130, 24, draft, 14_000)
+    # Relative speeds are -1 and +1. The upper layer is 0.1 m thicker,
+    # so the signed square integrated over the draft is 0.1 m³/s².
+    pull = 0.5 * 1000 * 24 * 0.55 * 0.1 * (depth / 2) ** 2 * 1.2 / 0.8
+    assert pull > available
+    # Doubling these grids never puts the jump on a slice boundary.
+    with pytest.raises(ValueError, match="did not converge"):
+        current_load(vessel, lambda z: 1 if z < boundary else 3, depth,
+                     vessel_speed=2, profile_depth=depth, n_slices=count)
+
+
+def test_render_without_yaw_capacity():
+    from digitalmodel.hydrodynamics.river_currents.examples import compute, render
+
+    basis = json.loads(Path("examples/hydrodynamics/river_currents/basis.json").read_text(encoding="utf-8"))
+    basis["towing"]["yaw_capacity_Nm"] = None
+    results = compute(basis)
+    assessment = results["towing"]["assessment"]
+    assert assessment["required_yaw_capacity_Nm"] == 0 and assessment["yaw_ok"]
+    assert "Yaw capacity unavailable" in render(basis, results)
+
+
+def test_seasonal_array():
+    from digitalmodel.hydrodynamics.river_currents.extremes import seasonal_summary
+
+    result = seasonal_summary(np.arange(1, 5), ["dry", "dry", "flood", "flood"])
+    assert result == {"dry": {"count": 2, "mean": 1.5, "maximum": 2},
+                      "flood": {"count": 2, "mean": 3.5, "maximum": 4}}
+
+
+def test_unresolved_profile_refuses_load():
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load
+
+    # A step one third of the way through the draft alternates rounding direction.
+    with pytest.raises(ValueError, match="did not converge"):
+        current_load(_vessel(), lambda z: float(z < 5 / 3), 3, n_slices=1, profile_depth=3)
+
+
+def test_coarse_midpoints_miss_velocity_ramp():
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load, towing_assessment
+
+    def ramp(z):
+        return 1 + min(1, max(0, 4 * (z - 1.75)))
+
+    # Both 2 and 4 midpoints give 2.5. The ramp's average u² is (1 + 2 + 4)/3.
+    mean_square = (0.75 + 0.25 * 7 / 3 + 4) / 2
+    for count in (1, np.int32(8)):
+        loads = current_load(_vessel(), ramp, 3, profile_depth=3, n_slices=count)
+        result = towing_assessment(loads, 190_000, efficiency=0.8, reserve_factor=1.2)
+        assert result["required_bollard_pull_N"] == pytest.approx(49_500 * mean_square * 1.5)
+        assert not result["go"]
+
+
+def test_current_load_checks_real_inputs_before_conversion():
+    from functools import partial
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load
+
+    for value in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(3, "s"),
+                  np.datetime64("2026-01-01"), 3 + 0j, "invalid"):
+        for field in ("direction_deg", "vessel_speed", "water_density", "water_depth",
+                      "n_slices", "profile_depth"):
+            args = {"water_depth": 3, "profile_depth": 3, field: value}
+            with pytest.raises((TypeError, ValueError)):
+                current_load(_vessel(), lambda z: 1, **args)
+        with pytest.raises((TypeError, ValueError)):
+            current_load(_vessel(), lambda z: value, 3, profile_depth=3)
+        with pytest.raises((TypeError, ValueError)):
+            current_load(value, lambda z: 1, 3, profile_depth=3)
+        declared = partial(lambda z, total_depth: 1, total_depth=value)
+        with pytest.raises((TypeError, ValueError)):
+            current_load(_vessel(), declared, 3)

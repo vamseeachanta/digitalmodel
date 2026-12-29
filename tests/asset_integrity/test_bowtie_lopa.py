@@ -899,3 +899,11 @@ def test_displayed_pfd_limit_passes_the_numeric_check(target):
     assert limit == req.required_pfd
     if target == 1e-6:
         assert not req.check(0.0667).meets
+
+
+def test_single_sif_cannot_meet_target_beyond_sil4():
+    # HSE offshore functional safety guide, Table 3, maximum RRF 100,000.
+    requirement = required_sif(1e-10, 1.5e-5)
+    assert requirement.required_pfd == pytest.approx(1 / 150_000)
+    assert not requirement.check(5e-6).meets
+    assert required_sif(1e-5, 1).check(1e-5).meets

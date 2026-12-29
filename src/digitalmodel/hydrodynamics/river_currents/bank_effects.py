@@ -28,6 +28,8 @@ import math
 import numpy as np
 from collections.abc import Callable
 
+from digitalmodel.common import validate
+
 
 def _positive(**values: float) -> None:
     for name, value in values.items():
@@ -109,14 +111,17 @@ def bend_superelevation(speed: float, width: float, radius: float,
 def declared_profile_depth(profile: Callable[[float], float]) -> float | None:
     """Return the flow depth a profile declares, or None if it declares none.
 
-    Read from a ``functools.partial`` ``total_depth`` keyword or a
-    ``total_depth`` attribute.
+    A callable may declare a positive finite depth in metres via a
+    ``functools.partial`` keyword or a ``total_depth`` attribute.
     """
+    if not callable(profile):
+        raise TypeError("profile must be callable")
     keywords = getattr(profile, 'keywords', None)  # functools.partial
     if isinstance(keywords, dict) and 'total_depth' in keywords:
-        return float(keywords['total_depth'])
-    depth = getattr(profile, 'total_depth', None)
-    return None if depth is None else float(depth)
+        return validate.positive('total_depth', keywords['total_depth'])
+    if hasattr(profile, 'total_depth'):
+        return validate.positive('total_depth', profile.total_depth)
+    return None
 
 
 def corrected_profile(profile: Callable[[float], float], factor: float

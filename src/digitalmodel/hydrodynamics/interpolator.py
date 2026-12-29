@@ -7,8 +7,13 @@ with 2D interpolation across frequency and direction.
 import numpy as np
 from typing import Dict, List, Tuple, Optional
 from scipy.interpolate import interp1d, interp2d, RegularGridInterpolator
-from digitalmodel.common.validate import finite, non_negative
+
+from digitalmodel.common.validate import finite, finite_values, non_negative, non_negative_values
+
 from .models import RAOData, MatrixDOF
+
+# One turn can round either side of 360 degrees on a shifted heading grid.
+_HEADING_ATOL_DEG = 1e-12
 
 # Relative tolerance for treating a target as on the tabulated grid edge
 # (absorbs rounding of grid-edge queries, e.g. 6-decimal atlas points).
@@ -206,12 +211,31 @@ class CoefficientsInterpolator:
         return interpolator(target_freqs)
 
     def load_raos(self, rao_data: RAOData) -> None:
-        """
-        Load RAO data for interpolation
+        """Load a finite six-motion table with nonempty, one-dimensional axes.
 
-        Args:
-            rao_data: RAOData object with frequencies, directions, amplitudes, phases
+        Frequencies (rad/s) and amplitudes are nonnegative. Headings and
+        phases are in degrees. Headings span at most one turn, and the two
+        ends of a closed grid must describe the same response.
         """
+        frequencies = non_negative_values("RAO frequencies", rao_data.frequencies)
+        headings = finite_values("RAO directions", rao_data.directions)
+        amp = non_negative_values("RAO amplitudes", rao_data.amplitudes)
+        phases = finite_values("RAO phases", rao_data.phases)
+        if frequencies.ndim != 1 or not frequencies.size:
+            raise ValueError("RAO frequencies must be a nonempty vector")
+        if headings.ndim != 1 or not headings.size:
+            raise ValueError("RAO directions must be a nonempty vector")
+        if headings.size > 1:
+            first, last = headings.argmin(), headings.argmax()
+            span = headings[last] - headings[first]
+            if np.isclose(span, 360.0, rtol=0, atol=_HEADING_ATOL_DEG):
+                delta = (phases[:, last] - phases[:, first] + 180.0) % 360.0 - 180.0
+                if not np.allclose(amp[:, first], amp[:, last], rtol=1e-12, atol=0) or np.any(
+                    (amp[:, first] != 0) & (np.abs(delta) > 1e-10)
+                ):
+                    raise ValueError("conflicting RAOs at equivalent headings")
+            elif span > 360.0:
+                raise ValueError("RAO headings must span at most one revolution")
         self.rao_data = rao_data
 
     def interpolate_rao_1d(
@@ -325,7 +349,7 @@ class CoefficientsInterpolator:
     def _heading_grid(
         self, target_directions: np.ndarray
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Wrap target headings modulo 360 onto the tabulated heading grid (HY-03).
+        """Wrap a vector of finite target headings in degrees onto the grid (HY-03).
 
         The first tabulated heading is repeated at +360 deg when the remaining
         gap is no wider than the largest tabulated heading spacing, so headings
@@ -336,21 +360,22 @@ class CoefficientsInterpolator:
         wrapped target headings).
         """
         source = np.asarray(self.rao_data.directions, dtype=float)
-        targets = np.asarray(target_directions, dtype=float)
-        if not np.all(np.isfinite(targets)):
-            raise ValueError("target directions must be finite")
+        targets = finite_values("target directions", target_directions)
+        if targets.ndim != 1:
+            raise ValueError("target directions must be a vector")
         order = np.argsort(source)
         directions = source[order]
         column_index = order
         d0 = directions[0]
         if directions.size > 1:
-            gap = d0 + 360.0 - directions[-1]
-            if 0.0 < gap <= np.max(np.diff(directions)) + 1e-9:
+            gap = 360.0 - (directions[-1] - d0)
+            if _HEADING_ATOL_DEG < gap <= np.max(np.diff(directions)) + 1e-9:
                 directions = np.append(directions, d0 + 360.0)
                 column_index = np.append(column_index, order[0])
-        wrapped = d0 + np.mod(targets - d0, 360.0)
-        # Targets just below d0 + 360 by round-off belong to d0.
-        wrapped = np.where(np.isclose(wrapped, d0 + 360.0), d0, wrapped)
+        # Compare offsets before adding the grid origin, just as in load_raos.
+        offset = np.mod(targets - d0, 360.0)
+        at_end = np.isclose(offset, 360.0, rtol=0, atol=_HEADING_ATOL_DEG)
+        wrapped = d0 + np.where(at_end, 0.0, offset)
         tol = _GRID_RTOL * max(abs(directions[-1]), 1.0)
         outside = targets[wrapped > directions[-1] + tol]
         if outside.size:

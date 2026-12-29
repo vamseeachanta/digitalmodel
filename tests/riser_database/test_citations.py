@@ -756,3 +756,11 @@ def test_missing_or_non_text_category_is_refused(tmp_path, category):
         row = _GOOD_ROW_6723.replace("synthetic", category)
     with pytest.raises(CitationResolutionError, match="category_invalid:drilling"):
         _get_6723(tmp_path, _block_6723(row))
+
+
+def test_scf_override_identifies_method_and_default():
+    cv = getters.get_riser_scf(override=1.5, repo_root=_fixture_repo_root())
+    assert cv.value == 1.5
+    assert "module default 1.0" in cv.citation.note
+    assert "Methodology source" in cv.citation.note
+    assert "standard value" not in cv.citation.note

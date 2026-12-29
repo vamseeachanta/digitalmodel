@@ -87,8 +87,16 @@ class SpectralAnalyzer:
         """
         fs = self._resolve_rate(sampling_rate)
         
-        # Convert to numpy array
+        # Refuse masked readings before array conversion drops the mask.
+        if np.ma.is_masked(signal) or (
+            isinstance(signal, (list, tuple)) and any(np.ma.is_masked(x) for x in signal)
+        ):
+            raise TypeError("signal must contain unmasked samples")
         signal = np.asarray(signal)
+        if np.iscomplexobj(signal) or (
+            signal.dtype.kind == "O" and any(np.iscomplexobj(x) for x in signal.flat)
+        ):
+            raise TypeError("signal must contain real samples")
         
         # Compute spectrum based on method
         if self.method == 'fft':
