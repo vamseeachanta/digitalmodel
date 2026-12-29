@@ -35,6 +35,7 @@ from typing import List
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.validate import non_negative_values
 from digitalmodel.fatigue.sn_library import get_library_curve
 
 from .sn_curves import PowerLawSNCurve, get_dnv_curve, get_api_curve, get_bs_curve
@@ -144,13 +145,15 @@ class FatigueAssessmentResult:
 
 def _validate_input(inp: FatigueAssessmentInput) -> None:
     """Raise ValueError for invalid input before any computation."""
-    if not inp.stress_ranges:
-        raise ValueError("stress_ranges must not be empty")
-    # #5364: a NaN or negative range or count gave zero damage.
     for name, values in (("stress_ranges", inp.stress_ranges), ("cycle_counts", inp.cycle_counts)):
-        for value in values:
-            if not math.isfinite(value) or value < 0:
-                raise ValueError(f"{name} must be finite and >= 0, got {value}")
+        if non_negative_values(name, values).ndim != 1:
+            raise ValueError(f"{name} must be one-dimensional")
+    if len(inp.stress_ranges) == 0:
+        raise ValueError("stress_ranges must not be empty")
+    if not isinstance(inp.design_code, str):
+        raise ValueError("design_code must be a string")
+    if not isinstance(inp.sn_curve_name, str):
+        raise ValueError("sn_curve_name must be a string")
 
     if len(inp.stress_ranges) != len(inp.cycle_counts):
         raise ValueError(

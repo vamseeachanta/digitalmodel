@@ -1,9 +1,12 @@
 """Reviewed scalar calls for static well screens, the F1 and F2 probes and the
 revision C casing-seat and kick-tolerance case, the revision D annular
 hydraulics case, the revision E pump output and bottoms-up case and the
-revision G swab and surge case with the F7 probe (#7856)."""
+revision G swab and surge case with the F7 probe and the revision I primary
+cementing case with the F8 probe (#7856)."""
 
 from dataclasses import asdict
+
+import numpy as np
 
 from digitalmodel.well.drilling.casing_seats import (
     CasingPressureProfile,
@@ -11,6 +14,7 @@ from digitalmodel.well.drilling.casing_seats import (
     kick_tolerance,
     select_casing_seats,
 )
+from digitalmodel.well.drilling.cementing import PrimaryCementing
 from digitalmodel.well.drilling.dual_gradient import DrillingWindow, DualGradientScreen
 from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
 from digitalmodel.well.drilling.masp import bottom_hole_pressure, masp_screen, masp_shoe
@@ -52,6 +56,12 @@ UNITS = {
     "K_c": "fraction",
     "a_w": "ft/s",
     "t_ramp": "s",
+    "D_fc": "ft",
+    "f_ex": "fraction",
+    "TOC": "ft",
+    "L_sp": "ft",
+    "rho_sp": "ppg",
+    "rho_sl": "ppg",
 }
 
 
@@ -237,6 +247,61 @@ def swab_surge_case(
     }
 
 
+def cementing_case(D_h, D_p, D_pi, TD, D_fc, f_ex, TOC, L_sp, MW, rho_sp, rho_sl, FG):
+    """Primary cementing of the D_p x D_pi body run as casing to TD in the D_h
+    hole: volume budget, cement top from the planned slurry, static pressures
+    once the top plug lands (mud above the spacer, displaced with mud MW) and
+    the F8 probe (a NumPy Boolean annular excess).
+
+    Vertical well, one gauge section; shoe depth is TD.
+    """
+    job = PrimaryCementing(
+        hole_diameter_in=D_h, casing_od_in=D_p, casing_id_in=D_pi,
+        shoe_depth_ft=TD, float_collar_depth_ft=D_fc, annular_excess_fraction=f_ex,
+    )
+    volumes = job.plan(target_top_of_cement_ft=TOC, spacer_length_ft=L_sp)
+    pressures = job.placement_pressures(
+        target_top_of_cement_ft=TOC, spacer_length_ft=L_sp, mud_ppg=MW,
+        spacer_ppg=rho_sp, slurry_ppg=rho_sl, displacement_ppg=MW,
+        fracture_gradient_ppg=FG,
+    )
+    try:
+        PrimaryCementing(
+            hole_diameter_in=D_h, casing_od_in=D_p, casing_id_in=D_pi,
+            shoe_depth_ft=TD, float_collar_depth_ft=D_fc,
+            annular_excess_fraction=np.True_,
+        )
+    except ValueError as exc:
+        refusal = f"ValueError: {exc}"
+    else:
+        raise ValueError("Expected refusal of a NumPy Boolean excess (F8)")
+    return {
+        **{f"cem_{k}": v for k, v in asdict(volumes).items()},
+        "cem_top_of_cement_ft": job.top_of_cement_ft(volumes.total_slurry_bbl),
+        **{f"cem_{k}": v for k, v in asdict(pressures).items()},
+        "f8_numpy_bool_refusal": refusal,
+    }
+
+
+CEMENTING_UNITS = {
+    "cem_nominal_annular_slurry_bbl": "bbl",
+    "cem_annular_excess_bbl": "bbl",
+    "cem_shoe_track_bbl": "bbl",
+    "cem_total_slurry_bbl": "bbl",
+    "cem_spacer_bbl": "bbl",
+    "cem_displacement_to_bump_bbl": "bbl",
+    "cem_top_of_cement_ft": "ft",
+    "cem_annulus_shoe_psi": "psi",
+    "cem_fracture_shoe_psi": "psi",
+    "cem_fracture_margin_psi": "psi",
+    "cem_annulus_collar_psi": "psi",
+    "cem_casing_collar_psi": "psi",
+    "cem_bump_differential_psi": "psi",
+    "cem_plug_underside_psi": "psi",
+    "f8_numpy_bool_refusal": "exception",
+}
+
+
 SWAB_SURGE_UNITS = {
     "ss_displacement_factor": "ratio",
     "ss_effective_velocity_ft_min": "ft/min",
@@ -312,6 +377,7 @@ RESULT_UNITS = {
     **HYDRAULICS_UNITS,
     **RIG_UNITS,
     **SWAB_SURGE_UNITS,
+    **CEMENTING_UNITS,
 }
 
 FUNCTIONS = {
@@ -324,4 +390,5 @@ FUNCTIONS = {
     "hydraulics_case": hydraulics_case,
     "rig_calcs_case": rig_calcs_case,
     "swab_surge_case": swab_surge_case,
+    "cementing_case": cementing_case,
 }

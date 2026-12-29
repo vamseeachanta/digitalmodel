@@ -216,6 +216,22 @@ def test_rendered_hand_values():
     assert "10.000 USD bn" in text and "16.818" in text
 
 
+def test_missing_county_in_queue_method():
+    from digitalmodel.economics.interconnection_queue_screen import interconnection_queue_screen
+
+    report = builder()
+    north, south = report.QUEUE_ENTRIES[:2]
+    case = dict(report.QUEUE_CASE, mw_requested=100, queue_entries=[north, dict(south, county=None)])
+    state = interconnection_queue_screen(**case)
+    county = interconnection_queue_screen(**dict(case, state_or_county="North"))
+    assert state["remaining_headroom_mw"] == 250  # 500 - 200 - 50
+    assert county["remaining_headroom_mw"] is None
+    assert county["headroom_flag"] == "not established: missing county for an active request"
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "For a county selection, an active request in the same ISO and state with no county" in text
+    assert "Statewide totals include these requests" in text
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
@@ -293,13 +309,13 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision C" in text and "NO_RECOVERY_IN_TERM" in text
     assert "margin of -0.100 USD/MMBtu" in text and "1.625 years" in text
     assert "NumPy Financial v1.0.0" in text
-    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "I"
+    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "J"
     assert "[H11]" in text and "742.196 to 1347.354 USD/tpa" in text
     assert "[H14]" in text and "<b>F9, fixed.</b>" in text and "41.905 USD/MWh" in text
     assert "<b>F3, fixed.</b>" in text and "<b>F3, open.</b>" not in text
     assert "<b>F4, fixed in revision H.</b>" in text and "<b>F4, open.</b>" not in text
     assert "π × 0.1 × 1.11 × 24 = 8.369 m³" in text and "8.294 m³" in text
-    assert "[H19]" in text and "<b>F10, fixed in revision I.</b>" in text
+    assert "[H19]" in text and "<b>F10, revisions I and J.</b>" in text
 
 
 def test_report_names_every_package_module():
