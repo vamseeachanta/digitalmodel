@@ -162,7 +162,7 @@ def _jlay(allowable):
 
 
 def _reel(allowable):
-    pipe = SimpleNamespace(outer_diameter=0.3, submerged_weight_per_m=1000.0)
+    pipe = SimpleNamespace(outer_diameter=0.3, total_od=0.3, submerged_weight_per_m=1000.0)
     config = {"reel_core_radius_m": 10.0, "allowable_reeling_strain": allowable,
               "straightener_efficiency": 0.9, "residual_out_of_straightness_span_m": 10.0}
     return pipelay._reel_result(pipe, config)["screening_status"]

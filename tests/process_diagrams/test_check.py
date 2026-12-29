@@ -101,3 +101,11 @@ def test_project_legend_can_identify_a_final_element():
 def test_unknown_endpoint_identifies_the_bad_reference():
     with pytest.raises(ValueError, match="unknown"):
         check_sheet({"L": LINE}, {}, [Connection("L", "unknown")], [])
+
+
+@pytest.mark.parametrize("bad", [float("nan"), 101, b"PT-101"], ids=repr)
+def test_non_text_tag_is_reported_invalid_not_a_crash(bad):
+    # #8459: a NaN item tag raised AttributeError and a NaN index entry
+    # escaped the TagError handler; both are now invalid-tag findings.
+    assert found(items={"a": Item("instrument", bad)}) == [("invalid-tag", "a")]
+    assert found(index=[bad]) == [("invalid-tag", bad)]

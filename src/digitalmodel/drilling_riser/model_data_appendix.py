@@ -302,7 +302,7 @@ def _node_positions(rows, total):
         row["node_arc_length_from_line_top_m"] = positions
         row["node_position_reason"] = reason
         length = row["length_m"]
-        start = None if start is None or length is None else start + Fraction(str(length))
+        start = None if start is None or length in (None, 0) else start + Fraction(str(length))
     return line if line is not None and len(line) == total else None
 
 

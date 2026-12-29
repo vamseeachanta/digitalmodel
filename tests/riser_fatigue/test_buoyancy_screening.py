@@ -943,6 +943,19 @@ def test_per_module_nodes_rank_and_round_trip(tmp_path, limits):
     assert result.candidates[0].layout == varied
 
 
+def test_clearance_requires_measurement(responses):
+    with pytest.raises(ValueError, match="metrics"):
+        replace(responses["a"].excursions[0], interference_clearance_m=np.bool_(True))
+
+
+def test_signed_stress_range(atlas, responses, limits):
+    row = responses["a"]
+    excursions = tuple(replace(e, stress_MPa=(np.int8(s),) * 3)
+                       for e, s in zip(row.excursions, (-100, 100, 0)))
+    responses["a"] = replace(row, excursions=excursions)
+    assert rank_buoyancy_candidates(atlas, responses, limits).candidates[-1].objective_MPa == 200
+
+
 def _running_sum_end(layout):
     """The pre-fix end: a running float sum of start, lengths and gaps (2n - 1 roundings)."""
     gaps = layout.module_gaps_m or (layout.module_spacing_m,) * (layout.module_count - 1)

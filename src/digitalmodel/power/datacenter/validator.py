@@ -40,7 +40,8 @@ class TopologyValidator:
 
         A component is a SPOF if:
         - There is only one path (every component is a SPOF), or
-        - The same component instance appears in multiple paths (shared resource).
+        - The same component instance appears in every path (shared resource),
+          counted once per path.
 
         Returns
         -------
@@ -57,16 +58,18 @@ class TopologyValidator:
         component_ids: Counter[int] = Counter()
         id_to_component: dict[int, PowerComponent] = {}
 
+        # Count each instance once per path: a component listed twice in one
+        # path is not shared with another path (F25, issue 7106).
         for path in self.paths:
             for comp in path.components:
-                component_ids[id(comp)] += 1
-                id_to_component[id(comp)] = comp
+                id_to_component.setdefault(id(comp), comp)
+            component_ids.update({id(comp) for comp in path.components})
 
         # A component shared across all paths is a SPOF
         return [
-            id_to_component[cid]
-            for cid, count in component_ids.items()
-            if count >= self.path_count
+            comp
+            for cid, comp in id_to_component.items()
+            if component_ids[cid] >= self.path_count
         ]
 
     def classify_tier(self) -> int:
