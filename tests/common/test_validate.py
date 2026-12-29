@@ -12,6 +12,7 @@ from hypothesis import example, given, strategies as st
 
 from digitalmodel.common.validate import (
     finite, finite_values, in_range, non_negative, non_negative_values, positive, quantity, real,
+    text,
 )
 from digitalmodel.units import Q_
 
@@ -714,3 +715,14 @@ def test_array_validators_still_accept_numeric_object_cells(check, values, expec
     result = check("x", values)
     assert type(result) is np.ndarray and result.dtype == np.float64
     np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("value", ["", "PT-101", np.str_("x")])
+def test_text_returns_str_unchanged(value):
+    assert text("tag", value) is value
+
+
+@pytest.mark.parametrize("value", [None, math.nan, b"x", 1, 1.0, np.float64(1.0), ["x"]], ids=repr)
+def test_text_refuses_non_str_without_coercion(value):
+    with pytest.raises(TypeError, match="tag must be text"):
+        text("tag", value)

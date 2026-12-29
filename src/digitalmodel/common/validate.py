@@ -33,6 +33,16 @@ def _real_scalar(name: str, value: object) -> object:
     return scalar
 
 
+def text(name: str, value: object) -> str:
+    """Return ``value`` if it is a Python ``str`` (NumPy ``str_`` included).
+
+    Nothing is coerced: ``None``, NaN, bytes and numbers raise ``TypeError``.
+    """
+    if not isinstance(value, str):
+        raise TypeError(f"{name} must be text (str), got {_describe(value)}")
+    return value
+
+
 def real(name: str, value: object) -> float:
     """Convert a Python or NumPy real scalar, including a zero-dimensional numeric array."""
     scalar = _real_scalar(name, value)
