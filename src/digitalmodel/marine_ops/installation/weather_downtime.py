@@ -186,12 +186,16 @@ class HourlyCampaign:
         """Compare UTC starts (default every midnight) by month and MM-DD.
 
         Supply a nonempty, unique, increasing DatetimeIndex of hours in the
-        record. The optional cutoff and day rate are finite and nonnegative.
+        record or None for all UTC midnights. The cutoff and day rate are
+        finite and nonnegative when supplied. None disables either option.
         Use a positive integer for resamples and a nonnegative integer for seed.
 
-        Rank completed starts by P80 wait in exact fifths of an hour, keeping
-        ties. Report days. The optional cutoff is strict, allowing for rounding
-        when converting the limit from days to fifths of an hour.
+        Statistics and rankings use completed starts only. Rank by P80 wait
+        in exact fifths of an hour, keeping ties. Report days.
+        For dates_under_limit only, count every unfinished start as an
+        unbounded wait. A date qualifies only if all ranks needed for its
+        P80 over all attempts are completed waits and that P80 is strictly
+        below the limit, allowing for rounding in the conversion from days.
         Each completed replay has equal weight. Length adds fixed work to wait.
         Cost uses the supplied currency per 24 hours, prorated through finish.
 
@@ -233,33 +237,39 @@ class HourlyCampaign:
         series = pd.Series(waits, index=starts)
 
         def summarize(group):
+            values = group.to_numpy()
+            years = group.index.year.to_numpy()
+            complete = ~np.isnan(values)
             return _summary(
-                group.to_numpy(),
-                group.index.year.to_numpy(),
+                values[complete],
+                years[complete],
                 work_hours,
                 day_rate,
                 rng,
                 resamples,
+                censored_years=years[~complete],
             )
 
         def summarize_by(keys):
-            summaries, scores = {}, {}
+            summaries, scores, cutoff_scores = {}, {}, {}
             for key, group in series.groupby(keys):
-                summaries[key], score = summarize(group)
+                summaries[key], score, cutoff_score = summarize(group)
                 if score is not None:
                     scores[key] = score
-            return summaries, scores
+                if cutoff_score is not None:
+                    cutoff_scores[key] = cutoff_score
+            return summaries, scores, cutoff_scores
 
-        overall, _ = summarize(series)
-        months, month_scores = summarize_by(starts.month)
-        dates, date_scores = summarize_by(starts.strftime("%m-%d"))
+        overall, _, _ = summarize(series)
+        months, month_scores, _ = summarize_by(starts.month)
+        dates, date_scores, cutoff_scores = summarize_by(starts.strftime("%m-%d"))
         dates_under_limit = None
         if p80_wait_limit_days is not None:
             limit = p80_wait_limit_days * _FIFTHS_PER_DAY
             # Scaling a rounded day limit can put equality just above an integer.
             dates_under_limit = [
                 date
-                for date, score in date_scores.items()
+                for date, score in cutoff_scores.items()
                 if score < limit and not isclose(score, limit, rel_tol=ulp(1.0))
             ]
 
@@ -286,6 +296,7 @@ class HourlyCampaign:
             "notice": (
                 "A hindcast models past weather. It is not a forecast. "
                 "Statistics and rankings exclude unfinished starts and may understate delays. "
+                "The P80 cutoff treats unfinished waits as unbounded. "
                 "Screening result. Verify with a qualified engineer before use."
             ),
         }
@@ -363,29 +374,61 @@ def _year_intervals(waits, years, rng, resamples):
     return np.quantile(valid, [0.025, 0.975], axis=0) if len(valid) else None
 
 
-def _summary(waits, years, work_hours, day_rate, rng, resamples):
-    """Summarize whole-hour waits and return P80 in fifths of an hour.
+def _summary(waits, years, work_hours, day_rate, rng, resamples, *, censored_years=()):
+    """Return the summary, completed P80 and all-attempt P80 in fifths of an hour.
 
-    The replay supplies one wait (NaN if unfinished) per UTC start year entry,
-    fixed work hours and the validated analysis options.
+    Supply parallel vectors of nonnegative whole-hour waits and UTC start
+    years for completions, plus one year per unfinished start. Years are
+    positive integers. Work hours and resamples are positive integers.
+    Supply a NumPy Generator for rng and a finite nonnegative day_rate
+    or None to omit costs. An unavailable or unbounded P80 has no score.
     """
-    complete = ~np.isnan(waits)
-    hours = non_negative_values("waits", waits[complete])
+    hours = non_negative_values("waits", waits)
+    years = non_negative_values("years", years)
+    censored_years = non_negative_values("censored_years", censored_years)
+    if hours.ndim != 1 or (hours % 1).any():
+        raise ValueError("waits must be a vector of whole hours")
+    for name, values in (("years", years), ("censored_years", censored_years)):
+        if values.ndim != 1 or (values == 0).any() or (values % 1).any():
+            raise ValueError(f"{name} must be a vector of positive integers")
+    if len(hours) != len(years):
+        raise ValueError("provide one entry in years per completed wait")
+    try:
+        for name, value in (("work_hours", work_hours), ("resamples", resamples)):
+            positive(name, value)
+            if not isinstance(value, Integral):
+                raise ValueError(f"{name} must be an integer")
+        if day_rate is not None:
+            day_rate = non_negative("day_rate", day_rate)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if not isinstance(rng, np.random.Generator):
+        raise ValueError("rng must be a NumPy Generator")
+
+    all_years = np.concatenate((years, censored_years))
     days = hours / 24
-    n_years = len(np.unique(years[complete]))
-    points = bounds = p80_fifths = None
+    hours = np.sort(hours)
+
+    def p80_fifths(count):
+        # The linear P80 rank is 4(count - 1)/5. Unfinished waits sort
+        # after every completion. An exact rank needs no upper neighbour.
+        k, r = divmod(4 * (count - 1), 5)
+        upper = k + 1 if r else k
+        if upper >= len(hours):
+            return None
+        return (5 - r) * int(hours[k]) + r * int(hours[upper])
+
+    n_years = len(np.unique(years))
+    points = bounds = score = cutoff_score = None
     if len(days):
-        # The linear P80 rank is 4(n - 1)/5. Interpolate whole hours with
-        # integer weights so equivalent waits have exactly the same score.
-        hours.sort()
-        k, r = divmod(4 * (len(hours) - 1), 5)
-        low = int(hours[k])
-        high = int(hours[k + 1]) if r else low
-        p80_fifths = (5 - r) * low + r * high
+        score = p80_fifths(len(hours))
+        cutoff_score = p80_fifths(len(all_years))
         p50, p90 = np.quantile(days, (0.5, 0.9))
-        points = np.array([days.mean(), p50, p80_fifths / _FIFTHS_PER_DAY, p90])
+        points = np.array([days.mean(), p50, score / _FIFTHS_PER_DAY, p90])
     if n_years >= 2:
-        bounds = _year_intervals(waits / 24, years, rng, resamples)
+        # Retain years with no completions in the bootstrap population.
+        samples = np.concatenate((days, np.full(len(censored_years), np.nan)))
+        bounds = _year_intervals(samples, all_years, rng, int(resamples))
 
     def distribution(offset=0, scale=1):
         # Every completed replay has identical productive time. Both
@@ -401,15 +444,15 @@ def _summary(waits, years, work_hours, day_rate, rng, resamples):
         return result
 
     return {
-        "attempted": len(waits),
+        "attempted": len(all_years),
         "completed": len(days),
-        "censored": len(waits) - len(days),
-        "attempted_years": len(np.unique(years)),
+        "censored": len(censored_years),
+        "attempted_years": len(np.unique(all_years)),
         "completed_years": n_years,
         "wait_days": distribution(),
         "length_days": distribution(work_hours / 24),
         "cost": None if day_rate is None else distribution(work_hours / 24, day_rate),
-    }, p80_fifths
+    }, score, cutoff_score
 
 
 def find_persistence_window(hs: pd.Series, start: pd.Timestamp, window_hours: int,

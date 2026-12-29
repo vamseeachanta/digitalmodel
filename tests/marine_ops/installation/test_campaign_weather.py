@@ -10,6 +10,7 @@ import pytest
 from digitalmodel.marine_ops.installation.weather_downtime import (
     Activity,
     HourlyCampaign,
+    _summary,
     downtime_by_start_month,
 )
 
@@ -137,6 +138,73 @@ def test_strict_p80_cutoff_in_fifths_of_an_hour(first, second, limit):
     lower = plan.analyze(starts, p80_wait_limit_days=limit - 1e-12)
     assert higher["dates_under_limit"] == ["03-01"]
     assert lower["dates_under_limit"] == []
+
+
+@pytest.mark.parametrize("daily", [False, True])
+def test_p80_cutoff_excludes_unfinished_march_starts(daily):
+    grid = pd.date_range("2001-03-01", "2002-03-31 23:00", freq="h", tz="UTC")
+    hs = pd.Series(0, index=grid, dtype=np.int32)
+    hs.loc["2002-03-01":] = 5
+    plan = HourlyCampaign(hs, [Activity("lift", 1, 1)])
+    starts = None if daily else pd.to_datetime(["2001-03-01", "2002-03-01"], utc=True)
+    report = plan.analyze(starts, p80_wait_limit_days=np.int32(1))
+
+    # March 1 waits are 0 and at least 31 * 24 h. P80 is at least 24.8 days.
+    march = report["by_date"]["03-01"]
+    assert (march["completed"], march["censored"]) == (1, 1)
+    assert march["wait_days"]["p80"] == 0
+    assert "03-01" in report["best_dates"] and 3 in report["best_months"]
+    assert report["by_month"][3]["censored"] == (31 if daily else 1)
+    assert [d for d in report["dates_under_limit"] if d.startswith("03-")] == []
+
+
+@pytest.mark.parametrize(
+    "attempts, last_wait",
+    [
+        (6, 24),  # Rank 4 exactly, so the fifth completed wait alone sets P80.
+        (7, 30),  # Rank 4.8 interpolates between 0 and 30 h, giving 24 h.
+    ],
+)
+def test_p80_cutoff_uses_all_attempts_when_required_ranks_finish(attempts, last_wait):
+    starts = pd.date_range("2001-01-01", periods=attempts, freq="YS", tz="UTC")
+    # All but the last two starts finish immediately. The final start never finishes.
+    hs = pd.Series(0.0, index=starts)
+    hs.iloc[-2:] = np.nan
+    hs.loc[starts[-2] + pd.Timedelta(hours=last_wait)] = 0
+    plan = HourlyCampaign(hs.sort_index(), [Activity("lift", 1, 1)])
+
+    report = plan.analyze(starts, p80_wait_limit_days=1)
+    assert report["overall"]["censored"] == 1
+    assert report["by_date"]["01-01"]["wait_days"]["p80"] < 1
+    assert report["dates_under_limit"] == []
+    higher = plan.analyze(starts, p80_wait_limit_days=25 / 24)
+    assert higher["dates_under_limit"] == ["01-01"]
+
+
+@pytest.mark.parametrize(
+    "field, invalid",
+    [
+        ("waits", np.array([0.5])),
+        ("waits", np.array([np.nan])),
+        ("years", np.array([True])),
+        ("censored_years", np.ma.array([2002], mask=True)),
+        ("work_hours", np.bool_(True)),
+        ("day_rate", True),
+        ("rng", None),
+        ("resamples", np.timedelta64(1, "h")),
+    ],
+)
+def test_summary_checks_inputs_even_for_one_start(field, invalid):
+    inputs = dict(
+        waits=np.array([0], dtype=np.int32),
+        years=np.array([2001], dtype=np.int32),
+        work_hours=np.int32(1),
+        day_rate=np.int32(24),
+        rng=np.random.default_rng(0),
+        resamples=np.int32(1),
+    )
+    with pytest.raises(ValueError, match=field):
+        _summary(**{**inputs, field: invalid})
 
 
 def test_p80_ties_keep_both_months_and_dates():
