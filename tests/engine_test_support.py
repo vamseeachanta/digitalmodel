@@ -83,6 +83,38 @@ def isolated_engine():
         yield module
 
 
+def routed_basenames():
+    """Return the basenames ``engine()`` dispatches on, read from engine.py.
+
+    Source: the ``basename == "x"`` and ``basename in [...]`` comparisons give
+    exact routes; ``"x" in basename`` gives substring routes. A property test of
+    the unknown-basename path excludes both, so it never enters a real route
+    whose lazy import is slow on first use (#9333).
+    """
+    import digitalmodel
+
+    source = Path(digitalmodel.__file__).with_name("engine.py")
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    exact, substrings = set(), set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Compare) and len(node.ops) == 1):
+            continue
+        left, op, right = node.left, node.ops[0], node.comparators[0]
+        if isinstance(left, ast.Name) and left.id == "basename":
+            if isinstance(op, ast.Eq) and isinstance(right, ast.Constant):
+                exact.add(right.value)
+            elif isinstance(op, ast.In) and isinstance(right, (ast.List, ast.Tuple, ast.Set)):
+                exact.update(e.value for e in right.elts if isinstance(e, ast.Constant))
+        elif (
+            isinstance(op, ast.In)
+            and isinstance(left, ast.Constant)
+            and isinstance(right, ast.Name)
+            and right.id == "basename"
+        ):
+            substrings.add(left.value)
+    return frozenset(exact), frozenset(substrings)
+
+
 @pytest.fixture
 def mocked_engine():
     """Provide a fresh engine for each requesting routing test."""

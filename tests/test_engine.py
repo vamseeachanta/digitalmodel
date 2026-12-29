@@ -24,9 +24,11 @@ from hypothesis.stateful import RuleBasedStateMachine, invariant, rule, Bundle
 
 from tests.engine_test_support import MockAttributeDict as AttributeDict, engine
 from tests.engine_test_support import mocked_engine as mocked_engine
+from tests.engine_test_support import routed_basenames
 
 # Keep dependency doubles out of collection and restore them after each test.
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("mocked_engine")]
+ROUTED_EXACT, ROUTED_SUBSTRINGS = routed_basenames()
 
 
 class TestEngineConfiguration:
@@ -757,6 +759,22 @@ def temp_config_file():
         os.unlink(temp_file)
 
 
+class TestRoutedBasenames:
+    """The route reader used to exclude real routes from the unknown-basename test."""
+
+    def test_reads_exact_list_and_substring_routes(self):
+        # engine.py: basename == "pipelay", basename in ["orcaflex", ...],
+        # and "catenary" in basename (#9333).
+        assert {"pipelay", "mooring", "orcaflex_post_process"} <= ROUTED_EXACT
+        assert "catenary" in ROUTED_SUBSTRINGS
+
+    def test_unknown_basename_raises_not_found(self):
+        assert "pipelayx" not in ROUTED_EXACT
+        with patch('digitalmodel.engine.logger'):
+            with pytest.raises(Exception, match="basename: pipelayx not found"):
+                engine(cfg={'basename': 'pipelayx'}, config_flag=False)
+
+
 class TestEnginePropertyBased:
     """Property-based tests using Hypothesis for the engine module."""
 
@@ -765,15 +783,12 @@ class TestEnginePropertyBased:
     def test_engine_handles_various_basename_strings(self, basename):
         """Property-based test for various basename string inputs."""
         assume(basename.strip())  # Ensure basename is not just whitespace
-        assume(basename not in [
-            'catenary', 'vertical_riser', 'orcaflex', 'orcaflex_analysis',
-            'orcaflex_post_process', 'aqwa', 'modal_analysis', 'copy_and_paste',
-            'umbilical_analysis', 'orcaflex_file_management', 'orcaflex_file_preparation',
-            'rigging', 'code_dnvrph103', 'rao_analysis', 'installation', 'ship_design',
-            'ship_design_aqwa', 'fatigue_analysis', 'cathodic_protection', 'transformation',
-            'pipeline', 'pipe_capacity', 'viv_analysis', 'time_series', 'gis',
-            'plate_buckling', 'mooring'
-        ])  # Exclude valid basenames to test error handling
+        # Exclude every route engine.py dispatches on, read from its source:
+        # Hypothesis samples string constants of the code under test, and a
+        # real route (for example 'pipelay') imports its module on first use,
+        # which overran the deadline (#9333).
+        assume(basename not in ROUTED_EXACT)
+        assume(not any(s in basename for s in ROUTED_SUBSTRINGS))
 
         cfg = {'basename': basename}
 
@@ -781,7 +796,7 @@ class TestEnginePropertyBased:
             mock_app_manager.save_cfg = MagicMock()
 
             with patch('digitalmodel.engine.logger'):
-                with pytest.raises(Exception):  # Should raise exception for unknown basename
+                with pytest.raises(Exception, match="not found"):
                     engine(cfg=cfg, config_flag=False)
 
     @given(st.dictionaries(
