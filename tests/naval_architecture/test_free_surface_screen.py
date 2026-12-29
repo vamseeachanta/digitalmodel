@@ -88,6 +88,17 @@ def test_zero_or_negative_effective_gm_is_said_plainly():
     assert any("zero or negative" in w for w in out["warnings"])
 
 
+def test_limits_cite_is_code_part_b_3_1_opened_and_checked():
+    # 2008 IS Code free-surface paragraph is Part B, 3.1 (IMO copy of
+    # MSC.267(85), annex p. 38); Part B, 3.3 is the loading conditions.
+    limits = " ".join(slack_tank_free_surface_screen(
+        tanks=[TANK], **SHIP)["limits"])
+    assert "MSC.267(85)) Part B, 3.1 " in limits
+    assert "3.1.2" in limits and "3.1.8" in limits
+    assert "Part B, 3.3" not in limits
+    assert "paragraph assumed" not in limits
+
+
 def test_matches_semisub_stability_transverse_correction():
     tank = Tank("P1", x_m=(0.0, 20.0), y_m=(0.0, 16.0), z_m=(0.0, 10.0),
                 density_t_m3=0.85)
