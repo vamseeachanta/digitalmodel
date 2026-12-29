@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/subsea_architecture.py: public API review of PlanarPoint, ManifoldCandidate, FlowlineLeg, CandidateEvaluation, ArchitectureResult and optimize_manifold, worked by hand on a synthetic two-well star layout (centre 14 m, west 9 + sqrt 52 = 16.211 m, at-host 2 sqrt 73 = 17.088 m; centre chosen), an exact tie decided by identifier and the same layout in km. No defect found; no code change.",
+    "date": "2026-12-29",
+    "revision": "A"
+  }
+]

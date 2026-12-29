@@ -269,3 +269,33 @@ def test_wrong_constant_fails_oracle():
     rows[4]["module_value"] = 610.0  # pressurised ambient NH3, not the NBP liquid
     with pytest.raises(AssertionError):
         assert_constants_oracle(rows)
+
+
+def assert_workflow_oracle(wf):
+    """Revision H: 200 nm at 10 kn, 950 kW shaft, 100 kW hotel, eta 0.95 and
+    0.5, LHV 119.96 MJ/kg, 10 % margin, one sea leg, consumed BOG, 6 per kg."""
+    mdot = (950.0 / 0.95 + 100.0) / 0.5 * 3.6 / 119.96
+    mass = mdot * 200.0 / 10.0 * 1.10
+    s = wf["summary"]
+    close(s["endurance_hours"], 20.0)
+    close(s["voyage_fuel_kg"], mass)
+    assert s["bog_lost_kg"] == 0.0
+    close(s["required_fuel_mass_kg"], mass)
+    close(wf["direct_required_fuel_mass_kg"], mass)
+    close(s["gross_tank_volume_m3"], wf["direct_gross_tank_volume_m3"])
+    close(s["fuel_cost"], 6.0 * mass)
+    assert wf["f14_nan_text_price"].startswith("ValueError")
+    assert wf["f14_negative_price"].startswith("ValueError")
+    assert wf["f15_list_economics"] == "ValueError: alt_fuel_ship_sizing economics must be a mapping"
+
+
+def test_workflow_matches_hand_calculation():
+    assert_workflow_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["workflow"])
+    assert_workflow_oracle(builder().calculate()["workflow"])
+
+
+def test_wrong_workflow_cost_fails_oracle():
+    wf = builder().calculate()["workflow"]
+    wf["summary"]["fuel_cost"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_workflow_oracle(wf)
