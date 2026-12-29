@@ -286,6 +286,34 @@ def test_lowercase_train_count_cannot_hide_high_wave(physical, tmp_path, directi
     assert not result.project_comparison_checks
 
 
+@pytest.mark.parametrize("included", [False, True], ids=["inline", "include"])
+@pytest.mark.parametrize("edit", [
+    "NumberOfWaveTrains: 2", "numberofwavetrains: 2",
+    "WaveName[2]: Swell", "selectedWaveIndex[2]: 1",
+])
+def test_train_item_edit_cannot_hide_high_wave(physical, tmp_path, edit, included):
+    validator, refs = physical
+    refs.environmental_conditions = {"swell": {"hs": 3, "tp": 10}}
+    path = tmp_path / "model.yml"
+    source = path
+    if included:
+        source = tmp_path / "edit.yml"
+        source.write_text(edit)
+    assignment = "IncludeFile: edit.yml" if included else edit
+    path.write_text(
+        "Environment:\n  WindSpeed: 10\n  WaveTrains:\n"
+        "    - Name: Wave1\n      WaveHs: 9\n      WaveTp: 10\n"
+        f"      {assignment}\n  WaveHs: 3\n"
+    )
+    result = validator.validate(path)
+    assert result.status == Status.INCOMPLETE
+    assert result.not_checked == [f"{source.name}: {edit.split(':')[0]}: unresolved wave train edit"]
+    assert [(c.parameter, c.actual_value) for c in result.metocean_checks] == [
+        ("operating_wind_speed", "10.00"),
+    ]
+    assert not result.project_comparison_checks
+
+
 @pytest.mark.parametrize("data,checked", [
     ("wavehs: null, WindSpeed: 10", "operating_wind_speed"),
     ("wavetrains: [{waveTp: null}], WindSpeed: 10", "operating_wind_speed"),

@@ -272,6 +272,35 @@ def test_fixed_length_solver_trials(monkeypatch, method, stretched, target, conv
     assert line["final_tension_kN"] == pytest.approx(100000 * (stretched / length - 1))
 
 
+@pytest.mark.parametrize("method", ["newton_raphson", "scipy"])
+def test_rejected_short_trial_cannot_converge(monkeypatch, method):
+    # Acceptance by licensed OrcaFlex statics is assumed. Simulate rejection.
+    cfg = case(6100, sections=[475, None, 475])
+    section = cfg["mooring_tension_iteration"]
+    section.update(method=method, convergence={"damping_factor": 1.0})
+    section["mock_lines"]["A"].update(sections=[475, 50, 475], stretched_length=1010)
+    solve = ElasticMockAPI.run_static_analysis
+    rejected = []
+
+    def reject_short_trial(model):
+        lengths = model.lines["A"].length
+        if sum(lengths) == np.nextafter(950.0, np.inf):
+            rejected.append(list(lengths))
+            raise RuntimeError("short section rejected")
+        return solve(model)
+
+    monkeypatch.setattr(ElasticMockAPI, "run_static_analysis", reject_short_trial)
+    if method == "newton_raphson":
+        with pytest.raises(RuntimeError, match="short section rejected"):
+            router(cfg)
+        assert "result" not in section
+    else:
+        result = router(cfg)["mooring_tension_iteration"]["result"]
+        assert not result["converged"] and not result["lines"][0]["converged"]
+    # 2**9 <= 950 < 2**10, so the binary64 spacing is 2**(9 - 52) m.
+    assert rejected == [[475, 2.0**-43, 475]]
+
+
 def test_adjustment_rejects_invalid_sections_before_summing(iterator):
     manager = iterator.line_manager
     for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(2, "s"),

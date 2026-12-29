@@ -222,8 +222,8 @@ class Level3PhysicalValidator:
         Includes apply in place. Mappings update the section and sequences
         replace it. Match data names below without regard to case, preserving
         train names and paths. Wind speed, Hs, Tp and Tz must be finite reals.
-        Only a single train can receive edits by matching nonempty name or
-        numeric index 1. Counts, indexed fields and named mappings remain unchecked.
+        Edit one train by exact nonempty name or numeric index 1. Counts and
+        indexed fields are unsupported even inside a train, as are named mappings.
         """
         active = set()
         wave_errors = []
@@ -264,9 +264,9 @@ class Level3PhysicalValidator:
                     continue
                 folded = original.casefold() if isinstance(original, str) else ""
                 key = names.get(folded)
-                # Adding a train selects it automatically. The old list no
-                # longer identifies the target of subsequent wave fields.
-                if section == "Environment" and (
+                # Adding a train changes selection. A count or indexed edit
+                # within a train item also leaves the target uncertain.
+                if section in ("Environment", "WaveTrains") and (
                     folded == "numberofwavetrains"
                     or (folded.startswith(("wave", "selectedwave")) and "[" in folded)
                     or (key == "WaveTrains" and not isinstance(item, list))
