@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "ec9e8d2908eccf9bf62adadbf9f713b2c000ec89fd124e41ff5db40e34dbc4ce",
     "changes.json": "42a406cfaa04d8f21805078cc0f1e39ca4449e1f219f00465e635e5593a95592",
-    "index.html": "645cd2ddc696583f2dd9cd757348b1ad41cc4104ba7271f1733b0ddfe03ef63f",
+    "index.html": "2948f51fbe9ce8f8c2c29c07183a6d79275fc5279c3e65a7f92f82af6f794c79",
     "results.json": "6c72164d015222db09aceea8b120989ca08dd1e2daaef81b883c3481c0a953b7"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "880da91bff837b4f2a24af1669e96b61967cfd5a18d801069a1da4e5f54c6f61",
+    "scripts/reports/build_power_module_report.py": "e29991469af5cf5edafb93ed4aa0d3f5dcf512005272115ab6d82b18642e124d",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
     "src/digitalmodel/power/analysis/load_flow.py": "361853bdf7fb69f9db142dc4f4c58ac94f1fb7938ad276c414239ffdddb56db8",
     "src/digitalmodel/power/commissioning/test_sequence_validator.py": "470a269cee3c3f510d46df386cc0d0fb5978c6cc1e5124416d8d770064166b46",
