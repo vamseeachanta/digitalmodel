@@ -126,6 +126,16 @@ class Tag:
         return self.raw
 
 
+def _tag_text(name: str, text: object) -> str:
+    """Refuse a non-text tag (None, NaN, bytes, numbers) with :class:`TagError`.
+
+    Nothing is coerced; a NumPy ``str_`` is a ``str`` and passes (#8459).
+    """
+    if not isinstance(text, str):
+        raise TagError(f"{name} must be text (str), got {text!r}")
+    return text
+
+
 def parse_tag(text: str) -> Tag:
     """Parse an ISA-5.1 instrument tag.
 
@@ -151,6 +161,7 @@ def parse_tag(text: str) -> Tag:
     ISA usage — ``SDV`` shutdown valve, ``BDV`` blowdown valve — parse, but
     they parse against the ISA reading of each letter, not the house meaning.
     """
+    text = _tag_text("instrument tag", text)
     m = _TAG_RE.match(text.strip().upper())
     if not m:
         raise TagError(f"not a well-formed ISA-5.1 tag: {text!r}")
@@ -228,6 +239,7 @@ def parse_line_number(text: str) -> LineNumber:
     A new line number is assigned whenever size, service, or piping class
     changes, so these three fields together are what makes a run distinct.
     """
+    text = _tag_text("line number", text)
     m = _LINE_RE.match(text.strip().upper())
     if not m:
         raise TagError(f"not a well-formed line number: {text!r}")

@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "8aadcd217e24633aad387aa82822715f0c452532ee305301dceef357dac05b19",
-    "changes.json": "fe70726dba88fcaee4e5c8178edf0c4f066b2eb215c76b3dc16cb604a7143efc",
-    "index.html": "1406e2a47d426bd1a512c21ba031ab5942c69348678d9b746cb84082e32c01ea",
+    "changes.json": "ceabd8f34860906adaaf235cec8198648bc37604b67b0c19a3910aef55286287",
+    "index.html": "9b25fb33c395053644e190ac77a1e18d633c9435ffac2c88dd002a533c1e255c",
     "results.json": "1ae33d200983da2d5e0fb85cd7d524521c66cccbb2c317c22c7e0c30e5d8331f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,11 +10,11 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_field_development_concept_selection_module_report.py": "8c88776ecdc9568f506d3b36d71f22e37e755ea01acb2e6c44d5a00acf985750",
+    "scripts/reports/build_field_development_concept_selection_module_report.py": "4e4aa1d3d569cc2f2c9989f8ef60d5489a0c2f93385bff2663e8f14d143c5576",
     "src/digitalmodel/field_development/benchmarks.py": "ef8e91735393ff6401be7a1ddd1c83e181f8eddbbb087ed132adfa167b6c7d20",
     "src/digitalmodel/field_development/capex_estimator.py": "ed0bff55177e0a5e6d33ac629384f9f1af125a0e7a1e913bbc81e1f0bcf35ff5",
     "src/digitalmodel/field_development/concept_selection.py": "230949e3fcf01001411b9c12471a0c2227aeb199891e6e295ab094ea7365e884",
     "tests/field_development/test_concept_selection.py": "5c4b22e2f45c6253a3d214934e1d163c9db209e57d54abf69cee206b1f50efae",
-    "tests/reporting/test_field_development_concept_selection_module_report.py": "6f55d5ce76904246df90c13ca1e94aaea8849ed645394307419f14e3a452be9f"
+    "tests/reporting/test_field_development_concept_selection_module_report.py": "604ac00ca84483ca585c6554b62b9c32aa598a6bfb91080ba810501a60f8c22f"
   }
 }

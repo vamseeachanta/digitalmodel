@@ -85,6 +85,17 @@ worked by hand (appID 0x1, two FCDA entries) with three binding cases. It
 fixes F24 (a subscriber input the dataset does not carry passed
 `validate_binding`). F23 is open: retransmission times are not checked.
 
+Revision S reviews `datacenter/topology` and `datacenter/validator`: a three-component path
+is worked by hand (cascaded efficiency 0.3, effective capacity 30 kVA
+against a propagated 80 kVA), with SPOF cases and local tier levels. It
+fixes F25 (a component listed twice in one path was reported as shared by
+two paths).
+
+Revision T reviews `datacenter/critical_power_capacity`: an N+1 screen of four 500 kW modules
+derated 0.8 at and over its limit, and the capacity-outage table of three
+500 kW units at q 0.02 (LOLP 0.001184 at 900 kW), both worked by hand. No
+defect found.
+
 Rebuild from the repository root:
 
 ```sh
