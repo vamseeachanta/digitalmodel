@@ -54911,7 +54911,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_dof_tables.py
   symbol: _build_solver_column_table
-  line: 78
+  line: 93
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
