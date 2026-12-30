@@ -1,0 +1,1 @@
+- Weld checks retain small resultants under opposing loads and compression, use stress magnitude for safety factors and reject invalid line properties, shear-flow vectors, radius units and ASD factors below one.

@@ -38,5 +38,10 @@
     "change": "Reviews workflow: the router on a 200 nm single passage at 10 kn returns the size_fuel_chain values and a fuel cost of price x required mass, worked by hand. Fixes F14: economics.fuel_price_per_kg bypassed the numeric parser, so the text 'nan' gave a NaN fuel cost, true a price of 1, a negative price a negative cost and the text '4750' was accepted; the price must now be a finite non-negative number. Fixes F15: a non-mapping fuel, economics, trade_study or tonnage section raised AttributeError; it now raises ValueError naming the section. The worked cases are unchanged.",
     "date": "2026-12-29",
     "revision": "H"
+  },
+  {
+    "change": "Fixes F5 in sail_forces: sail_forces_apparent and sail_forces_true returned the side force and heeling moment as magnitudes, so a side force towards the wind (a negative lift coefficient, or a broad apparent wind angle where L cos(AWA) outweighs D sin(AWA)) read as one to leeward. Both are now signed about the wind: positive to leeward, negative to windward; angles are still folded to [0, 180] deg. With CL -1.0, CD 0.1, 100 m2, 1.225 kg/m3, 10 m/s at 60 deg the side force is -2532.059 N, worked by hand. Every side force in the worked cases and the sweep is to leeward, so they are unchanged.",
+    "date": "2026-12-30",
+    "revision": "I"
   }
 ]
