@@ -1,0 +1,1 @@
+- `naval_architecture.barge_scantling_sweep`: box barge plate thickness and stiffener spacing grid with steel weight per metre against the ABS barge midship utilisation of `check_barge_strength` (slice 3 of #9477; finite-element confirmation of the corners not established).
