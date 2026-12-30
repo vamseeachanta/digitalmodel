@@ -198,7 +198,9 @@ def test_table_dimensions_preserve_column_capacity():
 
     cfg = _grade_a([(150, 0)], plate_thicknesses=[np.int16(40)],
                    stiffener_spacings=[np.int16(900)])
-    # 900 * 40 = 36000 mm² exceeds int16. Full effective width, Sec. 7.7.1:
+    # DNV-RP-C201 (October 2010) §7.7.1 is assumed. The licensed text
+    # was not verified. This checks the solver's full-width calculation.
+    # 900 * 40 = 36000 mm² exceeds int16. Area = 36000 + 2500 + 1080 mm².
     # 150 * 39580 N / (39580 * 140.30850 / 1.15 N) = 1.2294.
     row = run_sweep(cfg)[0]
     assert row["utilization"] == 1.2294
