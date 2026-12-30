@@ -1,1 +1,1 @@
-- Refuse NaN and zero edge inputs with clear errors in the prismatic-tank frequency, CFD grid-uncertainty, JBC stern-uncertainty and NOAA nearest-buoy helpers (#6339).
+- `BasicStatistics.get_histograms` refuses a NaN or infinite sample, naming its index, instead of letting numpy.histogram drop it from the counts (#6339).
