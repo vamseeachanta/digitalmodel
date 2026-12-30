@@ -222,7 +222,7 @@ class TestInstrumentBubbleText:
 
     @pytest.mark.parametrize("bad", [None, 401, True, b"LIC-401"])
     def test_non_text_tag_is_refused(self, sheet, bad):
-        with pytest.raises(TypeError):
+        with pytest.raises(TagError, match="must be text"):
             sheet.add_instrument(100, 100, bad)
         assert sheet._tags == []
 

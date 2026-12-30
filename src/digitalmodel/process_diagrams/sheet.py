@@ -77,7 +77,7 @@ class Sheet:
         Accepted input: ``cx`` and ``cy`` are finite real scalars (Python or
         NumPy; booleans, NaN, infinity, None, text and complex values raise
         ``TypeError`` or ``ValueError``); ``tag`` is text (anything else raises
-        ``TypeError``). Nothing is recorded when an input is refused.
+        ``TagError``). Nothing is recorded when an input is refused.
 
         The bubble is drawn from the parsed tag: the letter block on the top
         line and the loop number alone on the bottom line, both upper case.
@@ -88,8 +88,6 @@ class Sheet:
 
         cx = finite("cx", cx)
         cy = finite("cy", cy)
-        if not isinstance(tag, str):
-            raise TypeError(f"tag must be text, got {tag!r}")
         parsed = parse_tag(tag)
         self._tags.append(parsed)
         return self.add(bubble(cx, cy, parsed.letters, parsed.loop, **kwargs))
