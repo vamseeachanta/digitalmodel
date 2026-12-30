@@ -12,7 +12,6 @@ from loguru import logger
 from datetime import datetime
 from decimal import Decimal
 from fractions import Fraction
-import math
 
 from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
@@ -80,12 +79,17 @@ def _criteria(tolerance: float, min_tolerance_kn: float) -> Tuple[Criterion, Cri
 
 
 def _passes(result) -> bool:
-    """PASS, or a metric on its limit within rel_tol 1e-9 (float round-off at an edge)."""
+    """Also recognize the exact float obtained by adding or subtracting the limit."""
     if result.status == "PASS":
         return True
-    return result.metric is not None and math.isclose(
-        float(result.metric), float(result.criterion.limit.value), rel_tol=1e-9
-    )
+    if result.metric is None:
+        return False
+    target = float(result.reference.value)
+    limit = result.criterion.limit.value
+    if result.criterion.operator == "relative_error":
+        limit *= Fraction(result.reference.value)
+    delta = float(limit)
+    return float(result.value.value) in (target - delta, target + delta)
 
 
 class TensionAnalyzer:
@@ -133,8 +137,8 @@ class TensionAnalyzer:
         """Single convergence rule: relative error (%) or absolute residual (kN).
 
         ``current`` must be a finite real tension (kN) and ``target`` a finite,
-        positive one; booleans, None, NaN, complex and text are refused. A
-        result within rel_tol 1e-9 of a limit counts as on it.
+        positive one. The inclusive limits also cover a float computed
+        directly as the target plus or minus the permitted error.
         """
         if tolerance is None and min_tolerance_kn is None:
             criteria = self.criteria

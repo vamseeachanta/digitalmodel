@@ -286,6 +286,30 @@ def _wind_workflow(draught):
     ))
 
 
+def test_wind_draught_with_cross_curves_and_deck_limit():
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+
+    # KG = 0, so GZ = KN. The 4 m arm gives a wind lever of
+    # 0.4905 * 1000 * 4 / (1000 * 9.81) = 0.2 m, halfway to 0.4 m at 20°.
+    result = run_platform_stability(dict(
+        platform_type="barge",
+        vessel=dict(displacement_t=1000, kg_m=0, kb_m=1, waterplane_area_m2=500,
+                    waterplane_inertia_m4=1000),
+        gz_curve=dict(heel_angles_deg=[0, 20, 40], kn_angles_deg=[0, 20, 40],
+                      kn_values=[0, .4, .5]),
+        wind=dict(wind_pressure_kpa=.4905, projected_area_m2=1000, heeling_arm_m=2,
+                  draught_m=np.int32(4), deck_edge_immersion_deg=12),
+    ))
+    assert result["wind_heel_angle_deg"] == pytest.approx(10)
+    assert result["wind_equilibrium_deg"] == pytest.approx(10)
+    assert not result["wind_criterion_ok"]  # 10° exceeds 0.8 × 12° = 9.6°.
+
+
+def test_workflow_refuses_explicit_null_draught():
+    with pytest.raises(ValueError, match="draught_m"):
+        _wind_workflow(None)
+
+
 def test_workflow_wind_draught_fails_at_8m():
     # Lever 10 + 8/2 = 14 m: sin = 504 x 2000 x 14 / (5000 x 9810 x 1) -> 16.721 deg.
     r = _wind_workflow(8)

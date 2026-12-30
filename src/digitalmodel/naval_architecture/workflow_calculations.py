@@ -49,6 +49,14 @@ def run_damage_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
+    """Screen a platform with finite real hydrostatics and increasing heel grids.
+
+    Displacement, waterplane area and inertia, GM, supplied draught, immersion
+    and flooding angles are positive. KG, KB and KN are signed metres. Wind
+    load factors are nonnegative. Omit optional inputs when unavailable.
+    With KN, the reported and assessed curve includes every cross-curve station.
+    """
+    from digitalmodel.common import validate
     from digitalmodel.naval_architecture.floating_platform_stability import (
         check_intact_stability,
         compute_gm,
@@ -59,28 +67,69 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
     vessel = input_payload["vessel"]
     wind_input = input_payload["wind"]
     platform_type = input_payload["platform_type"]
+    displacement = validate.positive("displacement_t", vessel["displacement_t"])
+    kg = validate.finite("kg_m", vessel["kg_m"])
+    kb = validate.finite("kb_m", vessel["kb_m"])
     gm_m = compute_gm(
-        vessel["displacement_t"],
-        vessel["kg_m"],
-        vessel["kb_m"],
-        vessel["waterplane_area_m2"],
-        waterplane_inertia_m4=vessel.get("waterplane_inertia_m4"),
+        displacement, kg, kb,
+        validate.positive("waterplane_area_m2", vessel["waterplane_area_m2"]),
+        waterplane_inertia_m4=validate.positive(
+            "waterplane_inertia_m4", vessel.get("waterplane_inertia_m4")
+        ),
     )
-    gz_curve = compute_gz_curve(gm_m, input_payload["gz_curve"]["heel_angles_deg"])
+    curve = input_payload["gz_curve"]
+    heels = validate.finite_values("heel_angles_deg", curve["heel_angles_deg"])
+    if heels.ndim != 1 or not heels.size or (heels[1:] <= heels[:-1]).any():
+        raise ValueError("heel_angles_deg must be a nonempty increasing vector")
+    angles = heels.tolist()
+    kn = stations = None
+    if "kn_values" in curve:
+        values = validate.finite_values("kn_values", curve["kn_values"])
+        if values.ndim != 1 or not values.size:
+            raise ValueError("kn_values must be a nonempty vector")
+        kn = values.tolist()
+        if "kn_angles_deg" in curve:
+            grid = validate.finite_values("kn_angles_deg", curve["kn_angles_deg"])
+            if grid.shape != values.shape:
+                raise ValueError("kn_angles_deg must match kn_values")
+            stations = grid.tolist()
+        else:
+            stations = [5.0 * i for i in range(len(kn))]
+        # Keep the original table order for compute_gz_curve's monotonicity check.
+        angles = sorted(set(angles).union(stations))
+    elif "kn_angles_deg" in curve:
+        raise ValueError("kn_angles_deg needs kn_values")
+    gz_curve = compute_gz_curve(
+        gm_m, angles, kg_m=kg if kn is not None else None,
+        kn_values=kn, kn_angles_deg=stations,
+    )
+    deck = "deck_edge_immersion_deg"
+    flood = "flooding_angle_deg"
+    if "draught_m" in wind_input and wind_input["draught_m"] is None:
+        raise ValueError("omit draught_m or supply a positive draught")
     wind = compute_wind_heel(
         wind_input["wind_pressure_kpa"],
         wind_input["projected_area_m2"],
         wind_input["heeling_arm_m"],
-        vessel["displacement_t"],
+        displacement,
         gm_m,
         draught_m=wind_input.get("draught_m"),
+        deck_edge_immersion_deg=(
+            validate.positive(deck, wind_input[deck]) if deck in wind_input else None
+        ),
+        gz_curve=gz_curve if kn is not None else None,
     )
-    stability = asdict(check_intact_stability(platform_type, gm_m, gz_curve, wind))
+    stability = asdict(check_intact_stability(
+        platform_type, gm_m, gz_curve, wind,
+        flooding_angle_deg=(
+            validate.positive(flood, input_payload[flood]) if flood in input_payload else None
+        ),
+    ))
     return {
         **stability,
-        "kz_m": vessel["kg_m"],
-        "kb_m": vessel["kb_m"],
-        "bm_m": gm_m + vessel["kg_m"] - vessel["kb_m"],
+        "kz_m": kg,
+        "kb_m": kb,
+        "bm_m": gm_m + kg - kb,
         "platform_type": platform_type,
         "wind_heel_angle_deg": wind.heel_angle_deg,
         "wind_pressure_kpa": wind.wind_pressure_kpa,
@@ -293,6 +342,9 @@ def run_hull_seakeeping(input_payload: dict[str, Any]) -> dict[str, Any]:
         vessel["displacement_tonnes"], vessel["waterplane_area_m2"]
     )
     natural_heave_frequency = 2.0 * math.pi / heave_period_s
+    encounter = encounter_frequency(
+        wave["frequency_rad_s"], vessel["speed_ms"], wave["heading_deg"]
+    )
     result: dict[str, Any] = {
         "natural_roll_period_s": natural_roll_period(
             vessel["beam_m"], vessel["gm_m"], inertia=rigid
@@ -304,11 +356,9 @@ def run_hull_seakeeping(input_payload: dict[str, Any]) -> dict[str, Any]:
             vessel["displacement_tonnes"],
             inertia=rigid,
         ),
-        "encounter_frequency_rad_s": encounter_frequency(
-            wave["frequency_rad_s"], vessel["speed_ms"], wave["heading_deg"]
-        ),
+        "encounter_frequency_rad_s": encounter,
         "simple_heave_rao": simple_heave_rao(
-            wave["frequency_rad_s"], natural_heave_frequency, wave["damping_ratio"]
+            abs(encounter), natural_heave_frequency, wave["damping_ratio"]
         ),
         "motion_sickness_incidence_pct": motion_sickness_incidence(
             wave["vertical_accel_rms_g"], wave["exposure_hours"]

@@ -1,7 +1,7 @@
 slug: "drilling"
 title: "Drilling module analysis"
-subtitle: "Casing seats, static kick tolerance, maximum anticipated surface pressure (MASP), annular hydraulics, pump output and bottoms-up"
-reviewed_revision: "85e91a9e60fe5bb43db9c55d25181bdd530e357e"
+subtitle: "Casing seats, static kick tolerance, maximum anticipated surface pressure (MASP), annular hydraulics, pump output and bottoms-up, swab and surge, primary cementing"
+reviewed_revision: "1e57b0f6aab6f29327eb2010dace39a9beb3e50c"
 report_test: "tests/reporting/test_drilling_module_report.py"
 changes:
   - {"revision": "A", "date": "2026-12-25", "change": "Initial module report for #7856: API inventory of the static MASP screens in masp; a synthetic deepwater well worked by hand through pore pressure, shut-in and mudline pressures, the evacuation and shoe cases and the annular volumes; open findings F1 (shoe case below the mud weight returned unflagged), F2 (overbalance above the mud weight gives a negative pore pressure) and F3 (the other eleven modules outside the report)."}
@@ -10,6 +10,11 @@ changes:
   - {"revision": "C", "date": "2026-12-26", "change": "F3 adds casing_seats. Compare bottom-up and top-down seats and check kick tolerance against public issue #3842. Fix F4 (invalid or unmet fracture requirement) and F5 (numeric wraparound and unrepresentable inputs). Ten modules remain."}
   - {"revision": "D", "date": "2026-12-27", "change": "F3 adds hydraulics. WellboreHydraulics annular velocity, laminar Bingham slot-flow loss, ECD and cuttings transport ratio are checked by hand [H8] from exact SI unit factors; no defect is found. F6 (open) records that the loss is laminar only, with no flow-regime check. Nine modules remain."}
   - {"revision": "E", "date": "2026-12-28", "change": "F3 adds rig_calcs. Triplex pump_output delivered volume and flow, annular_capacity and circulation_times bottoms-up for the H8 annulus are checked by hand [H9] from 231 in³/US gal and 42 US gal/bbl; no defect is found. Eight modules remain."}
+  - {"revision": "F", "date": "2026-12-28", "change": "Separate shoe capacity from MASP and mud balance from applied pressure. Check shoe and influx geometry and account for rig-floor air gap."}
+  - {"revision": "G", "date": "2026-12-28", "change": "F3 adds swab_surge, reviewed at main 739ec646. Closed- and open-pipe effective velocity, Bingham swab and surge pressure, the swab and surge equivalent mud weights and the safe trip speeds in the pore-to-fracture window are checked by hand [H10]. Fix F7: transient_pressure accepted a boolean trip speed (True gave 1.475 psi); it now refuses it with TypeError, as evaluate does. Seven modules remain."}
+  - {"revision": "H", "date": "2026-12-28", "change": "Hand check H11 of the Joukowsky transient_pressure for the H10 closed string over the TD column at an assumed wave speed of 4 400 ft/s: stopping from 90 ft/min gives 146.071 psi, a 20 s ramp 66.396 psi (attenuation 2L/a over the ramp time) and a reversal to −90 ft/min 292.141 psi, from exact SI unit factors. No defect is found. The wave speed is assumed; reflections and mud compressibility stay excluded."}
+  - {"revision": "I", "date": "2026-12-29", "change": "F3 adds cementing. PrimaryCementing plan, top_of_cement_ft and placement_pressures for the D_p × D_pi body run as casing to TD with an 80 ft shoe track are checked by hand [H12] from 231 in³/US gal, 42 US gal/bbl and 12/231 psi per ppg·ft: 166.483 bbl of slurry, 309.613 bbl of displacement, a 1 677.922 psi fracture margin at the shoe and a 390.026 psi static bump differential. Fix F8: a NumPy Boolean (np.True_) passed the scalar check and became a 100 % annular excess; it is now refused with ValueError, as a Python bool is. Six modules remain."}
+  - {"revision": "J", "date": "2026-12-29", "change": "Part fix of F6: WellboreHydraulics takes an optional measured_depth (flow length along the hole, at least tvd, default tvd) and pressure_drop_annulus multiplies the friction gradient by it; ECD still divides by TVD. The vertical results H8 are unchanged. The flow-regime check and the 120 ft/min cleaning velocity stay open."}
 sources:
   src/digitalmodel/well/drilling/__init__.py: Drilling package
   src/digitalmodel/well/drilling/masp.py: "[M] Static MASP screens (ft, ppg, in to psi and bbl). Applied Drilling Engineering, SPE Textbook vol. 2 (1986), ch. 4. API Std 53 and IADC Drilling Manual editions unconfirmed."
@@ -18,8 +23,16 @@ sources:
   src/digitalmodel/well/drilling/hydraulics.py: "[B] Annular velocity (ft/min), Bingham Plastic laminar slot-flow friction gradient (psi/ft), ECD (ppg) and cuttings transport ratio. Constants 24.51, 59850 and 200 are derived in the module docstrings; the 120 ft/min cleaning velocity has no cited source."
   tests/well/drilling/test_hydraulics.py: "[T] Hydraulics unit tests"
   tests/well/drilling/test_annular_friction_5434.py: "[T] Slot-gap viscous constant (#5434)"
+  tests/well/drilling/test_annular_flow_length_7856.py: "[T] F6 friction over the measured-depth flow length"
   src/digitalmodel/well/drilling/rig_calcs.py: "[F] Pump output (bbl/stroke, gal/min), cylindrical capacities (bbl/ft) and circulation strokes and minutes. Fluid Facts Engineering Handbook, ch. 5, eqs. 5-8 to 5-14, as cited in the module docstring; the equations were not re-read for this report."
   tests/well/drilling/test_rig_calcs.py: "[T] Rig-site calculation unit tests"
+  src/digitalmodel/well/drilling/swab_surge.py: "[S] Swab and surge pressure (psi), equivalent mud weights (ppg) and safe trip speeds (ft/min) from Burkhardt's clinging constant and the [B] Bingham slot-flow gradient. Burkhardt (1961), JPT, and API RP 13D, as cited in the module docstring; neither was re-read for this report, and the default Kc 0.45 has no locator."
+  tests/well/drilling/test_swab_surge_hand_calculations.py: "[T] Swab and surge hand-calculation tests"
+  tests/well/drilling/test_swab_surge_transient_bool_7856.py: "[T] F7 boolean trip-speed refusal"
+  src/digitalmodel/well/drilling/cementing.py: "[C] Primary cementing volumes (bbl) and static placement pressures (psi) for one uniform hole and casing string, vertical well. Circular area times length and 12/231 psi per ppg·ft, both derived in the module docstring from 231 in³/US gal and 42 US gal/bbl (NIST Handbook 44 (2026), Appendix C); no standard excess, spacer length or acceptance criterion is held."
+  tests/well/drilling/test_cementing.py: "[T] Cementing unit tests, including the #3831 placement pressures"
+  tests/well/drilling/test_cementing_numpy_bool_7856.py: "[T] F8 NumPy Boolean refusal"
+  src/digitalmodel/well/completion/pump_down/transients.py: "[J] Joukowsky surge rho a dv and the linear-ramp attenuation (2L/a)/t_ramp used by transient_pressure"
   src/digitalmodel/common/limits.py: "[K] Numeric limits for representable inputs (F5)"
   src/digitalmodel/common/validate.py: "[K] Finite and positive input validation"
   tests/well/drilling/test_casing_seats.py: "[K] Casing seat and kick tolerance tests, including F4 and F5"
@@ -32,6 +45,8 @@ functions:
   drilling.casing_seats_case: {}
   drilling.hydraulics_case: {}
   drilling.rig_calcs_case: {}
+  drilling.swab_surge_case: {}
+  drilling.cementing_case: {}
 inputs:
   WD: {value: 5000.0, unit: ft}
   TD: {value: 20000.0, unit: ft}
@@ -55,6 +70,16 @@ inputs:
   stroke: {value: 12.0, unit: in}
   pump_eff: {value: 0.95, unit: fraction}
   spm: {value: 100.0, unit: 1/min}
+  V_trip: {value: 90.0, unit: ft/min}
+  K_c: {value: 0.45, unit: fraction}
+  a_w: {value: 4400.0, unit: ft/s}
+  t_ramp: {value: 20.0, unit: s}
+  D_fc: {value: 19920.0, unit: ft}
+  f_ex: {value: 0.2, unit: fraction}
+  TOC: {value: 17000.0, unit: ft}
+  L_sp: {value: 1000.0, unit: ft}
+  rho_sp: {value: 14.5, unit: ppg}
+  rho_sl: {value: 16.4, unit: ppg}
 ranges:
   TD: {gt: 0}
   WD: {gt: 0}
@@ -76,8 +101,18 @@ ranges:
   stroke: {gt: 0}
   pump_eff: {gt: 0, max: 1}
   spm: {gt: 0}
+  V_trip: {min: 0}
+  K_c: {min: 0, max: 1}
+  a_w: {gt: 0}
+  t_ramp: {min: 0}
+  D_fc: {min: 0}
+  f_ex: {min: 0}
+  TOC: {min: 0}
+  L_sp: {min: 0}
+  rho_sp: {gt: 0}
+  rho_sl: {gt: 0}
 charts:
-  Surface pressure cases: [shut_in_surface_psi, masp_partial_psi, masp_full_psi, masp_shoe_psi]
+  Surface pressure loads: [shut_in_surface_psi, masp_partial_psi, masp_full_psi]
   Deep-section kick volume margin (available less assumed minimum): [kick_swab_margin_bbl, kick_tight_margin_bbl, kick_design_margin_bbl]
 relative_tolerance: 1.0e-12
 # H1–H7 and negative controls from the independent test.
@@ -156,19 +191,54 @@ checks:
   rig_annular_volume_bbl: [917.9978533216928, bbl, Annular volume over TD, H9]
   rig_bottoms_up_strokes: [7848.022422921209, strokes, Bottoms-up strokes, H9]
   rig_bottoms_up_min: [78.48022422921208, min, Bottoms-up time, H9]
+  ss_displacement_factor: [0.5291005291005291, ratio, Closed-pipe displacement factor (25/47.25), H10]
+  ss_effective_velocity_ft_min: [88.1190476190476, ft/min, Closed-pipe effective annular velocity, H10]
+  ss_pressure_psi: [476.64756319045097, psi, Swab or surge pressure over TD, H10]
+  ss_surge_emw_ppg: [14.458314964606203, ppg, Surge equivalent mud weight, H10]
+  ss_swab_emw_ppg: [13.541685035393797, ppg, Swab equivalent mud weight, H10]
+  ss_open_displacement_factor: [0.1422924901185771, ratio, Open-pipe displacement factor (9/63.25), H10]
+  ss_open_effective_velocity_ft_min: [53.30632411067194, ft/min, Open-pipe effective annular velocity, H10]
+  ss_open_pressure_psi: [457.6543803648833, psi, Open-pipe swab or surge pressure, H10]
+  ss_swab_limit_ft_min: [171.1570926776547, ft/min, Swab-limited trip speed, H10]
+  ss_surge_limit_ft_min: [3091.5249864901375, ft/min, Surge-limited trip speed, H10]
+  ss_governing_limit_ft_min: [171.1570926776547, ft/min, Governing trip speed, H10]
+  ss_transient_stop_psi: [146.07059883805766, psi, Joukowsky pressure for a stop from V_trip, H11]
+  ss_transient_ramp_psi: [66.39572674457168, psi, Joukowsky pressure for a 20 s ramped stop, H11]
+  ss_transient_reversal_psi: [292.1411976761153, psi, Joukowsky pressure for a reversal to −V_trip, H11]
+  f7_transient_bool_refusal: ["TypeError: initial_trip_speed_ft_min must be a real scalar, got True", exception, Boolean trip-speed refusal, F7]
+  cem_nominal_annular_slurry_bbl: [137.69967799825392, bbl, Nominal annular slurry from TOC to the shoe, H12]
+  cem_annular_excess_bbl: [27.539935599650786, bbl, Annular excess at f_ex, H12]
+  cem_shoe_track_bbl: [1.2434256637584835, bbl, Shoe-track slurry, H12]
+  cem_total_slurry_bbl: [166.48303926166318, bbl, Total slurry, H12]
+  cem_spacer_bbl: [55.079871199301564, bbl, Spacer in the effective annulus, H12]
+  cem_displacement_to_bump_bbl: [309.6129902758624, bbl, Displacement to the float collar, H12]
+  cem_top_of_cement_ft: [17000.0, ft, Cement top from the total slurry, H12]
+  cem_annulus_shoe_psi: [14945.454545454546, psi, Static annulus pressure at the shoe, H12]
+  cem_fracture_shoe_psi: [16623.376623376626, psi, Fracture pressure at the shoe, H12]
+  cem_fracture_margin_psi: [1677.9220779220796, psi, Fracture margin at the shoe, H12]
+  cem_annulus_collar_psi: [14877.298701298701, psi, Static annulus pressure at collar depth, H12]
+  cem_casing_collar_psi: [14487.272727272728, psi, Casing pressure above the landed plug, H12]
+  cem_bump_differential_psi: [390.0259740259735, psi, Static bump differential, H12]
+  cem_plug_underside_psi: [14877.298701298701, psi, Pressure under the landed plug, H12]
+  f8_numpy_bool_refusal: ["ValueError: annular_excess_fraction must be finite and >= 0", exception, NumPy Boolean excess refusal, F8]
 summary: |
   Revisit the {seat_deep_ft:g0} ft shoe before relying on it for the assumed {kick_design_intensity_ppg:g3} ppg kick. Both seats meet the fracture requirement [H5], yet the deep section has {kick_design_status}. The kick exceeds the {ki0_ppg:g3} ppg zero-volume limit. Available volume is {kick_design_volume_bbl:g3} bbl against {kick_design_minimum_bbl:g3} bbl required, a margin of {kick_design_margin_bbl:g3} bbl [H6]. Screening result. Verify with a qualified engineer before use.
-  In the separate MASP example full evacuation governs the synthetic static screen at {masp_psi:g3} psi against {masp_shoe_psi:g3} psi at the shoe [H3]. The signed shut-in pressure is {shut_in_surface_psi:g3} psi with {influx_volume_bbl:g3} bbl of influx. The largest surface pressure is a load case. Well-control approval is NOT_EVALUATED.
+  In the separate MASP example, full evacuation governs the synthetic static screen at {masp_psi:g3} psi of anticipated surface pressure. The separate shoe allowance with the specified mud column is {masp_shoe_psi:g3} psi [H3]. The signed shut-in pressure is {shut_in_surface_psi:g3} psi with {influx_volume_bbl:g3} bbl of influx. Well-control approval is NOT_EVALUATED.
 basis: |
   All inputs are assumed. The seating example [K] starts public issue #3842 (github.com/vamseeachanta/digitalmodel/issues/3842) at a 1 000 ft mudline (925 ft water and 75 ft air gap). At 1 000, 6 000 and 12 000 ft TVD the pore equivalent mud weights are 9, 9 and 15 ppg and fracture gradients (FG) are 11.6, 14.6 and 17.6 ppg. Trip and kick margins are each 0.5 ppg. The grid step is 250 ft [D]. The deep section uses the influx density rho_i, hole D_h and pipe D_p below. The 10 and 15 bbl minimums are assumed for sensitivity.
   The hydraulics example [B] circulates Q = 400 gal/min of a mud with PV 20 cp and YP 15 lbf/100 ft² at MW through the same D_h × D_p annulus over the whole TD; the pipe bore D_pi = 4.0 in is assumed and enters no hydraulics result.
+  The swab and surge example [S] trips the same D_h × D_p string, closed and with the D_pi bore open, at V_trip = 90 ft/min in the H8 mud over TD, with Burkhardt's clinging constant K_c = 0.45 (the module default, assumed). The window runs from the pore weight MW − dMW_ob = 13.5 ppg to FG = 16 ppg. The transient check [J] takes an acoustic wave speed a_w = 4 400 ft/s and a ramp time t_ramp = 20 s, both assumed, over the TD column.
+  The cementing example [C] runs the D_p = 5.0 in × D_pi = 4.0 in body as casing to a TD shoe in the gauge D_h hole of a vertical well, with the float collar at D_fc = 19 920 ft (an 80 ft shoe track), an annular excess f_ex = 0.2, a cement top TOC = 17 000 ft and a L_sp = 1 000 ft spacer directly above it. Mud MW fills the annulus above the spacer and is the displacement fluid; the spacer is rho_sp = 14.5 ppg, the slurry rho_sl = 16.4 ppg and the fracture gradient at the shoe FG. All are assumed; none is a recommended practice.
   The pump example [F] is a single-acting triplex with a 6.5 in liner, a 12 in stroke, 95 % volumetric efficiency and 100 SPM, all assumed, circulating the same gauge D_h × D_p annulus over TD.
-  The separate MASP example is a synthetic vertical well with true vertical depths from one datum, influx at the bit and sea water in the displaced riser.
+  The separate MASP example is a synthetic vertical well with true vertical depths from sea level. WD is water depth. For a rig-floor datum, mudline depth Z_ml = WD + air_gap_ft. Here air_gap_ft is zero. The shoe lies below the mudline at or above TD, and the influx fits below the mudline. The influx is at the bit and seawater fills the displaced riser.
 method: |
   [K] Interpolate linearly between common knots. Working upward, add trip margin to bottom pore weight for MW, then kick margin for required FG. Choose the shallowest shoe whose entire interval holds that FG. Check that no intervening pore peak consumes the trip margin. The profile top ends the search. Kick intensity (KI) is excess formation weight over MW. A single bubble displaces mud at the bit. At zero or negative calculated height there is no tolerance. At or above the shoe the model refuses a volume limit. The comparison uses 1e−9 relative rounding tolerance [K].
-  [M] At g = 0.052 psi/ft/ppg, P_bh = g(MW − dMW_ob)TD. Shut-in pressure P_s = P_bh − g ρ_i h_i − g MW (TD − h_i) + P_app. Mudline differential P_ml = P_bh − g ρ_i h_i − g MW (TD − h_i − WD) − g ρ_sw WD + P_app.
-  Partial evacuation gives P_bh − g TD (f_hc ρ_i + (1 − f_hc) MW), full evacuation gives P_bh − g ρ_i TD and the shoe gives g D_shoe (FG + dFG − MW). The largest of the four surface cases governs, uncapped by the shoe. Annular volume is (π/4)(D_h² − D_p²)/144 × L/5.615 bbl. There is no gas expansion, temperature or circulation term.
+  [M] At g = 0.052 psi/ft/ppg, P_bh = g(MW − dMW_ob)TD. Shut-in pressure P_s = P_bh − g ρ_i h_i − g MW (TD − h_i) + P_app. The mud-hold flag uses the balance before adding P_app. Mudline differential P_ml = P_bh − g ρ_i h_i − g MW (TD − h_i − Z_ml) − g ρ_sw WD + P_app.
+  Partial evacuation gives P_bh − g TD (f_hc ρ_i + (1 − f_hc) MW), full evacuation gives P_bh − g ρ_i TD and the shoe gives g D_shoe (FG + dFG − MW). MASP is the largest of shut-in, partial evacuation and full evacuation. The shoe allowance is a separate capacity. Annular volume is (π/4)(D_h² − D_p²)/144 × L/5.615 bbl. There is no gas expansion, temperature or circulation term.
   [B] Annular velocity AV = 24.51 Q / (D_h² − D_p²) ft/min. Laminar Bingham slot flow with gap (D_h − D_p)/2 gives dp/dL = PV AV / (59 850 (D_h − D_p)²) + YP / (200 (D_h − D_p)) psi/ft, applied over TD. ECD = MW + loss / (0.052 TD). The cuttings transport ratio is AV / 120 ft/min, capped at 1.
+  [S] Closed pipe: V_e = V_trip (K_c + D_p² / (D_h² − D_p²)). Open pipe: V_e = V_trip (K_c + (D_p² − D_pi²) / (D_h² − D_p² + D_pi²)). The [B] gradient with V_e in place of AV, over TD, gives the swab or surge pressure; ΔEMW = Δp / (0.052 TD) is added for surge and subtracted for swab. The pressure is a V_trip + b with yield offset b = YP TD / (200 (D_h − D_p)), so any nonzero speed carries the whole offset. The safe speed for a margin Δp is (Δp − b) / a, or zero when b ≥ Δp.
+  [J] transient_pressure maps the trip-speed change to an annular velocity change with the same factor (K_c + displacement), Δv = |V_1 − V_2| (K_c + D_p² / (D_h² − D_p²)), and returns Δp = ρ a Δv (Joukowsky), multiplied by (2L / a) / t_ramp when the ramp is longer than the 2L / a wave round trip. Reflections, cavitation and mud compressibility changes are excluded; the magnitude is not added to the steady pressure.
+  [C] Capacity is (π/4) d² × 12 / 9 702 bbl/ft (bore with the casing ID, annulus with D_h² − D_p²). Slurry is the nominal annulus from TOC to the shoe, times (1 + f_ex), plus the bore below the collar; spacer is L_sp in the same effective annulus; displacement is the bore from surface to the collar. The cement top inverts the slurry volume with the same capacities. Static pressure is 12/231 psi per ppg·ft over each fluid column. The plug-underside pressure is the annulus pressure at the shoe less the shoe-track slurry head (U-tube balanced at the shoe); the bump differential is that less the casing pressure above the plug. Friction, losses, free fall and float-valve trapping are excluded.
   [F] A single-acting triplex delivers 3 (π/4) liner² × stroke × efficiency in³ per pump revolution, divided by 231 × 42 in³/bbl; flow = volume × SPM × 42 gal/min. Annular capacity is (π/4)(D_h² − D_p²) × 12 / 9 702 bbl/ft. Bottoms-up strokes = annular volume / volume per stroke and minutes = strokes / SPM, at constant flow with no cuttings slip.
 worked: |
   [H1] P_bh = 0.052 × 13.5 × 20 000 = {bottom_hole_psi:g3} psi. P_s = 14 040 − 0.052 × 2.0 × 500 − 0.052 × 14.0 × 19 500 = 14 040 − 52 − 14 196 = {shut_in_surface_psi:g3} psi.
@@ -180,13 +250,20 @@ worked: |
   [H7] Top-down [D], the first grid depth is 1 250 ft. Its FG less margin limits MW to 11.75 − 0.5 = 11.25 ppg. Pore plus trip margin reaches that at 6 000 + 1 750 = {top_down_1_ft:g0} ft. From 8 000 ft the limit is 15.6 − 0.5 = 15.1 ppg, reached at 11 600 ft. The last grid point below it is {top_down_2_ft:g0} ft. The final section reaches TD at {top_down_3_ft:g0} ft. Extending each section downward gives different seats from working upward through the continuous profile.
   [H8] AV = 24.51 × 400 / 47.25 = {hyd_annular_velocity_ft_min:g3} ft/min, within 1e−4 relative of 400 × 231 × 4 / (12 π × 47.25) from 231 in³/US gal. With the gap 3.5 in, the viscous term 48 μ v / D² in SI with exact ft, in, psi and lbf factors gives 0.005660 psi/ft, and 6 τ_y / D gives 15 / 700 = 0.021429 psi/ft. The gradient is {hyd_gradient_psi_ft:g6} psi/ft and the loss over 20 000 ft = {hyd_annular_loss_psi:g3} psi. ECD = 14 + 541.775 / 1 040 = {hyd_ecd_ppg:g3} ppg. AV exceeds 120 ft/min, so the capped ratio is {hyd_cuttings_transport_ratio:g3}.
   [H9] Volume per stroke = 3 × π/4 × 6.5² × 12 × 0.95 / (231 × 42) = 1 134.861 / 9 702 = {rig_volume_per_stroke_bbl:g6} bbl. Flow = 0.116972 × 100 × 42 = {rig_flow_gpm:g3} gal/min. Annular volume = π/4 × 47.25 × 12 / 9 702 × 20 000 = {rig_annular_volume_bbl:g3} bbl. Bottoms-up = 917.998 / 0.116972 = {rig_bottoms_up_strokes:g0} strokes, at 100 SPM = {rig_bottoms_up_min:g3} min. The flow is 491 gal/min, not the 400 gal/min of H8: the two examples are separate.
+  [H10] Closed pipe: 5² / (8.5² − 5²) = 25 / 47.25 = {ss_displacement_factor:g6}; V_e = 90 × (0.45 + 0.529101) = {ss_effective_velocity_ft_min:g3} ft/min. Gradient = 20 × 88.119 / (59 850 × 3.5²) + 15 / (200 × 3.5) = 0.002404 + 0.021429 = 0.023832 psi/ft; over 20 000 ft = {ss_pressure_psi:g3} psi. ΔEMW = 476.648 / 1 040 = 0.458 ppg, so surge = {ss_surge_emw_ppg:g3} ppg and swab = {ss_swab_emw_ppg:g3} ppg, 0.042 ppg above the 13.5 ppg pore weight. Open pipe: (25 − 16) / (47.25 + 16) = {ss_open_displacement_factor:g6}; V_e = {ss_open_effective_velocity_ft_min:g3} ft/min and the pressure is {ss_open_pressure_psi:g3} psi. Limits: b = 15 × 20 000 / 700 = 428.571 psi and a = 20 × 0.979101 × 20 000 / 733 162.5 = 0.534181 psi per ft/min. Swab margin 0.052 × 0.5 × 20 000 = 520 psi gives (520 − 428.571) / 0.534181 = {ss_swab_limit_ft_min:g3} ft/min; surge margin 2 080 psi gives {ss_surge_limit_ft_min:g3} ft/min. The swab limit governs at {ss_governing_limit_ft_min:g3} ft/min.
+  [H11] The density conversion uses 3.785411784 L/US gal (NIST Handbook 44, 2024, Appendix C, p. C-18). Stopping the closed string from 90 ft/min: Δv = 88.119 ft/min = 0.447645 m/s; ρ = 14 × 0.45359237 / 0.003785411784 = 1 677.570 kg/m³; a = 4 400 × 0.3048 = 1 341.120 m/s. Δp = 1 677.570 × 1 341.120 × 0.447645 = 1 007 121 Pa, and 1 psi = 6 894.757 Pa, so Δp = {ss_transient_stop_psi:g3} psi. In field units 0.052 × 14 × 4 400 × 1.468651 / 32.174 = 146.2 psi, with the rounded 0.052. The round trip 2L / a = 40 000 / 4 400 = 9.091 s is shorter than the 20 s ramp, so the ramped stop gives 146.071 × 9.091 / 20 = {ss_transient_ramp_psi:g3} psi. A reversal from +90 to −90 ft/min doubles Δv: 2 × 146.071 = {ss_transient_reversal_psi:g3} psi.
+  [H12] Bore capacity = π/4 × 4² × 12 / 9 702 = 0.0155428 bbl/ft, so the 80 ft shoe track holds {cem_shoe_track_bbl:g3} bbl and displacement to the collar is 0.0155428 × 19 920 = {cem_displacement_to_bump_bbl:g3} bbl. Annular capacity = π/4 × 47.25 × 12 / 9 702 = 0.0458999 bbl/ft (as H9); over the 3 000 ft from TOC to the shoe the nominal slurry is {cem_nominal_annular_slurry_bbl:g3} bbl and the 20 % excess {cem_annular_excess_bbl:g3} bbl, so total slurry = 137.700 + 27.540 + 1.243 = {cem_total_slurry_bbl:g3} bbl. Spacer = 0.0458999 × 1.2 × 1 000 = {cem_spacer_bbl:g3} bbl. Inverting 166.483 bbl: 20 000 − (166.483 − 1.243) / (1.2 × 0.0458999) = {cem_top_of_cement_ft:g0} ft. Annulus at the shoe: 14 × 16 000 + 14.5 × 1 000 + 16.4 × 3 000 = 287 700 ppg·ft, × 12/231 = {cem_annulus_shoe_psi:g3} psi. Fracture pressure = 16 × 20 000 × 12/231 = {cem_fracture_shoe_psi:g3} psi, a margin of {cem_fracture_margin_psi:g3} psi. The shoe-track head 16.4 × 80 × 12/231 = 68.156 psi leaves {cem_plug_underside_psi:g3} psi under the plug, equal to the annulus at collar depth ({cem_annulus_collar_psi:g3} psi) because slurry fills the annulus from the collar to the shoe. Casing above the plug = 14 × 19 920 × 12/231 = {cem_casing_collar_psi:g3} psi, so the bump differential = 7 508 × 12/231 = {cem_bump_differential_psi:g3} psi. With the rounded 0.052 psi/ft/ppg the shoe pressure would be 0.052 × 287 700 = 14 960.4 psi, 0.1 % higher.
   [U] The annular capacity {capacity_bbl_ft:g7} bbl/ft agrees within 5e−5 relative with the cylinder volume using 12 in/ft, 231 in³/US gal and 42 US gal/bbl (NIST SP 811 (2008), Appendix B.8). The field factors 0.052 and 1 029.4 are rounded in [K].
 limits: |
   F1 (fixed, B.1). With FG 13 ppg below MW 14 ppg, signed shoe pressure is {f1_shoe_fg_below_mw_psi:g3} psi. The breakdown flag compares MW > FG directly ({f1_shoe_broken_down} here). An offset can reverse the sign of adjusted pressure without changing FG.
   F2 (fixed, B). Overbalance at or above MW formerly gave zero or negative pore pressure. The refusal is `{f2_overbalance_refusal}`.
-  F3 (open). Results for cementing, dual gradient, dysfunction detection, pore pressure, ROP models, swab and surge, well-bore design and wellbore stability are not established by this report. In rig_calcs only pump_output, annular_capacity, pipe_capacity and circulation_times are checked [H9]; the duplex branch, system_volumes with washout, the motor and slide-projection functions and SI units are not established.
+  F3 (open). Results for dual gradient, dysfunction detection, pore pressure, ROP models, well-bore design and wellbore stability are not established by this report. In rig_calcs only pump_output, annular_capacity and circulation_times are checked [H9]. Results for pipe_capacity, the duplex branch, system_volumes with washout, the motor and slide-projection functions and SI units are not established.
   F4 (fixed, C). A manual section requires a finite fracture EMW requirement at least equal to MW. If shoe FG falls below the requirement, the section fails even when the calculated volume meets the minimum. At zero or negative shoe margin there is no tolerance [K].
   F5 (fixed, C). Unsigned arithmetic could reverse a falling gradient or wrap kick demand below the available margin. The screen uses validated floats and refuses unrepresentable capacities and grid steps that cannot advance reliably [K].
-  F6 (open, D). pressure_drop_annulus applies the laminar formula at every flow rate; it has no Reynolds or critical-velocity check, so a turbulent annulus is not flagged. The friction loss is taken over the TVD argument, which equals the flow length only in a vertical section. The 120 ft/min cleaning velocity is uncited. Turbulent loss, deviated sections and hole-cleaning adequacy are NOT_EVALUATED.
+  F6 (open, D; part fixed, J). pressure_drop_annulus applies the laminar formula at every flow rate; it has no Reynolds or critical-velocity check, so a turbulent annulus is not flagged. Until revision J the friction loss was taken over the TVD argument, which equals the flow length only in a vertical section; it is now taken over the optional measured_depth (default TVD, refused below TVD), while ECD still divides by TVD. The 120 ft/min cleaning velocity is uncited. Turbulent loss and hole-cleaning adequacy are NOT_EVALUATED.
+  F7 (fixed, G). transient_pressure validated its trip speeds with math.isfinite only, so a boolean True was taken as 1 ft/min and gave 1.475 psi. It now uses the same finite() check as evaluate: `{f7_transient_bool_refusal}`. Revision H checks the Joukowsky transient by hand [H11].
+  F8 (fixed, I). The cementing scalar check refused a Python bool but not a NumPy Boolean: np.True_ passed math.isfinite as 1.0, so an annular excess of np.True_ silently doubled the annular slurry and spacer. Every PrimaryCementing quantity now refuses it: `{f8_numpy_bool_refusal}`.
+  NOT_EVALUATED (cementing): annular excess, spacer length and cement top are caller choices; no standard value, contact time, cleaning efficiency, slurry design, thickening time, bond quality, zonal isolation or barrier acceptance is held. The pressures are static, for a vertical well, at the end of displacement; circulating friction, free fall, losses to the formation, float-valve trapping and the pressure applied to confirm the bump are excluded. Multi-section annuli, rat hole, washout and surface lines are outside the volume model.
+  NOT_EVALUATED (swab and surge): the source of K_c 0.45 and its dependence on the diameter ratio and flow regime, Burkhardt's and API RP 13D's equations and clauses (not re-read), the acoustic wave speed of the mud-filled annulus (4 400 ft/s is assumed), wave reflections, surge from pipe acceleration and gel breaking, deviated sections (TD is used as the friction length, as in F6) and field calibration. The yield offset (428.571 psi here) applies at any nonzero trip speed, so a narrow window can give no safe speed at all.
   NOT_EVALUATED: gas expansion, migration, temperature, deviation, circulation, field calibration, actual influx properties, API Std 53 conformance, regulatory compliance and well-control approval. Standard editions and clauses for acceptance are not established. All criteria here are assumed. The fraction 0.33 comes from the legacy workbook.
-next_step: Check the proposed seats against project pore and fracture data and a transient well-control model before selecting a programme. F3 continues with cementing; F6 needs a cited flow-regime criterion.
+next_step: Check the proposed seats against project pore and fracture data and a transient well-control model before selecting a programme. F3 continues with the dual-gradient comparison; swab and surge needs a cited K_c curve; F6 needs a cited flow-regime criterion.

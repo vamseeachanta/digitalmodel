@@ -1,0 +1,9 @@
+{
+  "name": "build_ttr_static",
+  "need": "Rebuild or check the compressed top-tensioned riser static response table and its current limit plot.",
+  "replaces": "Sweeping the pinned riser examples and finding rotation crossings by hand.",
+  "input": "Three generic TTR examples and data/ttr_static/sources.yml. Use --check to detect drift.",
+  "output": "data/ttr_static/results.csv.gz and limits.svg, row count, size and rebuild time.",
+  "example": "python scripts/reusable/build_ttr_static.py",
+  "minutes_saved_per_use": 0
+}

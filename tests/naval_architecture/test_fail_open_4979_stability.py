@@ -192,7 +192,7 @@ def test_na16_table_ends_are_allowed():
     assert curves_of_form.displacement_at_draft("DDG-51", 21.0) == 8640
 
 
-@pytest.mark.parametrize("draft_ft", [16.0, 16.25, 18.0, 20.8, 20.9, 22.0])
+@pytest.mark.parametrize("draft_ft", [16.0, 16.25, 18.0, np.nextafter(20.75, 21), 20.8, 20.9, 22.0])
 def test_na16_ffg7_rows_and_unsourced_drafts_refused(draft_ft):
     # 16.0/16.25 ft (3992/4092 LT) are FFG-7 rows; 22.0 ft (9100 LT) had no source.
     with pytest.raises(ValueError, match="draft_ft"):

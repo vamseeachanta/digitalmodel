@@ -57,6 +57,13 @@ def sweep_depths(segments: list[dict]) -> np.ndarray:
     return np.unique(np.round(depths, 9))
 
 
+def _sea_labels(seas):
+    """Keep existing column names when the formatted periods are distinct."""
+    labels = [f"tp{sea['tp_s']:g}" for sea in seas]
+    return [label if labels.count(label) == 1 else f"{label}_hs{sea['hs_m']:g}_case{i+1}"
+            for i, (label, sea) in enumerate(zip(labels, seas))]
+
+
 def calculate(config: dict[str, Any]) -> dict[str, Any]:
     """Run the sweep, the transfer functions, the checks and the lowering."""
     unknown = sorted(set(config) - _TABLES)
@@ -70,6 +77,7 @@ def calculate(config: dict[str, Any]) -> dict[str, Any]:
     seas = [{"hs_m": float(sea["hs_m"]), "tp_s": float(sea["tp_s"]),
              "gamma": float(sea.get("gamma", 3.3))} for sea in waves["sea_states"]]
     spectra = [jonswap(omega, **sea) for sea in seas]
+    labels = _sea_labels(seas)
 
     rows = []
     for depth in sweep_depths(config["sweep"]):
@@ -87,8 +95,7 @@ def calculate(config: dict[str, Any]) -> dict[str, Any]:
         for i in range(3):
             row[f"mode_{i + 1}_hull_share"] = float(modes.jackup_share[i])
         row["coupling"] = modes.coupling
-        for sea, spectrum in zip(seas, spectra):
-            label = f"tp{sea['tp_s']:g}"
+        for label, spectrum in zip(labels, spectra):
             for name, transfer in (("gripper", result.gripper_force_N_m), ("base_shear", result.base_shear_N_m)):
                 row[f"{name}_sig_{label}_MN"] = 2.0 * standard_deviation(transfer, spectrum, omega) / 1e6
         rows.append(row)
@@ -124,7 +131,7 @@ def _sensitivity(config: dict[str, Any]) -> list[dict]:
         rows.append({
             "case": case["name"], "jackup_alone_s": strongest.jackup_alone_s,
             "pile_alone_first_s": float(modes[0].pile_alone_s[0]),
-            "pile_alone_at_seabed_s": float(modes[-1].pile_alone_s[0]),
+            "pile_alone_at_seabed_s": float(natural_modes(system, system.site.water_depth_m).pile_alone_s[0]),
             "strongest_coupling": strongest.coupling, "at_tip_depth_m": strongest.place.tip_depth_m,
             "coupling_above_half_until_m": max(
                 (item.place.tip_depth_m for item in modes if item.coupling >= 0.5), default=None),
@@ -160,7 +167,7 @@ def summarise(output: dict[str, Any]) -> dict[str, Any]:
         "engineering_use_allowed": False,
         "pile_wall_thickness_mm": system.pile.wall_thickness_m * 1e3,
         "jackup_alone_s": rows[0]["jackup_alone_s"],
-        "pile_alone_s": {"first": rows[0]["pile_alone_s"], "at_seabed": afloat[-1]["pile_alone_s"],
+        "pile_alone_s": {"first": rows[0]["pile_alone_s"], "at_seabed": float(natural_modes(system, system.site.water_depth_m).pile_alone_s[0]),
                          "last": rows[-1]["pile_alone_s"]},
         "strongest_coupling": {key: strongest[key] for key in ("tip_depth_m", "coupling", "mode_1_s", "mode_2_s")},
         "strongly_coupled_tip_depths_m": [row["tip_depth_m"] for row in rows if row["coupling"] >= 0.5],
@@ -246,9 +253,9 @@ def plot_sweep(output: dict[str, Any], path: Path) -> None:
     _title(axes[1], "Coupling of the two slowest modes (1 = both move the hull equally)")
     for axis, name, title in ((axes[2], "gripper", "Gripper force, significant amplitude"),
                               (axes[3], "base_shear", "Base shear of all legs, significant amplitude")):
-        for i, sea in enumerate(output["seas"][:3]):
-            axis.plot(depth, column(f"{name}_sig_tp{sea['tp_s']:g}_MN"), color=_SERIES[i], linewidth=2,
-                      label=f"Hs {sea['hs_m']:g} m, Tp {sea['tp_s']:g} s")
+        for i, (sea, label) in enumerate(zip(output["seas"], _sea_labels(output["seas"]))):
+            axis.plot(depth, column(f"{name}_sig_{label}_MN"), color=_SERIES[i % len(_SERIES)], linewidth=2,
+                      label=f"{i + 1}. Hs {sea['hs_m']:g} m, Tp {sea['tp_s']:g} s")
         axis.set_ylabel("Force (MN)")
         axis.set_ylim(0, None)
         _title(axis, title)
