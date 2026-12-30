@@ -68,7 +68,7 @@
     }
   },
   "observations": {
-    "observed_at": "2026-12-30T12:17:19+00:00",
+    "observed_at": "2026-12-30T16:04:53+00:00",
     "reports": [
       {
         "capability": "CFD calm-water resistance",
@@ -335,7 +335,7 @@
       "docs/reports",
       "docs/subsea/cross_sections"
     ],
-    "source_revision": "3a748178b675e29e996c05be012cf0d9b2b8688d"
+    "source_revision": "9baad42200240c13ef8f4bb4494d9bcc5b32e0e2"
   },
   "reports": [
     {
@@ -526,5 +526,5 @@
     }
   ],
   "schema_version": 2,
-  "source_revision": "3a748178b675e29e996c05be012cf0d9b2b8688d"
+  "source_revision": "9baad42200240c13ef8f4bb4494d9bcc5b32e0e2"
 }
