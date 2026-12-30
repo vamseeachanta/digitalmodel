@@ -401,7 +401,8 @@ class DualGradientScreen:
     # -- casing-string estimate -------------------------------------------
 
     def _open_hole_grid(self, step_ft: float) -> list[float]:
-        """Sampling grid from just below the mud line to TD (inclusive)."""
+        """Sampling grid below the mud line to TD (inclusive): steps of ``step_ft``
+        from one step below the mud line, plus every supplied profile depth below it."""
         # A NaN step left ``d < td`` False, collapsing the grid to TD alone
         # and giving a clean one-string design (issue #6346).
         step_ft = positive("step_ft", step_ft)
