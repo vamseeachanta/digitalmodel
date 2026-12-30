@@ -26,7 +26,7 @@ from digitalmodel.hydrodynamics.passing_ship.input_schemas import (
 )
 
 NAN = math.nan
-HULL = {"length": 200.0, "beam": 30.0, "draft": 10.0, "block_coefficient": 0.8}
+HULL = {"length": 200.0, "beam": 30.0, "draft": 10.0, "block_coefficient": 0.60}
 
 
 def _calculator(environment=None, **calculation):

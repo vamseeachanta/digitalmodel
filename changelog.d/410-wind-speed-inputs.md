@@ -1,0 +1,1 @@
+- Both Weibull wind fitters reject masked observations, raw bytes and time values before fitting. This includes NumPy arrays and pandas Series, Index or DataFrame columns containing timestamps or durations beside numeric speeds in a list or deque.

@@ -53,6 +53,8 @@ def water_injection_pump_power(
         flow is zero; pressure rise and efficiency must still be valid.
 
     Raises:
+        TypeError: An input is not a real number: a boolean, text or None
+            (shared validators in ``digitalmodel.common.validate``).
         ValueError: An input is nonfinite or outside its permitted range, or
             the hydraulic or shaft power overflows a float.
     """

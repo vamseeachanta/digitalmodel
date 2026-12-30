@@ -1,0 +1,1 @@
+- Code sensitivity module report revision J works the `viv_screening` adapter by hand for a 25 m pinned-pinned 323.9 mm span in 0.6 m/s current (f_n 1.045968 Hz, V_R 1.771014, K_S 0.255492): in line both onset rows fail and cross flow both pass, with spreads 1.1 and 1.2 from the onset safety factors; finding F8 (C205 in-line onset kept above K_S 1.8) is recorded open (#7108).
