@@ -5,6 +5,8 @@ The map lists implementations of method families for module knowledge packs. Its
 ## Add or update a module
 
 Each module owns one YAML file under `docs/registry/implementation-map/`.
+Use distinct names even when case is ignored. The directory accepts only
+`.yaml` files and the root `manifest.yaml.in`.
 Append `.yaml` to the implementation's `module` value, keeping its directories.
 For instance, `geotechnical/piles.py` uses `geotechnical/piles.py.yaml`.
 Agent packs use the package key. Rejected candidates use the first two
@@ -50,13 +52,28 @@ python scripts/generate_implementation_map.py
 git diff --cached --stat
 ```
 
-The helper compares the merge base with the branch version in Git's index.
-It applies only the changed module sections to main's files, checks the
-assembled YAML and stages those files and the removal of the old map.
-It leaves other conflicts alone. If both sides changed the same section of
-a module, or the branch changed shared metadata, review the differences
-with `git diff :1:docs/registry/implementation-map.yaml :2:docs/registry/implementation-map.yaml`
-and transfer those edits by hand before resolving the old path.
+Use this command when the branch still has the old YAML and main has
+the module files. The helper compares the branch with the merge base in
+Git's index. It accepts CRLF checkouts and refuses local edits or file
+names that differ only in case. It checks the planned YAML, writes the
+changed files and joins them again from disk. It stages the resolution
+and removes the old map only if the two joined documents match.
+
+Migration transfers literal YAML blocks. If main replaced an alias with
+a literal, changing its former anchor on the branch leaves that literal
+intact. Check the joined values when editing anchors across modules.
+
+Main keeps the positions of existing module blocks. Moving a block alone
+does not move it in the joined map. New modules and extra runs appended
+to a module go after numbered blocks in module path order, even when a
+new module was inserted in the middle of the old file. Rows in each new
+block keep their relative order.
+
+Review competing changes to the same module section, changes to shared
+metadata and ambiguous changes to block boundaries by hand. Compare
+`git diff :1:docs/registry/implementation-map.yaml :2:docs/registry/implementation-map.yaml`
+and transfer those edits before resolving the old path. Other conflicts
+stay untouched.
 
 ## Revision history
 

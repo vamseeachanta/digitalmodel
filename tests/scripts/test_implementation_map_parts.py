@@ -290,3 +290,107 @@ def test_inserting_between_rows_does_not_rewrite_their_module(tmp_path):
     assert run(tmp_path, "join").decode() == main.replace(
         "  coverage:", insertion + "  coverage:"
     )
+
+
+@pytest.mark.parametrize("dry", [True, False])
+def test_migrate_refuses_case_only_rename(tmp_path, dry):
+    from scripts.reusable import implementation_map as registry
+
+    branch = SAMPLE.replace("module: pile/", "module: Pile/")
+    merge_index(tmp_path, SAMPLE, branch)
+    index = git(tmp_path, "ls-files", "-s")
+    with pytest.raises(ValueError, match="case"):
+        registry.migrate(tmp_path, dry)
+    assert git(tmp_path, "ls-files", "-s") == index
+    assert (tmp_path / OLD).read_text() == branch
+    assert run(tmp_path, "join") == SAMPLE.encode()
+
+
+def test_write_rejects_case_collision_before_first_write(tmp_path):
+    from scripts.reusable import implementation_map as registry
+
+    split(tmp_path, SAMPLE.encode())
+    with pytest.raises(ValueError, match="case"):
+        registry.write_parts(
+            tmp_path, {"new.yaml": "{}\n", "Pile/force.py.yaml": "{}\n"}
+        )
+    assert not (tmp_path / PARTS / "new.yaml").exists()
+    assert run(tmp_path, "join") == SAMPLE.encode()
+
+
+def test_migrate_verifies_disk_before_staging(tmp_path, monkeypatch):
+    from scripts.reusable import implementation_map as registry
+
+    branch = SAMPLE.replace("symbol: force", "symbol: thrust")
+    merge_index(tmp_path, SAMPLE, branch)
+    index = git(tmp_path, "ls-files", "-s")
+    monkeypatch.setattr(registry, "write_parts", lambda *args, **kwargs: None)
+    with pytest.raises(ValueError, match="on disk"):
+        registry.migrate(tmp_path, False)
+    assert git(tmp_path, "ls-files", "-s") == index
+    assert (tmp_path / OLD).read_text() == branch
+
+
+def test_migrate_accepts_crlf_but_refuses_local_changes(tmp_path):
+    from scripts.reusable import implementation_map as registry
+
+    branch = SAMPLE.replace("symbol: force", "symbol: thrust")
+    merge_index(tmp_path, SAMPLE, branch)
+    git(tmp_path, "config", "core.autocrlf", "true")
+    checkout = branch.replace("\n", "\r\n").encode()
+    (tmp_path / OLD).write_bytes(checkout + b"# local edit\r\n")
+    with pytest.raises(ValueError, match="working copy"):
+        registry.migrate(tmp_path, False)
+    (tmp_path / OLD).write_bytes(checkout)
+    registry.migrate(tmp_path, False)
+    assert run(tmp_path, "join") == branch.encode()
+
+
+@pytest.mark.parametrize("module", ["pile/force.py", "crane/lift.py"])
+def test_migrate_appends_discontinuous_runs(tmp_path, module):
+    first = f"  - path: src/digitalmodel/{module}\n    module: {module}\n    symbol: first\n"
+    last = first.replace("first", "last")
+    branch = SAMPLE.replace("  coverage:", last + "  coverage:")
+    if module == "crane/lift.py":
+        branch = branch.replace("  implementations:\n", "  implementations:\n" + first)
+    merge_index(tmp_path, SAMPLE, branch)
+    run(tmp_path, "migrate")
+    expected = (first if module == "crane/lift.py" else "") + last
+    assert run(tmp_path, "join").decode() == SAMPLE.replace(
+        "  coverage:", expected + "  coverage:"
+    )
+
+
+def test_join_refuses_unrecognised_part(tmp_path):
+    split(tmp_path, SAMPLE.encode())
+    (tmp_path / PARTS / "lost.py.yml").write_text("scour: |\n  - path: lost.py\n")
+    assert run(tmp_path, "join", code=1) == b""
+
+
+def test_split_requires_a_family_and_module_column():
+    import numpy as np
+
+    from scripts.reusable import implementation_map as registry
+
+    for invalid in (
+        "",
+        "null",
+        "{}",
+        "families: []",
+        SAMPLE.replace("    module: deck/load.py\n", ""),
+    ):
+        with pytest.raises(ValueError):
+            registry.split_map(invalid)
+    for invalid in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.int32(1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        1j,
+    ):
+        with pytest.raises(TypeError):
+            registry.split_map(invalid)

@@ -125,15 +125,21 @@ def join_parts(parts: dict[str, str]) -> str:
 
 
 def read_parts(root: Path) -> dict[str, str]:
+    """Read a resolved checkout containing only the manifest and YAML parts."""
     folder = root / PARTS
-    paths = [folder / TEMPLATE, *folder.rglob("*.yaml")]
-    for path in paths:
-        if path.resolve() != path or not path.is_file():
-            raise ValueError(f"missing or unsafe map file: {path}")
-    return {
-        path.relative_to(folder).as_posix(): path.read_text(encoding="utf-8")
-        for path in paths
-    }
+    parts = {}
+    for path in folder.rglob("*"):
+        if path.resolve() != path:
+            raise ValueError(f"unsafe map path: {path}")
+        if path.is_dir():
+            continue
+        name = path.relative_to(folder).as_posix()
+        if not path.is_file() or (name != TEMPLATE and path.suffix != ".yaml"):
+            raise ValueError(f"unexpected map file: {path}")
+        parts[name] = path.read_text(encoding="utf-8")
+    if TEMPLATE not in parts:
+        raise ValueError(f"missing map manifest: {folder / TEMPLATE}")
+    return parts
 
 
 def joined_text(root: Path = ROOT) -> str:
@@ -145,8 +151,16 @@ def read_map(root: Path = ROOT) -> dict:
 
 
 def split_map(text: str) -> dict[str, str]:
-    """Slice at YAML node boundaries without reserializing the snapshot."""
+    """Split YAML text with nonempty families and module-labelled rows."""
+    if not isinstance(text, str):
+        raise TypeError("expected YAML text")
     doc = load(text)
+    if (
+        not isinstance(doc, dict)
+        or not isinstance(doc.get("families"), list)
+        or not doc["families"]
+    ):
+        raise ValueError("expected a nonempty families list")
     tree = yaml.compose(text, Loader=SafeLoader)
     nodes = {key.value: value for key, value in tree.value}
     lines = text.splitlines(keepends=True)
@@ -176,11 +190,18 @@ def split_map(text: str) -> dict[str, str]:
         packs = nodes["agent_packs"]
         extract("agent_packs", packs, doc["agent_packs"])
     for family, node in zip(doc["families"], nodes["families"].value, strict=True):
+        if not isinstance(family, dict) or not isinstance(family.get("id"), str):
+            raise ValueError("expected a family with a text id")
+        rows = family.get("implementations")
+        if not isinstance(rows, list) or not all(
+            isinstance(row, dict) and "module" in row for row in rows
+        ):
+            raise ValueError(f"{family['id']} needs implementations with a module")
         entries = {key.value: value for key, value in node.value}["implementations"]
         extract(
             family["id"],
             entries,
-            (entry["module"] for entry in family["implementations"]),
+            (entry["module"] for entry in rows),
         )
     if doc.get("rejected_candidates"):
         rejected = nodes["rejected_candidates"]
@@ -201,13 +222,34 @@ def split_map(text: str) -> dict[str, str]:
     return files
 
 
-def write_parts(root: Path, parts: dict[str, str]) -> None:
-    """Validate every destination before touching the checkout."""
+def write_parts(root: Path, parts: dict[str, str], *, dry: bool = False) -> None:
+    """Check relative names and YAML text under a resolved checkout. A dry run only checks."""
+    if not isinstance(dry, bool) or not isinstance(parts, dict):
+        raise TypeError("expected a dictionary of parts and a boolean dry flag")
     folder = root / PARTS
-    for name in parts:
+    # Check existing files as well as the batch, even on case-sensitive hosts.
+    names = {}
+    existing = (
+        path.relative_to(folder).as_posix()
+        for path in folder.rglob("*")
+        if path.is_file()
+    )
+    for name in (*existing, *parts):
+        if not isinstance(name, str):
+            raise TypeError("expected a text part name")
+        previous = names.setdefault(name.casefold(), name)
+        if previous != name:
+            raise ValueError(f"case-insensitive path collision: {previous} and {name}")
+    for name, content in parts.items():
+        if name != TEMPLATE and _filename(name.removesuffix(".yaml")) != name:
+            raise ValueError(f"invalid part name: {name}")
+        if not isinstance(content, str):
+            raise TypeError(f"expected YAML text for {name}")
         path = folder / name
         if path.resolve() != path or (path.exists() and not path.is_file()):
             raise ValueError(f"unsafe output path: {name}")
+    if dry:
+        return
     for name, content in parts.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -231,7 +273,9 @@ def _by_section(blocks):
 
 
 def migrate(root: Path, dry: bool) -> None:
-    """Apply only base-to-PR changes to main's current module files."""
+    """Migrate a resolved checkout with a legacy modify/delete conflict, or preview it."""
+    if not isinstance(dry, bool):
+        raise TypeError("dry must be a boolean")
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
     def git(*args):
@@ -242,15 +286,15 @@ def migrate(root: Path, dry: bool) -> None:
         raise ValueError(
             "expected a modify/delete conflict while merging main into the PR"
         )
-    original = git("show", f":2:{LEGACY}")
+    original = git("show", f":2:{LEGACY}").replace(b"\r\n", b"\n")
     old = root / LEGACY
-    if old.resolve() != old or old.read_bytes() != original:
+    if old.resolve() != old or old.read_bytes().replace(b"\r\n", b"\n") != original:
         raise ValueError("legacy working copy has edits")
     if git("diff", "--name-only", "--", PARTS) or git(
         "ls-files", "--others", "--", PARTS
     ):
         raise ValueError("resolve or stage pending module edits first")
-    base = split_map(git("show", f":1:{LEGACY}").decode())
+    base = split_map(git("show", f":1:{LEGACY}").decode().replace("\r\n", "\n"))
     branch = split_map(original.decode())
     current = read_parts(root)
     if base[TEMPLATE] != branch[TEMPLATE]:
@@ -272,23 +316,33 @@ def migrate(root: Path, dry: bool) -> None:
             # run in the old file, even when both rows are unchanged.
             if "".join(updated) in ("".join(previous), "".join(existing)):
                 continue
-            if previous != existing or (
-                previous and updated and len(previous) != len(updated)
-            ):
+            if previous != existing:
                 raise ValueError(f"competing edits to {path} in {section}")
-            if updated:
-                keys = list(main[section]) or [section]
-                blocks.update(zip(keys, updated, strict=True))
+            if updated and updated[: len(previous)] == previous:
+                # New runs have no snapshot positions. Append them together
+                # under the unnumbered key, preserving their relative order.
+                blocks[section] = blocks.get(section, "") + "".join(
+                    updated[len(previous) :]
+                )
+            elif updated:
+                if len(previous) != len(updated):
+                    raise ValueError(
+                        f"review changed run boundaries in {path} in {section}"
+                    )
+                blocks.update(zip(main[section], updated, strict=True))
             else:
                 for key in main[section]:
                     del blocks[key]
         if blocks != original_blocks:
             changes[path] = _encode(blocks)
-    load(join_parts(current | changes))
+    expected = join_parts(current | changes)
+    load(expected)
+    write_parts(root, changes, dry=dry)
     for path in sorted(changes):
         print(f"{PARTS}/{path}")
     if not dry:
-        write_parts(root, changes)
+        if joined_text(root) != expected:
+            raise ValueError("map on disk differs from the planned migration")
         if changes:
             git("add", "--", *(f"{PARTS}/{path}" for path in changes))
         git("rm", "--", LEGACY)
