@@ -494,6 +494,17 @@ def _include_finite(name: str, value: object) -> float:
     return validate.finite(name, _yaml12(value))
 
 
+def _first_entry(name: str, value: object) -> object:
+    """First entry of a nonempty YAML coefficient sequence.
+
+    A scalar (number or text), mapping or empty sequence is refused: indexing
+    the text ``1.2e0`` would read ``1`` (second reader, #9417 round 2).
+    """
+    if not isinstance(value, list) or not value:
+        raise TypeError(f"{name} must be a nonempty sequence, got {value!r}")
+    return value[0]
+
+
 def _spar_clamp(buoy: dict[str, Any]) -> dict[str, Any]:
     """A 6D spar buoy used as a line clamp (A01 Pliant wave riser, 'Clamp').
 
@@ -555,9 +566,9 @@ def _tether_line(lines: list[dict[str, Any]], types: list[dict[str, Any]], buoy:
             "outer_diameter_m": _include_finite("tether OD", lt["OD"]),
             "mass_per_length_kg_m": _include_finite("tether mass", lt["MassPerUnitLength"]) * 1000.0,
             "axial_stiffness_n": _include_finite("tether EA", lt["EA"]) * 1000.0,
-            "bending_stiffness_nm2": _include_finite("tether EI", lt["EI"][0]) * 1000.0,
-            "normal_drag_coefficient": _include_finite("tether Cd", lt["Cd"][0]),
-            "normal_added_mass_coefficient": _include_finite("tether Ca", lt["Ca"][0]),
+            "bending_stiffness_nm2": _include_finite("tether EI", _first_entry("tether EI", lt["EI"])) * 1000.0,
+            "normal_drag_coefficient": _include_finite("tether Cd", _first_entry("tether Cd", lt["Cd"])),
+            "normal_added_mass_coefficient": _include_finite("tether Ca", _first_entry("tether Ca", lt["Ca"])),
         },
         "length_m": _include_finite("tether length", length),
         "end_a": {"position_m": [_include_finite("tether End A", v) for v in end_a[1:4]]},
