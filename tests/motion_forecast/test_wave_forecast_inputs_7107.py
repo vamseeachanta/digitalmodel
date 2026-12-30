@@ -15,7 +15,7 @@ TWO = [WaveComponent(omega=0.5, amplitude=1.0, phase=0.0, heading=0.0),
 
 
 def test_dpz_two_components_by_hand():
-    """cg = g / (2 omega): 1/cg = 2 omega / g, so tau = L (2 x 1.0 - 2 x 0.5) / g = L / g."""
+    """cg = g / (2 omega): 1/cg = 2 omega / g, so tau = L (2 x 0.5) / g = L / g."""
     assert dpz_horizon(TWO, aperture=1000.0) == pytest.approx(1000.0 / GRAVITY, rel=1e-12)
 
 
