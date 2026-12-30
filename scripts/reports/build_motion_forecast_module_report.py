@@ -467,7 +467,7 @@ def calculate_workflow():
                        "significant": {d: round(v, 12) for d, v in res["significant"].items()}},
         "f26_empty_config": {"n_components": empty["n_components"], "horizon": empty["horizon"],
                              "n_samples": len(empty["t"])},
-        "f27_roll_head_over_beam": abs(rao.H("roll", roll_w, 0.0)) / abs(rao.H("roll", roll_w, 90.0)),
+        "f27_roll_head_over_beam": abs(rao.H("roll", roll_w, 180.0)) / abs(rao.H("roll", roll_w, 90.0)),
     }
 
 
@@ -1051,7 +1051,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F21, fixed (revision I).</b> <code>fit_correction</code> and <code>holdout_report</code> pooled the finite overlap pairs of each DOF but did not check that any were left. With every sample a dropout, the gain, bias and RMSE were NaN with only a NumPy warning. The DOF is now refused by name [T].</li>
 <li><b>F25, fixed (revision N).</b> <code>reconstruct_motion</code> and <code>reconstruct_motion_irf</code> summed each listed DOF into one output key, so <code>dofs=("heave", "heave")</code> returned twice the heave: 0.5 m for the 0.25 m case of section 5.11. A repeated DOF is now refused: <code>{esc(ir['f25_repeated_dof_refusal'])}</code> [S, T].</li>
 <li><b>F26, open (revision P).</b> <code>router</code> fills every sea input it is not given: Hs 2.5 m, Tp 9 s, gamma 3.3, 48 components, a 90 s horizon and a fixed seed, and the analytic generic RAO. An empty config therefore returns a forecast ({wkf['f26_empty_config']['n_components']} components over {wkf['f26_empty_config']['horizon']:g} s, {wkf['f26_empty_config']['n_samples']} samples) for a sea that nobody stated. Refusing a missing Hs or Tp would break the smoke runs that rely on them, so the change is a method decision [S, T].</li>
-<li><b>F27, open (revision P).</b> <code>generic_vessel_rao</code> ignores the heading: roll in head seas (0 deg) equals roll in beam seas (90 deg), ratio {wkf['f27_roll_head_over_beam']:g}. The docstring states it is not a real vessel, so it is not a defect in the demonstration. A heading-dependent result from it is not established, and a file RAO is needed [S, T].</li>
+<li><b>F27, open (revision P).</b> <code>generic_vessel_rao</code> ignores the heading. With <a href="https://www.orcina.com/webhelp/OrcaFlex/Content/html/Directionconventions.htm">wave travel measured from +x</a>, roll in head seas (180 deg) equals roll in beam seas (90 deg), ratio {wkf['f27_roll_head_over_beam']:g}. The docstring states it is not a real vessel, so it is not a defect in the demonstration. A heading-dependent result from it is not established, and a file RAO is needed [S, T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
