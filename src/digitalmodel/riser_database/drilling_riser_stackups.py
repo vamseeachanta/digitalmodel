@@ -26,7 +26,7 @@ records it in ``flex_joint`` and ``SOURCE_FIELDS`` reads it back.
 ``base_case_spec`` writes a row as a solver-neutral case spec
 (``digitalmodel.parametrics.case_spec``); ``expand_matrix`` varies water
 depth, mud density and wave height with ``full_factorial``. A varied water
-depth leaves the riser length unset (``None``) for the stack-up designer or
+depth leaves the riser, choke and kill lengths unset (``None``) for the stack-up designer or
 solver to supply. Its axes accept water depth > 0, mud density >= 0 and wave
 height >= 0 (zero is still water). The stored example requires positive
 mud density. A case can override it with zero for empty contents.
@@ -303,6 +303,9 @@ def load_stackups(directory: str | Path = DATABASE_DIR, *,
         for key in ("riser_pipe", "slip_joint", "choke_and_kill", "drill_pipe"):
             if row[key]["inner_diameter_m"] >= row[key]["outer_diameter_m"]:
                 raise CatalogueValidationError(f"{key} inner diameter must be below outer diameter")
+        table = row["tensioners"]["link_length_tension_m_kn"]
+        if any(a[0] >= b[0] for a, b in zip(table, table[1:])):
+            raise CatalogueValidationError("tensioner link lengths must be strictly increasing")
         env = row["source_environment"]
         if "wave_stream_function_order" in env and env["wave_theory"] != "dean_stream":
             raise CatalogueValidationError(
@@ -496,8 +499,8 @@ def expand_matrix(row_id: str, *, water_depths_m: _Axis, mud_densities_kg_m3: _A
                   directory: str | Path = DATABASE_DIR) -> list[dict[str, Any]]:
     """Water depth x mud density x wave height, last axis fastest.
 
-    A water depth other than the row's own sets ``structure.riser_length_m``
-    to ``None``: the cited length belongs to the cited depth.
+    The cited riser, choke and kill lengths apply only at the cited depth.
+    Other depths leave all three lengths unset.
 
     Each axis is a non-empty list, tuple, range or one-dimensional NumPy
     array of distinct finite reals (Python and NumPy integers and floats,
@@ -529,4 +532,5 @@ def expand_matrix(row_id: str, *, water_depths_m: _Axis, mud_densities_kg_m3: _A
     for case in cases:
         if case["environment"]["water_depth_m"] != own:
             case["structure"]["riser_length_m"] = None
+            case["structure"]["choke_and_kill"]["length_m"] = None
     return cases
