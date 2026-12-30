@@ -83,5 +83,10 @@
     "change": "Reviewed source revision 00f7863b5f includes audit 036. Rainflow rejects masked samples and warns when omitting floating NaN or infinity, including in object histories. Histograms retain single ranges and clear prior counts. Mean stress extraction applies the gate. Batch totals preserve distinct ranges. The worked results are unchanged.",
     "date": "2026-12-29",
     "revision": "Q"
+  },
+  {
+    "change": "Reviewed source revision moved to 161707c808 for audit 594. Repeated stress levels now share a count in two nonlinear damage models. Stress histories use floating-point arithmetic. The worked example is unchanged.",
+    "date": "2026-12-30",
+    "revision": "R"
   }
 ]
