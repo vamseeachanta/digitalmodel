@@ -1,7 +1,7 @@
 """Elastic response spectrum and intensity measures (#1182), closed-form checks.
 
-All records are synthetic harmonic or impulse signals in SI units; the
-expected values are analytical, not taken from the implementation.
+All records are synthetic signals in SI units; the
+expected values use analytical checks or independent numerical refinement.
 """
 
 from __future__ import annotations
@@ -141,6 +141,46 @@ def test_period_grid_spans_point_one_to_two_point_five_seconds():
     assert HOUSNER_PERIODS_S[-1] == pytest.approx(2.5)
     assert HOUSNER_PERIODS_S.size == 241
     assert np.allclose(np.diff(HOUSNER_PERIODS_S), 0.01)
+
+
+def test_housner_resonance_between_initial_periods():
+    # Housner integral of PSV, independently refined to a 0.000125 s period grid.
+    t = np.arange(4001) * 0.001
+    ag = np.sin(2 * np.pi * t / 0.105)
+    si = housner_spectrum_intensity(t, ag, damping_ratio=0.01)
+    assert si == pytest.approx(0.05343262, rel=0.001)
+
+
+def test_housner_resonance_missed_by_first_midpoint():
+    # At 7.76 Hz the 0.125 s midpoint misses the peak near 0.128 s.
+    # Independent uniform PSV integrals at 0.000125 and 0.0000625 s
+    # spacing give 0.074896362 and 0.074896130 m respectively.
+    t = np.arange(1201) * 0.005
+    ag = np.sin(2 * np.pi * 7.76 * t)
+    si = housner_spectrum_intensity(t, ag, damping_ratio=0.005)
+    assert si == pytest.approx(0.074896130, rel=0.001)
+
+
+def test_housner_resonance_missed_by_quarter_points():
+    # The 0.105–0.110 s panel looks linear at its midpoint despite a peak
+    # at 0.10916 s. Uniform PSV integration at 0.0000625 and 0.00003125 s
+    # gives 0.059781863 and 0.059781668 m for the same Newmark step.
+    t = np.arange(2401) * 0.005
+    ag = np.sin(2 * np.pi * 9.098 * t)
+    si = housner_spectrum_intensity(t, ag, damping_ratio=0.005)
+    assert si == pytest.approx(0.059781668, rel=0.001)
+
+
+@pytest.mark.timeout(240)  # Full 40 s records take over a minute per damping ratio.
+@pytest.mark.parametrize("damping, expected_m", [(0.0, 0.669098), (0.002, 0.619291)])
+def test_housner_lightly_damped_noise(damping, expected_m):
+    # Independent Newmark displacement recurrence, trapezoids every 0.000125 s.
+    t = np.arange(8001) * 0.005
+    ag = np.random.default_rng(2).standard_normal(t.size) * np.exp(
+        -((t - 40 / 3) / 10) ** 2
+    )
+    si = housner_spectrum_intensity(t, ag, damping_ratio=damping)
+    assert si == pytest.approx(expected_m, rel=0.001)
 
 
 def test_undamped_velocity_pulse_gives_two_point_four_times_dv():
