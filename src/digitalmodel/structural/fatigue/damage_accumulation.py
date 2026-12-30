@@ -439,8 +439,12 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
 
         # Both models operate on counts per stress level. Splitting a level
         # across rows must not add another power term or a self-interaction.
+        # The row index carries no data; drop it so an index also named
+        # 'range' (a histogram indexed by stress range) cannot make the
+        # grouping key ambiguous.
         if self.model in ('marco_starkey', 'corten_dolan') and df['range'].duplicated().any():
-            df = df.groupby('range', sort=False, as_index=False)['count'].sum()
+            df = (df.reset_index(drop=True)
+                  .groupby('range', sort=False, as_index=False)['count'].sum())
 
         if self.model == 'marco_starkey':
             return self._marco_starkey_damage(df, sn_curve)

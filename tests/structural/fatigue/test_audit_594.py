@@ -1,10 +1,12 @@
 """Audit 594, synthetic N = 10^12 / S^3, so N(100 MPa) = 10^6 cycles."""
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.structural.fatigue.damage_accumulation import (
     CriticalPlaneAnalysis, LinearDamageAccumulation, NonlinearDamageAccumulation,
+    compare_damage_methods,
 )
 from digitalmodel.structural.fatigue.design_code_report import DesignCodeReport
 from digitalmodel.structural.fatigue.fatigue_reliability import sensitivity_analysis
@@ -26,6 +28,25 @@ def test_one_level_split_across_two_rows(curve, method, expected):
     result = model.calculate_damage(rows, curve)
     assert result["total_damage"] == pytest.approx(expected)
     assert result["cycles_processed"] == 950000
+
+
+@pytest.mark.parametrize("method, expected", [
+    ("marco_starkey", .95 ** .9),  # 0.9548853816
+    ("corten_dolan", .95),
+])
+@pytest.mark.parametrize("dtype", [np.int64, np.int32, np.float64])
+def test_level_split_in_a_histogram_indexed_by_range(curve, method, expected, dtype):
+    # An index named like the range column made groupby('range') ambiguous.
+    rows = pd.DataFrame({
+        "range": np.array([100, 100], dtype=dtype),
+        "count": np.array([475000, 475000], dtype=dtype),
+    }).set_index("range", drop=False)
+    result = NonlinearDamageAccumulation(method).calculate_damage(rows, curve)
+    assert result["total_damage"] == pytest.approx(expected, rel=1e-9)
+    assert result["cycles_processed"] == 950000
+    if method == "marco_starkey":  # the only nonlinear model the comparison offers
+        table = compare_damage_methods(rows, curve, [method])
+        assert table["total_damage"].tolist() == pytest.approx([expected], rel=1e-9)
 
 
 @pytest.mark.parametrize("alpha", [-1, 0])
