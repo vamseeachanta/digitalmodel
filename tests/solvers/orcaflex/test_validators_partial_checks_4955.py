@@ -256,6 +256,46 @@ def test_wave_tz_is_not_compared_with_a_tp_range(tmp_path):
     assert any("WaveTz" in note for note in validator.last_not_checked)
 
 
+@pytest.mark.parametrize("included", [True, False])
+@pytest.mark.parametrize("restore", [False, True])
+def test_wave_period_edit_controls_both_tp_checks(tmp_path, included, restore):
+    from digitalmodel.solvers.orcaflex.modular_input_validation.data_loader import (
+        CALMBuoyReferenceData, ParameterRange,
+    )
+
+    validator = Level3PhysicalValidator(_config(tmp_path))
+    limits = {
+        "operating_tp": ParameterRange("tp", 5, 12, "synthetic", ""),
+        "operating_wind_speed": ParameterRange("wind", 0, 20, "synthetic", ""),
+    }
+    validator.data_loader.load_all = lambda: CALMBuoyReferenceData(
+        {}, limits, {}, {"sea": {"hs": 2, "tp": 9 if restore else 8}}, {},
+    )
+    train = "WaveTrains: [{Name: Wave1, WaveType: ISSC, WaveHs: 2, WaveTp: 8}]"
+    prefix = "Environment:\n"
+    if included:
+        (tmp_path / "part.yml").write_text(f"Environment:\n  {train}\n")
+        prefix = "includefile: part.yml\nEnvironment:\n"
+    else:
+        prefix += f"  {train}\n"
+    edit = "  WindSpeed: 10\n  SelectedWave: Wave1\n  WaveTz: 10\n"
+    model = tmp_path / "model.yml"
+    model.write_text(prefix + edit + ("  WaveTp: 9\n" if restore else ""))
+    result = validator.validate(model)
+    checks = {
+        c.parameter: c.actual_value
+        for c in result.metocean_checks + result.project_comparison_checks
+    }
+    assert checks["operating_wind_speed"] == "10.00"
+    if restore:
+        assert result.status == ValidationStatus.PASS
+        assert checks["operating_tp"] == checks["wave_tp_sea"] == "9.00"
+    else:
+        assert result.status == ValidationStatus.INCOMPLETE
+        assert "operating_tp" not in checks and "wave_tp_sea" not in checks
+        assert sum("WaveTz" in note for note in result.not_checked) == 2
+
+
 # ---------------------------------------------------------------------------
 # model_generator.validate
 # ---------------------------------------------------------------------------

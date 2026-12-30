@@ -1,0 +1,1 @@
+- Withhold stale peak-period checks after wave edits, reject delegated criteria marked as gaps and refuse nonfinite riser rotation limits.

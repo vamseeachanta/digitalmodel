@@ -538,24 +538,28 @@ def test_shared_criterion_cannot_be_reclassified_as_gap(capsys):
     assert not tests.exists()
 
 
-@pytest.mark.parametrize("delegate", ["import pkg.shared", "from pkg import shared"])
+@pytest.mark.parametrize("delegate, expression", [
+    ("import pkg.shared", "result < limit"),
+    ("from pkg import shared", "result < limit"),
+    ("from pkg import (shared,)", "shared.criterion.evaluate(value, limit)"),
+])
 @pytest.mark.parametrize("existing_gap", [True, False])
-def test_new_shared_module_invalidates_delegating_gap(delegate, existing_gap):
+def test_new_shared_module_invalidates_delegating_gap(delegate, expression, existing_gap):
     Path("src/pkg").mkdir(parents=True)
     Path("src/pkg/shared.py").write_text(
         "from digitalmodel.infrastructure.analysis_criteria import Criterion\n"
         "ok = criterion.evaluate(value, limit)\n",
         encoding="utf-8",
     )
-    Path("local.py").write_text(f"{delegate}\nok = result < limit\n", encoding="utf-8")
+    Path("local.py").write_text(f"{delegate}\nok = {expression}\n", encoding="utf-8")
     gap = {"module": "local.py", "class": "gap", "follow_up": 1}
     shared = {
         "module": "src/pkg/shared.py",
         "class": "shared-operator",
         "expression": "criterion.evaluate(value, limit)",
     }
-    stored = [dict(gap, line=2, operator="result < limit")] if existing_gap else []
-    rows = [shared] if existing_gap else [dict(gap, expression="result < limit"), shared]
+    stored = [dict(gap, line=2, operator=expression)] if existing_gap else []
+    rows = [shared] if existing_gap else [dict(gap, expression=expression), shared]
     register = Path("coverage.yml")
     tests = Path("test_reviewed.py")
     register.write_text(yaml.safe_dump({"rows": stored}), encoding="utf-8")

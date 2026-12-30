@@ -20,6 +20,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
+from digitalmodel.common.validate import finite
 from digitalmodel.drilling_riser.riser_response import SMALL_ANGLE_LIMIT_DEG
 from digitalmodel.subsea.riser.ttr_screening import screen_ttr
 from scripts.riser_capability.build_ttr_worked_configurations import cases
@@ -34,6 +35,7 @@ def current_sweep(inputs, study):
     For fixed tension the beam is linear in load, hence each signed slope is
     a + b U². Search both signs at both ends, including a reversal at the top.
     """
+    rotation_limit = finite("rotation_limit_deg", study["rotation_limit_deg"])
     drag = (0.5 * inputs["seawater_density_kg_m3"] * study["drag_coefficient"]
             * inputs["outer_diameter_m"])
 
@@ -46,7 +48,7 @@ def current_sweep(inputs, study):
     speeds = set(study["currents_m_s"])
     step = study["crossing_step_m_s"]
     zero, unit = angles(solve(0)), angles(solve(1))
-    for limit in (study["rotation_limit_deg"], SMALL_ANGLE_LIMIT_DEG):
+    for limit in (rotation_limit, SMALL_ANGLE_LIMIT_DEG):
         if max(map(abs, zero)) >= limit:
             continue
         crossings = [
@@ -60,7 +62,7 @@ def current_sweep(inputs, study):
     for speed in sorted(speeds):
         result = solve(speed)
         lower, upper = angles(result)
-        margin = study["rotation_limit_deg"] - max(abs(lower), abs(upper))
+        margin = rotation_limit - max(abs(lower), abs(upper))
         low = not result.tension_factor_within_criterion
         if result.response.small_angle_exceeded:
             status = "outside_model"

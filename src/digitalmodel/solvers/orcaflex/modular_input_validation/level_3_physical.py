@@ -216,10 +216,8 @@ class Level3PhysicalValidator:
         if not valid or not base_content:
             return None
 
-        # Get includefiles
         includefiles = extract_includefiles(base_content)
-
-        # Merge included files
+        included_environments = {}
         merged = base_content.copy()
 
         for include_file in includefiles:
@@ -244,8 +242,10 @@ class Level3PhysicalValidator:
                     "its parameters were not checked"
                 )
             elif include_content:
+                included_environments[include_file] = include_content.get("Environment")
                 merged = merge_include(merged, include_content)
 
+        _apply_wave_period_edits(merged, base_content, included_environments)
         return merged
 
     def _validate_hull_geometry(
@@ -683,3 +683,39 @@ class Level3PhysicalValidator:
                 ))
 
         return checks
+
+
+def _apply_wave_period_edits(merged, base, included_environments):
+    """Resolve the last period assignment for a single train in input order."""
+    env = _extract_path(merged, "Environment")
+    if not isinstance(env, dict):
+        return
+    trains = env.get("WaveTrains", [env])
+    if not isinstance(trains, list) or len(trains) != 1 or not isinstance(trains[0], dict):
+        return
+    train = trains[0]
+    if "WaveTz" not in env and "WaveTz" not in train:
+        return
+
+    # Merging dictionaries loses the position of the include relative to edits.
+    def assignments():
+        for key, section in base.items():
+            if key == "includefile" and isinstance(section, str):
+                section = included_environments.get(section)
+            elif key != "Environment":
+                continue
+            if isinstance(section, dict):
+                for field, value in section.items():
+                    if field == "WaveTrains":
+                        yield from train.items()
+                    else:
+                        yield field, value
+
+    # Orcina's ISSC and JONSWAP parameters link Tz and Tp. A later Tz
+    # invalidates the previous Tp until the model explicitly supplies it again.
+    periods = [(k, v) for k, v in assignments() if k in ("WaveTp", "WaveTz")]
+    if periods:
+        key, value = periods[-1]
+        env.pop("WaveTp", None)
+        train.pop("WaveTp", None)
+        train[key] = value
