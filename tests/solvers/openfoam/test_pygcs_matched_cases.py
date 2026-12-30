@@ -228,10 +228,21 @@ def test_unusual_inputs():
 
 
 def test_match_count_includes_finite_results_and_shared_refusals():
-    outcome = {k: agree(ours(h, f), theirs(h, f)) for k, (h, f, _, _) in CASES.items()}
-    assert outcome == {k: v[2] for k, v in CASES.items()}
-    # Table 2. Finite matches 1, 4, 5, 7 and shared refusals 9, 10, 11, 15.
-    assert (sum(outcome.values()), len(outcome)) == (8, 16)
+    # Table 2 counts shared refusals separately from matching numerical results.
+    finite_matches = []
+    shared_refusals = []
+    for number, (h, f, expected, _) in enumerate(CASES.values(), start=1):
+        dm, pygcs = ours(h, f), theirs(h, f)
+        matched = agree(dm, pygcs)
+        assert matched is expected, number
+        if matched and dm is None:
+            shared_refusals.append(number)
+        elif matched:
+            finite_matches.append(number)
+
+    assert finite_matches == [1, 4, 5, 7]
+    assert shared_refusals == [9, 10, 11, 15]
+    assert (len(finite_matches) + len(shared_refusals), len(CASES)) == (8, 16)
 
 
 @pytest.mark.parametrize("name", [k for k, v in CASES.items() if v[2]])

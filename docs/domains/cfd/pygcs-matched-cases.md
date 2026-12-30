@@ -98,6 +98,8 @@ Table 5. Options for the mesh machine's convergence adapter (plan step 2).
 
 ## Reproduce
 
+The [pyGCS 1.1.1](https://pypi.org/project/pyGCS/1.1.1/) run on Python 3.12.16 with NumPy 1.26.4 reproduced all 16 rows. `test_match_count_includes_finite_results_and_shared_refusals` checks the two groups by case number. The largest relative difference among the four finite matches was the fine-grid GCI in case 1. Before rounding for Table 2, the difference was (2.174987059423298 − 2.174986947064773) / 2.174987059423298 ≈ 5.17e−8, below 1e−6. The four shared refusals bring the total to 4 + 4 = 8 agreements.
+
 ```bash
 uv venv "$TMPDIR/p15" && uv pip install --python "$TMPDIR/p15/bin/python" pyGCS==1.1.1 numpy scipy pandas matplotlib pytest pyyaml loguru
 PYTHONPATH=src "$TMPDIR/p15/bin/python" -m pytest tests/solvers/openfoam/test_pygcs_matched_cases.py -q
