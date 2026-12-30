@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -1073,20 +1074,30 @@ def test_monitor_forecast(monitor_data, peak, height, structure, expected):
     limits = {"6.0": .9, "8.0": .8, "10.0": .5, "16.0": .9}
     data["envelopes"]["heavy_lift"] = {"hs_by_tp": limits, "alpha": 1.0}
     if structure:
+        # Records without coefficients fall back to their sampled limits.
         for row in data["splashzone"]:
-            row["combined_hs_by_tp"] = dict.fromkeys(limits, structure)
+            row.pop("snap_model", None)
+            row["hs_by_tp"] = dict.fromkeys(limits, structure)
     else:
         data["splashzone"] = []
     _check_monitor(data, peak, height, expected)
 
 
-@pytest.mark.parametrize("height, verdict", [(0.73, "MARGINAL"), (0.72, "MARGINAL"), (0.71, "GO")])
-def test_monitor_between_structure_periods(monitor_data, height, verdict):
+@pytest.mark.parametrize("vessel_limit, height, expected, verdict", [
+    (1.1, 0.73, "limit 0.72 m", "MARGINAL"),
+    (1.1, 0.72, "limit 0.72 m", "MARGINAL"),
+    (1.1, 0.71, "limit 0.72 m", "GO"),
+    # The structure governs at 6 s (0.44 m) and the vessel at 10 s (0.80 m).
+    # Interpolating those combined endpoints gave 0.62 m at 8 s.
+    (0.8, 0.70, "limit 0.72 m", "GO"),
+    (0.8, 0.73, "limit 0.72 m", "MARGINAL"),
+])
+def test_monitor_between_structure_periods(monitor_data, vessel_limit, height, expected, verdict):
     import copy
 
     data = copy.deepcopy(monitor_data)
     grid = data["tp_grid_s"] = [6, 10, 14]
-    vessel = {"hs_by_tp": {f"{t:.1f}": 1.1 for t in grid}, "alpha": 1.0}
+    vessel = {"hs_by_tp": {f"{t:.1f}": vessel_limit for t in grid}, "alpha": 1.0}
     data["envelopes"]["heavy_lift"] = vessel
     structure = {
         "mass_properties": {"submerged_weight_kn": 20, "displaced_volume_m3": 20},
@@ -1101,7 +1112,91 @@ def test_monitor_between_structure_periods(monitor_data, height, verdict):
     )
     # At 8 s, 10250*(pi*Hs/8 + 0.5)^2 + 41000*2*pi^2*Hs/64 = 20000/1.3
     # gives Hs = 0.71999 m. The rounded display value is already too high.
-    _check_monitor(data, 8, height, "limit 0.72 m", verdict)
+    _check_monitor(data, 8, height, expected, verdict)
+
+
+@pytest.mark.parametrize("sampled, height, expected, verdict", [
+    # Lower sampled endpoint (0.60 m) governs below the 0.72 m force balance.
+    ({"6.0": 0.9, "10.0": 0.6, "14.0": 0.9}, 0.60, "limit 0.60 m", "GO"),
+    # The sampled record is above the force balance at both endpoints.
+    ({"6.0": 0.9, "10.0": 0.9, "14.0": 0.9}, 0.71, "limit 0.72 m", "GO"),
+])
+def test_monitor_mixed_structures(monitor_data, sampled, height, expected, verdict):
+    import copy
+
+    data = copy.deepcopy(monitor_data)
+    grid = data["tp_grid_s"] = [6, 10, 14]
+    vessel = {"hs_by_tp": {f"{t:.1f}": 0.8 for t in grid}, "alpha": 1.0}
+    data["envelopes"]["heavy_lift"] = vessel
+    structure = {
+        "mass_properties": {"submerged_weight_kn": 20, "displaced_volume_m3": 20},
+        "projected_areas": {"bottom_m2": 5},
+        "hydrodynamic_coefficients": {
+            "slamming_coefficient_Cs": 3, "drag_coefficient_Cd": 1,
+            "added_mass_coefficient_Ca": 1,
+        },
+    }
+    lift = calc.compute_splashzone_set(
+        [{"item": "Lift", "catalog_record": structure}], grid, vessel,
+    )[0]
+    legacy = {k: v for k, v in copy.deepcopy(lift).items() if k != "snap_model"}
+    legacy["hs_by_tp"] = sampled
+    data["splashzone"] = [lift, legacy]
+    _check_monitor(data, 8, height, expected, verdict)
+
+
+def _monitor_records(monitor_data):
+    import copy
+
+    data = copy.deepcopy(monitor_data)
+    grid = data["tp_grid_s"] = [6, 10, 14]
+    vessel = {"hs_by_tp": {f"{t:.1f}": 0.8 for t in grid}, "alpha": 1.0}
+    data["envelopes"]["heavy_lift"] = vessel
+    structure = {
+        "mass_properties": {"submerged_weight_kn": 20, "displaced_volume_m3": 20},
+        "projected_areas": {"bottom_m2": 5},
+        "hydrodynamic_coefficients": {
+            "slamming_coefficient_Cs": 3, "drag_coefficient_Cd": 1,
+            "added_mass_coefficient_Ca": 1,
+        },
+    }
+    lift = calc.compute_splashzone_set(
+        [{"item": "Lift", "catalog_record": structure}], grid, vessel,
+    )[0]
+    legacy = {k: v for k, v in copy.deepcopy(lift).items() if k != "snap_model"}
+    data["splashzone"] = [lift, legacy]
+    return data
+
+
+BAD = [float("nan"), float("inf"), True, np.bool_(True), np.timedelta64(1, "s"),
+       1 + 0j, np.ma.masked, "0.5", 0, -0.1]
+
+
+@pytest.mark.parametrize("bad", BAD, ids=repr)
+def test_monitor_refuses_bad_sampled_limit(monitor_data, bad):
+    data = _monitor_records(monitor_data)
+    data["splashzone"][1]["hs_by_tp"]["10.0"] = bad
+    with pytest.raises((TypeError, ValueError), match="splash-zone Hs at 10.0"):
+        render_pamphlet_html(data)
+
+
+@pytest.mark.parametrize("field", ["k_qs", "k_in", "v_low", "target"])
+@pytest.mark.parametrize("bad", BAD, ids=repr)
+def test_monitor_refuses_bad_snap_model(monitor_data, field, bad):
+    data = _monitor_records(monitor_data)
+    if bad == 0 and field != "target":
+        return  # zero is valid for the nonnegative force terms
+    data["splashzone"][0]["snap_model"][field] = bad
+    with pytest.raises((TypeError, ValueError), match=f"snap model {field}"):
+        render_pamphlet_html(data)
+
+
+def test_monitor_accepts_numpy_integers(monitor_data):
+    data = _monitor_records(monitor_data)
+    data["splashzone"][1]["hs_by_tp"]["10.0"] = np.int32(1)
+    data["splashzone"][0]["snap_model"]["k_qs"] = np.int32(0)
+    widget = render_pamphlet_html(data).split("<script>")[-1]
+    assert '"10.0": 1.0' in widget and '"k_qs": 0.0' in widget
 
 
 def _check_monitor(data, peak, height, expected, verdict=None):
