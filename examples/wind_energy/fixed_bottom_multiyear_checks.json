@@ -118,7 +118,7 @@
    "hub_mean_ms": 9.507,
    "net_cf": 0.4775,
    "wake_loss_pct": 5.27,
-   "lcoe_fcr_usd_per_mwh": 104.1,
+   "lcoe_fcr_usd_per_mwh": 104.4,
    "net_cf_std": 0.0395,
    "lcoe_std_usd_per_mwh": 8.6
   },
@@ -126,7 +126,7 @@
    "hub_mean_ms": 11.013,
    "net_cf": 0.5316,
    "wake_loss_pct": 4.48,
-   "lcoe_fcr_usd_per_mwh": 94.6,
+   "lcoe_fcr_usd_per_mwh": 94.8,
    "net_cf_std": 0.0338,
    "lcoe_std_usd_per_mwh": 6.0
   },
@@ -134,7 +134,7 @@
    "hub_mean_ms": 9.25,
    "net_cf": 0.4626,
    "wake_loss_pct": 5.47,
-   "lcoe_fcr_usd_per_mwh": 107.5,
+   "lcoe_fcr_usd_per_mwh": 107.8,
    "net_cf_std": 0.0395,
    "lcoe_std_usd_per_mwh": 9.2
   },
@@ -152,7 +152,7 @@
    ],
    "net_cf": 0.4992,
    "net_cf_std": 0.0391,
-   "lcoe_fcr_usd_per_mwh": 100.2
+   "lcoe_fcr_usd_per_mwh": 100.5
   }
  },
  "resolution_2023": {
@@ -160,13 +160,13 @@
    "hub_mean_ms": 9.34,
    "net_cf": 0.4636,
    "wake_loss_pct": 5.58,
-   "lcoe_fcr_usd_per_mwh": 107.3
+   "lcoe_fcr_usd_per_mwh": 107.6
   },
   "rounded_1ms_10deg": {
    "hub_mean_ms": 9.34,
    "net_cf": 0.4652,
    "wake_loss_pct": 5.69,
-   "lcoe_fcr_usd_per_mwh": 106.7
+   "lcoe_fcr_usd_per_mwh": 107.0
   }
  }
 }
