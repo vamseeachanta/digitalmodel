@@ -10,7 +10,7 @@ from .models import (
     TorqueBalanceAnalysis,
 )
 from .base import BaseCalculator
-from .exceptions import DynacardException, ConfigurationError
+from .exceptions import DynacardException, ConfigurationError, ValidationError
 
 
 class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
@@ -132,6 +132,10 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
     def _calculate_torque_parameters(self, geometry: dict) -> None:
         """Calculate psi, theta, and torque factor arrays."""
         position = np.array(self.ctx.surface_card.position, dtype=float)
+        # A wrap from the last sample to the first is not a recorded stroke.
+        travel = np.diff(position)
+        if not (np.any(travel > 0) and np.any(travel < 0)):
+            raise ValidationError("Surface card requires both strokes", field="surface_card")
         n = len(position)
 
         A = geometry['A']
@@ -341,7 +345,7 @@ def estimate_optimal_counterbalance(
     Returns:
         Estimated optimal counterbalance moment in M-in-lbs.
     """
-    result = calculate_torque_balance(context)
+    result = calculate_torque_balance(context, raise_on_error=True)
     return result.estimated_optimal_moment
 
 
@@ -366,5 +370,5 @@ def calculate_torque_objective(
     ctx_copy = deepcopy(context)
     ctx_copy.surface_unit.counterbalance_moment = counterbalance_moment
 
-    result = calculate_torque_balance(ctx_copy)
+    result = calculate_torque_balance(ctx_copy, raise_on_error=True)
     return result.objective_at_actual
