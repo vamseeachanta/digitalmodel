@@ -1,1 +1,1 @@
-- Diffraction mesh packaging preserves occupied names and separates hulls whose filenames differ only in case. Crossed wetted panels block paired deck generation and leave a `NOT_EVALUATED` buoyancy report.
+- Diffraction mesh packaging preserves occupied names and separates hulls whose filenames differ only in case. The default OrcaWave quality gates block crossed wetted panels even without a buoyancy check. The paired writer stops and reports `NOT_EVALUATED` for these panels.

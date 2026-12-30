@@ -78,6 +78,11 @@ An unchanged copy or conversion can keep its filename on repeat runs.
 For example, when `a.gdf` matches an existing `A.GDF`, packaging keeps
 `A.GDF` in the spec and uses `gdf` as the format identifier.
 
+The default OrcaWave quality gates block a GDF mesh with a crossed wetted
+panel even when no buoyancy tolerance is set. `OrcaWaveRunner.prepare`
+records the panel index in `mesh_quality_report.json` and raises
+`MeshQualityError` before writing the deck.
+
 ### Paired benchmark inputs
 
 Run `python -m digitalmodel.hydrodynamics.diffraction.paired_inputs row.yml out`

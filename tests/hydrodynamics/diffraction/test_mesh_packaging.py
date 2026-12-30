@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.diffraction import mesh_packaging
@@ -21,7 +22,8 @@ from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
     package_spec_meshes,
 )
-from digitalmodel.hydrodynamics.diffraction.orcawave_runner import OrcaWaveRunner
+from digitalmodel.hydrodynamics.diffraction.orcawave_runner import OrcaWaveRunner, RunConfig
+from digitalmodel.hydrodynamics.diffraction.quality_gates import MeshQualityError
 
 
 def _spec_data(mesh_file: str = "hull.gdf") -> dict:
@@ -39,6 +41,33 @@ def _spec_data(mesh_file: str = "hull.gdf") -> dict:
         "frequencies": {"input_type": "frequency", "values": [0.5, 1.0]},
         "wave_headings": {"values": [0.0, 90.0]},
     }
+
+
+@pytest.mark.parametrize("omitted", [0, 2, 3])
+def test_runner_blocks_crossed_panel_without_buoyancy_check(tmp_path, omitted):
+    """Reverse the open box after crossing the side at y=0."""
+    fixture = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf"
+    panels = np.loadtxt(fixture, skiprows=4).reshape(-1, 4, 3)
+    x, y, z = panels.transpose(2, 0, 1)
+    edge = (y == 0) & (z == 0)
+    x[edge] = 0.75 * (1 - x[edge])
+    remaining = np.delete(panels, omitted, axis=0)[:, [0, 3, 2, 1]]
+    np.savetxt(
+        tmp_path / "hull.gdf", remaining.reshape(-1, 3), fmt="%f",
+        header=f"Open box\n1 9.81\n0 0\n{len(remaining)}", comments="",
+    )
+    spec = DiffractionSpec.model_validate(_spec_data())
+    assert spec.vessel.geometry.buoyancy_relative_tolerance is None
+    out = tmp_path / "out"
+    runner = OrcaWaveRunner(RunConfig(output_dir=out, dry_run=True))
+    reason = f"crossed edges in wetted panel {0 if omitted == 0 else 1}"
+    with pytest.raises(MeshQualityError, match=reason):
+        runner.prepare(spec, spec_path=tmp_path / "spec.yml")
+
+    report, = json.loads((out / "mesh_quality_report.json").read_text())
+    assert report["status"] == "FAIL"
+    assert any(reason in issue for issue in report["blocking"])
+    assert not (out / "TestVessel.yml").exists()
 
 
 def _multibody_spec_data(mesh_a: str, mesh_b: str) -> dict:
