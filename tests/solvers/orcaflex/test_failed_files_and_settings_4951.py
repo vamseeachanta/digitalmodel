@@ -540,7 +540,7 @@ def test_summary_labels(tmp_path, labels):
         opp.opp_summary.get_summary_for_file(cfg, MODEL, "a.sim")
 
 
-@pytest.mark.parametrize("period", [0, [0]])
+@pytest.mark.parametrize("period", [0, [0], np.int32(0)])
 def test_single_time_history(tmp_path, monkeypatch, period):
     cfg = _cfg(tmp_path, ["a.sim"], series=[_column(SimulationPeriod=period)])
     monkeypatch.setattr(_Model, "SampleTimes", lambda self, p: [p[0]])
@@ -671,6 +671,92 @@ def test_batch_checks_recorded_paths_before_any_write(tmp_path, monkeypatch, par
     assert cfg["orcaflex_post_process"] == {
         "linked_statistics": {"groups": [{"data": str(target)}]}
     }
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_late_reserved_column_prevents_all_history_writes(tmp_path, monkeypatch, parallel):
+    cfg = _cfg(tmp_path, ["case.sim"], series=[_column("load")])
+    groups = cfg["time_series_settings"]["groups"]
+    groups[0]["Label"] = "linked_T"
+    groups.append({"Label": "B", "Columns": [_column("time")]})
+    monkeypatch.setattr(_Results, "_read", lambda *_: [900, 910])
+
+    with pytest.raises(opp.PostProcessFilesFailed, match="reserved label 'time'"):
+        _run(monkeypatch, cfg, parallel)
+
+    assert not list(tmp_path.glob("*.csv"))
+    opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"load": [400]})}, cfg)
+    assert pd.read_csv(tmp_path / "case_linked_T.csv")["load"].iloc[0] == 400
+
+
+@pytest.mark.parametrize("invalid", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "bad", -1, 0.5,
+])
+def test_invalid_worker_index_cannot_write_history(tmp_path, monkeypatch, invalid):
+    cfg = _cfg(tmp_path, ["case.sim"], series=[_column("load")])
+    monkeypatch.setattr(opp.ou, "get_model_and_metadata", lambda file_name: MODEL)
+    with pytest.raises((TypeError, ValueError), match="file_index"):
+        opp.process_single_file(("case.sim", invalid, cfg))
+    assert not list(tmp_path.glob("*.csv"))
+    result = opp.process_single_file(("case.sim", np.int32(0), cfg))
+    assert result["error"] is None
+    assert result["time_series"]["file_name"] == "case.sim"
+
+
+@pytest.mark.parametrize("invalid", [
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "bad",
+])
+def test_open_history_end_requires_finite_stop_time(tmp_path, monkeypatch, invalid):
+    cfg = _cfg(tmp_path, [], series=[_period_column()])
+    monkeypatch.setattr(opp.opp_ts, "get_time_series_from_orcaflex_run",
+                        lambda *_: ([900, 910], [0, 1]))
+    with pytest.raises((TypeError, ValueError), match="stop_time"):
+        opp.opp_ts.get_time_series_data(cfg, dict(MODEL, stop_time=invalid), "case.sim")
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("invalid", [np.bool_(True), np.timedelta64(1, "ns"), "1"])
+def test_history_period_refuses_coercible_non_numbers(tmp_path, invalid):
+    cfg = _cfg(tmp_path, [], series=[_column(SimulationPeriod=[0, invalid])])
+    result = opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    assert result["not_evaluated"][0]["column"] == "tension"
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("file_name", ["", "  ", "case\x00.sim"])
+def test_malformed_simulation_path_cannot_write_history(tmp_path, file_name):
+    cfg = _cfg(tmp_path, [], series=[_column()])
+    with pytest.raises(ValueError, match="file_name"):
+        opp.opp_ts.get_time_series_data(cfg, MODEL, file_name)
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("route", ["direct", "sequential", "parallel"])
+def test_late_write_failure_protects_completed_history(tmp_path, monkeypatch, route):
+    cfg = _cfg(tmp_path, ["case.sim"], series=[_column("load")])
+    groups = cfg["time_series_settings"]["groups"]
+    groups[0]["Label"] = "linked_T"
+    groups.append({"Label": "B", "Columns": [_column("load")]})
+    monkeypatch.setattr(_Results, "_read", lambda *_: np.array([900, 910], dtype=np.int32))
+    target = tmp_path / "case_linked_T.csv"
+    (tmp_path / "case_B.csv").mkdir()  # The second CSV cannot be opened for writing.
+
+    if route == "direct":
+        with pytest.raises(OSError, match="case_B.csv"):
+            opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    else:
+        with pytest.raises(opp.PostProcessFilesFailed, match="case_B.csv"):
+            _run(monkeypatch, cfg, route == "parallel")
+
+    assert pd.read_csv(target)["load"].tolist() == [900, 910]
+    before = target.read_bytes()
+    with pytest.raises(ValueError, match="collision"):
+        opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"load": [400]})}, cfg)
+    assert target.read_bytes() == before
+    (record,) = cfg["orcaflex_post_process"]["time_series"]
+    assert record["time_series"]["groups"] == [{"label": "linked_T", "data": str(target)}]
 
 
 @pytest.mark.parametrize("parallel", [False, True])

@@ -42,20 +42,20 @@ class OPPTimeSeries:
     def get_time_series_data(self, cfg, model_dict, file_name):
         """Write one CSV per group for this file and return the record of them.
 
-        The workflow supplies a simulation path, nonblank text labels and an
-        integral CSV precision. Model histories and timestamps must be aligned,
-        nonempty one-dimensional arrays of finite real values.
+        The workflow supplies a simulation path, unique nonblank text labels
+        and an integral CSV precision. A period is a solver name, a finite
+        time or a pair of times. Open bounds use finite model times.
+        Histories and timestamps must be aligned, nonempty
+        one-dimensional arrays of finite real values.
 
         The record is also appended to ``cfg[basename]["time_series"]``. A
         destination already recorded by a summary, linked-statistics or
-        earlier time-series export raises ``ValueError`` before any write. A
-        column that cannot be read stays blank in the CSV and is listed with
-        its reason under ``not_evaluated``, which the caller must treat as a
-        failure of the file (#4951).
+        earlier time-series export raises ``ValueError`` before any write.
+        All column labels are checked first. Each successful write is recorded
+        immediately, even if a later group fails to save. An unreadable column
+        stays blank in the CSV and is listed with its reason under
+        ``not_evaluated``, which the caller must treat as a file failure (#4951).
         """
-        time_series_cfg_output = {"groups": []}
-        not_evaluated = []
-
         ts_groups = cfg["time_series_settings"]["groups"]
         basename = cfg["meta"]["basename"]
         paths = time_series_paths(cfg, file_name)
@@ -64,8 +64,13 @@ class OPPTimeSeries:
         csv_decimal = finite("csv_decimal", settings.get("csv_decimal", 6))
         if not csv_decimal.is_integer():
             raise ValueError("csv_decimal must be an integer")
-        for ts_group, output_file_name in zip(ts_groups, paths, strict=True):
+        for ts_group in ts_groups:
             check_labels(ts_group["Columns"], {"time"})
+
+        written = []
+        record = {"time_series": {"groups": written}, "file_name": file_name}
+        cfg.setdefault(basename, {}).setdefault("time_series", []).append(record)
+        for ts_group, output_file_name in zip(ts_groups, paths, strict=True):
             group_label = ts_group["Label"]
             df = pd.DataFrame()
             failed_labels = []
@@ -74,13 +79,19 @@ class OPPTimeSeries:
                 # an open end time must resolve to each file's own stop time.
                 ts_cfg = copy.deepcopy(column_cfg)
                 period = ts_cfg.get("SimulationPeriod")
-                if isinstance(period, (list, tuple)) and len(period) == 2 and period[1] is None:
-                    ts_cfg["SimulationPeriod"] = [period[0], model_dict["stop_time"]]
-                    logging.debug(
-                        f"SimulationPeriod[1] set to {model_dict['stop_time']}"
-                    )
+                if isinstance(period, (list, tuple)) and len(period) == 2:
+                    start, stop = period
+                    if start is None:
+                        start = finite("start_time", model_dict["start_time"])
+                    if stop is None:
+                        stop = finite("stop_time", model_dict["stop_time"])
+                    period = [start, stop]
                 ts_label = ts_cfg["Label"]
                 try:
+                    if isinstance(period, (list, tuple)):
+                        ts_cfg["SimulationPeriod"] = finite_values("SimulationPeriod", period).tolist()
+                    elif "SimulationPeriod" in ts_cfg and not isinstance(period, str):
+                        ts_cfg["SimulationPeriod"] = finite("SimulationPeriod", period)
                     time_series, times = self.get_time_series_from_orcaflex_run(
                         model_dict, ts_cfg
                     )
@@ -98,7 +109,7 @@ class OPPTimeSeries:
                         f"Error getting time series data for {ts_label} in group {group_label}: {exc}"
                     )
                     failed_labels.append(ts_label)
-                    not_evaluated.append(
+                    record.setdefault("not_evaluated", []).append(
                         {"group": group_label, "column": ts_label, "reason": str(exc)}
                     )
             if "time" not in df.columns:
@@ -106,15 +117,8 @@ class OPPTimeSeries:
             for ts_label in failed_labels:
                 df[ts_label] = np.nan
             df.round(int(csv_decimal)).to_csv(output_file_name, index=False)
-            time_series_cfg_output["groups"].append(
-                {"label": group_label, "data": output_file_name}
-            )
-
-        cfg_output = {"time_series": time_series_cfg_output, "file_name": file_name}
-        if not_evaluated:
-            cfg_output["not_evaluated"] = not_evaluated
-        cfg.setdefault(basename, {}).setdefault("time_series", []).append(cfg_output)
-        return cfg_output
+            written.append({"label": group_label, "data": output_file_name})
+        return record
 
     def get_time_series_from_orcaflex_run(self, model_dict, cfg_time_series):
         """Gets time series data from an OrcaFlex run

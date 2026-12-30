@@ -110,12 +110,14 @@ def check_export_paths(cfg, exports):
 
 
 def time_series_paths(cfg, file_name):
-    """Return CSV paths in group order for one simulation path and text labels."""
+    """Use a simulation path with a nonblank stem and unique nonblank group labels."""
     groups = cfg["time_series_settings"]["groups"]
     check_labels(groups)
-    stem = Path(file_name).stem
+    path = Path(file_name)
+    if not path.stem.strip() or "\x00" in str(path):
+        raise ValueError("file_name must be a valid simulation path with a nonblank stem")
     folder = cfg["Analysis"]["result_folder"]
-    return [os.path.join(folder, f"{stem}_{group['Label']}.csv") for group in groups]
+    return [os.path.join(folder, f"{path.stem}_{group['Label']}.csv") for group in groups]
 
 
 def planned_exports(cfg):

@@ -5,6 +5,7 @@ import traceback
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from typing import Dict, List, Tuple
+from digitalmodel.common.validate import non_negative
 from digitalmodel.solvers.orcaflex.output_control import OutputController
 
 # Optional import - PathResolver may not be available in all environments
@@ -57,8 +58,13 @@ def _not_evaluated_text(step: str, columns: List[Dict]) -> str:
 
 
 def process_single_file(args: Tuple[str, int, dict]) -> Dict:
-    """Process a single simulation file and return results."""
+    """Process a simulation path, nonnegative integral index and workflow mapping.
+
+    Return the file's history record to the parent even on a partial save.
+    """
     file_name, file_index, cfg = args
+    if not non_negative("file_index", file_index).is_integer():
+        raise ValueError("file_index must be an integer")
     
     # Add filter to suppress "Error code: 19" messages in this worker
     import logging as std_logging
@@ -134,9 +140,16 @@ def process_single_file(args: Tuple[str, int, dict]) -> Dict:
         # Process time series
         if cfg["orcaflex"]["postprocess"].get("time_series", {}).get("flag", False):
             if "time_series_settings" in cfg and cfg["time_series_settings"].get("data"):
-                record = opp_ts.get_time_series_data(cfg, model_dict, file_name)
-                # #4951: returned to the parent, because a worker process
-                # changes only its own copy of the configuration.
+                # Workers have private copies. Only return this call's record,
+                # never an earlier export when validation fails before a write.
+                block = cfg.setdefault(cfg["meta"]["basename"], {})
+                start = len(block.get("time_series", []))
+                try:
+                    opp_ts.get_time_series_data(cfg, model_dict, file_name)
+                except Exception as exc:
+                    _add_error(result, f"time series: {exc}")
+                records = block.get("time_series", [])
+                record = records[start] if len(records) > start else None
                 result['time_series'] = record
                 if record and record.get("not_evaluated"):
                     _add_error(
