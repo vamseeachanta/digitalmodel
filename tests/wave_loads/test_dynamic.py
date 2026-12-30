@@ -148,3 +148,39 @@ def test_saved_wind_ratios_match_the_frequency_domain_solution(period, damping):
         saved = next(r for r in csv.DictReader(stream) if r["case"] == "wind"
                      and float(r["period_s"]) == period and float(r["damping_ratio"]) == damping)
     assert float(saved["amplification_30s_mean"]) == pytest.approx(np.mean(ratios), rel=.01)
+
+
+def test_response_unsigned_and_int32_force_keep_sign():
+    """Unsigned samples are not negated in place; uint8 0, 1 equals float 0, 1."""
+    expected = response(np.array([0., 1.]), .1, 10, 0)
+    for dtype in (np.uint8, np.uint64, np.int32):
+        got = response(np.array([0, 1], dtype=dtype), .1, 10, 0)
+        assert got == pytest.approx(expected, abs=1e-15)
+    assert expected[1] > 0
+
+
+@pytest.mark.parametrize('force', [
+    np.array(['2026-01-01', '2026-01-02'], dtype='datetime64[D]'),
+    np.array(['2026-01-01', 'NaT'], dtype='datetime64[D]'),
+    np.array([1, 2], dtype='timedelta64[s]'),
+    np.array([np.datetime64('2026-01-01'), np.datetime64('2026-01-02')], dtype=object),
+    np.array([np.timedelta64(1, 's'), np.timedelta64(2, 's')], dtype=object),
+    [1., np.nan], [1., None], [1., True], np.array([True, False]),
+    np.array([1+0j, 2+0j]), ['1', '2'], np.array([1., np.inf]),
+    np.ma.array([1., 2.], mask=[False, True]),
+])
+def test_response_refuses_non_force_samples(force):
+    with pytest.raises((TypeError, ValueError)):
+        response(force, .1, 10, 0)
+
+
+@pytest.mark.parametrize('kwargs', [
+    dict(dt=0), dict(dt=np.nan), dict(dt=True), dict(dt=np.timedelta64(1, 's')),
+    dict(period=-1), dict(period=None), dict(damping=-.1), dict(damping=np.bool_(False)),
+    dict(mass=0), dict(mass='1000'), dict(initial=np.nan), dict(initial=1j),
+])
+def test_response_refuses_bad_scalars(kwargs):
+    args = dict(dt=.1, period=10, damping=0, mass=1000., initial=0.)
+    args.update(kwargs)
+    with pytest.raises((TypeError, ValueError)):
+        response(np.array([0., 1.]), **args)

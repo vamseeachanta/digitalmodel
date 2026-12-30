@@ -25,6 +25,9 @@ CHANGES = [{
         "zero-angle bend and a NaN length, and a line that mixes two- and "
         "three-coordinate vertices, which had been truncated by zip."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "A zero-density coating contributes neither mass nor displacement. The coated example is unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (

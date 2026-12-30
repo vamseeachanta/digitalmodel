@@ -17,7 +17,9 @@ All unit conversion is performed here so downstream modules stay unit-agnostic.
 
 from __future__ import annotations
 
+import csv
 from io import StringIO
+from itertools import pairwise
 from numbers import Integral
 from typing import IO, Optional, Union
 
@@ -25,7 +27,12 @@ import numpy as np
 import pandas as pd
 from pandas.io.common import get_handle
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import (
+    finite_values,
+    non_negative,
+    non_negative_values,
+    positive,
+)
 
 # Conversion constant — 1 inch = 25.4 mm
 _MM_PER_INCH = 25.4
@@ -47,22 +54,27 @@ def is_default_unit_range(index: pd.Index) -> bool:
 
 
 def _grid_csv(source: Union[str, IO], skip_rows: int, skip_footer: int) -> StringIO:
-    """Keep blank lines only between CSV records, before pandas infers the header."""
-    grid = StringIO()
+    """Read a UTF-8 path or stream with nonnegative integer skips checked by from_csv."""
+    grid = StringIO(newline="")
     pending = 0
     with get_handle(source, "r", compression="infer", encoding="utf-8-sig") as handles:
-        lines = handles.handle
+        # Text streams can retain a BOM and treat bare CR as part of a line.
+        # Recognize all three line endings before skipping rows or counting gaps.
+        lines = StringIO(handles.handle.read(), newline="")
         if skip_footer:
             lines = lines.readlines()[:-int(skip_footer)]
         for number, line in enumerate(lines):
             if number < skip_rows:
                 continue
+            if not grid.tell():
+                line = line.removeprefix("\ufeff")
             # An explicit empty station (e.g. ",") is a record even at an edge.
             if not line.strip():
                 pending += 1
                 continue
             if pending and grid.tell():
-                grid.write("\n" * pending)
+                # A lone LF would join a preceding CR and erase one station.
+                grid.write("\r\n" * pending)
             pending = 0
             grid.write(line)
     grid.seek(0)
@@ -169,16 +181,48 @@ class GridParser:
 
     @staticmethod
     def _values(df: pd.DataFrame) -> np.ndarray:
-        """Check cell types before a cast can turn booleans into inches."""
+        """Return the grid as floats, NaN marking each unmeasured cell.
+
+        Accepted domain: a nonempty DataFrame whose columns are integer,
+        unsigned, float (NumPy or pandas nullable) or object dtype.  A cell
+        is unmeasured when it is None, a float NaN or ``pd.NA``.  Every other
+        cell must be a finite real number or complete ASCII decimal text
+        without underscores or NULs. Boolean, complex, datetime, timedelta
+        (including ``NaT``), period and masked cells are refused.
+        """
         if not isinstance(df, pd.DataFrame) or df.empty:
             raise ValueError("df must be a nonempty DataFrame")
-        if any(dtype.kind in "bc" for dtype in df.dtypes) or (
-            any(dtype.kind == "O" for dtype in df.dtypes)
-            and any(isinstance(v, (bool, np.bool_, complex, np.complexfloating))
-                    for v in df.to_numpy().flat)
-        ):
-            raise ValueError("Thickness grid readings must be real, non-boolean values")
-        return df.to_numpy(dtype=float, na_value=np.nan)
+        for column, dtype in df.dtypes.items():
+            if dtype.kind not in "iufO":
+                raise ValueError(
+                    f"Thickness grid readings must be real numbers; column {column!r} is {dtype}"
+                )
+        cells = df.to_numpy(dtype=object)
+        missing = np.fromiter(
+            (cell is None or cell is pd.NA
+             or (isinstance(cell, (float, np.floating)) and np.isnan(cell))
+             for cell in cells.flat),
+            dtype=bool, count=cells.size,
+        ).reshape(cells.shape)
+        readings = cells[~missing]
+        for i, cell in enumerate(readings):
+            if isinstance(cell, str):  # np.str_ subclasses str.
+                if "\x00" in cell:
+                    raise ValueError("Thickness grid readings must not contain NUL characters")
+                # float also accepts grouped and non-ASCII digits that pandas refused.
+                if "_" in cell or not cell.isascii():
+                    raise ValueError("Thickness grid readings must use plain ASCII digits")
+                try:
+                    # pandas can drop fractional digits after many leading zeros.
+                    readings[i] = float(cell)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"Thickness grid readings must be real numbers, got {cell!r}"
+                    ) from exc
+        values = np.full(cells.shape, np.nan)
+        if readings.size:
+            values[~missing] = finite_values("Thickness grid readings", readings)
+        return values
 
     @staticmethod
     def validate_readings(df: pd.DataFrame, *, require_measured: bool = True) -> int:
@@ -200,13 +244,9 @@ class GridParser:
 
     @staticmethod
     def _measured(df: pd.DataFrame) -> np.ndarray:
+        """Return the finite, nonnegative readings of a grid accepted by ``_values``."""
         values = GridParser._values(df)
-        readings = values[~np.isnan(values)]
-        if not np.isfinite(readings).all():
-            raise ValueError("Thickness grid readings must be finite; infinite values found.")
-        if (readings < 0).any():
-            raise ValueError("Thickness grid readings must be nonnegative; negative values found.")
-        return readings
+        return non_negative_values("Thickness grid readings", values[~np.isnan(values)])
 
     @staticmethod
     def unmeasured_count(df: pd.DataFrame) -> int:
@@ -217,7 +257,7 @@ class GridParser:
     def from_csv(
         source: Union[str, IO],
         *,
-        header: Optional[int] = None,
+        header: int | list[int] | tuple[int, ...] | None = None,
         data_correction_factor: float = 1.0,
         input_units: str = "in",
         skip_rows: int = 0,
@@ -226,40 +266,95 @@ class GridParser:
     ) -> pd.DataFrame:
         """Parse a CSV file or file-like object into a wall-thickness DataFrame.
 
+        A leading UTF-8 BOM is optional. CR, LF and CRLF delimit lines.
         Blank lines surrounding the CSV are padding. Interior blank lines
         represent unmeasured stations, as do explicit empty fields anywhere.
+        Retained CSV records must be free of NUL characters and yield a
+        nonempty grid of finite, nonnegative readings or missing cells.
+        Counts and positions must be nonnegative Python or NumPy integers.
+        Selected header rows must exist and have the same width. Short
+        stations have unmeasured trailing fields. Extra fields are rejected.
 
         Args:
             source: File path string or file-like object.
-            header: Row number(s) to use as column names.  None means no
-                header row (default for raw thickness grids).
-            data_correction_factor: Passed to :meth:`from_dataframe`.
-            input_units: Passed to :meth:`from_dataframe`.
+            header: A row position, a nonempty list or tuple of strictly
+                increasing positions, or None for a grid without column names.
+            data_correction_factor: Finite, positive multiplier.
+            input_units: Inch or millimeter unit name as in :meth:`from_dataframe`.
             skip_rows: Number of leading data rows to skip.
             skip_footer: Number of trailing data rows to skip.
-            index_col: Column to use as row labels, or None.  A column is
-                recorded as supplied axial coordinates (inches); without one
-                the row labels are recorded as generated (#3851).
+            index_col: Position of the supplied axial coordinates (inches),
+                or None for generated labels (#3851). Every record after
+                the header is a station, even when only its label is present.
 
         Returns:
             Normalised DataFrame in inches.
         """
-        for key, value in (("skip_rows", skip_rows), ("skip_footer", skip_footer),
-                           ("index_col", index_col), ("header", header)):
-            if value is None and key in ("index_col", "header"):
-                continue
-            if key == "header" and isinstance(value, (list, tuple)):
-                continue  # Multiple header rows are supported by pandas.
-            if isinstance(value, bool) or not isinstance(value, Integral) or value < 0:
-                raise ValueError(f"{key} must be a nonnegative integer")
-        csv = _grid_csv(source, skip_rows, skip_footer)
-        try:
-            df = pd.read_csv(csv, header=header, index_col=index_col, skip_blank_lines=False)
-        except IndexError as exc:
-            raise ValueError("index_col is outside the CSV columns") from exc
+        headers = []
+        if header is not None:
+            headers = list(header) if isinstance(header, (list, tuple)) else [header]
+            if not headers:
+                raise ValueError("header must contain at least one row position")
+        for key, positions in (
+            ("skip_rows", [skip_rows]), ("skip_footer", [skip_footer]),
+            ("index_col", [] if index_col is None else [index_col]), ("header", headers),
+        ):
+            for position in positions:
+                if not isinstance(position, Integral):
+                    raise ValueError(f"{key} must be a nonnegative integer")
+                try:
+                    non_negative(key, position)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+        headers = [int(position) for position in headers]
+        if any(left >= right for left, right in pairwise(headers)):
+            raise ValueError("header positions must be strictly increasing")
+
+        stream = _grid_csv(source, skip_rows, skip_footer)
+        # The CSV reader can discard a suffix before _values sees the cell.
+        if "\x00" in stream.getvalue():
+            raise ValueError("Thickness grid readings must not contain NUL characters")
+        # Pass only the selected labels and full-width stations to pandas.
+        # A short first station can otherwise truncate every later station.
+        if headers:
+            rectangular = StringIO()
+            writer = csv.writer(rectangular)
+            records = csv.reader(stream, strict=True)
+            try:
+                for number, row in enumerate(records):
+                    if number not in headers:
+                        continue
+                    if number == headers[0]:
+                        width = len(row)
+                    if not width or len(row) != width:
+                        raise ValueError("CSV header rows must have the same nonzero width")
+                    writer.writerow(row)
+                    if number == headers[-1]:
+                        break
+                else:
+                    raise ValueError("header is outside the CSV records")
+                for row in records:
+                    if len(row) > width:
+                        raise ValueError("CSV station has more fields than the header")
+                    writer.writerow(row + [""] * (width - len(row)))
+            except csv.Error as exc:
+                raise ValueError(f"Invalid CSV record: {exc}") from exc
+            rectangular.seek(0)
+            stream = rectangular
+            headers = list(range(len(headers)))
+
+        # With a multirow header, read_csv(index_col=...) can consume an
+        # unmeasured first station as an index-name row. Read all fields first.
+        df = pd.read_csv(
+            stream, header=headers or None, skip_blank_lines=False, float_precision="round_trip"
+        )
         # pandas can silently consume the first reading as an implicit index.
-        if index_col is None and not is_default_unit_range(df.index):
+        if not is_default_unit_range(df.index):
             raise ValueError("CSV header does not match the number of readings")
+        if index_col is not None:
+            if index_col >= len(df.columns):
+                raise ValueError("index_col is outside the CSV columns")
+            df = df.set_index(df.columns[index_col])
         df.attrs[AXIAL_COORDINATES_ATTR] = (
             GENERATED_COORDINATES if index_col is None else SUPPLIED_COORDINATES
         )
@@ -279,7 +374,9 @@ class GridParser:
         """Convert a 2-D NumPy array to a wall-thickness DataFrame.
 
         Args:
-            array: 2-D array of thickness values.
+            array: Nonempty 2-D array without masked entries. Measured cells
+                must be finite, nonnegative reals or numeric text as in
+                ``_values``. None, float NaN and ``pd.NA`` are unmeasured.
             data_correction_factor: Passed to :meth:`from_dataframe`.
             input_units: Passed to :meth:`from_dataframe`.
 
@@ -292,11 +389,17 @@ class GridParser:
         """
         if not isinstance(array, np.ndarray):
             raise ValueError("array must be a 2-D NumPy array")
+        # pd.DataFrame turns a masked entry into NaN, an unmeasured cell.
+        if np.ma.isMaskedArray(array) and np.ma.getmask(array).any():
+            raise ValueError("array must not hold masked entries")
         if array.ndim != 2:
             raise ValueError(
                 f"Expected a 2-D array; got ndim={array.ndim}.  "
                 "Reshape the array before calling from_numpy()."
             )
+        # pandas raises TypeError for a unitless datetime64 or timedelta64 NaT.
+        if array.dtype.kind in "mM":
+            raise ValueError(f"Thickness grid readings must be real numbers, got {array.dtype}")
         df = pd.DataFrame(array)
         df.attrs[AXIAL_COORDINATES_ATTR] = GENERATED_COORDINATES
         return GridParser.from_dataframe(

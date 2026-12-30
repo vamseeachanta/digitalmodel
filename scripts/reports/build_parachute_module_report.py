@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/parachute"
-REVIEWED_REVISION = "5751a9c1ab6253081cda0ff87cd2dd22de6c48d2"
+REVIEWED_REVISION = "d559d39fc6b8b848ea37769c1f29c8950f90ea02"
 WORKED = f"{PACKAGE}/docs/worked-synthetic-canopy-drag.md"
 FRAME_TEST = "tests/structural/parachute/test_frame_solver.py"
 REVIEWED_MODULES = ["parachute_drag", "frame_model", "frame_geometry_3d", "frame_solver", "member_check"]
@@ -31,7 +31,9 @@ CHANGES = [{"revision": "A", "date": "2026-10-28", "change":
            {"revision": "B", "date": "2026-10-28", "change":
             "Computed outputs use 13 significant digits to remove backend roundoff from delivered bytes; input precision and independent arithmetic checks are retained."},
            {"revision": "C", "date": "2026-12-26", "change":
-            "Rebinds the reviewed source revision to main commit 5751a9c1 (the merge of #5456), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes."}]
+            "Rebinds the reviewed source revision to main commit 5751a9c1 (the merge of #5456), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes."},
+           {"revision": "D", "date": "2026-12-27", "change":
+            "Show tip displacement to two decimals and correct the conversion and input limits."}]
 INPUTS = {
     # Synthetic assumptions: WORKED input table and FRAME_TEST TestCantileverBeam.
     "drag": {"chute_diameter_ft": 5.0, "cd": 1.1, "cx": 1.25, "rho": 0.0023,
@@ -141,7 +143,7 @@ def render(data):
     drag_rows = "".join('<tr>' + ''.join(f'<td>{row[key]:.1f}</td>' for key in
                         ("speed_mph", "speed_fps", "chute_area_ft2", "force_lbs", "force_n"))
                         + '<td>[D, W]</td></tr>' for row in data["drag"])
-    frame_rows = "".join(f'<tr><td>{label}</td><td>{data["cantilever"][key]:.1f}</td>'
+    frame_rows = "".join(f'<tr><td>{label}</td><td>{data["cantilever"][key]:.{2 if unit == "in" else 1}f}</td>'
                          f'<td>{unit}</td><td>[S, H]</td></tr>' for key, label, unit in [
                              ("tip_uy_in", "Tip vertical displacement", "in"),
                              ("root_fy_lbf", "Root vertical reaction", "lbf"),
@@ -186,7 +188,7 @@ def render(data):
 </tbody></table>
 <details><summary>Machine-readable synthetic input register</summary><pre>{html.escape(json_text(data["inputs"]))}</pre></details>
 <h2 id="s4">4. Method</h2>
-<p>[D] computes F = ρ V² Cd A Cx / 2 and A = π(d/2)². The projected area follows ∫2πr dr over the disk radius [W]; π is the mathematical circle constant and the integers are algebraic factors. The drag equation source in [W] is the NASA drag equation; Cx is the caller's extra multiplier. With coherent customary units, slug ft/s² is lbf. The N output uses the rounded conversion 4.44822 N/lbf [D].</p>
+<p>[D] computes F = ρ V² Cd A Cx / 2 and A = π(d/2)². The projected area follows ∫2πr dr over the disk radius [W]; π is the mathematical circle constant and the integers are algebraic factors. The drag equation source in [W] is the NASA drag equation; Cx is the caller's extra multiplier. With coherent customary units, slug ft/s² is lbf. The N output uses 4.4482216152605 N/lbf [D].</p>
 <p>[S] assembles linear axial and Euler–Bernoulli bending stiffness, transforms local to global coordinates, restrains all degrees of freedom at fixed nodes, solves K u = F, then recovers R = K u − F and local member-end forces. The coordinates, forces and elastic properties must be unit consistent. This report uses in, lbf and psi throughout the frame case. It does not infer geometric nonlinearity, shear deformation or material plasticity.</p>
 <figure><svg viewBox="0 0 760 170" role="img" aria-label="Synthetic fixed-root cantilever and downward tip force; schematic only">
 <path d="M100 30 V125 M85 35 L100 50 M85 60 L100 75 M85 85 L100 100 M100 75 H620 M620 75 V125 M610 115 L620 125 L630 115" fill="none" stroke="currentColor"/>
@@ -196,22 +198,22 @@ def render(data):
 <p>The independent SI route in [W] uses exact definitions: ft = 0.3048 m, mile = 1609.344 m, hour = 3600 s and lbf = 4.4482216152605 N. The coherent mass conversion is slug = (4.4482216152605 / 0.3048) kg. Density becomes 0.0023 × (4.4482216152605 / 0.3048) / 0.3048³ kg/m³. Integrating the disk gives A = π(5 × 0.3048 / 2)² m². For each assumed speed, V = speed × 1609.344 / 3600 m/s and F = ρ V² × 1.1 × A × 1.25 / 2 N [W]. Dimensions reduce to kg m/s². No production helper is used for this independent calculation.</p>
 <p>[H] independently integrates EI v″ = P(L − x). With v(0) = v′(0) = 0, EI v′ = P(Lx − x²/2) and EI v = P(Lx²/2 − x³/6). Thus v(L) = P L³/(3 E I) = -100/87 in for [T]. Force balance gives root vertical force −P = +1000 lbf; moment balance gives root moment −PL = +100000 lbf in (counterclockwise), of the same magnitude. These factors and zero boundary values are algebraic identities and idealized restraints, not empirical constants.</p>
 <h2 id="s6">6. Checks</h2>
-<p>The independent report tests [Q] compare raw normal API values and canonical delivered values with [W, H]. Relative tolerance is 5e-7 for N, covering the rounded production N/lbf factor; 1e-12 for lbf, area, speed and the speed-square force ratio, covering floating-point and serialization roundoff; and 1e-10 for the signed cantilever displacement and reactions in this small well-scaled linear system. Absolute tolerance is zero. These are arithmetic consistency tolerances, not physical accuracy estimates.</p>
+<p>The independent report tests [Q] compare raw normal API values and canonical delivered values with [W, H]. Relative tolerance is 1e-12 for N, lbf, area, speed and the speed-square force ratio, covering floating-point and serialization roundoff; and 1e-10 for the signed cantilever displacement and reactions in this small well-scaled linear system. Absolute tolerance is zero. These are arithmetic consistency tolerances, not physical accuracy estimates.</p>
 <p>With all other drag inputs fixed, F(60)/F(40) = (60/40)² = 9/4 [W]. Negative controls alter a result value or sign, regenerate an internally consistent report and manifest, and require the independent numerical assertions to fail [Q]. Separate production replay compares numerical values within the stated tolerances and is only a freshness check. Computed outputs are encoded to 13 significant decimal digits, below the tightest relative tolerance for these cases; input values retain their precision. Non-finite computed values are rejected. Two clean external builds and an independent readback of all manifest digests check exact-byte reproducibility; a regression also perturbs computed outputs by one representable float step and requires unchanged delivered bytes for these cases. Changing a delivered result fails the byte binding even before the numerical oracle is applied [Q].</p>
 <h2 id="s7">7. Results</h2>
-<p>Every cell below is formatted from a canonical public API result [D, S]. Results are displayed to one decimal place; computed values at 13 significant digits are retained in <a href="results.json">results.json</a> and embedded below for audit. Raw API values remain in external calculation scratch. No expected force is taken from a rounded display.</p>
+<p>Every cell below is formatted from a canonical public API result [D, S]. Tip displacement is shown to two decimal places and the remaining results to one. Computed values at 13 significant digits are retained in <a href="results.json">results.json</a> and embedded below for audit. Raw API values remain in external calculation scratch. No expected force is taken from a rounded display.</p>
 <table><thead><tr><th>Speed (mph)</th><th>Speed (ft/s)</th><th>Disk area (ft²)</th><th>Force (lbf)</th><th>Force (N)</th><th>Basis</th></tr></thead><tbody>{drag_rows}</tbody></table>
 <figure><svg viewBox="0 0 760 180" role="img" aria-label="Computed synthetic drag forces at the assumed speeds">{bars}</svg><figcaption>Generated force bars, with lengths scaled to the largest returned force; no external assets [D, W].</figcaption></figure>
 <table><thead><tr><th>Cantilever output</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>{frame_rows}</tbody></table>
 <details><summary>Canonical public API calculation data</summary><pre>{html.escape(json_text(data))}</pre></details>
 <h2 id="s8">8. Limits / NOT_EVALUATED</h2>
 <p>Physical canopy coefficients, inflation history, fluid–structure coupling, transient peak loading, physical frame geometry, material properties, connections, buckling, fatigue and operational qualification are NOT_EVALUATED. The synthetic elastic case does not qualify a physical material or frame. Drag and cantilever loads are independent demonstrations; this report does not transfer the computed drag to an actual structure.</p>
-<p>Open method findings from source: the drag API accepts non-positive diameter as zero area while the area helper rejects it, and finite-value/coefficient/density validation is incomplete [D]. The frame solver requires a restrained, nonsingular, unit-consistent model and performs no general conditioning assessment [S]. No broader input-validity claim is made.</p>
-<p>Member checks are inventoried only. The source uses a fixed yield-based allowable multiplier, a thin-wall average shear approximation, a supplied common section/material for all members and maxima of absolute end forces; it does not establish a general acceptance policy, stress interaction envelope or connection qualification. Invalid section values can produce zero stress or non-finite unity values [M]. These are open findings requiring a separate method and acceptance-basis review, not algorithm replacements in this report. Existing built-in geometry/material defaults are not endorsed or used.</p>
+<p>The drag API requires finite positive diameter, Cx and density and finite nonnegative Cd [D]. The frame solver requires a restrained, nonsingular, unit-consistent model and performs no general conditioning assessment [S]. No broader input-validity claim is made.</p>
+<p>Member checks are inventoried only. The source uses a fixed yield-based allowable multiplier, a thin-wall average shear approximation, a supplied common section/material for all members and maxima of absolute end forces; it does not establish a general acceptance policy, stress interaction envelope or connection qualification. <code>tube_stress</code> requires finite positive A, I and OD [M]. The frame element also requires positive finite E, A and I [S]. Existing built-in geometry/material defaults are not endorsed or used.</p>
 <h2 id="s9">9. Way forward</h2>
 <p>Retain the arithmetic checks when revising the existing methods. Review finite-input contracts, diameter handling, conditioning and member acceptance policy separately before extending claims. Any physical assessment requires independently established geometry, loads, material data, response evidence and acceptance criteria. Qualification, standards basis and unqualified parts of the module-report request remain open; no equipment recommendation is made.</p>
 <h2 id="s10">10. References and evidence</h2>
-<ul><li>[D] {source_link(f"{PACKAGE}/parachute_drag.py")} — drag public API, returned units and rounded force conversion.</li>
+<ul><li>[D] {source_link(f"{PACKAGE}/parachute_drag.py")} — drag public API, returned units and exact force conversion.</li>
 <li>[W] {source_link(WORKED)} — synthetic assumptions, independent SI route and exact NIST definitions (SP 811 Appendix B.8, Chapter 5 Table 6, footnote 23 and Chapter 4 Table 3); NASA drag-equation source is linked there. External documents are cited through this existing source register, not newly qualified physical data.</li>
 <li>[S] {source_link(f"{PACKAGE}/frame_solver.py")} — linear element, assembly, restraint and reaction methods.</li>
 <li>[T] {source_link(FRAME_TEST)} — TestCantileverBeam synthetic fixture.</li>
