@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever, and one floater line pressure drop",
     package=PACKAGE,
-    reviewed_revision="d446f498df461f7d3aa4032e3e5ed036aff7fb39",
+    reviewed_revision="0f76e4ec3e0db0ff0e7265ad727b40ddcbdce326",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -226,7 +226,10 @@ SPEC = kit.ReportSpec(
               "full 30 m run growth. The screen rejects legs that consume the developed "
               "length or leave too little pipe to reach the specified anchor separation. "
               "B31.3-2024 clause references and applicability are assumed. "
-              "No floater_screen.py reported value changes."}],
+              "No floater_screen.py reported value changes."},
+             {"revision": "AE", "date": "2026-12-30", "change":
+              "Binds the floater checks for duplicate pump supply categories, node "
+              "elevations and malformed ring or pump inputs. The worked results are unchanged."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
