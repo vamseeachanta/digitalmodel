@@ -60,7 +60,13 @@ class BargeDamping:
 
 @dataclass(frozen=True)
 class DamagedRollResult:
-    """Peak excursion and fundamental moments. Shares use the sum of magnitudes."""
+    """Peak excursion and fundamental moments. Shares use the sum of magnitudes.
+
+    linear_valid is True only for the GM-only answer: the largest roll over
+    restoring 0.9-1.1 x GM (linear_band_deg) times harmonic_factor. With a GZ
+    table roll_amplitude_deg is always the integrated roll and the linear
+    amplitude is a diagnostic.
+    """
 
     natural_period_s: float
     encounter_period_s: float
