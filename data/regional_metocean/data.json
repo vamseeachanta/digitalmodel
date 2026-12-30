@@ -10,13 +10,13 @@
   "regions": [
     {
       "id": "gom_west",
-      "label": "US Gulf of Mexico, Western (97.5W to 95.0W; north of 26N)",
+      "label": "US Gulf of Mexico, Western (97.5W to 95.0W; north of 26N assumed)",
       "transcribed_region": "US Gulf of Mexico - Western (97.5W to 95.0W)",
       "bounds": {"west_lon_deg": -97.5, "east_lon_deg": -95.0, "north_of_lat_deg": 26.0},
       "basis": "hurricane independent extreme values (interim criteria); superseded: API Bulletin 2INT-MET is a historical API publication, and the current 30 CFR 250.198 incorporates ANSI/API RP 2MET 2nd edition (January 2021) instead",
       "citation_id": "api_2int_met_2007",
       "locator": "Table 4.5.1-1A",
-      "applicability_status": "re-read 2026-12-26 from the scanned bulletin (Sec. 3, p. 3; table rows and notes, p. 11): waves listed for water depth >= 1000 m, currents for >= 150 m, wind for all depths, regions north of 26N, and wave and crest values for 10 m to 1000 m given in figures only; assumed (from the 2026-06-18 transcription, not re-read): agreement of the longitude bounds with API RP 2SK Addendum (May 2008) K.11.4",
+      "applicability_status": "assumed pending independent verification of the scan re-read 2026-12-26 (Sec. 3, p. 3; table rows and notes, p. 11): waves from 1000 m, currents from 150 m, wind at all depths, regional coverage north of 26N from 10 m MLLW, and wave and crest values from 10 m up to but excluding 1000 m in figures only; assumed (from the 2026-06-18 transcription, not re-read): agreement of the longitude bounds with API RP 2SK Addendum (May 2008) K.11.4",
       "applicability": {"wave_min_water_depth_m": 1000, "current_min_water_depth_m": 150, "wind_min_water_depth_m": 0},
       "return_periods_years": [10, 25, 50, 100, 200, 1000, 2000, 10000],
       "extremes": {
@@ -30,17 +30,17 @@
       },
       "scatter_diagrams": [],
       "current_profiles": [],
-      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (the source gives them in Figures 4.5.1-1A to 4.5.1-3A only; not digitised); surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (assumed available only in Figures 4.5.1-1A to 4.5.1-3A; not digitised); surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
     },
     {
       "id": "gom_west_central",
-      "label": "US Gulf of Mexico, West-Central (94.0W to 90.5W; north of 26N)",
+      "label": "US Gulf of Mexico, West-Central (94.0W to 90.5W; north of 26N assumed)",
       "transcribed_region": "US Gulf of Mexico - West-Central (94.0W to 90.5W)",
       "bounds": {"west_lon_deg": -94.0, "east_lon_deg": -90.5, "north_of_lat_deg": 26.0},
       "basis": "hurricane independent extreme values (interim criteria); superseded: API Bulletin 2INT-MET is a historical API publication, and the current 30 CFR 250.198 incorporates ANSI/API RP 2MET 2nd edition (January 2021) instead",
       "citation_id": "api_2int_met_2007",
       "locator": "Table 4.5.2-1A",
-      "applicability_status": "re-read 2026-12-26 from the scanned bulletin (Sec. 3, p. 3; table rows and notes, p. 17): waves listed for water depth >= 1000 m, currents for >= 150 m, wind for all depths, regions north of 26N, and wave and crest values for 10 m to 1000 m given in figures only; assumed (from the 2026-06-18 transcription, not re-read): agreement of the longitude bounds with API RP 2SK Addendum (May 2008) K.11.4",
+      "applicability_status": "assumed pending independent verification of the scan re-read 2026-12-26 (Sec. 3, p. 3; table rows and notes, p. 17): waves from 1000 m, currents from 150 m, wind at all depths, regional coverage north of 26N from 10 m MLLW, and wave and crest values from 10 m up to but excluding 1000 m in figures only; assumed (from the 2026-06-18 transcription, not re-read): agreement of the longitude bounds with API RP 2SK Addendum (May 2008) K.11.4",
       "applicability": {"wave_min_water_depth_m": 1000, "current_min_water_depth_m": 150, "wind_min_water_depth_m": 0},
       "return_periods_years": [10, 25, 50, 100, 200, 1000, 2000, 10000],
       "extremes": {
@@ -54,7 +54,7 @@
       },
       "scatter_diagrams": [],
       "current_profiles": [],
-      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (the source gives them in Figures 4.5.2-1A to 4.5.2-3A only; not digitised); surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (assumed available only in Figures 4.5.2-1A to 4.5.2-3A; not digitised); surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
     },
     {
       "id": "north_sea_buchan_deep",

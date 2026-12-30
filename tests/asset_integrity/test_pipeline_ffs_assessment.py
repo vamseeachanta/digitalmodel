@@ -934,6 +934,31 @@ def test_full_scan_gap_reaches_the_window_edge(assess_scan):
     assert result["flaw_length_mm"] == pytest.approx(72)
     assert result["rsf"] == pytest.approx(0.934325, abs=1e-6)
     assert result == json.loads((ARTICLE / "data/measured-grid-results.json").read_text())["measured"]
+    # Removing the one flaw reading must not let column 59's far-end readings
+    # (rows 257-258) vouch for the blank first end (rows 237-239).
+    grid = grid.copy()
+    grid.iloc[256, 59] = np.nan
+    result = assess(grid)["measured"]
+    assert result["decision"] == "escalate"
+    assert "DEFECT_LENGTH_UNCONFIRMED" in result["applicability"]["flags"]
+
+
+@pytest.mark.parametrize("only", ["far_end", "mid_run"])
+def test_reading_inside_or_beyond_the_run_cannot_vouch_for_a_blank_end(only):
+    from scripts.ffs.c3_measured_grid_assessment import length_confirmed
+
+    window = np.full((6, 3), 22.0)
+    window[1:5, 0] = 15.0
+    window[:, 1] = np.nan
+    if only == "far_end":
+        window[5, 1] = 22.0
+    else:
+        window[3, 1] = 22.0
+    assert not length_confirmed(window)
+    assert not length_confirmed(window[::-1])
+    window[0, 1] = 22.0
+    window[5, 1] = 22.0
+    assert length_confirmed(window)
 
 
 def test_nominal_fill_cannot_hide_an_open_column(assess_scan):
