@@ -338,3 +338,40 @@ def test_wall_tension_grid_unsigned_external_pressure():
     )
     # Zero wall tension and moment, so von Mises reduces to |hoop|.
     assert fig.data[0].z[1, 1] == pytest.approx(11.5 / 288)
+
+
+def test_pressure_bytes_are_not_a_load_series():
+    # ASCII 54 and 48 Pa cannot represent a 60 MPa design case.
+    cfg = SweepConfig([.02], outer_diameters=[.5], internal_pressures=b"60000000")
+    with pytest.raises(ValueError, match="internal_pressures"):
+        ParametricSweep(cfg).run()
+
+
+def test_missing_sweep_config():
+    with pytest.raises(TypeError, match="config"):
+        ParametricSweep(None).run()
+
+
+@pytest.mark.parametrize("flag", ["False", True])
+def test_summary_cannot_pass_above_unity(flag):
+    df = ParametricSweep(SweepConfig([.02], outer_diameters=[.5],
+                                     internal_pressures=[60e6])).run()
+    assert df.max_utilisation.iloc[0] > 1
+    df["is_safe"] = flag
+    table = generate_report(df).split("<tbody>")[1].split("</tbody>")[0]
+    assert ">FAIL<" in table and ">PASS<" not in table
+
+
+def test_text_verdict_is_not_a_boolean():
+    df = ParametricSweep(SweepConfig([.02], internal_pressures=[0])).run()
+    df["is_safe"] = "False"
+    with pytest.raises(ValueError, match="is_safe"):
+        generate_report(df)
+
+
+@pytest.mark.parametrize("ratio", [True, -.1, "0.2"])
+def test_invalid_ratio_cannot_pass(ratio):
+    df = ParametricSweep(SweepConfig([.02], outer_diameters=[.5], internal_pressures=[0])).run()
+    df["max_utilisation"] = ratio
+    with pytest.raises((TypeError, ValueError), match="max_utilisation"):
+        generate_report(df)

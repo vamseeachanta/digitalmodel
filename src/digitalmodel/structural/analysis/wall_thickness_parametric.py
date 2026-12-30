@@ -18,7 +18,8 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-from digitalmodel.common.validate import finite, in_range, non_negative, positive
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, in_range, non_negative, positive, real
 from digitalmodel.materials import legacy_pipe_db_grades_pa
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_result_table
 from digitalmodel.structural.analysis.wall_thickness import (
@@ -59,6 +60,8 @@ class SweepConfig:
 
 
 def _sweep_axis(name, values, validate):
+    if isinstance(values, (str, bytes, bytearray)):
+        raise ValueError(f"{name} must be a sequence of values, not encoded text")
     try:
         items = iter(values)
     except TypeError as exc:
@@ -90,6 +93,8 @@ class ParametricSweep:
         """
         rows: List[Dict] = []
         cfg = self.config
+        if not isinstance(cfg, SweepConfig):
+            raise TypeError("config must be a SweepConfig")
         if not isinstance(cfg.code, DesignCode):
             raise ValueError("code must be a DesignCode")
         if not isinstance(cfg.safety_class, SafetyClass):
@@ -552,6 +557,30 @@ def plot_tension_moment_interaction(
     return fig
 
 
+def _format_wall_summary(table: pd.DataFrame) -> pd.DataFrame:
+    """A failed ratio overrides a stale flag. A pass requires a boolean verdict."""
+    if "is_safe" in table:
+        if "max_utilisation" not in table:
+            raise ValueError("is_safe requires max_utilisation")
+        table = table.copy()
+        verdicts = []
+        for ratio, flag in zip(table["max_utilisation"], table["is_safe"]):
+            if pd.notna(ratio):
+                ratio = real("max_utilisation", ratio)
+                if ratio < 0:
+                    raise ValueError("max_utilisation must be nonnegative")
+            if pd.notna(ratio) and not within_limit(ratio, 1.0):
+                verdicts.append(False)
+            elif pd.isna(flag):
+                verdicts.append(None)
+            elif isinstance(flag, (bool, np.bool_)):
+                verdicts.append(flag)
+            else:
+                raise ValueError("is_safe must be boolean or missing")
+        table["is_safe"] = verdicts
+    return format_result_table(table)
+
+
 def generate_report(
     df: pd.DataFrame,
     output_path: Optional[str] = None,
@@ -565,10 +594,6 @@ def generate_report(
     Returns:
         HTML string.
     """
-    fig_util = plot_utilisation_vs_wall_thickness(df)
-    fig_heatmap = plot_utilisation_heatmap(df)
-    fig_governing = plot_governing_check(df)
-
     # Summary table
     summary_cols = [
         "wall_thickness_mm", "outer_diameter_mm", "grade",
@@ -576,10 +601,13 @@ def generate_report(
         "max_utilisation", "governing_check", "is_safe",
     ]
     available = [c for c in summary_cols if c in df.columns]
-    summary_html = format_result_table(df[available]).to_html(
+    summary_html = _format_wall_summary(df[available]).to_html(
         index=False, float_format="{:.3f}".format, classes="table",
         na_rep=NOT_EVALUATED,
     )
+    fig_util = plot_utilisation_vs_wall_thickness(df)
+    fig_heatmap = plot_utilisation_heatmap(df)
+    fig_governing = plot_governing_check(df)
 
     html = f"""<!DOCTYPE html>
 <html>
