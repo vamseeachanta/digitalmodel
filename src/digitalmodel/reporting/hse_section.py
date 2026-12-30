@@ -27,6 +27,7 @@ import json
 import re
 from pathlib import Path
 from typing import Dict, List, Optional
+from urllib.parse import urlsplit
 
 from digitalmodel.reporting.skeleton import BlockSpec, ReportSkeleton, SectionSpec
 
@@ -58,11 +59,13 @@ def hse_section_spec(letter: str = "F") -> SectionSpec:
 
 def with_hse_section(skeleton: ReportSkeleton, letter: str = "F") -> ReportSkeleton:
     """Return ``skeleton`` with the HSE appendix as its last section."""
-    if any(s.key == HSE_SECTION_KEY for s in skeleton.sections):
+    expected = hse_section_spec(letter)
+    existing = [s for s in skeleton.sections if s.key == HSE_SECTION_KEY]
+    if existing:
+        if existing != [expected]:
+            raise ValueError("HSE section conflicts with the six required blocks")
         return skeleton
-    return skeleton.model_copy(
-        update={"sections": [*skeleton.sections, hse_section_spec(letter)]}
-    )
+    return skeleton.model_copy(update={"sections": [*skeleton.sections, expected]})
 
 
 def check_sidecar(sidecar: dict, *, allow_open: bool = False) -> List[str]:
@@ -75,7 +78,7 @@ def check_sidecar(sidecar: dict, *, allow_open: bool = False) -> List[str]:
         problems.append("no data source listed")
     for src in sources:
         name = src.get("source_id", "?")
-        if not str(src.get("url", "")).startswith("https://"):
+        if not _source_link(src.get("url")):
             problems.append(f"source {name}: no public link")
         if not _is_date(src.get("retrieved")):
             problems.append(f"source {name}: no date read")
@@ -108,8 +111,15 @@ def _answered(value: object) -> bool:
     )
 
 
+_TABLE_SEPARATOR = re.compile(r"(?:\|[ \t]*:?-+:?[ \t]*)+\|?\r?")
+
+
 def check_consistency(markdown: str, sidecar: dict) -> List[str]:
     """Structural agreement between the appendix text and its sidecar.
+
+    Accept generated Markdown text and a JSON object with lists of source
+    and lesson records and nonblank reference strings. A lesson table has
+    three columns, a Markdown separator and one response per sidecar lesson.
 
     Each data source in the sidecar must appear in the text with its link and
     the date it was read, and each reference must be printed. Only the text
@@ -118,20 +128,51 @@ def check_consistency(markdown: str, sidecar: dict) -> List[str]:
     not prove any number: the counts and case statements are checked where
     the section is generated.
     """
+    if not isinstance(markdown, str) or not isinstance(sidecar, dict):
+        return ["expected Markdown text and a sidecar object"]
+    lessons = sidecar.get("lessons", [])
+    sources = sidecar.get("sources", [])
+    references = sidecar.get("references", [])
+    if not all(isinstance(items, list) for items in (lessons, sources, references)):
+        return ["expected lists of lessons, sources and references"]
+    if not all(isinstance(record, dict) for record in lessons + sources):
+        return ["expected lesson and source records"]
     try:
-        markdown = "\n".join(body for _, body in _subsections(markdown).values())
+        sections = _subsections(markdown)
+        markdown = "\n".join(body for _, body in sections.values())
     except ValueError as exc:
         return [str(exc)]
     problems: List[str] = []
-    for src in sidecar.get("sources") or []:
+    # The generator writes one row per lesson in sidecar order.
+    lesson_lines = sections[5][1].split("\n")
+    expected = [lesson.get("addressed_in") for lesson in lessons]
+    if expected or any(line.startswith("|") for line in lesson_lines):
+        table = [_cells(line) for line in lesson_lines]
+        if any(not line.startswith("|") for line in lesson_lines) or any(
+            len(row) != 3 for row in table
+        ):
+            problems.append("expected three lesson table columns")
+        elif len(table) < 2 or not _TABLE_SEPARATOR.fullmatch(lesson_lines[1]):
+            problems.append("invalid lesson table separator")
+        elif (
+            table[0][2] != "Addressed in"
+            or any(not isinstance(value, str) for value in expected)
+            or [row[2] for row in table[2:]] != expected
+        ):
+            problems.append("lesson responses differ from the sidecar")
+    for src in sources:
         name = src.get("source_id", "?")
-        url, read = str(src.get("url", "")), str(src.get("retrieved", ""))
-        if url and f"{url} (read {read})" not in markdown:
+        url, read = src.get("url"), src.get("retrieved")
+        if (
+            not _source_link(url)
+            or not _is_date(read)
+            or f"{url} (read {read})" not in markdown
+        ):
             problems.append(
                 f"source {name}: its link and date read are not in the text"
             )
-    for ref in sidecar.get("references") or []:
-        if str(ref) not in markdown:
+    for ref in references:
+        if not isinstance(ref, str) or not ref.strip() or ref not in markdown:
             problems.append("a reference in the sidecar is not in the text")
     return problems
 
@@ -139,7 +180,25 @@ def check_consistency(markdown: str, sidecar: dict) -> List[str]:
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
 # A link is plain https with URL-safe characters only: no quotes, brackets or
 # spaces, so nothing in the text can add an attribute to the anchor.
-_LINK = re.compile(r"https://[A-Za-z0-9\-._~:/?#@!$&*+,;=%]+")
+_LINK = re.compile(r"https://[A-Za-z0-9\-._~:/?#@!$&()*+,;=%]+")
+_HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+def _source_link(url: object) -> bool:
+    """Accept only complete links that the inline renderer can preserve."""
+    if not isinstance(url, str) or not _LINK.fullmatch(url):
+        return False
+    try:
+        parsed = urlsplit(url)
+        host = parsed.hostname
+        return bool(
+            host
+            and parsed.username is None
+            and parsed.port != 0
+            and all(_HOST_LABEL.fullmatch(label) for label in host.split("."))
+        )
+    except ValueError:
+        return False
 
 
 def _escape(text: str) -> str:
@@ -148,11 +207,24 @@ def _escape(text: str) -> str:
 
 
 def _inline(text: str) -> str:
-    """Escape ``text``; turn bold marks and plain https links into markup."""
+    """Escape one Markdown text string and mark up bold spans and HTTPS links."""
     parts: List[str] = []
     last = 0
     for match in _LINK.finditer(text):
-        url = match.group(0).rstrip(".,;:")
+        url = match.group(0)
+        if not text.startswith(" (read ", match.end()):
+            # Without an explicit retrieval marker, the first unmatched
+            # closing parenthesis belongs to the surrounding prose.
+            depth = 0
+            for i, char in enumerate(url):
+                if char == "(":
+                    depth += 1
+                elif char == ")":
+                    if not depth:
+                        url = url[:i]
+                        break
+                    depth -= 1
+            url = url.rstrip(".,;:")
         end = match.start() + len(url)
         parts.append(_escape(text[last : match.start()]))
         safe = html.escape(url, quote=True)
@@ -163,15 +235,18 @@ def _inline(text: str) -> str:
 
 
 def _cells(line: str) -> List[str]:
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    row = line.strip().removeprefix("|").removesuffix("|")
+    return [c.strip() for c in row.split("|")]
 
 
 def markdown_to_html(text: str) -> str:
-    """Convert the small Markdown subset the generator writes.
+    """Convert a string in the small Markdown subset the generator writes.
 
     Paragraphs, ``-`` bullets, pipe tables and ``**bold**``. All text is
     escaped; nothing is passed through as raw HTML.
     """
+    if not isinstance(text, str):
+        raise ValueError("expected Markdown text")
     out: List[str] = []
     lines = text.strip().split("\n")
     i = 0
@@ -184,14 +259,20 @@ def markdown_to_html(text: str) -> str:
             while i < len(lines) and lines[i].startswith("|"):
                 rows.append(lines[i])
                 i += 1
-            head, body = rows[0], [r for r in rows[1:] if not set(r) <= set("|-: ")]
+            head, body = rows[0], rows[1:]
+            if body and _TABLE_SEPARATOR.fullmatch(body[0]):
+                body = body[1:]
             out.append("<table><thead><tr>")
-            out += [f"<th>{_inline(c)}</th>" for c in _cells(head)]
+            headers = _cells(head)
+            out += [f"<th>{_inline(c)}</th>" for c in headers]
             out.append("</tr></thead><tbody>")
             for row in body:
+                cells = _cells(row)
+                if len(cells) != len(headers):
+                    raise ValueError("HSE table column count differs from its header")
                 out.append(
                     "<tr>"
-                    + "".join(f"<td>{_inline(c)}</td>" for c in _cells(row))
+                    + "".join(f"<td>{_inline(c)}</td>" for c in cells)
                     + "</tr>"
                 )
             out.append("</tbody></table>")

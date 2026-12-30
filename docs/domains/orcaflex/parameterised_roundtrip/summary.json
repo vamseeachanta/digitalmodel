@@ -1,7 +1,7 @@
 {
   "generator": "src/digitalmodel/solvers/orcaflex/parameterised_model.py",
   "table": "roundtrip.jsonl",
-  "table_sha256": "920c3ccb8c353e97fc0373728c746659ef242e44789b11c22bd6d43a29f97773",
+  "table_sha256": "519654e4b975a357d478b878f628e5ff3a8407bd34ce9618c80d46d0572ae424",
   "schema": "digitalmodel.orcaflex.parameterised-model/0.1",
   "models": 508,
   "status": {
@@ -4144,6 +4144,20 @@
         "WakeModel[9]": 1
       }
     },
+    "MorisonElementTypes": {
+      "objects": 26,
+      "keys": 203,
+      "keys_in_spec": 52,
+      "fraction": 0.2562,
+      "residual": {
+        "AxialDragDiameter": 26,
+        "AxialHydrodynamicDiameter": 26,
+        "Ca": 26,
+        "Cd": 26,
+        "Cm": 26,
+        "Pen": 21
+      }
+    },
     "Vessels": {
       "objects": 466,
       "keys": 9622,
@@ -4277,7 +4291,6 @@
     "P-yModels": 42,
     "RayleighDampingCoefficients": 36,
     "LineContactData": 31,
-    "MorisonElementTypes": 26,
     "CodeChecks": 20,
     "Turbines": 14,
     "MultibodyGroups": 7,
