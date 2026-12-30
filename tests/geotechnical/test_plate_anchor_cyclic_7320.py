@@ -170,20 +170,19 @@ def test_no_root_in_range_is_refused():
 
 
 def test_g_negative_at_both_ends_is_not_called_rootless():
-    # Second reader on aceengineer-website#660: Td 1,115 kN, Td,mean 1,100 kN (Rs 2,100 kN,
-    # mean 1,000 kN, dynamic 10 kN, ULS, CC1), Neqv 100, Ucy0 0.4, OCR 10. With
-    # g(x) = x - (Td,mean / Td) Ucy(x), g(0) < 0 and g(1) < 0, yet g(0.9) > 0: the two
-    # roots near 0.842744 and 0.962374 lie in [0, 1]. Equal end signs exclude neither.
+    # Synthetic case at the screening limit. Substituting 25 cycles in
+    # Eqs. (3.11)-(3.19) gives roots near 0.100371 and 0.560937.
+    # Equal signs at 0 and 1 alone cannot establish that no root exists.
     ratio = 1100.0 / 1115.0
+    inputs = dict(neqv=25.0, ucy0=0.05, ocr=10.0)
 
     def g(x):
-        return x - ratio * cyclic_loading_factor(100.0, x, ucy0=0.4, ocr=10.0)
+        return x - ratio * cyclic_loading_factor(tau_ratio=x, **inputs)
 
-    assert g(0.8) == pytest.approx(-0.008795, abs=1e-6)
-    assert g(0.9) == pytest.approx(0.005244, abs=1e-6)
-    assert g(1.0) == pytest.approx(-0.010051, abs=1e-6)
+    assert g(0.0) == pytest.approx(-0.033670, abs=1e-6)
+    assert g(0.4) == pytest.approx(0.016998, abs=1e-6)
+    assert g(1.0) == pytest.approx(-0.014290, abs=1e-6)
     with pytest.raises(ValueError, match="no root or more than one") as caught:
         characteristic_cyclic_loading_factor(
-            design_mean_tension_kn=1100.0, design_tension_kn=1115.0, neqv=100.0, ucy0=0.4,
-            ocr=10.0)
+            design_mean_tension_kn=1100.0, design_tension_kn=1115.0, **inputs)
     assert "not established" in str(caught.value)
