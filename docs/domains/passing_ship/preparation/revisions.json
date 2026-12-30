@@ -1,5 +1,5 @@
 {
-  "revision": "5",
+  "revision": "6",
   "history": [
     {
       "revision": "initial",
@@ -25,6 +25,11 @@
       "revision": "5",
       "date": "2026-12-19",
       "change": "The force integrals use the configured quadrature tolerance, 1e-6 instead of a fixed 1e-4, and the schema marks a displacement derived from the hull size."
+    },
+    {
+      "revision": "6",
+      "date": "2026-12-29",
+      "change": "Report each hull’s midship coefficient from the model and distinguish supplied values from those inferred from the block coefficient."
     }
   ]
 }

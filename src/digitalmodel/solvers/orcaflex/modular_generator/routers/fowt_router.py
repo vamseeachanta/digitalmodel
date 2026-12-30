@@ -260,7 +260,7 @@ class FowtRouter(BaseRouter):
                 "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, "
                 "ConnectionzRelativeTo": [
                     [rna.name, 0, 0, 0, 0, 180, 0, None],
-                    [spec.hull.name, 0, 0, tower.base_elevation, 180, 180, 0, None],
+                    [spec.hull.name, 0, 0, tower.base_elevation, 0, 180, 0, None],
                 ],
                 "ConnectionxBendingStiffness, ConnectionyBendingStiffness, "
                 "ConnectionTwistingStiffness, ConnectionDamping": [

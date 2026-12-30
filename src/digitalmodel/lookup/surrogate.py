@@ -4,13 +4,13 @@ A :class:`Surrogate` wraps one output column of a :class:`~digitalmodel.lookup.t
 as a function ``fun(x, ops)`` of the swept inputs, so it can stand in for an
 expensive calculation in an objective or a constraint. Values come from
 :func:`~digitalmodel.lookup.table.lookup` (multilinear interpolation). A point
-outside the grid is clamped to the edge by ``lookup``; the surrogate counts
+outside the grid is clamped to the edge before lookup. The surrogate counts
 those calls in :attr:`Surrogate.clamped` so a result that relied on them can
 be refused. Where the table cannot be trusted inside the grid (a ``flags``
 column differs over the enclosing cell, so the interpolation mixes two
-regimes, or the interpolated value is non-finite), the surrogate calls the direct
-function instead, at the same clamped point, and counts it in :attr:`Surrogate.direct_calls`; without a
-direct function it raises ``ValueError``.
+regimes, a table check fails, or the interpolated value is non-finite), the
+surrogate calls the direct function at the same clamped point and counts it in
+:attr:`Surrogate.direct_calls`. Without a direct function it raises ``ValueError``.
 
 The surrogate is used for search, not for the answer. :func:`solve_with_surrogate`
 runs the search on the surrogate problem, evaluates the direct (true)
@@ -27,6 +27,7 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
+from numbers import Integral
 from typing import Any
 
 import numpy as np
@@ -46,6 +47,12 @@ from digitalmodel.lookup.table import Table, lookup, sweep
 __all__ = ["Surrogate", "SurrogateSolve", "solve_with_surrogate"]
 
 
+def _check_coordinates(name, values):
+    # Iterating encoded text or a mapping can yield plausible numeric inputs.
+    if isinstance(values, (str, bytes, bytearray, memoryview, Mapping)):
+        raise ValueError(f"{name} must be a sequence of numeric coordinates")
+
+
 class Surrogate:
     """One output column of a lookup table as ``fun(x, ops)``.
 
@@ -56,7 +63,7 @@ class Surrogate:
 
     ``direct(**point)`` is the calculation the table was swept from (a number
     or a dict holding ``output``). It is called instead of the table where a
-    flag changes over the enclosing cell or the interpolated value is non-finite.
+    flag changes, a table check fails or the interpolated value is non-finite.
     :meth:`build` supplies it; without it such a point raises ``ValueError``.
     """
 
@@ -103,6 +110,27 @@ class Surrogate:
         ``sweep_kw`` is passed to :func:`~digitalmodel.lookup.table.sweep`
         (``fixed``, ``refine_tol``, ``max_cells`` and the rest).
         """
+        if not isinstance(grid, Mapping):
+            raise ValueError("grid must map axis names to coordinates")
+        for axis, nodes in grid.items():
+            _check_coordinates(f"grid[{axis!r}]", nodes)
+        if isinstance(sweep_kw.get("flags"), (str, bytes, bytearray, memoryview)):
+            raise ValueError("flags must be a sequence of column names")
+        if not isinstance(sweep_kw.get("refine", True), (bool, np.bool_)):
+            raise ValueError("refine must be boolean")
+        for name, minimum in (("max_cells", 1), ("max_passes", 0)):
+            count = sweep_kw.get(name, minimum)
+            if isinstance(count, bool) or not isinstance(count, Integral) or count < minimum:
+                raise ValueError(f"{name} must be an integer >= {minimum}")
+        if "min_step" in sweep_kw:
+            sweep_kw["min_step"] = validate.non_negative("min_step", sweep_kw["min_step"])
+        if sweep_kw.get("refine_tol") is not None:
+            if not isinstance(sweep_kw["refine_tol"], Mapping):
+                raise ValueError("refine_tol must map output names to tolerances")
+            sweep_kw["refine_tol"] = {
+                col: validate.non_negative(f"refine_tol[{col!r}]", tol)
+                for col, tol in sweep_kw["refine_tol"].items()
+            }
         grid = {
             axis: [validate.finite(f"grid[{axis!r}]", v) for v in nodes]
             for axis, nodes in grid.items()
@@ -116,6 +144,7 @@ class Surrogate:
         return [(self.table.axes[a][0], self.table.axes[a][-1]) for a in self.inputs]
 
     def point(self, x: Sequence[float]) -> dict[str, float]:
+        _check_coordinates("x", x)
         if len(x) != len(self.inputs):
             raise ValueError(
                 f"x has {len(x)} values, the table has inputs {self.inputs}"
@@ -129,21 +158,20 @@ class Surrogate:
 
     def __call__(self, x: Sequence[float], ops: Any = None) -> float:
         p = self.point(x)
-        res = lookup(self.table, p, [self.output])
+        # lookup runs the table's safety checks only for in-grid points.
+        edge = self._clamp(p)
+        res = lookup(self.table, edge, [self.output])
         self.calls += 1
-        if res.outside_grid:
+        if edge != p:
             self.clamped += 1
         value = float(res.values[self.output])
-        why = (
-            f"flags {res.flag_boundary} change over the cell"
-            if res.flag_boundary
-            else (
-                "the interpolated value is NaN or infinite"
-                if not math.isfinite(value)
-                else ""
-            )
-        )
-        if not why:
+        if res.flag_boundary:
+            why = f"flags {res.flag_boundary} change over the cell"
+        elif res.checks_failed:
+            why = "; ".join(res.checks_failed)
+        elif not math.isfinite(value):
+            why = "the interpolated value is NaN or infinite"
+        else:
             return value
         if self.direct is None:
             raise ValueError(
@@ -153,7 +181,7 @@ class Surrogate:
         self.direct_calls += 1
         # The direct call uses the same clamped point as the table, so a
         # point outside the grid never gets a value from beyond the edge.
-        return self._value(self.direct(**self._clamp(p)))
+        return self._value(self.direct(**edge))
 
     def _clamp(self, p: Mapping[str, float]) -> dict[str, float]:
         return {

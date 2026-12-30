@@ -1,0 +1,1 @@
+- Reject incomplete environmental rule citations, flag panels at the Euler load for renewal and correct the A02 tether location, buoyancy sign, panel checks, well test rates and CPT sources.
