@@ -275,9 +275,17 @@ Peaks between samples and aliased frequencies remain unresolved.
 Other rod configurations retain the legacy time stencil. Field accuracy
 is not established. Use `everitt_jennings` for reported values.
 
+For a card recorded from time zero through one full period, including
+both endpoints, declare the sampling before solving or comparing cards.
+
 ```python
+ctx.calc_params.fd_sampling = "endpoint_inclusive"
 workflow = DynacardWorkflow(ctx, solver_method="finite_difference")
+result = workflow.run_full_analysis()
 ```
+
+If you reuse the context for a card without a repeated phase, reset
+`ctx.calc_params.fd_sampling` to `"endpoint_exclusive"`.
 
 ## Exception Hierarchy
 
