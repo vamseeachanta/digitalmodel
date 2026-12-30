@@ -6,7 +6,24 @@ import math
 
 import pytest
 
+from digitalmodel.subsea import on_bottom_stability
 from digitalmodel.subsea.on_bottom_stability import dnv_rp_f109 as f109
+
+
+def test_acceptance_basis_identifies_assumed_locators():
+    result = f109.absolute_stability_check(
+        600, 200, 100, 0.5, 1.25, F_R_N_m=50, passive_resistance_basis="prior_loading",
+    )
+    # Synthetic demand / capacity = 1.25 * (200 + 0.5 * 100) / (0.5 * 600 + 50).
+    assert result.utilisation == pytest.approx(312.5 / 350)
+    basis = result.details["acceptance_basis"]
+    assert "assumed" in basis.lower()
+    assert all(locator in basis for locator in ("3.38", "3.39", "3.6.5"))
+    for api in (
+        on_bottom_stability, f109.absolute_stability_check, f109.absolute_stability_margin,
+        on_bottom_stability.check_lateral_stability, on_bottom_stability.check_vertical_stability,
+    ):
+        assert "assumed" in api.__doc__.lower()
 
 
 @pytest.mark.parametrize("method", [f109.absolute_stability_check, f109.absolute_stability_margin])

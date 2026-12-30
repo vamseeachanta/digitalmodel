@@ -219,7 +219,8 @@ def test_sources_match_the_reviewed_revision_except_documented_corrections():
     # The manifest binds the corrected bytes. The reviewed main commit holds
     # revisions A to E. F6 changes the package and performance tests; main
     # #8840 changes the matrix re-read script and its test. Revision G
-    # changes only the module docstring in aero.py.
+    # changes the aero.py docstring. The F1 follow-up changes the rig
+    # input checks and their tests.
     import hashlib
     import subprocess
 
@@ -232,7 +233,9 @@ def test_sources_match_the_reviewed_revision_except_documented_corrections():
         if subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--is-shallow-repository"]).strip() == b"true":
             pytest.skip(f"{revision} is not in this shallow checkout")
         pytest.fail(f"Missing reviewed commit {revision}")
-    corrected = {"src/digitalmodel/wind_propulsion/performance.py",
+    corrected = {"src/digitalmodel/wind_propulsion/aero.py",
+                 "tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py",
+                 "src/digitalmodel/wind_propulsion/performance.py",
                  "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py",
                  "src/digitalmodel/wind_propulsion/sources.py",
                  # main #8840 tightened the Appendix 2 re-read checks after revision E
@@ -242,8 +245,12 @@ def test_sources_match_the_reviewed_revision_except_documented_corrections():
     for path in module.SPEC.sources:
         shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
         if path.endswith("/aero.py"):
-            assert shown.stdout.split(b'"""', 2)[2] == (ROOT / path).read_bytes().split(b'"""', 2)[2]
-        elif shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
+            # Pin the F1 implementation independently of revision G's docstring.
+            implementation = (ROOT / path).read_bytes().split(b'"""', 2)[2]
+            assert hashlib.sha256(implementation).hexdigest() == (
+                "63164d6c1e0d8e1d4e9ee550590758bdd84e4324b7ba862c98758b860273cefa"
+            )
+        if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
             changed.add(path)
     assert changed == corrected
 
@@ -290,3 +297,12 @@ def test_f3_is_settled_at_the_ittc_source():
     assert "F3 (settled at the source, revision H)" in html
     assert "Annex E, E.2, Eq. (E-8) (page 38 of 77)" in html
     assert "F3 remains open" not in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def test_f1_follow_up_is_recorded_after_f3():
+    history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    revisions = [row["revision"] for row in history]
+    assert revisions.index("H") < revisions.index("J")
+    change = history[revisions.index("J")]["change"]
+    for term in ("F1", "max_aws_mps", "spin_ratio", "NumPy"):
+        assert term in change

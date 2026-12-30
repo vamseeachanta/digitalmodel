@@ -70,9 +70,9 @@ CHANGES = [{
     "revision": "E", "date": "2026-12-27",
     "change": (
         "Review wave_forecast, the short-crested phased forecast and its horizons, and "
-        "work the predictable-zone width by hand: two equal components at 0.5 and "
+        "calculate the group-arrival time spread. Two equal components at 0.5 and "
         "1.0 rad/s have deep-water group velocities g and g / 2, so a 1000 m aperture "
-        "gives 1000 / g = 101.971621 s. Three fixes: n_freq 0 returned a forecast with "
+        "gives 1000 / g = 101.971621 s. Prediction horizon NOT_EVALUATED. Three fixes: n_freq 0 returned a forecast with "
         "no components (F14); a NaN or infinite mean heading was put on every component "
         "or reported as a degenerate spread (F15); dpz_horizon returned NaN for a NaN "
         "aperture and 0 s for an energetic fraction of 0 (F16). All are now refused "
@@ -448,15 +448,17 @@ WORKFLOW = {"sea": {"hs": 2.0, "tp": 10.0, "n_components": 16, "horizon": 60.0, 
 
 
 def calculate_workflow():
-    """Revision P: generic_vessel_rao at resonance, one router run, F26 and F27."""
+    """Report the fixed revision P demo case, including F26 and F27."""
     from digitalmodel.motion_forecast.workflow import generic_vessel_rao, router
 
     w, rao = WORKFLOW, generic_vessel_rao()
 
-    def amp_phase(h):
-        return {"amplitude": abs(h), "phase_deg": math.degrees(math.atan2(h.imag, h.real))}
-
-    at_res = {d: amp_phase(rao.H(d, 2.0 * math.pi / t, 0.0)) for d, t in w["resonance_periods_s"].items()}
+    # As for the mirrored RAOs, drop platform-dependent last bits only in the report.
+    at_res = {}
+    for dof, period in w["resonance_periods_s"].items():
+        h = rao.H(dof, 2.0 * math.pi / period, 0.0)
+        at_res[dof] = {"amplitude": round(abs(h), 12),
+                       "phase_deg": math.degrees(math.atan2(h.imag, h.real))}
     cfg = {"motion_forecast": {k: dict(w[k]) for k in ("sea", "rao", "asset")}}
     res = router(cfg)["motion_forecast"]["results"]
     empty = router({})["motion_forecast"]["results"]
@@ -467,10 +469,10 @@ def calculate_workflow():
         "heave_at_0_01_rad_s": abs(rao.H("heave", 0.01, 0.0)),
         "router_run": {"n_components": res["n_components"], "horizon": res["horizon"],
                        "n_samples": len(res["t"]), "t_first": res["t"][0], "t_last": res["t"][-1],
-                       "significant": res["significant"]},
+                       "significant": {d: round(v, 12) for d, v in res["significant"].items()}},
         "f26_empty_config": {"n_components": empty["n_components"], "horizon": empty["horizon"],
                              "n_samples": len(empty["t"])},
-        "f27_roll_head_over_beam": abs(rao.H("roll", roll_w, 0.0)) / abs(rao.H("roll", roll_w, 90.0)),
+        "f27_roll_head_over_beam": abs(rao.H("roll", roll_w, 180.0)) / abs(rao.H("roll", roll_w, 90.0)),
     }
 
 
@@ -959,7 +961,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M), <code>irf</code> (section 5.11, revision N) and <code>cummins</code> (section 5.12, revision O) are worked by hand; <code>workflow</code> is left to a follow-up report. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M), <code>irf</code> (section 5.11, revision N) <code>cummins</code> (section 5.12, revision O) and <code>workflow</code> (section 5.13, revision P) include hand checks. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -990,7 +992,7 @@ nav a {{ margin-right: 1em; }}
 <h3>5.3 Synthetic phased sea: wave_source</h3>
 <p>Revision D covers <code>wave_source</code> (<code>jonswap_spectrum</code>, <code>bin_spectrum</code>, <code>synthesize_forecast</code>). Each component has amplitude a = (2 S d&omega;)<sup>0.5</sup>, and the bins are scaled so that the sum of a<sup>2</sup> / 2 is Hs<sup>2</sup> / 16. One bin from 0.5 to 1.0 rad/s therefore holds all of it: for Hs = 2 m the component is at the bin centre, 0.75 rad/s (API {ws['one_bin']['omega_rad_s']:.6f} rad/s), with a = (2 x 4 / 16)<sup>0.5</sup> = 0.707107 m (API {ws['one_bin']['amplitude_m']:.6f} m). For Hs = 3 m, Tp = 10 s over the default {ws['default_bins']['n_components']} bins the sum is 9 / 16 = 0.5625 m<sup>2</sup> (API {ws['default_bins']['variance_m2']:.6f} m<sup>2</sup>) [H, T]. Zero components are now refused ("{esc(ws['zero_components_refusal'])}"), and so is a NaN heading ("{esc(ws['nan_heading_refusal'])}") [T].</p>
 <h3>5.4 Short-crested forecast and horizons: wave_forecast</h3>
-<p>Revision E covers <code>wave_forecast</code> (<code>coherence_horizon</code>, <code>dpz_horizon</code>, <code>directional_spread</code>, <code>synthesize_directional_forecast</code>, <code>surface_elevation</code>). <code>dpz_horizon</code> takes the deep-water group velocity c<sub>g</sub> = g / (2 &omega;), so 1 / c<sub>g</sub> = 2 &omega; / g. Two equal components at 0.5 and 1.0 rad/s both fall in the default 0.9 energetic fraction, and a 1000 m aperture gives &tau; = 1000 x (2 x 1.0 - 2 x 0.5) / 9.80665 = 101.971621 s (API {wf['dpz_two_components']['horizon_s']:.6f} s) [H, T]. Zero frequency bins are now refused ("{esc(wf['zero_frequencies_refusal'])}"), and so are a NaN mean heading ("{esc(wf['nan_mean_heading_refusal'])}"), a NaN aperture ("{esc(wf['nan_aperture_refusal'][:80])}") and an energetic fraction of 0 ("{esc(wf['zero_fraction_refusal'])}") [T].</p>
+<p>Revision E covers <code>wave_forecast</code> (<code>coherence_horizon</code>, <code>dpz_horizon</code>, <code>directional_spread</code>, <code>synthesize_directional_forecast</code>, <code>surface_elevation</code>). <code>dpz_horizon</code> takes the deep-water group velocity c<sub>g</sub> = g / (2 &omega;), so 1 / c<sub>g</sub> = 2 &omega; / g. Two equal components at 0.5 and 1.0 rad/s both fall in the default 0.9 energetic fraction, and a 1000 m aperture gives a group-arrival time spread &tau; = 1000 x (2 x 1.0 - 2 x 0.5) / 9.80665 = 101.971621 s (API {wf['dpz_two_components']['horizon_s']:.6f} s) [H, T]. The prediction horizon is NOT_EVALUATED because the position of the observed interval relative to the target is unspecified. Zero frequency bins are now refused ("{esc(wf['zero_frequencies_refusal'])}"), and so are a NaN mean heading ("{esc(wf['nan_mean_heading_refusal'])}"), a NaN aperture ("{esc(wf['nan_aperture_refusal'][:80])}") and an energetic fraction of 0 ("{esc(wf['zero_fraction_refusal'])}") [T].</p>
 <h3>5.5 Port-starboard mirror of a half-symmetric RAO: GridRAO</h3>
 <p>Revision F fixes F7 with the option <code>mirror_xz</code> of <code>GridRAO</code>. For a hull symmetric about its xz plane, with the RAO origin on the centreline, the reflection y &rarr; -y sends the wave heading &beta; to -&beta;. Surge, heave and pitch keep their sign; sway, roll and yaw change it, so H(&omega;, -&beta;) = -H(&omega;, &beta;) for those three (derived here, not a cited clause). A grid from 0 to 180 deg is then extended to -180 to 180 deg, and 180 to 360 deg is reached by the existing 360 deg shift [S].</p>
 <p>On a 0, 90 and 180 deg grid with sway 0.6 at 40 deg and yaw 0.2 at 100 deg at 90 deg, the mirrored transfer at 270 deg is sway {rm['sway_270']['amplitude']:.6f} at {rm['sway_270']['phase_deg']:.6f} deg (hand 0.6 at 40 - 180 = -140 deg) and yaw {rm['yaw_270']['amplitude']:.6f} at {rm['yaw_270']['phase_deg']:.6f} deg (hand 0.2 at -80 deg). Heave keeps {rm['heave_270']['amplitude']:.6f} at {rm['heave_270']['phase_deg']:.6f} deg [H, T]. Without the option the 270 deg query still raises "{esc(rm['unmirrored_270_refusal'][:80])}". A 0 to 90 deg grid is refused for mirroring ("{esc(rm['quarter_grid_refusal'][:72])}"), because its mirror would leave 90 to 270 deg uncovered [T]. The symmetry of the hull is the caller's statement and is not checked.</p>
@@ -1054,7 +1056,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F21, fixed (revision I).</b> <code>fit_correction</code> and <code>holdout_report</code> pooled the finite overlap pairs of each DOF but did not check that any were left. With every sample a dropout, the gain, bias and RMSE were NaN with only a NumPy warning. The DOF is now refused by name [T].</li>
 <li><b>F25, fixed (revision N).</b> <code>reconstruct_motion</code> and <code>reconstruct_motion_irf</code> summed each listed DOF into one output key, so <code>dofs=("heave", "heave")</code> returned twice the heave: 0.5 m for the 0.25 m case of section 5.11. A repeated DOF is now refused: <code>{esc(ir['f25_repeated_dof_refusal'])}</code> [S, T].</li>
 <li><b>F26, open (revision P).</b> <code>router</code> fills every sea input it is not given: Hs 2.5 m, Tp 9 s, gamma 3.3, 48 components, a 90 s horizon and a fixed seed, and the analytic generic RAO. An empty config therefore returns a forecast ({wkf['f26_empty_config']['n_components']} components over {wkf['f26_empty_config']['horizon']:g} s, {wkf['f26_empty_config']['n_samples']} samples) for a sea that nobody stated. Refusing a missing Hs or Tp would break the smoke runs that rely on them, so the change is a method decision [S, T].</li>
-<li><b>F27, open (revision P).</b> <code>generic_vessel_rao</code> ignores the heading: roll in head seas (0 deg) equals roll in beam seas (90 deg), ratio {wkf['f27_roll_head_over_beam']:g}. The docstring states it is not a real vessel, so it is not a defect in the demonstration. A heading-dependent result from it is not established, and a file RAO is needed [S, T].</li>
+<li><b>F27, open (revision P).</b> <code>generic_vessel_rao</code> ignores the heading. With <a href="https://www.orcina.com/webhelp/OrcaFlex/Content/html/Directionconventions.htm">wave travel measured from +x</a>, roll in head seas (180 deg) equals roll in beam seas (90 deg), ratio {wkf['f27_roll_head_over_beam']:g}. The docstring states it is not a real vessel, so it is not a defect in the demonstration. A heading-dependent result from it is not established, and a file RAO is needed [S, T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -1088,9 +1090,9 @@ Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
 carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
 (F12: zero or non-integer component counts; F13: a non-finite heading).
 
-Revision E reviews `wave_forecast`: the predictable-zone width of two equal
-components is worked by hand (1000 / g = 101.971621 s for a 1000 m aperture),
-and three input faults are fixed (F14: zero frequency bins; F15: a non-finite
+Revision E checks the group-arrival time spread from `wave_forecast` for two
+equal components (1000 / g = 101.971621 s for a 1000 m aperture). The prediction
+horizon is NOT_EVALUATED. Three input faults are fixed (F14: zero frequency bins; F15: a non-finite
 mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
 
 Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
@@ -1104,9 +1106,10 @@ input faults are fixed (F17: an infinite time stamp; F18: a NaN or boolean
 window length; F19: a negative, NaN or infinite `noise_std`).
 
 Revision H reviews `reference_compare`: a 1 m, 10 s cosine against s times
-itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
-fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
-refused instead of returning NaN in a bin with samples).
+itself gives nrmse = |1 - s| in each 20 s bin. Before F20, a NaN phase or
+heading or an infinite amplitude returned NaN in populated bins.
+`amplitude=True` was read as 1 m and could give zero error against the
+matching cosine. The comparator now rejects all these inputs.
 
 Revision `I` reviews `recalibrate`: a measured heave of 2 x + 0.5 against the
 forecast x gives gain 2 and bias 0.5, worked by hand, and F21 is fixed (a DOF
@@ -1148,7 +1151,9 @@ No defect is found.
 Revision P works `workflow` by hand: the generic RAO at resonance has
 amplitude 1 / (2 zeta), lagging by 90 deg, times its roll-off and wave-number
 factors (heave 1.979656 m/m,
-pitch 3.126409 deg/m, roll 11.910291 deg/m). Two findings are open: F26, an
+pitch 3.126409 deg/m, roll 11.910291 deg/m). The report rounds resonance
+amplitudes and significant motions to 12 decimal places so that differences
+in the last binary digits do not affect a rebuild. Two findings are open: F26, an
 empty config runs a built-in sea, and F27, the generic RAO ignores the heading.
 
 Rebuild from the repository root:

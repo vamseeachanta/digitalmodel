@@ -38,14 +38,15 @@ rotor thrust is applied in this case.
 | Heave hydrostatic stiffness | 3.820 MN/m | 3.836 MN/m | Table 4-6 | 2 % | −0.41 % |
 | Pitch hydrostatic stiffness, weight term excluded | −380.7 MN·m/rad | −377.6 MN·m/rad | Table 4-6 | 3 % | +0.83 % |
 | Mooring vertical load, undisplaced | −1.887 MN | −1.839 MN | Eq. (5-14) | 3 % | +2.60 % |
-| Mooring stiffness, surge | 70.1 kN/m | 70.8 kN/m | Eq. (5-15) | 3 % | −0.94 % |
+| Mooring stiffness, surge | 70.1 kN/m | 70.8 kN/m | Eq. (5-15) | 3 % | −0.96 % |
 | Mooring stiffness, heave | 19.08 kN/m | 19.1 kN/m | Eq. (5-15) | 3 % | −0.10 % |
 | Mooring stiffness, pitch | 86.7 MN·m/rad | 87.3 MN·m/rad | Eq. (5-15) | 3 % | −0.68 % |
 | Mooring stiffness, yaw | 116.1 MN·m/rad | 117 MN·m/rad | Eq. (5-15) | 3 % | −0.78 % |
-| Mooring stiffness, surge–pitch | −105.0 kN/rad | −108 kN/rad | Eq. (5-15) | 5 % | −2.75 % |
+| Mooring stiffness, surge–pitch | −103.2 kN/rad | −108 kN/rad | Eq. (5-15) | 5 % | −4.46 % |
 
 Table 1. Hydrostatic and mooring checks against Robertson et al. (2014),
-NREL/TP-5000-60601.
+NREL/TP-5000-60601. The mooring checks use zero displacement in all six
+degrees of freedom. The natural periods use the still-water equilibrium.
 
 In still water the model is almost exactly balanced. It settles 0.5 mm higher
 and trims −0.07°, and each fairlead carries 1,098 kN.
@@ -133,7 +134,9 @@ values with tolerances. The OC4 basis carries no rotor thrust and no sea state,
 so only still-water cases are prepared.
 `scripts/fowt/write_oc4_run_packages.py <output_dir>` regenerates them. Regeneration replaces a package only when every file in it is one
 the script wrote, unchanged; a folder holding anything else, such as saved
-solver results, is refused and left as it is.
+solver results, is refused and left as it is. The writer checks the root
+`index.json` against `.oc4-index.sha256` before regenerating cases. For older
+packages without this record, use a fresh output directory.
 
 | Package | Expected comparator |
 |---|---|

@@ -94,6 +94,20 @@ def test_changed_resistivity():
     assert next(b for b in blocks(anode_design_report(routed)) if isinstance(b, StatusBlock)).status == "FAIL"
 
 
+def test_changed_count_keeps_published_output_only():
+    """Xu (2023), p. 242 gives 569 anodes and a final output of 3.63 A each."""
+    cfg = case()
+    cfg["inputs"]["anode"]["count"] = 400
+    spec = report(cfg)
+    summary = spec.sections[0].blocks[0].markdown
+    assert "checked 400-anode arrangement" in summary
+    assert "published 400-anode arrangement" not in summary
+    table = next(b for b in blocks(spec) if isinstance(b, TableBlock)
+                 and b.title.startswith("Installed arrangement:"))
+    final = next(row for row in table.rows if row[0] == "Final current")
+    assert final[3] == "1452.000" and final[5] == "FAIL"
+
+
 @pytest.mark.parametrize("edition", ["2021-05", 2021, np.int32(2021)])
 def test_equivalent_b401_edition_keeps_installed_verdict(edition):
     """Xu (2023), p. 242 gives 569 units at 3.63 A each at end of life."""

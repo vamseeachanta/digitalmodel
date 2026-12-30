@@ -91,7 +91,7 @@ def assert_cpt_oracle(data):
 
 
 def assert_normalise_oracle(data):
-    """Revision F: normalise_cpt on the revision E rows, R09 eqs. 5-7 by hand."""
+    """Revision F: normalise_cpt on the revision E rows, R09 eqs. 2 and 5-7 by hand."""
     nc = data["cpt_normalise"]
     pa = 1.0e5
     hand = [(950e3, 20e3, 40e3), (1880e3, 30e3, 80e3)]
@@ -1721,3 +1721,8 @@ def test_elevated_load_uses_base_moment_in_both_checks():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for expression in ("M_base = M + H h", "e = M_base / V", "V &times; B / (2 M_base)"):
         assert expression in page
+
+
+def test_friction_ratio_equation_source():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "R09 Eq. 2 for F<sub>r</sub> and Eqs. 5-7" in page

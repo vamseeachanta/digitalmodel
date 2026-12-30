@@ -248,6 +248,17 @@ def test_reference_compare_hand_cases_and_refusals():
     assert "amplitude" in rc["infinite_amplitude_refusal"] and "amplitude" in rc["bool_amplitude_refusal"]
 
 
+@pytest.mark.parametrize("path", [
+    REPORT / "README.md", ROOT / "changelog.d/7107-reference-compare-report-h.md",
+])
+def test_boolean_amplitude_history(path):
+    if path.parent.name == "changelog.d" and not path.exists():
+        path = ROOT / "CHANGELOG.md"  # Fragments are folded at release.
+    summary = " ".join(path.read_text(encoding="utf-8").split())
+    assert "`amplitude=True` was read as 1 m" in summary
+    assert "infinite amplitude returned NaN" in summary
+
+
 def test_committed_reference_compare_results_match_hand_case():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert data["reference_compare"]["cases"]["negative"]["nrmse"] == pytest.approx([2.0, 2.0], abs=1e-12)
@@ -481,3 +492,19 @@ def test_dropout_scope_depends_on_governing_quantity():
         assert "latest governing value" in text
         assert "non-finite governing value" in text
         assert "heave dropout at 3 s" in text
+
+
+def test_group_arrival_spread_does_not_establish_a_prediction_horizon():
+    from digitalmodel.motion_forecast.models import WaveComponent
+    from digitalmodel.motion_forecast.wave_forecast import dpz_horizon
+
+    # At the downstream edge the fastest group crosses the observed interval first.
+    waves = [WaveComponent(w, 1.0, 0.0, 0.0) for w in (0.5, 1.25)]
+    fastest_transit = 1000 * 2 * 0.5 / 9.80665
+    assert dpz_horizon(waves, aperture=1000) == pytest.approx(1.5 * fastest_transit)
+    for name in ("index.html", "changes.json", "README.md"):
+        text = (REPORT / name).read_text(encoding="utf-8")
+        assert "group-arrival time spread" in text
+        assert "predictable-zone width" not in text
+    section = (REPORT / "index.html").read_text(encoding="utf-8").split("<h3>5.4")[1].split("</p>")[0]
+    assert "prediction horizon" in section and "NOT_EVALUATED" in section

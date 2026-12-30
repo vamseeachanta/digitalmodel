@@ -385,7 +385,9 @@ def verification_summary(inputs: Mapping[str, Any], results: Mapping[str, Any],
             finding = published_recommendations(inputs, results, options)[0] + " "
         if measured_failure(inputs) and not options_available:
             finding = "Retrofit sizing is not evaluated: complete demand, output, mass and arrangement data are required. "
-        return (f"The published {ver['anode_count']}-anode arrangement is analysed against "
+        count = ver["anode_count"]
+        source = "published" if count == targets.get("count", {}).get("printed") else "checked"
+        return (f"The {source} {count}-anode arrangement is analysed against "
                 "the paper's printed outputs and the measured potentials. " + statement +
                 " Computed initial, mean and final demands reproduce the printed totals "
                 f"within {bound:.1f}%. " + finding +
