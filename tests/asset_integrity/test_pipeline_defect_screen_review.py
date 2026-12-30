@@ -199,3 +199,28 @@ def test_screen_rejects_missing_thickness_even_with_valid_backing_data(reference
     reference["grid"] = np.ma.array(reference["grid"], mask=[[0, 0], [1, 0], [0, 0]])
     with pytest.raises(ValueError, match="grid"):
         assess(reference)
+
+
+def test_screen_rejects_masked_row_in_grid(reference):
+    # Only five of six cells were measured. The hidden 0.375 in would
+    # imply 0.375 - 0.375 = 0 in loss where no loss can be established.
+    row = [0.375, 0.375]
+    reference["grid"] = [row, np.ma.array(row, mask=[True, False]), row]
+    with pytest.raises(ValueError, match="grid"):
+        assess(reference)
+
+
+@pytest.mark.parametrize("key,values", [
+    ("axial_positions_in", [0, np.ma.array(4, mask=True), 8]),
+    ("grid", [[1], [np.ma.array(1, mask=True)], [1]]),
+    ("axial_positions_in", [0, np.array(True), 8]),
+    ("grid", [[1.0], [np.array(True)], [1.0]]),
+])
+def test_screen_rejects_missing_or_boolean_scalar_arrays(reference, key, values):
+    # A missing station cannot establish spacing. True cannot establish
+    # a 1 in station or a full 1.000 in wall with zero loss.
+    if key == "grid":
+        reference["nominal_wt_in"] = 1.0
+    reference[key] = values
+    with pytest.raises(ValueError, match=key):
+        assess(reference)

@@ -17,13 +17,20 @@ def _measurement_array(inputs, key):
     if key not in inputs:
         raise ValueError(f"Missing measurement field: {key}")
     values = inputs[key]
-    if np.ma.is_masked(values):
-        raise ValueError(f"{key} contains masked measurements")
-    # NumPy promotes booleans in mixed sequences to 0 or 1 before dtype checks.
-    if not isinstance(values, np.ndarray) and any(
-        isinstance(v, (bool, np.bool_)) for v in np.asarray(values, dtype=object).flat
+    # Stacking individual scan rows can discard their masks.
+    if np.ma.is_masked(values) or (
+        isinstance(values, (list, tuple)) and any(np.ma.is_masked(row) for row in values)
     ):
-        raise ValueError(f"{key} contains boolean measurements")
+        raise ValueError(f"{key} contains masked measurements")
+    # Inspect scalar arrays before mixed sequences promote booleans to 0 or 1.
+    if not isinstance(values, np.ndarray):
+        for value in np.asarray(values, dtype=object).flat:
+            if isinstance(value, np.ndarray) and value.ndim == 0:
+                if np.ma.is_masked(value):
+                    raise ValueError(f"{key} contains masked measurements")
+                value = value.item()
+            if isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"{key} contains boolean measurements")
     array = np.asarray(values)
     if array.dtype.kind not in "iuf":
         raise ValueError(f"{key} requires real numerical measurements")
