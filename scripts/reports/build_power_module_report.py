@@ -17,7 +17,7 @@ commissioning/test_sequence_validator and records F20; revision Q reviews
 microgrid/microgrid_ems, fixes F21 and records F22; revision R reviews
 protocols/iec61850_goose, fixes F24 and records F23; revision S reviews
 datacenter/topology and datacenter/validator and fixes F25; revision T
-reviews datacenter/critical_power_capacity."""
+reviews datacenter/critical_power_capacity. Revision U closes F20 and F22."""
 
 import argparse
 import ast
@@ -264,6 +264,14 @@ CHANGES = [{
         "units at q 0.02 (binomial 0.941192, 0.057624, 0.001176, 8e-6; LOLP 0.001184 at "
         "900 kW, 10.372 h a year). No defect found; no published value change."
     ),
+}, {
+    "revision": "U", "date": "2026-12-29",
+    "change": (
+        "F20 and F22 fixed. Commissioning rejects duplicate results and checks prerequisite "
+        "order. Each battery respects its rating and shares the controller limit. The "
+        "30 kW asset now supplies 30 kW instead of 50 kW. Relay grading includes ideal "
+        "instantaneous operation. GOOSE checks integer identifiers and dataset references."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/microgrid/droop_control.py",
@@ -351,7 +359,7 @@ INVENTORY_M = {
     "CurveType": ("-", "Moderately, very or extremely inverse, or definite time."),
     "OvercurrentRelay": (
         "Pickup [A] and time dial, positive and finite; instantaneous pickup [A], positive and finite or None.",
-        "Settings; the instantaneous pickup is stored only. ValueError on invalid numbers."),
+        "Settings; the instantaneous pickup is used only by coordination_check, as an ideal 0 s element. ValueError on invalid numbers."),
     "DifferentialRelay": (
         "Slope [%] in (0, 100]; minimum operate current [A], positive and finite; restraint current [A], "
         "finite and not negative.",
@@ -363,8 +371,9 @@ INVENTORY_M = {
         "Upstream and downstream relays, fault current [A], required margin [s], finite and not negative.",
         "Pass flag, margin, upstream and downstream times [s]."),
     "time_current_intersection": (
-        "Two relays, current range [A], tolerance [A], iteration limit.",
-        "Current [A] and time [s] where the curves cross, by bisection, or None."),
+        "Two relays, two finite nonnegative bounds [A], finite positive tolerance [A], "
+        "nonnegative integer iteration limit.",
+        "First detected timed crossing [A, s] by ascending scan and bisection, or None."),
 }
 INVENTORY_O = {
     "ArcFlashResult": ("-", "Lee result: incident energy [J/cm2 and cal/cm2], boundary [mm], boundary "
@@ -386,9 +395,10 @@ INVENTORY_Q = {
         "DER assets (id, type, capacity [kW], marginal cost [$/kWh], priority >= 1, "
         "available); BESSController; IslandDetector.",
         "merit_order_dispatch: kW per asset in (priority, cost) order, the BESS limited by "
-        "its controller; update: islands on a detector trip and returns the state (grid "
-        "import or unserved load [kW]); black_start needs SOC >= 0.30; reconnect. "
-        "ValueError on a non-finite, negative or boolean load."),
+        "its rating and the shared controller budget. The update method reports grid "
+        "import or unserved load [kW]. Black start needs SOC >= 0.30. "
+        "Requires a finite nonnegative real load, SOC within the configured limits "
+        "and finite nonnegative discharge."),
 }
 INVENTORY_R = {
     "LogicalNodeType": ("-", "Seven logical node classes: XCBR, XSWI, CSWI, PTOC, PDIF, MMXU, CILO."),
@@ -397,15 +407,15 @@ INVENTORY_R = {
     "GOOSEDataset": ("Dataset reference; attributes.", "ValueError when there is no attribute."),
     "GOOSEControlBlock": ("Control block and dataset references; app_id; conf_rev; "
                           "max_time_ms and min_time_ms [ms].",
-                          "ValueError when app_id is outside 0x0000 to 0x3FFF; times not checked."),
+                          "ValueError unless app_id is a Python integer from 0x0000 to 0x3FFF; times not checked."),
     "GOOSEPublisher": ("IED name; access point; logical device; control block; dataset.",
                        "Publisher record."),
     "GOOSESubscriber": ("IED name; subscribed app_id and dataset reference; input names.",
                         "Subscriber record."),
     "LogicalNode": ("LogicalNodeType; instance; description.", "Logical node record."),
-    "validate_dataset": ("GOOSEDataset.", "pass and issues: duplicate attribute names."),
+    "validate_dataset": ("GOOSEDataset.", "Reports duplicate names and invalid typed values."),
     "validate_binding": ("GOOSEPublisher; GOOSESubscriber.",
-                         "pass and issues: app_id or dataset reference mismatch, and each input "
+                         "Reports missing dataset references, identifier or reference mismatches, and each input "
                          "the dataset does not carry."),
     "generate_scl_structure": ("GOOSEPublisher.",
                                "Nested dict IED > AccessPoint > Server > LDevice > LN0 with "
@@ -452,7 +462,8 @@ INVENTORY_P = {
         "depending on the step before; generate_all_phases; validate_dependencies (unknown ids)."),
     "TestResultsValidator": (
         "Expected sequence; results as records or a CSV file.",
-        "validate: passed, failed and not_run counts and errors; a pass that misses an inclusive "
+        "validate returns counts and errors. Duplicate step ids raise ValueError. "
+        "A pass that misses an inclusive "
         "R >= or R <= limit in Ohm, kOhm, MOhm or GOhm is judged a fail. generate_punch_list: one "
         "critical item per fail; CSV and Markdown export."),
 }
@@ -691,7 +702,9 @@ def calculate_commissioning():
         "below_limit": validator.validate(below),
         "below_limit_punch": [f"{p.step_id} {p.severity}: {p.description}"
                               for p in validator.generate_punch_list(below)],
-        "f20_duplicate": validator.validate([result("pass", COMMISSIONING["at_limit"]), result("fail", "")]),
+        "f20_duplicate": refused(lambda: validator.validate([
+            result("pass", COMMISSIONING["at_limit"]), result("fail", ""),
+        ])),
     }
 
 
@@ -1047,16 +1060,16 @@ nav a {{ margin-right: 1em; }}
 <p><code>{MODULE_L}</code> (revision L) fits f(t) = a + b t to the samples by least squares and reports ROCOF = b = S<sub>tf</sub> / S<sub>tt</sub>, with S<sub>tt</sub> = &Sigma;(t − t̄)² and S<sub>tf</sub> = &Sigma;(t − t̄)(f − f̄) on centred samples, so that times with a large offset (near 10<sup>9</sup> s) do not cancel the denominator to zero. The vector shift is the smaller angle between two voltage phasor angles, (&theta;<sub>2</sub> − &theta;<sub>1</sub>) mod 360 folded into 0 to 180°. A trip occurs when |ROCOF| or the shift is at or above its threshold. The defaults, 1.0 Hz/s and 10°, are assumed values; a basis in IEEE 1547.4-2011 §6.4 is not established [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_L, INVENTORY_L)}</tbody></table>
 <p class="caption">Table 5b. Module-level public names of <code>{MODULE_L}</code>.</p>
-<p><code>{MODULE_M}</code> (revision M) gives the operating time t = TDS (A / ((I / I<sub>p</sub>)<sup>p</sup> − 1) + B) with the module's moderately, very and extremely inverse constants, named after IEEE C37.112; the constants were not checked against the standard, which is not held [S]. Definite time returns the time dial in seconds. <code>coordination_check</code> passes when the upstream time less the downstream time is at least the required margin, 0.3 s by default; no source for the default is cited [S]. The instantaneous pickup and the differential settings are stored only: no instantaneous or differential trip is computed.</p>
+<p><code>{MODULE_M}</code> (revision M) gives the operating time t = TDS (A / ((I / I<sub>p</sub>)<sup>p</sup> − 1) + B) with the module's moderately, very and extremely inverse constants, named after IEEE C37.112; the constants were not checked against the standard, which is not held [S]. Definite time returns the time dial in seconds. <code>coordination_check</code> passes when the upstream time less the downstream time is at least the required margin, 0.3 s by default; no source for the default is cited [S]. <code>coordination_check</code> treats a relay whose instantaneous pickup is at or below the fault current as an ideal instantaneous element operating in 0 s, without breaker opening time; the timed-curve functions ignore the instantaneous pickup. The differential settings are stored only: no differential trip is computed.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_M, INVENTORY_M)}</tbody></table>
 <p class="caption">Table 5c. Module-level public names of <code>{MODULE_M}</code>.</p>
 <p><code>{MODULE_O}</code> (revision O) gives the Ralph Lee (1982) incident energy E = 2.142 × 10<sup>6</sup> V I<sub>bf</sub> t / D² in J/cm² (V in kV, I<sub>bf</sub> in kA, t in s, D in mm) and the boundary D<sub>B</sub> = √(2.142 × 10<sup>6</sup> V I<sub>bf</sub> t / E<sub>B</sub>) at E<sub>B</sub> = 1.2 cal/cm² (5.0208 J/cm²) unless the caller sets it. Inshaw and Wilson (2004), eqs (9) and (11), state the cal/cm² form with 5.12 × 10<sup>5</sup> [P]. The voltage flag checks only 0.208 to 15 kV and does not establish applicability; no PPE category is assigned. <code>arc_flash_incident_energy</code> uses Lee above 15 kV for open-air electrodes and the IEEE 1584-2018 VCB model from 0.208 to 15 kV; the VCB coefficients come from a public third-party implementation and were not checked against the standard, which is not held [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_O, INVENTORY_O)}</tbody></table>
 <p class="caption">Table 5d. Module-level public names of <code>{MODULE_O}</code>.</p>
-<p><code>{MODULE_P}</code> (revision P) builds a fixed sequence per phase from five template steps, each depending on the step before, then adds one step per subsystem. It judges only a criterion of the form R &gt;= x or R &lt;= x in Ohm, kOhm, MOhm or GOhm, inclusive, in exact decimal arithmetic; any other criterion, such as R &gt;= 1 MOhm per km, keeps the stated status. The template criteria (for example 100 MOhm insulation resistance at 1 kV DC and 1 Ohm grounding resistance) are module choices with no cited standard [S]. Dependencies are listed but not enforced: a pass on a step whose predecessor failed is counted [S].</p>
+<p><code>{MODULE_P}</code> (revision P) builds a fixed sequence per phase from five template steps, each depending on the step before, then adds one step per subsystem. It judges only a criterion of the form R &gt;= x or R &lt;= x in Ohm, kOhm, MOhm or GOhm, inclusive, in exact decimal arithmetic; any other criterion, such as R &gt;= 1 MOhm per km, keeps the stated status. The template criteria (for example 100 MOhm insulation resistance at 1 kV DC and 1 Ohm grounding resistance) are module choices with no cited standard [S]. A pass requires credited prerequisites. Each prerequisite period must end by the dependent start. Two dates on the same day cannot establish order. A blocked step counts as unrun and cannot satisfy later prerequisites. A malformed UTC offset cannot establish order [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_P, INVENTORY_P)}</tbody></table>
 <p class="caption">Table 5e. Module-level public names of <code>{MODULE_P}</code>.</p>
-<p><code>{MODULE_Q}</code> (revision Q) dispatches the available assets in (priority, marginal cost) order until the load is met; a BESS asset is limited by its controller's discharge limit, which in island mode adds a 0.20 SOC reserve to the floor. Grid-connected, the grid covers any shortfall; once the island detector trips, the shortfall is unserved load. The merit order, the 0.20 island reserve and the 0.30 black-start SOC are module choices; the docstring names IEEE 1547.4-2011 but no clause [S].</p>
+<p><code>{MODULE_Q}</code> (revision Q) dispatches the available assets in (priority, marginal cost) order until the load is met; each battery respects its own rating and shares the controller discharge limit, which in island mode adds a 0.20 SOC reserve to the floor. Grid-connected, the grid covers any shortfall; once the island detector trips, the shortfall is unserved load. The merit order, the 0.20 island reserve and the 0.30 black-start SOC are module choices; the docstring names IEEE 1547.4-2011 but no clause [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_Q, INVENTORY_Q)}</tbody></table>
 <p class="caption">Table 5f. Module-level public names of <code>{MODULE_Q}</code>.</p>
 <p><code>{MODULE_R}</code> (revision R) holds data classes for GOOSE publishers, subscribers, datasets and control blocks, two validators and an SCL-like dictionary. It sends and parses no frame and holds no timing model. The app_id range 0x0000 to 0x3FFF is a module choice that its docstring attributes to IEC 61850-8-1 without a clause; the clause is not checked here [S].</p>
@@ -1142,13 +1155,13 @@ nav a {{ margin-right: 1em; }}
 <li><b>F17, fixed in revision M.</b> <code>coordination_check</code> compared the margin with any requested value. With <code>min_margin_s</code> = −2 s, an upstream relay at 0.5 s and a downstream relay at 2.0 s gave a margin of −1.5 s and passed, although the backup trips first. A NaN margin never passed and gave no reason. Both are now refused (<code>{esc(gr['f17_negative_margin'])}</code>; <code>{esc(gr['f17_nan_margin'])}</code>) [S, T].</li>
 <li><b>F18, fixed in revision M.</b> <code>DifferentialRelay</code> checked the minimum operate current with <code>&lt;= 0</code>, which NaN passes, and did not check the restraint current; <code>OvercurrentRelay</code> did not check the instantaneous pickup. A NaN, infinite or negative setting was stored. Each is now refused (<code>{esc(gr['f18_nan_minimum_operate'])}</code>; <code>{esc(gr['f18_negative_restraint'])}</code>; <code>{esc(gr['f18_zero_instantaneous'])}</code>) [S, T].</li>
 <li><b>F19, open.</b> <code>arc_flash_incident_energy_lee</code> accepts any positive working distance, while <code>arc_flash_incident_energy</code> refuses distances below 305 mm (<code>{esc(ar['f19_dispatcher_100_mm'])}</code>). At 100 mm the Lee interface returns {ar['f19_lee_100_mm_j_per_cm2']:,.1f} J/cm², 914.4² / 100² times the 914.4 mm value, with no warning. Whether the Lee interface should share the floor is not established; its Deckhand tool takes the same inputs [S, T].</li>
-<li><b>F20, open.</b> <code>TestResultsValidator.validate</code> counts every result row, so two rows for one step are both counted: a pass and a fail for FAT-001 give passed {cm["f20_duplicate"]["passed"]}, failed {cm["f20_duplicate"]["failed"]} and not run {cm["f20_duplicate"]["not_run"]}, seven outcomes for six steps, with no error. Whether a retest row should replace the earlier one, or a duplicate should be refused, is not established; the module states no rule [S, T].</li>
+<li><b>F20, fixed in revision U.</b> The validator rejects a pass and a fail for the same step before counting results. The duplicate FAT-001 example produces <code>{esc(cm["f20_duplicate"])}</code> [S, T].</li>
 <li><b>F21, fixed in revision Q.</b> <code>MicrogridEMS.merit_order_dispatch</code> and <code>update</code> took any load. A NaN load failed <code>remaining &lt;= 0</code> and <code>min</code> returned NaN, so every asset was dispatched NaN kW; an infinite load dispatched every asset at its limit and reported infinite unserved load; <code>True</code> was read as 1 kW. The load is now a real number, finite and &ge; 0: <code>{esc(em['f21_nan_load'])}</code>; <code>{esc(em['f21_negative_load'])}</code> [S, T].</li>
-<li><b>F22, open.</b> The dispatch of a BESS asset uses the controller's discharge limit and not the asset's <code>capacity_kw</code>: a 30 kW BESS asset with a 50 kW controller is dispatched {em['f22_bess_dispatch_kw']:g} kW at 600 kW load. Which of the two ratings governs is not stated in the module, so the change waits for a method decision [S].</li>
+<li><b>F22, fixed in revision U.</b> After 300 kW of PV generation the 600 kW load leaves 300 kW to serve. The smallest of that demand, the 50 kW controller limit and the 30 kW battery rating is 30 kW. Dispatch gives {em['f22_bess_dispatch_kw']:g} kW [S, T].</li>
 <li><b>F23, open.</b> <code>GOOSEControlBlock</code> checks app_id only. A block with min_time_ms {go['inputs']['f23_times_ms'][0]} above max_time_ms {go['inputs']['max_time_ms']} is {esc(go['f23_min_above_max'])}, and a min_time_ms of {go['inputs']['f23_times_ms'][1]} is {esc(go['f23_zero_min'])}. The module states no rule for the retransmission times and no published limit is held here, so the change waits for a cited basis [S, T].</li>
 <li><b>F24, fixed in revision R.</b> <code>validate_binding</code> compared app_id and the dataset reference but did not read <code>GOOSESubscriber.inputs</code>, which the module documents as the attribute names consumed from the dataset. A subscriber consuming an attribute the dataset does not carry passed. Each missing input is now listed once as an issue [S, T].</li>
 <li><b>F25, fixed in revision S.</b> <code>TopologyValidator.find_spofs</code> counted every listing of a component instance, so a breaker listed twice in path A of two paths reached the count of two and was reported as a single point of failure shared by both paths, although path B does not contain it. Each path now counts a component once; the module gives {len(dc['f25_spofs_repeated_in_one_path'])} SPOFs for that case [S, T].</li>
-<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>microgrid_ems</code> and the rest of <code>microgrid</code>. For <code>datacenter</code>: campus cost and economics, the cooling plant, commissioning, the block-redundant and maintenance-mode paths of <code>critical_power_capacity</code> and a textbook capacity-outage example with a printed page, the ABS checks and EPW weather; power-factor and load-dependent loss models, and any equivalence of the local levels to Uptime Institute tiers. For <code>protocols</code>: frame encoding, retransmission timing and the IEC 61850-8-1 clauses behind the app_id range. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, instantaneous and differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
+<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>microgrid_ems</code> and the rest of <code>microgrid</code>. For <code>datacenter</code>: campus cost and economics, the cooling plant, commissioning, the block-redundant and maintenance-mode paths of <code>critical_power_capacity</code> and a textbook capacity-outage example with a printed page, the ABS checks and EPW weather; power-factor and load-dependent loss models, and any equivalence of the local levels to Uptime Institute tiers. For <code>protocols</code>: frame encoding, retransmission timing and the IEC 61850-8-1 clauses behind the app_id range. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, breaker opening time after an instantaneous trip, differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>For the load flow, PV reactive limits should be applied (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
@@ -1240,15 +1253,17 @@ is not evaluated.
 Revision P reviews `{MODULE_P}`: the FAT sequence with one subsystem
 (six chained steps) and the inclusive FAT-001 limit of 100 MOhm are worked by
 hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
-fail with a critical punch item. F20 is open: two results for one step are
-both counted with no error.
+fail with a critical punch item. Revision U closes F20 by rejecting duplicate
+results before counting steps. Each prerequisite must pass and its entire
+timestamp period must end by the dependent step's start. Two date-only
+entries on the same day leave the dependent step unrun.
 
 Revision Q reviews `{MODULE_Q}`: the merit-order dispatch of a PV, BESS and
 diesel fleet is worked by hand (600 kW as 300, 50 and 250 kW grid-connected;
 300, 20 and 280 kW islanded) and one islanded cycle at 900 kW leaves 180 kW
 unserved. It fixes F21 (a NaN, infinite, negative or boolean load was taken;
-NaN was dispatched to every asset). F22 is open: the BESS asset's
-`capacity_kw` is not used in dispatch.
+NaN was dispatched to every asset). Revision U closes F22 by applying each
+battery rating and sharing one discharge limit across the fleet.
 
 Revision R reviews `{MODULE_R}`: the SCL structure of one publisher is
 worked by hand (appID 0x1, two FCDA entries) with three binding cases. It

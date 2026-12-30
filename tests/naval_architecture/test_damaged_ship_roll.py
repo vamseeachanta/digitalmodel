@@ -250,3 +250,35 @@ def test_damaged_dtmb_5415_period_discrepancy():
     # Pin the disagreement, not an engineering acceptance tolerance.
     assert error == pytest.approx(0.088796, abs=1e-6)
     assert result.margin_deg is None
+
+
+def test_damaged_dtmb_5415_inertia_bounds_bracket_measured_period():
+    """Second reader (#9478): the measured 1.518 s lies between two inertia bounds.
+
+    Begovic et al., STAB 2015, Table 1 (p. 503): intact model 63.5 kg,
+    kxx in water 0.136 m; Table 2 (p. 504): damaged 0.083 t, of which 0.019 t
+    floodwater; Table 3: damaged T4 = 1.518 s. The pinned +8.88 % case keeps
+    the 0.136 m radius at 83 kg, so the floodwater rolls as part of the hull.
+    If it adds no roll inertia, I = 63.5 x 0.136^2 kg m^2 and
+    Tn = 2 pi sqrt(I / (83 g GM)) = 1.445659 s, 4.77 % below the measurement.
+    """
+    water = roll.Floodwater(0.478, 0.382, 0.145, 1, 1000, 0.1)
+    gm = 0.054 - 1000 * 0.478 * 0.382**3 / (12 * 83)
+    common = dict(
+        displacement_t=0.083,
+        damaged_gm_m=gm,
+        gz_curve=None,
+        linear_limit_deg=1,
+        effective_radius_m=None,
+        floodwater=water,
+        wave_height_m=0,
+        wave_period_s=2,
+        damping=0.05,
+    )
+    hull_only = screen(**common, effective_inertia_kg_m2=63.5 * 0.136**2)
+    with_water = screen(**common, effective_inertia_kg_m2=83 * 0.136**2)
+    by_hand = 2 * math.pi * math.sqrt(63.5 * 0.136**2 / (83 * 9.81 * gm))
+    assert hull_only.natural_period_s == pytest.approx(by_hand, rel=1e-6)
+    assert hull_only.natural_period_s == pytest.approx(1.445659, abs=1e-6)
+    assert with_water.natural_period_s == pytest.approx(1.652792, abs=1e-6)
+    assert hull_only.natural_period_s < 1.518 < with_water.natural_period_s

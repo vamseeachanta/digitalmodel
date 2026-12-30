@@ -82,6 +82,14 @@ def test_unknown_class_key_in_source_is_refused():
         assert key in str(err.value)
 
 
+@pytest.mark.parametrize("source", ["", None, 0, False, ["hp_flexrig"], {"name": "hp_flexrig"}])
+def test_invalid_explicit_source_cannot_qualify_through_overrides(source):
+    candidate = {"id": "r", "overrides": RIG_CLASS_DEFAULTS["hp_flexrig"]}
+    assert assess({"candidate_rigs": [candidate]})["ranked_rigs"][0]["qualified"]
+    with pytest.raises(ValueError, match="unknown rig class source"):
+        assess({"candidate_rigs": [{**candidate, "source": source}]})
+
+
 def test_a_rig_without_source_is_still_built_from_its_overrides():
     rig = resolve_rig({"id": "own", "overrides": {"hookload_lbf": 750000}})
     assert rig["rig_id"] == "own" and rig["hookload_lbf"] == 750000
