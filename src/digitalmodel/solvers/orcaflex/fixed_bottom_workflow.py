@@ -196,6 +196,8 @@ def validate_export(case: dict[str, Any], result: dict[str, Any]) -> dict[str, A
     previous = None
     selected = []
     for sample in samples:
+        if not isinstance(sample, dict):
+            raise ValueError("sample: object required")
         time = number(sample.get("time_s"), "time_s")
         if previous is not None and time <= previous:
             raise ValueError("sample times must increase strictly")
@@ -270,6 +272,8 @@ def analyse(
     synthetic_flags = set()
     versions = set()
     for result in exports:
+        if not isinstance(result, dict):
+            raise ValueError("export: object required")
         key = result.get("case_id")
         if key not in case_map or key in seen:
             raise ValueError("unknown or duplicate export case")
