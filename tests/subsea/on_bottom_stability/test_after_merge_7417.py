@@ -148,3 +148,17 @@ def test_a_fully_missing_column_is_named():
     with pytest.raises(ValueError, match="needs 'name'"):
         expand_cases(**_kwargs(peak_load_sets=[{"peak_horizontal_n_per_m": 1.0,
                                                 "peak_lift_n_per_m": 1.0}]))
+
+
+def test_density_required_for_any_coated_pipe():
+    bare = expand_cases(**_kwargs(coating_thicknesses_m=[0], coating_density_kgm3=0))[0]
+    assert evaluate_case(bare)["submerged_weight_n_per_m"] == pytest.approx(127.640, abs=0.001)
+    with pytest.raises(ValueError, match="coating_density_kgm3"):
+        expand_cases(**_kwargs(coating_thicknesses_m=[0, 0.04], coating_density_kgm3=0))
+
+
+def test_peak_load_symbols_match_the_catalogue():
+    case = expand_cases(**_kwargs())[0]
+    assert "locator assumed" in case["method"]
+    basis = case["load_case"]["load_basis"]
+    assert "C_Y* (Table 3-9)" in basis and "C_Z* (Table 3-10)" in basis
