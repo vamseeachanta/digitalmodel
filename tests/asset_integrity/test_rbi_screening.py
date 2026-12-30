@@ -578,3 +578,85 @@ def test_register_accepts_numpy_and_decimal_text_rates(rate):
     frame.loc[0, "corrosion_rate_mm_per_year"] = rate
     row = rbi_rank_register(frame, default_cof="A").iloc[0]
     assert row.corrosion_rate_mm_yr == pytest.approx(float(str(rate).strip()))
+
+
+@pytest.mark.parametrize("settings", [
+    {"rsf": Decimal("0.98999999999999999")},
+    {"rsf": 0.99, "params": RBIParameters(
+        rsf_margin_edges=(Decimal("1.1000000000000001"), 1.05, 1, 0.9))},
+])
+def test_strength_margin_just_below_first_edge(settings):
+    # Life 40 yr gives 1. Strength below the first edge gives 2 x D = 8.
+    result = screen_component("J", "D", current_mm=12, required_mm=10,
+                              corrosion_rate_mm_yr=0.05, rsf_a=0.9, **settings)
+    assert (result.risk_score, result.recommended_interval_yr) == (8, 6)
+
+
+def test_strength_outside_unit_interval_before_rounding():
+    with pytest.raises(ValueError, match="rsf"):
+        pof_category(rsf=Decimal("1.00000000000000001"), rsf_a=0.9)
+
+
+@pytest.mark.parametrize("current, score, years", [(10.7, 12, 4), (10.699999999999998, 16, 2)])
+def test_wall_life_at_and_below_ten_year_edge(current, score, years):
+    # (10.700 - 10.000) / 0.07 = 10 yr. PoF 3 x D = 12, min(5, 4) = 4 yr.
+    result = screen_component("J", "D", current_mm=current, required_mm=10,
+                              corrosion_rate_mm_yr=0.07)
+    assert (result.risk_score, result.recommended_interval_yr) == (score, years)
+
+
+@pytest.mark.parametrize("life, score, years", [(25.4, 12, 4), (25.400000000000002, 8, 6)])
+def test_back_calculated_rate_at_and_below_trend_edge(life, score, years):
+    # 0.250 in x 25.4 / 25.4 yr = 0.25 mm/yr. Life PoF 2 + 1, times D = 12.
+    source = _ffs_result(t_measured_min_in=0.75, t_min_in=0.5, remaining_life_yr=life)
+    result = screen_ffs_result(source, "D")
+    assert (result.risk_score, result.recommended_interval_yr) == (score, years)
+
+
+@pytest.mark.parametrize("edges", [{3: 8, 2: 4, 1: 2, 0: 1}, bytes([3, 2, 1, 0])])
+def test_probability_edges_cannot_be_keys_or_bytes(edges):
+    # Default (13 - 10) / 0.3 = 10 yr, PoF 3 + 1, E gives 20 and 2 yr.
+    with pytest.raises(ValueError, match="life_ratio_edges"):
+        screen_component("J", "E", current_mm=13, required_mm=10, corrosion_rate_mm_yr=0.3,
+                         params=RBIParameters(life_ratio_edges=edges))
+
+
+@pytest.mark.parametrize("change", [
+    {"risk_score": [1, 9]},  # PoF 4 requires a score of 4, 8, 12, 16 or 20.
+    {"cof_category": [1, 3]},  # 4 x 1 cannot give the recorded 16.
+    {"risk_score": ["16.000000000000001", "9"]},
+    {"pof_category": ["4.0000000000000001", "3"]},
+    {"recommended_interval_yr": ["-1e-400", "10"]},
+])
+def test_summary_refuses_impossible_matrix_records(change):
+    with pytest.raises(ValueError, match="invalid rows"):
+        summarize_ranking(_two_ranks().assign(**change))
+
+
+def test_register_requires_a_rate_column():
+    with pytest.raises(ValueError, match="corrosion_rate_mm_per_year"):
+        rbi_rank_register(_numeric_register().drop(columns="corrosion_rate_mm_per_year"),
+                          default_cof="D")
+
+
+def test_summary_requires_unambiguous_columns():
+    with pytest.raises(ValueError, match="no rows"):
+        summarize_ranking(pd.DataFrame())
+    ranks = _two_ranks()
+    with pytest.raises(ValueError, match="risk_score"):
+        summarize_ranking(pd.concat([ranks, ranks[["risk_score"]]], axis=1))
+
+
+@pytest.mark.parametrize("rate", ["-1e-400", "1e-400"])
+def test_nonzero_register_rate_cannot_establish_unbounded_life(rate):
+    with pytest.raises(ValueError, match="corrosion_rate"):
+        rbi_rank_register(_numeric_register().assign(corrosion_rate_mm_per_year=rate),
+                          default_cof="D")
+
+
+def test_register_rate_below_trend_threshold():
+    # 6.350 mm at just below 0.25 mm/yr gives life >25.4 yr, PoF 2, D, cap 6 yr.
+    frame = _numeric_register().assign(measured_avg_wt_mm=16.35,
+                                       corrosion_rate_mm_per_year="0.24999999999999999")
+    row = rbi_rank_register(frame, default_cof="D").iloc[0]
+    assert (row.risk_score, row.recommended_interval_yr) == (8, 6)
