@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import statistics as st
 
+import numpy as np
 import pytest
 
 from digitalmodel.asset_integrity.campaign_comparability import (
@@ -100,6 +101,11 @@ class TestInvarianceFamily:
         with pytest.raises(ValueError):
             invariance_family({1: float("nan")}, {1: 1.0}, [0.0])
 
+    def test_encoded_rates_are_not_byte_values(self):
+        # 2 - 1 * 1 = 1, not 2 - ASCII('1') = -47.
+        with pytest.raises(ValueError, match="rates"):
+            invariance_family({1: 2}, {1: 1}, b"1")
+
     def test_mismatched_campaign_keys_rejected(self):
         with pytest.raises(ValueError):
             invariance_family({1: 1.0}, {2: 1.0}, [0.0])
@@ -144,6 +150,15 @@ class TestReferenceSetSize:
         assert reference_set_size(2.23, 1.0) == 22
         assert reference_set_size(1.0, 1.0) == 7
         assert reference_set_size(0.5, 1.0) == 4
+
+    def test_known_scatter_uses_unrounded_normal_quantile(self):
+        # Invert the two-sided normal interval independently using its CDF.
+        # At the target half-width the coverage crosses 95% at 29 articles.
+        def coverage(m):
+            return math.erf(0.3621 * math.sqrt(m / 2) / 0.9949)
+
+        assert coverage(28) < 0.95 < coverage(29)
+        assert reference_set_size(0.9949, 0.3621, sd_is_estimated=False) == 29
 
     def test_floor_is_two_articles(self):
         assert reference_set_size(0.01, 100.0) == 2
@@ -231,3 +246,14 @@ class TestVarianceBudgetConsistency:
     def test_inconsistent_estimates_are_flagged(self):
         assert not variance_budget(1.0, 3.0).estimates_consistent
         assert variance_budget(7.36, 2.23).estimates_consistent
+
+
+def test_duration_is_not_degrees_of_freedom():
+    duration = np.timedelta64(5, "ns")
+    with pytest.raises(ValueError, match="df"):
+        t_quantile_95(duration)
+
+
+def test_duration_is_not_an_article_limit():
+    with pytest.raises(ValueError, match="max_articles"):
+        reference_set_size(0.5, 1, max_articles=np.timedelta64(5, "ns"))

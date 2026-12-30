@@ -99,12 +99,14 @@ _PART5_LAMBDA_MAX = 20.0
 _DEFAULT_RSF_A = 0.90
 
 
-def _is_finite_number(value) -> bool:
-    return (
-        not isinstance(value, bool)
-        and isinstance(value, numbers.Real)
-        and math.isfinite(value)
-    )
+def _part5_number(name: str, value: float) -> float:
+    """Evaluate the screen in Python floats even for half-precision readings."""
+    if not isinstance(value, numbers.Real):
+        raise ValueError(f"{name} must be a finite number.")
+    try:
+        return finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -201,9 +203,8 @@ def api579_part5_longitudinal_rsf(
         Results with ``10 < lambda <= 20`` are unqualified;
         ``within_lambda_limit`` records only the implementation cutoff.
     """
-    for name, value in (("D", D), ("Tc", Tc), ("s", s), ("tmm", tmm), ("FCA", FCA)):
-        if not _is_finite_number(value):
-            raise ValueError(f"{name}={value!r} must be a finite number.")
+    D, Tc, s = _part5_number("D", D), _part5_number("Tc", Tc), _part5_number("s", s)
+    tmm, FCA = _part5_number("tmm", tmm), _part5_number("FCA", FCA)
     if Tc <= 0 or D <= 0:
         raise ValueError(f"Invalid geometry: D={D}, Tc={Tc} (need both > 0).")
     if tmm < 0:
@@ -215,7 +216,7 @@ def api579_part5_longitudinal_rsf(
         raise ValueError(
             f"measured LTA thickness tmm={tmm} exceeds the reference wall Tc={Tc}.")
     # Unsigned readings can wrap a consumed ligament to a positive thickness.
-    ligament = float(tmm) - float(FCA)
+    ligament = tmm - FCA
     if ligament <= 0:
         raise ValueError(
             f"effective remaining ligament tmm - FCA = {ligament} must be > 0; "
@@ -224,11 +225,14 @@ def api579_part5_longitudinal_rsf(
         raise ValueError(
             f"axial flaw length s={s} must be > 0 for a real metal-loss flaw "
             f"(tmm - FCA = {ligament} < Tc = {Tc}).")
-    if not _is_finite_number(rsf_allowable) or not 0 < rsf_allowable <= 1:
+    rsf_allowable = _part5_number("rsf_allowable", rsf_allowable)
+    if not 0 < rsf_allowable <= 1:
         raise ValueError(
             f"rsf_allowable={rsf_allowable!r} must be finite and in (0, 1].")
-    if MAWP_psi is not None and (not _is_finite_number(MAWP_psi) or MAWP_psi <= 0):
-        raise ValueError(f"MAWP_psi={MAWP_psi!r} must be finite and > 0 when given.")
+    if MAWP_psi is not None:
+        MAWP_psi = _part5_number("MAWP_psi", MAWP_psi)
+        if MAWP_psi <= 0:
+            raise ValueError(f"MAWP_psi={MAWP_psi!r} must be finite and > 0 when given.")
 
     lam = part5_shell_parameter(D, Tc, s)
     Mt = part5_folias_mt(lam)
@@ -298,12 +302,10 @@ def api579_part5_circumferential_netsection(
         E_L, E_C: longitudinal / circumferential weld joint efficiencies
             (default 1.0 for seamless).
     """
-    for name, value in (
-        ("Dm", Dm), ("t", t), ("d", d), ("c", c), ("sigma_flow_psi", sigma_flow_psi),
-        ("E_L", E_L), ("E_C", E_C),
-    ):
-        if not _is_finite_number(value):
-            raise ValueError(f"{name}={value!r} must be a finite number.")
+    Dm, t = _part5_number("Dm", Dm), _part5_number("t", t)
+    d, c = _part5_number("d", d), _part5_number("c", c)
+    sigma_flow_psi = _part5_number("sigma_flow_psi", sigma_flow_psi)
+    E_L, E_C = _part5_number("E_L", E_L), _part5_number("E_C", E_C)
     if Dm <= t or t <= 0:
         raise ValueError(f"Invalid geometry: Dm={Dm}, t={t} (need 0 < t < Dm for a bore).")
     if not (0.0 <= d <= t):
@@ -333,7 +335,8 @@ def api579_part5_circumferential_netsection(
     screen_ok: Optional[bool] = None
     screen_limit = None
     if s is not None:
-        if not _is_finite_number(s) or s < 0:
+        s = _part5_number("s", s)
+        if s < 0:
             raise ValueError(f"axial flaw length s={s} must be finite and >= 0.")
         screen_limit = 2.0 * s * (E_L / E_C)
         screen_ok = within_limit(c, screen_limit)
