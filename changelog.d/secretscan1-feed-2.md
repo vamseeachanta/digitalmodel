@@ -1,0 +1,1 @@
+- The pull request secret scan checks earlier commits after merges, scans two-parent merge resolutions and ignores inline exceptions. It stops on merges with more than two parents.

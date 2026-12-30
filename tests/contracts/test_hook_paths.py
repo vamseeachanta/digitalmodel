@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from pathlib import Path, PureWindowsPath
+import re
 import tomllib
 
 import pytest
@@ -175,12 +176,17 @@ def test_gitleaks_configuration_exists_and_extends_defaults():
     assert config["extend"]["useDefault"] is True
     assert "path" not in config["extend"]
     assert "allowlist" not in config
-    # A rule entry may only exempt paths from one default rule (30 Dec 2026, secret scan of each pull request):
-    # no new or replaced pattern, no regex or stopword exemption, and a reason for each entry.
+    # Only the generic rule may exempt paths. Require a reason and a
+    # repository-relative prefix so a wildcard cannot exempt every file.
     for rule in config.get("rules", []):
         assert set(rule) == {"id", "allowlist"}, rule.get("id")
+        assert rule["id"] == "generic-api-key"
         assert set(rule["allowlist"]) == {"description", "paths"}, rule["id"]
-        assert rule["allowlist"]["description"].strip() and rule["allowlist"]["paths"], rule["id"]
+        allow = rule["allowlist"]
+        assert allow["description"].strip() and allow["paths"], rule["id"]
+        for pattern in allow["paths"]:
+            assert re.match(r"\^(?:\\\.)?[a-zA-Z0-9_-]+", pattern), pattern
+            assert not re.search(pattern, ""), pattern
 
 
 def test_security_hook_identifiers_regression_pin():

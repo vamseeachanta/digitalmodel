@@ -1,12 +1,12 @@
 title = "Repository secret scanning"
 
-# gitleaks 8.21.2 defaults. Used by the pre-commit hook and by the Secret scan workflow, which reads this file from
-# the pull request's base, so a pull request cannot allow its own finding. .gitleaksignore keeps single lines.
+# Gitleaks 8.21.2 defaults for the pre-commit hook and the Secret scan workflow.
+# CI reads this file and .gitleaksignore from the base commit and ignores inline exceptions.
 [extend]
 useDefault = true
 
-# The generic rule reads any long value next to a word such as "key" or "api". In these paths every such value is a
-# file hash or a public identifier, not a credential. Other rules still apply here. Add a path only with its reason.
+# The generic rule flags hashes and identifiers in these paths. The exemption also
+# covers future values there. Other rules still apply. Give a reason for each path.
 [[rules]]
 id = "generic-api-key"
 [rules.allowlist]
