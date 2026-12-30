@@ -203,6 +203,113 @@ def test_inclined_flat_strip_is_refused_beside_a_solid_fin_in_mm(
     assert not (tmp_path / "fin.stl").exists()
 
 
+def test_welding_cannot_give_a_flat_square_volume(tmp_path: Path) -> None:
+    # Only a is within the default weld tolerance of the fin. Snapping it
+    # down by 0.00005 m creates a false volume of 0.00005 / 6 m³.
+    a, b = (-1, 0.5, 1.00005), (-2, 0.5, 1.00005)
+    c, d = (-1, 1.5, 1.00005), (-2, 1.5, 1.00005)
+    square = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    for tris in (FIN + square, square + FIN):
+        with pytest.raises(ValueError, match="volume"):
+            ingest(tmp_path, appendages={"fin": tris})
+        assert not list(tmp_path.iterdir())
+
+
+def test_weld_bound_is_local_to_the_component_and_accepts_a_repaired_seam() -> None:
+    from digitalmodel.naval_architecture.hull_regions import prepare_appendage
+    from digitalmodel.naval_architecture.kcs_geometry import orient_consistently
+
+    # A small gap in an otherwise solid fin must still be repaired. Its
+    # movement allowance would exceed the volume of the separate small box.
+    fin = list(FIN)
+    fin[-1] = (*fin[-1][:2], (1.00005, -0.5, 3.0))
+    cube = closed_box((2, 2.01), (1, 1.01), (1, 1.01))
+    region = prepare_appendage("fin", fin + cube, scale_to_m=np.int32(1),
+                               forward="+x", offset=(0, 0, 0), weld_tolerance=1e-4)
+    assert region.watertight
+    assert region.triangles == tuple(FIN + cube)
+
+    for bad in (False, np.bool_(True), np.ma.masked, None, np.nan, 1j,
+                np.datetime64("2026-01-01"), np.timedelta64(1, "s"), "bad", -1):
+        with pytest.raises(ValueError, match="weld_displacements"):
+            orient_consistently(FIN, require_volume=True,
+                                weld_displacements=[0] * (len(FIN) - 1) + [bad])
+
+
+def test_missing_x_at_every_vertex_is_refused(tmp_path: Path) -> None:
+    for xmin in (-1, -2):
+        box = closed_box((xmin, 1), (-0.5, 0.5), (1, 3))
+        fin = [
+            tuple(np.ma.array(p, mask=[True, False, False]) for p in tri)
+            for tri in box
+        ]
+        with pytest.raises(ValueError, match="coordinates"):
+            ingest(tmp_path, appendages={"fin": fin})
+        assert not list(tmp_path.iterdir())
+
+
+def test_read_only_hull_keeps_previous_fin(tmp_path: Path) -> None:
+    ingest(tmp_path, appendages={"fin": FIN})
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    hull = tmp_path / "hull.stl"
+    mode = hull.stat().st_mode
+    hull.chmod(0o444)
+    try:
+        larger = closed_box((-2, 1), (-0.5, 0.5), (1, 3))
+        with pytest.raises(PermissionError):
+            ingest(tmp_path, appendages={"fin": larger})
+        assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+    finally:
+        hull.chmod(mode)
+
+
+def test_failed_manifest_publication_restores_all_stls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ingest(tmp_path, appendages={"fin": FIN})
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    replace = os.replace
+
+    def fail_manifest(src, dst):
+        if Path(dst) == tmp_path / "hull_manifest.json":
+            raise OSError("manifest replacement failed")
+        return replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", fail_manifest)
+    longer = closed_box((0, 25), (-3, 3), (0, 4))
+    larger = closed_box((-2, 1), (-0.5, 0.5), (1, 3))
+    with pytest.raises(OSError, match="manifest replacement failed"):
+        ingest_triangles(longer, tmp_path, units_in="m", forward="+x",
+                         draft_m=DRAFT, appendages={"fin": larger, "boss": FIN})
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("field", ["triangles", "draft_m", "weld_tolerance", "subdivision_depth"])
+def test_hull_input_checks_precede_numeric_coercion(tmp_path: Path, field: str) -> None:
+    for bad in (False, np.bool_(True), np.ma.masked, np.nan, np.inf, 1j,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "1", "bad"):
+        hull = [list(map(list, tri)) for tri in HULL]
+        options = {"draft_m": DRAFT, "weld_tolerance": 0.0, "subdivision_depth": 1}
+        if field == "triangles":
+            hull[0][1][2] = bad
+        else:
+            options[field] = bad
+        with pytest.raises((TypeError, ValueError)):
+            ingest_triangles(hull, tmp_path, units_in="m", forward="+x",
+                             appendages={"fin": FIN}, **options)
+        assert not list(tmp_path.iterdir())
+
+    ingest_triangles(np.array(HULL, dtype=np.int32), tmp_path, units_in="m",
+                     forward="+x", draft_m=np.int32(3), weld_tolerance=np.int32(0),
+                     subdivision_depth=np.int32(1), appendages={"fin": FIN})
+
+
+def test_output_names_cannot_escape_the_staging_directory(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="name"):
+        ingest(tmp_path / "out", appendages={"../fin": FIN})
+    assert not (tmp_path / "fin.stl").exists()
+
+
 def test_a_refused_appendage_keeps_the_previous_export(tmp_path: Path) -> None:
     ingest(tmp_path, appendages={"fin": FIN})
     names = ("hull.stl", "fin.stl", "hull_manifest.json")

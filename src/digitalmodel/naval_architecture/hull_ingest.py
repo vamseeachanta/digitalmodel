@@ -51,10 +51,15 @@ import copy
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field
+import os
+import shutil
+from contextlib import ExitStack
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.kcs_geometry import (
     check_surface,
     enclosed_volume,
@@ -1142,6 +1147,42 @@ def _tessellate_breps_of(
 #  The stage
 # --------------------------------------------------------------------------- #
 
+def _publish_export(stage: Path, out: Path, manifest: Path) -> None:
+    """Publish staged STLs and then their JSON manifest in one output directory.
+
+    Back up existing regular files before the first replacement. A rename can
+    overwrite even a read-only file, so check write access explicitly.
+    """
+    files = [*sorted(stage.glob("*.stl")), manifest]
+    previous = stage / "previous"
+    previous.mkdir()
+    for source in files:
+        target = out / source.name
+        if target.is_symlink():
+            raise ValueError(f"refusing to replace symbolic link {target.name}")
+        if target.exists():
+            if (
+                not target.is_file()
+                or not (target.stat().st_mode & 0o222)
+                or not os.access(target, os.W_OK)
+            ):
+                raise PermissionError(f"cannot replace {target.name}")
+            shutil.copy2(target, previous / target.name)
+            shutil.copymode(target, source)
+
+    with ExitStack() as rollback:
+        for source in files:
+            target = out / source.name
+            backup = previous / source.name
+            existed = backup.exists()
+            source.replace(target)
+            if existed:
+                rollback.callback(backup.replace, target)
+            else:
+                rollback.callback(target.unlink)
+        rollback.pop_all()
+
+
 def ingest_triangles(
     triangles: Sequence[Tri],
     out_dir: Path | str,
@@ -1197,10 +1238,42 @@ def ingest_triangles(
     snappyHexMesh forms the union itself from per-surface inside/outside tests.
     See ``hull_regions``. Capping applies to the HULL only; an already-closed
     appendage has no boundary loop to cap.
+
+    Hull and appendages take nonempty (N, 3, 3) finite real coordinates.
+    Supplied draft and weld tolerance are finite and non-negative in metres.
+    Forward is a signed x or y axis. Force and capping options are booleans.
+    Subdivision depth is a non-negative integer. Omitted options use the
+    defaults above. Output names are single file stems. All STLs and the
+    manifest are staged together and rolled back on a publication error.
     """
-    tris: List[Tri] = [tuple(tri) for tri in triangles]  # type: ignore[misc]
-    if not tris:
+    if (
+        not isinstance(stl_name, str)
+        or not stl_name.strip()
+        or Path(stl_name).name != stl_name
+    ):
+        raise ValueError("hull name must be a single file stem")
+    if forward is not None:
+        _forward_vector(forward)
+    for flag in (force, force_units, cap_open_boundaries, cap_below_waterline):
+        if not isinstance(flag, bool):
+            raise TypeError("force and capping options must be booleans")
+    if not hasattr(triangles, "shape"):
+        triangles = list(triangles)
+    if len(triangles) == 0:
         raise HullIngestError("no triangles to ingest")
+    coords = validate.finite_values("hull coordinates", triangles)
+    if coords.ndim != 3 or coords.shape[1:] != (3, 3):
+        raise ValueError("expected hull triangles of three (x, y, z) vertices")
+    tris: List[Tri] = [tuple(map(tuple, face)) for face in coords.tolist()]
+    if draft_m is not None:
+        draft_m = validate.non_negative("draft_m", draft_m)
+    if weld_tolerance is not None:
+        weld_tolerance = validate.non_negative("weld_tolerance", weld_tolerance)
+    if subdivision_depth is not None:
+        levels = validate.non_negative("subdivision_depth", subdivision_depth)
+        if not levels.is_integer():
+            raise ValueError("subdivision_depth must be an integer")
+        subdivision_depth = int(levels)
 
     note_list: List[str] = list(notes or [])
 
@@ -1210,7 +1283,7 @@ def ingest_triangles(
         digest = _sha256_of_file(source_path)
     else:
         resolved_name = source_name or "<in-memory>"
-        digest = _sha256_of_triangles(tris)
+        digest = _sha256_of_triangles(triangles)
         note_list.append(
             "source_sha256 is the digest of the ingested triangles, not of a "
             "source file: no source file was supplied"
@@ -1396,31 +1469,6 @@ def ingest_triangles(
         forward=orientation.forward,
         offset=(-x_ap, -centre_y, -keel_z),
     )
-    regions_block = None
-    if appendages:
-        from digitalmodel.naval_architecture import (  # noqa: PLC0415
-            hull_regions,
-        )
-
-        regions_block = hull_regions.ingest_appendages(
-            appendages,
-            out_dir=out,
-            transform=transform,
-            hull_triangles=tris,
-            hull_name=stl_name,
-            hull_stl_file=stl_file,
-            hull_check=check,
-            waterline_z=waterline_z,
-            weld_tolerance=tolerance,
-            force=force,
-            subdivision_depth=subdivision_depth,
-        )
-        note_list.extend(regions_block["union"]["notes"])  # type: ignore[index]
-
-    # Written only after the appendages pass, so a refused appendage leaves a
-    # previous export in this directory intact.
-    stl_path = write_stl(tris, out / stl_file, name=stl_name)
-
     manifest = HullManifest(
         source_file=resolved_name,
         source_sha256=digest,
@@ -1465,15 +1513,40 @@ def ingest_triangles(
             if cap_result is not None
             else []
         ),
-        stl_file=stl_path.name,
+        stl_file=stl_file,
         source_layers=list(source_layers or []),
         notes=note_list,
-        regions=regions_block,
         transform=transform.to_dict(),
         tessellation=copy.deepcopy(tessellation),
         appendage_tessellation=copy.deepcopy(appendage_tessellation or {}),
     )
-    manifest.write(out / f"{stl_name}_manifest.json")
+    with TemporaryDirectory(dir=out) as directory:
+        stage = Path(directory)
+        if appendages:
+            from digitalmodel.naval_architecture import (  # noqa: PLC0415
+                hull_regions,
+            )
+
+            regions_block = hull_regions.ingest_appendages(
+                appendages,
+                out_dir=stage,
+                transform=transform,
+                hull_triangles=tris,
+                hull_name=stl_name,
+                hull_stl_file=stl_file,
+                hull_check=check,
+                waterline_z=waterline_z,
+                weld_tolerance=tolerance,
+                force=force,
+                subdivision_depth=subdivision_depth,
+            )
+            manifest = replace(
+                manifest, regions=regions_block,
+                notes=note_list + regions_block["union"]["notes"],  # type: ignore[index]
+            )
+        write_stl(tris, stage / stl_file, name=stl_name)
+        record = manifest.write(stage / f"{stl_name}_manifest.json")
+        _publish_export(stage, out, record)
     return manifest
 
 

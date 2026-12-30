@@ -34,6 +34,7 @@ is a HULL step and is applied to the hull region only.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import (
@@ -122,7 +123,8 @@ def prepare_appendage(
     ``weld_tolerance``; a finite three-component ``offset``. Booleans,
     masked entries, NaN, infinities, None, complex, time values and text are
     refused by ``digitalmodel.common.validate``. A closed body must also
-    enclose a volume above its rounding bound (``orient_consistently``).
+    enclose volume distinguishable from roundoff and welding movement.
+    Supply a single file stem as the region name and a signed x or y axis.
 
     ``force`` mirrors the hull gate: an appendage that is not closed is
     refused, because snappyHexMesh's inside/outside test on an open surface
@@ -132,6 +134,12 @@ def prepare_appendage(
     # so a top-level import would close the cycle.
     from digitalmodel.naval_architecture import hull_ingest  # noqa: PLC0415
 
+    if not isinstance(name, str) or not name.strip() or Path(name).name != name:
+        raise ValueError("appendage name must be a single file stem")
+    if not isinstance(forward, str):
+        raise TypeError("forward must be a signed x or y axis")
+    if not isinstance(force, bool):
+        raise TypeError("force must be a boolean")
     if not hasattr(triangles, "shape"):  # keep an array, and any mask, whole
         triangles = list(triangles)
     if len(triangles) == 0:
@@ -153,9 +161,15 @@ def prepare_appendage(
         tris = [
             tuple(tuple(c * scale_to_m for c in p) for p in tri) for tri in tris
         ]  # type: ignore[misc]
-    tris = hull_ingest.weld_vertices(tris, weld_tolerance)
-    tris = hull_ingest._rotate_to_ship_axes(tris, forward)
-    tris = [tri for tri in tris if _area(*tri) > 0.0]
+    welded = hull_ingest.weld_vertices(tris, weld_tolerance)
+    # Keep movement aligned with surviving faces. Rotation preserves distances.
+    kept = []
+    movements = []
+    for original, face in zip(tris, welded):
+        if _area(*face) > 0.0:
+            kept.append(face)
+            movements.append(max(math.dist(p, q) for p, q in zip(original, face)))
+    tris = hull_ingest._rotate_to_ship_axes(kept, forward)
     if not tris:
         raise hull_ingest.HullIngestError(
             f"every triangle of appendage {name!r} was degenerate after welding"
@@ -176,7 +190,9 @@ def prepare_appendage(
             "the body in CAD; or drop the layer from the ingest."
         )
     if check.closed:
-        tris = orient_consistently(tris, require_volume=True)
+        tris = orient_consistently(
+            tris, require_volume=True, weld_displacements=movements
+        )
     tris = [
         tuple(
             (p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]) for p in tri

@@ -61,6 +61,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Tuple
 
+from digitalmodel.common import validate
+
 # --------------------------------------------------------------------------- #
 #  Published particulars - the independent check on the generated surface
 # --------------------------------------------------------------------------- #
@@ -291,8 +293,10 @@ def _dot(a: Vec3, b: Vec3) -> float:
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
-def _require_volume(component: Sequence[Tuple[Vec3, Vec3, Vec3]]) -> None:
-    """Refuse a closed shell whose volume is not above its rounding bound.
+def _require_volume(
+    component: Sequence[Tuple[Vec3, Vec3, Vec3]], weld_bound: float,
+) -> None:
+    """Require volume above the rounding and welding bounds of a closed shell.
 
     The signed volume is ``sum(a'.(b' x c'))/6`` about one vertex ``o`` of the
     shell, with ``p' = p - o``. Each triple product is evaluated in floating
@@ -301,9 +305,13 @@ def _require_volume(component: Sequence[Tuple[Vec3, Vec3, Vec3]]) -> None:
     sum, ``|a'x|(|b'y c'z| + |b'z c'y|) + ...``, bounds the rounding of each
     triple product; 8 eps per term covers the five roundings in it. The
     term ``4 * ulp * area`` covers coordinates moved by a few ulps when the
-    caller scaled them. A shell whose volume does not exceed the sum of both
-    bounds cannot be told apart from a flat one and is refused.
+    caller scaled them. The oriented faces have already been validated.
+    The finite non-negative weld bound covers motion from an original plane.
+    For signed distance h to that plane and unit plane normal n, div(h n) = 1.
+    Thus volume is the flux of h n, bounded on each face by its area times
+    the largest vertex displacement there.
     """
+    weld_bound = validate.non_negative("weld_bound", weld_bound)
     o = component[0][0]
     signed = []
     magnitude = []
@@ -323,19 +331,26 @@ def _require_volume(component: Sequence[Tuple[Vec3, Vec3, Vec3]]) -> None:
     rounding = 8.0 * sys.float_info.epsilon * math.fsum(magnitude) / 6.0
     precision = max(math.ulp(c) for tri in component for p in tri for c in p)
     area = math.fsum(_triangle_area(*tri) for tri in component)
-    bound = rounding + 4.0 * precision * area
+    bound = rounding + 4.0 * precision * area + weld_bound
     if not (math.isfinite(volume) and math.isfinite(bound)) or volume <= bound:
-        raise ValueError("closed component must enclose volume above coordinate roundoff")
+        raise ValueError(
+            "closed component must enclose volume above coordinate roundoff "
+            "and weld movement"
+        )
 
 
 def orient_consistently(
     tris: Sequence[Tuple[Vec3, Vec3, Vec3]], *, quantise: int = 9,
     require_volume: bool = False,
+    weld_displacements: Sequence[float] | None = None,
 ) -> List[Tuple[Vec3, Vec3, Vec3]]:
     """Give every triangle of a closed surface the same outward orientation.
 
-    With ``require_volume``, each edge-connected shell must enclose a
-    volume distinguishable from coordinate roundoff.
+    Accept finite real triangles of shape (N, 3, 3) and a non-negative
+    integer precision in decimal places. With ``require_volume``, each shell must
+    enclose volume above roundoff and the effect of welding. If supplied,
+    ``weld_displacements`` gives a finite non-negative maximum vertex
+    movement per triangle in the coordinate units.
 
     Per-patch orientation is not sufficient and assuming it is was a real
     defect here. The four source blocks do not share an index convention, so
@@ -351,8 +366,23 @@ def orient_consistently(
     enclosed volume then fixes the global sense, since outward normals give a
     positive volume.
     """
-    if not tris:
+    digits = validate.non_negative("quantise", quantise)
+    if not digits.is_integer():
+        raise ValueError("quantise must be an integer")
+    quantise = int(digits)
+    if not isinstance(require_volume, bool):
+        raise TypeError("require_volume must be a boolean")
+    shifts = None
+    if weld_displacements is not None:
+        shifts = validate.non_negative_values("weld_displacements", weld_displacements)
+        if shifts.shape != (len(tris),):
+            raise ValueError("expected one weld displacement per triangle")
+    coords = validate.finite_values("triangles", tris)
+    if coords.shape == (0,):
         return []
+    if coords.shape[1:] != (3, 3):
+        raise ValueError("expected triangles of three (x, y, z) vertices")
+    tris = [tuple(map(tuple, face)) for face in coords.tolist()]
 
     verts: Dict[Tuple[float, ...], int] = {}
 
@@ -376,10 +406,13 @@ def orient_consistently(
         seen[seed] = True
         stack = [seed]
         component = []
+        weld_terms = []
         while stack:
             n = stack.pop()
             if require_volume:
                 component.append(tris[n][::-1] if flipped[n] else tris[n])
+                if shifts is not None and shifts[n]:
+                    weld_terms.append(float(shifts[n]) * _triangle_area(*tris[n]))
             f = faces[n]
             if flipped[n]:
                 f = (f[2], f[1], f[0])
@@ -397,7 +430,7 @@ def orient_consistently(
                     stack.append(m)
 
         if require_volume:
-            _require_volume(component)
+            _require_volume(component, math.fsum(weld_terms))
 
     oriented = [
         (tri[2], tri[1], tri[0]) if flipped[n] else tri
