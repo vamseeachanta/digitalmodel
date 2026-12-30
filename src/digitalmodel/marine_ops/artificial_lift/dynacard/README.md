@@ -287,6 +287,12 @@ result = workflow.run_full_analysis()
 If you reuse the context for a card without a repeated phase, reset
 `ctx.calc_params.fd_sampling` to `"endpoint_exclusive"`.
 
+For `dynacard cycle.json --solver finite_difference`, put
+`"calc_params": {"fd_sampling": "endpoint_inclusive"}` alongside
+`"cardData"` in the legacy JSON file when the last pair repeats the
+first phase. Omit the setting or use `"endpoint_exclusive"` for distinct
+phases. The legacy loader reads only `fd_sampling` from `calc_params`.
+
 ## Exception Hierarchy
 
 All exceptions inherit from `DynacardException` and carry structured error codes:

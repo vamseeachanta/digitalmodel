@@ -1,8 +1,14 @@
 # # Copyright (c) 2024 Digital Model Project
 # # Licensed under the MIT License. See LICENSE file for details.
 
-import pytest
+import json
+
 import numpy as np
+import pytest
+from click.testing import CliRunner
+
+from digitalmodel.marine_ops.artificial_lift.dynacard.cli import cli
+from digitalmodel.marine_ops.artificial_lift.dynacard.data_loader import parse_legacy_json
 from digitalmodel.marine_ops.artificial_lift.dynacard.models import (
     CalculationParameters, DynacardAnalysisContext, CardData, RodSection, PumpProperties, SurfaceUnit
 )
@@ -346,6 +352,46 @@ def test_fd_rounded_cycle_retains_equal_readings_at_distinct_phases(sample_conte
         assert result.buckling_detected
         np.testing.assert_allclose(result.downhole_card.load, np.roll(force, shift),
                                    rtol=0, atol=1e-6)
+
+
+def test_fd_cli_legacy_sampling(tmp_path):
+    """The same 48 phases must warn with or without a closing pair."""
+    theta = np.linspace(0, 2 * np.pi, 49)
+    position = 60 * (1 - np.cos(theta))
+    load = 22030 + 1800 * np.sin(theta) + 1300 * np.sin(8 * theta)
+    load[-1] = load[0]
+    source = tmp_path / "cycle.json"
+    for sampling in ("endpoint_inclusive", "endpoint_exclusive", None):
+        n = 49 if sampling == "endpoint_inclusive" else 48
+        data = {
+            "cardData": {"Position": position[:n].tolist(), "Load": load[:n].tolist()},
+            "InputParameters": {"StrokesPerMinute": 14},
+            "equipmentData": {
+                "Rods": [{"TotalLength": 7000, "Diameter": 1, "Weight": 490 * np.pi / 576,
+                          "ModulusOfElasticity": 30e6}],
+                "Pump": {"Depth": 7000},
+            },
+        }
+        if sampling is not None:
+            data["calc_params"] = {"fd_sampling": sampling}
+        source.write_text(json.dumps(data), encoding="utf-8")
+        result = CliRunner().invoke(cli, [str(source), "--solver", "finite_difference"])
+        assert result.exit_code == 0, result.output
+        assert "Buckling Detected: True" in " ".join(result.output.split())
+
+        # Full-length bar as in test_fd_roundoff_closure, with legacy water at 62.4 lb/ft³.
+        card = FiniteDifferenceSolver(parse_legacy_json(data)).solve().downhole_card
+        assert min(card.load) == pytest.approx(-528.620447, abs=1e-6, rel=0)
+
+
+def test_legacy_sampling_rejects_invalid_settings():
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.int32(1),
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "auto"):
+        with pytest.raises(ValueError, match="fd_sampling"):
+            parse_legacy_json({"calc_params": {"fd_sampling": bad}})
+    for bad in (None, [], "endpoint_inclusive"):
+        with pytest.raises(ValueError, match="calc_params"):
+            parse_legacy_json({"calc_params": bad})
 
 
 def test_fd_sampling_validates_closing_pair_and_phase_count(sample_context):
