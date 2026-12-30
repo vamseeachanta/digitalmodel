@@ -77,6 +77,7 @@ from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router impo
     WIRE_ROPE_DEFAULTS,
 )
 from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import (
+    DETERMINISTIC_WAVE_TYPES,
     SPECTRAL_WAVE_TYPES,
     WaveTrain,
     native_wave_type,
@@ -353,11 +354,48 @@ def composite_spread_case(segments: list[dict[str, Any]], *, water_depth_m: floa
                               "mass_notes": [seg["mass_note"] for seg in segments]})
 
 
+def _waves(sea_states: list[dict[str, Any]] | None) -> list[dict[str, Any] | None]:
+    """Accept None for static cases or a nonempty list or tuple of wave dicts."""
+    if sea_states is None:
+        return [None]
+    if (not isinstance(sea_states, (list, tuple)) or not sea_states
+            or any(not isinstance(w, dict) for w in sea_states)):
+        raise ValueError("sea_states must contain at least one wave mapping")
+    return list(sea_states)
+
+
+def _checked_wave(wave: dict[str, Any]) -> dict[str, Any]:
+    """Check a neutral wave for export without changing its period convention.
+
+    Require a finite heading and nonnegative height. Regular waves take a
+    positive period, spectral waves a positive peak or zero-crossing period.
+    """
+    checked = _plain_value("wave", wave)
+    theory = checked.get("theory")
+    if not isinstance(theory, str):
+        raise ValueError("wave.theory must name a wave theory")
+    native = native_wave_type(theory)
+    if native in DETERMINISTIC_WAVE_TYPES:
+        height, period = "height_m", "period_s"
+    elif native in SPECTRAL_WAVE_TYPES:
+        if ("tp_s" in wave) == ("tz_s" in wave):
+            raise ValueError("spectral wave needs exactly one of tp_s and tz_s")
+        height, period = "hs_m", "tp_s" if "tp_s" in wave else "tz_s"
+    else:
+        raise ValueError(f"unknown wave.theory {theory!r}")
+    checked[height] = validate.non_negative(f"wave.{height}", checked.get(height))
+    checked[period] = validate.positive(f"wave.{period}", checked.get(period))
+    checked["heading_deg"] = validate.finite("wave.heading_deg", checked.get("heading_deg"))
+    if "gamma" in checked:
+        checked["gamma"] = validate.positive("wave.gamma", checked["gamma"])
+    return checked
+
+
 def _with_wave(case: dict[str, Any], wave: dict[str, Any] | None) -> dict[str, Any]:
     """Attach a wave to a spread case or leave a static case unchanged for None.
 
     A spectral wave needs finite real Hs >= 0, Tp > 0 and heading in degrees.
-    Optional gamma and Tz must be positive and finite. Each matrix adds its
+    Optional gamma, Tz and period must be positive and finite. Each matrix adds its
     own ID suffix using the validated wave.
     """
     if wave is not None:
@@ -368,7 +406,7 @@ def _with_wave(case: dict[str, Any], wave: dict[str, Any] | None) -> dict[str, A
         wave["hs_m"] = validate.non_negative("hs_m", wave.get("hs_m"))
         wave["tp_s"] = validate.positive("tp_s", wave.get("tp_s"))
         wave["heading_deg"] = validate.finite("heading_deg", wave.get("heading_deg"))
-        for key in ("gamma", "tz_s"):
+        for key in ("gamma", "tz_s", "period_s"):
             if key in wave:
                 wave[key] = validate.positive(key, wave[key])
         wave = _canonical_numbers(wave)
@@ -435,7 +473,7 @@ def expand_composite_matrix(*, legs: dict[str, list[dict[str, Any]]],
 
     Supply a nonempty dict of composite legs with nonblank text names,
     positive depths and the spread layout. Sea states are a list or tuple of
-    wave dicts. None or an empty sequence gives static cases. Each wave needs a
+    wave dicts. Only None gives static cases. Each wave needs a
     recognised spectral theory, finite nonnegative Hs, finite positive Tp and
     finite heading. Optional gamma must be a finite scalar. JONSWAP uses the
     WaveTrain default when omitted. Other theories discard gamma.
@@ -449,9 +487,7 @@ def expand_composite_matrix(*, legs: dict[str, list[dict[str, Any]]],
         raise ValueError("legs and water_depths_m must not be empty")
     if any(not isinstance(name, str) or not name.strip() for name in legs):
         raise ValueError("leg names must be nonempty text")
-    if sea_states is not None and not isinstance(sea_states, (list, tuple)):
-        raise ValueError("sea_states must be a sequence of wave mappings or None")
-    waves = [_composite_wave(w) for w in sea_states] if sea_states else [None]
+    waves = [_composite_wave(w) if w is not None else None for w in _waves(sea_states)]
     cases = []
     for depth, name, wave in itertools.product(water_depths_m, legs, waves):
         case = composite_spread_case(legs[name], water_depth_m=depth, leg_name=name, **layout)
@@ -472,16 +508,12 @@ def expand_matrix(*, components: list[tuple[str, float]], line_length_m: float,
 
     Supply catalogue rope rows, positive finite lengths and depths, and the
     layout accepted by ``spread_case``. Sea states are a list or tuple of
-    spectral wave dicts accepted by ``_with_wave``. None or an empty sequence
-    gives static cases.
+    spectral wave dicts accepted by ``_with_wave``. Only None gives static cases.
     The ID includes the heading and a digest of the complete wave.
     """
     if not components or not water_depths_m:
         raise ValueError("components and water_depths_m must not be empty")
-    if sea_states is not None and (not isinstance(sea_states, (list, tuple))
-                                   or any(not isinstance(w, dict) for w in sea_states)):
-        raise ValueError("sea_states must be a sequence of wave mappings or None")
-    waves = sea_states or [None]
+    waves = _waves(sea_states)
     cases = []
     for depth, (material, diameter), wave in itertools.product(water_depths_m, components, waves):
         segment = rope_segment(material, diameter, length_m=line_length_m,
@@ -502,6 +534,8 @@ def to_orcaflex(case: dict[str, Any]):
     """Build the modular-generator ``ProjectInputSpec`` of one spread case.
 
     Domain: a case spec dict from ``spread_case`` or ``composite_spread_case``.
+    Dynamic cases require a wave with a finite heading. Regular waves use
+    height_m and period_s, spectral waves hs_m and exactly one of tp_s or tz_s.
     Refuses a segment with no modular-generator type (nylon): its drag and
     added-mass coefficients, seabed lateral friction and property basis are not
     in the seed (the seed holds its fibre density).
@@ -515,4 +549,9 @@ def to_orcaflex(case: dict[str, Any]):
                                  "and added-mass coefficients, seabed lateral friction and a "
                                  "property basis, which the seed does not hold")
     bridged = {k: v for k, v in case.items() if k != "components"}
+    if "wave" in case["environment"] or case["load_case"]["type"] == "dynamic":
+        wave = case["environment"].get("wave")
+        if not isinstance(wave, dict):
+            raise ValueError("a dynamic case needs an environment.wave mapping")
+        bridged["environment"] = dict(case["environment"], wave=_checked_wave(wave))
     return to_modular_spec(bridged)
