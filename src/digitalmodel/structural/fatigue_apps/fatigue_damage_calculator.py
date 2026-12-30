@@ -15,7 +15,8 @@ References:
 import numpy as np
 import pandas as pd
 from typing import Dict, Optional, Tuple, List
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, replace
 import json
 import logging
 from math import log10
@@ -150,17 +151,23 @@ class FatigueDamageCalculator:
             raise TypeError("sn_curve must be SNCurveParameters")
         if self.sn_curve.stress_units != "MPa":
             raise ValueError("S-N coefficients must use MPa stress ranges")
-        finite("log_a1", self.sn_curve.log_a1)
-        positive("m1", self.sn_curve.m1)
+        # Use the validated floats. Fixed-width powers and unsigned negation
+        # can wrap before the stress-life equation is evaluated.
+        self.sn_curve = replace(
+            self.sn_curve, log_a1=finite("log_a1", self.sn_curve.log_a1),
+            m1=positive("m1", self.sn_curve.m1),
+        )
         if self.sn_curve.threshold is None:
             if self.sn_curve.log_a2 is not None or self.sn_curve.m2 is not None:
                 raise ValueError("A second S-N branch requires a cycle threshold")
         else:
-            positive("threshold", self.sn_curve.threshold)
             if self.sn_curve.log_a2 is None or self.sn_curve.m2 is None:
                 raise ValueError("A bilinear threshold requires both log_a2 and m2")
-            finite("log_a2", self.sn_curve.log_a2)
-            positive("m2", self.sn_curve.m2)
+            self.sn_curve = replace(
+                self.sn_curve, threshold=positive("threshold", self.sn_curve.threshold),
+                log_a2=finite("log_a2", self.sn_curve.log_a2),
+                m2=positive("m2", self.sn_curve.m2),
+            )
         for key, preset in _ABS_CURVES.items():
             if self.sn_curve == preset:
                 validate_citation(self.CURVE_CITATIONS[key], repo_root=self.CITATION_ROOT)
@@ -192,12 +199,14 @@ class FatigueDamageCalculator:
             return float("inf")
         
         curve = self.sn_curve
-        n_failure = curve.a1 * (stress ** -curve.m1)
-        knee = curve.transition_cycles
-        if knee is not None and n_failure >= knee:
-            return curve.a2 * (stress ** -curve.m2)
-
-        return n_failure
+        try:
+            n_failure = curve.a1 * (stress ** -curve.m1)
+            knee = curve.transition_cycles
+            if knee is not None and n_failure >= knee:
+                n_failure = curve.a2 * (stress ** -curve.m2)
+        except OverflowError as exc:
+            raise ValueError("cycles_to_failure exceeds numeric range") from exc
+        return positive("cycles_to_failure", n_failure)
     
     def calculate_damage(self, stress_ranges: np.ndarray, 
                         cycle_counts: np.ndarray,
@@ -217,7 +226,7 @@ class FatigueDamageCalculator:
         cycle_counts = non_negative_values("cycle_counts", cycle_counts)
         if stress_ranges.ndim != 1 or stress_ranges.shape != cycle_counts.shape:
             raise ValueError("Provide one cycle count per stress range")
-        non_negative("time_duration", time_duration)
+        time_duration = non_negative("time_duration", time_duration)
         
         total_damage = 0.0
         damage_contributions = []
@@ -245,7 +254,7 @@ class FatigueDamageCalculator:
         # Scale to annual damage if needed
         if time_duration > 0:
             seconds_per_year = 365.25 * 24 * 3600
-            scaling_factor = seconds_per_year / time_duration
+            scaling_factor = finite("time_duration scaling", seconds_per_year / time_duration)
             annual_damage = total_damage * scaling_factor
         else:
             annual_damage = total_damage
@@ -270,10 +279,12 @@ class FatigueDamageCalculator:
         Returns:
             Dictionary with fatigue life results
         """
-        positive("time_duration", time_duration)
+        time_duration = positive("time_duration", time_duration)
         occurrence_weight = in_range("occurrence_weight", occurrence_weight, 0, 1)
         # Calculate damage
         damage = self.calculate_damage(stress_ranges, cycle_counts, time_duration)
+        if len(stress_ranges) == 0:
+            raise ValueError("stress_ranges must contain at least one bin to estimate life")
         
         # Apply occurrence weighting
         weighted_damage = damage * occurrence_weight
@@ -347,6 +358,8 @@ class FatigueDamageCalculator:
         Returns:
             DataFrame with damage histogram
         """
+        if isinstance(n_bins, bool) or not isinstance(n_bins, (int, np.integer)) or n_bins < 1:
+            raise ValueError("n_bins must be a positive integer")
         if not self.damage_results:
             return pd.DataFrame()
         
@@ -356,7 +369,7 @@ class FatigueDamageCalculator:
         df['stress_bin'] = pd.cut(df['stress_range'], bins=n_bins)
         
         # Aggregate by bin
-        histogram = df.groupby('stress_bin').agg({
+        histogram = df.groupby('stress_bin', observed=False).agg({
             'cycles': 'sum',
             'damage': 'sum',
             'damage_percent': 'sum'
@@ -397,11 +410,13 @@ def calculate_combined_damage(configurations: Dict[str, Dict[str, float]],
     
     Args:
         configurations: Dictionary of configuration damages
-        weights: Optional weights for each configuration
+        weights: Optional fractions of a year, totalling at most one
         
     Returns:
         Combined fatigue life results
     """
+    if not isinstance(configurations, Mapping):
+        raise ValueError("configurations must map names to damage records")
     if not configurations:
         return {}
     
@@ -410,16 +425,24 @@ def calculate_combined_damage(configurations: Dict[str, Dict[str, float]],
         weights = {config: 1.0 / len(configurations) 
                   for config in configurations}
     
+    if not isinstance(weights, Mapping):
+        raise ValueError("weights must map configuration names to fractions")
     if configurations.keys() != weights.keys():
         raise ValueError("Provide one weight per configuration")
 
     # Calculate weighted damage
     total_annual_damage = 0.0
+    total_weight = 0.0
     
     for config, results in configurations.items():
-        weight = non_negative(f"weight of {config}", weights[config])
-        non_negative(f"annual_damage of {config}", results['annual_damage'])
-        total_annual_damage += results['annual_damage'] * weight
+        if not isinstance(results, Mapping) or "annual_damage" not in results:
+            raise ValueError(f"Provide annual_damage for {config}")
+        weight = in_range(f"weight of {config}", weights[config], 0, 1)
+        total_weight += weight
+        damage = non_negative(f"annual_damage of {config}", results['annual_damage'])
+        total_annual_damage += damage * weight
+    if not within_limit(total_weight, 1.0):
+        raise ValueError("Configuration weights exceed one year")
     
     # Calculate combined fatigue life
     if total_annual_damage > 0:

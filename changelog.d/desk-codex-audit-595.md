@@ -1,0 +1,1 @@
+- Fatigue calculations preserve numeric S-N parameters and decimal inputs, reject missing life histories, invalid histogram data and excess configuration exposure, and refuse unrepresentable cycles and annual scaling.
