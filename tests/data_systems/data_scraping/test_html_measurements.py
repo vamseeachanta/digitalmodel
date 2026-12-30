@@ -332,3 +332,57 @@ def test_invalid_measurements_rejected_before_conversion(invalid):
     column = pd.Series(["125,5", invalid], name="Water_depth", dtype=object)
     with pytest.raises(ValueError, match="Water_depth"):
         _parse_html_column(column)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        # International foot: 4,921.26 ft * 0.3048 m/ft = 1,500.000048 m.
+        "1,500 m (4,921.26 feet)",
+        "1,500 m (1.5 km)",
+        "<sup>1</sup> 1,500.0 m",
+        "[1] 1,500.0 m",
+        "[1,2] 1,500 m",
+        "1,500 m [2,3]",
+    ],
+)
+def test_later_numbers_in_a_cell_cannot_hide_a_conflict(
+    tmp_path, monkeypatch, hidden, reverse
+):
+    rows = [("A", "125,5"), ("B", "1,250 m"), ("C", hidden)]
+    if reverse:
+        rows.reverse()
+    assert _scrape_depths(tmp_path, monkeypatch, rows) is None
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("hidden", ["[1,2] 1,500 m", "1,500 m (4,921 ft)", "[1] 1,500 m"])
+def test_unresolved_multi_number_cells_stop_publication(
+    tmp_path, monkeypatch, hidden, reverse
+):
+    # Without the guard, [1,2] would mark the column as decimal-comma and
+    # save B as 1.25 m, or the writer would read the reference 1 as 1 m.
+    rows = [("B", "1,250 m"), ("C", hidden)]
+    if reverse:
+        rows.reverse()
+    assert _scrape_depths(tmp_path, monkeypatch, rows) is None
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_second_measurement_confirms_grouping(tmp_path, monkeypatch, reverse):
+    rows = [("B", "1,250 m"), ("C", "1,500 m (1.5 km)")]
+    if reverse:
+        rows.reverse()
+    assert _scrape_depths(tmp_path, monkeypatch, rows) == {"B": 1250.0, "C": 1500.0}
+
+
+def test_multi_number_helper_inputs():
+    column = pd.Series(["1,250 m", "1,500 m (1.5 km)", np.int32(7), np.nan], name="water_depth")
+    parsed = _parse_html_column(column)
+    assert parsed.iloc[:3].tolist() == ["1250 m", "1500 m (1.5 km)", 7]
+    assert pd.isna(parsed.iloc[3])
+    with pytest.raises(ValueError, match="Unresolved"):
+        _parse_html_column(pd.Series(["[1,2] 1,500 m"], name="water_depth"))
+    with pytest.raises(ValueError, match="Malformed"):
+        _parse_html_column(pd.Series(["1,500 m (1.5.0 km)"], name="water_depth"))

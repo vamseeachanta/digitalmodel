@@ -27,7 +27,7 @@ from urllib3.util.retry import Retry
 from digitalmodel.common.validate import finite, finite_values
 
 
-# The first number in a cell: the one VesselScraper.parse_dimension reads.
+# One number in a cell; every number in a measurement cell is checked.
 _NUMBER = re.compile(
     r"[+-]?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?"
     r"|[.,]?\d(?:[\d.,]*\d)?)"
@@ -40,8 +40,10 @@ _SUPERSCRIPT = re.compile(r"(?:^|;)\s*vertical-align\s*:\s*super\b", re.I)
 def _parse_html_column(column: pd.Series) -> pd.Series:
     """Parse a Series of annotated numbers, finite real scalars and missing cells.
 
-    The first number in each text cell, wherever it stands, supplies separator
-    evidence. Comma numbers are rewritten in place, so units, qualifiers and
+    Every number in each text cell supplies separator evidence, so a second
+    measurement or a leading reference cannot hide a conflict. A cell with
+    more than one comma number, or a number before its comma number, is
+    rejected as unresolved. The comma number is rewritten in place, so units, qualifiers and
     footnotes reach the vessel writer unchanged. A cell that is only a number
     with a comma becomes a float. Blanks (None, NA or float NaN) stay missing.
     Malformed numbers and conflicting conventions are rejected before export.
@@ -60,18 +62,28 @@ def _parse_html_column(column: pd.Series) -> pd.Series:
                 continue
             scalars.append(cell)
             continue
-        match = _NUMBER.search(cell)
-        if not match or match.group().count(".") > 1:
+        found = list(_NUMBER.finditer(cell))
+        if not found:
             raise ValueError(f"Malformed measurement in {name}: {cell!r}")
-        number = match.group()
-        if "." in number or number.count(",") > 1:
-            explicit_grouping_or_point = True
-        elif _DECIMAL_COMMA.fullmatch(number) and not _GROUPED.fullmatch(number):
-            use_comma = True
-        if "," in number:
-            matches[cell] = match
-        else:
-            finite(name, float("".join(number.split())))
+        commas = [m for m in found if "," in m.group()]
+        if len(commas) > 1 or (commas and commas[0] is not found[0]):
+            # A reference such as [1,2] or a second measurement could supply
+            # the separator evidence, and the vessel writer reads the first
+            # number, so a leading reference would replace the measurement.
+            raise ValueError(f"Unresolved multi-number measurement in {name}: {cell!r}")
+        # Every number in the cell, not only the first, is separator evidence.
+        for match in found:
+            number = match.group()
+            if number.count(".") > 1:
+                raise ValueError(f"Malformed measurement in {name}: {cell!r}")
+            if "." in number or number.count(",") > 1:
+                explicit_grouping_or_point = True
+            elif _DECIMAL_COMMA.fullmatch(number) and not _GROUPED.fullmatch(number):
+                use_comma = True
+            if "," not in number:
+                finite(name, float("".join(number.split())))
+        if commas:
+            matches[cell] = commas[0]
     finite_values(name, scalars)
     if use_comma and explicit_grouping_or_point:
         raise ValueError(f"Conflicting decimal separators in {name}")
