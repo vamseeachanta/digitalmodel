@@ -172,6 +172,17 @@ def test_standalone_router_rejects_invalid_csv(tmp_path, register, field, value)
     assert cfg["riser_joint_ffs"] is block
 
 
+def test_rollup_preserves_joint_id_digits(tmp_path):
+    # Only 1 covers the three-year campaign and nine-year high-fatigue requirement.
+    path = tmp_path / "register.csv"
+    path.write_text("component,joint_id,min_life_years\nLine A,001,1\nLine A,1,10\n")
+    block = {"mode": "rollup", "rollup": {"register_csv": str(path)}}
+    cfg = {"basename": "result", "riser_joint_ffs": block}
+    result = RiserJointFFSWorkflow().router(cfg)["result"]
+    assert result["n_joints"] == 2
+    assert result["campaigns"][0]["high_fatigue_qualified"] == 1
+
+
 def test_standalone_router_preserves_valid_totals(tmp_path, register):
     """Hand basis [4, 12, 0, 6] at horizon 6 gives FIT 2 and REPAIR 2.
 

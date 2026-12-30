@@ -530,15 +530,15 @@
     "f27_roll_head_over_beam": 1.0,
     "generic_rao_at_resonance": {
       "heave": {
-        "amplitude": 1.9796560204739935,
+        "amplitude": 1.979656020474,
         "phase_deg": -90.0
       },
       "pitch": {
-        "amplitude": 3.126409070863516,
+        "amplitude": 3.126409070864,
         "phase_deg": -90.0
       },
       "roll": {
-        "amplitude": 11.910290678661696,
+        "amplitude": 11.910290678662,
         "phase_deg": -90.0
       }
     },
@@ -568,9 +568,9 @@
       "n_components": 16,
       "n_samples": 121,
       "significant": {
-        "heave": 1.5850506327705272,
-        "pitch": 1.7344546112450585,
-        "roll": 3.659884509969118,
+        "heave": 1.585050632771,
+        "pitch": 1.734454611245,
+        "roll": 3.659884509969,
         "surge": 0.0,
         "sway": 0.0,
         "yaw": 0.0

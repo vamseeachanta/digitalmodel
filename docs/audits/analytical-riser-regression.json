@@ -2,8 +2,8 @@
   "schema_version": 1,
   "status": "PASS",
   "readiness": "ASSUMED_ANALYTICAL_ONLY",
-  "source_revision": "31d64541a7a7f261de3bb0c54222d2108f973353",
-  "utility_sha256": "372370a9923a966cf33d3c1a62b8ad8abcd277991b6c3e9d0d3f68b74376d3a9",
+  "source_revision": "1da21aaa740eb9bddefdd1355cad605d16bdc862",
+  "utility_sha256": "270b39953464d604475513b0834ae34d99b50501e16e3e63ee260bd090d76caf",
   "counts": {
     "assumed_attempted": 4,
     "assumed_completed": 4,
@@ -161,8 +161,8 @@
     },
     "SCR_INTERFACE": {
       "path": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
-      "sha256": "a36d047754f45c83ef21bc6313441324325bff27194d82184f5abf800cb00e1c",
-      "bytes": 21709,
+      "sha256": "f4621f423097a621e73c449384492c97967b9282601d45271897b6d96d1d7e9a",
+      "bytes": 21766,
       "freshness": "Pinned bytes verified at replay; upstream freshness unverified"
     },
     "SLWR_INTERFACE": {

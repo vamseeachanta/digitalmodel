@@ -1,0 +1,1 @@
+- Wall thickness comparisons and moment–tension lookups recheck pipe inputs and preserve small ratios and limit crossings. Reports reject invalid verdicts and incomplete phase data and identify unbounded failures beside each chart.

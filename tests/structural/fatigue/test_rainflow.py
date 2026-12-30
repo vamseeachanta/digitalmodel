@@ -734,3 +734,117 @@ class TestEdgeCases:
         # The small sine produces ~20 range cycles
         assert stats.max_range > 50
         assert stats.unique_ranges >= 2
+
+
+def test_mean_stress_respects_gate():
+    # One closed range of 10 MPa inside one of 100. Only 100 clears 20 MPa.
+    counter = RainflowCounter(RainflowParameters(gate_value=0.2))
+    cycles = counter.extract_cycles_with_means([0, 100, 90, 100, 0])
+    assert cycles.to_dict("list") == {"range": [100], "mean": [50], "count": [1]}
+
+
+def test_constant_history_replaces_previous_histogram(default_counter):
+    default_counter.count_cycles([0, 10, 0])
+    default_counter.count_cycles([0, 0])
+    assert default_counter.create_histogram()[1].sum() == 0
+
+
+def test_one_range_has_one_fixed_width_bin():
+    counter = RainflowCounter(RainflowParameters(bin_width=2))
+    counter.count_cycles([0, 10, 0])  # two half cycles of range 10
+    edges, counts = counter.create_histogram()
+    assert np.diff(edges).tolist() == [2]
+    assert counts.tolist() == [1]
+
+
+def test_batch_preserves_damage_of_close_ranges():
+    batch = RainflowBatch()
+    for stress, count in [(1000, 1), (10.49, 100), (9.51, 1)]:
+        batch.results.append(batch.counter.count_cycles([0, stress] * count + [0]))
+    cycles = batch.get_combined_cycles()
+    small = cycles[cycles["range"] < 1000]
+    # Miner numerator for N=A/S^3, excluding the isolated 1000 MPa cycle.
+    assert sum(small["count"] * small["range"]**3) == pytest.approx(100 * 10.49**3 + 9.51**3)
+
+
+@pytest.mark.parametrize("settings", [
+    {"gate_value": np.nan}, {"gate_value": 1.1}, {"gate_value": -1},
+    {"gate_value": True}, {"gate_type": "percent"}, {"bin_width": np.nan},
+    {"bin_width": -1}, {"bin_width": 0},
+])
+def test_reject_invalid_filter(settings):
+    with pytest.raises(ValueError):
+        RainflowCounter(RainflowParameters(**settings)).count_cycles([0, 100, 90, 100, 0])
+
+
+@pytest.mark.parametrize("options", [{"n_bins": 0}, {"n_bins": True}, {"range_limits": (15, 5)}])
+def test_reject_invalid_histogram(default_counter, options):
+    default_counter.count_cycles([0, 10, 0])
+    with pytest.raises(ValueError):
+        default_counter.create_histogram(**options)
+
+
+@pytest.mark.parametrize("history", [None, [0, True, 0], [0, True, np.nan, 0], [0, "10", 0], [0, None, 0]])
+def test_refuse_non_numeric_history(history):
+    with pytest.raises(ValueError, match="time_series"):
+        rainflow_count(history)
+
+
+@pytest.mark.parametrize("history", [
+    np.ma.array([0., 100., 0., np.nan], mask=[0, 1, 0, 0]),
+    np.ma.array([0., 100., 0.], mask=[0, 1, 0]),
+    [0., 100., np.ma.masked, np.nan],
+])
+def test_refuse_masked_sample(history):
+    # A hidden 100 MPa sample must not become one counted cycle.
+    with pytest.raises(ValueError, match="time_series"):
+        rainflow_count(history)
+
+
+def test_unmasked_masked_array_keeps_nan_omission():
+    history = np.ma.array([0., 100., 0., np.nan], mask=False)
+    assert RainflowCounter().count_cycles(history)["counts"].sum() == pytest.approx(1)
+
+
+@pytest.mark.parametrize("gap", [np.nan, np.inf, -np.inf])
+def test_mixed_table_row_omits_floating_gaps(gap, caplog):
+    samples = pd.DataFrame([["A", 0., 100., gap, 0.]]).iloc[0, 1:]
+    assert samples.dtype == object
+    cycles = rainflow_count(samples)
+    # 0 -> 100 -> 0 gives two half cycles of the same range.
+    assert cycles[["range", "count"]].values.tolist() == [[100., 1.]]
+    assert "Removed 1 non-finite" in caplog.text
+
+
+def test_object_history_with_numpy_scalars(caplog):
+    samples = np.array([0, np.int32(100), np.float32(np.inf), 0], dtype=object)
+    cycles = rainflow_count(samples)
+    assert cycles[["range", "count"]].values.tolist() == [[100., 1.]]
+    assert "Removed 1 non-finite" in caplog.text
+
+
+def test_entirely_missing_object_column(caplog):
+    column = pd.DataFrame({"stress": [np.nan, np.nan]}, dtype=object)["stress"]
+    assert rainflow_count(column).empty
+    assert "Removed 2 non-finite" in caplog.text
+
+
+@pytest.mark.parametrize("times", [
+    [0, np.nan, 2], [0, None, 2], [0, True, 2], [0, np.bool_(True), 2],
+    [0, "missing", 2], [0, 1j, 2], [0, np.timedelta64(1, "s"), 2],
+    np.array(["2026-12-29"] * 3, dtype="datetime64[D]"),
+    np.ma.array([0, 1, 2], mask=[0, 1, 0]), [0, 1], [[0, 1, 2]],
+])
+def test_refuse_invalid_time_coordinates(times):
+    with pytest.raises(ValueError, match="time_array"):
+        RainflowCounter().count_cycles([0, 100, 0], time_array=times)
+
+
+@pytest.mark.parametrize("invalid", [
+    None, True, np.bool_(False), "100", "bad", 100 + 0j, np.ma.masked,
+    np.timedelta64(100, "s"), np.datetime64("2026-12-29"), pd.NA,
+])
+def test_object_gap_does_not_hide_invalid_sample(invalid):
+    samples = np.array([0., invalid, np.nan, 0.], dtype=object)
+    with pytest.raises(ValueError, match="time_series"):
+        rainflow_count(samples)

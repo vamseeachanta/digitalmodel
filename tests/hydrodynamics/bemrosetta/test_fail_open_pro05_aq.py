@@ -99,6 +99,31 @@ def test_aq01_causality_two_frequencies_reported_not_evaluated():
     assert not any(k.startswith("kk_error") for k in report.metrics)
 
 
+@pytest.mark.parametrize("count", [2, 4])
+def test_causality_missing_object_column_is_invalid_even_on_short_grid(count):
+    frequencies = [0.5, 1.0, 1.5, 2.0][:count]
+    results = NS(
+        added_mass=_matrix_set(frequencies, lambda w: 100 * np.eye(6)),
+        damping=_matrix_set(frequencies, lambda w: np.zeros((6, 6))),
+    )
+    last = results.damping.matrices[-1]
+    last.matrix = last.matrix.astype(object)
+    checker = CausalityChecker()
+    control = checker.validate(results)
+    assert control.is_valid
+    if count == 4:
+        # Constant mass and zero damping give zero residual.
+        assert control.metrics["kk_error_heave-heave"] == 0.0
+    else:
+        assert any("not evaluated" in w for w in control.warnings)
+
+    last.matrix[:, 2] = None
+    report = checker.validate(results)
+    assert not report.is_valid
+    assert any("coefficient" in error for error in report.errors)
+    assert not report.metrics
+
+
 def _coeff_case(name):
     freqs = [0.3, 0.6]
     pos_am = _matrix_set(freqs, lambda w: 1e6 * np.eye(6))

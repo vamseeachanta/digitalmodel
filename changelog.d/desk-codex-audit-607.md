@@ -1,0 +1,1 @@
+- The OrcaFlex structural model registry rejects negative masses and downward load magnitudes within rounding tolerance of zero and reports malformed model IDs, sources, file references and checks.

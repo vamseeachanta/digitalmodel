@@ -10,8 +10,13 @@
     "revision": "B"
   },
   {
-    "change": "Force records retain the angle datum. Both dictionary wrappers identify missing required fields with ValueError (F1).",
-    "date": "2026-12-28",
+    "change": "Revision B missed a conflicting q when angle_from_vertical_deg was also supplied. The force route now checks both angles independently (#7846, F2). The hand values H1 to H3 are unchanged.",
+    "date": "2026-12-29",
     "revision": "C"
+  },
+  {
+    "change": "Force records retain the angle datum. Both dictionary wrappers identify missing required fields with ValueError (F1).",
+    "date": "2026-12-30",
+    "revision": "D"
   }
 ]

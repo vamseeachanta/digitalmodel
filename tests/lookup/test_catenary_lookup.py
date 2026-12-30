@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.lookup import check, lookup
@@ -155,7 +156,8 @@ def test_summary_records_the_full_build():
     assert max(tool["worst_rel"].values()) < 1e-12
 
 
-@pytest.mark.parametrize("bad", [None, True, False, "10", "", [], 0, -1, math.nan, math.inf, 10**400])
+@pytest.mark.parametrize("bad", [None, True, False, "10", "", [], 0, -1, math.nan, math.inf, 10**400,
+                                 np.timedelta64(100, "ns")])
 def test_reject_invalid_cell_and_axis_before_coercion(bad):
     point = dict(weight_kg_m=100, ea_kn=1e5, depth_m=100, h_kn=1000, length_m=1000)
     for key in point:
@@ -164,6 +166,15 @@ def test_reject_invalid_cell_and_axis_before_coercion(bad):
             catenary.catenary_cell(**args)
         with pytest.raises(ValueError, match=key):
             catenary.build_table(**{k: [v] for k, v in args.items()})
+
+
+@pytest.mark.parametrize("axis", [bytearray(b"100"), memoryview(b"100")])
+def test_encoded_weight_is_not_a_grid(axis):
+    with pytest.raises(ValueError, match="weight_kg_m"):
+        catenary.build_table(axis, [5e5], [100], [1000], [1000], refine=False)
+    # T = H + w z = 1000 + (100 * 9.81 / 1000) * 100 kN.
+    row = catenary.build_table([np.int64(100)], [5e5], [100], [1000], [1000])[0]
+    assert row["fairlead_tension_kn"] == pytest.approx(1098.1)
 
 
 def test_lift_off_does_not_hide_invalid_ea():
@@ -191,7 +202,8 @@ def test_exact_grounded_fraction_and_lift_off():
     assert cell(147.15 * (1 + 1e-9))["lifted_off"]
 
 
-@pytest.mark.parametrize("n", [math.nan, None, True, "7", [], 0, 1, -1, 1e100, 10**100])
+@pytest.mark.parametrize("n", [math.nan, None, True, "7", [], 0, 1, -1, 1e100, 10**100,
+                               np.timedelta64(5, "ns")])
 def test_tension_axis_needs_two_endpoints(n):
     with pytest.raises(ValueError, match="n"):
         catenary.tension_axis(n)
@@ -202,6 +214,7 @@ def test_tension_axis_needs_two_endpoints(n):
     {"h_kn": "10"}, {"depth_m": []}, {"refine": "false"}, {"max_cells": True},
     {"max_cells": math.nan}, {"angle_tol": math.inf}, {"fraction_tol": -1},
     {"fraction_tol": True}, {"angle_tol": None},
+    {"fraction_tol": np.timedelta64(5, "ns")}, {"max_cells": np.timedelta64(5, "ns")},
 ])
 def test_invalid_grid_controls(options):
     grid = dict(weight_kg_m=[100], ea_kn=[1e5], depth_m=[100], h_kn=[1000], length_m=[1000])
