@@ -5,6 +5,7 @@
 import math
 import os
 import tempfile
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -644,3 +645,66 @@ def test_mt_method1_rejects_bad_inputs(geometry, material, field, value):
     with pytest.raises((TypeError, ValueError), match=field):
         _trace_envelope_method1(strategy, geometry, material,
                                 DesignLoads(internal_pressure=1e6), **args)
+
+
+@pytest.mark.parametrize("scalar", [np.uint32, Decimal])
+def test_mt_signed_pressure_readings(scalar):
+    html = generate_mt_report(
+        PipeGeometry(0.5, 0.02), PipeMaterial("synthetic", 450e6, 530e6),
+        scalar(1_000_000), scalar(2_000_000), DesignCode.API_STD_2RD,
+    )
+    # Net = -1 MPa, hoop = -1 x 460 / 40 MPa. At T=M=0, U=11.5/(0.8 x 450).
+    assert "Net Pressure (P<sub>net</sub>)</td><td>-1.00 MPa" in html
+    assert "Hoop Stress (&sigma;<sub>h</sub>)</td><td>-11.50 MPa" in html
+    origin = html.split("Pressure only (origin)", 1)[1].split("</tr>", 1)[0]
+    assert "<td>0.032</td>" in origin and "PASS" in origin
+    assert "Method 2 (Cosine)" in html
+
+
+def test_mt_compression_limit_stays_inside_envelope():
+    html = generate_mt_report(
+        PipeGeometry(0.01, 0.001), PipeMaterial("synthetic", 300e6, 450e6), 52.8e6, 0,
+    )
+    # A = 9 pi mm², h = 52.8 x 8/2 MPa, S = 216 MPa. At M=0 the lower
+    # root is A (h/2 - sqrt(S² - 3h²/4)) = -0.26294023 kN.
+    lower = 9 * math.pi * (105.6 - math.sqrt(216**2 - 0.75 * 211.2**2)) / 1000
+    # Closed-end thrust = 52.8 x pi x 8² / 4 N = 2.654017 kN.
+    assert "<td>2.654 kN</td>" in html
+    rows = html.split("<td>Normal Operating</td><td>0.72</td>")
+    assert len(rows) >= 3
+    for row in rows[1:3]:  # Capacity and baseline sensitivity tables.
+        shown = float(row.split("<td>")[2].split("</td>")[0])
+        assert lower <= shown < lower + 1e-6
+
+
+def test_mt_small_section_references(monkeypatch):
+    traces = _std2rd_traces(monkeypatch, PipeGeometry(0.01, 0.001), 0, 0)
+    # STD 2RD strategy, nominal section. Ty = 450 x 9 pi N,
+    # Mp = 450 x (10 - 1)² x 1 N mm.
+    assert traces["Yield Tension"].text[0] == "T<sub>y</sub> = 12.7235 kN"
+    assert traces["Plastic Moment"].text[0] == "M<sub>p</sub> = 0.03645 kN·m"
+
+
+def test_mt_propagation_pressure_retains_failed_margin():
+    html = generate_mt_report(
+        PipeGeometry(0.5, 0.005), PipeMaterial("synthetic", 450e6, 530e6), 0, 138_000,
+    )
+    # 24 x 450 x (5/500)^2.4 = 0.17116846 MPa. 0.8 times this is
+    # 0.13693477 MPa, below 0.138 MPa by 1.065 kPa.
+    row = html.split("<strong>Propagation</strong>", 1)[1].split("</tr>", 1)[0]
+    assert "<td>0.171168</td><td>0.80</td><td>0.136935</td><td>0.138</td>" in row
+    assert "<td>1.008</td>" in row and "FAIL" in row
+
+
+def test_mt_small_tube_section_properties():
+    html = generate_mt_report(
+        PipeGeometry(0.006, 0.0005), PipeMaterial("synthetic", 450e6, 530e6),
+        0, 0, DesignCode.API_STD_2RD,
+    )
+    # Diameters in cm. A = pi (0.6² - 0.5²)/4, I = pi (0.6⁴ - 0.5⁴)/64, Z = I/0.3.
+    section = html.split("Derived Section Properties", 1)[1].split("</table>", 1)[0]
+    assert "0.0863938 cm&sup2;" in section
+    assert "0.0109792 cm&sup3;" in section
+    assert "0.00329376 cm&#8308;" in section
+    # Mp = 450 x 5.5² x 0.5 N mm = 0.00680625 kN m.
+    assert "0.00680625 kN&middot;m" in section

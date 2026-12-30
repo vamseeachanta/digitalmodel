@@ -6,6 +6,7 @@ transcribed in data/cross_sections/power_cable_source_catalogue.yaml.
 """
 
 import copy
+import json
 from pathlib import Path
 
 import numpy as np
@@ -130,6 +131,30 @@ def test_nan_reference_conductor_is_refused(tmp_path):
     data["reference_cable_66kv"]["conductor_mm2"] = float("nan")
     with pytest.raises(ValueError, match="finite"):
         reconcile_reference_cable(_write(tmp_path, data))
+
+
+@pytest.mark.parametrize("token", ["10:30", "10:30.0"])
+def test_time_form_cannot_supply_reference_ea(tmp_path, token):
+    path = _bad_value(tmp_path, "reference", "axial_stiffness", 658.0)
+    text = path.read_text(encoding="utf-8").replace("value: 658.0", f"value: {token}")
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="time-form"):
+        reconcile_reference_cable(path)
+
+
+def test_previous_version_one_catalogue_needs_reference_ea(tmp_path):
+    data = yaml.safe_load(DEFAULT_CATALOGUE.read_text(encoding="utf-8"))
+    del data["reference_cable_66kv"]["properties"]["axial_stiffness"]
+    path = _write(tmp_path, data)
+    # The earlier version 1 schema did not declare reference EA.
+    schema_path = path.with_suffix(".schema.json")
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    props = schema["properties"]["reference_cable_66kv"]["properties"]["properties"]
+    props["required"].remove("axial_stiffness")
+    del props["properties"]["axial_stiffness"]
+    schema_path.write_text(json.dumps(schema), encoding="utf-8")
+    with pytest.raises(ValueError, match="axial_stiffness"):
+        reconcile_reference_cable(path)
 
 
 def test_missing_reference_ea_is_refused(tmp_path):

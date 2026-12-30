@@ -262,6 +262,19 @@ def test_read_value_decodes_only_the_enclosing_delimiter():
     assert read_value('"OC""4 data " PotFile', "PotFile") == 'OC"4 data'
 
 
+@pytest.mark.parametrize("reference", ["{name}, MooringFile", "{name},MooringFile,description"])
+def test_comma_delimited_mooring_file_preserves_input(case, tmp_path, reference):
+    fst = case(seastate=True)
+    destination = tmp_path / "OC4_decay_pitch_HydroDyn.dat"
+    destination.write_text("MoorDyn input\n")
+    line = reference.format(name=destination.name)
+    fst.write_text(fst.read_text() + f"3 CompMooring\n{line}\n")
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError, match="replace an input"):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
 def test_escaped_apostrophe_in_mooring_file_preserves_input(case, tmp_path):
     fst = case(seastate=True).rename(tmp_path / "O'Brien.fst")
     destination = tmp_path / "O'Brien_decay_pitch_HydroDyn.dat"
@@ -330,12 +343,13 @@ def test_wamit_symlink_to_ordinary_output_is_protected(
 
 
 @pytest.mark.parametrize("bodies, line, component", [
+    (1, '"OC4",PotFile,Root name', "OC4.hst"),
     (2, '2*"OC4" PotFile', "OC4.hst"),
     (2, "2*'O''Brien data  ' PotFile", "O'Brien data.hst"),
     (2, "2*OC4 PotFile", "OC4.hst"),
     (4, '2*"OC4", PotFile.v1, "last" PotFile! roots', "last.3"),
 ])
-def test_repeated_potfile_preserves_wamit_input(case, tmp_path, bodies, line, component):
+def test_potfile_preserves_wamit_input(case, tmp_path, bodies, line, component):
     fst = case(seastate=True)
     (tmp_path / "OC4_HydroDyn.dat").write_text(
         f"1 PotMod\n{bodies} NBody\n2 NBodyMod\n{line}\n")

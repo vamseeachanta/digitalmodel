@@ -83,3 +83,43 @@ def test_with_soil_stiffness_refuses_a_value_from_another_case():
                                         drainage="undrained")
     with pytest.raises(ValueError, match="outer diameter"):
         with_soil_stiffness(_case(), stiffness)
+
+
+def test_coated_stiffness_uses_layer_diameter():
+    case = _case()
+    g = case["geometry"]
+    g["coatings"] = [{"name": "coating", "thickness_m": 0.003, "density_kgm3": 950.0},
+                     {"name": "concrete", "thickness_m": 0.010, "density_kgm3": 2400.0}]
+    del g["outer_diameter_m"]
+    # Ring masses at diameters 0.3239, 0.3299 and 0.3499 m, then the firm-clay equations above.
+    result = soil_stiffness_for_case(case, soil="clay", soil_class="firm", drainage="undrained")
+    assert result["outer_diameter_m"] == pytest.approx(0.3499)
+    assert result["specific_mass_ratio"] == pytest.approx(1.515085)
+    assert result["kv_kn_m_m"] == pytest.approx(4767.880, abs=0.0005)
+    assert result["kl_kn_m_m"] == pytest.approx(3099.122, abs=0.0005)
+    assert with_soil_stiffness(case, result)["soil"]["dynamic_stiffness"] == result
+
+    g["outer_diameter_m"] = OD
+    with pytest.raises(ValueError, match="outer_diameter_m"):
+        soil_stiffness_for_case(case, soil="clay", soil_class="firm", drainage="undrained")
+
+
+@pytest.mark.parametrize("key", ["kv_kn_m_m", "kl_kn_m_m"])
+@pytest.mark.parametrize("bad", ["missing", None, float("nan"), float("inf"), 0, -1, True])
+def test_both_stiffnesses_required_before_recording(key, bad):
+    case = _case()
+    result = soil_stiffness_for_case(case, soil="clay", soil_class="firm", drainage="undrained")
+    if bad == "missing":
+        del result[key]
+    else:
+        result[key] = bad
+    with pytest.raises(ValueError, match=key):
+        with_soil_stiffness(case, result)
+
+
+@pytest.mark.parametrize("empty", [None, {}, {"kv_kn_m_m": 4393.591}])
+def test_empty_or_partial_stiffness_stays_unestablished(empty):
+    case = _case()
+    original_gap = evaluate_case(case)["gaps"][0]
+    case["soil"]["dynamic_stiffness"] = empty
+    assert evaluate_case(case)["gaps"][0] == original_gap

@@ -23,7 +23,14 @@ def engine(inputfile=None):
     cfg = AttributeDict(cfg)
 
     application_manager = ConfigureApplicationInputs(basename)
-    application_manager.configure(cfg)
+    # The legacy configuration loader reads the input path from argv[1].
+    argv = sys.argv
+    try:
+        if len(argv) <= 1:
+            sys.argv = [argv[0] if argv else "engine", inputfile]
+        application_manager.configure(cfg)
+    finally:
+        sys.argv = argv
 
     try:
         if basename == 'fracture_mechanics':
@@ -69,8 +76,6 @@ def validate_arguments_run_methods(inputfile):
         if not os.path.isfile(inputfile):
             raise (
                 FileNotFoundError(f'Input file {inputfile} not found ... FAIL'))
-        else:
-            sys.argv.append(inputfile)
     return inputfile
 
 
