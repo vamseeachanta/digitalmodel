@@ -466,6 +466,18 @@ class TestLevel1ScreenerB318:
         result = screener.evaluate(tmm_in=0.5)
         assert pytest.approx(result["t_min_in"], rel=1e-5) == expected_tmin
 
+    @pytest.mark.parametrize("duration", [np.timedelta64(1, "ns"), np.timedelta64("NaT")])
+    def test_duration_is_neither_pressure_nor_wall(self, duration):
+        from digitalmodel.asset_integrity.assessment.level1_screener import Level1Screener
+
+        # Synthetic B31.8 case, PD/(2 SF) = 12,000/74,880 in.
+        screen = Level1Screener("B31.8", 12, 1000, smys_psi=52000)
+        assert screen.t_min() == pytest.approx(12000 / 74880)
+        with pytest.raises(ValueError, match="tmm_in"):
+            screen.evaluate(duration)
+        with pytest.raises(ValueError, match="design_pressure_psi"):
+            Level1Screener("B31.8", 12, duration, smys_psi=52000)
+
     def test_boundary_exactly_at_tmin_accepts(self):
         from digitalmodel.asset_integrity.assessment.level1_screener import (
             Level1Screener,
