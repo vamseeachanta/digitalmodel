@@ -82,6 +82,7 @@ to 80. The tool accepts depths from 0 to 4,000 m.
 | Invariant | Breaks |
 |---|---|
 | all 20 numeric outputs finite | 0 |
+| DNV range flag true only inside 15 < D/t < 45 and false elsewhere | 0 |
 | p_pr non-increasing in D/t (a thicker wall never lowers it), and non-decreasing in SMYS and alpha_fab, from each of the four implementations | 0 |
 | utilisation non-decreasing in depth and D/t, and non-increasing in SMYS and alpha_fab, for six utilisation columns | 0 |
 | **DNV propagation below collapse** (p_pr < p_c) | **15,795 cells, D/t 5 to 6.48** (#6356) |
@@ -91,7 +92,7 @@ to 80. The tool accepts depths from 0 to 4,000 m.
 | utilisation low <= medium <= high safety class | 0 |
 | DNV flags depths above the limit, API flags depths at or above it (1e-9 relative rounding tolerance) | 0 |
 
-Table 3: The 47 invariants and their breaks after merging main (f16e4913). On the base grid the
+Table 3 lists the 48 invariants and their violations. On the base grid the
 counts are 192 and 96 cells, at D/t 5 and 6 and at D/t 5. The cells are in the git-ignored
 `violations.json`, and their ranges are in `summary.json` under `regions`.
 

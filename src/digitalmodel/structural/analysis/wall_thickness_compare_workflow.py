@@ -16,6 +16,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import List
 
+import numpy as np
+
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignFactors,
     DesignLoads,
@@ -110,6 +112,9 @@ def _envelope(results: List[CodeComparisonResult]):
     headline is FAIL when any code fails, NOT EVALUATED when a code has no
     result, and PASS only when every code was evaluated and passes.
     """
+    for row in results:
+        if not isinstance(row.is_safe, (bool, np.bool_)):
+            raise TypeError("is_safe must be a boolean")
     verdicts = [_verdict(r)[0] for r in results]
     evaluated = [
         r for r, v in zip(results, verdicts)

@@ -11,6 +11,7 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.hydrodynamics.diffraction.output_schemas import RAOComponent, RAOSet
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.envelope_numerics import (
@@ -152,8 +153,8 @@ def _criterion_component(rao_set: RAOSet, criterion: ResponseCriterion) -> RAOCo
     validate_component(component, criterion.dof)
     if criterion.point_m is None:
         return component
-    point = np.asarray(criterion.point_m, dtype=float)
-    if point.shape != (3,) or not np.all(np.isfinite(point)):
+    point = finite_values("point", criterion.point_m)
+    if point.shape != (3,):
         raise ValueError("point must contain three finite coordinates")
     if criterion.dof not in ("surge", "sway", "heave"):
         raise ValueError("point criteria require a translation DOF")
@@ -164,8 +165,8 @@ def _criterion_component(rao_set: RAOSet, criterion: ResponseCriterion) -> RAOCo
         if (not np.array_equal(source.frequencies.values, component.frequencies.values)
                 or not np.array_equal(source.headings.values, component.headings.values)):
             raise ValueError("point-transfer RAOs must share frequency and heading grids")
-        phase = np.asarray(source.phase, dtype=float)
-        if phase.shape != np.shape(source.magnitude) or not np.all(np.isfinite(phase)):
+        phase = finite_values(f"point-transfer {dof} phase", source.phase)
+        if phase.shape != np.shape(source.magnitude):
             raise ValueError("point-transfer phase must be finite and match magnitude shape")
         data[dof] = {"amplitude": np.asarray(source.magnitude), "phase": phase}
     vessel = Vessel(
