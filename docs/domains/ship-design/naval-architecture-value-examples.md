@@ -36,8 +36,8 @@ Source-byte SHA-256 digests are:
 The [publisher's textbook page](https://www.sname.org/principles-naval-architecture-series)
 redirected to authentication. An accessible edition of the wall-sided stability
 text cited by the module was not obtained. Nonzero wall-sided GZ values and GZ
-areas are NOT_EVALUATED; tests cover the zero limit, sign reflection and a
-positive-heel monotonicity invariant. No source edition is inferred.
+areas remain unqualified against a textbook. The tests check the assumed
+formula by analytic integration, sign reflection and the upright limit.
 
 ## Resistance formulation
 
@@ -118,7 +118,10 @@ input is rejected because a positive total mass is required.
 
 For intact stability, the same box has GM = 19/6 m. The isolated IS08 initial-GM
 criterion is tested below, at and above its published minimum. The other criteria
-are not independently qualified by these tests.
+are not independently qualified by these tests. The requested heel plot can
+extend beyond deck immersion or bilge emergence at either end. The IMO
+screen uses only the valid interval. A missing limit leaves the GZ criteria
+unevaluated. The initial GM check remains independent.
 
 For a fully flooded centred compartment 4 m long and spanning the beam, the
 lost-buoyancy relation in S20 section 4.7.1 preserves mass and effective displaced
@@ -127,6 +130,14 @@ T′ = 20/9 m and sinkage = 2/9 m. The remaining transverse inertia
 is 3000 m⁴ and volume remains 800 m³, so BM′ = 15/4 m, KB′ = 10/9 m and
 GM′ = 103/36 m. Zero permeability independently
 checks the unchanged-draft, unchanged-inertia and unchanged-GM limit.
+
+Parallel sinkage preserves the existing trim. In a separate 100 m by 16 m
+box carrying 8,000 t at a water density of 1 t/m³, flooding the central
+15 m leaves a mean draft of 8,000 / (85 × 16) = 5.88235 m. With KG 6.5 m
+and the centre of gravity 1 m forward of midship, intact trim is
+100 / (2.5 + 100² / 60 − 6.5) = 0.61475 m. The forward draft is 6.18973 m
+and exceeds the 6 m depth. Flooding away from midship can change trim
+further, so the screen withholds a pass in that case.
 
 ## Hull-girder examples
 
@@ -162,7 +173,14 @@ For the uniform floating barge, net load is zero everywhere. For a single centra
 midlength, shear is 20x; after midlength, shear is 20x − 800. Integrating these
 triangles gives bending of 1000 t·m at the quarter points and a central peak of
 W L/8 = 4000 t·m. S20 section 6.2 establishes the load-curve integration method.
-The tests bound the station-cell error at two resolutions.
+An omitted weight length denotes a point load. The tests check the same peak
+on two grids. For a distributed load, the screen checks bending at each block
+boundary and each zero of shear between boundaries.
+
+For example, a uniform 4,000 t hull 100 m long carries a 100 t block over
+the middle 6 m. The extra buoyancy is 1 t/m. At midship, half the block
+acts 1.5 m aft of the cut. The moment is 50² / 2 − 50 × 1.5 = 1,175 t·m,
+above the assumed 1,150 t·m limit with either 20 or 21 plotting stations.
 
 A simply supported span instead has concentrated end reactions. Its central-load
 peak W L/4 follows from reaction W/2 acting through L/2; its shear is constant
@@ -176,12 +194,9 @@ conditions to a floating calculation.
 The new checks are in `test_holtrop_coefficients_values.py`,
 `test_loading_computer_values.py` and `test_hull_girder_values.py` under
 `tests/naval_architecture/`. Their docstrings retain full arithmetic precision.
-An isolated AST inventory records all public functions and explicit methods;
-the pull request includes its table because no `tests/_tools/` directory exists.
-The static inventory identifies name references and numeric-assertion candidates,
-not demonstrated dynamic coverage.
 
-Later work requires an accessible edition for the nonzero wall-sided GZ formula, independent qualification of the delegated
-buckling and wave-rule calculations, and an API with support reactions for a
-simply supported span. The finite-flooding draft
-expected failures require maintainer review before any production correction.
+## Continual improvement
+
+Obtain an accessible edition for the nonzero wall-sided GZ formula, qualify
+the delegated buckling and wave-rule calculations independently and add
+support reactions for simply supported spans.

@@ -1,6 +1,8 @@
 """Independent box geometry, inclining and manoeuvring regressions."""
 
 import math
+from dataclasses import replace
+from datetime import datetime, timedelta
 from importlib import resources
 
 import numpy as np
@@ -125,7 +127,10 @@ def test_between_station_blocks():
         hull, items, lc.solve_equilibrium(hull, items, 1), allowable_bending_t_m=2000
     )
     assert strength.bending_moment_t_m[100] == pytest.approx(2 * 50**2 / 2 - 100 * 0.75)
-    assert strength.max_bending_t_m == pytest.approx(49.5**2 - 100 * 0.25)
+    # In the first block, V = 2x - 250(x - 49.05). The other peak mirrors it.
+    x = 250 * 49.05 / 248
+    assert strength.max_bending_t_m == pytest.approx(x**2 - 125 * (x - 49.05)**2)
+    assert abs(strength.x_max_bending_m - 50) == pytest.approx(50 - x)
     assert strength.screening_status == "fail"
 
 
@@ -275,3 +280,143 @@ def test_boolean_density():
 def test_text_centre():
     with pytest.raises(ValueError):
         BodyInput(1000, "100", 2, 2, 2)
+
+
+@pytest.mark.parametrize("lcg,end", [(51, "forward"), (49, "aft")])
+def test_flooding_preserves_existing_trim(lcg, end):
+    hull = lc.BoxHull(100, 16, 6)
+    eq = lc.solve_equilibrium(hull, [lc.WeightItem("ship", 8000, lcg, 6.5, 90)], 1)
+    case = lc.DamageCase("mid", 15, 50, 1)
+    result = lc.damage_stability(hull, eq, case, 1)
+    mean = 8000 / (85 * 16)
+    trim = 100 / (2.5 + 100**2 / (12 * 5) - 6.5)
+    assert result.damaged_draft_m == pytest.approx(mean)
+    assert result.damaged_gm_m == pytest.approx(mean / 2 + 16**2 / (12 * mean) - 6.5)
+    assert mean < 6 < mean + trim / 2
+    assert result.screening_status == "fail"
+    assert any(end in note and "6.18973" in note for note in result.notes)
+    assert lc.damage_stability(hull, eq, replace(case, length_m=10), 1).screening_status == "pass"
+
+
+def test_block_peak_between_plot_stations():
+    hull = lc.BoxHull(100, 20, 8)
+    items = [lc.WeightItem("ship", 4000, 50, 3, 100), lc.WeightItem("block", 100, 50, 3, 6)]
+    eq = lc.solve_equilibrium(hull, items, 1)
+    for count in (np.int32(20), 21, 3):
+        result = lc.longitudinal_strength(hull, items, eq, count, 1150)
+        assert len(result.x_m) == count
+        assert result.max_bending_t_m == pytest.approx(50**2 / 2 - 50 * 1.5)
+        assert result.x_max_bending_m == pytest.approx(50)
+        assert result.screening_status == "fail"
+        assert abs(result.max_shear_t) == pytest.approx(47)
+
+
+def test_trimmed_negative_moment_at_zero_shear():
+    hull = lc.BoxHull(100, 20, 8)
+    items = [lc.WeightItem("ship", 6000, 50, 4, 100), lc.WeightItem("cargo", 400, 95, 4, 10)]
+    eq = lc.solve_equilibrium(hull, items, 1)
+    # Net load to x=90 is -6.8 + 0.216x, so V vanishes at 6.8/0.108.
+    x = 6.8 / 0.108
+    result = lc.longitudinal_strength(hull, items, eq, 4, 4490)
+    assert result.x_max_bending_m == pytest.approx(x)
+    assert result.max_bending_t_m == pytest.approx(-3.4 * x**2 + 0.036 * x**3)
+    assert result.screening_status == "fail"
+
+
+def test_imo_withholds_out_of_range_criteria_only():
+    eq = equilibrium(54, 3)
+    result = lc.intact_stability(eq, 40, 12, 45)
+    imo = result.imo_check
+    assert imo["overall_pass"] is False
+    assert imo["status"] == result.screening_status == "not_evaluated"
+    assert "wall-sided" in imo["reason"]
+    area30, area40, interval, arm, peak, gm = imo["criteria"]
+    for row in (area40, interval, peak):
+        assert (row["pass"], row["value"], row["status"]) == (False, None, "not_evaluated")
+    assert all(row["pass"] for row in (area30, arm, gm))
+    assert arm["value"] == pytest.approx(round((7 / 6 + 5 / 18) / 2, 3))
+    for beam in (None, 100):
+        short = lc.intact_stability(replace(eq, beam_m=beam), 40, 12, 45)
+        assert all(row["value"] is None for row in short.imo_check["criteria"][:-1])
+    failed = lc.intact_stability(replace(eq, gm_t_m=0.1), 40, 12, 45)
+    assert failed.imo_check["status"] == failed.screening_status == "fail"
+    valid = lc.intact_stability(equilibrium(50, 3), 60, 12, 45)
+    assert valid.imo_check["overall_pass"] is True
+
+
+def test_loadicator_measurements_refuse_invalid_scalars():
+    hull = lc.BoxHull(100, 10, 10)
+    item = lc.WeightItem("ship", 5000, 50, 3, 80)
+    case = lc.DamageCase("mid", 10, 50, 1)
+    eq = lc.solve_equilibrium(hull, [item], 1)
+    invalid = (
+        True, np.bool_(True), np.ma.masked, np.ma.array(4, mask=True),
+        math.nan, math.inf, np.timedelta64(4, "D"), np.datetime64("2025-01-01"),
+        timedelta(days=4), datetime(2025, 1, 1), 4+0j, "4", "bad",
+    )
+    for bad in invalid:
+        for obj, fields in (
+            (hull, ("length_m", "beam_m", "depth_m")),
+            (item, ("weight_t", "lcg_m", "vcg_m", "length_m")),
+            (case, ("length_m", "x_center_m", "permeability", "breadth_m")),
+        ):
+            for field in fields:
+                with pytest.raises((TypeError, ValueError)):
+                    replace(obj, **{field: bad})
+        for field in ("max_heel_deg", "step_deg", "downflooding_angle_deg"):
+            with pytest.raises((TypeError, ValueError)):
+                lc.intact_stability(eq, **{field: bad})
+        for field in ("n_stations", "allowable_bending_t_m"):
+            with pytest.raises((TypeError, ValueError)):
+                lc.longitudinal_strength(hull, [item], eq, **{field: bad})
+        with pytest.raises((TypeError, ValueError)):
+            lc.damage_stability(hull, eq, case, bad)
+        with pytest.raises((TypeError, ValueError)):
+            lc.solve_equilibrium(hull, [item], bad)
+        with pytest.raises((TypeError, ValueError)):
+            lc.intact_stability(replace(eq, trim_m=bad))
+    with pytest.raises((TypeError, ValueError)):
+        lc.longitudinal_strength(hull, [item], eq, 3.5)
+
+
+def test_loadicator_settings_preserve_measurement_types():
+    settings = dict(
+        hull=dict(length_m=np.int32(100), beam_m=10, depth_m=10),
+        weight_items=[dict(name="ship", weight_t=5000, lcg_m=50, vcg_m=3)],
+    )
+    with pytest.raises((TypeError, ValueError)):
+        lc.run_loading_computer(dict(settings, heel_step_deg=True))
+    with pytest.raises((TypeError, ValueError)):
+        lc.run_loading_computer(dict(settings, longitudinal_strength={"n_stations": 3.1}))
+    for missing in (None, math.nan, np.ma.masked):
+        rows = [dict(settings["weight_items"][0], vcg_m=missing) for _ in range(2)]
+        with pytest.raises((TypeError, ValueError)):
+            lc.run_loading_computer(dict(settings, weight_items=rows))
+
+
+def test_short_block_conserves_weight_and_free_end_moment():
+    hull = lc.BoxHull(99.9, 20, 8)
+    for length in (1e-9, 1e-17, None):
+        items = [lc.WeightItem("block", 100, hull.length_m / 2, 3, length)]
+        eq = lc.solve_equilibrium(hull, items, 1)
+        result = lc.longitudinal_strength(hull, items, eq, 4)
+        assert len(result.bending_moment_t_m) == 4
+        assert result.max_bending_t_m == pytest.approx(100 * (99.9 - (length or 0)) / 8)
+        assert result.shear_end_residual_t == pytest.approx(0, abs=1e-10)
+        assert result.moment_end_residual_t_m == pytest.approx(0, abs=1e-9)
+
+
+def test_loadicator_rechecks_edited_records():
+    hull = lc.BoxHull(100, 10, 10)
+    item = lc.WeightItem("ship", 5000, 50, 3, 80)
+    eq = lc.solve_equilibrium(hull, [item], 1)
+    case = lc.DamageCase("mid", 10, 50, 1)
+    eq.trim_m = True
+    with pytest.raises((TypeError, ValueError)):
+        lc.intact_stability(eq)
+    with pytest.raises((TypeError, ValueError)):
+        lc.damage_stability(hull, eq, case, 1)
+    eq.trim_m = 0
+    item.weight_t = np.bool_(True)
+    with pytest.raises((TypeError, ValueError)):
+        lc.longitudinal_strength(hull, [item], eq, 4)

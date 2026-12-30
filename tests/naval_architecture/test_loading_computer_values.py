@@ -244,16 +244,15 @@ def test_longitudinal_strength_uniform_zero(uniform_box):
     assert result.bending_moment_t_m == pytest.approx([0.0] * 41, abs=1e-10, rel=0)
 
 
-@pytest.mark.parametrize("stations, tolerance", [(101, 0.021), (201, 0.011)])
-def test_longitudinal_strength_floating_point_mass_values(stations, tolerance):
+@pytest.mark.parametrize("stations", [101, 201])
+def test_longitudinal_strength_floating_point_mass_values(stations):
     """S20 sec.6.2, integrate net load for a synthetic central mass W=800 t.
 
     L=40 m, uniform buoyancy W/L=20 t/m. Before x=20: SF=20x;
     after x=20: SF=20x-800. Hence SF(10)=200, SF(30)=-200 t.
     Integrating the triangles gives BM(10)=BM(30)=1000 t.m,
     max BM=W L/8=4000 t.m. There are no end supports in this model.
-    Spreading a point over one station cell rounds the central cusp;
-    tolerate 2.1%/1.1% at 100/200 intervals (O(dx/L) local error).
+    The point load changes shear by 800 t at the same cut on either grid.
     Residual absolute tolerances allow accumulated binary rounding across
     station integrations (1e-9 t and 1e-8 t.m).
     The simply supported W L/4 case is NOT_EVALUATED by this API.
@@ -269,7 +268,7 @@ def test_longitudinal_strength_floating_point_mass_values(stations, tolerance):
     assert result.bending_moment_t_m[3 * quarter] == pytest.approx(
         1000.0, abs=1e-8, rel=0
     )
-    assert abs(result.max_bending_t_m) == pytest.approx(4000.0, rel=tolerance)
+    assert abs(result.max_bending_t_m) == pytest.approx(4000.0, abs=1e-8, rel=0)
     assert result.shear_end_residual_t == pytest.approx(0.0, abs=1e-9, rel=0)
     assert result.moment_end_residual_t_m == pytest.approx(0.0, abs=1e-8, rel=0)
 

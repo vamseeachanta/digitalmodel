@@ -94,7 +94,7 @@ def test_overload_sinks_the_box_raises():
 # --------------------------------------------------------------------------- #
 # Intact stability
 # --------------------------------------------------------------------------- #
-def test_intact_stability_positive_gm_and_passes_imo():
+def test_positive_gm_cannot_establish_imo_pass_beyond_wall_sided_limit():
     hull = _barge_hull()
     eq = solve_equilibrium(hull, _balanced_items(), RHO)
     intact = intact_stability(eq, downflooding_not_limiting="test curve, no openings")
@@ -103,7 +103,12 @@ def test_intact_stability_positive_gm_and_passes_imo():
     assert intact.gm_m == pytest.approx(eq.gm_t_m)
     assert intact.gz_m[0] == pytest.approx(0.0)  # GZ(0) = 0
     assert intact.max_gz_m > 0.0
-    assert intact.imo_check["overall_pass"] is True
+    assert intact.imo_check["overall_pass"] is False
+    assert intact.imo_check["status"] == intact.screening_status
+    for row in intact.imo_check["criteria"][:-1]:
+        assert row["status"] == "not_evaluated"
+        assert row["value"] is None
+        assert row["pass"] is False
     # NA-02: this barge's deck edge immerses / bilge emerges below 40 deg, so
     # the wall-sided curve cannot support an IMO "pass" (issue #4979).
     assert intact.wall_sided_limit_deg < 40.0

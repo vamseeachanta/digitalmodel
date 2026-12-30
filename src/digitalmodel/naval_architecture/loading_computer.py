@@ -53,7 +53,9 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass, field
+from bisect import bisect_right
+from collections import defaultdict
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -62,18 +64,10 @@ from digitalmodel.naval_architecture.damage_stability import (
     check_imo_intact_stability,
     lost_buoyancy_sinkage,
 )
+from digitalmodel.common import validate as v
 from digitalmodel.common.limits import within_limit
 
 RHO_SEAWATER_T_M3 = 1.025  # t/m^3
-
-
-def _is_finite_number(value: Any) -> bool:
-    """True for a real, finite number (NaN and +/-inf are refused)."""
-    try:
-        return math.isfinite(value)
-    except TypeError:
-        return False
-
 RHO_FRESHWATER_T_M3 = 1.000  # t/m^3
 G_M_S2 = 9.81  # m/s^2 (for tonnes-force -> kN)
 
@@ -94,10 +88,10 @@ class BoxHull:
     depth_m: float
 
     def __post_init__(self) -> None:
-        # NA-03: NaN passes a ``<= 0`` comparison, so finiteness is checked first.
-        dims = (self.length_m, self.beam_m, self.depth_m)
-        if not all(_is_finite_number(v) for v in dims) or min(dims) <= 0.0:
-            raise ValueError("hull length, beam and depth must be finite and positive")
+        """All hull dimensions are positive finite lengths."""
+        self.length_m = v.positive("length_m", self.length_m)
+        self.beam_m = v.positive("beam_m", self.beam_m)
+        self.depth_m = v.positive("depth_m", self.depth_m)
 
 
 @dataclass
@@ -107,8 +101,8 @@ class WeightItem:
     ``lcg_m`` is the longitudinal centre of gravity measured from the aft end
     (x = 0). ``vcg_m`` is the vertical centre of gravity above the keel.
     ``length_m`` is the longitudinal extent over which the weight is spread for
-    the longitudinal-strength load curve (defaults to a short block centred on
-    ``lcg_m``); use the full hull length for lightship.
+    the longitudinal-strength load curve. Omit it for a point load at ``lcg_m``.
+    Use the full hull length for uniformly distributed lightship.
     """
 
     name: str
@@ -118,21 +112,14 @@ class WeightItem:
     length_m: float | None = None
 
     def __post_init__(self) -> None:
-        # NA-03: a NaN weight or centre propagates into trim and the load curve
-        # (where max/min clipping silently discards it), so it is refused here.
-        if not _is_finite_number(self.weight_t) or self.weight_t < 0.0:
-            raise ValueError(
-                f"weight_t must be finite and non-negative for {self.name!r}"
-            )
-        for label, value in (("lcg_m", self.lcg_m), ("vcg_m", self.vcg_m)):
-            if not _is_finite_number(value):
-                raise ValueError(f"{label} must be finite for {self.name!r}")
-        if self.length_m is not None and (
-            not _is_finite_number(self.length_m) or self.length_m <= 0.0
-        ):
-            raise ValueError(
-                f"length_m must be finite and positive when given for {self.name!r}"
-            )
+        """Require a named nonnegative mass, finite centres and optional positive length."""
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("weight name must be nonblank text")
+        self.weight_t = v.non_negative("weight_t", self.weight_t)
+        self.lcg_m = v.finite("lcg_m", self.lcg_m)
+        self.vcg_m = v.finite("vcg_m", self.vcg_m)
+        if self.length_m is not None:
+            self.length_m = v.positive("length_m", self.length_m)
 
 
 @dataclass
@@ -146,26 +133,14 @@ class DamageCase:
     breadth_m: float | None = None  # defaults to full beam
 
     def __post_init__(self) -> None:
-        # NA-04: a negative or NaN compartment length makes the "damage" raise
-        # GM; every field is checked for finiteness and sign.
-        if not _is_finite_number(self.length_m) or self.length_m <= 0.0:
-            raise ValueError(
-                f"damage case {self.name!r}: length_m must be finite and positive"
-            )
-        if not _is_finite_number(self.x_center_m):
-            raise ValueError(f"damage case {self.name!r}: x_center_m must be finite")
-        if not _is_finite_number(self.permeability) or not (
-            0.0 <= self.permeability <= 1.0
-        ):
-            raise ValueError(
-                f"damage case {self.name!r}: permeability must be finite and 0.0-1.0"
-            )
-        if self.breadth_m is not None and (
-            not _is_finite_number(self.breadth_m) or self.breadth_m <= 0.0
-        ):
-            raise ValueError(
-                f"damage case {self.name!r}: breadth_m must be finite and positive"
-            )
+        """Require a named, positive-size compartment with a finite centre and fraction."""
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("damage case name must be nonblank text")
+        self.length_m = v.positive("length_m", self.length_m)
+        self.x_center_m = v.finite("x_center_m", self.x_center_m)
+        self.permeability = v.in_range("permeability", self.permeability, 0, 1)
+        if self.breadth_m is not None:
+            self.breadth_m = v.positive("breadth_m", self.breadth_m)
 
 
 # --------------------------------------------------------------------------- #
@@ -192,6 +167,19 @@ class Equilibrium:
     # unknown and the intact verdict cannot be "pass".
     beam_m: float | None = None
     depth_m: float | None = None
+
+    def __post_init__(self) -> None:
+        """Finite box hydrostatics, with positive displacement, draft and dimensions."""
+        for name in ("displacement_t", "volume_m3", "draft_m", "bm_t_m", "bm_l_m"):
+            setattr(self, name, v.positive(name, getattr(self, name)))
+        for name in ("trim_m", "lcg_m", "lcb_m", "kg_m", "kb_m", "km_m", "gm_t_m", "gm_l_m"):
+            setattr(self, name, v.finite(name, getattr(self, name)))
+        if self.beam_m is not None:
+            self.beam_m = v.positive("beam_m", self.beam_m)
+        if self.depth_m is not None:
+            self.depth_m = v.positive("depth_m", self.depth_m)
+        if not isinstance(self.trim_direction, str) or not self.trim_direction.strip():
+            raise ValueError("trim_direction must be nonblank text")
 
 
 @dataclass
@@ -250,15 +238,27 @@ class LongitudinalStrength:
 IMO_MAX_CRITERION_ANGLE_DEG = 40.0
 
 
-def _require_items_within_hull(hull: BoxHull, items: list[WeightItem]) -> None:
+def _require_items_within_hull(
+    hull: BoxHull, items: list[WeightItem]
+) -> tuple[BoxHull, list[WeightItem]]:
     """Refuse a weight item whose centre or extent lies outside the hull (NA-03).
 
     The load curve runs from x = 0 to L only. Weight outside it was dropped or
     compressed onto the hull while its full moment still entered the trim, which
     understated the bending moment.
     """
+    if not isinstance(hull, BoxHull) or not isinstance(items, (list, tuple)) or not items:
+        raise ValueError("a box hull and a nonempty sequence of weights are required")
+    # Records are editable. Re-run the constructors on a snapshot before
+    # using the measurements, without modifying the caller's objects.
+    hull = replace(hull)
+    checked = []
     tol = 1e-9 * hull.length_m
     for it in items:
+        if not isinstance(it, WeightItem):
+            raise TypeError("items must contain WeightItem records")
+        it = replace(it)
+        checked.append(it)
         half = 0.0 if it.length_m is None else it.length_m / 2.0
         x0, x1 = it.lcg_m - half, it.lcg_m + half
         if x0 < -tol or x1 > hull.length_m + tol:
@@ -266,6 +266,7 @@ def _require_items_within_hull(hull: BoxHull, items: list[WeightItem]) -> None:
                 f"weight item {it.name!r}: extent [{x0:g}, {x1:g}] m lies outside "
                 f"the hull length [0, {hull.length_m:g}] m"
             )
+    return hull, checked
 
 
 def total_weight_and_centroids(items: list[WeightItem]) -> tuple[float, float, float]:
@@ -287,11 +288,11 @@ def solve_equilibrium(
 
     Buoyancy = weight fixes the mean draft; the hull then trims until the
     longitudinal centre of buoyancy lies under the centre of gravity. For a box
-    hull the closed forms above apply.
+    hull the closed forms above apply. Require in-hull weights with positive
+    total mass and positive finite water density.
     """
-    if not _is_finite_number(rho_t_m3) or rho_t_m3 <= 0.0:
-        raise ValueError("rho_t_m3 must be finite and positive")
-    _require_items_within_hull(hull, items)
+    rho_t_m3 = v.positive("rho_t_m3", rho_t_m3)
+    hull, items = _require_items_within_hull(hull, items)
     w, lcg, kg = total_weight_and_centroids(items)
     volume = w / rho_t_m3
     draft = volume / (hull.length_m * hull.beam_m)
@@ -381,9 +382,20 @@ def intact_stability(
 ) -> IntactStability:
     """Build the GZ curve and check IMO IS Code 2008 intact criteria.
 
-    Without a downflooding angle, or the reason no opening limits the curve,
-    the verdict is "not_evaluated" or "fail", never "pass" (#2597).
+    Use a box equilibrium, maximum heel in (0, 90) degrees and a positive
+    step. Give a positive downflooding angle or a nonblank reason that no
+    opening limits the curve. Without either, a pass is withheld (#2597).
+    The requested plot may extend past the validity limit. Only valid points
+    support the IMO criteria.
     """
+    if not isinstance(eq, Equilibrium):
+        raise TypeError("eq must be an Equilibrium")
+    eq = replace(eq)
+    max_heel_deg = v.in_range("max_heel_deg", max_heel_deg, 0, 90,
+                              low_inclusive=False, high_inclusive=False)
+    step_deg = v.positive("step_deg", step_deg)
+    if downflooding_angle_deg is not None:
+        downflooding_angle_deg = v.positive("downflooding_angle_deg", downflooding_angle_deg)
     n = math.ceil(max_heel_deg / step_deg)
     angles = [i * step_deg for i in range(n)] + [max_heel_deg]
     gz = [gz_wall_sided(eq.gm_t_m, eq.bm_t_m, a) for a in angles]
@@ -398,37 +410,43 @@ def intact_stability(
 
     area_30 = area_to(min(30, angles[-1]))
     area_40 = area_to(min(40, angles[-1]))
+    # Evaluate the valid curve independently of the plotting grid. In
+    # particular, interpolating at 30 degrees must never use an invalid arm.
+    limit = wall_sided_validity_limit_deg(eq)
+    valid_end = min(max_heel_deg, limit or 0.0)
+    if downflooding_angle_deg is not None:
+        valid_end = min(valid_end, downflooding_angle_deg)
+    check_angles = [a for a in (0.0, 30.0, 40.0) if a < valid_end] + [valid_end]
+    if valid_end <= 0:
+        # No usable heel interval. The checker still supplies the GM row
+        # and validates the downflooding inputs. Discard all GZ rows below.
+        check_angles = angles
     imo = check_imo_intact_stability(
-        angles,
-        gz,
+        check_angles,
+        [gz_wall_sided(eq.gm_t_m, eq.bm_t_m, a) for a in check_angles],
         eq.gm_t_m,
         _area_to=area_to,
         downflooding_angle_deg=downflooding_angle_deg,
         downflooding_not_limiting=downflooding_not_limiting,
     )
 
-    # NA-02: the Scribanti formula is valid only until the deck edge immerses
-    # or the bilge emerges. IMO criteria up to 40 deg evaluated beyond that
-    # angle come from an invalid model, so the verdict cannot be "pass".
-    limit = wall_sided_validity_limit_deg(eq)
-    notes: list[str] = []
-    status = imo["status"]
-    if imo["reason"]:
-        notes.append(imo["reason"])
-    if limit is None:
-        notes.append(
-            "wall-sided GZ validity limit is not established: Equilibrium does "
-            "not carry beam_m and depth_m; IMO GZ criteria not evaluated"
+    notes = [imo["reason"]] if imo["reason"] else []
+    if limit is None or limit < IMO_MAX_CRITERION_ANGLE_DEG:
+        reason = (
+            "wall-sided GZ validity limit is not established"
+            if limit is None else
+            f"wall-sided GZ is valid only to {limit:.2f} deg (deck-edge immersion / bilge emergence)"
         )
-    elif limit < IMO_MAX_CRITERION_ANGLE_DEG:
-        notes.append(
-            f"wall-sided GZ is valid only to {limit:.2f} deg (deck-edge "
-            "immersion / bilge emergence), below the "
-            f"{IMO_MAX_CRITERION_ANGLE_DEG:g} deg needed by the IMO criteria; "
-            "IMO GZ criteria not evaluated"
-        )
-    if notes and status == "pass":
-        status = "not_evaluated"
+        notes.append(reason)
+        # The checker already withholds areas outside the supplied curve.
+        # Its last valid arm cannot locate a peak beyond the cut-off.
+        rows = imo["criteria"]
+        for row in rows[:-1]:
+            if valid_end <= 0 or row["name"] == "Angle of max GZ":
+                row.update({"value": None, "status": "not_evaluated", "pass": False})
+        imo["overall_pass"] = False
+        imo["status"] = "fail" if any(r["status"] == "fail" for r in rows) else "not_evaluated"
+        imo["reason"] = ". ".join(notes)
 
     return IntactStability(
         gm_m=eq.gm_t_m,
@@ -439,7 +457,7 @@ def intact_stability(
         area_0_30_m_rad=area_30,
         area_0_40_m_rad=area_40,
         imo_check=imo,
-        screening_status=status,
+        screening_status=imo["status"],
         wall_sided_limit_deg=limit,
         notes=notes,
     )
@@ -463,13 +481,18 @@ def damage_stability(
         I_lost    = mu * (l * b^3 / 12)                        (own-centroid)
         GM_damage = KB' + (I_T - I_lost)/V - KG
 
-    Displacement and KG are unchanged (lost buoyancy, not added weight).
+    Displacement and KG are unchanged. Require a box equilibrium, a
+    compartment inside the hull and positive finite water density. Parallel
+    sinkage preserves the intact trim and cannot predict additional trim.
     """
+    if not (isinstance(hull, BoxHull) and isinstance(eq, Equilibrium)
+            and isinstance(damage, DamageCase)):
+        raise TypeError("expected a BoxHull, Equilibrium and DamageCase")
+    hull, eq, damage = replace(hull), replace(eq), replace(damage)
+    v.positive("rho_t_m3", rho_t_m3)
     breadth = damage.breadth_m if damage.breadth_m is not None else hull.beam_m
     if breadth > hull.beam_m:
         raise ValueError("damaged breadth cannot exceed the hull beam")
-    if not 0.0 <= damage.permeability <= 1.0:
-        raise ValueError("permeability must be 0.0-1.0")
     # NA-04: the compartment must lie within the hull length.
     half = damage.length_m / 2.0
     tol = 1e-9 * hull.length_m
@@ -507,20 +530,20 @@ def damage_stability(
     elif not within_limit(0.05, gm_damaged):
         status = "fail"
         notes.append("damaged GM below 0.05 m residual-stability floor")
-    if not within_limit(damaged_draft, hull.depth_m):
-        status = "fail"
-        notes.append("damaged draft exceeds hull depth — downflooding/loss")
-    # NA-03: NaN GM or draft makes every comparison above False.
-    if not (_is_finite_number(gm_damaged) and _is_finite_number(damaged_draft)):
+    for end, offset in (("aft", -eq.trim_m / 2), ("forward", eq.trim_m / 2)):
+        draft = damaged_draft + offset
+        if not within_limit(draft, hull.depth_m):
+            status = "fail"
+            notes.append(f"damaged {end} draft {draft:.5f} m exceeds hull depth {hull.depth_m:g} m")
+    if not (math.isfinite(gm_damaged) and math.isfinite(damaged_draft)):
         status = "fail"
         notes.append("damaged GM or draft is not finite — damage case not evaluated")
-    # NA-04: parallel sinkage ignores the trim from an off-centre compartment,
-    # so the end drafts are not checked against the depth.
+    # Additional trim from an off-centre compartment is unknown.
     if status == "pass" and abs(damage.x_center_m - hull.length_m / 2.0) > tol:
         status = "not_evaluated"
         notes.append(
-            "compartment is off midship; trim from end flooding and the end "
-            "drafts are not evaluated by the parallel-sinkage method"
+            "compartment is off midship. Additional trim from end flooding "
+            "is not evaluated by the parallel-sinkage method"
         )
 
     return DamageStability(
@@ -554,8 +577,8 @@ def longitudinal_strength(
 ) -> LongitudinalStrength:
     """Still-water shear-force and bending-moment distribution.
 
-    The weight per unit length is built by smearing each item uniformly over its
-    longitudinal extent. The buoyancy per unit length is a linear (trapezoidal)
+    Each block has constant weight per unit length over its stated extent.
+    The buoyancy per unit length is a linear (trapezoidal)
     distribution whose total equals the displacement and whose centroid equals
     the LCG — i.e. the trimmed buoyancy of a box hull. The net load is
     integrated twice::
@@ -566,65 +589,112 @@ def longitudinal_strength(
 
     In equilibrium total weight = total buoyancy and the first moments match, so
     both SF and BM vanish at the free ends (PNA Vol. I, longitudinal strength).
+
+    Supply in-hull weights and their box equilibrium, an integral station
+    count of at least three and an optional positive finite bending limit.
+    A weight without a length acts at its centre. Only the plot uses the
+    station spacing. Peaks include block edges and both sides of point loads.
     """
-    if n_stations < 3:
-        raise ValueError("n_stations must be >= 3")
-    _require_items_within_hull(hull, items)
+    if not isinstance(eq, Equilibrium):
+        raise TypeError("eq must be an Equilibrium")
+    eq = replace(eq)
+    count = v.positive("n_stations", n_stations)
+    if not count.is_integer() or count < 3:
+        raise ValueError("n_stations must be an integer >= 3")
+    n_stations = int(count)
+    if allowable_bending_t_m is not None:
+        allowable_bending_t_m = v.positive("allowable_bending_t_m", allowable_bending_t_m)
+    hull, items = _require_items_within_hull(hull, items)
 
     L = hull.length_m
-    x = [i * L / (n_stations - 1) for i in range(n_stations)]
-
-    # Integrate linear buoyancy analytically. Its centroid is the loaded LCG.
+    x = [i * L / (n_stations - 1) for i in range(n_stations - 1)] + [L]
     dx = x[1]
     a = eq.displacement_t / L
     c = 12.0 * eq.displacement_t * (eq.lcg_m - L / 2.0) / L**3
     b_per_m = [a + c * (xi - L / 2) for xi in x]
-    sf = [b_per_m[0] * xi + c * xi**2 / 2 for xi in x]
-    bm = [b_per_m[0] * xi**2 / 2 + c * xi**3 / 6 for xi in x]
 
-    # Integrate the part of each block aft of each cut. For the plot only,
-    # distribute each interval's mass to its ends by the centroid lever arms.
+    # Record jumps in distributed load and shear. For the weight plot only,
+    # split each cell's mass between its ends by the centroid lever arms.
+    block_starts = defaultdict(dict)
+    block_ends = defaultdict(list)
+    point_loads = defaultdict(float)
     w_per_m = [0.0] * n_stations
-    for item in items:
-        centre = item.lcg_m
-        half = item.length_m / 2 if item.length_m else min(dx / 2, centre, L - centre)
-        if half <= 0:  # point at a hull end
-            w_per_m[0 if centre <= 0 else -1] += item.weight_t / dx
-            for i, xi in enumerate(x):
-                if i and xi >= centre:
-                    sf[i] -= item.weight_t
-                    bm[i] -= item.weight_t * (xi - centre)
+    for index, item in enumerate(items):
+        centre = min(L, max(0.0, item.lcg_m))
+        half = (item.length_m or 0.0) / 2
+        left, right = max(0.0, centre - half), min(L, centre + half)
+        if left == right:  # point load, including a numerically unresolved width
+            point_loads[centre] += item.weight_t
+            i = max(1, min(bisect_right(x, centre), n_stations - 1))
+            fraction = (centre - x[i - 1]) / dx
+            w_per_m[i - 1] += item.weight_t * (1 - fraction) / dx
+            w_per_m[i] += item.weight_t * fraction / dx
             continue
-        left, right = centre - half, centre + half
-        density = item.weight_t / (2 * half)
+        # Use the represented width so even a very short block integrates
+        # to its full mass. Re-sum active blocks after each edge to prevent
+        # cancellation of lighter loads when a dense block ends.
+        density = v.non_negative("block density", item.weight_t / (right - left))
+        block_starts[left][index] = density
+        block_ends[right].append(index)
         for i in range(1, n_stations):
-            if x[i] <= left:
-                continue
-            end = min(x[i], right)
-            load = item.weight_t if end == right else density * (end - left)
-            sf[i] -= load
-            bm[i] -= load * (x[i] - (left + end) / 2)
-            start = max(x[i - 1], left)
+            start, end = max(x[i - 1], left), min(x[i], right)
             if start < end:
                 mass = density * (end - start)
                 fraction = ((start + end) / 2 - x[i - 1]) / dx
                 w_per_m[i - 1] += mass * (1 - fraction) / dx
                 w_per_m[i] += mass * fraction / dx
-    # Trapezoidal integration gives the end stations half weight.
     w_per_m[0] *= 2
     w_per_m[-1] *= 2
 
-    max_sf = max(sf, key=abs)
-    x_max_sf = x[sf.index(max_sf)]
-    max_bm = max(bm, key=abs)
-    x_max_bm = x[bm.index(max_bm)]
+    # Between consecutive boundaries the net load is q + c*t, where t is
+    # distance from the left boundary. Shear is quadratic and moment cubic.
+    edges = sorted({0.0, L, *block_starts, *block_ends, *point_loads})
+    shear = moment = max_sf = max_bm = x_max_sf = x_max_bm = 0.0
+    sf, bm = [0.0], [0.0]
+    active = {}
+    for left, right in zip(edges, edges[1:]):
+        width = right - left
+        shear -= point_loads[left]
+        for index in block_ends[left]:
+            del active[index]
+        active.update(block_starts[left])
+        q = b_per_m[0] + c * left - math.fsum(active.values())
 
-    # NA-01: without an allowable the strength verdict is not evaluated.
+        # V(t) = shear + q*t + c*t²/2. Compute both roots without
+        # subtracting nearly equal numbers. V itself turns at q + c*t = 0.
+        candidates = [0.0, width]
+        if c:
+            candidates.append(-q / c)
+            discriminant = q * q - 2 * c * shear
+            if discriminant >= 0:
+                numerator = -q - math.copysign(math.sqrt(discriminant), q)
+                if numerator:
+                    candidates.extend((numerator / c, 2 * shear / numerator))
+        elif q:
+            candidates.append(-shear / q)
+
+        for t in candidates:
+            if 0 <= t <= width:
+                force = shear + t * (q + t * c / 2)
+                bending = moment + t * (shear + t * (q / 2 + t * c / 6))
+                if abs(force) > abs(max_sf):
+                    max_sf, x_max_sf = force, left + t
+                if abs(bending) > abs(max_bm):
+                    max_bm, x_max_bm = bending, left + t
+
+        # Sample the same polynomials without feeding plotting roundoff
+        # back into the next interval. Store shear just aft of a point load.
+        while len(sf) < n_stations and x[len(sf)] <= right:
+            t = x[len(sf)] - left
+            sf.append(shear + t * (q + t * c / 2))
+            bm.append(moment + t * (shear + t * (q / 2 + t * c / 6)))
+        moment += width * (shear + width * (q / 2 + width * c / 6))
+        shear += width * (q + width * c / 2)
+    sf[-1] -= point_loads[L]
+
     if allowable_bending_t_m is None:
         status = "not_evaluated"
-    elif not _is_finite_number(allowable_bending_t_m) or allowable_bending_t_m <= 0.0:
-        raise ValueError("allowable_bending_t_m must be finite and positive")
-    elif not _is_finite_number(max_bm) or not within_limit(abs(max_bm), allowable_bending_t_m):
+    elif not math.isfinite(max_bm) or not within_limit(abs(max_bm), allowable_bending_t_m):
         status = "fail"
     else:
         status = "pass"
@@ -652,39 +722,33 @@ def longitudinal_strength(
 # Router
 # --------------------------------------------------------------------------- #
 def _parse_items(raw: list[dict]) -> list[WeightItem]:
+    """Read named weight records without coercing measurements before validation."""
     return [
         WeightItem(
-            name=it["name"],
-            weight_t=float(it["weight_t"]),
-            lcg_m=float(it["lcg_m"]),
-            vcg_m=float(it["vcg_m"]),
-            length_m=(None if it.get("length_m") is None else float(it["length_m"])),
+            name=it["name"], weight_t=it["weight_t"], lcg_m=it["lcg_m"],
+            vcg_m=it["vcg_m"], length_m=it.get("length_m"),
         )
         for it in raw
     ]
 
 
 def run_loading_computer(settings: dict) -> dict:
-    """Run the full loadicator from a settings dict and return a result dict."""
+    """Run the box screens with their numeric domains and optional inputs unchanged."""
     hull_cfg = settings["hull"]
     hull = BoxHull(
-        length_m=float(hull_cfg["length_m"]),
-        beam_m=float(hull_cfg["beam_m"]),
-        depth_m=float(hull_cfg["depth_m"]),
+        length_m=hull_cfg["length_m"],
+        beam_m=hull_cfg["beam_m"],
+        depth_m=hull_cfg["depth_m"],
     )
-    rho = float(settings.get("water_density_t_m3", RHO_SEAWATER_T_M3))
+    rho = v.positive("water_density_t_m3", settings.get("water_density_t_m3", RHO_SEAWATER_T_M3))
     items = _parse_items(settings["weight_items"])
 
     eq = solve_equilibrium(hull, items, rho)
     intact = intact_stability(
         eq,
-        max_heel_deg=float(settings.get("max_heel_deg", 60.0)),
-        step_deg=float(settings.get("heel_step_deg", 5.0)),
-        downflooding_angle_deg=(
-            None
-            if settings.get("downflooding_angle_deg") is None
-            else float(settings["downflooding_angle_deg"])
-        ),
+        max_heel_deg=settings.get("max_heel_deg", 60.0),
+        step_deg=settings.get("heel_step_deg", 5.0),
+        downflooding_angle_deg=settings.get("downflooding_angle_deg"),
         downflooding_not_limiting=settings.get("downflooding_not_limiting"),
     )
 
@@ -693,22 +757,18 @@ def run_loading_computer(settings: dict) -> dict:
         hull,
         items,
         eq,
-        n_stations=int(ls_cfg.get("n_stations", 201)),
-        allowable_bending_t_m=(
-            None
-            if ls_cfg.get("allowable_bending_t_m") is None
-            else float(ls_cfg["allowable_bending_t_m"])
-        ),
+        n_stations=ls_cfg.get("n_stations", 201),
+        allowable_bending_t_m=ls_cfg.get("allowable_bending_t_m"),
     )
 
     damage_results: list[dict] = []
-    for dmg in settings.get("damage_cases", []) or []:
+    for dmg in settings.get("damage_cases", []):
         case = DamageCase(
             name=dmg["name"],
-            length_m=float(dmg["length_m"]),
-            x_center_m=float(dmg["x_center_m"]),
-            permeability=float(dmg.get("permeability", 0.95)),
-            breadth_m=(None if dmg.get("breadth_m") is None else float(dmg["breadth_m"])),
+            length_m=dmg["length_m"],
+            x_center_m=dmg["x_center_m"],
+            permeability=dmg.get("permeability", 0.95),
+            breadth_m=dmg.get("breadth_m"),
         )
         damage_results.append(asdict(damage_stability(hull, eq, case, rho)))
 
