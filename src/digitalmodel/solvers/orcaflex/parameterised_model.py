@@ -238,6 +238,9 @@ class TableScope:
     identifying: frozenset[str]
     columns: dict[str, str]  # OrcaFlex column -> spec column
     finite_rows: bool = False  # require every mapped cell to be present and finite
+    # Residual grid column -> read-only spec key. Each saved row carries its
+    # grid point, and apply_spec refuses a row whose base point differs.
+    bound: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -539,6 +542,8 @@ _EXPANSION_TABLE = TableScope(
     # Keep the grid in the residual so factor edits cannot resize or replace it.
     columns={"ExpansionTableExpansionFactor": "factor"},
     finite_rows=True,
+    # Orcina defines each factor by its temperature-pressure pair.
+    bound={"ExpansionTableTemperature": "temperature", "ExpansionTablePressure": "pressure"},
 )
 EXPANSION_TABLE_SCOPE = ObjectScope(scalars={}, tables=(_EXPANSION_TABLE,))
 MORISON_ELEMENT_SCOPE = ObjectScope(
@@ -686,6 +691,8 @@ def _extract_object(
                         if inactive.setdefault(column, missing) != missing:
                             raise ModelTextError(f"{where}: mixed N/A and numeric values in {column}")
                         if missing:
+                            if column in table.bound:
+                                _set_once(cells, table.bound[column], "N/A", f"{where}.{key}")
                             continue
                     if table.finite_rows and column in table.identifying:
                         if isinstance(cell, str) and _EXPONENT.fullmatch(cell):
@@ -696,6 +703,8 @@ def _extract_object(
                             raise ModelTextError(f"{where}[{len(rows_out)}]: {exc}") from exc
                     if column in table.columns:
                         _set_once(cells, table.columns[column], copy.deepcopy(cell), f"{where}.{key}")
+                    elif column in table.bound:
+                        _set_once(cells, table.bound[column], copy.deepcopy(cell), f"{where}.{key}")
                 if table.finite_rows and not table.identifying.issubset(columns[:len(row)]):
                     raise ModelTextError(f"{where}: incomplete {table.spec_key} row")
                 if len(row) > len(columns):
@@ -884,6 +893,8 @@ def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: Obje
     Wing coefficients and expansion factors must be finite reals in both
     inputs. Each base expansion axis must contain finite reals throughout
     or N/A throughout. Source exponent tokens are accepted in the base.
+    Each saved expansion row carries its temperature and pressure, each a
+    finite real or the text N/A; a row whose base point differs is refused.
     """
     keys = [k for k in obj if _match_table(k, scope) is table]
     if len(keys) != 1:
@@ -908,11 +919,28 @@ def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: Obje
     new_rows = []
     for index, row in enumerate(rows):
         old = old_rows[index] if index < len(old_rows) else []
-        if table.finite_rows and (not isinstance(row, dict) or row.keys() != set(table.columns.values())):
-            raise SpecApplicationError(f"{where}[{index}]: expected {list(table.columns.values())}")
-        unknown = set(row) - {table.columns[c] for c in columns if c in table.columns}
+        expected = [*table.bound.values(), *table.columns.values()]
+        if table.finite_rows and (not isinstance(row, dict) or row.keys() != set(expected)):
+            raise SpecApplicationError(f"{where}[{index}]: expected {expected}")
+        unknown = set(row) - {table.columns.get(c, table.bound.get(c)) for c in columns}
         if unknown:
             raise SpecApplicationError(f"{where}[{index}]: columns {sorted(unknown)} not in base table")
+        for column, spec_column in table.bound.items():
+            # The base cell was validated above: finite, an exponent token or N/A.
+            base = old[columns.index(column)]
+            saved = row[spec_column]
+            if not (isinstance(saved, str) and saved == "N/A"):
+                try:
+                    saved = finite(spec_column, saved)
+                except (TypeError, ValueError) as exc:
+                    raise SpecApplicationError(f"{where}[{index}]: {exc}") from exc
+            if isinstance(base, str) and base != "N/A":
+                base = float(base)
+            if isinstance(saved, str) != isinstance(base, str) or saved != base:
+                raise SpecApplicationError(
+                    f"{where}[{index}]: saved {spec_column} {row[spec_column]!r} does not match "
+                    f"base {old[columns.index(column)]!r}; the grid changed since the spec was saved"
+                )
         cells = []
         for position, column in enumerate(columns):
             spec_column = table.columns.get(column)
@@ -1045,6 +1073,18 @@ def perturb(spec: dict[str, Any]) -> dict[str, Any]:
         return value
 
     edited = {k: (v if k in {"schema", "source"} else change(v)) for k, v in spec.items()}
+    # Grid points bound to saved rows are read-only; editing them is refused.
+    for _, (spec_key, scope, singleton) in SECTION_SCOPES.items():
+        if singleton or not isinstance(spec.get(spec_key), dict):
+            continue
+        for name, params in spec[spec_key].items():
+            for table in scope.tables:
+                if not table.bound or not isinstance(params, dict):
+                    continue
+                for old, new in zip(params.get(table.spec_key) or [], edited[spec_key][name].get(table.spec_key) or []):
+                    for bound_key in table.bound.values():
+                        if isinstance(old, dict) and bound_key in old:
+                            new[bound_key] = old[bound_key]
     return edited
 
 

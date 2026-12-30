@@ -742,7 +742,10 @@ def test_repository_expansion_factors_round_trip(case):
     assert result.ok
     ext = result.extraction
     rows = ext.spec["expansion_tables"]["Expansion table steel"]["factors"]
-    assert rows == [{"factor": 1}, {"factor": 1.00106}, {"factor": 1.00212}]
+    assert rows == [
+        {"temperature": t, "pressure": "N/A", "factor": f}
+        for t, f in [(0, 1), (100, 1.00106), (200, 1.00212)]
+    ]
     cov = ext.coverage["ExpansionTables"]
     assert (cov.objects, cov.keys_in_spec, cov.keys) == (1, 1, 3)
     assert cov.residual == {
@@ -789,7 +792,7 @@ def test_expansion_factor_first_with_pressure_and_extra_column():
     spec = extract(model).spec
     assert apply_spec(model, spec) == model.data
     factors = spec["expansion_tables"]["Steel"]["factors"]
-    assert factors == [{"factor": 0.001}]
+    assert factors == [{"temperature": "N/A", "pressure": 5, "factor": 0.001}]
     factors[0]["factor"] = np.int32(2)
     assert apply_spec(model, spec)["ExpansionTables"]["Steel"][key] == [[2, 5, "N/A", "keep"]]
     model.data["ExpansionTables"]["Steel"][key] = [[1, 5]]
@@ -809,4 +812,48 @@ def test_invalid_or_partly_missing_expansion_axis_is_refused(index, bad):
     with pytest.raises(ModelTextError, match=axis):
         extract(model)
     with pytest.raises(SpecApplicationError, match=axis):
+        apply_spec(model, spec)
+
+
+GRID_ROWS = [[0, 0, 1], [0, 5000, 1.0001], [100, 0, 1.00106], [100, 5000, 1.00116]]
+
+
+def _grid_model(rows):
+    return parse_model_text(f"ExpansionTables:\n  Steel:\n    {EXPANSION_HEADER}: {rows}")
+
+
+def test_saved_factors_follow_their_grid_point_not_row_order():
+    """A saved spec is refused when the base grid rows were reordered (review round 2)."""
+    model = _grid_model(GRID_ROWS)
+    spec = extract(model).spec
+    assert spec["expansion_tables"]["Steel"]["factors"][2] == {"temperature": 100, "pressure": 0, "factor": 1.00106}
+    table = model.data["ExpansionTables"]["Steel"]
+    table[EXPANSION_HEADER] = [GRID_ROWS[0], GRID_ROWS[2], GRID_ROWS[1], GRID_ROWS[3]]
+    with pytest.raises(SpecApplicationError, match="grid changed"):
+        apply_spec(model, spec)
+    table[EXPANSION_HEADER] = [list(r) for r in GRID_ROWS]
+    assert apply_spec(model, spec) == model.data
+
+
+@pytest.mark.parametrize("axis, value", [
+    ("temperature", 1), ("pressure", 1), ("pressure", "N/A"), ("temperature", "0"),
+    *[(axis, bad) for axis in ("temperature", "pressure") for bad in INVALID_WING_CELLS],
+])
+def test_saved_grid_point_must_be_valid_and_match_base(axis, value):
+    model = _grid_model(GRID_ROWS)
+    spec = extract(model).spec
+    spec["expansion_tables"]["Steel"]["factors"][0][axis] = value
+    with pytest.raises(SpecApplicationError, match=axis):
+        apply_spec(model, spec)
+
+
+def test_saved_grid_point_accepts_equal_numeric_spellings():
+    model = parse_model_text(f"ExpansionTables:\n  Steel:\n    {EXPANSION_HEADER}: [[1e2, N/A, 1]]")
+    spec = extract(model).spec
+    row = spec["expansion_tables"]["Steel"]["factors"][0]
+    assert row == {"temperature": 100.0, "pressure": "N/A", "factor": 1}
+    row["temperature"] = np.int32(100)
+    assert apply_spec(model, spec) == model.data
+    del row["pressure"]
+    with pytest.raises(SpecApplicationError, match="expected"):
         apply_spec(model, spec)

@@ -77,6 +77,10 @@ when the YAML parser reads them as text.
 
 For expansion tables, `expansion_tables[name].factors` holds one finite real
 `factor` per row in base order. Temperature and pressure stay in the residual.
+Each saved row also records its `temperature` and `pressure` (a finite real
+or `N/A`) as a read-only check. A saved spec whose rows no longer match the
+base grid point by point, for example after the base rows were reordered, is
+refused rather than assigning factors to other grid points.
 Each axis must contain finite reals throughout or `N/A` throughout. A header
 missing any of these three columns stays wholly in the residual. Edits keep
 the grid and row count fixed. These checks do not establish grid completeness
