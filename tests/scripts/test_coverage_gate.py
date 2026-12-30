@@ -116,6 +116,79 @@ def test_compare(case, reason, tmp_path):
         assert "duplicate node" in content
 
 
+@pytest.mark.parametrize("before, after", [
+    ("call", "setup"), ("setup", "call"), ("call", "both"), ("both", "teardown"),
+    ("both", "passed-then-teardown"),
+])
+def test_compare_failure_phases(tmp_path, before, after):
+    for side, phase in (("before", before), ("after", after)):
+        folder = tmp_path / side / "py"
+        shutil.copytree(FIXTURES / "reference", folder)
+        source = "teardown" if phase == "both" else "failure"
+        shutil.copytree(FIXTURES / source / "after/py", folder, dirs_exist_ok=True)
+        if phase in ("setup", "teardown", "passed-then-teardown"):
+            xml = folder / "junit.xml"
+            tree = ElementTree.parse(xml)
+            tree.getroot().attrib.update(failures="0", errors="1")
+            error = tree.find(".//failure")
+            error.tag = "error"
+            if phase == "passed-then-teardown":
+                env = folder / "env.json"
+                record = json.loads(env.read_text())
+                record["call_outcomes"] = {"test_pair.py::test_one": "passed"}
+                env.write_text(json.dumps(record))
+                tree.getroot().set("tests", "3")
+                phase = "teardown"
+            error.set("message", f"failed on {phase} with RuntimeError")
+            tree.write(xml)
+    report = tmp_path / "report.md"
+    code = run("compare", "--before", tmp_path / "before", "--after", tmp_path / "after",
+               "--kind", "consolidation", "--commit", SHA, "--report", report,
+               "--touched-modules", FIXTURES / "defaults/touched-modules.json",
+               "--closure", FIXTURES / "defaults/closure.json",
+               "--pr-path-nodes", FIXTURES / "defaults/pr-path-nodes.json",
+               "--nightly-path-nodes", FIXTURES / "defaults/nightly-path-nodes.json")
+    if after == "passed-then-teardown":
+        assert code == 0
+        return
+    assert code == 1
+    content = report.read_text()
+    if after != "teardown":
+        assert "new failure" in content
+    if after in ("setup", "teardown"):
+        assert "hidden baseline failure" in content
+
+
+@pytest.mark.parametrize("kind", ["selection", "typo"])
+@pytest.mark.parametrize("target", ["closure.json", "before/selected-shards.json"])
+def test_report_preserves_selection_inputs(tmp_path, kind, target):
+    shutil.copytree(FIXTURES / "saving", tmp_path, dirs_exist_ok=True)
+    (tmp_path / "before").mkdir()
+    (tmp_path / "before.json").rename(tmp_path / "before/selected-shards.json")
+    report = tmp_path / target
+    original = report.read_bytes()
+    code = run("compare", "--kind", kind, "--before", tmp_path / "before",
+               "--after", tmp_path / "after.json", "--closure", tmp_path / "closure.json",
+               "--report", report, "--commit", SHA)
+    assert report.read_bytes() == original
+    assert code == 2
+
+
+@pytest.mark.parametrize("kind", ["consolidation", "typo"])
+def test_report_preserves_aliased_evidence(tmp_path, kind):
+    for side in ("before", "after"):
+        shutil.copytree(FIXTURES / "reference", tmp_path / side / "py")
+    evidence = tmp_path / "after/py/junit.xml"
+    report = tmp_path / "report.md"
+    report.hardlink_to(evidence)
+    original = evidence.read_bytes()
+    code = run("compare", "--kind", kind, "--before", tmp_path / "before",
+               "--after", tmp_path / "after", "--commit", SHA, "--report", report,
+               "--touched-modules", FIXTURES / "defaults/touched-modules.json")
+    assert evidence.read_bytes() == original
+    assert code == 2
+
+
 def test_usage_error(tmp_path):
     report = tmp_path / "report.md"
     report.write_text(f"Coverage gate at {SHA[:8]}: PASS\n")
@@ -125,7 +198,7 @@ def test_usage_error(tmp_path):
 
 def test_teardown_after_passing_call():
     report = FIXTURES / "teardown-phases/after-pass.xml"
-    assert read_nodes(report, defaultdict(set), "after") == {"test_pair.py::test_after_pass": ("failed", "")}
+    assert read_nodes(report, defaultdict(set), "after") == {"test_pair.py::test_after_pass": ("failed", {"teardown"})}
 
 
 def test_call_in_another_suite_after_teardown_is_a_duplicate(tmp_path):
@@ -180,10 +253,10 @@ def test_teardown_does_not_merge_earlier_pass(tmp_path):
 
 
 @pytest.mark.parametrize("phase, expected", [
-    ("setup-only", {"test_pair.py::test_after_pass": ("failed", "")}),
-    ("mixed-skip", {"test_pair.py::test_double": ("failed", ""),
+    ("setup-only", {"test_pair.py::test_after_pass": ("failed", {"teardown"})}),
+    ("mixed-skip", {"test_pair.py::test_double": ("failed", {"call", "teardown"}),
                     "test_pair.py::test_skip_at_teardown": ("skipped", "optional")}),
-    ("skip-error", {"test_pair.py::test_skip_in_call": ("failed", "")}),
+    ("skip-error", {"test_pair.py::test_skip_in_call": ("failed", {"teardown"})}),
 ])
 def test_native_teardown_totals(phase, expected):
     assert read_nodes(FIXTURES / "teardown-phases" / f"{phase}.xml", defaultdict(set), "after") == expected
@@ -387,5 +460,5 @@ def test_collect_native_phase_evidence(tmp_path, clone_template, setup_only, out
     assert record["call_outcomes"] == expected_calls
     state = "skipped" if outcome == "skip" else "failed"
     assert read_nodes(evidence / "junit.xml", defaultdict(set), "after", expected_calls) == {
-        "test_pair.py::test_one": (state, "optional" if state == "skipped" else "")}
+        "test_pair.py::test_one": (state, "optional" if state == "skipped" else {"teardown"})}
     assert result.returncode == (1 if setup_only or state == "failed" else 0)

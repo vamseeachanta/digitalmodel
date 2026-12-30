@@ -236,7 +236,7 @@ def read_nodes(path, issues, side, call_outcomes=None):
                 if (node not in call_failures or node in teardown or tags != ["error"]
                         or not (error.get("message") or "").startswith("failed on teardown")):
                     raise ValueError(f"{path}: duplicate node {node}")
-                nodes[node] = ("failed", "")
+                nodes[node] = ("failed", {"call", "teardown"})
                 teardown.add(node)
                 merged += 1
                 continue
@@ -256,8 +256,10 @@ def read_nodes(path, issues, side, call_outcomes=None):
             if skip is not None and (not isinstance(reason, str) or not reason):
                 raise ValueError(f"{path}: missing skip reason for {node}")
             state = "failed" if error is not None or "failure" in tags else "skipped" if skip is not None else "passed"
-            if state == "failed":
-                reason = ""
+            if error is not None:
+                reason = {"teardown" if standalone_teardown else "setup"}
+            elif state == "failed":
+                reason = {"call"}
             nodes[node] = (state, reason)
         # A paired failure counts once. A passed call hidden by a teardown outcome adds one.
         # Fresh phase evidence fixes the total; legacy XML permits only the native range.
@@ -276,11 +278,14 @@ def read_nodes(path, issues, side, call_outcomes=None):
     return nodes
 
 
+EVIDENCE_FILES = ("env.json", "junit.xml", "coverage.json")
+
+
 def evidence(folder, side, args, required, issues):
     if not folder.is_dir():
         issues["missing environment"].add(f"{side}/{folder.name}")
         return None
-    record, xml, cov = (folder / f for f in ("env.json", "junit.xml", "coverage.json"))
+    record, xml, cov = (folder / f for f in EVIDENCE_FILES)
     for path in (record, xml, cov):
         if not path.is_file():
             issues["missing commit record" if path == record else "missing report file"].add(str(path))
@@ -343,8 +348,17 @@ def compare_env(args, env, required, touched, mapping, paths, issues, notes):
     changed = {n for n in skipped & old.keys() if old[n][0] == "skipped" and old[n] != new[n]}
     mapped = {n for n in lost if mapping.get(n) in passed}
     issues["missing passing replacement" if args.kind == "removal" else "dropped node"].update(lost - mapped)
+    # A node can fail in both the call and teardown. A remaining teardown
+    # error alone cannot establish whether the call passed.
+    new_failures = failed - old_failed
+    for node in failed & old_failed:
+        previous, current = old[node][1], new[node][1]
+        if current - previous:
+            new_failures.add(node)
+        if "call" in previous - current and (meta.get("call_outcomes") or {}).get(node) != "passed":
+            issues["hidden baseline failure"].add(node)
     issues["hidden baseline failure"].update(old_failed - passed - failed - mapped)
-    issues["new failure"].update(failed - old_failed)
+    issues["new failure"].update(new_failures)
     issues["passing node now skipped"].update(n for n in skipped & old.keys() if old[n][0] == "passed")
     issues["skip reason changed"].update(changed)
     closure, pr, nightly = paths
@@ -369,7 +383,28 @@ def compare_env(args, env, required, touched, mapping, paths, issues, notes):
     if added:
         notes.append(f"Added nodes in {env} ({len(added)}): {sample(added)}")
     return [env, len(old), len(new), len(passed), len(failed), len(skipped), len(lost),
-            len(failed - old_failed), len(changed), ", ".join(line_counts) or "—"]
+            len(new_failures), len(changed), ", ".join(line_counts) or "—"]
+
+
+COMPARE_INPUTS = ("before", "after", "required-envs", "required-modules", "touched-modules",
+                  "closure", "pr-path-nodes", "nightly-path-nodes", "mapping")
+
+
+def write_report(args, text):
+    """Protect the same evidence even when argument parsing failed."""
+    inputs = [getattr(args, name.replace("-", "_")) for name in COMPARE_INPUTS]
+    for root in (args.before, args.after):
+        if root and root.is_dir():
+            inputs.append(root / "selected-shards.json")
+            for env in root.iterdir():
+                if env.is_dir():
+                    inputs.extend(env / name for name in EVIDENCE_FILES)
+    report = args.report.resolve()
+    exists = report.exists()
+    for path in inputs:
+        if path and (path.resolve() == report or (exists and path.exists() and report.samefile(path))):
+            raise ValueError(f"--report conflicts with input {path}")
+    args.report.write_text(text, encoding="utf-8")
 
 
 def compare(args):
@@ -433,7 +468,7 @@ def compare(args):
         rows.insert(1, ["---"] * len(rows[0]))
         lines.extend("| " + " | ".join(str(cell).replace("|", "\\|") for cell in row) + " |" for row in rows)
     lines.extend(["", *(f"- {r}: {sample(issues[r])}" for r in reasons), *notes])
-    args.report.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    write_report(args, "\n".join(lines).rstrip() + "\n")
     return code if reasons else 0
 
 
@@ -448,8 +483,7 @@ def main():
     run.add_argument("--obligation", choices=["pre-merge", "daily"], default="pre-merge")
     run.add_argument("pytest", nargs=argparse.REMAINDER)
     diff = commands.add_parser("compare")
-    for name in ("before", "after", "report", "required-envs", "required-modules", "touched-modules",
-                 "closure", "pr-path-nodes", "nightly-path-nodes", "mapping"):
+    for name in (*COMPARE_INPUTS, "report"):
         diff.add_argument("--" + name, type=Path, required=name in ("before", "after", "report"))
     diff.add_argument("--commit", required=True)
     diff.add_argument("--kind", choices=["selection", "consolidation", "removal"], required=True)
@@ -458,15 +492,15 @@ def main():
     except SystemExit as exc:
         # Replace a previous verdict even if argparse rejects the comparison.
         if exc.code == 2 and sys.argv[1:2] == ["compare"]:
-            locator = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-            locator.add_argument("--report", type=Path)
+            locator = argparse.ArgumentParser(add_help=False)
+            for name in (*COMPARE_INPUTS, "report"):
+                locator.add_argument("--" + name, type=Path)
             locator.add_argument("--commit", default="unknown")
             known, _ = locator.parse_known_args(sys.argv[2:])
             if known.report:
                 try:
-                    known.report.write_text(f"Coverage gate at {known.commit[:8]}: FAIL (invalid usage)\n",
-                                            encoding="utf-8")
-                except OSError as error:
+                    write_report(known, f"Coverage gate at {known.commit[:8]}: FAIL (invalid usage)\n")
+                except (OSError, ValueError) as error:
                     parser.exit(2, f"{error}\n")
         raise
     try:
