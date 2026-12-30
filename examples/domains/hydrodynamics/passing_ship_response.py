@@ -60,7 +60,7 @@ def example_spec() -> PassingShipSpec:
     return PassingShipSpec(
         name="synthetic-spring-response",
         moored_vessel=MooredVesselSpec(
-            hull=HullSpec(loa=10, beam=2, draft=1, block_coefficient=0.75),
+            hull=HullSpec(loa=10, beam=2, draft=1, block_coefficient=0.5, midship_coefficient=0.75),
             mooring_lines=lines,
             wind_load=WindLoadSpec(
                 air_density_kg_m3=1,
@@ -74,7 +74,7 @@ def example_spec() -> PassingShipSpec:
         ),
         passing_ship=PassingShipScenario(
             dimensions=PassingShipDimensions(
-                loa=8, beam=2, draft=1, block_coefficient=0.75
+                loa=8, beam=2, draft=1, block_coefficient=0.5, midship_coefficient=0.75
             ),
             track=PassingTrack(speed_knots=2, separation_m=20),
         ),

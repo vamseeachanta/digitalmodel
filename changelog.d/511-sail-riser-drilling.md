@@ -1,0 +1,1 @@
+- Check tagged sail tables at the routed ship speed, reject ambiguous riser grids and incomplete equivalent winch tensions, and cite the exact US gallon conversion in the drilling report.

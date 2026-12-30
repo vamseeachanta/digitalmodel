@@ -27,12 +27,7 @@
     "negative_margin": {
       "downstream": "base_upstream",
       "min_margin_s": -2.0,
-      "result": {
-        "downstream_time_s": 2.0,
-        "margin_s": -1.5,
-        "pass": true,
-        "upstream_time_s": 0.5
-      },
+      "rejected": true,
       "upstream": "base_downstream"
     },
     "negative_restraint": {
@@ -47,11 +42,11 @@
       "time_dial_setting": -0.5
     },
     "observations": {
-      "nan_differential_minimum_accepted": true,
-      "nan_overcurrent_pickup_accepted": true,
-      "negative_direct_definite_time_returned": true,
-      "negative_requested_margin_passes": true,
-      "negative_restraint_accepted": true
+      "nan_differential_minimum_rejected": true,
+      "nan_overcurrent_pickup_rejected": true,
+      "negative_direct_definite_time_rejected": true,
+      "negative_requested_margin_rejected": true,
+      "negative_restraint_rejected": true
     }
   },
   "D2": {
@@ -60,7 +55,12 @@
       "time_current_intersection"
     ],
     "changed_instantaneous_pickup_A": 200.0,
-    "coordination_unchanged": true,
+    "coordination_result": {
+      "downstream_time_s": 0.0,
+      "margin_s": 0.0,
+      "pass": false,
+      "upstream_time_s": 0.0
+    },
     "differential_operating_methods": [],
     "ignored_setting_reads": []
   },
@@ -89,8 +89,8 @@
         "time_dial_setting": 1.0
       },
       "result_current_A_time_s_display": [
-        2575.0,
-        0.5
+        150.0,
+        16.2
       ],
       "tolerance_A": "1e-3"
     },
@@ -144,8 +144,8 @@
         "time_dial_setting": "inverse_time_curve(150.0, 100.0, 1.0, CurveType.VERY_INVERSE)"
       },
       "result_current_A_time_s_display": [
-        5000.0,
-        0.5
+        150.0,
+        16.2
       ],
       "tolerance_A": "1e-3"
     },
@@ -262,8 +262,8 @@
   "display": "Results rounded to one decimal place; assertions use unrounded values.",
   "qualification": "Diagnostic reproductions only; no independent numerical qualification.",
   "script_path": "scripts/validation/protection_relay_probe.py",
-  "script_sha256": "e8523371ea90ec0f648b3cd5a9b703b9a5e065e89a951286430d5fb426b4c809",
+  "script_sha256": "4749d6e43a8bf725fdbfe995d2d38ad4f27681160978a390fea3de2f742b9abd",
   "source_path": "src/digitalmodel/power/protection/relay_coordination.py",
-  "source_revision": "2aa19e88306d9b4294e49a2b7849b07ae036b205",
-  "source_sha256": "062343ce8fda1d8d3da9aabc57a2b8d6768742cba2a99ad09f5b52f8675c4ed5"
+  "source_revision": "d5dae43a8545ddab1ab5b8892fc705eae588ffed",
+  "source_sha256": "40e6dc5bba0b8897019d56045c5d7a7b2dbad19c1f654c42f31d99737d91bd8d"
 }

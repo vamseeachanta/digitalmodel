@@ -1,0 +1,1 @@
+- Correct the 2029 rig-day allocation, scenario source requirements and equality test in the HP-MODU report. Identify where the free-span assessment combines directional fatigue damage.

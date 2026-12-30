@@ -1,0 +1,1 @@
+- Use the remaining pipe wall for external collapse, handle zero mechanical reserve at the pressure limit and reject negative breakout friction, overlapping steel and invalid layer thicknesses.
