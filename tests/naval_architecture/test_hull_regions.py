@@ -357,6 +357,48 @@ def test_failed_manifest_publication_restores_all_stls(
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
+@pytest.mark.parametrize("locked", [("fin.stl",), ("fin.stl", "hull.stl")])
+def test_failed_rollback_keeps_and_reports_original_stls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, locked: tuple[str, ...]
+) -> None:
+    ingest(tmp_path, appendages={"fin": FIN})
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    replace = os.replace
+    restoring = False
+    blocked = {}
+
+    def locked_replace(src, dst):
+        nonlocal restoring
+        if Path(dst) == tmp_path / "hull_manifest.json":
+            restoring = True
+            raise PermissionError("manifest locked")
+        if restoring and Path(dst).name in locked:
+            blocked[Path(dst)] = Path(src)
+            raise PermissionError(f"{Path(dst).name} locked")
+        return replace(src, dst)
+
+    longer = closed_box((0, 25), (-3, 3), (0, 4))
+    larger = closed_box((-2, 1), (-0.5, 0.5), (1, 3))
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", locked_replace)
+        with pytest.raises(OSError) as error:
+            ingest_triangles(longer, tmp_path, units_in="m", forward="+x",
+                             draft_m=DRAFT, appendages={"fin": larger, "boss": FIN})
+
+    # Rollback continues past locked files, including removal of the new boss.
+    assert not (tmp_path / "boss.stl").exists()
+    assert set(blocked) == {tmp_path / name for name in locked}
+    for target, backup in blocked.items():
+        assert target.read_bytes() != before[target.name]
+        assert backup.is_file()
+        assert backup.read_bytes() == before[target.name]
+        assert str(backup) in str(error.value)
+        backup.replace(target)  # The reader has released the file.
+    assert "manifest locked" in str(error.value)
+    assert "rollback incomplete" in str(error.value)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()} == before
+
+
 @pytest.mark.parametrize("field", ["triangles", "draft_m", "weld_tolerance", "subdivision_depth"])
 def test_hull_input_checks_precede_numeric_coercion(tmp_path: Path, field: str) -> None:
     for bad in (False, np.bool_(True), np.ma.masked, np.nan, np.inf, 1j,

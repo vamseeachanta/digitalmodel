@@ -53,10 +53,9 @@ import json
 import math
 import os
 import shutil
-from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
@@ -1165,39 +1164,63 @@ def _tessellate_breps_of(
 # --------------------------------------------------------------------------- #
 
 def _publish_export(stage: Path, out: Path, manifest: Path) -> None:
-    """Publish staged STLs and then their JSON manifest in one output directory.
+    """Publish STLs from a staging directory in ``out``, then its JSON manifest.
 
-    Back up existing regular files before the first replacement. A rename can
-    overwrite even a read-only file, so check write access explicitly.
+    All arguments are paths. Existing targets must be writable regular files.
+    Keep recovery copies outside the automatically cleaned staging directory
+    until every replacement or every rollback operation has succeeded.
     """
     files = [*sorted(stage.glob("*.stl")), manifest]
-    previous = stage / "previous"
-    previous.mkdir()
-    for source in files:
-        target = out / source.name
-        if target.is_symlink():
-            raise ValueError(f"refusing to replace symbolic link {target.name}")
-        if target.exists():
+    previous = Path(mkdtemp(prefix=".hull-backup-", dir=out))
+    backups = {}
+    published = []
+    failures = []
+    try:
+        for source in files:
+            target = out / source.name
+            if target.is_symlink():
+                raise ValueError(f"refusing to replace symbolic link {target.name}")
+            if not target.exists():
+                continue
+            # A rename can overwrite even a read-only file.
             if (
                 not target.is_file()
                 or not (target.stat().st_mode & 0o222)
                 or not os.access(target, os.W_OK)
             ):
                 raise PermissionError(f"cannot replace {target.name}")
-            shutil.copy2(target, previous / target.name)
+            backups[target] = previous / target.name
+            shutil.copy2(target, backups[target])
             shutil.copymode(target, source)
 
-    with ExitStack() as rollback:
         for source in files:
             target = out / source.name
-            backup = previous / source.name
-            existed = backup.exists()
             source.replace(target)
-            if existed:
-                rollback.callback(backup.replace, target)
-            else:
-                rollback.callback(target.unlink)
-        rollback.pop_all()
+            published.append(target)
+    except BaseException as exc:
+        for target in reversed(published):
+            backup = backups.get(target)
+            try:
+                if backup is not None:
+                    backup.replace(target)
+                else:
+                    target.unlink()
+            except OSError as error:
+                recovery = (
+                    f"original kept at {backup}"
+                    if backup is not None else "new file could not be removed"
+                )
+                failures.append(f"{target} ({recovery}, {error})")
+        if failures:
+            raise OSError(
+                f"Hull publication failed ({exc}), rollback incomplete for "
+                + ", ".join(failures)
+                + f". Recovery directory is {previous}"
+            ) from exc
+        raise
+    finally:
+        if not failures:
+            shutil.rmtree(previous)
 
 
 def ingest_triangles(
@@ -1260,8 +1283,9 @@ def ingest_triangles(
     Supplied draft and weld tolerance are finite and non-negative in metres.
     Forward is a signed x or y axis. Force and capping options are booleans.
     Subdivision depth is a non-negative integer. Omitted options use the
-    defaults above. Output names are single file stems. All STLs and the
-    manifest are staged together and rolled back on a publication error.
+    defaults above. Output names are single file stems. Publication writes
+    the staged STLs first and the manifest last. If rollback is incomplete,
+    the error identifies the affected files and their retained backups.
     """
     if (
         not isinstance(stl_name, str)
