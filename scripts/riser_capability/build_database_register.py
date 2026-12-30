@@ -274,9 +274,14 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        if not isinstance(sources, dict) or not isinstance(sources.get("citations"), dict):
+            raise ValueError(f"{relative}: sources.yml citations must be a mapping")
+        schema = read_json(root, str(Path(relative).with_name("schema.json")))
+        citation = Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/citation"})
         for row in records:
-            if row["citation_id"] not in sources["citations"]:
-                raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
+            key = row.get("citation_id")
+            if not isinstance(key, str) or not citation.is_valid(sources["citations"].get(key)):
+                raise ValueError(f"{relative}: {row['id']} citation_id {key!r} has no valid citation in sources.yml")
         provenance = "citation_id per row resolved in sources.yml"
     elif selector == "regions":
         records = array(read_json(root, relative)[selector], selector)
