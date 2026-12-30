@@ -325,7 +325,8 @@ def test_api_ovality_requires_positive_minor_diameter(ovality):
 @pytest.mark.parametrize("bad", [{0: 40}, None, False, 0, np.array(0.0)])
 def test_pressure_grid_requires_coordinates(build, loads, flag, bad):
     grid = dict(D_t=[20], smys_mpa=[448], **loads)
-    # 40 MPa exceeds both collapse pressures. Row index 0 would pass.
+    # 40 MPa exceeds both collapse pressures: API 35.19159 MPa at zero ovality,
+    # F101 37.22948 MPa at its fixed ovality f_0 = 0.005. Row index 0 would pass.
     assert not build(dict(grid, p_e_mpa=[40]), refine=False)[0][flag]
     with pytest.raises(ValueError, match="p_e_mpa"):
         build(dict(grid, p_e_mpa=bad), refine=False)
