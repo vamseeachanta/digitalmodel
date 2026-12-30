@@ -150,3 +150,33 @@ def test_continuous_waterline_minimum_is_checked_between_stations():
     )
     assert out.equilibrium["min_draft_m"] == pytest.approx(1.5, abs=1e-6)
     assert out.equilibrium["max_draft_m"] == pytest.approx(6.5, abs=1e-6)
+
+
+def test_unequal_strips_close_with_the_sampled_wave_quadrature():
+    # Two intervals per strip, 20 m aft and 30 m forward. The mean is
+    # (40*80 + 60*84)/100 = 82.4 t/m. Excess forward moment is
+    # 40*2.4*30 + 60*1.6*20 = 4800 t m. Twice integrating x - 50
+    # by trapezoids gives -(100**3 - 2*20**3 - 2*30**3)/12 = -77500 m³.
+    result = _run([WeightStrip(40, 80), WeightStrip(100, 84)], "still",
+                  stations_per_strip=np.int32(2))
+    assert result.equilibrium["trim_slope"] == pytest.approx(4800 / (77500 * RHO * B))
+    assert result.closure_ok
+    assert result.bending_moment_t_m[-1] == pytest.approx(0, abs=1e-9)
+
+
+@pytest.mark.parametrize("field", [
+    "breadth_m", "depth_m", "water_density_t_m3", "wave_height_m", "wave_length_m",
+    "stations_per_strip", "x_end_m", "weight_t_per_m",
+])
+def test_wave_measurements_are_real_before_sampling(field):
+    args = dict(breadth_m=B, depth_m=D, water_density_t_m3=RHO,
+                wave_height_m=H, wave_length_m=L, case="still")
+    for bad in (True, np.bool_(True), None, np.nan, np.ma.masked, 1j, "bad",
+                np.timedelta64(20, "s"), np.datetime64("2020-01-01")):
+        strip = dict(x_end_m=L, weight_t_per_m=82)
+        if field in strip:
+            strip[field] = bad
+        else:
+            args[field] = bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            box_barge_wave_bending([WeightStrip(**strip)], **args)

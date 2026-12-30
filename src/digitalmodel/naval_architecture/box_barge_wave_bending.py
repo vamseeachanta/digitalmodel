@@ -7,8 +7,8 @@ wall-sided box barge of constant breadth. The wave surface is
 wave length are the caller's. Local buoyancy per metre is
 ``rho * B * (T + theta * (x - L / 2) + eta(x))``. Mean draft ``T`` and trim
 slope ``theta`` are solved so that the discrete force and moment balance the
-weight exactly (the same closure as ``hull_girder_screening``), then shear
-and bending are integrated with the package's positive-hogging convention.
+weight using the same trapezoidal quadrature as the sampled shear and
+bending. Positive moment denotes hogging.
 
 This is the classical static balance on a wave (E. V. Lewis (ed.),
 *Principles of Naval Architecture*, Vol. I, SNAME, longitudinal strength:
@@ -24,15 +24,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from math import isfinite, pi
+from math import pi
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.hull_girder_screening import (
     StillWaterResult,
     _cumtrapz,
-    _linear_closure,
-    still_water_sf_bm,
 )
 
 _CASE_SIGN = {"still": 0.0, "hogging": 1.0, "sagging": -1.0}
@@ -73,11 +72,6 @@ class WeightStrip:
     weight_t_per_m: float
 
 
-def _positive(name: str, value: float) -> None:
-    if not isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and positive")
-
-
 def box_barge_wave_bending(
     strips: Sequence[WeightStrip],
     *,
@@ -101,29 +95,36 @@ def box_barge_wave_bending(
     ``equilibrium`` holds the case, wave, mean draft at midlength, trim slope
     and the least and greatest local drafts. The result feeds
     ``hull_girder_deflection`` directly.
+
+    Supply finite real measurements. Breadth, depth, density and wavelength
+    are positive. Wave height and strip weights per metre are nonnegative.
+    WeightStrip ends increase from zero and total weight must be positive.
+    stations_per_strip is an integer of at least two. Peaks are sampled at
+    the stations, as in the barge longitudinal strength tool.
     """
-    if case not in _CASE_SIGN:
+    if not isinstance(case, str) or case not in _CASE_SIGN:
         raise ValueError("case must be 'still', 'hogging' or 'sagging'")
-    for name, value in (("breadth_m", breadth_m), ("depth_m", depth_m),
-                        ("water_density_t_m3", water_density_t_m3),
-                        ("wave_length_m", wave_length_m)):
-        _positive(name, value)
-    if not isfinite(wave_height_m) or wave_height_m < 0:
-        raise ValueError("wave_height_m must be finite and non-negative")
-    if int(stations_per_strip) < 2:
-        raise ValueError("stations_per_strip must be at least 2")
-    if not strips:
-        raise ValueError("at least one weight strip is required")
+    breadth_m = validate.positive("breadth_m", breadth_m)
+    depth_m = validate.positive("depth_m", depth_m)
+    water_density_t_m3 = validate.positive("water_density_t_m3", water_density_t_m3)
+    wave_length_m = validate.positive("wave_length_m", wave_length_m)
+    wave_height_m = validate.non_negative("wave_height_m", wave_height_m)
+    count = validate.positive("stations_per_strip", stations_per_strip)
+    if not isinstance(stations_per_strip, (int, np.integer)) or count < 2:
+        raise ValueError("stations_per_strip must be an integer of at least 2")
+    if not isinstance(strips, Sequence) or not strips:
+        raise ValueError("strips must be a nonempty sequence of WeightStrip records")
 
     xs: list[float] = []
     ws: list[float] = []
     start = 0.0
     for strip in strips:
-        end, w = strip.x_end_m, strip.weight_t_per_m
-        if not isfinite(end) or end <= start:
-            raise ValueError("strip ends must be finite and strictly increasing from 0")
-        if not isfinite(w) or w < 0:
-            raise ValueError("weight per metre must be finite and non-negative")
+        if not isinstance(strip, WeightStrip):
+            raise ValueError("strips must contain WeightStrip records")
+        end = validate.positive("x_end_m", strip.x_end_m)
+        w = validate.non_negative("weight_t_per_m", strip.weight_t_per_m)
+        if end <= start:
+            raise ValueError("strip x_end_m must be strictly increasing from 0")
         pts = np.linspace(start, end, int(stations_per_strip) + 1)
         xs.extend(float(p) for p in pts)
         ws.extend([float(w)] * len(pts))
@@ -147,7 +148,21 @@ def box_barge_wave_bending(
 
     # Linear part of the buoyancy balances what the wave buoyancy leaves.
     rest = weight - wave_b
-    linear = _linear_closure(x, _cumtrapz(rest, x)[-1], _cumtrapz(_cumtrapz(rest, x), x)[-1])
+    # Solve the two discrete balances in the same order as the barge tool.
+    # Even roundoff can switch the signed peak between symmetric stations.
+    force = _cumtrapz(rest, x)
+    target = _cumtrapz(force, x)[-1]
+    arm = x - mid
+    uniform = _cumtrapz(np.ones_like(x), x)
+    trim = _cumtrapz(arm, x)
+    a1, p1 = uniform[-1], trim[-1]
+    a2, p2 = _cumtrapz(uniform, x)[-1], _cumtrapz(trim, x)[-1]
+    det = a1 * p2 - p1 * a2
+    if abs(det) < 1e-12:
+        raise ValueError("degenerate station grid for closure correction")
+    mean = (force[-1] * p2 - p1 * target) / det
+    gradient = (a1 * target - force[-1] * a2) / det
+    linear = mean + gradient * arm
     mean_draft = float(np.interp(mid, x, linear) / rho_b)
     trim_slope = float((linear[-1] - linear[0]) / (rho_b * length))
     draft = _draft_extrema(
@@ -158,8 +173,26 @@ def box_barge_wave_bending(
     if float(np.max(draft)) > depth_m:
         raise ValueError("the waterline reaches the deck edge; deck immersion is not modelled")
 
-    return still_water_sf_bm(
-        x, weight, linear + wave_b, closure_correction=False, closure_tolerance=1e-9,
+    # These are cosine samples. Use the barge tool's trapezoids for both
+    # integrals, including the end residuals reported to the caller.
+    buoyancy = validate.non_negative_values("buoyancy", linear + wave_b)
+    shear = _cumtrapz(weight - buoyancy, x)
+    moment = _cumtrapz(shear, x)
+    displacement = validate.positive("displacement", _cumtrapz(weight, x)[-1])
+    force_fraction = float(shear[-1] / displacement)
+    moment_fraction = float(moment[-1] / (displacement * length))
+    i_sf = np.argmax(np.abs(shear))
+    i_hog, i_sag = np.argmax(moment), np.argmin(moment)
+    return StillWaterResult(
+        x_m=tuple(xs), weight_per_m_t=tuple(ws), buoyancy_per_m_t=tuple(buoyancy.tolist()),
+        shear_force_t=tuple(shear.tolist()), bending_moment_t_m=tuple(moment.tolist()),
+        displacement_t=displacement, lcg_m=float(_cumtrapz(weight * x, x)[-1] / displacement),
+        max_shear_t=float(shear[i_sf]), x_max_shear_m=xs[i_sf],
+        max_hogging_t_m=float(moment[i_hog]), x_max_hogging_m=xs[i_hog],
+        max_sagging_t_m=float(moment[i_sag]), x_max_sagging_m=xs[i_sag],
+        closure_shear_fraction=force_fraction, closure_moment_fraction=moment_fraction,
+        closure_correction_applied=False,
+        closure_ok=abs(force_fraction) <= 1e-9 and abs(moment_fraction) <= 1e-9,
         equilibrium={
             "method": "box_on_cosine_wave",
             "case": case,
