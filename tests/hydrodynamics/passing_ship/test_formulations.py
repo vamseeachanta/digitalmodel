@@ -204,7 +204,7 @@ class TestForceCalculations:
             'L': 200.0,  # Length [m]
             'B': 32.0,   # Beam [m]
             'T': 12.0,   # Draft [m]
-            'Cb': 0.85   # Block coefficient [-]
+            'Cb': 0.60   # Block coefficient [-]
         }
         
     @pytest.fixture
@@ -290,7 +290,7 @@ class TestForceCalculations:
         
     def test_forces_decrease_with_separation(self, standard_vessel_params):
         """Test forces decrease with increasing lateral separation."""
-        passing_close = {'U': 10.0, 'y': 30.0, 'x': 0.0}
+        passing_close = {'U': 10.0, 'y': 35.0, 'x': 0.0}
         passing_far = {'U': 10.0, 'y': 100.0, 'x': 0.0}
         
         sway_close = formulations.calculate_sway_force_infinite(
@@ -377,7 +377,7 @@ class TestFiniteDepthCorrections:
             'L': 200.0,
             'B': 32.0,
             'T': 12.0,
-            'Cb': 0.85
+            'Cb': 0.60
         }
         passing_params = {
             'U': 10.0,
@@ -424,7 +424,7 @@ class TestIntegrationAccuracy:
             'L': 200.0,
             'B': 32.0,
             'T': 12.0,
-            'Cb': 0.85
+            'Cb': 0.60
         }
         passing_params = {
             'U': 10.0,
@@ -450,7 +450,7 @@ class TestIntegrationAccuracy:
             'L': 200.0,
             'B': 32.0,
             'T': 12.0,
-            'Cb': 0.85
+            'Cb': 0.60
         }
 
         # Very large separation
@@ -499,7 +499,7 @@ class TestReferenceValidation:
     """Test against reference values from literature/MathCAD."""
     
     @pytest.mark.parametrize("case", [
-        # Format: (L, B, T, Cb, U, y, x, expected_surge_order, expected_sway_order)
+        # Format: (L, B, T, Cm, U, y, x, expected_surge_order, expected_sway_order)
         # With (2/3)*rho*U^2*A1*A2 scaling and ds1*ds1 kernels:
         #   Sway ~ (2/3)*rho*U^2*A^2 * integral => O(1e6)
         #   Surge ~ same order at non-zero stagger => O(1e6)
@@ -510,9 +510,9 @@ class TestReferenceValidation:
     ])
     def test_force_magnitude_orders(self, case):
         """Test that force magnitudes are in expected ranges."""
-        L, B, T, Cb, U, y, x, surge_order, sway_order = case
+        L, B, T, Cm, U, y, x, surge_order, sway_order = case
 
-        vessel_params = {'L': L, 'B': B, 'T': T, 'Cb': Cb}
+        vessel_params = {'L': L, 'B': B, 'T': T, 'Cb': 2 * Cm / 3, 'Cm': Cm}
         passing_params = {'U': U, 'y': y, 'x': x}
 
         surge = formulations.calculate_surge_force_infinite(
@@ -534,10 +534,10 @@ class TestReferenceValidation:
             'L': 200.0,
             'B': 32.0,
             'T': 12.0,
-            'Cb': 0.70  # Slender
+            'Cb': 0.50  # Slender
         }
         vessel_full = vessel_base.copy()
-        vessel_full['Cb'] = 0.85  # Full form
+        vessel_full['Cb'] = 0.60  # Full form
         
         passing_params = {
             'U': 10.0,

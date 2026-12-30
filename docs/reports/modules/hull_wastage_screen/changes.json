@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Adds pitting.py: four 20-cell grids worked by hand (5 % scattered, 10 % at the selected limit with adjacent and diagonal cells, and a deep pit to renewal) and the missing-grid path. Corrects finding F1: revision A said the pitting check returns NOT_EVALUATED for a reading above as-built; it returns ACCEPT, and only the buckling check refuses such a reading.",
+    "change": "Adds pitting.py: four 20-cell grids worked by hand (5 % scattered, 10 % at the selected limit with adjacent and diagonal cells, and a deep pit to renewal) and the missing-grid path. Corrects finding F1: revision A said the pitting check returns NOT_EVALUATED for a reading above as-built; it returns ACCEPT, and only the buckling check refuses a lower bound above as-built thickness.",
     "date": "2026-12-25",
     "revision": "B"
   },
@@ -30,7 +30,7 @@
     "revision": "F"
   },
   {
-    "change": "Adds the stiffened-panel path of buckling.py: the revision C plate field with one 150 mm flat-bar stiffener whose web is a second CSR element (lower bound 8.800 mm), worked by hand through the plate field, the DNV-RP-C201 Sec. 7.7.1 column check and the Sec. 7.5.2 tripping check. At 50 MPa the column mode governs at 0.669 (ACCEPT); at 90 MPa it governs at 1.204 (RENEW). A fully consumed web, a span shorter than the spacing and a flat bar with a flange are shown. The review found no status-changing defect; the tripping length is fixed at the panel span.",
+    "change": "Adds the stiffened-panel path of buckling.py: the revision C plate field with one 150 mm flat-bar stiffener whose web is a second CSR element (lower bound 8.800 mm), worked by hand through the plate field, the column check and the tripping check. At 50 MPa the column mode governs at 0.669 (ACCEPT); at 90 MPa it governs at 1.204 (RENEW). A fully consumed web, a span shorter than the spacing and a flat bar with a flange are shown. The review found no status-changing defect; the tripping length is fixed at the panel span.",
     "date": "2026-12-25",
     "revision": "G"
   },

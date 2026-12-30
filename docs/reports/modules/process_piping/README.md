@@ -24,8 +24,11 @@ NumPy scalar arithmetic and numerical limits. Revision X adds
 `line_pressure_drop` of `floater_screen.py` (H20). Revision Z adds
 `ballast_time` (H21). Revision AA adds `fire_water_demand` (H22).
 Revision AB withholds the H19 exemption without an edition-confirmed
-factor. Revision AC checks H11 by isothermal momentum. All inputs are
-synthetic; code values and physical validation are `NOT_EVALUATED`.
+factor. Revision AD uses fixed-anchor movement in H18 and rejects
+anchor distances shorter than the longest leg minus the remaining pipe.
+Revision AE checks H11 by isothermal momentum.
+All inputs are synthetic. Code values and physical validation are
+`NOT_EVALUATED`.
 
 ## Rebuild
 

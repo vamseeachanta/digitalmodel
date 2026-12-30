@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import textwrap
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -166,9 +168,25 @@ class TestMaterialLibrary:
     def test_x70_present(self):
         assert "X70" in MATERIAL_LIBRARY
 
-    def test_x65_smys(self):
-        m = MATERIAL_LIBRARY["X65"]
-        assert m.SMYS == pytest.approx(448.0, abs=1.0)
+    def test_canonical_strengths(self):
+        # Yield and PSL2 tensile strengths in MPa from materials.grades.
+        assert MATERIAL_LIBRARY == {
+            "X52": PipeMaterial("X52", 360.0, 460.0),
+            "X60": PipeMaterial("X60", 415.0, 520.0),
+            "X65": PipeMaterial("X65", 450.0, 535.0),
+            "X70": PipeMaterial("X70", 485.0, 570.0),
+        }
+
+    def test_sizing_yaml_lists_current_material_strengths(self):
+        root = Path(__file__).resolve().parents[3]
+        config = root / "config/input/pipeline_pressure_containment.yaml"
+        rows = re.findall(
+            r"#\s+(X\d+):\s+SMYS=(\d+)\s+SMTS=(\d+)",
+            config.read_text(encoding="utf-8"),
+        )
+        assert {name: (int(y), int(t)) for name, y, t in rows} == {
+            name: (mat.SMYS, mat.SMTS) for name, mat in MATERIAL_LIBRARY.items()
+        }
 
     def test_x65_smts_gte_smys(self):
         m = MATERIAL_LIBRARY["X65"]
@@ -1247,7 +1265,7 @@ class TestDnvCombinedLoadingCheck:
     def test_returns_dict_with_pass_key(self, x65):
         result = dnv_combined_loading_check(
             D=0.3239, t=0.01905, mat=x65,
-            M_Sd=0.0, S_Sd=0.0, p_li=5.0, p_e=0.5,
+            M_Sd=0.0, S_Sd=0.0, p_li=0.5, p_e=5.0,
             safety_class="normal",
         )
         assert "pass" in result
@@ -1257,7 +1275,7 @@ class TestDnvCombinedLoadingCheck:
         """Zero bending and tension with modest pressure should pass."""
         result = dnv_combined_loading_check(
             D=0.3239, t=0.01905, mat=x65,
-            M_Sd=0.0, S_Sd=0.0, p_li=5.0, p_e=0.5,
+            M_Sd=0.0, S_Sd=0.0, p_li=0.5, p_e=5.0,
             safety_class="normal",
         )
         assert result["pass"] is True
@@ -1266,7 +1284,7 @@ class TestDnvCombinedLoadingCheck:
         """An extreme bending moment should cause the check to fail."""
         result = dnv_combined_loading_check(
             D=0.3239, t=0.01905, mat=x65,
-            M_Sd=1.0e9, S_Sd=0.0, p_li=5.0, p_e=0.5,
+            M_Sd=1.0e9, S_Sd=0.0, p_li=0.5, p_e=5.0,
             safety_class="normal",
         )
         assert result["pass"] is False
@@ -1274,7 +1292,7 @@ class TestDnvCombinedLoadingCheck:
     def test_result_contains_plastic_moment_and_tension(self, x65):
         result = dnv_combined_loading_check(
             D=0.3239, t=0.01905, mat=x65,
-            M_Sd=100.0, S_Sd=500000.0, p_li=10.0, p_e=1.0,
+            M_Sd=100.0, S_Sd=500000.0, p_li=1.0, p_e=10.0,
             safety_class="normal",
         )
         assert result["M_p"] > 0.0
@@ -1283,7 +1301,7 @@ class TestDnvCombinedLoadingCheck:
     def test_high_safety_class_more_conservative(self, x65):
         kwargs = dict(
             D=0.3239, t=0.01905, mat=x65,
-            M_Sd=200.0, S_Sd=1000000.0, p_li=10.0, p_e=1.0,
+            M_Sd=200.0, S_Sd=1000000.0, p_li=1.0, p_e=10.0,
         )
         u_normal = dnv_combined_loading_check(
             safety_class="normal", **kwargs
