@@ -48,6 +48,7 @@ from digitalmodel.geotechnical.pisa_py import (
     DEFAULT_NORMALIZED_DISPLACEMENTS,
     ClayGrid,
     PisaSpring,
+    _check_fractions,
     pisa_bothkennar_clay_hb,
     pisa_bothkennar_clay_mb,
     pisa_bothkennar_clay_mt,
@@ -234,20 +235,23 @@ def expand_case_matrix(base: Mapping[str, Any],
     leading zeros. An axis cannot replace another axis's parent. Generated
     metadata replaces any earlier case ID, schema and matrix in the copy.
 
-    Input domain: ``base`` and ``axes`` are mappings; each axis is a non-empty
-    list, tuple or one-dimensional array with no masked entry; each value
-    matches the base value it replaces (see ``_axis_value``; a number passes
-    ``validate.finite``). Every generated ``case_id`` is unique: a repeated
-    axis value, or two values equal to 12 significant figures, raises
-    ``ValueError`` rather than letting one spec file overwrite another.
+    The base case and axes are mappings. Each axis is a non-empty list,
+    tuple or one-dimensional array without masked entries. Values match
+    the field type, with numeric scalars checked by ``validate.finite``.
+    Each combination must meet the runner's scalar input requirements.
+    IDs must be unique even after rounding numbers to 12 significant figures.
+    PISA fractions are finite, strictly increasing in (0, 1] and nonempty.
+    Replacing the grid or any fraction fixes the clay sampling, including
+    when the supplied fractions equal the defaults.
     """
     if not isinstance(base, Mapping) or not isinstance(axes, Mapping):
         raise TypeError("base and axes must be mappings")
     template = copy.deepcopy(dict(base))
     for key in ("schema", "case_id", "matrix"):
         template.pop(key, None)
-    raw = dict(template.get("numerics", {}))
-    template["numerics"] = DEFAULT_NUMERICS | raw
+    controls = dict(_block(template, "numerics")) if "numerics" in template else {}
+    template["numerics"] = controls
+    grid = "pisa_normalized_displacements"
     paths = list(axes)
     columns = []
     for path in paths:
@@ -256,6 +260,13 @@ def expand_case_matrix(base: Mapping[str, Any],
         keys = path.split(".")
         if any(".".join(keys[:i]) in axes for i in range(1, len(keys))):
             raise ValueError(f"overlapping matrix axes at {path}")
+        # Materialise only controls addressed by an axis. An omitted grid
+        # must still be absent when the runner's validator selects sampling.
+        if len(keys) > 1 and keys[0] == "numerics" and keys[1] in DEFAULT_NUMERICS:
+            controls.setdefault(keys[1], DEFAULT_NUMERICS[keys[1]])
+            if keys[1] == grid:
+                controls[grid] = list(_check_fractions(controls[grid]))
+                controls.pop("pisa_clay_grid", None)  # supersede a replayed mode
         current = _get_path(template, path)
         columns.append([_axis_value(path, current, value)
                         for value in _axis_values(path, axes[path])])
@@ -264,10 +275,11 @@ def expand_case_matrix(base: Mapping[str, Any],
         spec = copy.deepcopy(template)
         for path, value in zip(paths, combination):
             _set_path(spec, path, copy.deepcopy(value))
-        # Preserve omitted-grid refinement when replaying the recorded fractions.
-        if spec.get("soil", {}).get("method") in _PISA_CLAY and "pisa_normalized_displacements" not in raw:
-            spec["numerics"].setdefault("pisa_clay_grid", "adaptive")
-        pairs = list(zip(paths, combination))
+        if grid in spec["numerics"]:
+            spec["numerics"][grid] = list(_check_fractions(spec["numerics"][grid]))
+        # Record the supplied axes before the runner fills in defaults.
+        pairs = [(path, _get_path(spec, path)) for path in paths]
+        spec, _ = _checked_case(spec)
         cases.append({"schema": CASE_SCHEMA, "case_id": _case_id(pairs),
                       "matrix": {p: copy.deepcopy(v) for p, v in pairs}} | spec)
     _check_unique_ids(cases)
@@ -875,7 +887,11 @@ def _block(spec: Mapping[str, Any], key: str) -> Mapping[str, Any]:
 
 
 def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Check a case spec's input domain; return the spec and numerics as plain values.
+    """Check the input domain of ``run_lateral_pile_case`` for direct and matrix cases.
+
+    Geometry, loads and soil are mappings. Dimensions, stiffnesses (including
+    optional shear rigidity) and tolerances are positive. Signed loads and
+    numeric layer entries are finite. Each spring law checks its layer limits.
 
     Numbers go through ``digitalmodel.common.validate``, which refuses booleans
     (also ``np.bool_``), masked entries, NaN, infinities, None, complex,
@@ -887,8 +903,9 @@ def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, An
         raise TypeError(f"spec must be a mapping, got {spec!r}")
     checked = copy.deepcopy(dict(spec))
     geometry = dict(_block(spec, "geometry"))
-    if "diameter_m" in geometry:
-        geometry["diameter_m"] = validate.positive("geometry.diameter_m", geometry["diameter_m"])
+    for key in ("diameter_m", "shear_rigidity_kn"):
+        if key in geometry:
+            geometry[key] = validate.positive(f"geometry.{key}", geometry[key])
     for key in ("embedded_length_m", "ei_kn_m2"):
         geometry[key] = validate.positive(f"geometry.{key}", geometry[key])
     load = dict(_block(spec, "load_case"))
@@ -1026,8 +1043,7 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
                      "moment_scales_with_reaction": method == "pisa_dunkirk_sand_py",
                      "base_shear_spring": base_shear, "base_moment_spring": base_moment}
     if "shear_rigidity_kn" in geometry:
-        extra["shear_rigidity_kn"] = validate.positive(
-            "geometry.shear_rigidity_kn", geometry["shear_rigidity_kn"])
+        extra["shear_rigidity_kn"] = geometry["shear_rigidity_kn"]
     result = solve_lateral_pile(
         depths_m=depths, ei_kn_m2=ei, curves=curves,
         head_shear_kn=shear,

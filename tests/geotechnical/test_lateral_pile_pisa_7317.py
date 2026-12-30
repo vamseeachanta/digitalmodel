@@ -226,3 +226,72 @@ def test_generated_clay_case_replays_default_and_explicit_sampling():
     fixed = run_lateral_pile_case(spec)["head_displacement_m"]
     assert run_lateral_pile_case(explicit)["head_displacement_m"] == pytest.approx(fixed)
     assert fixed > default  # A chord underestimates the concave resistance.
+
+
+@pytest.mark.parametrize("grid", [
+    list(DEFAULT_NUMERICS["pisa_normalized_displacements"]),
+    [0.0001, 0.001, 0.01, 0.1, np.int32(1)],
+], ids=["default", "five-fractions"])
+def test_clay_grid_axis_matches_direct_sampling(grid):
+    spec = clay_case(500, 121)
+    spec["soil"]["pisa_components"] = "distributed_load"
+    key = "pisa_normalized_displacements"
+    path = f"numerics.{key}"
+    case, = expand_case_matrix(spec, {path: [grid]})
+    spec["numerics"][key] = grid
+    direct = run_lateral_pile_case(spec)
+    # Direct fixed-grid result for this assumed case, in mm.
+    assert 1000 * direct["head_displacement_m"] == pytest.approx(0.235833301, abs=1e-9)
+    result = run_lateral_pile_case(case)
+    assert result["head_displacement_m"] == direct["head_displacement_m"]
+    assert result["numerics"]["pisa_clay_grid"] == "fixed"
+    assert case["numerics"][key] == case["matrix"][path] == grid
+    assert type(case["matrix"][path][-1]) is float
+
+
+@pytest.mark.parametrize("replay", [False, True])
+def test_clay_fraction_axis_overrides_automatic_sampling(replay):
+    spec = clay_case(500, 121)
+    spec["soil"]["pisa_components"] = "distributed_load"
+    key = "pisa_normalized_displacements"
+    base = expand_case_matrix(spec, {})[0] if replay else spec
+    case, = expand_case_matrix(base, {f"numerics.{key}.0": [0.0002]})
+    spec["numerics"][key] = [0.0002, *DEFAULT_NUMERICS[key][1:]]
+    assert case["numerics"][key] == spec["numerics"][key]
+    assert run_lateral_pile_case(case)["head_displacement_m"] == (
+        run_lateral_pile_case(spec)["head_displacement_m"])
+
+
+def test_clay_numerics_axis_records_only_supplied_controls():
+    key = "pisa_normalized_displacements"
+    controls = {"nodes": 121, key: [0.0001, 0.01, 1.0]}
+    case, = expand_case_matrix(clay_case(), {"numerics": [controls]})
+    assert case["matrix"] == {"numerics": controls}
+    assert case["numerics"]["pisa_clay_grid"] == "fixed"
+
+
+@pytest.mark.parametrize("container", [tuple, np.array])
+def test_fraction_axis_can_edit_a_direct_grid_without_mutating_it(container):
+    spec = clay_case()
+    key = "pisa_normalized_displacements"
+    spec["numerics"][key] = container([0.0001, 0.01, 1.0])
+    case, = expand_case_matrix(spec, {f"numerics.{key}.1": [0.02]})
+    assert case["numerics"][key] == [0.0001, 0.02, 1.0]
+    assert spec["numerics"][key][1] == 0.01
+
+
+def test_grid_expansion_validates_optional_shear_rigidity():
+    spec = clay_case()
+    spec["geometry"]["shear_rigidity_kn"] = np.timedelta64(1, "s")
+    with pytest.raises(TypeError, match="shear_rigidity_kn"):
+        expand_case_matrix(spec, {"numerics.pisa_normalized_displacements.0": [0.0002]})
+
+
+@pytest.mark.parametrize("grid", [
+    [], [None, None], [0.0], [1.1], [0.5, 0.5], [0.1, True], [np.bool_(True)],
+    [np.ma.masked], [math.nan], [math.inf], [1j], ["bad"], [np.timedelta64(1, "s")],
+    [np.datetime64("2026-01-01")],
+], ids=repr)
+def test_clay_grid_axis_refuses_invalid_fractions(grid):
+    with pytest.raises(ValueError, match="normalized_displacements"):
+        expand_case_matrix(clay_case(), {"numerics.pisa_normalized_displacements": [grid]})
