@@ -25,6 +25,7 @@ which have the same numbers.
 
 from __future__ import annotations
 
+from fractions import Fraction
 import math
 from typing import Any, Mapping, Optional, Sequence
 
@@ -79,11 +80,12 @@ def _solid_gm(solid_gm_m, km_m, kg_m) -> float:
         if km_m is not None or kg_m is not None:
             raise ValueError("give solid_gm_m or km_m with kg_m, not both")
         finite(solid_gm_m=solid_gm_m)
-        return float(solid_gm_m)
+        return float(Fraction(str(solid_gm_m)))
     if km_m is None or kg_m is None:
         raise ValueError("give solid_gm_m, or both km_m and kg_m (no default)")
     finite(km_m=km_m, kg_m=kg_m)
-    return float(km_m) - float(kg_m)
+    # Subtract the supplied decimal heights before rounding the difference.
+    return float(Fraction(str(km_m)) - Fraction(str(kg_m)))
 
 
 def _loss(length, breadth, density_t_m3, fill_state, compartments, displacement_kg) -> float:
@@ -157,7 +159,11 @@ def slack_tank_free_surface_screen(
         ``ranking`` (tank names, largest loss first), ``warnings``,
         ``limits`` and ``units``.
     """
-    if isinstance(tanks, (str, bytes, Mapping)) or not 1 <= len(tanks) <= MAX_TANKS:
+    try:
+        count = len(tanks)
+    except TypeError as exc:
+        raise ValueError("tanks must be a list of 1 to 20 tanks") from exc
+    if isinstance(tanks, (str, bytes, Mapping)) or not 1 <= count <= MAX_TANKS:
         raise ValueError(f"tanks must be a list of 1 to {MAX_TANKS} tanks")
     delta_t = _displacement_t(displacement_t, displaced_volume_m3, water_density_t_m3)
     gm_solid = _solid_gm(solid_gm_m, km_m, kg_m)
@@ -181,6 +187,10 @@ def slack_tank_free_surface_screen(
         results.append({**t, "gm_loss_m": loss, "options": options})
 
     total = math.fsum(r["gm_loss_m"] for r in results)
+    # Resolve a last-place tie using the decimal losses, without imposing
+    # a minimum GM. Three losses of 0.3 m cancel 0.9 m exactly.
+    if len(results) > 1 and abs(gm_solid - total) <= math.ulp(total):
+        total = float(sum(Fraction(str(r["gm_loss_m"])) for r in results))
     effective = gm_solid - total
     ranked = sorted(results, key=lambda r: r["gm_loss_m"], reverse=True)
     warnings = []

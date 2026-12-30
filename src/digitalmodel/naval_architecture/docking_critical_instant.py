@@ -641,8 +641,10 @@ def section_float_off_sequence(
     limit = _edge(x["max_barge_draught_m"], required)
     margin = limit - required
     steps, first, notes = [], None, []
-    for i, value in enumerate(draughts):
-        t = Fraction(repr(float(value)))
+    # The validation array widens float32 values. Read the original scalars
+    # so the draughts use the same shortest decimals as the edge heights.
+    for i, value in enumerate(barge_draughts_m):
+        t = _real("barge_draughts_m", value if isinstance(value, np.floating) else draughts[i])
         h = max(t - seat, Fraction(0))
         if math.isclose(float(t), float(seat), rel_tol=1e-9):
             h = Fraction(0)

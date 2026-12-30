@@ -66,6 +66,20 @@ def test_edges_built_from_decimals_count_as_on_them():
     assert t.steps[0].section.upthrust_t == pytest.approx(4920.0)
 
 
+@pytest.mark.parametrize("as_list", [False, True])
+def test_float32_draughts_keep_grillage_lift_off_and_limit_edges(as_list):
+    # Seat = 6.1 + 1.3 = 7.4 m. Buoyancy equals 4920 t at 7.4 + 4 = 11.4 m.
+    draughts = np.array([7.4, 11.4, 11.6], dtype=np.float32)
+    s = section_float_off_sequence(
+        **dict(SEC, barge_deck_height_m=6.1, grillage_height_m=1.3),
+        barge_draughts_m=list(draughts) if as_list else draughts, max_barge_draught_m=11.6)
+    assert s.steps[0].section.virtual is None
+    assert s.steps[0].section.upthrust_t == 4920
+    assert s.first_afloat_step == 1
+    assert s.steps[1].section.upthrust_t == 0
+    assert s.note == ""
+
+
 def test_first_last_and_single_step():
     s = section_float_off_sequence(barge_draughts_m=np.array([12.0]), max_barge_draught_m=12.0,
                                    **SEC)
