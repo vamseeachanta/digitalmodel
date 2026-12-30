@@ -1691,6 +1691,29 @@ def test_merge_base_diff_selects_only_the_pull_request_change(tmp_path: Path) ->
     assert result.stdout.splitlines() == ["citations"]
 
 
+def test_merge_base_diff_includes_destination_of_base_rename(tmp_path: Path) -> None:
+    init_repo(tmp_path)
+    source = tmp_path / "tests/structural/test_mining_riser.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("def test_old():\n    assert True\n")
+    fork = commit_all(tmp_path, "fork point")
+    destination = tmp_path / "tests/subsea" / source.name
+    destination.parent.mkdir()
+    source.rename(destination)
+    tip = commit_all(tmp_path, "move test on base")
+
+    subprocess.run(["git", "checkout", "-q", "--detach", fork], cwd=tmp_path, check=True)
+    with source.open("a") as test_file:
+        test_file.write("\ndef test_new():\n    assert False\n")
+    head = commit_all(tmp_path, "edit original path on pull request")
+    result = run_detector(
+        tmp_path, SCRIPT.parents[2] / "tests/DOMAINS.md", "--mode", "touched",
+        "--base", tip, "--head", head, "--diff-from", "merge-base", "--output-format", "list",
+    )
+    assert result.returncode == 0, result.stderr
+    assert set(result.stdout.splitlines()) == {"structural", "subsea"}
+
+
 def test_merge_base_diff_keeps_full_matrix_for_a_pull_request_source_change(tmp_path: Path) -> None:
     domains_file, tip, head = _repo_with_pull_request_behind_base(tmp_path)
     subprocess.run(["git", "checkout", "-q", head], cwd=tmp_path, check=True)

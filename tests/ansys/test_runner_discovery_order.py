@@ -74,6 +74,23 @@ def test_standard_candidates_must_be_files(installation_root):
     assert module._standard_paths() == [expected]
 
 
+@pytest.mark.parametrize("newer_available", [True, False])
+def test_inaccessible_standard_does_not_block_discovery(installation_root, monkeypatch, newer_available):
+    blocked = _launcher(installation_root, "v252")
+    fallback = _launcher(installation_root, "fallback")
+    expected = _launcher(installation_root, "v261") if newer_available else fallback
+    stat = Path.stat
+
+    def restricted_stat(path, *args, **kwargs):
+        if path == blocked:
+            raise PermissionError("inaccessible launcher")
+        return stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", restricted_stat)
+    monkeypatch.setattr(module.shutil, "which", lambda name: str(fallback) if name == "mapdl" else None)
+    assert ANSYSRunner()._detect_executable() == expected
+
+
 def test_missing_standard_root_returns_empty(installation_root, monkeypatch):
     monkeypatch.setattr(module, "Path", lambda value: installation_root / "absent")
     assert module._standard_paths() == []

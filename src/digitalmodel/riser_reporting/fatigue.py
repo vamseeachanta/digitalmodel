@@ -74,6 +74,9 @@ def _validate_results(results: dict, inputs: dict) -> dict:
                 raise ValueError(f"{key} must be positive")
         # Relative tolerance admits floating-point roundoff, without an absolute
         # allowance that would hide discrepancies in small positive quantities.
+        damage = row["wave_damage"] + row["viv_damage"]
+        if not math.isclose(row["total_damage"], damage, rel_tol=1e-9):
+            raise ValueError("Supplied total damage conflicts with wave plus VIV damage")
         if not math.isclose(row["required_life_years"], required_life, rel_tol=1e-9, abs_tol=0.0):
             raise ValueError("Supplied required life conflicts with design life times DFF")
         expected_margin = row["fatigue_life_years"] / row["required_life_years"]
@@ -84,9 +87,24 @@ def _validate_results(results: dict, inputs: dict) -> dict:
             raise ValueError("Supplied segment verdict conflicts with its life criterion")
         if row["passes_dff"] != (within_limit(1, row["dff_margin"])):
             raise ValueError("Supplied DFF margin conflicts with the segment verdict")
+        # Agreement within tolerance must not mask a different workflow verdict.
+        for total in (row["total_damage"], damage):
+            expected_life = inputs["design_life_years"] / total
+            if not math.isclose(row["fatigue_life_years"], expected_life, rel_tol=1e-9):
+                raise ValueError("Supplied fatigue life conflicts with design life divided by damage")
+            if row["passes_dff"] != within_limit(1.0, expected_life / required_life):
+                raise ValueError("Supplied verdict conflicts with damage-derived life")
     ids = [row["segment_id"] for row in rows]
     if len(set(ids)) != len(ids) or results.get("governing_segment") not in ids:
         raise ValueError("Segment identifiers must be unique and include the governing segment")
+    if "segments" in inputs:
+        segments = inputs["segments"]
+        if not isinstance(segments, list) or not all(isinstance(s, dict) for s in segments):
+            raise ValueError("Input segments must be a list of records")
+        # Match the identifiers assigned by riser_fatigue.workflow._evaluate_segment.
+        expected = [str(s.get("id", s.get("name", "segment"))) for s in segments]
+        if sorted(expected) != sorted(ids):
+            raise ValueError("Result segment coverage conflicts with input segments")
     governing = rows[ids.index(results["governing_segment"])]
     margin = results.get("governing_dff_margin")
     if isinstance(margin, bool) or not isinstance(margin, Real) or margin != governing["dff_margin"]:

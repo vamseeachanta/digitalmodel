@@ -25279,25 +25279,25 @@ families:
     body_sha256: e9f6e5bb753a14458652dd20a19602470b26ad56e18e0980d31eeed23e5fda1d
   - path: &aa125f683ef src/digitalmodel/ansys/runner.py
     symbol: ANSYSRunner.execute
-    line: 285
+    line: 286
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: independent
     module: ansys/runner.py
-    file_sha256: e6e15031aa3ef3691683e43297e51602c472e42a8892c88915ed943a8f3ec07a
+    file_sha256: 372627f0be9bede3e80e39f72c70ca9a00e20a86982bf7e7326f3fac509c834c
     delegates_to:
     - {path: *aa125f683ef, symbol: &a01d2b2b5da ANSYSRunner._execute_solver}
     body_sha256: 9106fcc2d184a6c2e9364707c09a5ec6fde6657bff0c5d5da01c1cb81e8335a1
   - path: *aa125f683ef
     symbol: *a01d2b2b5da
-    line: 347
+    line: 348
     kind: function
     what: *a5d0238fa9b
     signals: *a53b704c3ea
     relation: independent
     module: ansys/runner.py
-    file_sha256: e6e15031aa3ef3691683e43297e51602c472e42a8892c88915ed943a8f3ec07a
+    file_sha256: 372627f0be9bede3e80e39f72c70ca9a00e20a86982bf7e7326f3fac509c834c
     body_sha256: 22075069acf329b980e6eba2ef713aaf8ab6a1dd0e5b241c7e8fb260bb7ac64a
   - path: *a5b46d1b961
     symbol: engine
@@ -40022,7 +40022,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aa125f683ef
   symbol: aqwa_license_failure_excerpt
-  line: 574
+  line: 575
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -54043,28 +54043,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aa125f683ef
   symbol: ANSYSRunner
-  line: 240
+  line: 241
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aa125f683ef
   symbol: ANSYSRunner._solver_command
-  line: 394
+  line: 395
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aa125f683ef
   symbol: aqwa_license_failure_excerpt
-  line: 574
+  line: 575
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aa125f683ef
   symbol: run_ansys
-  line: 616
+  line: 617
   families:
   - *ada1ca9f368
   disposition: needs_review

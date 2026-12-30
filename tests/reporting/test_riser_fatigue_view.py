@@ -44,7 +44,8 @@ def test_order_values_units_and_readback(case, tmp_path, passed):
     results, inputs, options = case
     if not passed:
         results.update(screening_status="fail", governing_dff_margin=0.5)
-        results["segments"][0].update(fatigue_life_years=20.0, dff_margin=0.5, passes_dff=False)
+        results["segments"][0].update(wave_damage=0.95, total_damage=1.0,
+                                      fatigue_life_years=20.0, dff_margin=0.5, passes_dff=False)
         bind(results, inputs, options)
     before = copy.deepcopy(case)
     html = render_fatigue_view(results, inputs, **options)
@@ -54,7 +55,8 @@ def test_order_values_units_and_readback(case, tmp_path, passed):
     assert positions == sorted(positions)
     for text in ("segment-a", "PASS" if passed else "FAIL", "SCREENING",
                  "100.0 years &gt;= 40.0 years" if passed else "20.0 years &lt; 40.0 years",
-                 "0.15", "0.05", "0.2", "2.5" if passed else "0.5", "Fatigue life (years)",
+                 "0.15" if passed else "0.95", "0.05", "0.2" if passed else "1.0",
+                 "2.5" if passed else "0.5", "Fatigue life (years)",
                  "Total damage (1)", "unverified", "Assumptions record not supplied",
                  "input-record", "result-record", "method-record"):
         assert text in html
@@ -65,6 +67,52 @@ def test_order_values_units_and_readback(case, tmp_path, passed):
     assert render_fatigue_view(results, inputs, output_path=output, **options) == output
     assert output.read_text(encoding="utf-8") == html
     assert "@media print" in html and "overflow-wrap" in html
+
+
+@pytest.mark.parametrize("total,conflict", [(0.2, "total damage"), (1.0, "fatigue life")])
+def test_inconsistent_damage_fails_before_write(case, tmp_path, total, conflict):
+    results, inputs, options = case
+    # Workflow life is 20 / (0.95 + 0.05) = 20 years, below the required 40.
+    results["segments"][0].update(wave_damage=0.95, total_damage=total)
+    bind(results, inputs, options)
+    output = tmp_path / "report.html"
+    with pytest.raises(ValueError, match=conflict):
+        render_fatigue_view(results, inputs, output_path=output, **options)
+    assert not output.exists()
+
+
+def test_damage_roundoff_cannot_reverse_verdict(case):
+    results, inputs, options = case
+    # The supplied margin passes within 1e-9, but the contributions imply a fail.
+    damage = 0.5 * (1 + 1.5e-9)
+    margin = 1 - 0.9e-9
+    results["segments"][0].update(wave_damage=damage, viv_damage=0, total_damage=damage,
+                                  fatigue_life_years=40 * margin, dff_margin=margin)
+    results["governing_dff_margin"] = margin
+    bind(results, inputs, options)
+    with pytest.raises(ValueError, match="damage"):
+        render_fatigue_view(results, inputs, **options)
+
+
+def test_missing_failing_segment_cannot_turn_report_into_pass(case, tmp_path):
+    results, inputs, options = case
+    inputs.update(design_life_years=25, dff=3, segments=[{"id": "wave"}, {"name": "viv"}])
+    wave = dict(segment_id="wave", wave_damage=0.2, viv_damage=0, total_damage=0.2,
+                fatigue_life_years=125, required_life_years=75, dff_margin=125 / 75, passes_dff=True)
+    viv = dict(segment_id="viv", wave_damage=0, viv_damage=1, total_damage=1,
+               fatigue_life_years=25, required_life_years=75, dff_margin=25 / 75, passes_dff=False)
+    results.update(segments=[viv, wave], governing_segment="viv", governing_dff_margin=25 / 75,
+                   screening_status="fail")
+    bind(results, inputs, options)
+    assert "FAIL" in render_fatigue_view(results, inputs, **options)
+
+    results.update(segments=[wave], governing_segment="wave", governing_dff_margin=125 / 75,
+                   screening_status="pass")
+    bind(results, inputs, options)
+    output = tmp_path / "report.html"
+    with pytest.raises(ValueError, match="segment coverage"):
+        render_fatigue_view(results, inputs, output_path=output, **options)
+    assert not output.exists()
 
 
 def test_exact_section_reads(case, monkeypatch):
@@ -244,7 +292,9 @@ def test_consistency_tolerance(case, field, relative_change, accepted):
 @pytest.mark.parametrize("life,margin,passed", [(40.0, 1.0, True), (20.0, 0.5, False)])
 def test_margin_verdict_boundary(case, life, margin, passed):
     results, inputs, options = case
-    results["segments"][0].update(fatigue_life_years=life, dff_margin=margin, passes_dff=passed)
+    damage = inputs["design_life_years"] / life
+    results["segments"][0].update(wave_damage=damage, viv_damage=0, total_damage=damage,
+                                  fatigue_life_years=life, dff_margin=margin, passes_dff=passed)
     results.update(governing_dff_margin=margin, screening_status="pass" if passed else "fail")
     bind(results, inputs, options)
     assert ("PASS" if passed else "FAIL") in render_fatigue_view(results, inputs, **options)
@@ -256,7 +306,9 @@ def test_margin_verdict_boundary(case, life, margin, passed):
 ])
 def test_tolerance_does_not_override_margin_verdict(case, tmp_path, life, margin, passed):
     results, inputs, options = case
-    results["segments"][0].update(fatigue_life_years=life, dff_margin=margin, passes_dff=passed)
+    damage = inputs["design_life_years"] / life
+    results["segments"][0].update(wave_damage=damage, viv_damage=0, total_damage=damage,
+                                  fatigue_life_years=life, dff_margin=margin, passes_dff=passed)
     results.update(governing_dff_margin=margin, screening_status="pass" if passed else "fail")
     bind(results, inputs, options)
     output = tmp_path / "verdict.html"
