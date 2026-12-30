@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "1b42aac8d5a9c3c3963d183e4b79c4d974ddb2e71598496af6f77d89d53ee659",
     "changes.json": "4b00709f681eabfa5c0a1fb22a07fc72aa7a8419c6d3d25320804b91ae9281f3",
-    "index.html": "17de8998f97c30cd3e155aee2a24f02c2549c77c350c289b0ce4f89385ae25ea",
+    "index.html": "f7f3f4354f1c2e4e36f755f8d77330820d64ac151ca0aa2a28dd39a6ba231459",
     "results.json": "9827a5d195823df9c40f361f3bb425255c4de7d19528a6aa51f4ee2cdc2270fa"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,13 +13,13 @@
     "scripts/reports/build_riser_study_module_report.py": "09f85d49f095d9db6fb615402d06bcc3459670d9845cb9058d54007bb724e6ab",
     "src/digitalmodel/subsea/riser_study/README.md": "f08e38170f598b00eafbe27ac5c48c363b1115d2527874f71b3d47bd1613fa8c",
     "src/digitalmodel/subsea/riser_study/__init__.py": "c5ea153be38e6877c66fda06872949c26edcada8e2a6a9b9f56d3019cad53ab9",
-    "src/digitalmodel/subsea/riser_study/plotting.py": "fe902aeed6d9daff9b5c0f5219bcea52259ebae630e72b57da6117b2d5609f35",
+    "src/digitalmodel/subsea/riser_study/plotting.py": "bff38fbdf091bbfcf2d44fbb062ea868a3bc8c7194104c31f63c7b97372a1e51",
     "src/digitalmodel/subsea/riser_study/results_exchange.py": "a1ae489747a5099a95a8f8d8b3ca88a3883e4679ba260136e8cd80b58510a5d3",
     "src/digitalmodel/subsea/riser_study/results_exchange.schema.json": "c62f8d3d7ff8075c98b931a267393d063a19a9e4e76d4cddae89e50c73dc1178",
     "src/digitalmodel/subsea/riser_study/riser_configuration_plot.py": "1bf887403e0f9e68199b665de73aacedc757dd8f27b94c2da15ebb966b9fb2c9",
     "src/digitalmodel/subsea/riser_study/riser_strength_runs.py": "a72114b91ad4f3ce878c7192a089cde9b4ac5249dbc77442ae0b55664bce4bfd",
     "tests/reporting/test_riser_study_module_report.py": "5d49ce40d8ede9e2c96c10e93c5aca784e0e8dfe7fc0fdf3688daa2482422662",
-    "tests/subsea/riser_study/test_riser_study.py": "451b5273e12f7732c75747fc758f4f22c6e603386bb3dfb02c411ac7e007c45f",
+    "tests/subsea/riser_study/test_riser_study.py": "d4abe88cbfd87cac61a6784c101f16f1473e604a7508b93d3637c0b980370e07",
     "tests/subsea/riser_study/test_riser_study_inputs_7989.py": "0220d2922a20bc552d363bd1a95112a426f0ceff0aff4b4ef7bb3cef5d7fc058"
   }
 }
