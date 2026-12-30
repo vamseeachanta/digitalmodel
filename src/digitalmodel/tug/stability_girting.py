@@ -111,8 +111,8 @@ def _equilibrium_heel(
     The stable equilibrium is the first heel where the righting arm rises to
     meet the heeling arm (GZ - HA crosses from negative to positive). Returns
     None if that equilibrium lies above the deck-edge / down-flooding angle, or
-    never occurs (capsize). Upright equilibrium requires a restoring arm
-    immediately above zero heel.
+    never occurs (capsize). An upright contact counts only when 0 deg is the
+    first searched sample and the arm is restoring immediately above it.
     """
     if not gz_curve:
         return None
@@ -125,7 +125,9 @@ def _equilibrium_heel(
         h0 = gz_curve[i - 1][0]
         h1 = gz_curve[i][0]
         diff = gz_curve[i][1] - ha[i][1]
-        if h0 == 0 and diff_prev == 0 and diff > 0:
+        # Only the first searched sample can be an upright contact; a later
+        # zero at 0 deg has an earlier signed sample that decides stability.
+        if i == 1 and h0 == 0 and diff_prev == 0 and diff > 0:
             return 0.0
         # An interior contact needs restoring moment on the far side.
         if diff == 0 and i + 1 < len(gz_curve) and gz_curve[i + 1][1] <= ha[i + 1][1]:

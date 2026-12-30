@@ -82,10 +82,10 @@ a push fraction.
 | `berthing_energy` | Positive `displacement_t` mass, nonnegative normal `approach_speed_m_s`; `fender_rated_energy_kj` and mass/eccentricity/softness coefficients unchecked; defaults exist | `BerthingEnergyResult`; utilization is required/rated energy, infinite for nonpositive rating; adequacy compares utilization to unity | [src/digitalmodel/tug/fendering.py:L114-L178] |
 | `GirtingResult` | Required fields; no checks | `towline_force_t`, `tow_point_lever_m`, optional `equilibrium_heel_deg`, `deck_edge_angle_deg`, optional `margin_deg`, `critical_towline_t`, `girting_safe` | [src/digitalmodel/tug/stability_girting.py:L33-L44] |
 | `heeling_arm_curve` | Finite nonnegative `towline_force_t` and `tow_point_lever_m`, positive `displacement_t` and optional `heel_angles_deg` | List of `(heel_deg, heeling_arm_m)` pairs; omitted angles select the encoded sampling grid | [src/digitalmodel/tug/stability_girting.py:L47-L84] |
-| `critical_towline_force` | Finite real `gz_curve` pairs `(heel_deg, gz_m)` at strictly increasing heels. Positive finite real `tow_point_lever_m`, `displacement_t` and `deck_edge_angle_deg` | Critical transverse force in tonnes-force by bisection. An empty curve or no positive sampled bound gives zero | [src/digitalmodel/tug/stability_girting.py:L144-L212] |
-| `assess_girting` | Same curve, lever, displacement and deck edge as `critical_towline_force`, plus finite real `towline_force_t` at or above zero | `GirtingResult` with heel and margin set to `None` when equilibrium is absent. A pass requires positive margin and force below the critical force | [src/digitalmodel/tug/stability_girting.py:L215-L281] |
-| `angle_of_vanishing_stability` | Nonempty `gz_curve` of finite (heel, GZ) pairs with strictly increasing heels, refused otherwise (#5364); sign convention unchecked | Degrees at the first nonpositive GZ after the first heel, interpolated from a positive point or the previous heel if GZ was not positive; otherwise returns last sampled angle, which does not establish an actual zero crossing | [src/digitalmodel/tug/stability_girting.py:L284-L307] |
-| `is_self_righting` | `gz_curve` as above; `threshold_deg` in (0, 180], default is an encoded assumption | Boolean comparing the previous function's returned angle with threshold; no independent self-righting qualification | [src/digitalmodel/tug/stability_girting.py:L310-L321] |
+| `critical_towline_force` | Finite real `gz_curve` pairs `(heel_deg, gz_m)` at strictly increasing heels. Positive finite real `tow_point_lever_m`, `displacement_t` and `deck_edge_angle_deg` | Critical transverse force in tonnes-force by bisection. An empty curve or no positive sampled bound gives zero | [src/digitalmodel/tug/stability_girting.py:L146-L214] |
+| `assess_girting` | Same curve, lever, displacement and deck edge as `critical_towline_force`, plus finite real `towline_force_t` at or above zero | `GirtingResult` with heel and margin set to `None` when equilibrium is absent. A pass requires positive margin and force below the critical force | [src/digitalmodel/tug/stability_girting.py:L217-L283] |
+| `angle_of_vanishing_stability` | Nonempty `gz_curve` of finite (heel, GZ) pairs with strictly increasing heels, refused otherwise (#5364); sign convention unchecked | Degrees at the first nonpositive GZ after the first heel, interpolated from a positive point or the previous heel if GZ was not positive; otherwise returns last sampled angle, which does not establish an actual zero crossing | [src/digitalmodel/tug/stability_girting.py:L286-L309] |
+| `is_self_righting` | `gz_curve` as above; `threshold_deg` in (0, 180], default is an encoded assumption | Boolean comparing the previous function's returned angle with threshold; no independent self-righting qualification | [src/digitalmodel/tug/stability_girting.py:L312-L323] |
 | `TowlineLoadResult` | Required fields; no checks | `static_load_t`, `dynamic_factor`, `design_load_t`, `society`, `safety_factor`, `required_mbl_t`, optional `selected_mbl_t`, optional `adequate`, `rule` (rule, edition and clause) | [src/digitalmodel/tug/towline.py:L72-L84] |
 | `speed_amplification_factor` | Nonnegative `assist_speed_kn`, positive `reference_speed_kn` by comparisons; `exponent`, `cap` and finite values unchecked; the example supplies every parameter explicitly | Dimensionless float from upper/lower clipping of speed-ratio power; section 4 demonstrates synthetic parameters only | [src/digitalmodel/tug/towline.py:L87-L128] |
 | `towline_load` | Finite positive `bollard_pull_t` and optional `selected_mbl_t`, finite `dynamic_factor` at least unity; booleans, text and `None` refused (#6399); case-normalized `society` must be a `TOWLINE_RULES` key (`DNV`, `DNV-2010`, `ABS`); `LR` raises `ValueError` | `TowlineLoadResult`; the cited class factor, read at the bollard pull, multiplies design load; absent selection returns `None` for adequacy | [src/digitalmodel/tug/towline.py:L131-L205] |
@@ -149,10 +149,11 @@ The implementation routes are:
   [src/digitalmodel/tug/towline.py:L265-L295]
 - Both girting calculations reject missing or nonfinite heel or GZ samples
   across the whole curve, including points beyond the deck edge. At an
-  interior contact the next GZ must exceed the cosine heeling arm. The
+  interior contact the next GZ must exceed the cosine heeling arm. An
+  upright contact counts only as the first searched sample. The
   assessment interpolates the first rising crossing and compares the load
   with the critical force found by bisection.
-  [src/digitalmodel/tug/stability_girting.py:L102-L281]
+  [src/digitalmodel/tug/stability_girting.py:L102-L283]
 - Fender height is a grid search over mean vertical overlap; berthing energy
   is a coefficient-weighted kinetic-energy screen.
   [src/digitalmodel/tug/fendering.py:L62-L178]
@@ -282,12 +283,12 @@ these negative tests. This is inventory consistency, not equation verification.
 - Girting needs physically qualified GZ samples. Empty and single-point
   curves give no equilibrium. The critical load depends on the sampled
   bounds and interpolation. Equality at the deck edge leaves zero margin.
-  A final angle without a crossing cannot establish self-righting. [src/digitalmodel/tug/stability_girting.py:L102-L307]
+  A final angle without a crossing cannot establish self-righting. [src/digitalmodel/tug/stability_girting.py:L102-L309]
 - `None` for absent selected MBL or missing equilibrium is not a measured zero.
   Nonpositive fender rating yields infinite utilization. Dataclass construction
   alone establishes no domain validity.
   [src/digitalmodel/tug/towline.py:L181-L199]
-  [src/digitalmodel/tug/stability_girting.py:L260-L281]
+  [src/digitalmodel/tug/stability_girting.py:L262-L283]
   [src/digitalmodel/tug/fendering.py:L165-L178]
 - Battery sizing omits efficiencies, reserve, degradation and transient response.
   Fuel comparisons omit lifecycle accounting; negative or nonfinite SFOC/NOx
@@ -333,7 +334,7 @@ Call the tug APIs through their submodules; the initializer has no dispatcher,
 CLI or engine registration. No alternative implementation, licensed solver or
 external benchmark is qualified here.
 [src/digitalmodel/tug/stability_girting.py:L25-L28]
-[src/digitalmodel/tug/stability_girting.py:L324-L333]
+[src/digitalmodel/tug/stability_girting.py:L326-L335]
 
 ## 10. Coverage and open items
 
@@ -345,7 +346,7 @@ The following is executable test coverage, not measured engineering performance:
 | `test_required_bollard_pull.py` | Generic raked barge, tug capacity comparison, reflection coefficients and padeye force balance | [tests/tug/test_required_bollard_pull.py:L18-L130] |
 | `test_tug_toolkit.py` | Pull/escort behavior, sampled girting, contact/energy screens, DNV 2010, DNV 2020 and ABS 2014 towline factors at hand-worked pulls, LR refusal, recoil trend, duty-cycle and emissions behavior | [tests/tug/test_tug_toolkit.py:L60-L403] |
 | `test_towline_explicit_parameters.py` | Explicit reference/exponent behavior and clipping around explicit caps | [tests/tug/test_towline_explicit_parameters.py:L19-L132] |
-| `test_girting_similarity.py` | Load scaling, deck-edge equality, rising crossings and rejection of incomplete curves and invalid scalars | [tests/tug/test_girting_similarity.py:L49-L158] |
+| `test_girting_similarity.py` | Load scaling, deck-edge equality, rising crossings, upright contacts and rejection of incomplete curves and invalid scalars | [tests/tug/test_girting_similarity.py:L49-L182] |
 | `test_fender_geometry_invariants.py` | Contact-band translation and input-permutation invariance on synthetic geometry | [tests/tug/test_fender_geometry_invariants.py:L63-L101] |
 | `test_hybrid_input_validation.py` | Invalid phase/power rejection, phase endpoints and independent energy/peak-shaving arithmetic | [tests/tug/test_hybrid_input_validation.py:L17-L117] |
 | `test_tug_agent_pack.py` | Real inventory/registry consistency, synthetic drift rejection, exact E1 arithmetic and pack form | [tests/docs/test_tug_agent_pack.py:L43-L129] |

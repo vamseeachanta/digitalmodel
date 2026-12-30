@@ -156,3 +156,27 @@ def test_girting_refuses_invalid_coordinates_and_scalars(calculate):
         for name in inputs:
             with pytest.raises(ValueError, match=name):
                 calculate([], **{**inputs, name: bad})
+
+
+def test_upright_contact_after_negative_heel_needs_a_rising_crossing():
+    # HA = (10 / 400) * 4 * cos(heel) = 0.1 cos(heel) m. Net arms at -5, 0 and
+    # +5 deg are +0.010381, 0 and +0.020381 m: no negative-to-positive crossing.
+    curve = [(-5, 0.11), (0, 0.10), (5, 0.12), (10, 0.16), (20, 0.25)]
+    result = assess_girting(curve, 10, 4, 400, 20)
+    assert result.equilibrium_heel_deg is None
+    assert result.margin_deg is None
+    assert result.girting_safe is False
+
+
+def test_upright_equilibrium_with_a_real_crossing_or_no_load():
+    # Net arm at -5 deg is 0.05 - 0.1 cos(5 deg) = -0.049619 m and 0 at 0 deg,
+    # so the rising crossing is at the upright sample.
+    rising = [(-5, 0.05), (0, 0.10), (5, 0.12), (10, 0.16), (20, 0.25)]
+    result = assess_girting(rising, 10, 4, 400, 20)
+    assert result.equilibrium_heel_deg == pytest.approx(0.0)
+    assert result.margin_deg == pytest.approx(20.0)
+    # With no load the search starts at 0 deg, where GZ is 0 and then rises.
+    upright = [(-5, -0.05), (0, 0.0), (5, 0.05), (20, 0.25)]
+    result = assess_girting(upright, 0, 4, 400, 20)
+    assert result.equilibrium_heel_deg == pytest.approx(0.0)
+    assert result.margin_deg == pytest.approx(20.0)
