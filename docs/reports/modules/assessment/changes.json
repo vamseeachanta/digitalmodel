@@ -18,5 +18,10 @@
     "change": "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged.",
     "date": "2026-12-28",
     "revision": "D"
+  },
+  {
+    "change": "Bind the reviewed package to the squash merge of #9516 on main (9c76f392). The package bytes and worked values are unchanged.",
+    "date": "2026-12-30",
+    "revision": "E"
   }
 ]

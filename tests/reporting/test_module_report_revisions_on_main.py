@@ -141,6 +141,12 @@ def test_reviewed_baseline_survives_squash(report):
         sources[pack] = "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d"
     # Pin the reviewed dependencies independently of the rebuilt manifests.
     # Process diagrams was reviewed again after the validator correction (#9383).
+    # Assessment was reviewed again with the current limit checks (#9516), so its
+    # reviewed revision holds the build bytes of limits.py checked above.
+    if report == "assessment":
+        assert sources[changed] == "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+        assert holds(git, revision, sources)
+        return
     sources[changed] = {
         "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
         "src/digitalmodel/common/validate.py": (
