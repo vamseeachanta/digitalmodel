@@ -30,8 +30,13 @@
     "revision": "F"
   },
   {
-    "change": "Require qualified X and Y pressure limits and include ambient exposure. Correct unsigned margins and critical onset.",
-    "date": "2026-12-27",
+    "change": "Record the two-surface connector stress envelope, seal inputs, welded-bore end-cap thrust and optional bend radius check.",
+    "date": "2026-12-30",
     "revision": "G"
+  },
+  {
+    "change": "Require qualified X and Y pressure limits and include ambient exposure. Correct unsigned margins and critical onset.",
+    "date": "2026-12-30",
+    "revision": "H"
   }
 ]
