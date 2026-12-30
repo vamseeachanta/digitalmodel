@@ -79,6 +79,9 @@ def test_tension_must_be_numeric(processors, tmp_path, values):
     "MN Vessel End Effective Tension", "Effective Tension_N_Vessel End",
     "Effective Tension lbf at Vessel End", "Effective Tension (MN) at Vessel End (kN)",
     "FST Vessel [MN] tension", "Vessel End Effective Tension (kN) / MN",
+    "Effective Tension daN at Vessel End", "Vessel End Effective Tension tf",
+    "Effective Tension pound-force at Vessel End", "Vessel End Effective Tension ton-force",
+    "Vessel End Effective Tension kN/m", "Vessel End Effective Tension (unknown)",
 ])
 def test_incompatible_unit_anywhere_in_selected_header(processors, tmp_path, header):
     path = tmp_path / "cfg/wind_0deg/Strut1.csv"
@@ -88,9 +91,30 @@ def test_incompatible_unit_anywhere_in_selected_header(processors, tmp_path, hea
 
 
 @pytest.mark.parametrize("header", [
+    "Vessel End Effective Tension kpf",
+    "Vessel End Effective Tension klbf",
+    "Vessel End Effective Tension kipf",
+    "Vessel End Effective Tension lb",
+    "Effective Tension_KPF at Vessel End (kN)",
+    "FST Vessel tension [kN] / KLBF",
+    "Vessel End Effective Tension kN (End A kpf)",
+])
+def test_us_force_units_are_not_kn(processors, tmp_path, header):
+    # Orcina FF uses kpf in US units. NIST SP 811 B.9 gives 10 kip = 44.48222 kN.
+    path = tmp_path / "cfg/wind_0deg/Strut1.csv"
+    path.write_text(f"Time (s),{header}\n0,0\n0.1,10\n0.2,0\n")
+    with pytest.raises(ValueError, match="kN"):
+        processors[0].process_fatigue_condition("cfg", CASE, np.int32(1))
+
+
+@pytest.mark.parametrize("header", [
     "Effective Tension (kN) at Vessel End", "Effective Tension [kN] at Vessel End",
     "Effective Tension kN at Vessel End", "Effective Tension at Vessel End",
     "Effective Tension (Vessel End) (kN)",
+    "Effective Tension (FST Vessel End) (kN)",
+    "Vessel End Effective Tension kN (End A)",
+    "Vessel End Effective Tension [End B]",
+    "Vessel End Effective Tension (Bow) [kN]",
 ])
 def test_valid_csv_one_cycle(processors, tmp_path, header):
     path = tmp_path / "cfg/wind_0deg/Strut1.csv"
@@ -134,6 +158,7 @@ def test_invalid_strut_number(processors, bad):
 
 @pytest.mark.parametrize("field, value", [
     ("config_name", " "), ("ref_dir", ""), ("use_sample", np.nan),
+    ("config_name", "cfg\0"), ("ref_dir", "wind\0_0deg"),
 ])
 def test_bad_history_arguments(processors, field, value):
     arguments = dict(config_name="cfg", ref_dir="wind_0deg", strut_num=1)

@@ -40,6 +40,19 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+# Orcina's FF code displays kN or kpf. Include other common force labels
+# (NIST SP 811, Appendix B.9) and keep compound units such as kN/m intact.
+_FORCE_UNIT = re.compile(
+    r"\b(?:(?:da|[a-zA-Zµμ])?N"
+    r"|(?i:kpf|k?lb[fs]?|kip[fs]?|kgf|tf|ozf|dyn|dyne|poundal|kilopond"
+    r"|(?:pound|ton|tonne|kilogram)[ -]force|(?:kilo|mega)?newtons?))\b"
+    r"(?:\s*[/·*^]\s*\w+)?"
+)
+_LOCATION_WORD = re.compile(
+    r"\b(?:vessel|end|fst|fairlead|port|starboard|bow|stern|fore|aft)\b", re.I
+)
+
+
 @dataclass
 class Configuration:
     """Vessel configuration data"""
@@ -174,12 +187,14 @@ class ProductionDataHandler:
                        use_sample: bool = True) -> Tuple[np.ndarray, np.ndarray]:
         """Read finite seconds and kN for a positive integer strut.
 
-        Supply nonempty configuration and reference names and a Boolean
-        sampling flag. Unitless legacy tension headers assume kN.
+        Supply nonblank directory names without NUL characters and a Boolean
+        sampling flag. Time and tension samples must be finite real numbers.
+        Vessel and end descriptions may accompany a kN declaration.
+        Unitless legacy tension headers assume kN.
         """
         for name, value in (("config_name", config_name), ("ref_dir", ref_dir)):
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"{name} must be a nonempty directory name")
+            if not isinstance(value, str) or not value.strip() or "\0" in value:
+                raise ValueError(f"{name} must be a nonblank directory name without NUL")
         if not isinstance(use_sample, (bool, np.bool_)):
             raise TypeError("use_sample must be a Boolean")
         positive("strut_num", strut_num)
@@ -218,14 +233,15 @@ class ProductionDataHandler:
             logger.error(f"Error loading {file_path}: {e}")
             return np.array([]), np.array([])
 
-        # A unit may precede the location or occur alongside another label.
-        # Check every declaration so a later kN cannot hide a conflicting MN.
-        units = re.findall(
-            r"[(\[]([^()\[\]]*)[)\]]"
-            r"|\b([a-zA-Zµ]?N|(?i:lbf|kgf|kips?|(?:kilo|mega)?newtons?))\b",
-            tension_col.replace("_", " "),
-        )
-        if any((label or symbol).strip() not in {"kN", "Vessel End"} for label, symbol in units):
+        # Scan inside location descriptions too. A kN label elsewhere in
+        # the header cannot override a conflicting force declaration.
+        header = tension_col.replace("_", " ")
+        units = _FORCE_UNIT.findall(header)
+        # A bracketed label with no location is an explicit unit, even if
+        # the symbol is unfamiliar.
+        labels = re.findall(r"[(\[]([^()\[\]]*)[)\]]", header)
+        units.extend(label.strip() for label in labels if not _LOCATION_WORD.search(label))
+        if any(unit != "kN" for unit in units):
             raise ValueError(f"Expected tension in kN, got {tension_col!r}")
         return finite_values("time", time_data), finite_values("tension", tension_data)
 
