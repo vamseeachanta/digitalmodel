@@ -36,6 +36,25 @@ def test_preheat_method_attribution_is_assumed():
     assert "EN 1011-2 method B, CET, assumed" in entry["source"]
 
 
+def barge_table_row(path_tail):
+    return next(e for e in ENTRIES if e["path"].endswith(path_tail))
+
+
+def test_barge_wave_rows_agree_with_the_cosine_wave_closed_form():
+    # Uniform box barge, L = 100 m, B = 20 m, rho 1.025 t/m3, H = 5 m, wave of hull
+    # length (aceengineer-website parity cases 10 and 11). Net load rho B a cos(k u),
+    # a = H / 2, k = 2 pi / L, gives M(u) = (rho B a / k^2)(1 + cos k u): midship
+    # M = rho B H L^2 / (4 pi^2); EI w'' = -M g measured from the end chord gives
+    # w(mid) = g rho B a (L^2 / 8 + 2 / k^2) / (k^2 E I). The engine integrates the
+    # stations by the trapezoidal rule (400 per strip), so 1e-4 covers the difference.
+    length, rho, breadth, amp = 100.0, 1.025, 20.0, 2.5
+    k = 2.0 * math.pi / length
+    moment = rho * breadth * 5.0 * length**2 / (4.0 * math.pi**2)
+    assert barge_table_row("box_barge_wave_bending")["expected"] == pytest.approx(moment, rel=1e-4)
+    w = 9.81e3 * rho * breadth * amp * (length**2 / 8.0 + 2.0 / k**2) / (k**2 * 200e9 * 13.65)
+    assert barge_table_row("hull_girder_deflection")["expected"] == pytest.approx(-w, rel=1e-4)
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
@@ -862,6 +881,47 @@ def _soft_string_torque_drag(fn):
     assert math.isclose(result["surface_torque_on_bottom_knm"], 15.467813843892069, rel_tol=REL_TOL)
     assert result["element_count"] == 250
     return result
+
+
+def _box_barge_wave_bending(fn):
+    from digitalmodel.naval_architecture.box_barge_wave_bending import WeightStrip
+
+    result = fn(
+        [WeightStrip(100.0, 82.0)],
+        breadth_m=20.0,
+        depth_m=8.0,
+        water_density_t_m3=1.025,
+        wave_height_m=5.0,
+        wave_length_m=100.0,
+        case="hogging",
+    )
+    assert math.isclose(result.equilibrium["mean_draft_m"], 4.0, rel_tol=REL_TOL)
+    assert math.isclose(result.equilibrium["min_draft_m"], 1.5, rel_tol=REL_TOL)
+    assert math.isclose(result.equilibrium["max_draft_m"], 6.5, rel_tol=REL_TOL)
+    assert result.x_max_hogging_m == 50.0
+    return result
+
+
+def _hull_girder_deflection(fn):
+    # The tool's section: 0.4 m2 bottom and deck 4 m from the neutral axis, 0.16 m2
+    # sides with 0.85 m4 own inertia: I = 2 x 0.4 x 16 + 0.85 = 13.65 m4.
+    inertia = 2 * 0.4 * 4.0**2 + 0.85
+    from digitalmodel.naval_architecture.box_barge_wave_bending import (
+        WeightStrip,
+        box_barge_wave_bending,
+    )
+
+    sagging = box_barge_wave_bending(
+        [WeightStrip(100.0, 82.0)],
+        breadth_m=20.0,
+        depth_m=8.0,
+        water_density_t_m3=1.025,
+        wave_height_m=5.0,
+        wave_length_m=100.0,
+        case="sagging",
+    )
+    assert math.isclose(inertia, 13.65, rel_tol=REL_TOL)
+    return fn(sagging, youngs_modulus_pa=200e9, second_moment_m4=inertia)
 
 
 CALLS = {
