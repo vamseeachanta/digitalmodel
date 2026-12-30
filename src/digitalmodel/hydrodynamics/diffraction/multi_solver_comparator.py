@@ -27,6 +27,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values, non_negative_values
 from digitalmodel.hydrodynamics.diffraction.benchmark_matrix_alignment import (
     align_matrix_sets,
 )
@@ -140,21 +141,27 @@ class _InvalidResponse(ValueError):
 
 
 def _validated_heading_columns(first: RAOComponent, second: RAOComponent) -> list[int]:
-    """Index the second response in the first response's heading order."""
+    """Match finite degrees on positive rad/s grids with finite phase and nonnegative magnitude."""
     if first.unit != second.unit:
         raise _InvalidResponse(f"RAO unit mismatch: {first.unit} vs {second.unit}")
     for component in (first, second):
         if component.frequencies.unit != Unit.FREQUENCY.value:
             raise _InvalidResponse(f"Expected rad/s, got {component.frequencies.unit}")
-        headings = component.headings.values
+        try:
+            headings = finite_values("headings", component.headings.values)
+            frequencies = finite_values("frequencies", component.frequencies.values)
+            non_negative_values("magnitude", component.magnitude)
+            finite_values("phase", component.phase)
+        except (TypeError, ValueError) as exc:
+            raise _InvalidResponse(str(exc)) from exc
+        if frequencies.ndim != 1 or np.any(frequencies <= 0):
+            raise _InvalidResponse("Expected positive frequencies")
         if (component.headings.unit != Unit.HEADING.value or headings.ndim != 1
-                or not headings.size or not np.isfinite(headings).all()
+                or not headings.size
                 or np.unique(headings).size != headings.size
                 or component.magnitude.shape != (component.frequencies.values.size, headings.size)
                 or component.phase.shape != component.magnitude.shape):
             raise _InvalidResponse("Expected one RAO column per unique heading in degrees")
-        if np.any(component.magnitude < 0):
-            raise _InvalidResponse("RAO magnitude must be nonnegative")
     columns = {angle: i for i, angle in enumerate(second.headings.values)}
     if columns.keys() != set(first.headings.values):
         raise _InvalidResponse("Incompatible RAO headings")

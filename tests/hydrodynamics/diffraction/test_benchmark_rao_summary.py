@@ -569,3 +569,136 @@ def test_report_metrics_unusual_inputs(case):
     else:
         assert "<td>Magnitude RMS error</td><td>Unavailable</td>" in html
         assert "unavailable" in html and ">nan<" not in html
+
+
+def test_runner_keeps_each_solver_heading(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_runner import BenchmarkConfig, BenchmarkRunner
+
+    results = _grid_results()
+    for dof in DOF:
+        getattr(results["B"].raos, dof.name.lower()).headings.values = np.array([0, 45], dtype=np.int32)
+    run = BenchmarkRunner(BenchmarkConfig(output_dir=tmp_path, reference_solver="A")).run_from_results(results)
+    assert run.success
+    for kind in ("amplitude", "phase", "combined"):
+        html = (tmp_path / f"benchmark_{kind}.html").read_text()
+        assert "A H90" in html and "B H45" in html
+        assert "A H45" not in html and "B H90" not in html
+    diff = (tmp_path / "benchmark_difference.html").read_text()
+    assert "B H0" in diff and "B H90" not in diff and "B H45" not in diff
+    assert "REFUSED" in run.report_html_path.read_text()
+
+
+def test_report_withholds_positional_verdict():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import ComparisonPolicy, MultiSolverComparator
+
+    results = _grid_results()
+    for result in results.values():
+        result.raos.roll.magnitude[:, 1] *= 2
+        result.raos.roll.phase[:] = np.arange(10, 51, 10)[:, None]
+    # Capture the verdict a positional comparator supplies, then expose the labels.
+    policy = ComparisonPolicy(0.02, 0.0001, 0.95, "test")
+    report = MultiSolverComparator(results, policy=policy).generate_report()
+    assert report.consensus_by_dof["ROLL"].consensus_level == "FULL"
+    results["B"].raos.roll.headings.values = np.array([90, 0], dtype=np.int32)
+    roll = _dof_html(build_dof_report_sections(report, results, list(results), "period", False), "roll")
+    # Centered cross sum 220 - 10*4.5², squared sum 275 - 10*4.5².
+    assert "0.2414" in roll and "3.3166" in roll and "5.0000 deg/m" in roll
+    assert "FULL" not in roll and "full agreement" not in roll and "REFUSED" in roll
+
+
+@pytest.mark.parametrize("case", ["phase", "magnitude", "heading"])
+def test_runner_keeps_usable_columns(tmp_path, case):
+    import yaml
+    from digitalmodel.hydrodynamics.diffraction.benchmark_runner import BenchmarkConfig, BenchmarkRunner
+    from digitalmodel.hydrodynamics.diffraction.benchmark_rao_plots import plot_amplitude_overlay
+
+    results = _grid_results()
+    comp = results["B"].raos.roll
+    if case == "phase":
+        results["B"].phase_convention = "iso_lead"
+        comp.phase = np.full((5, 2), 30, dtype=object)
+        comp.phase[2, 1] = None
+    elif case == "magnitude":
+        comp.unit = "rad/m"
+        comp.magnitude = np.full((5, 2), np.pi / 180, dtype=object)
+        comp.magnitude[:, 1] = None
+    else:
+        comp.headings.values = np.array([0, np.nan])
+    plot_amplitude_overlay(results, list(results), tmp_path, "period", False)
+    run = BenchmarkRunner(BenchmarkConfig(output_dir=tmp_path)).run_from_results(results)
+    assert run.success
+    roll = _dof_html(run.report_html_path.read_text(), "roll")
+    assert "B H0" in roll
+    if case == "heading":
+        assert "B H90" not in roll
+    assert "REFUSED" in roll and "<td>Unavailable</td>" in roll and ">nan<" not in roll
+    raw = yaml.safe_load(run.hydro_data_yaml_path.read_text())["solvers"]["B"]["raos"]["roll"]
+    if case == "phase":
+        assert raw["phase_deg"][2][1] is None
+        rows = compute_phase_summary(results, list(results), None)[3]["rows"]
+        assert rows[2]["phase_at_peak"] == "-30.0" and rows[3]["phase_at_peak"] == "unavailable"
+    elif case == "magnitude":
+        assert all(row[1] is None for row in raw["magnitude"])
+        rows = compute_amplitude_summary(results, list(results), None)[3]["rows"]
+        assert rows[2]["peak_amp"] == "1" and rows[3]["peak_amp"] == "unavailable"
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, np.nan, None,
+                                 np.timedelta64(1, "s"), np.datetime64("NaT"), 1j, "bad"])
+def test_invalid_samples_refused_before_conversion(bad):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_rao_helpers import report_component
+
+    result = _grid_results()["B"]
+    result.phase_convention = "iso_lead"
+    roll = result.raos.roll
+    roll.unit = "rad/m"
+    roll.magnitude = np.full((5, 2), np.pi / 180, dtype=object)
+    roll.phase = np.full((5, 2), np.int32(30), dtype=object)
+    roll.phase[2, 1] = roll.magnitude[2, 1] = bad
+    displayed = report_component(result, "roll")
+    assert displayed.magnitude[:, 0] == pytest.approx(np.ones(5))
+    assert np.all(displayed.phase[:, 0] == -30)
+    assert np.isnan(displayed.magnitude[:, 1]).all() and np.isnan(displayed.phase[:, 1]).all()
+    assert roll.unit == "rad/m" and roll.phase[0, 0] == 30
+
+
+def test_annotation_uses_worst_pair():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import MultiSolverComparator
+
+    results = _grid_results("ABC")
+    for result, phase in zip(results.values(), (30, -30, 90)):
+        result.phase_convention = "orcina_lag"
+        result.raos.roll.phase[:] = phase
+    report = MultiSolverComparator(results).generate_report()
+    roll = _dof_html(build_dof_report_sections(report, results, list(results), "period", False), "roll")
+    # 90 - (-30) = 120 at the first period 2*pi/0.8.
+    assert "120.0 deg" in roll and "at (7.9s, -30" in roll and "B vs C" in roll
+
+
+def test_masked_response_keeps_shared_difference(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_correlation import build_raw_rao_data_html
+    from digitalmodel.hydrodynamics.diffraction.benchmark_rao_plots import plot_difference
+
+    results = _grid_results()
+    for result in results.values():
+        roll = result.raos.roll
+        roll.magnitude = np.ma.array(roll.magnitude, mask=False)
+        roll.magnitude[:, 1] = np.ma.masked
+    raw = build_raw_rao_data_html(results, list(results))
+    assert "<td>unavailable</td>" in raw and ">nan<" not in raw
+    html = plot_difference("A", results, list(results), tmp_path, "period", False).read_text()
+    # The five other DOFs keep both headings. Roll keeps only the shared valid heading.
+    assert html.count("B H0") == 6 and html.count("B H90") == 5
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), np.ma.masked, np.nan, None,
+                                 np.timedelta64(0, "s"), np.datetime64("NaT"), 1j, "bad"])
+def test_refuse_invalid_heading_axis(bad):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_rao_helpers import get_heading_indices
+
+    roll = _grid_results()["A"].raos.roll
+    roll.headings.values = np.array([np.int32(0), bad], dtype=object)
+    with pytest.raises((ValueError, TypeError)):
+        get_heading_indices(roll, None)

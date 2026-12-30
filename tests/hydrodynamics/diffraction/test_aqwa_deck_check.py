@@ -536,3 +536,17 @@ def test_listing_declaration_rejects_time_values(tmp_path):
     parser = AQWALISParser(_sample_listing(tmp_path))
     with pytest.raises(ValueError, match="only numbers"):
         parser.parse_all(expected_headings_deg=[0, np.timedelta64(90, "ns"), 180])
+
+
+@pytest.mark.parametrize("quantity", ["AMPLITUDE", "PHASE"])
+def test_spaced_rao_declaration(tmp_path, quantity):
+    path = _sample_listing(tmp_path)
+    deck = _deck(tmp_path, frequencies=(0.3, 0.4, 0.5, 0.6, 0.7), headings=(0, 90, 180))
+    text = path.read_text().replace("1.0200", "0.0100", 1)
+    text = text.replace("AMPLITUDE IN ", "AMPLITUDE  IN ").replace("PHASE IN ", "PHASE\tIN  ")
+    path.write_text(text)
+    assert parse_listing_with_deck(path, deck)["deck_check"]["status"] == CHECKED
+    old = "DEGREES/M" if quantity == "AMPLITUDE" else "DEGREES)"
+    path.write_text(text.replace(old, old.replace("DEGREES", "RADIANS")))
+    with pytest.raises(ValueError, match=f"{quantity.lower()} units"):
+        parse_listing_with_deck(path, deck)

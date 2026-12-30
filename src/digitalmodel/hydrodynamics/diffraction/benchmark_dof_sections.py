@@ -8,6 +8,7 @@ benchmark_dof_tables, diffraction_units, multi_solver_comparator, output_schemas
 """
 from __future__ import annotations
 
+import html
 from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional
 
@@ -15,7 +16,9 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import (
+    finite, finite_values, non_negative, non_negative_values, positive,
+)
 from digitalmodel.hydrodynamics.diffraction.benchmark_helpers import (
     DOF_ORDER,
     _AMPLITUDE_UNITS,
@@ -68,27 +71,40 @@ def _add_phase_annotations(
     phase_diff_heading_idx: int = 0,
     visible_heading_indices: Optional[List[int]] = None,
 ) -> None:
-    """Add annotations to the phase subplot based on plotted data only."""
+    """Mark the selected pair on a positive rad/s grid with a finite lag.
+
+    Differences and magnitudes are nonnegative, heading indices integral.
+    """
+    max_phase_diff = non_negative("phase difference", max_phase_diff)
+    mag_at_max_pd = non_negative("magnitude", mag_at_max_pd)
+    peak_mag = non_negative("peak magnitude", peak_mag)
+    max_pd_freq = positive("frequency", max_pd_freq)
+    index = non_negative("heading index", phase_diff_heading_idx)
+    if not index.is_integer():
+        raise ValueError("Expected an integer heading index")
+    phase_diff_heading_idx = int(index)
+    if visible_heading_indices is not None:
+        visible = non_negative_values("visible heading indices", visible_heading_indices)
+        if visible.ndim != 1 or np.any(visible != np.floor(visible)):
+            raise ValueError("Expected integer heading indices")
+        if phase_diff_heading_idx not in visible:
+            return
+
     if max_phase_diff < 20:
         return
 
-    if visible_heading_indices is not None:
-        if phase_diff_heading_idx not in visible_heading_indices:
-            return
-
-    if x_axis == "period" and max_pd_freq > 0:
+    if x_axis == "period":
         x_val = rad_per_s_to_period_s(max_pd_freq)
     else:
         x_val = max_pd_freq
 
     dof_name = dof.name.lower()
     first_comp = report_component(solver_results[solver_names[0]], dof_name)
-    freq_idx = int(np.argmin(
-        np.abs(first_comp.frequencies.values - max_pd_freq),
-    ))
-    y_val = float(
-        first_comp.phase[freq_idx, phase_diff_heading_idx],
-    )
+    second_comp = report_component(solver_results[solver_names[1]], dof_name)
+    heading = first_comp.headings.values[phase_diff_heading_idx]
+    grid, _, _, phase, _ = aligned_heading(first_comp, second_comp, heading)
+    y_val = finite("lag phase", phase[np.argmin(np.abs(grid - max_pd_freq))])
+    pair = " vs ".join(html.escape(name) for name in solver_names)
     x_label = f"{x_val:.1f}s" if x_axis == "period" else (
         f"{x_val:.2f} rad/s"
     )
@@ -119,7 +135,7 @@ def _add_phase_annotations(
     fig.add_annotation(
         x=x_val,
         y=y_val,
-        text=text,
+        text=f"{pair}<br>{text}",
         showarrow=True,
         arrowhead=2,
         arrowsize=1,
@@ -163,9 +179,12 @@ class _DisplayedPair:
 
 def _heading_sets_match(solver_results, solver_names, dof_name) -> bool:
     """True when every solver has the same finite heading set (1e-6 deg)."""
-    sets = [np.sort(finite_values(
-        "headings", getattr(solver_results[s].raos, dof_name).headings.values))
-        for s in solver_names]
+    try:
+        sets = [np.sort(finite_values(
+            "headings", getattr(solver_results[s].raos, dof_name).headings.values))
+            for s in solver_names]
+    except (TypeError, ValueError):
+        return False
     return all(h.shape == sets[0].shape and np.allclose(h, sets[0], atol=1e-6, rtol=0)
                for h in sets[1:])
 
@@ -223,7 +242,10 @@ def build_dof_report_sections(
     heading_x_axis: bool,
     headings: Optional[List[float]] = None,
 ) -> str:
-    """Render solver responses, optionally restricted to finite headings in degrees."""
+    """Render finite degree headings, nonnegative magnitudes and finite lag phases.
+
+    Comparisons require matched headings and positive rad/s grids.
+    """
     if headings is not None:
         headings = finite_values("heading filter", headings).tolist()
     parts: List[str] = []
@@ -255,12 +277,20 @@ def build_dof_report_sections(
             try:
                 displayed = [_displayed_pair(solver_results, c, dof_name, first_comp)
                              for c in comparisons]
-            except ValueError as exc:
-                refusal = f"ValueError: {exc}"
+            except (TypeError, ValueError) as exc:
+                refusal = f"{type(exc).__name__}: {exc}"
         refused = refusal is not None
-        if refused and consensus_level != "REFUSED":
+        refusal_reason = refusal or (cm.refusal_reason if cm else None)
+        if refused:
             consensus_level = "REFUSED"
-        refusal_reason = (cm.refusal_reason if cm and cm.refusal_reason else refusal)
+        elif any(
+            original.magnitude_stats.correlation != shown.magnitude_stats.correlation
+            or original.magnitude_stats.rms_error != shown.magnitude_stats.rms_error
+            for original, shown in zip(comparisons, displayed)
+        ):
+            # A positional verdict cannot certify different, aligned evidence.
+            consensus_level = "REFUSED"
+            refusal_reason = "Comparator statistics differ from displayed RAOs"
         sig_indices = []
         skipped_headings = []
         if refused:
@@ -268,7 +298,7 @@ def build_dof_report_sections(
             # columns for both the plots and the tables, including unique ones.
             groups = []
             for solver in solver_names:
-                comp = getattr(solver_results[solver].raos, dof_name)
+                comp = report_component(solver_results[solver], dof_name)
                 angles = finite_values("headings", comp.headings.values)
                 indices = [i for i, angle in enumerate(angles) if headings is None
                            or np.isclose(angle, headings, atol=1e-6, rtol=0).any()]
@@ -336,15 +366,15 @@ def build_dof_report_sections(
         )
         fig.update_yaxes(title_text="deg", row=2, col=1)
 
-        _add_phase_annotations(
-            fig, dof, max_phase_diff, mag_at_max_pd,
-            peak_mag, max_pd_freq, _AMPLITUDE_UNITS[dof],
-            x_axis=x_axis,
-            solver_results=solver_results,
-            solver_names=solver_names,
-            phase_diff_heading_idx=max_pd_hi,
-            visible_heading_indices=sig_indices,
-        )
+        if rao_comp and max_phase_diff >= 20 and max_pd_hi in sig_indices and not heading_x_axis:
+            pair_first = report_component(solver_results[rao_comp.solver_a], dof_name)
+            _add_phase_annotations(
+                fig, dof, max_phase_diff, mag_at_max_pd,
+                peak_mag, max_pd_freq, _AMPLITUDE_UNITS[dof],
+                x_axis=x_axis, solver_results=solver_results,
+                solver_names=[rao_comp.solver_a, rao_comp.solver_b],
+                phase_diff_heading_idx=heading_column(pair_first, first_comp.headings.values[max_pd_hi]),
+            )
 
         fig.update_layout(
             template="plotly_white",

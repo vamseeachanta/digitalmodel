@@ -178,7 +178,7 @@ def plot_difference(
     heading_x_axis: bool,
     headings: Optional[List[float]] = None,
 ) -> Path:
-    """Plot magnitude difference relative to a reference solver."""
+    """Plot differences only at shared finite degree headings on positive rad/s grids."""
     if reference_solver not in solver_results:
         raise ValueError(
             f"Reference solver '{reference_solver}' not found. "
@@ -206,7 +206,15 @@ def plot_difference(
             style = get_solver_style(si)
             comp = report_component(solver_results[solver], dof_name)
             for hi in h_indices:
-                heading_label = f"{ref_comp.headings.values[hi]:.0f}"
+                heading = ref_comp.headings.values[hi]
+                match = np.isclose(comp.headings.values, heading, atol=1e-6, rtol=0)
+                if not match.any() or not all(
+                    np.isfinite(channel[:, index]).all()
+                    for response, index in ((ref_comp, hi), (comp, match))
+                    for channel in (response.magnitude, response.phase)
+                ):
+                    continue
+                heading_label = f"{heading:.0f}"
                 grid, reference, current, _, _ = aligned_heading(
                     ref_comp, comp, ref_comp.headings.values[hi],
                 )

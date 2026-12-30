@@ -59,7 +59,7 @@ def compute_amplitude_summary(
     solver_names: List[str],
     headings: Optional[List[float]],
 ) -> List[Dict[str, Any]]:
-    """Per-DOF amplitude summary rows for the comparison table."""
+    """Summarize finite nonnegative magnitudes at finite degree headings."""
     sections: List[Dict[str, Any]] = []
     for dof in DOF_ORDER:
         dof_name = dof.name.lower()
@@ -74,6 +74,11 @@ def compute_amplitude_summary(
                 mag = comp.magnitude[:, hi]
                 peak_idx = int(np.argmax(mag))
                 heading_val = float(comp.headings.values[hi])
+                if not np.isfinite(mag).all():
+                    rows.append({"heading": f"{heading_val:g}", "_heading": heading_val,
+                                 "solver": solver, "peak_amp": UNAVAILABLE,
+                                 "peak_period": UNAVAILABLE, "long_period_amp": UNAVAILABLE})
+                    continue
                 solver_peaks[solver][heading_val] = float(mag[peak_idx])
                 rows.append({
                     "heading": f"{heading_val:g}",
@@ -103,7 +108,7 @@ def compute_phase_summary(
     solver_names: List[str],
     headings: Optional[List[float]],
 ) -> List[Dict[str, Any]]:
-    """Per-DOF phase summary rows for the comparison table."""
+    """Summarize finite phase lags at finite degree headings with a positive peak."""
     sections: List[Dict[str, Any]] = []
     for dof in DOF_ORDER:
         dof_name = dof.name.lower()
@@ -126,7 +131,8 @@ def compute_phase_summary(
                     "_heading": heading_val,
                     "solver": solver,
                     "phase_at_peak": f"{phase_peak:.1f}" if np.isfinite(phase_peak) else UNAVAILABLE,
-                    "long_period_phase": f"{float(phase[np.argmax(comp.frequencies.periods)]):.1f}",
+                    "long_period_phase": (f"{phase[np.argmax(comp.frequencies.periods)]:.1f}"
+                                          if np.isfinite(phase).all() else UNAVAILABLE),
                 })
         ref_solver = solver_names[0]
         for row in rows:

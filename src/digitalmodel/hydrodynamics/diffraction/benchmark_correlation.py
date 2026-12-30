@@ -327,7 +327,7 @@ def build_raw_rao_data_html(
     solver_names: List[str],
     headings: Optional[List[float]] = None,
 ) -> str:
-    """Build collapsible tables of raw RAO magnitude+phase per DOF."""
+    """Show finite lag and nonnegative magnitude columns on each solver’s degree grid."""
     parts: List[str] = [
         "<h2>Raw RAO Data</h2>"
         "<p>Full frequency-by-heading magnitude and phase values "
@@ -354,8 +354,9 @@ def build_raw_rao_data_html(
             for fi, period in enumerate(periods[:100]):
                 parts.append(f"<tr><td>{period:.4f}</td>")
                 for hi in h_indices:
-                    parts.append(f"<td>{comp.magnitude[fi, hi]:.6g}</td>"
-                                 f"<td>{comp.phase[fi, hi]:.1f}</td>")
+                    mag, phase = comp.magnitude[fi, hi], comp.phase[fi, hi]
+                    parts.append(f"<td>{mag:.6g}</td>" if np.isfinite(mag) else "<td>unavailable</td>")
+                    parts.append(f"<td>{phase:.1f}</td>" if np.isfinite(phase) else "<td>unavailable</td>")
                 parts.append("</tr>")
             if len(periods) > 100:
                 parts.append(f'<tr><td colspan="99">... truncated at 100 of '

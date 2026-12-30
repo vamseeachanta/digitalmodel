@@ -274,7 +274,7 @@ class AQWALISParser:
 
     def parse_rao_table(self) -> Dict[Tuple[float, float], Dict[str, Tuple[float, float]]]:
         """
-        Parse RAO table from .LIS file.
+        Read finite displacement rows with nonnegative m/m and deg/m amplitudes and degree phases.
 
         Returns:
             Dictionary mapping (frequency, heading) to DOF data
@@ -306,10 +306,10 @@ class AQWALISParser:
 
         # AQWA prints displacement RAOs in m/m and deg/m with phase in degrees.
         # A table that declares other units is refused rather than relabelled.
-        for declared in re.findall(r"AMPLITUDE IN ([^;)\n]*)", table_text, re.I):
+        for declared in re.findall(r"\bAMPLITUDE\s+IN\s+([^;)\n]*)", table_text, re.I):
             if [u.strip().upper() for u in declared.split(",")] != ["M/M", "DEGREES/M"]:
                 raise ValueError(f"Unsupported RAO amplitude units: {declared.strip()}")
-        for declared in re.findall(r"PHASE IN ([^;)\n]*)", table_text, re.I):
+        for declared in re.findall(r"\bPHASE\s+IN\s+([^;)\n]*)", table_text, re.I):
             if declared.strip().upper() != "DEGREES":
                 raise ValueError(f"Unsupported RAO phase units: {declared.strip()}")
 
