@@ -161,6 +161,49 @@ METRE_MM = "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) )"
 LENGTH_DIM = "1.,0.,0.,0.,0.,0.,0."
 
 
+@pytest.mark.parametrize("units", [None, "mm"])
+def test_step_direct_si_length_requires_metre(tmp_path, units):
+    path = box(tmp_path / "seconds.step")
+    assert max(x for x, _, _ in read_cad(path, units=units).points) == pytest.approx(1)
+    seconds = "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT($,.SECOND.) )"
+    path.write_text(path.read_text().replace(METRE_MM, seconds))
+    with pytest.raises(UnitsError, match="metre"):
+        read_cad(path, units=units)
+
+
+@pytest.mark.parametrize("units", [None, "in"])
+@pytest.mark.parametrize(
+    "entity,member",
+    [
+        ("LENGTH_MEASURE_WITH_UNIT", "PLANE_ANGLE_MEASURE"),
+        ("PLANE_ANGLE_MEASURE_WITH_UNIT", "LENGTH_MEASURE"),
+        ("PLANE_ANGLE_MEASURE_WITH_UNIT", "PLANE_ANGLE_MEASURE"),
+    ],
+)
+def test_step_inch_requires_length_measure_and_value(tmp_path, units, entity, member):
+    path = box(tmp_path / "inch-measure.step")
+    text = path.read_text().replace(
+        METRE_MM,
+        f"""( CONVERSION_BASED_UNIT('INCH',#900) LENGTH_UNIT() NAMED_UNIT(#901) );
+#900 = {entity}({member}(25.4),#902);
+#901 = DIMENSIONAL_EXPONENTS({LENGTH_DIM});
+#902 = {METRE_MM}""",
+    )
+    path.write_text(text)
+    with pytest.raises(UnitsError, match="length measure"):
+        read_cad(path, units=units)
+    # A positive length is also a valid length member. 1000 in × 0.0254 m/in.
+    path.write_text(
+        text.replace(
+            f"{entity}({member}(",
+            "LENGTH_MEASURE_WITH_UNIT(POSITIVE_LENGTH_MEASURE(",
+        )
+    )
+    assert max(x for x, _, _ in read_cad(path, units=units).points) == pytest.approx(
+        25.4
+    )
+
+
 @pytest.mark.parametrize(
     "target,dims",
     [

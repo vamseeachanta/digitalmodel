@@ -46,16 +46,24 @@ def _unit(name: str) -> LengthUnit | None:
 
 
 def _check_step_model(model) -> None:
-    """Check the declarations and points before OCCT substitutes defaults."""
+    """Check a loaded OCCT STEP model before transfer.
+
+    Each context permits at most one length unit. Direct SI lengths must
+    name the metre. Conversions require a length measure in SI metres
+    (prefixes allowed), length dimensions and a positive matching scale.
+    """
     from OCP import StepData
     from OCP.StepBasic import (
         StepBasic_ConversionBasedUnitAndLengthUnit,
+        StepBasic_LengthMeasureWithUnit,
         StepBasic_SiUnitAndLengthUnit,
         StepBasic_SiUnitName,
     )
     from OCP.STEPConstruct import STEPConstruct_UnitContext
     from OCP.StepGeom import StepGeom_CartesianPoint
     from OCP.StepRepr import StepRepr_RepresentationContext
+
+    from digitalmodel.common.validate import finite_values, positive
 
     length_types = (
         StepBasic_SiUnitAndLengthUnit,
@@ -79,46 +87,71 @@ def _check_step_model(model) -> None:
         lengths = [unit for unit in units if isinstance(unit, length_types)]
         if len(lengths) > 1:
             raise UnitsError("Mixed STEP length units")
-        if lengths and isinstance(
-            lengths[0], StepBasic_ConversionBasedUnitAndLengthUnit
+        if not lengths:
+            continue
+        unit = lengths[0]
+        metre = StepBasic_SiUnitName.StepBasic_sunMetre
+        if isinstance(unit, StepBasic_SiUnitAndLengthUnit):
+            # FileUnits can report an empty name for an invalid SI length.
+            if unit.Name() != metre:
+                raise UnitsError("STEP SI length unit must name the metre")
+            continue
+
+        name = _unit(unit.Name().ToCString())
+        # OCCT can apply the numeric scale even when either the measure
+        # entity or its value describes an angle.
+        factor = unit.ConversionFactor()
+        if not isinstance(factor, StepBasic_LengthMeasureWithUnit):
+            raise UnitsError("STEP conversion requires a length measure with unit")
+        member = factor.ValueComponentMember()
+        if not member or member.Name() not in (
+            "LENGTH_MEASURE",
+            "POSITIVE_LENGTH_MEASURE",
         ):
-            unit = lengths[0]
-            name = _unit(unit.Name().ToCString())
-            # OCCT scales any SI reference, an angle included, and still
-            # reports LengthDone. Accept only an SI metre length with
-            # exponents (1, 0, 0, 0, 0, 0, 0).
-            factor = unit.ConversionFactor()
-            target = factor.UnitComponent().NamedUnit() if factor else None
-            exponents = unit.Dimensions()
-            if not (
-                isinstance(target, StepBasic_SiUnitAndLengthUnit)
-                and target.Name() == StepBasic_SiUnitName.StepBasic_sunMetre
-                and exponents
-                and exponents.LengthExponent() == 1
-                and not any(
-                    getattr(exponents, f"{part}Exponent")()
-                    for part in (
-                        "Mass",
-                        "Time",
-                        "ElectricCurrent",
-                        "ThermodynamicTemperature",
-                        "AmountOfSubstance",
-                        "LuminousIntensity",
-                    )
-                )
-            ):
-                raise UnitsError("STEP conversion unit is not based on the metre")
-            context = STEPConstruct_UnitContext()
-            # OCCT 7.8 added explicit local factors. LengthFactor is in mm.
-            if hasattr(StepData, "StepData_Factors"):
-                context.ComputeFactors(unit, StepData.StepData_Factors())
-            else:
-                context.ComputeFactors(unit)
-            metres = context.LengthFactor() * METRES_PER_UNIT["mm"]
-            if not (
-                name and context.LengthDone() and isclose(metres, METRES_PER_UNIT[name])
-            ):
-                raise UnitsError("STEP length unit name and conversion factor conflict")
+            raise UnitsError("STEP conversion requires a length measure value")
+        target = factor.UnitComponent().NamedUnit()
+        if (
+            not isinstance(target, StepBasic_SiUnitAndLengthUnit)
+            or target.Name() != metre
+        ):
+            raise UnitsError("STEP conversion unit is not based on the metre")
+
+        dims = unit.Dimensions()
+        if not dims:
+            raise UnitsError("Missing STEP length dimensions")
+        try:
+            exponents = finite_values(
+                "STEP dimensional exponents",
+                (
+                    dims.LengthExponent(),
+                    dims.MassExponent(),
+                    dims.TimeExponent(),
+                    dims.ElectricCurrentExponent(),
+                    dims.ThermodynamicTemperatureExponent(),
+                    dims.AmountOfSubstanceExponent(),
+                    dims.LuminousIntensityExponent(),
+                ),
+            )
+        except (TypeError, ValueError) as exc:
+            raise UnitsError(str(exc)) from exc
+        if tuple(exponents) != (1, 0, 0, 0, 0, 0, 0):
+            raise UnitsError("Invalid STEP length dimensions")
+
+        context = STEPConstruct_UnitContext()
+        # OCCT 7.8 added explicit local factors. LengthFactor is in mm.
+        if hasattr(StepData, "StepData_Factors"):
+            context.ComputeFactors(unit, StepData.StepData_Factors())
+        else:
+            context.ComputeFactors(unit)
+        try:
+            factor_mm = positive("STEP length factor", context.LengthFactor())
+        except (TypeError, ValueError) as exc:
+            raise UnitsError(str(exc)) from exc
+        metres = factor_mm * METRES_PER_UNIT["mm"]
+        if not (
+            name and context.LengthDone() and isclose(metres, METRES_PER_UNIT[name])
+        ):
+            raise UnitsError("STEP length unit name and conversion factor conflict")
 
 
 def _step_units(reader, supplied: LengthUnit | None) -> tuple[UnitDecision, float]:

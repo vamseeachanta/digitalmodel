@@ -1,1 +1,1 @@
-- The STEP reader rejects invalid point coordinates, malformed or conflicting length declarations, conversion factors that disagree with the named unit, and conversion units not based on an SI metre length.
+- The STEP reader rejects invalid point coordinates and malformed or conflicting length declarations before transfer. Direct SI lengths must name the metre. Conversions require a length measure and value, a metre-based length reference and a scale that agrees with the named unit.
