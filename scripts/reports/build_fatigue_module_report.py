@@ -111,6 +111,9 @@ SPEC = kit.ReportSpec(
               "gate. Batch totals preserve distinct ranges. The worked results "
               "are unchanged."},
              {"revision": "R", "date": "2026-12-30", "change":
+              "Record main commit 13233f892e for revision Q after the squash merge of #8731. "
+              "The bound sources and worked results are unchanged."},
+             {"revision": "S", "date": "2026-12-30", "change":
               "Reviewed source revision moved to cc15bd867c for audit 594. "
               "Repeated stress levels now share a count in two nonlinear damage models, "
               "including a histogram indexed by stress range or held in a narrow "
