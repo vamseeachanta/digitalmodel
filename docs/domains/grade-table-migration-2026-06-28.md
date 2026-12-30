@@ -4,9 +4,12 @@
 
 **Issue:** [#1089](https://github.com/vamseeachanta/digitalmodel/issues/1089) (EPIC #1080, Workstream B, Phase 2)
 **Date:** 2026-06-28
-**Status:** PRESERVE migration shipped (zero value change). Convergence is a *future* step gated on this report.
+**Current status** — Pipeline pressure sizing (row 7) now uses canonical yield
+and PSL2 tensile strengths (#1147). The exported
+`legacy_pipeline_material_library_mpa()` retains the historical values for
+reproducing earlier results.
 
-## What this PR did
+## Original migration (#1089)
 
 Routed the eight scattered hardcoded API 5L line-pipe grade dicts through the
 single canonical matrix `digitalmodel.materials.grades`, via thin adapter
@@ -25,6 +28,7 @@ to sign off **before** any value is converged.
 | Revision | Date | What changed and why |
 |---|---|---|
 | 1 | 2026-10-18 | Added the #2726 supersession note so historical conversion values are not treated as current product-level minima. |
+| 2 | 2026-12-29 | Marked pipeline pressure sizing as converged and identified the earlier strengths as historical (#1147). |
 
 ## Canonical reference (`materials.grades`, MPa)
 
@@ -61,7 +65,7 @@ API 5L / ISO 3183. `smys_mpa` = ISO L-grade; `smts_mpa` = PSL2 min;
 | 4 | `data_systems/.../pipe_db_client.py` `API_5L_GRADES` | MPa | `legacy_pipe_db_grades_mpa()` | legacy-preserved |
 | 5 | `structural/analysis/wall_thickness_parametric.py` `API_5L_GRADES` | Pa | `legacy_pipe_db_grades_pa()` | legacy-preserved (= #4 ×1e6) |
 | 6 | `orcaflex/riser_config.py` `PIPE_GRADES` | MPa | `legacy_riser_pipe_grades_mpa()` | legacy-preserved (E/ρ canonical) |
-| 7 | `subsea/pipeline/pipeline_pressure.py` `MATERIAL_LIBRARY` | MPa | `legacy_pipeline_material_library_mpa()` | legacy-preserved |
+| 7 | `subsea/pipeline/pipeline_pressure.py` `MATERIAL_LIBRARY` | MPa | `smys_mpa(name)`, `smts_mpa(name, psl="PSL2")` | converged (#1147) |
 | 8 | `solvers/orcaflex/.../linetype_builder.py` `MATERIAL_PROPERTIES` (`DNVSTF101Fy`) | kN/m² | `smys_kn_m2()` | canonical-derived (ISO SMYS ×1000) |
 
 **Out of scope (untouched):** `structural_analysis/models.py` marine IACS + EN
@@ -70,13 +74,13 @@ catenary/viv models), and the deprecated `steel_material.yml`.
 `pipe_db_client.STEEL_PROPERTIES` (generic E/ν/ρ/shear, not grade-specific, and
 `shear_modulus` is not in the matrix) was also left as-is.
 
-## Convergence deltas — SMYS (specified minimum yield)
+## Historical deltas — SMYS (specified minimum yield)
 
 Legacy SMYS values are **US-customary** (grade ksi → MPa, historically rounded)
 and sit 1–3 MPa **below** canonical ISO SMYS. There is also small per-module
 drift on the low grades (358 vs 359; 413 vs 414; 482 vs 483).
 
-| Grade | Canonical ISO | pipeline_skill (#3) | pipe_db/wall_thk (#4,#5) | riser_config (#6) | pipeline_pressure (#7) | linetype (#8) | Δ vs canonical |
+| Grade | Canonical ISO | pipeline_skill (#3) | pipe_db/wall_thk (#4,#5) | riser_config (#6) | pipeline_pressure (before #1147) | linetype (#8) | Δ vs canonical |
 |-------|---------------|--------------------|--------------------------|-------------------|------------------------|---------------|----------------|
 | X42   | 290 | —   | **289** | —   | —   | —   | −1 MPa (−0.34%) |
 | X52   | 360 | **359** | **359** | **358** | **358** | 360 ✓ | −1…−2 MPa (−0.28…−0.56%) |
@@ -88,9 +92,9 @@ drift on the low grades (358 vs 359; 413 vs 414; 482 vs 483).
 
 Bold = diverges from canonical and is preserved as legacy. ✓ = already canonical.
 
-## Convergence deltas — SMTS (specified minimum tensile)
+## Historical deltas — SMTS (specified minimum tensile)
 
-dnv_rp_f101 (#2) uses **PSL2** (canonical, exact). The MPa consumers (#4–#7) use
+dnv_rp_f101 (#2) uses **PSL2** (canonical, exact). At migration, consumers #4–#7 used
 a **PSL1-ish** UTS, with X65 and X80 sitting +1 MPa above the canonical PSL1.
 
 | Grade | Canonical PSL2 | Canonical PSL1 | Legacy MPa (#4–#7) | Δ vs PSL1 | Δ vs PSL2 |
@@ -105,7 +109,11 @@ a **PSL1-ish** UTS, with X65 and X80 sitting +1 MPa above the canonical PSL1.
 dnv_rp_f101 `SMTS_PSI` (psi) = canonical PSL2 → psi rounded to nearest 100 psi
 (exact, no delta).
 
-## Future-convergence candidates (require sign-off)
+## Original convergence plan (#1089)
+
+This plan records the proposals at migration. Row 7 has since converged
+on canonical yield and PSL2 tensile strengths (#1147). The historical
+PSL1 targets below were superseded by #2726.
 
 All deltas are small (≤ ~1.1%) and engineering-conservative (legacy values are
 ≤ canonical for SMYS, and ≤ PSL2 for SMTS). Recommended convergence order, each
@@ -120,5 +128,10 @@ to be done only after confirming no golden-baseline regression:
 3. **Decide PSL1 vs PSL2 policy** for the MPa SMTS consumers (currently PSL1-ish;
    dnv_rp_f101 is PSL2). Pick one convention per assessment code.
 
-Until sign-off, the legacy-preserved views are the source of truth and **must
-not** be "fixed" toward canonical.
+The original plan required sign-off before changing a consumer. Issue #1147
+approved the move to canonical strengths.
+
+## Continual improvement
+
+Record each remaining consumer's product level and update its worked examples
+when it switches to canonical strengths.

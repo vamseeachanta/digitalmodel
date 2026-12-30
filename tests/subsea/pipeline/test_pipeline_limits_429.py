@@ -1,7 +1,9 @@
 """Synthetic pipeline checks in inches, lbf and psi unless noted."""
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.specialized.api_analysis.apistd2rd import APISTD2RDAnalyzer
@@ -36,6 +38,46 @@ def test_corroded_collapse():
     )
     with pytest.raises(ValueError, match="pressure"):
         model.calculate_load_utilization([{"ExternalPressure": 2000}])
+
+
+@pytest.mark.parametrize("run", ["run_nominal_wt_method1_analysis", "run_collapse_analysis"])
+def test_design_wall_must_match_diameters(run):
+    # Orcina API STD 2RD code check: nominal wall is (12 - 11) / 2 = 0.500 in.
+    # DesignWT 0.75 would give a 0.650 in remaining wall instead of 0.400 in.
+    model = analyzer(3500, 0.1)
+    model.config["geometry"]["DesignWT"] = 0.75
+    with pytest.raises(ValueError, match="DesignWT"):
+        getattr(model, run)()
+    assert "method1_cases" not in model.results
+
+
+@pytest.mark.parametrize("key", ["NominalOD", "NominalID", "DesignWT"])
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), math.nan, math.inf, -0.5, 0, 1 + 0j, "0.5",
+    np.timedelta64(1, "D"), datetime.timedelta(1), datetime.datetime(2026, 1, 1),
+    np.ma.masked, None,
+])
+def test_collapse_geometry_domain(key, bad):
+    model = analyzer(1000)
+    model.config["geometry"][key] = bad
+    with pytest.raises((TypeError, ValueError, KeyError)):
+        model.run_collapse_analysis()
+
+
+@pytest.mark.parametrize("key", ["NominalOD", "NominalID", "DesignWT"])
+def test_collapse_geometry_missing(key):
+    model = analyzer(1000)
+    del model.config["geometry"][key]
+    with pytest.raises(KeyError, match=key[-2:] if key != "DesignWT" else "'t'"):
+        model.run_collapse_analysis()
+
+
+def test_collapse_geometry_accepts_numpy_numbers():
+    model = analyzer(1000)
+    model.config["geometry"].update(
+        NominalOD=np.int32(12), NominalID=np.int64(11), DesignWT=np.float32(0.5)
+    )
+    assert model.run_collapse_analysis()["combined_collapse"] == pytest.approx(3451.17, abs=0.01)
 
 
 def test_geometry_corrosion_applies_unless_case_overrides_it():
@@ -79,7 +121,8 @@ def test_pressure_limit_leaves_no_mechanical_reserve():
 
 @pytest.mark.parametrize("axis", ["axial", "lateral"])
 def test_negative_breakout(axis):
-    # Chee et al. (2018), equations 2–3. Resistance magnitude is mu times weight.
+    # Chee et al. (2018), equation 3 and section 4: axial and lateral friction
+    # resistance is the equivalent coefficient times the submerged weight.
     soil = dict(submerged_load_basis="weight_per_length", axial_breakout_friction_coeff=0.4,
                 lateral_breakout_friction_coeff=0.6)
     pipe = dict(soil=soil, pipe_properties=[],
