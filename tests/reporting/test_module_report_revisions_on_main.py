@@ -4,21 +4,18 @@
 """Module report reviewed revisions must be commits of main (#8557).
 
 A squash merge leaves the pull request branch commits out of main, so a report
-that names one fails in any checkout holding only main's history. Each report
-here must name an ancestor of ``refs/remotes/origin/main`` (skip if unavailable) that
-holds every reviewed package source (``src/``) byte for byte. Structural analysis
-records separate digests for the reviewed baseline and current sources (#8730).
-The builder and report test change when the revision is repinned, so only
-the package bytes are compared. When a change binds package bytes main
-does not hold yet, the test skips on that pull request and runs after merge.
-foam_system has its own test; technical_safety is repinned in its own change;
-tug joined in #8532.
-Kept out of the report tests because those files are bound sources.
+that names one fails in any checkout holding only main's history. The PR gate
+checks ancestry for every explicit pin, even when source bytes change.
+Additional checks compare selected package sources byte for byte. Structural
+analysis records separate digests for the reviewed baseline and current
+sources (#8730). The builder and report test change when the revision is
+repinned, so the package checks exclude them.
 """
 import hashlib
 import importlib.util
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -27,6 +24,64 @@ ROOT = Path(__file__).resolve().parents[2]
 MAIN = "refs/remotes/origin/main"
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
 REPORTS = ("capping_stack", "parachute", "structural_analysis", "subsea_trees_connectors", "tug")
+
+
+def check_report_revisions(root):
+    """Walk main once. Every entry is a full commit ID, including the tip."""
+    history = subprocess.run(["git", "rev-list", MAIN], cwd=root, capture_output=True, text=True)
+    assert history.returncode == 0, "Fetch origin/main with its history before checking report revisions"
+    commits = set(history.stdout.splitlines())
+    paths = subprocess.check_output(
+        ["git", "ls-files", "-z", "docs/reports/modules/*/manifest.json", "docs/audits/*.json"],
+        cwd=root, text=True,
+    )
+    invalid = []
+    for path in paths.split("\0")[:-1]:
+        report = json.loads((root / path).read_text(encoding="utf-8"))
+        for field in ("reviewed_source_revision", "source_revision"):
+            if field in report:
+                revision = report[field]
+                if not isinstance(revision, str) or revision not in commits:
+                    invalid.append(f"{path} {field}={revision!r}")
+    assert not invalid, (
+        "A squash merge drops branch commits. Set the builder or config to the full SHA "
+        "of an origin/main commit holding the reviewed sources, or use source digests "
+        "where supported, then rebuild these reports. " + ", ".join(invalid)
+    )
+
+
+def test_report_revisions_survive_squash():
+    check_report_revisions(ROOT)
+
+
+def test_local_branch_commit_is_refused_even_when_present(tmp_path):
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", *args], cwd=tmp_path, text=True,
+        ).strip()
+
+    git("init", "-q", "-b", "main")
+    git("commit", "--allow-empty", "-qm", "base")
+    base = git("rev-parse", "HEAD")
+    git("switch", "-qc", "feature")
+    git("commit", "--allow-empty", "-qm", "branch only")
+    branch = git("rev-parse", "HEAD")
+    manifest = tmp_path / "docs/reports/modules/example/manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"reviewed_source_revision": branch}))
+    git("add", ".")
+    with pytest.raises(AssertionError, match="Fetch origin/main"):
+        check_report_revisions(tmp_path)
+    git("update-ref", MAIN, base)
+    with pytest.raises(AssertionError, match="origin/main") as failure:
+        check_report_revisions(tmp_path)
+    for term in ("example", branch, "rebuild", "digest"):
+        assert term in str(failure.value)
+    manifest.write_text(json.dumps({"reviewed_source_revision": base}))
+    check_report_revisions(tmp_path)
+    manifest.write_text(json.dumps({"sources": {"input.py": "a" * 64}}))
+    check_report_revisions(tmp_path)
 
 
 def kit():
@@ -135,9 +190,14 @@ def test_reviewed_baseline_survives_squash(report):
         changed = "src/digitalmodel/common/limits.py"
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
     # Pin the reviewed dependencies independently of the rebuilt manifests.
-    # Process diagrams was reviewed again after the validator correction (#9383).
+    # Process diagrams and pipelay now cite main revisions after the respective
+    # validator and agent pack corrections.
     sources[changed] = {
-        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+        "src/digitalmodel/common/limits.py": (
+            "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+            if report == "pipelay" else
+            "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+        ),
         "src/digitalmodel/common/validate.py": (
             "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835"
             if report == "process_diagrams" else
