@@ -196,6 +196,40 @@ def test_usage_error(tmp_path):
     assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: FAIL (invalid usage)"
 
 
+@pytest.mark.parametrize("name", [*gate.COMPARE_INPUTS, "commit"])
+def test_missing_input_value_replaces_pass(tmp_path, name):
+    folder = FIXTURES / "saving"
+    report = tmp_path / "report.md"
+    args = ["compare", "--kind", "selection", "--before", folder / "before.json",
+            "--after", folder / "after.json", "--report", report, "--commit", SHA,
+            "--closure", folder / "closure.json"]
+    assert run(*args) == 0
+    assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: PASS"
+
+    option = "--" + name
+    if option in args:
+        args.pop(args.index(option) + 1)
+    else:
+        args.insert(args.index("--report"), option)
+    assert run(*args) == 2
+    revision = "unknown" if name == "commit" else SHA[:8]
+    assert report.read_text().splitlines()[0] == f"Coverage gate at {revision}: FAIL (invalid usage)"
+
+
+def test_missing_repeated_input_preserves_evidence(tmp_path):
+    before = tmp_path / "before"
+    shutil.copytree(FIXTURES / "reference", before / "py")
+    evidence = before / "py/junit.xml"
+    report = tmp_path / "report.md"
+    report.hardlink_to(evidence)
+    original = evidence.read_bytes()
+    result = fixture_process([sys.executable, GATE, "compare", "--before", before,
+                              "--before", "--report", report], capture_output=True, text=True)
+    assert result.returncode == 2
+    assert evidence.read_bytes() == original
+    assert "--report conflicts with input" in result.stderr
+
+
 def test_teardown_after_passing_call():
     report = FIXTURES / "teardown-phases/after-pass.xml"
     assert read_nodes(report, defaultdict(set), "after") == {"test_pair.py::test_after_pass": ("failed", {"teardown"})}

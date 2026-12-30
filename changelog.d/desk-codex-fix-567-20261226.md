@@ -1,1 +1,1 @@
-- The coverage gate now detects fixture errors that hide assertion failures and refuses to write reports over input manifests or evidence.
+- The coverage gate detects fixture errors that hide assertion failures, protects input files from report writes and replaces a stale PASS when a comparison option lacks its value.

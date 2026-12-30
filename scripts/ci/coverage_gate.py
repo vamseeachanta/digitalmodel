@@ -391,18 +391,23 @@ COMPARE_INPUTS = ("before", "after", "required-envs", "required-modules", "touch
 
 
 def write_report(args, text):
-    """Protect the same evidence even when argument parsing failed."""
-    inputs = [getattr(args, name.replace("-", "_")) for name in COMPARE_INPUTS]
-    for root in (args.before, args.after):
-        if root and root.is_dir():
-            inputs.append(root / "selected-shards.json")
-            for env in root.iterdir():
+    """Write report text, protecting input paths supplied as strings or Paths."""
+    inputs = []
+    for name in COMPARE_INPUTS:
+        value = getattr(args, name.replace("-", "_"))
+        if value is None:
+            continue
+        path = Path(value)
+        inputs.append(path)
+        if name in ("before", "after") and path.is_dir():
+            inputs.append(path / "selected-shards.json")
+            for env in path.iterdir():
                 if env.is_dir():
-                    inputs.extend(env / name for name in EVIDENCE_FILES)
+                    inputs.extend(env / filename for filename in EVIDENCE_FILES)
     report = args.report.resolve()
     exists = report.exists()
     for path in inputs:
-        if path and (path.resolve() == report or (exists and path.exists() and report.samefile(path))):
+        if path.resolve() == report or (exists and path.exists() and report.samefile(path)):
             raise ValueError(f"--report conflicts with input {path}")
     args.report.write_text(text, encoding="utf-8")
 
@@ -473,6 +478,7 @@ def compare(args):
 
 
 def main():
+    """Parse collect or compare CLI strings. Only error recovery tolerates missing values."""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     run = commands.add_parser("collect")
@@ -493,9 +499,12 @@ def main():
         # Replace a previous verdict even if argparse rejects the comparison.
         if exc.code == 2 and sys.argv[1:2] == ["compare"]:
             locator = argparse.ArgumentParser(add_help=False)
-            for name in (*COMPARE_INPUTS, "report"):
-                locator.add_argument("--" + name, type=Path)
-            locator.add_argument("--commit", default="unknown")
+            # A bare input must neither stop recovery nor erase a previous path.
+            # Defer Path conversion so Python 3.11 leaves SUPPRESS intact.
+            for name in COMPARE_INPUTS:
+                locator.add_argument("--" + name, nargs="?", const=argparse.SUPPRESS)
+            locator.add_argument("--report", type=Path)
+            locator.add_argument("--commit", nargs="?", const=argparse.SUPPRESS, default="unknown")
             known, _ = locator.parse_known_args(sys.argv[2:])
             if known.report:
                 try:
