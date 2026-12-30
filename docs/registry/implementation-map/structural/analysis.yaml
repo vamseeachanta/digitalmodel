@@ -259,14 +259,14 @@ rejected_candidates.1137: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/iso_13623.py
     symbol: Iso13623Strategy._solve_collapse_pressure
-    line: 153
+    line: 165
     families:
     - *ada1ca9f368
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/pd_8010_2.py
     symbol: Pd80102Strategy._solve_collapse_pressure
-    line: 157
+    line: 169
     families:
     - *ada1ca9f368
     disposition: needs_review

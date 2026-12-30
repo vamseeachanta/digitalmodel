@@ -1518,7 +1518,7 @@ seed_verification:
   symbol: *a3541dd1d77
   status: confirmed
   evidence: 'src/digitalmodel/solvers/orcaflex/template_generator.py:L243-L294'
-- {path: src/digitalmodel/structural/fatigue/, exists: 'yes', family: wave-spectra, symbol: null, status: confirmed, evidence: 'src/digitalmodel/structural/fatigue/analysis.py:L421-L421'}
+- {path: src/digitalmodel/structural/fatigue/, exists: 'yes', family: wave-spectra, symbol: null, status: confirmed, evidence: 'src/digitalmodel/structural/fatigue/analysis.py:L511-L623'}
 - path: *add56802170
   exists: 'yes'
   family: *a60c0aff48e
