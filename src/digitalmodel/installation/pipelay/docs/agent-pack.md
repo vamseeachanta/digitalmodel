@@ -15,6 +15,14 @@ Source citations, including the implementation-map evidence in section 9, resolv
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+**2026-12-26 update to the pinned review below**
+
+The repair maximum is the supplied fraction times the total length.
+When this falls below the minimum the interval is empty and the helper
+raises (R3). See `tests/installation/test_pipelay_integrity.py`. The
+crushing factor must be at least one. The longitudinal stress check requires
+wall force and compatible pressure units.
+
 ## 1. Purpose and scope
 
 The package provides S-lay screening functions for longitudinal stress, concrete-coating strain, stable route radius, weld-repair length, buoyancy and lay tension. [src/digitalmodel/installation/pipelay/__init__.py:L13-L53]
@@ -64,7 +72,7 @@ The MPa/newton/metre-area example in the stress docstring is dimensionally incon
 | `allowable_bend_radius` | Rmin = E·OD/(2f·SMYS), pure bending only | No additional clause locator is supplied. [src/digitalmodel/installation/pipelay/stress.py:L170-L174] [src/digitalmodel/installation/pipelay/stress.py:L192-L196] |
 | `bending_strain_from_radius`, `concrete_crushing_strain`, `concrete_crushing_check` | εb = OD/(2R), εc = SCF·εb; utilisation = εc/(εlimit/FoS); pass strictly below 1 | Assumed concrete-strain multiplier and crushing strain. The field-joint curvature factor does not establish the multiplier. [src/digitalmodel/installation/pipelay/integrity.py:L39-L59] [src/digitalmodel/installation/pipelay/integrity.py:L80-L93] [src/digitalmodel/installation/pipelay/integrity.py:L134-L145] |
 | `minimum_route_radius`, `route_radius_factor_of_safety` | Rmin = F/(S·W); FoS = Rplanned/Rmin | Local force/friction balance; no standard clause specified. [src/digitalmodel/installation/pipelay/integrity.py:L153-L163] [src/digitalmodel/installation/pipelay/integrity.py:L185-L199] |
-| `weld_repair_allowable_length`, `is_weld_repair_acceptable` | First returns max(f·L, Lmin); second requires Lmin ≤ Lrepair ≤ f·L | DNV-ST-F101, *Submarine Pipeline Systems*, edition and clause title absent; clause text not checked against the licensed copy; conflicting contracts are not a hand-check reference. [src/digitalmodel/installation/pipelay/integrity.py:L203-L208] [src/digitalmodel/installation/pipelay/integrity.py:L218-L257] |
+| `weld_repair_allowable_length`, `is_weld_repair_acceptable` | At the pin the first returned max(f·L, Lmin); on main it returns f·L and raises `ValueError` when f·L < Lmin (R3). The second requires Lmin ≤ Lrepair ≤ f·L | DNV-ST-F101, *Submarine Pipeline Systems*, edition and clause title absent; clause text not checked against the licensed copy. On main the two helpers share one interval; that agreement is internal consistency, not a hand-check reference. [src/digitalmodel/installation/pipelay/integrity.py:L203-L208] [src/digitalmodel/installation/pipelay/integrity.py:L218-L257] [src/digitalmodel/installation/pipelay/integrity.py:L254-L312] (main fe31d5abe) |
 | `displaced_weight_per_length`, `submerged_weight_per_length` | b = ρgπOD²/4; wsub = wdry − b | Total coated OD for displacement; SI inputs explicitly documented. [src/digitalmodel/installation/pipelay/integrity.py:L264-L268] [src/digitalmodel/installation/pipelay/integrity.py:L279-L324] |
 | `horizontal_lay_tension`, `top_lay_tension` | H = wsub·R; Ttop = H + wsub·d | Free-hanging catenary relation, not a full installation load case. [src/digitalmodel/installation/pipelay/integrity.py:L270-L276] [src/digitalmodel/installation/pipelay/integrity.py:L327-L363] |
 
@@ -96,7 +104,7 @@ Table 4. Closed-form validation cases; consistent SI assignments give Pa, m and 
 |---|---|---|
 | R1 default coefficients | `tests/installation/test_pipelay_stress.py::test_default_fractions` | Implementation-constant agreement only; PASS. [tests/installation/test_pipelay_stress.py:L125-L127] |
 | R2 inverse/check consistency | `tests/installation/test_pipelay_stress.py::test_allowable_bend_radius_consistent_with_check` | Self-consistency, utilisation approximately 1 dimensionless; PASS. [tests/installation/test_pipelay_stress.py:L140-L144] |
-| R3 weld interpretation diagnostic | `tests/installation/test_pipelay_integrity.py::test_weld_repair_minimum_fraction_interpretation_unresolved` | Existing strict expected failure; neither a passed case nor independent validation; XFAIL (governing interpretation not established). [tests/installation/test_pipelay_integrity.py:L141-L157] |
+| R3 weld repair feasibility | `tests/installation/test_pipelay_integrity.py::test_review_no_feasible_repair` and `tests/installation/test_pipelay_integrity.py::test_review_repair_exact_minimum` | At the pin this row cited the strict expected failure `test_weld_repair_minimum_fraction_interpretation_unresolved` (XFAIL, governing interpretation not established). On main that diagnostic is removed: `weld_repair_allowable_length` returns f·L and raises `ValueError` when f·L is below the minimum repair length (total 0.10 and 0.19 with f = 0.20), and f·L equal to the minimum (0.25 × 0.20 = 0.05) is returned and accepted. Implementation-contract regression only; the DNV-ST-F101 clause text is still not checked against the licensed copy, so neither test is independent validation; PASS on main. [tests/installation/test_pipelay_integrity.py:L169-L172] (main fe31d5abe) [tests/installation/test_pipelay_integrity.py:L189-L192] (main fe31d5abe) [src/digitalmodel/installation/pipelay/integrity.py:L268-L297] (main fe31d5abe) |
 
 Table 5. Three regression/diagnostic examples; no snapshot is promoted to an independent engineering oracle.
 

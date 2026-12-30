@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import fields, replace
-from decimal import Decimal, localcontext
+from decimal import Context, Decimal, localcontext
 from fractions import Fraction
 from math import isclose, isfinite
 from typing import TYPE_CHECKING, Protocol
@@ -112,8 +112,7 @@ def configuration_from_lazy_wave(
         count = (Fraction(suspended) + Fraction(grounded)) / Fraction(joint)
         if isclose(count, round(count), rel_tol=1e-12):
             suspended = _precise_length(wave)
-    with localcontext() as context:
-        context.prec = arithmetic_precision([suspended, grounded])
+    with localcontext(Context(prec=arithmetic_precision([suspended, grounded]))):
         installed = suspended + grounded
     return Configuration(
         riser_length_m=installed,

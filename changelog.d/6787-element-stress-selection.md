@@ -1,1 +1,3 @@
-- The ANSYS `element_stress` export keeps the deck's own element selection: the block saves it as component `DMXESEL` before `ALLSEL,ALL` and restores it before `ETABLE` (#6787).
+- The generated ANSYS `element_stress` block checks each element's selection
+  before writing its row (#6787). Retention of the deck selection through
+  result loading is assumed pending a licensed MAPDL run.

@@ -1561,7 +1561,8 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
     ``parent_depth_m`` and ``surface_elevation_m`` given by
     :func:`airy_surface_elevation` for the same ``wave``, ``heading_deg`` and
     ``time_s``; the surface elevation at each part is checked against the
-    wave (1e-9 m), and the wave depth against the example's water depth.
+    wave (1e-9 m), as are both surface slope components when supplied
+    (absolute tolerance 1e-9). The wave depth must match the example's water depth.
 
     Kinematics are taken at each part's load point, the centre of wetted
     volume of ``lumped_drag_parts``, in still-water coordinates (z up, parent
@@ -1589,6 +1590,9 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
     time_s = _finite_number(time_s, "time_s")
     parent_depth = hydro.get("parent_depth_m")
     eta_by_part = hydro.get("surface_elevation_by_part")
+    slope_by_part = hydro.get("surface_slope_by_part")
+    if slope_by_part is not None:
+        slope = airy_surface_slope(wave, heading_deg=heading_deg, time_s=time_s)
     if parent_depth is None or eta_by_part is None:
         raise ValueError("hydro needs parent_depth_m and the surface_elevation_m of this wave "
                          "(airy_surface_elevation)")
@@ -1617,6 +1621,14 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
         if not abs(snapshot - surface) <= 1e-9:
             raise ValueError(f"surface elevation at {name!r} ({eta_by_part[name]} m) is not this "
                              f"wave's ({snapshot} m) at heading {heading_deg} deg, time {time_s} s")
+        if slope_by_part is not None:
+            gradient = validate.finite_values(f"{name} surface slope", slope_by_part.get(name))
+            expected = slope(x_s, y_s)
+            if gradient.shape != (2,) or any(
+                abs(actual - target) > 1e-9 for actual, target in zip(gradient, expected)
+            ):
+                raise ValueError(f"surface slope at {name!r} differs from this wave's "
+                                 f"at heading {heading_deg} deg, time {time_s} s")
         theta = _airy_phase(wave, x, y, heading_deg, time_s)
         eta = float(wave.surface(theta))
         wet = _finite_number(part["proportion_wet"], f"{name} proportion_wet")
