@@ -199,6 +199,46 @@ LONG_PERIOD_EXPECTATIONS_ISO = {
     for dof, by_heading in LONG_PERIOD_EXPECTATIONS_ORCINA.items()
 }
 
+# Very long waves: the hull follows the water surface. With wave travel direction
+# beta from the bow towards port, horizontal motion projects on the hull axes as
+# (cos beta, sin beta) of the unit amplitude, and the surface slope as
+# (cos beta, sin beta) of k a. At the cardinal headings these reduce to the table
+# above. Crest-relative lag when the projection is positive; a negative projection
+# reverses the phase by 180 degrees.
+_OBLIQUE_PROJECTION = {
+    'surge': (np.cos, 90.0),
+    'sway': (np.sin, 90.0),
+    'roll': (np.sin, 90.0),
+    'pitch': (np.cos, -90.0),
+}
+# A projected amplitude below the inactive PASS limit (0.1) is checked as inactive,
+# because a 5 % relative tolerance on a near-zero amplitude is not meaningful.
+_OBLIQUE_ACTIVE_MIN = 0.1
+
+
+def _oblique_expectation(
+    dof: str, heading: float, convention: 'PhaseConvention' = None
+) -> LongPeriodExpectation:
+    """Long-wave expectation for surge, sway, roll or pitch at any wave heading.
+
+    Accepted domain: ``dof`` one of surge, sway, roll, pitch; ``heading`` a real,
+    finite angle in degrees (any multiple of 360 is equivalent).
+    """
+    if dof not in _OBLIQUE_PROJECTION:
+        raise ValueError(f"No long-wave projection for {dof!r}")
+    heading = validate.finite("heading", heading)
+    project, lag = _OBLIQUE_PROJECTION[dof]
+    projection = float(project(np.deg2rad(heading)))
+    amplitude = abs(projection)
+    phase = lag if projection > 0 else -lag
+    if convention == PhaseConvention.ISO_6954:
+        phase = -phase
+    active = amplitude >= _OBLIQUE_ACTIVE_MIN
+    return LongPeriodExpectation(
+        dof, heading, amplitude if active else 0.0, phase if active else 0.0, active
+    )
+
+
 # Default for backward compatibility (Orcina/OrcaFlex)
 LONG_PERIOD_EXPECTATIONS = LONG_PERIOD_EXPECTATIONS_ORCINA
 
@@ -1044,6 +1084,8 @@ class RAODataValidators:
                     continue
 
                 expectation = dof_expectations[nearest_cardinal]
+                if dof in _OBLIQUE_PROJECTION and heading % 90:
+                    expectation = _oblique_expectation(dof, heading, phase_convention)
                 if dof == "yaw" and heading % 90:
                     # Orcina RAO quality checks, slender hulls with rotations
                     # normalized by wave slope. Other hulls have no such limit.

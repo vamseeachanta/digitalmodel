@@ -21,6 +21,8 @@ from digitalmodel.marine_ops.marine_analysis.rao_validators import (
     PhaseCheckResult,
     PeakDetectionResult,
     DisplacementRAOQualityReport,
+    PhaseConvention,
+    _oblique_expectation,
 )
 from digitalmodel.marine_ops.marine_analysis.rao_quality_report import RAOQualityReportGenerator
 
@@ -644,7 +646,9 @@ def test_repeated_direction_is_refused():
 def test_us_rotations_use_slope_per_foot(angle_unit, pitch, yaw):
     # NIST SP 811 B.9 and the international foot. At T = 60 s, k = pi²/(900 g)
     # gives 0.00034084075845 rad/ft or 0.019528736945 deg/ft.
-    row = [60, 1, 90, 0, 0, 1, 0, 0, 0, pitch, -90, yaw, 180]
+    # At 45 deg the long-wave surge, sway, roll and pitch are cos 45 = sin 45 = 0.70711.
+    c = np.sqrt(0.5)
+    row = [60, c, 90, c, 90, 1, 0, c * pitch, 90, c * pitch, -90, yaw, 180]
     entry = {"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
     vessel = dict(RAOWaveUnit="amplitude", RAOResponseUnits=angle_unit,
                   Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
@@ -652,13 +656,13 @@ def test_us_rotations_use_slope_per_foot(angle_unit, pitch, yaw):
     validator = RAODataValidators()
     report = validator.validate_displacement_rao_quality(data, vessel_type=VesselType.SHIP)
     checks = {check.dof: check for check in report.phase_checks}
-    assert checks["pitch"].actual_amplitude == pytest.approx(3.28083990)
+    assert checks["pitch"].actual_amplitude == pytest.approx(c * 3.28083990)
     assert checks["yaw"].actual_amplitude == pytest.approx(1.64041995)
     assert checks["yaw"].status == checks["pitch"].status == report.overall_status == "FAIL"
 
     # Expressing the same physical response per metre or per foot must agree.
-    row[9] *= 0.3048
-    row[11] *= 0.3048
+    for index in (7, 9, 11):
+        row[index] *= 0.3048
     converted = validator.validate_displacement_rao_quality(data, vessel_type=VesselType.SHIP)
     assert converted.overall_status == "PASS"
 
@@ -716,3 +720,76 @@ def test_incomplete_nested_table_cannot_pass_as_surge_only():
     assert not _ship_quality(entry).validation.is_valid
     entry.update(Amplitude=[1], Phase=[0])
     assert _ship_quality(entry).overall_status == "PASS"
+
+
+# Long-wave lags at oblique headings, crest reference (heading: surge, sway, roll,
+# pitch, yaw). A negative axis projection reverses the lag by 180 deg.
+_OBLIQUE_LAGS = {45: (90, 90, 90, -90, 180), 135: (-90, 90, 90, 90, 0),
+                 225: (-90, -90, -90, 90, 180), 315: (90, -90, -90, -90, 0)}
+
+
+def _oblique_row(heading, amplitude=np.sqrt(0.5), sign=1):
+    surge, sway, roll, pitch, yaw = (sign * lag for lag in _OBLIQUE_LAGS[heading])
+    return [60, amplitude, surge, amplitude, sway, 1, 0, amplitude, roll, amplitude, pitch, 0.5, yaw]
+
+
+@pytest.mark.parametrize("heading", [45, 135, 225, 315])
+def test_oblique_heading_projects_long_wave_motions(heading):
+    entry = {"RAODirection": heading, "RAOPeriodOrFrequency, RAOSurgeAmp": [_oblique_row(heading)]}
+    report = _ship_quality(entry)
+    checks = {check.dof: check for check in report.phase_checks}
+    for dof in ("surge", "sway", "roll", "pitch"):
+        assert checks[dof].expected_amplitude == pytest.approx(0.70710678)
+    assert report.overall_status == "PASS"
+    # Cardinal (0 deg) values at 45 deg are 41.4 % or 100 % off the projection.
+    entry["RAOPeriodOrFrequency, RAOSurgeAmp"] = [_oblique_row(heading, 1)]
+    assert _ship_quality(entry).overall_status == "FAIL"
+    entry["RAOPeriodOrFrequency, RAOSurgeAmp"] = [_oblique_row(heading, sign=-1)]
+    assert _ship_quality(entry).overall_status == "FAIL"
+
+
+def test_review_us_unit_example_at_45_degrees_fails():
+    row = [60, 1, 90, 0, 0, 1, 0, 0, 0, 0.019528736945, -90, 0.009764368473, 180]
+    entry = {"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
+    vessel = dict(RAOWaveUnit="amplitude", RAOResponseUnits="degrees",
+                  Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
+    report = RAODataValidators().validate_displacement_rao_quality(
+        {"General": {"UnitsSystem": "US"}, "VesselTypes": [vessel]}, vessel_type=VesselType.SHIP)
+    errors = {c.dof: c.amplitude_error for c in report.phase_checks}
+    # |1 - 0.707107| / 0.707107 = 41.42 %; an amplitude of 0 against 0.707107 is 100 % off.
+    for dof, error in [("surge", 41.421356), ("pitch", 41.421356), ("sway", 100), ("roll", 100)]:
+        assert errors[dof] == pytest.approx(error)
+    assert report.overall_status == "FAIL"
+
+
+def test_oblique_iso_leads_are_negated_lags():
+    report = RAODataValidators().validate_displacement_rao_quality(
+        {"VesselTypes": [dict(Draughts=[{"DisplacementRAOs": {"RAOs": [
+            {"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [_oblique_row(45, sign=-1)]}]}}])]},
+        vessel_type=VesselType.SHIP, phase_convention=PhaseConvention.ISO_6954)
+    assert report.overall_status == "PASS"
+
+
+def test_near_cardinal_small_projection_is_checked_as_inactive():
+    # sin 3 deg = 0.0523 is below the 0.1 inactive limit; sin 10 deg = 0.1736 is active.
+    for heading, amplitude, active in [(3, np.sin(np.deg2rad(3)), False), (10, np.sin(np.deg2rad(10)), True)]:
+        lag = 90 if active else 0
+        row = [60, np.cos(np.deg2rad(heading)), 90, amplitude, lag, 1, 0,
+               amplitude, lag, np.cos(np.deg2rad(heading)), -90, 0, 0]
+        report = _ship_quality({"RAODirection": heading, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]})
+        sway = next(c for c in report.phase_checks if c.dof == "sway")
+        assert sway.expected_amplitude == pytest.approx(amplitude if active else 0)
+        assert all(c.status == "PASS" for c in report.phase_checks if c.dof != "yaw")
+
+
+@pytest.mark.parametrize("heading", [True, np.bool_(True), np.nan, None, "45", 45j,
+                                     np.timedelta64(45), np.datetime64("2026-01-01"), np.ma.masked])
+def test_oblique_expectation_refuses_invalid_heading(heading):
+    with pytest.raises((TypeError, ValueError)):
+        _oblique_expectation("surge", heading)
+
+
+def test_oblique_expectation_accepts_numpy_integer_heading():
+    assert _oblique_expectation("pitch", np.int32(-45)).expected_phase == -90
+    with pytest.raises(ValueError):
+        _oblique_expectation("heave", 45)
