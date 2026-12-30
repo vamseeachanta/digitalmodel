@@ -32,6 +32,7 @@ import os
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.appendage_submergence import (
@@ -182,6 +183,83 @@ def test_solid_fin_cannot_mask_a_flat_component(tmp_path: Path) -> None:
     box = closed_box((-2, -1), (1, 2), (1, 2))
     data = ingest(tmp_path / "solid", appendages={"fin": FIN + box}).to_dict()
     assert _region(data, "fin")["wetted_area_external_m2"] == pytest.approx(8 + 6)
+
+
+def test_inclined_flat_strip_is_refused_beside_a_solid_fin_in_mm(
+    tmp_path: Path,
+) -> None:
+    # d = b + c - a, so the four vertices are exactly coplanar. The strip is
+    # 28 mm wide and inclined, so the triple products cancel; a datum-only
+    # bound accepted it and reported 8.282021 m² for the 8 m² fin.
+    a, b = (-3800, 550, 0), (0, 2850, 2500)
+    c, d = (-3820, 570, 0), (-20, 2870, 2500)
+    assert all(d[i] == b[i] + c[i] - a[i] for i in range(3))
+    flat = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    fin_mm = [tuple(tuple(1000 * x for x in p) for p in tri) for tri in FIN]
+    hull = closed_box((0, 20000), (-3000, 3000), (0, 4000))
+    with pytest.raises(ValueError, match="volume"):
+        ingest_triangles(hull, tmp_path, units_in="mm", forward="+x",
+                         draft_m=DRAFT, appendages={"fin": fin_mm + flat})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_a_refused_appendage_keeps_the_previous_export(tmp_path: Path) -> None:
+    ingest(tmp_path, appendages={"fin": FIN})
+    names = ("hull.stl", "fin.stl", "hull_manifest.json")
+    before = {n: (tmp_path / n).read_bytes() for n in names}
+
+    a, b = (-1, 1, 1), (0, 1, 1)
+    c, d = (-1, 2, 1), (0, 2, 1)
+    flat = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    longer = closed_box((0.0, 25.0), (-3.0, 3.0), (0.0, 4.0))
+    with pytest.raises(ValueError, match="volume"):
+        ingest_triangles(longer, tmp_path, units_in="m", forward="+x",
+                         draft_m=DRAFT, appendages={"fin": FIN + flat})
+    assert {n: (tmp_path / n).read_bytes() for n in names} == before
+
+    # A valid re-ingest still replaces all three files.
+    ingest_triangles(longer, tmp_path, units_in="m", forward="+x",
+                     draft_m=DRAFT, appendages={"fin": FIN})
+    assert (tmp_path / "hull.stl").read_bytes() != before["hull.stl"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [True, np.bool_(True), float("nan"), float("inf"), None, 1j,
+     np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "1"],
+    ids=repr,
+)
+def test_appendage_coordinates_outside_the_domain_are_refused(
+    tmp_path: Path, bad: object
+) -> None:
+    fin = [list(map(list, tri)) for tri in FIN]
+    fin[-1][-1][0] = bad
+    with pytest.raises(ValueError):
+        ingest(tmp_path, appendages={"fin": fin})
+    assert not (tmp_path / "fin.stl").exists()
+    assert not (tmp_path / "hull.stl").exists()
+
+
+def test_appendage_masked_or_ragged_coordinates_are_refused(tmp_path: Path) -> None:
+    masked = np.ma.masked_array(np.array(FIN), mask=np.zeros((12, 3, 3), bool))
+    masked.mask[0, 0, 0] = True
+    with pytest.raises(ValueError):
+        ingest(tmp_path, appendages={"fin": masked})
+    ragged = [tri for tri in FIN[:-1]] + [((0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))]
+    with pytest.raises(ValueError):
+        ingest(tmp_path, appendages={"fin": ragged})
+    assert not (tmp_path / "hull.stl").exists()
+
+
+def test_appendage_int32_coordinates_match_float_ones(tmp_path: Path) -> None:
+    fin = closed_box((-1, 1), (-1, 1), (1, 3))
+    as_int32 = np.array(fin, dtype=np.int32)
+    got = ingest(tmp_path / "i", appendages={"fin": as_int32}).to_dict()
+    want = ingest(tmp_path / "f", appendages={"fin": fin}).to_dict()
+    assert _region(got, "fin") == _region(want, "fin")
+    # Outside the hull (x < 0): the -x face 4 m², the two y faces 2 m² each
+    # and the two z faces 2 m² each, 12 m² in all.
+    assert _region(got, "fin")["wetted_area_external_m2"] == pytest.approx(12)
 
 
 def test_the_hull_cap_is_not_applied_to_the_appendages(tmp_path: Path) -> None:

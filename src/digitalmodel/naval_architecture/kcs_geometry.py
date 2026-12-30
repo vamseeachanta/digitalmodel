@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -290,6 +291,43 @@ def _dot(a: Vec3, b: Vec3) -> float:
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
+def _require_volume(component: Sequence[Tuple[Vec3, Vec3, Vec3]]) -> None:
+    """Refuse a closed shell whose volume is not above its rounding bound.
+
+    The signed volume is ``sum(a'.(b' x c'))/6`` about one vertex ``o`` of the
+    shell, with ``p' = p - o``. Each triple product is evaluated in floating
+    point, so on a flat but inclined shell its terms cancel and leave a
+    residual of order ``eps`` times the sum of the absolute products. That
+    sum, ``|a'x|(|b'y c'z| + |b'z c'y|) + ...``, bounds the rounding of each
+    triple product; 8 eps per term covers the five roundings in it. The
+    term ``4 * ulp * area`` covers coordinates moved by a few ulps when the
+    caller scaled them. A shell whose volume does not exceed the sum of both
+    bounds cannot be told apart from a flat one and is refused.
+    """
+    o = component[0][0]
+    signed = []
+    magnitude = []
+    for tri in component:
+        a, b, c = ((p[0] - o[0], p[1] - o[1], p[2] - o[2]) for p in tri)
+        signed.append(
+            a[0] * (b[1] * c[2] - b[2] * c[1])
+            + a[1] * (b[2] * c[0] - b[0] * c[2])
+            + a[2] * (b[0] * c[1] - b[1] * c[0])
+        )
+        magnitude.append(
+            abs(a[0]) * (abs(b[1] * c[2]) + abs(b[2] * c[1]))
+            + abs(a[1]) * (abs(b[2] * c[0]) + abs(b[0] * c[2]))
+            + abs(a[2]) * (abs(b[0] * c[1]) + abs(b[1] * c[0]))
+        )
+    volume = abs(math.fsum(signed)) / 6.0
+    rounding = 8.0 * sys.float_info.epsilon * math.fsum(magnitude) / 6.0
+    precision = max(math.ulp(c) for tri in component for p in tri for c in p)
+    area = math.fsum(_triangle_area(*tri) for tri in component)
+    bound = rounding + 4.0 * precision * area
+    if not (math.isfinite(volume) and math.isfinite(bound)) or volume <= bound:
+        raise ValueError("closed component must enclose volume above coordinate roundoff")
+
+
 def orient_consistently(
     tris: Sequence[Tuple[Vec3, Vec3, Vec3]], *, quantise: int = 9,
     require_volume: bool = False,
@@ -359,15 +397,7 @@ def orient_consistently(
                     stack.append(m)
 
         if require_volume:
-            # A local datum limits cancellation. Scaling the coordinates can
-            # still move a face by a few ulps. Area times that displacement
-            # estimates the resulting volume uncertainty in cubic units.
-            z0 = tris[seed][0][2]
-            volume = abs(math.fsum(_flux_z(tri, z0) for tri in component))
-            precision = max(math.ulp(c) for tri in component for p in tri for c in p)
-            area = math.fsum(_triangle_area(*tri) for tri in component)
-            if not math.isfinite(volume) or volume <= 4 * precision * area:
-                raise ValueError("closed component must enclose volume above coordinate roundoff")
+            _require_volume(component)
 
     oriented = [
         (tri[2], tri[1], tri[0]) if flipped[n] else tri

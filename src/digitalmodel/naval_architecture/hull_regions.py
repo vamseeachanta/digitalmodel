@@ -46,6 +46,7 @@ from typing import (
     Tuple,
 )
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.kcs_geometry import (
     SurfaceCheck,
     check_surface,
@@ -115,6 +116,14 @@ def prepare_appendage(
     somewhere amidships. Only the hull's decision is used, which is why this
     takes the components rather than re-deriving them.
 
+    Accepted domain: a non-empty sequence (or array) of triangles, each
+    three vertices of three finite real coordinates, NumPy integer and float
+    types included; a positive finite ``scale_to_m``; a finite non-negative
+    ``weld_tolerance``; a finite three-component ``offset``. Booleans,
+    masked entries, NaN, infinities, None, complex, time values and text are
+    refused by ``digitalmodel.common.validate``. A closed body must also
+    enclose a volume above its rounding bound (``orient_consistently``).
+
     ``force`` mirrors the hull gate: an appendage that is not closed is
     refused, because snappyHexMesh's inside/outside test on an open surface
     silently keeps the interior.
@@ -123,9 +132,23 @@ def prepare_appendage(
     # so a top-level import would close the cycle.
     from digitalmodel.naval_architecture import hull_ingest  # noqa: PLC0415
 
-    tris = [tuple(tri) for tri in triangles]  # type: ignore[misc]
-    if not tris:
+    if not hasattr(triangles, "shape"):  # keep an array, and any mask, whole
+        triangles = list(triangles)
+    if len(triangles) == 0:
         raise hull_ingest.HullIngestError(f"appendage {name!r} has no triangles")
+    coords = validate.finite_values(f"appendage {name!r} coordinates", triangles)
+    if coords.ndim != 3 or coords.shape[1:] != (3, 3):
+        raise ValueError(
+            f"appendage {name!r} coordinates: expected triangles of three "
+            f"(x, y, z) vertices, got shape {coords.shape}"
+        )
+    scale_to_m = validate.positive("scale_to_m", scale_to_m)
+    weld_tolerance = validate.non_negative("weld_tolerance", weld_tolerance)
+    shift = validate.finite_values("offset", offset)
+    if shift.shape != (3,):
+        raise ValueError(f"offset: expected (x, y, z), got shape {shift.shape}")
+    offset = (float(shift[0]), float(shift[1]), float(shift[2]))
+    tris = [tuple(tuple(p) for p in tri) for tri in coords.tolist()]  # type: ignore[misc]
     if scale_to_m != 1.0:
         tris = [
             tuple(tuple(c * scale_to_m for c in p) for p in tri) for tri in tris
@@ -215,7 +238,9 @@ def ingest_appendages(
     Called from ``hull_ingest.ingest_triangles`` once the hull is placed, so
     the hull triangles handed in are already in their final frame and the
     hull's own occlusion by the appendages is measured on the same geometry
-    the STL carries.
+    the STL carries. Every appendage is prepared and measured before any STL
+    is written, and the caller writes the hull STL only after this returns,
+    so a refused appendage does not replace a previous export.
     """
     depth = (
         DEFAULT_SUBDIVISION_DEPTH if subdivision_depth is None
@@ -247,8 +272,18 @@ def ingest_appendages(
                 force=force,
             )
         )
-    placed = write_region_stls(prepared, out_dir)
-    return region_set(placed, waterline_z, subdivision_depth=depth).to_dict()
+    # Measure with the file names the STLs will carry, then write. A region
+    # that fails here leaves the destination as it was.
+    named = [
+        region if region.role == HULL else PreparedRegion(
+            name=region.name, role=region.role, triangles=region.triangles,
+            check=region.check, stl_file=f"{region.name}.stl",
+        )
+        for region in prepared
+    ]
+    block = region_set(named, waterline_z, subdivision_depth=depth).to_dict()
+    write_region_stls(prepared, out_dir)
+    return block
 
 
 def _bounds(tris: Sequence[Tri]) -> Tuple[Vec3, Vec3]:

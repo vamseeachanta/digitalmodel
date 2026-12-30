@@ -1386,7 +1386,7 @@ def ingest_triangles(
     # --- emit -------------------------------------------------------------- #
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    stl_path = write_stl(tris, out / f"{stl_name}.stl", name=stl_name)
+    stl_file = f"{stl_name}.stl"
 
     # The placement, recorded exactly as applied. x_ap was measured after the
     # y/z translation, but neither of those touches x, so the three shifts
@@ -1408,7 +1408,7 @@ def ingest_triangles(
             transform=transform,
             hull_triangles=tris,
             hull_name=stl_name,
-            hull_stl_file=stl_path.name,
+            hull_stl_file=stl_file,
             hull_check=check,
             waterline_z=waterline_z,
             weld_tolerance=tolerance,
@@ -1416,6 +1416,10 @@ def ingest_triangles(
             subdivision_depth=subdivision_depth,
         )
         note_list.extend(regions_block["union"]["notes"])  # type: ignore[index]
+
+    # Written only after the appendages pass, so a refused appendage leaves a
+    # previous export in this directory intact.
+    stl_path = write_stl(tris, out / stl_file, name=stl_name)
 
     manifest = HullManifest(
         source_file=resolved_name,
