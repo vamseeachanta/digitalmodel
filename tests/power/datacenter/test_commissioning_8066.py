@@ -355,6 +355,16 @@ def test_non_bool_safe_work_flag_refused(bad):
         _ready(safe_work_condition_confirmed=bad)
 
 
+def test_isolation_precedes_bus_testing():
+    # OSHA 1910.333(b)(2), de-energized work.
+    report = commissioning_script_generator(
+        [{"tag": "SW-1", "type": "switchgear"}], "electrical_distribution", "construction"
+    )
+    steps = [item["step"] for item in report["prefunctional_checklist"]]
+    assert "electrically safe" in steps[0]
+    assert any("contact-resistance" in step for step in steps[1:])
+
+
 @pytest.mark.parametrize("reading", [3.0, None])
 def test_only_project_limit_is_cited_for_limit_gaps(reading):
     r = _ready(grounding_resistance_ohm=reading, ground_resistance_limit_ohm=1.0)

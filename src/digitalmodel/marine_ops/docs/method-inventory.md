@@ -28,7 +28,8 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 18 | 2026-12-26 | Add `response_evidence` for RAO conventions and out-of-band sensitivity (#2768). Refresh envelope line numbers and include the missing `floating_hosts.py` check from #8410. |
 | 19 | 2026-12-26 | Refresh thrust allocation lines after aligning the feasibility and cost constraints (#8154). |
 | 20 | 2026-12-27 | Add `alpha_factor.py` (wave alpha factor table selection, #2769); correct the stated total to 25 files and 163 definitions. |
-| 21 | 2026-12-27 | Refresh definition lines after the marine screening and monitoring corrections. |
+| 21 | 2026-12-30 | Add the `operation_envelope.py` helpers `_select_alpha`, `_alpha_source` and `_qualification` (the envelope calls the DNV-OS-H101 alpha selector, #6760) and the moved envelope lines; refresh the three `batch_envelope.py` lines that had drifted by one on main; correct the stated total to 166 definitions. |
+| 22 | 2026-12-30 | Refresh definition lines after the marine screening and monitoring corrections. |
 
 ## Evidence and search scope
 
@@ -98,14 +99,14 @@ source comparison. Formal registration of missing families remains open.
 | `jackup_failure_sequence.py` | 16 |
 | `jackup_inputs.py` | 8 |
 | `jackup_screening.py` | 6 |
-| `operation_envelope.py` | 15 |
+| `operation_envelope.py` | 18 |
 | `preload_sequence.py` | 7 |
 | `pretension_balance.py` | 19 |
 | `response_benchmark.py` | 3 |
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 25 direct files and 163 explicit definitions.
+Total: 25 direct files and 166 explicit definitions.
 
 ## Direct definitions
 
@@ -134,9 +135,9 @@ is checked against the source AST, including nested local functions and classes.
 | `barge_environmental_loads.py` | `waterplane_transverse_inertia` | 92 | barge wind/current loads and heel | independent | not mapped |
 | `barge_environmental_loads.py` | `metacentric_radius` | 100 | barge wind/current loads and heel | independent | not mapped |
 | `barge_environmental_loads.py` | `heel_angle_deg` | 107 | barge wind/current loads and heel | independent | not mapped |
-| `batch_envelope.py` | `allowable_hs_table` | 59 | batch spectral envelope | independent | not mapped |
-| `batch_envelope.py` | `_criterion_component` | 143 | batch spectral envelope | helper | not mapped |
-| `batch_envelope.py` | `_cell` | 184 | batch spectral envelope | helper | not mapped |
+| `batch_envelope.py` | `allowable_hs_table` | 60 | batch spectral envelope | independent | not mapped |
+| `batch_envelope.py` | `_criterion_component` | 144 | batch spectral envelope | helper | not mapped |
+| `batch_envelope.py` | `_cell` | 185 | batch spectral envelope | helper | not mapped |
 | `dp_asog.py` | `AsogLimit.__post_init__` | 50 | ASOG limit status | helper | not mapped |
 | `dp_asog.py` | `AsogLimit.status` | 66 | ASOG limit status | independent | not mapped |
 | `dp_asog.py` | `evaluate_asog` | 86 | ASOG limit status | independent | not mapped |
@@ -223,21 +224,24 @@ is checked against the source AST, including nested local functions and classes.
 | `jackup_screening.py` | `screen_three_leg_unit` | 52 | static jack-up equilibrium | independent | not mapped |
 | `jackup_screening.py` | `environmental_actions` | 121 | static jack-up equilibrium | independent | not mapped |
 | `jackup_screening.py` | `static_operating_envelope` | 184 | static jack-up equilibrium | independent | not mapped |
-| `operation_envelope.py` | `jackup_operating_envelope` | 50 | static jack-up envelope adapter | wrapper | not mapped |
-| `operation_envelope.py` | `available_operations` | 133 | vessel spectral envelope | helper | not mapped |
-| `operation_envelope.py` | `resolve_operation` | 137 | vessel spectral envelope | helper | not mapped |
-| `operation_envelope.py` | `EnvelopePoint.hs_forecast_limit_m` | 160 | result lookup and serialization | wrapper | not mapped |
-| `operation_envelope.py` | `EnvelopeResult.require_valid_points` | 175 | result lookup and serialization | helper | not mapped |
-| `operation_envelope.py` | `EnvelopeResult.require_evaluated` | 191 | result lookup and serialization | helper | not mapped |
-| `operation_envelope.py` | `EnvelopeResult.hs_limit_at` | 196 | result lookup and serialization | helper | not mapped |
-| `operation_envelope.py` | `EnvelopeResult.to_dict` | 203 | result lookup and serialization | helper | not mapped |
-| `operation_envelope.py` | `operation_envelope` | 229 | vessel spectral envelope | independent | wave-spectra / independent |
-| `operation_envelope.py` | `_evaluate_point` | 303 | vessel spectral envelope | helper | not mapped |
-| `operation_envelope.py` | `envelope_for_operations` | 326 | operation selection and aggregation | wrapper | not mapped |
-| `operation_envelope.py` | `plot_envelopes` | 355 | envelope presentation | helper | not mapped |
-| `operation_envelope.py` | `_component_for` | 409 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_rao_by_heading` | 413 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_significant_response` | 427 | vessel spectral envelope | wrapper | wave-spectra / independent |
+| `operation_envelope.py` | `jackup_operating_envelope` | 51 | static jack-up envelope adapter | wrapper | not mapped |
+| `operation_envelope.py` | `available_operations` | 134 | vessel spectral envelope | helper | not mapped |
+| `operation_envelope.py` | `resolve_operation` | 138 | vessel spectral envelope | helper | not mapped |
+| `operation_envelope.py` | `EnvelopePoint.hs_forecast_limit_m` | 161 | result lookup and serialization | wrapper | not mapped |
+| `operation_envelope.py` | `EnvelopeResult.require_valid_points` | 176 | result lookup and serialization | helper | not mapped |
+| `operation_envelope.py` | `EnvelopeResult.require_evaluated` | 192 | result lookup and serialization | helper | not mapped |
+| `operation_envelope.py` | `EnvelopeResult.hs_limit_at` | 197 | result lookup and serialization | helper | not mapped |
+| `operation_envelope.py` | `EnvelopeResult.to_dict` | 204 | result lookup and serialization | helper | not mapped |
+| `operation_envelope.py` | `operation_envelope` | 230 | vessel spectral envelope | independent | wave-spectra / independent |
+| `operation_envelope.py` | `_select_alpha` | 301 | operation alpha selection | wrapper | not mapped |
+| `operation_envelope.py` | `_alpha_source` | 314 | operation alpha selection | helper | not mapped |
+| `operation_envelope.py` | `_qualification` | 335 | operation alpha selection | helper | not mapped |
+| `operation_envelope.py` | `_evaluate_point` | 355 | vessel spectral envelope | helper | not mapped |
+| `operation_envelope.py` | `envelope_for_operations` | 378 | operation selection and aggregation | wrapper | not mapped |
+| `operation_envelope.py` | `plot_envelopes` | 407 | envelope presentation | helper | not mapped |
+| `operation_envelope.py` | `_component_for` | 461 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_rao_by_heading` | 465 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_significant_response` | 479 | vessel spectral envelope | wrapper | wave-spectra / independent |
 | `preload_sequence.py` | `_decimal_input` | 29 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `PreloadCriteria.validate` | 84 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `_validate_history` | 135 | preload history screening | helper | not mapped |
@@ -299,6 +303,7 @@ repository-wide dependency graph for the other direct modules.
 | `operation_envelope.py:operation_envelope` | `src/digitalmodel/marine_ops/installation/operability.py` | `hs_limit_for_criterion` | independent | Adjacent discrete Hs search; the vessel envelope uses linear closed-form scaling and does not call this search. |
 | `operation_envelope.py:operation_envelope` | `src/digitalmodel/drilling_riser/operability.py` | `significant_wave_height_limit` | independent | Adjacent scalar scaling; response conventions and interchangeability are not established. |
 | `operation_envelope.py:_evaluate_point` | `src/digitalmodel/marine_ops/batch_envelope.py` | `_cell` | independent | Separate criterion loops reuse coverage and response helpers; batch output retains each requested heading. |
+| `operation_envelope.py:_select_alpha` | `src/digitalmodel/marine_ops/alpha_factor.py` | `wave_alpha_factor` | delegates | Calls the tabulated wave alpha selection when both selection inputs are given. |
 | `operation_envelope.py:jackup_operating_envelope` | `src/digitalmodel/marine_ops/jackup_screening.py` | `static_operating_envelope` | wrapper | Delegates sampled static admissibility; no vessel RAO or spectral criteria are applied. |
 
 `_rao_by_heading` sorts frequency samples and calls `numpy.interp` with held

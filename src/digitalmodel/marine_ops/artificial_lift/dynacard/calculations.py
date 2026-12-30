@@ -283,6 +283,8 @@ def calculate_cpip(
     # Calculate Pump Intake Pressure
     # PIP = PDP - F_0 / A_pump
     pip = pdp - (fluid_load / pump_area)
+    if not np.isfinite(pdp) or not np.isfinite(pip):
+        raise ValueError("Pump discharge and intake pressures must be finite")
     pressure_status = "negative_calculated_pressure" if pip < 0 else "calculated"
     warnings = []
     if pip < 0:

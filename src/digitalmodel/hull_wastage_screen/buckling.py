@@ -60,6 +60,12 @@ def _panel(block, local, geometry, material, stress, gamma):
 
     nominal = evaluate("as_built_mm")
     current = evaluate("lower_bound_mm")
+    # At the Euler limit the solver reports a failed column with infinite utilization.
+    for result in (current, nominal):
+        column = result.details["column_result"].details
+        if column["N_Sd"] >= column["N_E"]:
+            return {"status": "RENEW", "governing_mode": "column",
+                    "reason": "Column load reaches or exceeds the Euler load"}
     modes = {"plate_utilization": float(current.plate_utilization),
              "column_utilization": float(current.column_utilization),
              "torsional_utilization": float(current.stiffener_utilization)}
@@ -75,7 +81,7 @@ def _panel(block, local, geometry, material, stress, gamma):
             "flange_thickness_mm": local[keys[2]]["lower_bound_mm"] if tee else 0.,
             "section_area_mm2": current.details["section"]["area_total"],
             "basis": "StiffenedPanelBucklingAnalyzer, plate field, column and tripping",
-            "limitation": "Column mode is DNV-RP-C201 (2010) Sec. 7.7.1 for a continuous "
+            "limitation": "Assumed DNV-RP-C201 (2010) Sec. 7.7.1 mapping for a continuous "
                           "stiffener with the Sec. 7.3 effective width. Torsional restraint at "
                           "frames. Uniform compression only, without lateral pressure."}
 
