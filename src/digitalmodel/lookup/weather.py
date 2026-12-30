@@ -173,8 +173,15 @@ def _axis(name: str, value) -> float:
         raise ValueError(str(exc)) from exc
 
 
+def _sequence(name, values):
+    if (isinstance(values, (str, bytes, bytearray)) or not hasattr(values, "__iter__")
+            or isinstance(values, np.ndarray) and values.ndim == 0):
+        raise ValueError(f"{name} needs a numeric sequence")
+    return values
+
+
 def _edges(name, values):
-    edges = [_axis(name, v) for v in values]
+    edges = [_axis(name, v) for v in _sequence(name, values)]
     if not edges or any(a >= b for a, b in zip(edges, edges[1:])):
         raise ValueError(f"{name} must be nonempty and strictly increasing")
     return edges
@@ -189,21 +196,35 @@ def _reading(name, value):
 # ---------------------------------------------------------------------------
 # Data
 # ---------------------------------------------------------------------------
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=1)
+def _default_series():
+    return _read_series(SERIES_CSV)
+
+
 def load_series(path: Optional[str] = None) -> tuple:
     """(time strings, Hs list, Tp list) of the hourly CSV; a missing reading is NaN."""
-    if path is not None and (not isinstance(path, (str, Path)) or not path):
+    if path is None:
+        return _default_series()
+    if not isinstance(path, (str, Path)) or not path:
         raise ValueError("path must name an hourly CSV")
-    p = SERIES_CSV if path is None else Path(path)
+    return _read_series(path)
+
+
+def _read_series(path):
     times, hs, tp = [], [], []
-    with open(p, newline="", encoding="ascii") as fh:
+    with open(path, newline="", encoding="ascii") as fh:
         for row in csv.DictReader(fh):
-            times.append(row["time_utc"])
+            times.append(row.get("time_utc"))
             for name, values in (("hs_m", hs), ("tp_s", tp)):
-                raw = row[name]
+                raw = row.get(name)
+                if raw is None:
+                    raise ValueError(f"hourly CSV lacks {name}")
                 values.append(math.nan if raw == "" else _axis(name, float(raw)))
     if not times:
         raise ValueError("hourly CSV has no readings")
+    stamps = pd.to_datetime(times, utc=True, format="mixed", errors="coerce")
+    if stamps.hasnans or not (stamps[1:] - stamps[:-1] == pd.Timedelta(hours=1)).all():
+        raise ValueError("time_utc must give consecutive hourly timestamps")
     return tuple(times), tuple(hs), tuple(tp)
 
 
@@ -217,6 +238,7 @@ def scatter_from_series(hs: Sequence[float], tp: Sequence[float],
     """
     hs_edges = _edges("hs_edges", hs_edges)
     tp_edges = _edges("tp_edges", tp_edges)
+    hs, tp = _sequence("hs", hs), _sequence("tp", tp)
     if not len(hs) or len(hs) != len(tp):
         raise ValueError("hs and tp need equal, nonzero lengths")
     counts = [[0.0] * len(tp_edges) for _ in hs_edges]
@@ -415,7 +437,8 @@ def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) 
     out = {}
     for key in _GRID_KEYS[name]:
         axis = _RENAME.get(key, key)
-        out[axis] = [_axis(axis, x) for x in over.pop(axis, AXES[key])]
+        values = _sequence(axis, over.pop(axis, AXES[key]))
+        out[axis] = [_axis(axis, x) for x in values]
     if over:
         raise ValueError(f"unknown grid axes for {name}: {list(over)}")
     return out
@@ -776,6 +799,8 @@ def lookup_weather(table: Table, outputs: Optional[Sequence[str]] = None, **poin
     Limits, durations and alpha must be positive; contingency may be zero.
     NumPy scalars are accepted. The scatter tables are step functions of the
     limits: read them at a node (a bin edge) rather than between nodes.
+    Use the direct cell for a start, length or count across a window step.
+    Check result.trusted before using an interpolated value.
     """
     clean = dict(point)  # lookup also checks unknown and fixed inputs
     for a in table.inputs:
@@ -783,14 +808,20 @@ def lookup_weather(table: Table, outputs: Optional[Sequence[str]] = None, **poin
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
         clean[a] = _axis(a, point[a])
     result = lookup(table, clean, outputs)
-    # Linear interpolation across a bin step can invent a percentage even
-    # when both corners have the same 80% target flag.
-    if "scatter_name" in table.fixed and result.trusted:
-        exact = [a for a in table.inputs if clean[a] in table.axes[a]]
+    # A common pass flag does not guarantee a common start or window count.
+    # At fixed weather limits, workable hours also step with task length.
+    if result.trusted:
+        exact = {a for a in table.inputs if clean[a] in table.axes[a]}
+        steps = {"first_window_start_h", "first_window_start_strict_h", "num_viable_windows",
+                 "num_windows", "usable_window_count", "window_count", "longest_window_h",
+                 "mean_window_h", "mean_wait_h"}
+        if set(table.inputs) - exact <= {"duration_h", "contingency_h", "task_h"}:
+            steps.update(("workability_pct", "usable_window_pct"))
+        if "scatter_name" in table.fixed:
+            steps.update(c for c in result.values if c.startswith("op_") or c == "td_valid_pct")
         rows = [table[table.index[table.key(c)]] for c in result.cell
                 if all(c[a] == clean[a] for a in exact)]
         for col in result.values:
-            if col.startswith("op_") or col == "td_valid_pct":
-                if len({r[col] for r in rows}) > 1:
-                    result.flag_boundary.append(col)
+            if col in steps and len({r[col] for r in rows}) > 1:
+                result.flag_boundary.append(col)
     return result

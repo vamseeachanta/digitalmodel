@@ -1,0 +1,1 @@
+- Wave lookups flag estimates that fail a 1% dispersion check. Weather lookups flag window steps, reread supplied hourly files and reject invalid records and malformed numeric sequences.

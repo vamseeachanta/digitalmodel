@@ -379,3 +379,36 @@ def test_current_error_median_uses_both_middle_samples():
     timing = json.loads(SUMMARY.read_text(encoding="utf-8"))["timing"]
     assert timing["rel_error_k_current_table_via_ratio"]["median"] == pytest.approx(
         0.000294633032457, rel=1e-8, abs=0)
+
+
+@pytest.mark.parametrize("bad", [np.array(0.), bytearray(b"0")])
+def test_wave_grid_requires_numeric_sequences(bad):
+    with pytest.raises(ValueError, match="log10_s"):
+        wn.build_table("universal", {"log10_s": bad}, refine=False)
+
+
+def test_coarse_universal_lookup_checks_the_dispersion_root():
+    # At s=1, x*tanh(x)=1 brackets kh between 1.1996786 and 1.1996787.
+    T = math.tau / math.sqrt(wn.G)
+    assert 1.1996786 * math.tanh(1.1996786) < 1 < 1.1996787 * math.tanh(1.1996787)
+    uni = wn.build_table("universal", {"log10_s": [-1, 1]}, refine=False)
+    wave = wn.lookup_wave(uni, T, 1)
+    assert 1.1996786 < wn.dispersion_cell(T, 1)["k"] < 1.1996787
+    assert not wave["result"].trusted
+    cur = wn.build_table("current", {"U": [0], "T": [T], "h": [1]}, refine=False)
+    assert not wn.lookup_current(cur, uni, 0, T, 1)["result"].trusted
+
+
+def test_opposing_current_lookup_checks_the_propagating_root():
+    # kh > 480, so tanh(kh) rounds to 1. Solve U*k + sqrt(g*k) = omega
+    # for the smaller root in sqrt(k), the wave travelling upstream.
+    U, T, h = -1.25, 4, 1000
+    omega = math.tau / T
+    k = (2 * omega / (math.sqrt(wn.G) + math.sqrt(wn.G + 4 * U * omega))) ** 2
+    assert k == pytest.approx(0.48117974182)
+    uni = wn.build_table("universal", refine=False)
+    cur = wn.build_table("current", {"U": [-1.5, -1], "T": [T], "h": [h]}, refine=False)
+    wave = wn.lookup_current(cur, uni, U, T, h)
+    assert wn.current_cell(U, T, h)["k"] == pytest.approx(k)
+    assert not wave["result"].trusted
+    assert wn.lookup_current(cur, uni, -1, T, h)["result"].trusted

@@ -347,3 +347,78 @@ def test_scatter_percentages_round_trip_as_numbers(name, tmp_path):
             # repr of a NumPy 2 scalar includes its type and cannot be read as CSV float.
             assert type(row[col]) is float
             assert result.values[col] == row[col]
+
+
+@pytest.mark.parametrize("bad", [None, True, 1, np.array(1), b"1"])
+def test_weather_sequences_cannot_be_scalars_or_encoded_text(bad):
+    with pytest.raises(ValueError, match="hs_limit_m"):
+        wl.build_table("persistence", {"hs_limit_m": bad, "duration_h": [6],
+                                       "contingency_h": [0]}, refine=False)
+    with pytest.raises(ValueError, match="hs_edges"):
+        wl.scatter_from_series([2], [5], hs_edges=bad)
+    with pytest.raises(ValueError, match="hs"):
+        wl.scatter_from_series(bad, [5])
+    with pytest.raises(ValueError, match="tp_bins"):
+        wl.per_tp_limits(bad, 2, 10)
+
+
+def test_interpolation_cannot_invent_a_start_or_viable_window_count():
+    grid = {"hs_limit_m": [1], "duration_h": [1, 2], "contingency_h": [0]}
+    table = wl.build_table("persistence", grid, refine=False)
+    # NDBC 46042, 2019. A 1.5 h task needs two consecutive readings.
+    hs = wl.load_series()[1]
+    assert hs[2588:2590] == (2.41, 2.26)
+    pairs = [i for i in range(len(hs) - 1) if hs[i] <= 1 and hs[i + 1] <= 1]
+    starts = [i for i in pairs if not i or not hs[i - 1] <= 1]
+    assert (starts[0], len(starts)) == (3863, 25)
+    assert next(i for i in pairs if hs[i] < 1 and hs[i + 1] < 1) == 3938
+    for col in ("first_window_start_h", "first_window_start_strict_h", "num_viable_windows",
+                "workability_pct", "mean_wait_h"):
+        result = wl.lookup_weather(table, [col], hs_limit_m=1, duration_h=1.5, contingency_h=0)
+        assert not result.trusted and col in result.flag_boundary
+        assert wl.lookup_weather(table, [col], hs_limit_m=1, duration_h=2, contingency_h=0).trusted
+
+
+def test_interpolation_cannot_invent_access_windows():
+    grid = {"hs_limit_m": [2], "tp_limit_s": [10], "task_h": [1, 2], "alpha": [0.75]}
+    table = wl.build_table("access", grid, refine=False)
+    # Count runs of at least two hours at Hs <= 1.5 m and Tp <= 10 s.
+    _, hs, tp = wl.load_series()
+    ok = [h <= 1.5 and t <= 10 for h, t in zip(hs, tp)]
+    assert sum(ok[i] and ok[i + 1] and (not i or not ok[i - 1]) for i in range(len(ok) - 1)) == 103
+    result = wl.lookup_weather(table, hs_limit_m=2, tp_limit_s=10, task_h=1.5, alpha=0.75)
+    assert not result.trusted
+    assert set(result.flag_boundary) == {"usable_window_count", "usable_window_pct"}
+
+
+def test_interpolated_height_cannot_invent_window_statistics():
+    grid = {"hs_limit_m": [1.5, 2], "duration_h": [6], "contingency_h": [0]}
+    table = wl.build_table("persistence_tool", grid, refine=False)
+    # NDBC excerpt at 1.75 m. The 90 qualifying samples form 14 runs,
+    # including 12 with at least two samples. The longest has 21 samples.
+    cell = wl.tool_cell(1.75, 6, 0)
+    assert cell["num_windows"] == 14 and cell["num_viable_windows"] == 12
+    assert cell["longest_window_h"] == 21 * 3
+    assert cell["mean_window_h"] == round(90 * 3 / 14, 1)
+    # 299 observed starts. Sum the 3 h steps to the next viable start.
+    assert cell["mean_wait_h"] == pytest.approx(14532 / 299)
+    for col in ("num_windows", "longest_window_h", "mean_window_h", "mean_wait_h"):
+        result = wl.lookup_weather(table, [col], hs_limit_m=1.75, duration_h=6, contingency_h=0)
+        assert not result.trusted and col in result.flag_boundary
+
+
+def test_reload_replaced_hourly_record(tmp_path):
+    path = tmp_path / "hourly.csv"
+    for h in (1, 3):
+        path.write_text(f"time_utc,hs_m,tp_s\n2019-01-01T00:00,{h},5\n")
+        assert wl.load_series(path)[1] == (h,)
+
+
+@pytest.mark.parametrize("row", [
+    "2019-01-01T00:00,1,5", "2019-01-01T02:00,1,5", ",1,5", "2019-01-01T01:00,1",
+])
+def test_hourly_record_needs_one_complete_row_per_hour(tmp_path, row):
+    path = tmp_path / "hourly.csv"
+    path.write_text(f"time_utc,hs_m,tp_s\n2019-01-01T00:00,1,5\n{row}\n")
+    with pytest.raises(ValueError, match="time_utc|tp_s"):
+        wl.load_series(path)
