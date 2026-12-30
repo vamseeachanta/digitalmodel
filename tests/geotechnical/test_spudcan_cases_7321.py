@@ -15,6 +15,7 @@ import re
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -372,13 +373,14 @@ def test_site1_normalised_clay_strengths_match_the_source_text():
     assert [round(r, 2) for r in ratios] == [-0.27, 0.99]
 
 
-def test_layered_case_spec_keeps_all_four_layers_and_is_not_screened():
+def test_layered_case_spec_keeps_all_four_layers_and_refuses_two_layer_method():
     spec, = expand_cases([rows()["hossain-2019-site-1"]], water_depths_m=[60.0],
                          preload_factors=[1.0])
     assert spec["soil"]["profile_type"] == "layered"
     assert spec["soil"]["layers"] == SITE1_LAYERS
     assert spec["load_case"]["preload_kn"] == 35500
     assert yaml.safe_load(yaml.safe_dump(spec)) == spec
+    spec["method"]["name"] = "hu_2015_sand_over_clay"
     with pytest.raises(ValueError, match="two-layer"):
         evaluate_case(spec)
 
@@ -399,3 +401,51 @@ def test_loader_rejects_a_discontinuous_or_degenerate_layered_row(tmp_path, muta
     (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError):
         load_spudcan_cases(target)
+
+
+@pytest.mark.parametrize("change", [{"bottom_m": 8}, {"top_m": 5}, {"type": "sand"}])
+def test_two_layer_case_requires_continuous_sand_over_clay_half_space(change):
+    # Hu Eqs. 13-14 give equilibrium at 12.26463 m, beyond an 8 m profile.
+    case, = expand_cases([rows()["hossain-2019-site-3"]], water_depths_m=[50], preload_factors=[1.5])
+    assert evaluate_case(case)["preload_equilibrium_depth_m"] == pytest.approx(12.26463)
+    case["soil"]["layers"][1].update(change)
+    with pytest.raises(ValueError):
+        evaluate_case(case)
+
+
+def test_clay_half_space_must_be_explicit():
+    case, = expand_cases([rows()["hossain-2019-site-3"]], water_depths_m=[50], preload_factors=[1.5])
+    clay = case["soil"]["layers"][1]
+    assert clay.pop("bottom_m") is None
+    with pytest.raises(ValueError, match="bottom_m"):
+        evaluate_case(case)
+    clay["bottom_m"] = None
+    # At 1.5 * 35600 kN, invert the clay branch of Hu equations 13-14.
+    nc = 11 * 4.9 / 12.1 + 10.5
+    pressure = 53400 / 114.7 - 0.9 * 4.9 * 7.3
+    depth = 4.9 + (pressure / nc - 22.13) / 0.93
+    assert evaluate_case(case)["preload_equilibrium_depth_m"] == pytest.approx(depth)
+
+
+def test_two_layer_case_checks_numeric_inputs_before_screening():
+    case, = expand_cases([rows()["hossain-2019-site-3"]], water_depths_m=[50], preload_factors=[1])
+    expected = evaluate_case(case)
+    sand, clay = case["soil"]["layers"]
+    sand["top_m"] = np.int32(0)
+    case["geometry"]["base_cone_angle_deg"] = np.int32(13)
+    case["load_case"]["preload_kn"] = np.int32(35600)
+    assert evaluate_case(case) == expected
+    for section in [sand, clay, case["geometry"], *case["materials"].values(),
+                    case["method"]["assumptions"], case["environment"], case["load_case"]]:
+        for key, original in list(section.items()):
+            if isinstance(original, str) or original is None:
+                continue
+            for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "ns"),
+                        np.datetime64("2001-01-01"), 1 + 0j, "bad"):
+                section[key] = bad
+                with pytest.raises((TypeError, ValueError), match=key):
+                    evaluate_case(case)
+            section[key] = original
+    case["method"]["assumptions"]["base_cone_angle_deg"] = 14
+    with pytest.raises(ValueError, match="base_cone_angle_deg"):
+        evaluate_case(case)

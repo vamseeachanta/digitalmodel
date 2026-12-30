@@ -246,8 +246,13 @@ def linear_property_at_depth(
         raise ValueError("layer depth interval must have positive width")
     if not allow_extrapolation and not start_depth_m <= depth_m <= end_depth_m:
         raise ValueError("depth outside layer interval")
-    value = start_value_si + (depth_m - start_depth_m) * (
-        (end_value_si - start_value_si) / (end_depth_m - start_depth_m))
+    if depth_m == start_depth_m:
+        return start_value_si
+    if depth_m == end_depth_m:
+        return end_value_si
+    # Combine the weighted endpoints before division to avoid rounding the slope at zero.
+    value = ((end_depth_m - depth_m) * start_value_si
+             + (depth_m - start_depth_m) * end_value_si) / (end_depth_m - start_depth_m)
     if value < 0:  # #7103 F48: a falling layer extrapolated below zero
         raise ValueError(f"extrapolated value is negative ({value!r}) at depth {depth_m!r} m")
     return value

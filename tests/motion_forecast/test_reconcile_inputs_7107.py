@@ -8,6 +8,7 @@ import pytest
 from digitalmodel.motion_forecast import reconcile as rc
 from digitalmodel.motion_forecast.measured import MeasuredMotion
 from digitalmodel.motion_forecast.models import DOF_NAMES, MotionForecast
+from digitalmodel.motion_forecast.skill import SkillRecord, aggregate_skill
 
 
 def _pair():
@@ -83,6 +84,24 @@ def test_overlap_error_drops_a_nan_sample_like_aggregate_skill():
     assert err["heave"].correlation == pytest.approx(1.0, abs=1e-12)
     assert err["heave"].dropped_samples == 1
     assert err["roll"].dropped_samples == 0
+
+
+def test_constant_heave_after_dropout_has_no_correlation():
+    t = np.arange(4.0)
+    zeros = {d: np.zeros_like(t) for d in DOF_NAMES}
+    measured = MeasuredMotion(t=t, dof={**zeros, "heave": np.array([0.1, 0.1, np.nan, 0.1])})
+    forecast = MotionForecast(t=t, dof={**zeros, "heave": np.full_like(t, 0.2)},
+                              origin_time=0.0, horizon=3.0)
+
+    # Each retained residual is -0.1 m. Neither series has any spread.
+    error = rc.overlap_error(measured, forecast)["heave"]
+    assert error.dropped_samples == 1
+    assert error.bias == pytest.approx(-0.1)
+    assert error.rmse == pytest.approx(0.1)
+    assert error.correlation is None
+    skill = aggregate_skill([SkillRecord(forecast, measured)])["heave"]
+    assert skill.n_samples == 3
+    assert skill.correlation_median is None
 
 
 def test_overlap_error_gives_none_for_too_few_finite_pairs():

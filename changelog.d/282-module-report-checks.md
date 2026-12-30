@@ -1,0 +1,1 @@
+- Correct the pipelay route screen, plate and piping table precision, planing solver references, diagram thresholds and oil-rate examples. Reject Boolean plate inputs and unsupported sheet row counts.
