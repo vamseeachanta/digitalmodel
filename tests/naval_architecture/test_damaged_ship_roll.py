@@ -376,6 +376,34 @@ def barge(height, period, damping, step, **change):
     return roll.damaged_ship_roll(**(case | change))
 
 
+@pytest.mark.parametrize("heading", [0.1, 0.05, 1e-6])
+def test_weak_forcing_matches_straight_gz_solution(heading):
+    # Synthetic barge. For GZ = GM * phi the settled peak and first harmonic
+    # both equal |M/Z|. Compute Z directly from the report's roll equation.
+    gm = 0.75
+    angles = (0, 5, 20)
+    curve = GZCurve(angles, tuple(gm * math.radians(a) for a in angles))
+    result = barge(0.01, np.int32(22), 0.02, 5, heading_deg=heading, gz_curve=curve)
+
+    omega = math.tau / 22
+    stiffness = 12e6 * G * gm
+    inertia = 12e6 * 9.5**2
+    damping = 2 * 0.02 * math.sqrt(stiffness * inertia)
+    r = omega / math.sqrt(G * math.pi / 10 * math.tanh(math.pi / 2))
+    static = 0.95 * 1025 * G * 20 * 10**3 / 12
+    excess = static * (1 / complex(1 - r**2, 0.2 * r) - 1)
+    impedance = complex(stiffness - inertia * omega**2, damping * omega) - excess
+    wave = stiffness * omega**2 * 0.005 / G * math.sin(math.radians(heading))
+    peak = wave / abs(impedance)
+    flood = abs(excess) * peak
+    assert result.integrated_amplitude_deg == result.roll_amplitude_deg
+    assert result.roll_amplitude_deg == pytest.approx(
+        math.degrees(peak), rel=2e-5, abs=0
+    )
+    assert result.floodwater_moment_nm == pytest.approx(flood, rel=2e-5, abs=0)
+    assert result.floodwater_share == pytest.approx(flood / (wave + flood), rel=2e-5)
+
+
 def test_gz_table_has_no_jump_at_the_linear_limit():
     # #9484 switched at 7.335 deg: 3.05 m gave 7.33 deg "valid", 3.06 m gave
     # 10.39 deg integrated. The read's integrations: 9.966 at 3.0 m, 10.31 at 3.05 m.
@@ -649,6 +677,24 @@ def test_invalid_initial_state_rejected_before_float_cast(bad):
     eq = roll._Equation(STRAIGHT, 1, 1, 0.2, 0, 0, 1, 2)
     with pytest.raises(ValueError, match="start"):
         roll._steady_roll(eq, math.tau, (bad, 0))
+
+
+def test_steady_roll_rejects_invalid_equation_inputs():
+    eq = roll._Equation(STRAIGHT, 1, 1, 0.2, 0, 0, 1, 2)
+    for field in (
+        "weight",
+        "inertia",
+        "damping",
+        "stiffness",
+        "excitation",
+        "omega",
+        "bound_rad",
+    ):
+        with pytest.raises((TypeError, ValueError), match=field):
+            roll._steady_roll(replace(eq, **{field: np.bool_(True)}), math.tau)
+    bad_curve = GZCurve((0, 5, 20), (False, 0.02, 0.1))
+    with pytest.raises(ValueError, match="gz_m"):
+        roll._steady_roll(replace(eq, curve=bad_curve), math.tau)
 
 
 def test_roll_rejects_disguised_or_missing_gz_columns():

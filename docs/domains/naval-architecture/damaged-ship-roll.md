@@ -23,7 +23,7 @@ Screening result. Verify with a qualified engineer before use. Use for planning
 only. Do not use aboard for emergency decisions or in place of damage stability
 rules. No regulatory acceptance or tow clearance follows from an angle margin.
 
-Digitalmodel, issue #9478, slice 1, revision 2, updated 30 December 2026.
+Digitalmodel, issue #9478, slice 1, revision 3, updated 30 December 2026.
 The [calculation](../../../src/digitalmodel/naval_architecture/damaged_ship_roll.py)
 and [worked tests](../../../tests/naval_architecture/test_damaged_ship_roll.py)
 run with `python -m pytest tests/naval_architecture/test_damaged_ship_roll.py`.
@@ -167,9 +167,11 @@ zero is at x ≈ 0.778.
   screening limits. They have no regulatory basis.
 * Numerical assumptions for integration are 0.1 ≤ Te/Tn ≤ 10, DOP853 steps
   at most min(Te,Tn)/32 and three consecutive cycle-end state changes within
-  10⁻⁸ + 10⁻⁵ times peak angle (rate divided by Ω). Refuse after 300 cycles
-  without convergence. Turning points check peak roll including transients
-  against limits. Use 256 equally spaced samples for the final harmonic.
+  10⁻⁵ times that cycle’s peak absolute angle. Measure each change as
+  √[(Δφ)² + (Δφ′/Ω)²]. A fixed angular allowance can accept a transient
+  when the wave moment is small. Refuse after 300 cycles without
+  convergence. Turning points check peak roll including transients against
+  limits. Use 256 equally spaced samples for the final harmonic.
 
 ### Why the mean heel matters
 
@@ -237,6 +239,23 @@ All inputs below are synthetic except the damaged-ship comparison.
 | Straight GZ | At the same resonance the integrated first harmonic tends to −0.05i rad. | Relative tolerance 2 × 10⁻⁵ |
 | Piecewise GZ | A slope change from 1 to 1.5 at 1° meets the upper band at 1.25°. The independent peak below is 2.043500°. The opening at 7° governs before the GZ zero at 20°. | Absolute tolerance 0.0001°, margin 4.9565° |
 
+For weak forcing, use the barge below at zero speed with H = 0.01 m,
+T = 22 s, damping 0.02 of critical and GZ = 0.75 φ at 0°, 5° and 20°.
+At heading 0.1°, M/C = 7.255921 × 10⁻⁸ and the coupled impedance
+Z/C = −0.005664055 + 0.046498691i. The straight arm makes |M/Z| the
+exact peak in radians. The floodwater moment is |F| times that peak.
+
+| Quantity at 0.1° | Exact steady response | Integrated from rest |
+|---|---|---|
+| Peak roll | 0.00008875158° | 0.00008875070° |
+| Floodwater moment | 1.131284 N·m | 1.131273 N·m |
+| Floodwater share | 0.150087 | 0.150085 |
+
+Table. Weak forcing with straight GZ. The regression checks all three
+quantities at 0.1°, 0.05° and 0.000001° to a relative tolerance of 2 × 10⁻⁵.
+This checks numerical convergence for these inputs. Forced-wave accuracy
+for a damaged hull remains unestablished.
+
 For the piecewise check, use phase u = Ωt and a = π/180. Divide the equation
 by C to get 0.98 φ″ + 0.20 φ′ + (0.98 + s) φ = 0.01 cos u + s a.
 Start at φ = a moving upward. Propagate the constant-coefficient system for
@@ -291,7 +310,9 @@ rest. An upper branch here means a restart exceeds that peak by over 1%.
 | `--cases 1600 --seed 5 --edge` | 1,131 | 187 | 1.117 | 4.540° (10.380 vs 5.840°) | 2.210 | 0 |
 
 Table. GM-only answers against the integrated GZ roll. Cases refused at the
-1 m probe are excluded from the evaluated count.
+1 m probe are excluded from the evaluated count. Of the remaining cases,
+994 and 498 exceeded the wave-slope limit at the final height, leaving
+685 and 633 respectively for the roll checks.
 
 The largest difference occurs on the lower-edge family with 5° knots,
 damping 0.05 and Te/Tn ≈ 1.130. These fixed starts sample possible

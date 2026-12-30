@@ -313,13 +313,32 @@ class _Equation:
 def _steady_roll(equation: _Equation, natural_period_s: float, start=(0.0, 0.0)):
     """Settle a roll equation with positive periods, starting at rest by default.
 
-    Supply a finite (angle in rad, rate in rad/s) pair inside the angle limit.
-    Require three repeat cycles, then extract the first harmonic.
+    Use finite real SI inputs. Weight, inertia, damping, frequency and angle
+    limit are positive, excitation is nonnegative and extra stiffness is signed.
+    Supply paired GZ vectors at nonnegative heels, and a finite (angle in rad,
+    rate in rad/s) pair inside the angle limit. Require three repeat cycles
+    relative to the cycle peak, then extract the first harmonic.
     """
     if not isinstance(equation, _Equation):
         raise ValueError("equation must be a roll equation")
     natural_period_s = validate.positive("natural_period_s", natural_period_s)
-    period = math.tau / validate.positive("omega", equation.omega)
+    if not isinstance(equation.curve, GZCurve):
+        raise ValueError("equation requires a GZCurve")
+    angles = validate.non_negative_values("heel_deg", equation.curve.heel_deg)
+    arms = validate.finite_values("gz_m", equation.curve.gz_m)
+    if angles.ndim != 1 or arms.ndim != 1:
+        raise ValueError("heel_deg and gz_m must be vectors")
+    equation = _Equation(
+        curve=GZCurve(tuple(angles.tolist()), tuple(arms.tolist())),
+        weight=validate.positive("weight", equation.weight),
+        inertia=validate.positive("inertia", equation.inertia),
+        damping=validate.positive("damping", equation.damping),
+        stiffness=validate.finite("stiffness", equation.stiffness),
+        excitation=validate.non_negative("excitation", equation.excitation),
+        omega=validate.positive("omega", equation.omega),
+        bound_rad=validate.positive("bound_rad", equation.bound_rad),
+    )
+    period = math.tau / equation.omega
     if not 0.1 <= period / natural_period_s <= 10:
         raise ValueError("encounter period outside integration limits")
     step = min(period, natural_period_s) / 32
@@ -333,7 +352,8 @@ def _steady_roll(equation: _Equation, natural_period_s: float, start=(0.0, 0.0))
         solution, peak = equation.cycle(state, step)
         final = solution.y[:, -1]
         error = math.hypot(final[0] - state[0], (final[1] - state[1]) / equation.omega)
-        repeats = repeats + 1 if error <= 1e-8 + 1e-5 * peak else 0
+        # An absolute angle floor can accept a transient in near-following seas.
+        repeats = repeats + 1 if error <= 1e-5 * peak else 0
         if repeats == 3:
             samples = solution.sol(np.arange(256) * period / 256)[0]
             return peak, complex(np.fft.rfft(samples)[1] * 2 / len(samples))
