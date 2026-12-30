@@ -69,6 +69,7 @@ from __future__ import annotations
 import itertools
 import math
 from collections import Counter
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -883,13 +884,17 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
         wave_gap = (f"{NOT_ESTABLISHED}: Hs and Tp; the case has no hydrodynamic set, "
                     "so no waves are written (this is not a calm sea state)")
     elif hs is None or tp is None:
-        reasons = "; ".join(hset[key]["reason"] for key, value in
-                            (("hs_m", hs), ("tp_s", tp))
-                            if value is None and "reason" in hset.get(key, {}))
+        reasons = []
+        for key, value in (("hs_m", hs), ("tp_s", tp)):
+            component = hset.get(key)
+            if value is None and isinstance(component, Mapping):
+                reason = component.get("reason")
+                if isinstance(reason, str) and reason.strip():
+                    reasons.append(reason.strip())
         missing = " and ".join(name for name, value in (("Hs", hs), ("Tp", tp))
                                if value is None)
         wave_gap = (f"{NOT_ESTABLISHED}: {missing} of set {hset.get('set_id')} "
-                    f"({reasons or 'no number given'}), so no waves are written "
+                    f"({'; '.join(reasons) or 'no number given'}), so no waves are written "
                     "(this is not a calm sea state); Hs and Tp are both needed")
     else:
         wave_gap = None

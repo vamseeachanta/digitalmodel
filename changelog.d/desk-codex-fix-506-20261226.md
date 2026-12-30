@@ -1,0 +1,1 @@
+- Incomplete wave inputs now produce a gap in the stability spec. Rotating torque accounts for contact reversals within an element. The drilling guidance distinguishes finite doglegs from small-angle estimates and explains arc-plane sensitivity. Wellpath rejects null tie-in coordinates and stops opposite station pairs before CSV output.

@@ -17,6 +17,7 @@ import math
 
 import pytest
 
+from digitalmodel.well.drilling import torque_drag
 from digitalmodel.well.drilling.torque_drag import (
     StringSection,
     soft_string_profile,
@@ -290,7 +291,8 @@ def test_mapping_inputs_accepted():
     ],
 )
 def test_near_180_degree_interval_dogleg_is_rejected(survey):
-    with pytest.raises(ValueError, match="add intermediate survey stations"):
+    message = "ill-conditioned near 180 deg.*undetermined at 180 deg.*add intermediate survey stations"
+    with pytest.raises(ValueError, match=message):
         soft_string_torque_drag(
             survey, [StringSection(100.0, 300.0, 0.127)], **_common()
         )
@@ -331,3 +333,35 @@ def test_section_lengths_that_do_not_sum_exactly_leave_no_sliver():
     assert out["buoyed_string_weight_kn"] == pytest.approx(buoyed, rel=1e-12)
     for key in ("hook_load_pull_out_kn", "hook_load_run_in_kn", "hook_load_rotate_off_bottom_kn"):
         assert out[key] == pytest.approx(buoyed, rel=1e-9)
+
+
+def test_rotating_contact_reversal_in_build():
+    survey = [(0, 0, 0), (1000, 0, 0), (1030, 3, 0)]
+    sections = [StringSection(150, 1450, 0.2032), StringSection(880, 290, 0.127, 0.1683)]
+    kw = _common(friction_open=0.30)
+    # Hand integration of the rotating force balance on the 30 m arc.
+    # F/R = w_b (sin(phi) - sin(theta)), lateral weight = -w_b sin(theta).
+    phi = math.radians(3)
+    switch = math.asin(math.sin(phi) / 2)
+
+    def primitive(theta):
+        return theta * math.sin(phi) + 2 * math.cos(theta)
+
+    normal = 1450 * BF * (30 / phi) * (2 * primitive(switch) - primitive(0) - primitive(phi))
+    expected = 0.30 * 0.1016 * normal / 1000
+    result = soft_string_torque_drag(survey, sections, **kw)
+    profile = soft_string_profile(survey, sections, mode="rotate", **kw)
+    assert result["surface_torque_off_bottom_knm"] == pytest.approx(expected, rel=1e-4)
+    assert profile.surface_torque_knm == pytest.approx(expected, rel=1e-4)
+
+
+def test_finite_azimuth_change_uses_exact_dogleg():
+    # The horizontal components are perpendicular, so only cos(i)^2 remains.
+    profile = soft_string_profile(
+        [(0, 1, 0), (30, 1, 90)], [StringSection(30, 0, 0.127, 0.17)],
+        mode="rotate", bit_force_kn=100, max_element_length_m=30, **_common(friction_open=0.30),
+    )
+    dogleg = math.acos(math.cos(math.radians(1)) ** 2)
+    assert profile.surface_torque_knm == pytest.approx(0.30 * 0.085 * 100 * dogleg)
+    assert "small-angle approximation" in torque_drag.__doc__
+    assert "cos(da)" in torque_drag.__doc__

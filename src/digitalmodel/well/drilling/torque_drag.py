@@ -27,10 +27,13 @@ The normal force is written as a vector sum rather than the paper's
 component formula, so the sign of the tension term follows the geometry: the
 tension pulls the string toward the centre of curvature and the lateral
 weight pulls it toward the low side; in a build these oppose and in a drop
-they add. For a planar or azimuth-only path the vector sum reduces to
-``N = sqrt((F da sin(theta))^2 + (F dtheta - W sin(theta))^2)`` with
-``dtheta`` the inclination increase down the element. Agreement of this sign
-with the element convention printed in the paper is not checked here.
+they add. For inclination and azimuth increments dtheta and da in radians,
+the small-angle approximation is
+``N = sqrt((F da sin(theta))^2 + (F dtheta - W sin(theta))^2)``.
+For finite station changes the exact dogleg D follows from the tangent
+dot product, ``cos(D) = cos(theta1) cos(theta2) + sin(theta1) sin(theta2) cos(da)``.
+A weightless element under constant tension has N = F D. Agreement of the
+sign with the element convention printed in the paper is not checked here.
 
 Numerics
 --------
@@ -42,6 +45,8 @@ section boundaries and the casing shoe, then into elements no longer than
 the arc, so the rotating hook load equals the buoyed weight times the TVD
 projection exactly. The tension term uses the element-mean tension, solved
 by fixed-point iteration (trapezoidal rule, second order in element length).
+Where rotating contact changes sides, the in-plane load is interpolated
+linearly between the ends and its resultant magnitude integrated for torque.
 
 Buoyancy is the buoyancy-factor form ``w_b = w_air (1 - rho_mud / rho_steel)``
 with the same mud inside and outside the string.
@@ -60,9 +65,10 @@ Limits
 * A survey interval whose dogleg exceeds ``MAX_INTERVAL_DOGLEG_DEG`` (179 deg)
   is rejected: the plane of the minimum-curvature arc is set only by the
   station tangents' departure from antiparallel, so it is undetermined at
-  180 deg and ill-conditioned near it (with a 1 deg departure, a 1 deg change
-  in one station tangent turns the arc plane by about 45 deg). Add
-  intermediate survey stations. The 179 deg limit is a conditioning choice
+  180 deg and ill-conditioned near it. At a 179 deg dogleg, moving one
+  tangent by 1 deg perpendicular to the arc plane rotates the plane by
+  about 45 deg. An in-plane change to 178 deg leaves the plane unchanged.
+  Add intermediate survey stations. The 179 deg limit is a conditioning choice
   of this module, not a value from a standard.
 
 Units: SI. Depth in m, linear weight in N/m, diameters in m, density in
@@ -281,7 +287,7 @@ class _Path:
                     f"{self.md[k]:g} to {self.md[k + 1]:g} m) has a dogleg of "
                     f"{math.degrees(beta):.3f} deg, over the "
                     f"{MAX_INTERVAL_DOGLEG_DEG:g} deg limit: the "
-                    "minimum-curvature arc is undetermined near 180 deg; "
+                    "arc plane is ill-conditioned near 180 deg and undetermined at 180 deg, so "
                     "add intermediate survey stations"
                 )
 
@@ -366,6 +372,33 @@ def _elements(path, sections, bf, shoe_md, mu_cased, mu_open, max_len):
     return elements
 
 
+def _rotating_normal(ta, tb, delta, weight, f_top, f_bottom, midpoint):
+    """Integrate contact magnitude if the load reverses in the arc plane."""
+    if not delta or not weight:
+        return midpoint
+    # In the rotating arc frame the inward normal at the top is
+    # (tb - ta cos(delta)) / sin(delta), and similarly at the bottom.
+    # Forces here are per unit length multiplied by the element length.
+    c = math.cos(delta)
+    scale = weight / math.sin(delta)
+    top = f_top * delta + scale * (tb[2] - c * ta[2])
+    bottom = f_bottom * delta + scale * (c * tb[2] - ta[2])
+    if top * bottom >= 0:
+        return midpoint
+
+    # The out-of-plane weight is constant. Integrate hypot(x, side) as
+    # the in-plane load x varies linearly through zero (two triangles
+    # for a vertical arc plane).
+    side = abs(scale * (ta[0] * tb[1] - ta[1] * tb[0]))
+
+    def area(x):
+        if not side:
+            return 0.5 * x * x
+        return 0.5 * (x * math.hypot(x, side) + side**2 * math.asinh(x / side))
+
+    return (area(abs(top)) + area(abs(bottom))) / abs(top - bottom)
+
+
 def _balance(path, elements, mode, bit_force_n, bit_torque_nm):
     f = bit_force_n
     m = bit_torque_nm
@@ -409,10 +442,8 @@ def _balance(path, elements, mode, bit_force_n, bit_torque_nm):
             raise RuntimeError(
                 "element balance did not converge; reduce max_element_length_m"
             )
-        fm = 0.5 * (f + f_top)
-        lat = (fm * d[0] + w_lat[0], fm * d[1] + w_lat[1], fm * d[2] + w_lat[2])
-        normal = math.sqrt(_dot(lat, lat))
         if mode == "rotate":
+            normal = _rotating_normal(ta, tb, delta, weight, f_top, f, normal)
             m = m + el.mu * normal * el.radius
         f = f_top
         md.append(el.top_md)

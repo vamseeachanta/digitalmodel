@@ -21,7 +21,7 @@ import math
 
 import pytest
 
-from digitalmodel.well.wellpath.workflow import minimum_curvature_survey
+from digitalmodel.well.wellpath.workflow import minimum_curvature_survey, router
 
 
 def _dm(degrees: int, minutes: int) -> float:
@@ -152,3 +152,19 @@ def test_near_antiparallel_accepted_pair_follows_the_semicircle():
     last = minimum_curvature_survey(stations)["stations"][-1]
     assert last["east"] == pytest.approx(200.0 / math.pi, rel=1e-6)
     assert last["tvd"] == pytest.approx(0.0, abs=1e-5)
+
+
+@pytest.mark.parametrize("key", ["tvd", "north", "east"])
+def test_tie_in_defaults_only_omitted_coordinates(key):
+    stations = [_station(1000, 0, 0), _station(1030, 0, 0)]
+    last = minimum_curvature_survey(stations, tie_in={"tvd": 950})["stations"][-1]
+    assert (last["tvd"], last["north"], last["east"]) == (980, 0, 0)
+    with pytest.raises(ValueError, match=f"tie_in[.]{key}"):
+        minimum_curvature_survey(stations, tie_in={key: None})
+
+
+def test_router_rejects_antiparallel_stations_before_writing(tmp_path):
+    stations = [_station(0, 87, 5), _station(100, 93, 185)]
+    with pytest.raises(ValueError, match="180 degrees"):
+        router({"wellpath": {"stations": stations, "output_dir": tmp_path}})
+    assert not list(tmp_path.iterdir())

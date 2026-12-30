@@ -232,3 +232,18 @@ def test_cited_set_names_no_missing_waves():
                                       water_depths_m=[1500])
     gaps = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)["metadata"]["gaps"]
     assert not [g for g in gaps if "no waves are written" in g]
+
+
+@pytest.mark.parametrize("key", ["hs_m", "tp_s"])
+@pytest.mark.parametrize("component", [
+    None, float("nan"), {"value": None, "reason": None}, {"value": None, "reason": "  "},
+])
+def test_missing_wave_component_without_reason(key, component):
+    sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
+                                      water_depths_m=[1500])
+    sets[0][key] = component
+    data = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)
+    assert "waves" not in data["environment"]
+    assert data["metadata"]["status"] == "incomplete"
+    gaps = [g for g in data["metadata"]["gaps"] if "no waves are written" in g]
+    assert len(gaps) == 1 and "no number given" in gaps[0]

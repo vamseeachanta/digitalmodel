@@ -13,7 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("wellpath") or {}
-    stations = _stations(settings)
+    stations = _checked_stations(settings.get("stations"))
     dls_normalization = _positive_float(settings, "dls_normalization", 30.0)
 
     rows = _minimum_curvature_survey(stations, dls_normalization)
@@ -57,10 +57,11 @@ def minimum_curvature_survey(
     ``stations`` are mappings with ``measured_depth_m``, ``inclination_deg``
     and ``azimuth_deg``; lengths may be in any one unit (metres or feet), and
     every length in the result is in that unit. The first station is the
-    tie-in point; ``tie_in`` gives its ``tvd``, ``north`` and ``east`` (zero
-    by default). Dogleg severity is in degrees per ``dls_course_length``
-    (30 m by default). Vertical section is the horizontal position projected
-    on ``vertical_section_azimuth_deg``.
+    tie-in point. Omitted ``tie_in`` coordinates (``tvd``, ``north``, ``east``)
+    default to zero. An explicit null coordinate raises ``ValueError``.
+    Dogleg severity is in degrees per ``dls_course_length`` (30 m by default).
+    Vertical section is the horizontal position projected on
+    ``vertical_section_azimuth_deg``.
 
     Raises ``ValueError`` for fewer than two stations, a measured depth that
     does not increase, an inclination outside 0 to 180 degrees, or a dogleg
@@ -121,8 +122,8 @@ def _tangent(station: dict[str, float]) -> tuple[float, float, float]:
 def _checked_tie_in(tie_in: dict[str, float] | None) -> dict[str, float]:
     tie = {"tvd": 0.0, "north": 0.0, "east": 0.0}
     for key in tie:
-        if tie_in is not None and tie_in.get(key) is not None:
-            tie[key] = _finite(tie_in[key], f"tie_in.{key}")
+        if tie_in is not None and key in tie_in:
+            tie[key] = _required_float(tie_in, key, "tie_in")
     return tie
 
 
