@@ -47,6 +47,8 @@ from typing import (
     Tuple,
 )
 
+import numpy as np
+
 from digitalmodel.common import validate
 from digitalmodel.naval_architecture.kcs_geometry import (
     SurfaceCheck,
@@ -121,8 +123,10 @@ def prepare_appendage(
     Supply a nonempty region name, finite real XYZ triangles, positive
     scale, a signed horizontal axis, three finite offsets and nonnegative
     weld tolerance. Boolean ``force`` permits an open mesh. Each closed
-    edge-connected component must enclose volume distinguishable from
-    coordinate conversion and flux summation roundoff.
+    edge-connected component must enclose measurable volume at float32
+    render-mesh precision. Closed components within one appendage require
+    non-overlapping box interiors. This can exclude separate shapes with
+    overlapping bounds until cavity containment is supported.
     """
     from scipy.cluster.hierarchy import DisjointSet
 
@@ -157,9 +161,14 @@ def prepare_appendage(
 
     if len({tuple(sorted(tri)) for tri in tris}) != len(tris):
         raise ValueError(f"appendage {name!r} has duplicate faces")
-    # Use the same vertex precision for closure, connectivity and winding.
-    quantise = 9
-    check = check_surface(tris, quantise=quantise)
+    # Only welding may identify distinct vertices. If the surface check's
+    # decimal keys merge even one pair, its closure and winding would refer
+    # to a different mesh from the one used for volume and export.
+    check = check_surface(tris)
+    if check.vertex_count != len({p for tri in tris for p in tri}):
+        raise hull_ingest.NotWatertightError(
+            f"appendage {name!r} has an unresolved seam after welding"
+        )
     if not check.closed and not force:
         raise hull_ingest.NotWatertightError(
             f"appendage {name!r} is not closed: {check.open_edge_count} open "
@@ -178,25 +187,42 @@ def prepare_appendage(
     # Sharing a vertex alone does not join two shells.
     components = DisjointSet(range(len(tris)))
     first_face = {}
-    for i, tri in enumerate(tris):
-        a, b, c = (tuple(round(x, quantise) for x in p) for p in tri)
+    for i, (a, b, c) in enumerate(tris):
         for u, v in ((a, b), (b, c), (c, a)):
             edge = (u, v) if u < v else (v, u)
             components.merge(i, first_face.setdefault(edge, i))
 
+    closed_bounds = []
+    precision = np.finfo(np.float32)
+    relative_step = float(precision.eps)
+    minimum_step = float(precision.smallest_subnormal) * scale_to_m
     for indices in components.subsets():
         order = sorted(indices)
         shell = [tris[i] for i in order]
-        if not check.closed and not check_surface(shell, quantise=quantise).closed:
+        if not check.closed and not check_surface(shell).closed:
             continue  # force permits this open component only
-        shell = orient_consistently(shell, quantise=quantise)
         lo, hi = _bounds(shell)
+        # Orienting a cavity outward would add its volume. Only give shells
+        # independent windings when their boxes establish separation.
+        if any(
+            all(a < d and c < b for a, b, c, d in zip(lo, hi, low, high))
+            for low, high in closed_bounds
+        ):
+            raise ValueError(
+                f"appendage {name!r} has overlapping component bounds "
+                "and may contain nested shells"
+            )
+        closed_bounds.append((lo, hi))
+        shell = orient_consistently(shell)
         volume = enclosed_volume(shell, hi[2])
-        # A coordinate can round by a step at its absolute magnitude, even
-        # when the span is tiny. Sweep each box face by that step (m³),
-        # then allow one box-volume step per term in the flux sum.
+        # Rhino stores float32 even when the reader returns Python floats.
+        # Bound one source step per axis in metres before translation, sweep
+        # the box faces by those steps, then allow for the float64 flux sum.
         dx, dy, dz = (b - a for a, b in zip(lo, hi))
-        ux, uy, uz = (max(math.ulp(a), math.ulp(b)) for a, b in zip(lo, hi))
+        ux, uy, uz = (
+            max(relative_step * max(abs(a), abs(b)), minimum_step)
+            for a, b in zip(lo, hi)
+        )
         coordinate_error = ux * dy * dz + uy * dx * dz + uz * dx * dy
         roundoff = coordinate_error + len(shell) * math.ulp(dx * dy * dz)
         if not math.isfinite(volume) or volume <= roundoff:

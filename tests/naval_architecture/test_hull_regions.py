@@ -772,6 +772,47 @@ def test_solid_cannot_hide_a_separate_flat_component(tmp_path):
     assert not (tmp_path / "fin.stl").exists()
 
 
+@pytest.mark.parametrize("inner_first", [False, True])
+def test_nested_appendage_shells_are_refused(tmp_path, inner_first):
+    # The cavity subtracts 1 × 0.5 × 1 from 2 × 1 × 2, leaving 3.5 m³.
+    inner = closed_box((-0.5, 0.5), (-0.25, 0.25), (1.5, 2.5))
+    cavity = [tri[::-1] for tri in inner]
+    faces = cavity + FIN if inner_first else FIN + cavity
+    with pytest.raises(ValueError, match="nested"):
+        ingest(tmp_path, appendages={"fin": faces})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_unwelded_seam_cannot_close_by_rounding(tmp_path):
+    # Both versions of a lie in z = x + y + 2, but they are distinct.
+    a, b = (-1, 0, 1), (0, 0, 2)
+    c, d = (-1, 1, 2), (0, 1, 3)
+    a1 = (-1 + 1e-10, 0, 1 + 1e-10)
+    faces = [(a1, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    with pytest.raises(NotWatertightError, match="seam"):
+        ingest(tmp_path, appendages={"fin": faces}, weld_tolerance=np.int32(0))
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_appendage_requires_a_complete_height_column():
+    missing = np.ma.array(FIN, mask=False)
+    missing[:, :, 2] = np.ma.masked
+    with pytest.raises((TypeError, ValueError)):
+        _prepare(missing)
+
+
+def test_render_mesh_precision_cannot_give_a_plane_volume(tmp_path):
+    # Float32 storage of z = 2.1 + 0.1(x+y) leaves a determinant of
+    # 2**-22 m³. Rhino returns the stored coordinates as Python floats.
+    a, b = (-1, 0, 2), (0, 0, 2.1)
+    c, d = (-1, 1, 2.1), (0, 1, 2.2)
+    raw = np.array([(a, b, c), (a, d, b), (a, c, d), (b, d, c)], dtype=np.float32)
+    faces = [tuple(map(tuple, tri)) for tri in raw.tolist()]
+    with pytest.raises(ValueError, match="volume"):
+        ingest(tmp_path, appendages={"fin": faces})
+    assert not (tmp_path / "fin.stl").exists()
+
+
 def test_two_solids_with_opposite_winding_add_their_volumes():
     from digitalmodel.naval_architecture.kcs_geometry import enclosed_volume
 
