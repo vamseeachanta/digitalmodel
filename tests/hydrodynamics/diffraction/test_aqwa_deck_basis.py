@@ -13,6 +13,7 @@ import math
 import os
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.diffraction.aqwa_deck_basis import (
@@ -232,3 +233,45 @@ def test_ten_second_frequency_cards(tmp_path, card, value):
     deck = tmp_path / "grid.dat"
     deck.write_text(f"          FDR1\n     1{card}    1    1{value:10}\n END\n")
     assert read_aqwa_basis(deck).frequencies_rad_s == pytest.approx([math.pi / 5])
+
+
+def test_blank_indexed_frequency_is_refused(tmp_path):
+    # Second-reader round 2, point 1: FREQ 2 declares no value.
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    "     1FREQ    1    1       0.3\n"
+                    "     1FREQ    2    2\n"
+                    "     1DIRN    1    1         0\n END\n")
+    with pytest.raises(ValueError, match="Deck-6 card"):
+        read_aqwa_basis(deck)
+
+
+def test_deck7_frequency_cross_check_is_not_a_declaration(tmp_path):
+    # Second-reader round 2, point 2: AQWA 2025 R1 section 11.5.1.
+    # 0.1 Hz * 2 pi = 0.628318531 rad/s.
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    "     1HRTZ    1    1       0.1\n"
+                    " END  DIRN    1    3         0        90       180\n"
+                    "          WFS1\n"
+                    "      HRTZ         1       0.1\n END\n")
+    basis = read_aqwa_basis(deck)
+    assert basis.frequencies_rad_s == pytest.approx([0.628318531])
+
+
+@pytest.mark.parametrize("structure", [
+    True, np.bool_(True), float("nan"), 0, -1, 1.5, 1 + 0j, "1",
+    np.timedelta64(1, "s"), np.ma.masked])
+def test_structure_domain_is_refused(tmp_path, structure):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n     1HRTZ    1    1       0.1\n END\n")
+    with pytest.raises((TypeError, ValueError)):
+        read_aqwa_basis(deck, structure=structure)
+
+
+@pytest.mark.parametrize("structure", [1, np.int32(1), 1.0])
+def test_structure_accepts_whole_numbers(tmp_path, structure):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n     1HRTZ    1    1       0.1\n END\n")
+    assert read_aqwa_basis(deck, structure=structure).frequencies_rad_s == \
+        pytest.approx([0.628318531])

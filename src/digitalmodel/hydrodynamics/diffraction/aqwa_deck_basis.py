@@ -32,6 +32,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from digitalmodel.common import validate
+
 __all__ = [
     "AmbiguousDeck",
     "AqwaBasis",
@@ -337,12 +339,25 @@ def read_aqwa_basis(
         coordinates, additional damping -- is per structure, and assembling
         them across bodies produces a basis that looks valid and is not.
         Use :func:`structures_in_deck` to see what a deck offers.
+        Accepted: ``None`` or a positive whole number (Python or NumPy
+        integer, or a whole-valued float). Booleans, NaN, complex, timedelta
+        and text are refused through :mod:`digitalmodel.common.validate`.
+
+    Frequencies come only from ``HRTZ``, ``FREQ`` and ``PERD`` cards inside
+    ``FDRn`` blocks (Deck 6); every such card, including one with a blank
+    value field, is checked by the shared Deck 6 reader. Deck 7 records with
+    the same names cross-check an existing frequency and are not read here.
     """
     path = Path(path)
     text = path.read_text(errors="replace")
     lines = text.splitlines()
 
     present = structures_in_deck(path)
+    if structure is not None:
+        number = validate.positive("structure", structure)
+        if not number.is_integer():
+            raise ValueError(f"structure must be a whole number, got {structure!r}")
+        structure = int(number)
     if structure is None:
         if len(present) > 1:
             raise AmbiguousDeck(
@@ -369,6 +384,9 @@ def read_aqwa_basis(
     notes: list[str] = []
     several = len(present) > 1
     block: int | None = None
+    # Deck 6 frequency declarations live only in FDRn blocks (AQWA Reference
+    # Manual 2025 R1, section 10.3); Deck 7 HRTZ/FREQ/PERD cross-check them.
+    in_fdr = False
 
     for raw in lines:
         line = raw.rstrip()
@@ -376,10 +394,17 @@ def read_aqwa_basis(
         header = _block_structure(raw)
         if header is not False:
             block = header
+            in_fdr = header is not None and body.upper().startswith("FDR")
             continue
         if _is_block_end(raw):
             block = None
+            in_fdr = False
             continue
+        # END in columns 2-4 closes the block after this last data card.
+        closes = raw[1:4].upper() == "END"
+        fdr_card = in_fdr
+        if closes:
+            in_fdr = False
         if body.startswith("*"):
             if "Unit System" in line:
                 unit_system = line.split(":", 1)[-1].strip()
@@ -436,7 +461,8 @@ def read_aqwa_basis(
         elif token == "ZLWL":  # nosec B105 # Input-deck grammar keyword, not authentication data.
             v = _floats(body)
             waterline = v[0] if v else None
-        elif keyword in ("HRTZ", "FREQ", "PERD") and mine and raw[20:].strip():
+        elif keyword in ("HRTZ", "FREQ", "PERD") and mine and fdr_card:
+            # Blank values go on too, so the shared reader refuses them.
             if stray:
                 refuse()
             frequency_cards.append(raw)
