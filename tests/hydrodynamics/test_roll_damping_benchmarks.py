@@ -525,3 +525,37 @@ def test_boolean_measurements_cannot_grade_green(values):
     bands = {key: rb.Band(key, "test", 1, 5, "synthetic")}
     with pytest.raises(rb.RollDampingDataError):
         rb.verdict(key, *values, criteria=bands)
+
+
+def test_large_amplitude_method_and_agreement_sources():
+    sources = rb.load_sources()
+    row = next(r for r in rb.load_method_matrix() if r.scenario_id == "large-amplitude")
+    assert "Bassler, Reed and Brown (2010)" in row.primary_method
+    assert sources["bassler-reed-brown2010"]["link"].endswith("ISSW_2010_s09-p1.pdf")
+    assert "Yildiz, Yurtseven and Katayama (2016)" in row.cross_check
+    assert sources["yildiz2016"]["link"].endswith("6_3_Yildiz_ISSW2016.pdf#page=8")
+
+
+def test_irregular_sea_iteration_is_an_assumption():
+    row = next(r for r in rb.load_method_matrix() if r.scenario_id == "irregular-seas-fd")
+    assert "assumed" in row.basis and "pending verification" in row.basis
+    assert "6.6" not in rb.load_sources()["dnv-rp-c206"]["citation"]
+
+
+def test_eq35_eddy_part_against_no_keel_total():
+    study = _study()
+    row = next(r for r in study.reproduction_verdicts(study.reproduction()) if r["row"] == "8")
+    # Chakrabarti (2001), pp. 930-931 gives the total without keels.
+    assert row["reference"] == 14.0
+    assert row["calculated"] == pytest.approx(18.3078, abs=0.0001)
+    assert "eddy" in row["item"] and "total" in row["item"]
+    assert row["quantity"] == "partial_vs_measured_total"
+    assert row["one_sided"] and row["colour"] == "amber"
+
+
+def test_period_cannot_use_a_one_sided_damping_band():
+    bands = rb.load_acceptance_criteria()
+    assert rb.verdict("natural_period", 5, 10)["colour"] == "red"
+    with pytest.raises(rb.RollDampingDataError, match="quantity"):
+        rb.verdict("natural_period", 5, 10,
+                   criteria={"natural_period": bands["partial_vs_measured_total"]})

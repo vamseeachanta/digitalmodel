@@ -123,6 +123,14 @@ def prepare_models(basis, source, output):
     from digitalmodel.solvers.orcaflex.yaml_validator import OrcaFlexYAMLValidator
     from digitalmodel.workflows.structure_installation_prepare import _dependencies
 
+    class ModelLoader(OrcaFlexLoader):
+        def construct_mapping(self, node, deep=False):
+            self.flatten_mapping(node)
+            keys = [self.construct_object(key, deep=deep) for key, _ in node.value]
+            if len(set(keys)) != len(keys):
+                raise ValueError("Source model contains a duplicate mapping key")
+            return super().construct_mapping(node, deep=deep)
+
     cases = build_cases(basis)
     source, output = Path(source), Path(output)
     if output.exists():
@@ -144,7 +152,7 @@ def prepare_models(basis, source, output):
         snapshot.write_bytes(raw)
         if not validator.validate_file(snapshot).valid:
             raise ValueError("Source model failed YAML validation")
-        model = yaml.load(raw.decode("utf-8-sig"), Loader=OrcaFlexLoader)
+        model = yaml.load(raw.decode("utf-8-sig"), Loader=ModelLoader)
         if not isinstance(model, dict):
             raise ValueError("A complete model mapping is required")
         if model.get("General", {}).get("UnitsSystem") != "SI":
@@ -205,8 +213,13 @@ def prepare_models(basis, source, output):
 
 def _checks(record, criteria):
     metrics = {}
-    for metric in record.get("metrics", []):
-        key = (metric["name"], metric["phase"])
+    supplied = record.get("metrics")
+    for metric in supplied if isinstance(supplied, (list, tuple)) else ():
+        if not isinstance(metric, dict):
+            continue
+        key = (metric.get("name"), metric.get("phase"))
+        if not all(isinstance(part, str) for part in key):
+            continue
         if key in metrics:
             raise ValueError("Duplicate phase metric")
         metrics[key] = metric
@@ -224,7 +237,7 @@ def _checks(record, criteria):
             "value": None,
             "status": PENDING,
         }
-        if metric is not None and metric["unit"] == limit["unit"]:
+        if metric and metric.get("unit") == limit["unit"] and metric.get("value") is not None:
             value = _number(metric["value"], signed=True)
             passed = (
                 within_limit(value, limit["value"])
@@ -299,7 +312,7 @@ def assess_sweep(basis, records, weather=None):
         state_matches = record.get("sea_state") == {
             key: case[key] for key in ("hs_m", "tp_s", "wave_direction_deg")
         }
-        checks = _checks(record, criteria)
+        checks = _checks(record if evidence_matches and state_matches else {}, criteria)
         statuses = [check["status"] for check in checks]
         status = (
             PENDING
@@ -336,6 +349,7 @@ def assess_sweep(basis, records, weather=None):
     return {
         "basis_id": basis["basis_id"],
         "purpose": basis["purpose"],
+        "model_sha256": basis["model_sha256"],
         "solver_versions": sorted(v for v in versions if isinstance(v, str)),
         "cases": cases,
         "levels": levels,
@@ -395,6 +409,18 @@ def build_report(basis, result, *, date):
         render_html,
     )
     from digitalmodel.reporting.thickness import revision_section
+
+    if any(result.get(key) != basis[key] for key in ("basis_id", "purpose", "model_sha256")):
+        raise ValueError("Result does not match the supplied basis")
+    expected_cases = build_cases(basis)
+    expected_checks = _checks({}, _criteria(basis))
+    if len(result["cases"]) != len(expected_cases):
+        raise ValueError("Case count differs from the supplied basis")
+    for case, expected in zip(result["cases"], expected_cases):
+        if any(case.get(key) != value for key, value in expected.items()):
+            raise ValueError("Sea state differs from the supplied basis")
+        if [dict(check, value=None, status=PENDING) for check in case["checks"]] != expected_checks:
+            raise ValueError("Criteria differ from the supplied basis")
 
     rows = [
         [

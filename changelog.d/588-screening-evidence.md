@@ -1,0 +1,1 @@
+- Lowering screens withhold mismatched or incomplete evidence and reject stale reports and duplicate model keys. Buoy links and roll damping bands now reject invalid inputs. The worked examples clarify geometry precision, damping sources, pump travel and buoy equilibrium.
