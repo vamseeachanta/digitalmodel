@@ -70,8 +70,13 @@
     "revision": "N"
   },
   {
-    "change": "Mark the 3 t minimum for the offshore dynamic factor and the constant R60 design factor from 50 t as assumed. The lift calculations are unchanged.",
+    "change": "Separate API tension ratios from E301 stresses when comparing fatigue results. Record Morison shears and their ratios to 13 significant digits for reproducible reports.",
     "date": "2026-12-29",
     "revision": "O"
+  },
+  {
+    "change": "Mark the 3 t minimum for the offshore dynamic factor and the constant R60 design factor from 50 t as assumed. The lift calculations are unchanged.",
+    "date": "2026-12-29",
+    "revision": "P"
   }
 ]

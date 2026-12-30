@@ -14,8 +14,18 @@ The second temperature is the fluid temperature entering the condenser.
 
 from dataclasses import dataclass
 
+from digitalmodel.common import validate
+
+
+def _positive(name: str, value: float) -> float:
+    try:
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+
 
 def _biquadratic(coefficients: tuple[float, ...], x: float, y: float) -> float:
+    x = float(x)
     a, b, c, d, e, f = coefficients
     return a + b * x + c * x * x + d * y + e * y * y + f * x * y
 
@@ -34,6 +44,7 @@ class ChillerCurve:
     min_unloading: float
 
     def check_supply(self, supply: float) -> None:
+        supply = _positive("chw_supply_c", supply)
         low, high = self.supply_limits
         if not low <= supply <= high:
             raise ValueError(
@@ -42,6 +53,9 @@ class ChillerCurve:
 
     def available_kw(self, supply: float, inlet: float, reference_kw: float) -> float:
         """Capacity at the two fluid temperatures [degC]."""
+        self.check_supply(supply)
+        inlet = _positive(self.inlet_field, inlet)
+        reference_kw = _positive("reference_kw", reference_kw)
         low, high = self.inlet_limits
         if not low <= inlet <= high:
             raise ValueError(
@@ -56,6 +70,10 @@ class ChillerCurve:
         self, supply: float, inlet: float, available: float, demand_kw: float
     ) -> float:
         """Compressor input for a positive mechanical load [kW]."""
+        self.check_supply(supply)
+        inlet = _positive(self.inlet_field, inlet)
+        available = _positive("available", available)
+        demand_kw = _positive("demand_kw", demand_kw)
         if not self.eir_min_inlet <= inlet <= self.inlet_limits[1]:
             raise ValueError(f"{self.inlet_field} outside EIRFT limits for {self.case}")
         # Assumed maximum continuous PLR of 1. No overload credit.

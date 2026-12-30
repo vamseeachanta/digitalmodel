@@ -19,8 +19,10 @@ other sudden failures can occur without a measurable warning.
 """
 
 from dataclasses import dataclass
-from math import exp, isfinite
+from math import exp, isclose, isfinite
 from typing import Mapping, Sequence
+
+from digitalmodel.common.validate import finite_values
 
 
 @dataclass(frozen=True)
@@ -222,9 +224,10 @@ def evaluate(time_s: Sequence[float], channels: Mapping[str, Sequence[float]],
     is seconds. No conversion, smoothing, extrapolation or preload-hold inference
     is performed. Supply only the phase in which a configured rule is applicable.
     """
-    if not time_s or any(not isfinite(t) for t in time_s):
+    clock = finite_values("clock", time_s)
+    if clock.ndim != 1 or not clock.size:
         raise ValueError("a nonempty finite clock is required")
-    gaps = [b - a for a, b in zip(time_s, time_s[1:])]
+    gaps = [b - a for a, b in zip(clock, clock[1:])]
     if any(dt <= 0 for dt in gaps):
         raise ValueError("clock must increase strictly")
     if len({r.name for r in rules}) != len(rules):
@@ -233,10 +236,11 @@ def evaluate(time_s: Sequence[float], channels: Mapping[str, Sequence[float]],
     for rule in rules:
         if rule.channel not in channels:
             raise ValueError(f"missing channel: {rule.channel}")
-        values = channels[rule.channel]
-        if len(values) != len(time_s) or any(not isfinite(v) for v in values):
+        values = finite_values(f"invalid measurements: {rule.channel}", channels[rule.channel])
+        if values.shape != clock.shape:
             raise ValueError(f"invalid measurements: {rule.channel}")
-        if any(dt > rule.max_gap_s for dt in gaps):
+        if any(dt > rule.max_gap_s and not isclose(dt, rule.max_gap_s, rel_tol=1e-14)
+               for dt in gaps):
             raise ValueError(f"data gap exceeds input limit: {rule.channel}")
         count = 0
         for i, t in enumerate(time_s):
@@ -253,7 +257,8 @@ def evaluate(time_s: Sequence[float], channels: Mapping[str, Sequence[float]],
                     value = 2 * (value - previous) / (gaps[i - 1] + gaps[i - 2])
             if not isfinite(value):
                 raise ValueError(f"nonfinite derived metric: {rule.channel}")
-            count = count + 1 if value >= rule.threshold else 0
+            crossed = value >= rule.threshold or isclose(value, rule.threshold, rel_tol=1e-14)
+            count = count + 1 if crossed else 0
             if count >= rule.persistence:
                 alerts.append(Alert(rule.name, t, value, rule.unit))
                 break

@@ -263,7 +263,7 @@
   "X70": 485.0,
   "X80": 555.0
  },
- "build_seconds": 60.6,
+ "build_seconds": 124.5,
  "hand_cells": [
   {
    "cell": "H1 thermal force E A alpha dT",

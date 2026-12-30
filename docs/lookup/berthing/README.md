@@ -88,14 +88,14 @@ The tool `berthing_energy` (server aceengineer 1.0.0; checked at commit c6f946f,
 
 ## How to read the table
 
-- **Build.** `python scripts/lookup/build_berthing_table.py` writes the tables (CSV, Parquet, meta JSON) and their violation lists to `reports/lookup/berthing/` (git-ignored), and `summary.json` here. The full build took 13 to 21 s on the machines measured.
-- **Look up.** `berthing.lookup_energy(table, outputs, **point)` interpolates multilinearly.
+- **Build.** `python scripts/lookup/build_berthing_table.py` writes the tables (CSV, Parquet, meta JSON) and their violation lists to `reports/lookup/berthing/` (git-ignored), and `summary.json` here.
+- **Look up.** `berthing.lookup_energy(table, outputs, **point)` checks the surrounding cells first. For trusted points between nodes, it calls the underlying method for `pianc2002` and `velocity`. It also calls the energy equation when velocity lies between nodes or the request includes `log10_energy`. This preserves the hull geometry, the log-log velocity curve and the quadratic dependence on speed.
   - **Accepted input.** Each point value must be a finite real number: `int`, `float`, or a NumPy integer or float scalar, also as a 0-d array. Booleans, wrapped or not (`True`, `np.bool_`, `np.array(True)`), raise `ValueError`. Masked arrays (masked or not, including `np.ma.masked`), arrays of one or more elements, complex numbers, NumPy timedeltas and datetimes (scalars or 0-d arrays, in any unit), strings and `None` raise `TypeError`. NaN, infinity, an integer too large for a float, negative values, and zero where the input must be positive raise `ValueError`. Zero is allowed only for the berthing angle and contact position (`pianc2002`) and the `cc` table's KC/D and angle. The cell functions and grid values follow the same rules. `ship_dimensions` requires positive displacement and proportions, with 0 < Cb ≤ 1. Direct cells require angles from 0° up to but excluding 90° and a contact in the forward half (0 ≤ x/LBP ≤ 0.5). Zero or non-finite dimensions, energies and utilisation raise `ValueError` before a verdict is returned.
   - A custom grid can span both Cb advisory limits with both endpoints flagged. If their flag disagrees with the requested Cb, the lookup is untrusted.
   - A missing input raises `KeyError` naming it. A point key that the table does not sweep (for example `rated_energy_knm`, `structure` or a misspelt name) raises `ValueError`; it is never dropped. Call the cell function for such an input.
   - Its result has `trusted = False` outside the grid or across a flag edge. In the step tables (`cc`, `cs`) it is also untrusted when the cell's corners differ in a requested output (`"step in <output>"` in `flag_boundary`). Example: Cs at 0.150000000075 m, between the probes 0.15 and 0.15000000015 m. Interpolation would give 0.95, where the direct value is 1.0. Then call the cell function directly (`energy_cell`, `pianc_cell`, `cc_cell`, `cs_cell`). Where the corners agree, their value is returned exactly.
   - A non-finite interpolated value raises `ValueError`.
-- **Interpolation error.** These are random points drawn with seed 192, 400 per output. Only the points where the lookup is trusted are scored.
+- **Lookup comparison.** With seed 192 and 400 points per output, the returned values match direct calls at all 317 trusted energy points and all 400 points for each PIANC output tested. Both paths use the same method between nodes. The zero differences in `summary.json` measure agreement only. The table below records the earlier errors from multilinear interpolation alone at the same points.
 
   | Table, output | Trusted points | Relative error: median | p99 | max |
   |---|---:|---:|---:|---:|
@@ -105,7 +105,7 @@ The tool `berthing_energy` (server aceengineer 1.0.0; checked at commit c6f946f,
 
   All 400 `pianc2002` points are trusted. In the first build, 14 and 18 of them fell in the band between Cb 0.85 and 0.90, where the module's roundoff flag flipped. Main now treats any bool output as a lookup flag (#6527), so `cb_flag_module` is stored as a number; as a bool it would make 30 and 46 of these points untrusted again.
 
-  E is quadratic in v, so the `energy` table is a verification table. The recorded direct call took 18.8 µs on average. Timings depend on the machine. In `pianc2002`, interpolate `factor_product` (Ce × Cm × Cs × Cc) and multiply it by 0.5 M v². Do not interpolate the energy across the two-value velocity axis.
+  For example, at 0.2 m/s halfway between 0.1 and 0.3 m/s, linear interpolation of energy uses a mean squared speed of 0.05 m²/s². The actual squared speed is 0.04 m²/s². That difference overstates energy by 25%. Use `lookup_energy` or the direct cell function for intermediate points.
 - **Ranges and refusals.** `range_probes()` lists what each energy function does with an out-of-range factor or a boolean; today both refuse all 10 probes. `KNOWN_CAUSES` records the issue that each gap was filed under, and `FIXED_BY` the pull request that fixed it. A test compares the published `summary.json` probes with the live ones.
 
 ## Sources

@@ -371,3 +371,12 @@ def test_sample_count_must_fit_in_a_list():
 
     with pytest.raises(ValueError, match="points"):
         _check_points(sys.maxsize + 1)
+
+
+@pytest.mark.parametrize("axis", [b"0", bytearray(b"0")])
+def test_grid_does_not_read_encoded_zero_as_48_kelvin(axis):
+    grid = {"delta_t_k": axis, "delta_p_mpa": [0], "lay_tension_mn": [0]}
+    with pytest.raises(ValueError, match="delta_t_k"):
+        te.build_lay_table(grid, refine=False)
+    # E A alpha dT = 0 at zero temperature rise.
+    assert te.build_lay_table({**grid, "delta_t_k": [0]}, refine=False)[0]["thermal_force_mn"] == 0

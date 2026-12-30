@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common._screening import require_positive
 from digitalmodel.fatigue.assessment import (
     AssessmentInput, AssessmentResult, CurveName, assess_fatigue,
 )
@@ -45,8 +46,7 @@ def _stress_history(
         raise ValueError("radius history requires at least two samples")
     if any(not math.isfinite(radius) or radius == 0 for radius in radii):
         raise ValueError("signed bend radii must be finite and nonzero")
-    if not math.isfinite(youngs_modulus) or youngs_modulus <= 0:
-        raise ValueError("Young's modulus must be finite and positive")
+    youngs_modulus = require_positive("youngs_modulus", youngs_modulus)
     if not math.isfinite(scf) or scf < 1:
         raise ValueError("stress concentration factor must be finite and >= 1")
     if not all(math.isfinite(value) for value in (
