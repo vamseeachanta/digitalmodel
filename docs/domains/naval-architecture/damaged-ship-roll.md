@@ -23,7 +23,7 @@ Screening result. Verify with a qualified engineer before use. Use for planning
 only. Do not use aboard for emergency decisions or in place of damage stability
 rules. No regulatory acceptance or tow clearance follows from an angle margin.
 
-Digitalmodel, issue #9478, slice 1, revision 3, updated 30 December 2026.
+Digitalmodel, issue #9478, slice 1, revision 4, updated 30 December 2026.
 The [calculation](../../../src/digitalmodel/naval_architecture/damaged_ship_roll.py)
 and [worked tests](../../../tests/naval_architecture/test_damaged_ship_roll.py)
 run with `python -m pytest tests/naval_architecture/test_damaged_ship_roll.py`.
@@ -119,10 +119,13 @@ zero is at x ≈ 0.778.
 
 ### Limits and interpretation
 
-* `damage_stability_screening.damage_gz_analysis` finds the first end of
-  positive GZ, bounded by table coverage. Report vanishing only when a zero
-  or crossing exists. The available range ends at the earliest of that bound,
-  downflooding and any supplied limit. Margin equals that end minus peak roll.
+* Starting from upright, follow the positive GZ segments to the first zero.
+  A zero at a knot ends the range even if the next arm is positive. For a
+  sign change, interpolate the zero on that segment. For example, a drop
+  from 0.05 m at 3° to −0.03 m at 6° gives 3° + 3° × 0.05/0.08 = 4.875°.
+  If GZ stays positive through the last knot, the table ends there and the
+  vanishing angle is unknown. Downflooding or a supplied limit can shorten
+  the available range. Margin equals the available range end minus peak roll.
 * The 10% criterion comes from #9478. Find the first exit of GZ from
   [0.9 GM φ, 1.1 GM φ] by intersecting each linear segment with the band.
   The linear amplitude is kept as a diagnostic only.
@@ -201,7 +204,7 @@ The minimum exceeds 4.6°, so the entire cycle stays on that segment. The
 
 ### GM-only peak including the mean
 
-Let P = max |φ|, Zₙ = C + K − J(nΩ)² + i nΩ Bₜₒₜ, and R = mg GZ − Cφ.
+Let P = max |φ|, `Zₙ = C + K − J(nΩ)² + i nΩ Bₜₒₜ`, and R = mg GZ − Cφ.
 Inside the verified band |R| ≤ 0.1 C |φ|. For the mean and all modes n ≥ 2,
 Zₙ Φₙ = −Rₙ. Parseval gives |R₀|² + Σₙ≥₁ |Rₙ|²/2 ≤ (0.1 C P)² for real
 harmonic amplitudes. By Cauchy–Schwarz, the sum of absolute mean heel and

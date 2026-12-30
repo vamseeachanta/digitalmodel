@@ -31,7 +31,6 @@ from digitalmodel.solvers.openfoam.sloshing_coupling_models import (
 from . import tank_sloshing
 from .compartment_flooding import LostBuoyancyResult
 from .damage_stability import interpolate_gz
-from .damage_stability_screening import damage_gz_analysis
 from .seakeeping import G, encounter_frequency, natural_roll_period
 from .tank_gauging.free_surface import rectangular_free_surface_moment_kg_m
 from .vessel_stability_screening import GZCurve
@@ -120,11 +119,13 @@ def _stability(
     linear_limit_deg,
     limit_angle_deg,
 ):
-    """Use the existing damaged range analysis. A truncated table need not vanish.
+    """Find the first end of positive GZ for upright, piecewise-linear roll.
 
     Displacement, GM and supplied angle limits are positive finite scalars.
-    A lost-buoyancy result must be upright. GZ data are paired finite vectors
-    starting at zero heel, with nonnegative heel and positive initial slope.
+    Supply GM and a verified linear limit, an upright lost-buoyancy result,
+    or a GZ curve with optional GM. The curve needs at least three paired
+    finite real heel and arm values, strictly increasing heels from 0 to at
+    most 180 degrees, zero upright arm (within 1e-10 m) and positive first slope.
     Return GM, curve, linear limit, vanishing angle, range end and its name.
     """
     displacement_t = validate.positive("displacement_t", displacement_t)
@@ -183,14 +184,18 @@ def _stability(
     gm = validate.positive("damaged_gm_m", damaged_gm_m)
     if gz_curve.gz_m[1] <= 0:
         raise ValueError("GZ curve must be stable at zero")
-    analysis = damage_gz_analysis(gz_curve, displacement_t, static_heel_deg=0.0)
-    end = validate.positive("positive GZ range", analysis.range_end_deg)
-    vanish = end if min(gz_curve.gz_m[1:]) <= 0 else None
-    name = (
-        "the angle of vanishing stability"
-        if vanish is not None
-        else "the end of the GZ table"
-    )
+    end, name = gz_curve.heel_deg[-1], "the end of the GZ table"
+    vanish = None
+    for i in range(2, len(arms)):
+        if arms[i] <= 0:
+            # Invert just the first descending segment that reaches zero.
+            # Order the two arms low to high, including an exact zero knot.
+            vanish = validate.positive(
+                "positive GZ range",
+                np.interp(0, (arms[i], arms[i - 1]), (angles[i], angles[i - 1])),
+            )
+            end, name = vanish, "the angle of vanishing stability"
+            break
     if limit_angle_deg is not None and limit_angle_deg < end:
         end, name = limit_angle_deg, limit_name
     return gm, gz_curve, _linear_limit(gz_curve, gm), vanish, end, name

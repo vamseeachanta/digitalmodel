@@ -247,7 +247,8 @@ def test_lost_buoyancy_feeds_roll():
             "supply the damaged GZ",
         ),
         (dict(damaged_gm_m=-1), "damaged_gm_m"),
-        # Te = 3 Tn: Z(3 Omega) is damping only, so the mean and higher share is 0.823.
+        # At Te = 3 Tn the hull stiffness and inertia cancel at 3 Omega.
+        # Floodwater stiffness and total damping remain.
         (
             dict(
                 gz_curve=None,
@@ -497,6 +498,30 @@ def test_governing_limit_named():
             gz_curve=GZCurve((0, 1, 4), tuple(map(math.radians, (0, 1, 4)))),
             wave_height_m=0.2,
         )
+
+
+def test_interior_zero_governs_before_positive_table_end():
+    # The arm touches zero at 6 deg, then rises to +0.010 m at 9 deg.
+    curve = GZCurve(tuple(map(np.int32, (0, 3, 6, 9))), (0, 0.05, 0, 0.01))
+    with pytest.raises(
+        ValueError, match=r"angle of vanishing stability 6\.000 deg, which governs"
+    ):
+        screen(gz_curve=curve, floodwater=replace(WATER, depth_m=3), wave_height_m=0.4)
+
+
+@pytest.mark.parametrize(
+    ("heel", "arm", "expected"),
+    [
+        # A zero within the general equilibrium search's 1e-4 deg bracket.
+        ((0, 1e-5, 2e-5, 9), (0, 1e-7, 0, 0.01), 2e-5),
+        # The first segment to change sign crosses at 3 + 3 * 5 / (5 + 3).
+        ((0, 3, 6, 9), (0, 0.05, -0.03, 0.01), 4.875),
+    ],
+)
+def test_first_gz_zero_sets_range_and_margin(heel, arm, expected):
+    result = screen(gz_curve=GZCurve(heel, arm), wave_height_m=0)
+    assert result.vanishing_angle_deg == pytest.approx(expected, abs=1e-12)
+    assert result.range_end_deg == result.margin_deg == result.vanishing_angle_deg
 
 
 def hardening_barge(**change):
