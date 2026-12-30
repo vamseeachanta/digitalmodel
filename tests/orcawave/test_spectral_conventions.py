@@ -50,6 +50,15 @@ def test_two_peak_uses_band_normalization():
     assert densities == pytest.approx([4.698835, 4.465082], abs=1e-6)
 
 
+def test_two_peak_leaves_negligible_sampled_variance_unscaled():
+    params = analytic_lib.SpectrumParameters(spectrum_type="HeuristicTwoPeak", hs=HS, tp=TP)
+    result = analytic_lib.generate_spectrum(params, 0.05, 0.2, 201)
+    # Independent trapezoidal sum of the two unscaled JONSWAP components.
+    raw_m0 = 1.521481682568406e-46
+    assert result.hs_computed == pytest.approx(4 * math.sqrt(raw_m0), rel=1e-12, abs=0)
+    assert "m0 > 1e-30" in " ".join(analytic_lib.__doc__.split())
+
+
 def _pair(kind, grid):
     lo, hi, n = grid
     gen = band_lib.WaveSpectra()

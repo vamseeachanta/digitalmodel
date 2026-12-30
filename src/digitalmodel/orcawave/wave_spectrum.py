@@ -9,11 +9,14 @@ period relationships (Tp, Tz, T01, T02).
 Focused on OrcaWave workflows: spectrum discretisation for RAO-based
 response computation and short-term statistics.
 
-This module keeps analytic amplitudes except for ``heuristic_two_peak`` and its
-deprecated alias ``torsethaugen``, scaled to m0 = Hs^2/16 on the sampled grid
-(#9110). Truncation excludes energy, but numerical
-integration and approximate normalisation can put sampled m0 above or below
-Hs^2/16. ``hydrodynamics.wave_spectra`` scales the band to Hs^2/16. For the
+This module keeps analytic amplitudes by default (#9110). ``heuristic_two_peak``
+and its deprecated alias ``torsethaugen`` first compute the trapezoidal m0 of
+the unscaled sum on the sampled grid. They scale the sum to m0 = Hs^2/16
+only if m0 > 1e-30 m^2. At or below that threshold they return it unchanged.
+
+Truncation excludes energy, but numerical integration and approximate
+normalisation can put sampled m0 above or below Hs^2/16.
+``hydrodynamics.wave_spectra`` scales the band to Hs^2/16. For the
 same spectral shape on the same grid, this multiplies m0, m2 and m4 by
 k = (Hs^2/16) / m0 and preserves Tz, T01 and bandwidth. The ISSC implementations
 use different shape coefficients. For Hs 4 m, Tp 10 s, gamma 3.3 on 21 points
