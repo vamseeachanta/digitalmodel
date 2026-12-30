@@ -31,7 +31,7 @@ import json
 from .sn_curves import SNCurveBase, MeanStressCorrection
 
 from digitalmodel.common.validate import (
-    finite, finite_values, in_range, non_negative, non_negative_values, positive,
+    finite, finite_values, in_range, non_negative, non_negative_values, positive, real,
 )
 
 logger = logging.getLogger(__name__)
@@ -105,7 +105,7 @@ def _allowable(sn_curve: SNCurveBase, stress_range: float) -> float:
     is not a positive number would drop the bin from the sum, so it is refused
     as ``digitalmodel.fatigue.damage.miner_damage`` refuses it.
     """
-    n_allowable = float(sn_curve.get_allowable_cycles(stress_range))
+    n_allowable = real("allowable cycles", sn_curve.get_allowable_cycles(stress_range))
     if not (n_allowable > 0):
         raise ValueError(
             f"allowable cycles must be positive and known; {sn_curve.name!r} "
@@ -184,7 +184,9 @@ class LinearDamageAccumulation(DamageAccumulationBase):
         df = _cycle_frame(cycles)
 
         # Apply mean stress correction if specified
-        if self.mean_stress_correction and hasattr(sn_curve, 'material'):
+        if self.mean_stress_correction is not None:
+            if not isinstance(self.mean_stress_correction, str) or not self.mean_stress_correction:
+                raise ValueError("mean_stress_correction must name a correction method")
             df = self._apply_mean_stress_correction(df, sn_curve)
 
         total_damage = 0.0
@@ -261,8 +263,7 @@ class LinearDamageAccumulation(DamageAccumulationBase):
 
         # Get material properties
         if not hasattr(sn_curve, 'material') or sn_curve.material is None:
-            logger.warning("No material properties available for mean stress correction")
-            return corrected_df
+            raise ValueError("Mean stress correction requires material properties")
 
         material = sn_curve.material
         correction_method = self.mean_stress_correction.lower()
@@ -436,6 +437,11 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
         """Calculate nonlinear cumulative damage"""
         df = _cycle_frame(cycles)
 
+        # Both models operate on counts per stress level. Splitting a level
+        # across rows must not add another power term or a self-interaction.
+        if self.model in ('marco_starkey', 'corten_dolan') and df['range'].duplicated().any():
+            df = df.groupby('range', sort=False, as_index=False)['count'].sum()
+
         if self.model == 'marco_starkey':
             return self._marco_starkey_damage(df, sn_curve)
         elif self.model == 'corten_dolan':
@@ -476,7 +482,7 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
             if np.isfinite(N_allowable) and N_allowable > 0:
                 # Calculate stress-dependent exponent
                 stress_ratio = stress_range / max_stress
-                alpha = alpha_base + stress_dependency * stress_ratio
+                alpha = positive("alpha", alpha_base + stress_dependency * stress_ratio)
 
                 # Nonlinear damage increment
                 damage_ratio = n_applied / N_allowable
@@ -647,6 +653,11 @@ class CriticalPlaneAnalysis:
         float
             Equivalent uniaxial stress range
         """
+        # Convert before taking differences or products in the input integer dtype.
+        stress_tensor_history = finite_values("stress_tensor_history", stress_tensor_history)
+        if (stress_tensor_history.ndim != 2 or stress_tensor_history.shape[1] != 6
+                or not len(stress_tensor_history)):
+            raise ValueError("stress_tensor_history must have nonempty rows of six components")
         if self.criterion == 'findley':
             return self._findley_criterion(stress_tensor_history, material_constants)
         elif self.criterion == 'brown_miller':

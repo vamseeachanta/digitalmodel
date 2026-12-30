@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
@@ -13,7 +14,7 @@ import pandas as pd
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import non_negative, non_negative_values, positive, real
-from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value, is_missing
 
 from .damage_accumulation import _allowable
 from .sn_curves import PowerLawSNCurve
@@ -106,7 +107,7 @@ def _rows_to_histogram(rows: Union[pd.DataFrame, List[Dict[str, Any]], None]) ->
         raise ValueError(f"histogram rows {missing} have a NaN range or count")
     for column in ("range", "count"):
         df[column] = non_negative_values(f"histogram {column}", df[column])
-    return df[df["range"] > 0].copy()
+    return df[(df["range"] > 0) & (df["count"] > 0)].copy()
 
 
 def _build_curve(payload: Dict[str, Any], standard: str) -> PowerLawSNCurve:
@@ -149,6 +150,26 @@ def _check_curve(curve: PowerLawSNCurve) -> None:
         positive("A2", curve.A2)
         positive("m2", curve.m2)
         positive("knee_cycles", curve.knee_cycles)
+
+
+def _checked_contributions(rows: Any) -> List[Dict[str, float]]:
+    """Preserve missing results for display and reject impossible Miner inputs."""
+    if rows is None:
+        return []
+    try:
+        contributions = list(rows)
+    except TypeError as exc:
+        raise ValueError("damage_contributions must contain rows") from exc
+    for row in contributions:
+        if not isinstance(row, Mapping):
+            raise ValueError("damage_contributions must contain mappings")
+        for key in ("stress_range", "cycles_applied", "damage_increment"):
+            if not is_missing(row.get(key)):
+                non_negative(key, row[key])
+        allowable = row.get("cycles_allowable")
+        if not is_missing(allowable) and not (real("cycles_allowable", allowable) > 0):
+            raise ValueError("cycles_allowable must be positive")
+    return contributions
 
 
 def _compute_contributions(
@@ -243,6 +264,8 @@ class DesignCodeReport:
         payload["histogram"] = histogram
         for key, default in (("scf", 1.0), ("dff", 1.0), ("design_life_years", 20.0)):
             payload[key] = positive(key, payload.get(key, default))
+        if payload["dff"] < 1:
+            raise ValueError("dff must be at least 1")
         # An intercept alone does not fix the curve: a total is inferred only
         # from a curve object or from both A and m.
         has_curve = isinstance(payload.get("sn_curve"), PowerLawSNCurve) or (
@@ -251,7 +274,7 @@ class DesignCodeReport:
         _check_curve(curve)
         payload["sn_curve"] = curve
         payload["references"] = list(payload.get("references", []))
-        contributions = list(payload.get("damage_contributions", []))
+        contributions = _checked_contributions(payload.get("damage_contributions"))
         damage = payload.get("damage", payload.get("total_damage"))
         if not contributions and not histogram.empty:
             contributions = _compute_contributions(histogram, curve, payload["scf"])
@@ -317,7 +340,12 @@ class DesignCodeReport:
         if not contribs:
             return "<p><em>Damage contributions unavailable.</em></p>"
         rows = []
-        for item in sorted(contribs, key=lambda x: x.get("stress_range", 0.0)):
+
+        def sort_range(item):
+            stress = item.get("stress_range")
+            return math.inf if is_missing(stress) else stress
+
+        for item in sorted(contribs, key=sort_range):
             rows.append(
                 "<tr>"
                 # A missing entry reads "not evaluated", never 0 (#5438).

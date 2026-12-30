@@ -1,0 +1,1 @@
+- Structural fatigue combines repeated stress levels in two nonlinear damage models, prevents integer overflow in stress products, checks correction and report inputs, and uses squared paired differences for Jansen sensitivity indices.

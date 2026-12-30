@@ -1,0 +1,123 @@
+"""Audit 594, synthetic N = 10^12 / S^3, so N(100 MPa) = 10^6 cycles."""
+
+import numpy as np
+import pytest
+
+from digitalmodel.structural.fatigue.damage_accumulation import (
+    CriticalPlaneAnalysis, LinearDamageAccumulation, NonlinearDamageAccumulation,
+)
+from digitalmodel.structural.fatigue.design_code_report import DesignCodeReport
+from digitalmodel.structural.fatigue.fatigue_reliability import sensitivity_analysis
+from digitalmodel.structural.fatigue.sn_curves import PowerLawSNCurve
+
+
+@pytest.fixture
+def curve():
+    return PowerLawSNCurve("synthetic", 1e12, 3)
+
+
+@pytest.mark.parametrize("method, expected", [
+    ("marco_starkey", .95 ** .9),  # alpha = .4 + .5 * 100/100
+    ("corten_dolan", .95),  # one stress level, no interaction
+])
+def test_one_level_split_across_two_rows(curve, method, expected):
+    model = NonlinearDamageAccumulation(method)
+    rows = np.array([[100, 0, 475000], [100, 0, 475000]])
+    result = model.calculate_damage(rows, curve)
+    assert result["total_damage"] == pytest.approx(expected)
+    assert result["cycles_processed"] == 950000
+
+
+@pytest.mark.parametrize("alpha", [-1, 0])
+def test_exponent_must_give_increasing_damage(curve, alpha):
+    # At n/N = 2, 2^-1 = .5 and 2^0 = 1 both violate D(2N) > D(N).
+    model = NonlinearDamageAccumulation(model_parameters={
+        "alpha_base": alpha, "stress_dependency": 0,
+    })
+    with pytest.raises(ValueError, match="alpha"):
+        model.calculate_damage(np.array([[100, 0, 2000000]]), curve)
+
+
+@pytest.mark.parametrize("value", [True, "inf", None])
+def test_invalid_curve_response_is_not_a_cycle_count(curve, value):
+    curve.get_allowable_cycles = lambda stress: value
+    with pytest.raises((ValueError, TypeError), match="allowable cycles"):
+        LinearDamageAccumulation().calculate_damage(np.array([100]), curve)
+
+
+@pytest.mark.parametrize("method", [True, False, "", np.nan, "goodman"])
+def test_requested_mean_correction_cannot_be_skipped(curve, method):
+    # Goodman at 400 MPa ultimate strength gives 100/(1-200/400) = 200 MPa.
+    rows = np.array([[100, 200, 150000]])
+    model = LinearDamageAccumulation(mean_stress_correction=method)
+    if method == "goodman":
+        assert model.calculate_damage(rows, curve)["total_damage"] == pytest.approx(1.2)
+        curve.material = None
+    with pytest.raises(ValueError, match="correction|material"):
+        model.calculate_damage(rows, curve)
+
+
+def test_swt_integer_history_does_not_overflow():
+    history = np.zeros((2, 6), dtype=np.int16)
+    history[:, 0] = [-200, 200]
+    # Existing scalar SWT convention, sqrt(200 * 400 / 2) = 200 MPa.
+    result = CriticalPlaneAnalysis("swt").calculate_equivalent_stress(history, {})
+    assert result == pytest.approx(200)
+
+
+@pytest.mark.parametrize("history", [
+    None, np.empty((0, 6)), np.ones((2, 6), dtype=bool),
+    np.full((2, 6), np.nan), np.array([[-200], [200]]),
+])
+def test_incomplete_or_invalid_tensor_is_refused(history):
+    with pytest.raises(ValueError, match="stress_tensor_history"):
+        CriticalPlaneAnalysis("brown_miller").calculate_equivalent_stress(history, {})
+
+
+def test_report_cannot_discount_damage_below_unity():
+    # The worked-example producer requires DFF >= 1, so 1.2 DFF >= 1.2.
+    with pytest.raises(ValueError, match="dff"):
+        DesignCodeReport("DNV", {"damage": 1.2, "dff": .5})
+
+
+def test_unoccupied_bins_give_no_verdict(curve):
+    payload = {"sn_curve": curve, "histogram": [{"range": 100, "count": 0}]}
+    assert "NOT EVALUATED" in DesignCodeReport("DNV", payload).generate()
+    # An occupied endurance bin does establish D = 1 / infinity = 0.
+    curve.fatigue_limit = 100
+    payload["histogram"][0]["count"] = 1
+    assert "<strong>PASS</strong>" in DesignCodeReport("DNV", payload).generate()
+
+
+@pytest.mark.parametrize("rows", [None, [{"stress_range": None}, {"stress_range": 100}]])
+def test_missing_breakdown_data_are_displayed_as_unavailable(rows):
+    report = DesignCodeReport("DNV", {"damage": .5, "damage_contributions": rows})
+    html = report.generate()
+    assert ("unavailable" if rows is None else "not evaluated") in html
+
+
+@pytest.mark.parametrize("rows", [False, [None], ["100"]])
+def test_invalid_breakdown_rows_are_refused(rows):
+    with pytest.raises(ValueError, match="damage_contributions"):
+        DesignCodeReport("DNV", {"damage": .5, "damage_contributions": rows}).generate()
+
+
+@pytest.mark.parametrize("key, value", [
+    ("stress_range", -2), ("stress_range", "100"), ("damage_increment", True),
+    ("cycles_allowable", 0), ("cycles_applied", -1), ("damage_increment", -1),
+])
+def test_bad_breakdown_numbers_are_refused(key, value):
+    with pytest.raises((TypeError, ValueError), match=key):
+        DesignCodeReport("DNV", {"damage": .5, "damage_contributions": [{key: value}]}).generate()
+
+
+def test_jansen_uses_squared_differences(curve):
+    # Equal CoVs cancel the common log standard deviation. For the 64 draws,
+    # g = z_A - 3 z_S up to shift and scale. Var(g) = 11.230605140594626.
+    # Sum of squared paired differences is 9 sum(delta z_S^2) for the A index.
+    indices = sensitivity_analysis(curve, 100, 1e6, .1, .1, n_samples=32, seed=8)
+    denominator = 2 * 32 * 11.230605140594626
+    assert indices["first_order"] == pytest.approx({
+        "sn": 1 - 611.0905737476936 / denominator,
+        "stress": 1 - 61.38564638765469 / denominator,
+    })
