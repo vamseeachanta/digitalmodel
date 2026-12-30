@@ -42,6 +42,15 @@ def test_box_profile_spans_length_beam_and_depth():
     assert profile.stations[-1].waterline_offsets == [(0.0, 2.0), (2.0, 2.0)]
 
 
+@pytest.mark.parametrize("key", ["length", "beam", "depth"])
+@pytest.mark.parametrize("bad", [True, "2", None])
+def test_box_profile_requires_real_dimensions(key, bad):
+    dimensions = dict(length=10, beam=4, depth=2)
+    dimensions[key] = bad
+    with pytest.raises((TypeError, ValueError), match=key):
+        adapters.box_profile(**dimensions)
+
+
 def test_numpy_integer_inputs_accepted(tmp_path):
     spec = _spec(GEOMETRY, length_m=np.int32(10), beam_m=np.int64(4), depth_m=np.float32(2))
     geo = adapters.geometry_stage(spec, tmp_path, [], dry_run=True)
