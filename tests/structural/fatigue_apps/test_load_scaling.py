@@ -431,6 +431,9 @@ def test_audit597_fresh_histories_on_repeat_run(processor, tmp_path):
     ("Tension_N_at_Vessel_End", [100000, 110000, 90000]),
     ("Tension MN at Vessel End", [0.1, 0.11, 0.09]),
     ("TENSION ON VESSEL (kN)", [100, 110, 90]),
+    ("Effective Tension at Vessel End", [100, 110, 90]),
+    ("effective_tension", [100, 110, 90]),
+    ("Tension", [100, 110, 90]),
 ])
 def test_delimited_force_units(processor, tmp_path, column, values):
     p = processor()
@@ -517,7 +520,11 @@ def test_missing_tension_row_cannot_shift_history(processor, tmp_path):
 
 
 @pytest.mark.parametrize("entry", ["apply_scaling", "run"])
-@pytest.mark.parametrize("column", ["tension_t", "Tension_klbf", "Tension_klbf_at_Vessel_End"])
+@pytest.mark.parametrize("column", [
+    "tension_t", "Tension_klbf", "Tension_klbf_at_Vessel_End",
+    "tension_te", "max_tension_te", "Tension_Te_at_Vessel_End", "Tension_te (kN)",
+    "Tension_unknown",
+])
 def test_reject_non_kn_force_markings(processor, tmp_path, entry, column):
     p = processor()
     p.config["input_data"]["reference_seastate"]["tension_column"] = column
@@ -535,11 +542,12 @@ def test_reject_non_kn_force_markings(processor, tmp_path, entry, column):
 
 
 @pytest.mark.parametrize("entry", ["apply_scaling", "run"])
-def test_short_time_header_cannot_hide_misalignment(processor, tmp_path, entry):
+@pytest.mark.parametrize("wind_header", ["t_s", "Seconds"])
+def test_short_time_header_cannot_hide_misalignment(processor, tmp_path, entry, wind_header):
     p = processor()
     p.config["input_data"]["vessel_configurations"] = {"configs": [{"id": "cfg"}], "struts": [1]}
     p.config["output"] = {"base_folder": str(tmp_path / "out")}
-    for ref, header, times in [("wind01", "t_s", [0, 1, 2]), ("wave01", "Time", [0, 0.5, 1])]:
+    for ref, header, times in [("wind01", wind_header, [0, 1, 2]), ("wave01", "Time", [0, 0.5, 1])]:
         pd.DataFrame({header: times, "Effective Tension (kN)": TENSIONS[ref]}).to_csv(
             tmp_path / f"refs/cfg_mwl_{ref}_Strut1.csv", index=False
         )
@@ -552,11 +560,12 @@ def test_short_time_header_cannot_hide_misalignment(processor, tmp_path, entry):
     assert not p.results
 
 
-def test_short_time_header_preserves_recorded_seconds(processor, tmp_path):
+@pytest.mark.parametrize("header", ["t_s", " seconds "])
+def test_short_time_header_preserves_recorded_seconds(processor, tmp_path, header):
     p = processor()
     times = np.array([5, 6, 7], dtype=np.int32)
     for ref in ("wind01", "wave01"):
-        pd.DataFrame({"t_s": times, "Effective Tension (kN)": TENSIONS[ref]}).to_csv(
+        pd.DataFrame({header: times, "Effective Tension (kN)": TENSIONS[ref]}).to_csv(
             tmp_path / f"refs/cfg_mwl_{ref}_Strut1.csv", index=False
         )
     case = p.apply_scaling("cfg", np.int32(0), np.int32(1))
@@ -566,6 +575,9 @@ def test_short_time_header_preserves_recorded_seconds(processor, tmp_path):
 @pytest.mark.parametrize("extra", [
     {"t_s": [0, np.nan, 1]}, {"t_s": [None] * 3}, {"t_ms": [0, 500, 1000]},
     {"t_s": [0, 0.5, 1], "Time": [0, 0.5, 1]},
+    {"Seconds": [0, np.nan, 1]}, {"Seconds": [None] * 3},
+    {"Seconds": [0, 0.5, 1], "Time": [0, 0.5, 1]},
+    {"Seconds": [0, "bad", 1]}, {"Seconds": [True, False, True]},
 ])
 def test_invalid_short_time_column(processor, tmp_path, extra):
     p = processor()

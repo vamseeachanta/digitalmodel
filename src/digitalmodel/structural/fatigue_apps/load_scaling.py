@@ -25,15 +25,16 @@ import warnings
 
 from digitalmodel.common import validate
 
-# NIST Metric (SI) Prefixes. Detect unsupported prefixes too, but convert
-# only these case-sensitive symbols. Unmarked reference histories are in kN.
+# NIST Metric (SI) Prefixes. Only the legacy tension names may omit the unit.
 _FORCE_TO_KN = {"N": 0.001, "kN": 1.0, "MN": 1000.0}
+_UNMARKED_KN = {"tension", "effective tension", "effectivetension",
+                "tension at vessel end", "effective tension at vessel end"}
 _FORCE_TOKEN = re.compile(
     r"(?:[QRYZEPTGMkhdcmµμnpfazyrq]|da)?N"
-    r"|(?i:n|kn|mn|[km]?lbf?s?|kips?|kgf|tf?|ton(?:ne)?s?)"
+    r"|(?i:n|kn|mn|[km]?lbf?s?|kips?|kgf|t[ef]?|ton(?:ne)?s?)"
 )
 _BRACKETED_FORCE = re.compile(r"\(\s*[kM]?N\s*\)|\[\s*[kM]?N\s*\]")
-_TIME_SECONDS = re.compile(r"t_s|time(?:_s|\s*\(\s*s\s*\)|\s*\[\s*s\s*\])?", re.I)
+_TIME_SECONDS = re.compile(r"seconds|t_s|time(?:_s|\s*\(\s*s\s*\)|\s*\[\s*s\s*\])?", re.I)
 
 # Configure logging
 logging.basicConfig(
@@ -143,8 +144,9 @@ class LoadScalingProcessor:
         """Read a nonempty finite tension history and return kN.
 
         Config and env_ref are nonblank filename components. Strut is a
-        positive integer. Tensions may be signed, in N, kN (default) or MN.
-        Optional Time, time_s or t_s samples are finite, strictly increasing seconds.
+        positive integer. Signed tensions use N, kN or MN. Only names in
+        _UNMARKED_KN default to kN. Optional Time, time_s, t_s or Seconds
+        samples are finite, strictly increasing seconds.
         """
         for name, value in (("config", config), ("env_ref", env_ref)):
             if (not isinstance(value, str) or not value.strip()
@@ -196,9 +198,10 @@ class LoadScalingProcessor:
                 token for token in re.split(r"[\W_]+", tension_column)
                 if _FORCE_TOKEN.fullmatch(token)
             }
-            unmarked = _BRACKETED_FORCE.sub("", tension_column)
+            bare_name = " ".join(tension_column.casefold().replace("_", " ").split())
             if (len(units) > 1 or not units.issubset(_FORCE_TO_KN)
-                    or re.search(r"[][()/]", unmarked)):
+                    or (not units and bare_name not in _UNMARKED_KN)
+                    or re.search(r"[][()/]", _BRACKETED_FORCE.sub("", tension_column))):
                 raise ValueError(f"Unsupported tension units in {tension_column}")
             unit = next(iter(units), "kN")
             if unit != "kN":
@@ -207,7 +210,8 @@ class LoadScalingProcessor:
                 )
 
             time_columns = [
-                c for c in df if re.match(r"(?:time|t(?:[\W_]|$))", c.strip(), re.I)
+                c for c in df if _TIME_SECONDS.match(c.strip())
+                or re.match(r"t(?:[\W_]|$)", c.strip(), re.I)
                 or re.search(r"[\W_]time(?:[\W_]|$)", c, re.I)
             ]
             if len(time_columns) > 1:

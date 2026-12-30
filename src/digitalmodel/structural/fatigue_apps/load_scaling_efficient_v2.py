@@ -355,13 +355,21 @@ class EfficientDataReaderV2:
         logger.info(f"Loaded {len(self.metadata_dict)} metadata entries")
     
     def _load_file_mapping(self):
-        """Load file-to-metadata mapping."""
+        """Require distinct case keys and filenames unique under case folding.
+
+        Each case has a nonblank config and positive integer case and strut IDs.
+        """
         mapping_file = self.metadata_dir / "file_metadata_mapping.csv"
         
         if not mapping_file.exists():
             raise FileNotFoundError(f"File mapping not found: {mapping_file}")
         
-        self.mapping_df = pd.read_csv(mapping_file, dtype={"config": str}, keep_default_na=False)
+        self.mapping_df = pd.read_csv(
+            mapping_file, dtype={"config": str, "filename": str}, keep_default_na=False
+        )
+        # Older writers could overwrite one file while retaining both rows.
+        if self.mapping_df["filename"].str.casefold().duplicated().any():
+            raise ValueError("Duplicate tension filename in file mapping")
         
         # Create quick lookup dictionary
         self.file_mapping = {}

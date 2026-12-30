@@ -146,6 +146,20 @@ def test_audit597_ambiguous_saved_mapping(tmp_path):
         EfficientDataReaderV2(tmp_path).read_scaled_tension("cfg", 1, 1)
 
 
+@pytest.mark.parametrize("alias", ["CFG", "cfg"])
+def test_reader_rejects_saved_filename_collision(tmp_path, alias):
+    writer = EfficientOutputWriterV2(tmp_path)
+    writer.write_scaled_tension("cfg", 1, 1, [0, 1], [0, 20], 1, 0, "wind", "wave")
+    writer.write_scaled_tension("other", 1, 1, [0, 1], [0, 5], 0.25, 0, "wind", "wave")
+    writer.finalize()
+    # Recreate a legacy mapping with distinct case keys sharing one file.
+    path = tmp_path / "metadata/file_metadata_mapping.csv"
+    rows = path.read_text(encoding="utf-8").replace("other_FC", f"{alias}_FC")
+    path.write_text(rows.replace(",other,", ",CFG,"), encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate.*filename"):
+        EfficientDataReaderV2(tmp_path)
+
+
 def test_case_insensitive_path_collision_preserves_peak(tmp_path):
     writer = EfficientOutputWriterV2(tmp_path)
     writer.write_scaled_tension("cfg", np.int32(1), 1, [0, 1], [0, 20], 1, 0, "wind", "wave")
