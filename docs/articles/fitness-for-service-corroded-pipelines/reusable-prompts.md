@@ -120,9 +120,12 @@ my scan and replace its pipe data, assumptions and rate with mine; keep its
 patch selection, its above-nominal and blank-cell treatment, and the check
 that the blank-cell fill changes no result, and report each. Otherwise copy
 examples/workflows/pipeline-corroded-defect-screen/synthetic.yml, replace
-its pipe data, grid (rows of readings at the axial positions) and rates
-with mine, keeping the field names and units, and point the assessment
-input at the copy. Report allowable pressure separately from failure
+its pipe data and grid with mine, keeping the field names and units.
+In examples/workflows/pipeline-ffs-assessment/input.yml set the first
+section's path to the copy and update its sha256_lf with the SHA-256
+digest of the copied bytes after converting CRLF to LF. Set the top-level
+corrosion_rate_in_per_yr in that assessment file to my rate in inches per
+year. The rate applies to both sections. Report allowable pressure separately from failure
 pressure, and state the factor applied to each method. Check the reduced
 local-loss rating against design pressure and the strength factor against
 its allowable value. Project life at half, one and two times my rate.

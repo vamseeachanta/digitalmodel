@@ -243,7 +243,7 @@ def _bisect_local_loss(evaluate, evidence, finish, low, high, target):
     return finish(status, high["wall_in"], "Passing wall retained with adjacent failing wall")
 
 
-def evaluate_section(data, component, cfg):
+def evaluate_section(data, component, cfg, *, measured_mask=None):
     strength = assess(data)
     frame = pd.DataFrame(data["grid"], index=data["axial_positions_in"])
     # Both grids bound local patches; degraded-cell fraction within a selected
@@ -257,7 +257,8 @@ def evaluate_section(data, component, cfg):
         reference_wall, component.rsf_a,
     ).evaluate(frame)
     sufficiency = MeasurementSufficiency().evaluate(
-        frame, nominal_wt_in=component.nominal_wt_in, assessment_type="LML",
+        frame if measured_mask is None else frame.where(measured_mask),
+        nominal_wt_in=component.nominal_wt_in, assessment_type="LML",
         level1_result=detailed.level1, level2_result=local_loss,
     )
     # Invert the linear pressure-wall relation already evaluated by the

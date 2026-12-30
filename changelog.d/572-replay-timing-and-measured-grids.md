@@ -1,0 +1,1 @@
+- Protect replay evidence, withhold incomplete CI timings and base pipeline and riser assessments on measured inspection data.

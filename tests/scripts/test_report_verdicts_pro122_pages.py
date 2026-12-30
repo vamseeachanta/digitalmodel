@@ -204,8 +204,8 @@ def test_riser_joint_panel_without_reason_or_zone_and_wall_digits():
     shown = _verdict(_riser_html(no_reason))
     assert "eligible zones: none" in shown  # main: "eligible zones: —"
     assert "—" not in shown
-    assert "measured min wall 15.020 mm" in shown  # register rule 7; main: 15.02 mm
-    assert "<td>3.46 yr</td>" in shown and "2,132.1 ft" in shown
+    assert "measured min wall 15.024 mm" in shown
+    assert "<td>3.46 yr</td>" in shown and "2,133.7 ft" in shown
 
 
 @needs_node
@@ -323,3 +323,17 @@ def test_worked_configuration_violation_never_reads_as_its_limit():
     assert "computed 0.6700004, limit <= 0.67" in report.render_report(data)
     assert report.beside_limit(0.318359, 0.67, "pass") == "0.318359"
     assert report.beside_limit(None, 0.67, "violation") == "not established"
+
+
+def test_riser_explorer_uses_measured_stations_and_withholds_incomplete_placement():
+    data = _load(RISER).build_tables()
+    # Minima in the headerless ds8 fixtures, depths for evacuated X80 at 21.25 in OD.
+    for joint, wall, depth in (("J01", 15.024, 2133.7), ("J02", 15.348, 2265.4),
+                               ("J03", 16.549, 2791.3)):
+        assert data["joints"][joint]["wt_min_mm"] == wall
+        assert data["placements"][joint + "|5000|3"]["acceptable_depth_ft"] == depth
+    placement = data["placements"]["J03|5000|3"]
+    assert placement["measured_stations_verdict"] == "RESTRICTED"
+    assert placement["verdict"] == "NOT_EVALUATED"
+    assert not placement["zones"]
+    assert data["placements"]["J02|5000|3"]["verdict"] == "REPAIR"
