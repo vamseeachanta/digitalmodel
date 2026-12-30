@@ -158,5 +158,10 @@
     "change": "piles (#9586): skin_friction_clay gives the capped alpha = 1.0 for a subnormal Su (it raised ZeroDivisionError when Su/sigma_v' underflowed) and keeps the upper-branch alpha when the ratio overflows. axial_capacity refuses a Decimal or an int beyond the float range in a layer value or sand parameter with a ValueError naming the layer (huge values raised OverflowError). Results for finite float inputs are unchanged.",
     "date": "2026-12-30",
     "revision": "AF"
+  },
+  {
+    "change": "Liquefaction screening rejects durations and uses the original depth and blow count to select each equation before rounding. The report counts all five public functions and explains the relative tolerance for equality. The three synthetic layer results are unchanged.",
+    "date": "2026-12-30",
+    "revision": "AG"
   }
 ]
