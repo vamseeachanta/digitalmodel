@@ -1,28 +1,29 @@
 # Damaged ship roll in regular waves
 
-The screen predicts a damaged natural period of **1.653 s** for the DTMB 5415
-model against **1.518 s** measured, an overprediction of **8.88%** under the
-assumptions below. The calculation reproduces the analytical resonance and
-decay checks. Accuracy in forced waves is **not established**. The model test
-checks period only. The dynamic floodwater moment still needs calibration.
+**Supply the damaged GZ curve if floodwater can offset the restoring arm
+outside the verified GM range.** A compatible curve gives a steady peak of
+**5.301°** about a 5° mean heel, exceeding a 5.2° limit by **0.101°**.
+The earlier GM-only screen returned 0.325°. The revised screen refuses
+that case. With GZ it reports the 0.301° peak reached from rest and warns
+that a larger response may coexist.
 
-Revision 2 removes a false pass. With a GZ table the roll is now always
-integrated: the soft barge of the after-merge read gives **9.966 deg** at 3.0 m,
-where revision 1 returned the linear 7.209 deg as valid. With GM alone the screen
-returns a value only when the roll over restoring 0.9 to 1.1 × GM, a harmonic
-allowance and an energy bound on any steady roll all stay within the verified
-10% limit. Over 4,000 drawn sweep cases none of the 400 GM-only answers inside
-the screening limits fell below the integrated roll (smallest ratio 1.022).
-The largest remaining difference is an over-prediction of **7.070 deg**
-(9.798 against 2.729 deg integrated). The fixed 0.9 to 1.1 band alone does
-**not** bound the roll: a hardening GZ jumped to 25.6 deg where the band gave
-9.444 deg.
+With a GZ table the screen uses the integrated peak for every forced case.
+For the soft barge at 3.0 m this gives **9.966°**, where revision 1 called
+the linear 7.209° valid. With GM alone, the result bounds encounter-periodic
+roll within the stated envelope, including the mean heel. In two reproducible
+sweeps, 227 of 4,000 draws gave a comparison. The smallest ratio of reported
+to integrated roll was 1.117. The largest overprediction was **4.540°**.
+
+For the DTMB 5415 model the damaged natural period is **1.653 s** against
+**1.518 s** measured, an overprediction of **8.88%** under the assumptions
+below. Accuracy in forced waves is **not established**. The model test checks
+period only. The dynamic floodwater moment still needs calibration.
 
 Screening result. Verify with a qualified engineer before use. Use for planning
 only. Do not use aboard for emergency decisions or in place of damage stability
 rules. No regulatory acceptance or tow clearance follows from an angle margin.
 
-Digitalmodel, issue #9478, slice 1, revision 2, 29 December 2026.
+Digitalmodel, issue #9478, slice 1, revision 2, updated 30 December 2026.
 The [calculation](../../../src/digitalmodel/naval_architecture/damaged_ship_roll.py)
 and [worked tests](../../../tests/naval_architecture/test_damaged_ship_roll.py)
 run with `python -m pytest tests/naval_architecture/test_damaged_ship_roll.py`.
@@ -57,13 +58,16 @@ equations are in radians. Inputs and results for heel and heading use degrees.
   See [JMSE 14 (2026) 2240, Eq. 7](https://www.mdpi.com/2077-1312/14/23/2240).
   [JMSE 14 (2026) 1829, Eq. 19](https://www.mdpi.com/2077-1312/14/19/1829)
   defines the effective wave slope function r(ω) = M / (Δ GM k H/2). Inverting
-  it with r = 1 gives the beam-sea moment amplitude M = C kH/2; Eqs. 8–10 then
-  give the linear roll. That paper treats **intact** ships in **beam** waves at
-  **zero speed** (excessive-acceleration mode of the IMO second-generation
-  criteria). Three steps are this module's assumptions, not the paper's:
-  r = 1, the damaged hull, and oblique headings with speed through
-  M = C (kH/2) sin β at encounter frequency Ω. Diffraction and speed-dependent
-  changes in the hull coefficients are absent.
+  it with r = 1 gives the beam-sea moment amplitude M = C kH/2. The paper
+  treats intact ships in beam waves at zero speed. This screen assumes unit
+  effective slope for the damaged hull and projects the moment to oblique
+  headings as M = C (kH/2) sin β at encounter frequency Ω. It omits
+  diffraction and speed-dependent changes in the hull coefficients.
+* Derive the linear response from J φ″ + B φ′ + C φ = M cos(Ωt). Substituting
+  φ = Re[Φ exp(iΩt)] gives (C − JΩ² + iBΩ) Φ = M, hence
+  |Φ| = M / √[(C − JΩ²)² + (BΩ)²]. The publisher's HTML for Eqs. 9 and 10
+  omits the square on the real term in the denominator. Only Eq. 19 supplies
+  the excitation definition here.
 * Heading 0° or 180° gives M = 0 and therefore zero roll. That is not a
   statement that following or head seas are benign: parametric roll (a
   restoring change at twice the roll frequency) is not modelled, and the
@@ -91,16 +95,27 @@ therefore gives C − S(D − 1). Only **F = S(D − 1)** acts on top of damaged
 GM or GZ. At zero frequency D = 1 and F = 0. No extra weight or GM deduction
 is made.
 
-The floodwater is **assumed to be driven by the absolute roll φ**, not by the
-roll relative to the wave slope α = (kH/2) sin β cos Ωt. If it were driven by
-φ − α, the extra moment would be F(φ − α) and, since M = C α, the response
-would scale by |1 − F/C|. For the resonance check below F/C = 0.02 − 0.04i, a
-change of −1.9%. For the barge of the after-merge read (5 m deep, 13 s) it is
-−0.4%, and over 3.7 s to 60 s wave periods for that barge −6.3% at most. The
-assumption therefore changes the roll by up to the size of |F|/C; it is not
-established which drive is closer to a breached compartment. The existing `coupled_roll_response` solves the harmonic balance
-with K = −Re F and Bt = −Im F / Ω. The response is
-Φ = M / [C + K − J Ω² + iΩ (B + Bt)].
+The floodwater model assumes **absolute roll φ** drives the water. With
+K = −Re F and Bt = −Im F / Ω, `coupled_roll_response` solves
+Φ = M / [C + K − J Ω² + iΩ (B + Bt)]. For an alternative drive relative
+to the wave slope α = (kH/2) sin β cos Ωt, the excess moment is F(φ − α)
+in phasor form. Since the wave moment is C times the slope amplitude,
+the numerator changes by the factor 1 − F/C. Only the **linear amplitude**
+scales by |1 − F/C|. A nonlinear peak requires a new integration. Which
+drive better represents a breached compartment is not established.
+
+For the resonance check below F/C = 0.02 − 0.04i, giving a linear amplitude
+change of −1.918%. For the 5 m deep soft barge with the 5° table,
+GM = 2.769815 m and Ts = 3.737229 s. In zero-speed beam seas the separation
+criterion r < 0.8 admits **T > Ts/0.8 ≈ 4.671536 s**. Over this open lower
+end through 60 s, the change tends to **−6.308%** at the excluded boundary,
+is −0.419% at 13 s and −0.018% at 60 s. At 3.7 s, r = 1.010062 and the
+formal change is +9.915%. The solver refuses that frequency.
+
+To reproduce the range, put x = r² and a = 1 + S/C. Then |1 − F/C|² =
+[(1 − ax)² + 0.04 a²x] / [(1 − x)² + 0.04 x] for ζs = 0.1. With
+S/C = 0.048827475 the derivative is negative up to x = 0.64. Its first
+zero is at x ≈ 0.778.
 
 ### Limits and interpretation
 
@@ -114,29 +129,25 @@ with K = −Re F and Bt = −Im F / Ω. The response is
 * **With a GZ table** the roll is always taken from integrating
   J φ″ + (B + Bt) φ′ + mg GZ(φ) + K φ = M cos(Ωt) from rest.
   `damage_stability.interpolate_gz` supplies the positive branch, reflected
-  with odd symmetry. There is no switch at the 10% limit, so the answer is
-  continuous in wave height. Revision 1 switched there and jumped by 3 deg
-  for 1 cm of wave.
-* **With GM only** the GZ is known only to lie in the 10% band up to the
-  verified limit. Three conditions must all hold, otherwise the screen refuses
-  and asks for the GZ curve:
-  1. Harmonic balance over restoring c C with c from 0.9 to 1.1 stays within
-     the limit. |Z(c)|² is quadratic in c, so the largest roll is at an end of
-     the band or at the undamped resonance c = (JΩ² − K)/C when it lies inside.
-     `linear_band_deg` gives the smallest and largest first-harmonic roll.
-  2. The energy bound on **any** steady roll of period Te stays below the
-     limit. Per cycle ΩB Σ n² Aₙ² ≤ M A₁, so A₁ ≤ M/(Ω(B + Bt)) and the peak
-     is at most π/√6 times that. Above the verified limit the GZ is unknown,
-     and a hardening curve can carry a large-amplitude branch (see the sweep).
-  3. Higher harmonics are bounded. The residual mg GZ − Cφ lies within
-     ±0.1 C |φ|, so by Parseval and Cauchy–Schwarz they add at most ε of the
-     peak, ε = 0.1 √2 C [Σₙ≥₂ |Z(nΩ)|⁻²]^½. The screen refuses ε ≥ 0.5
-     (superharmonic resonance, for example Te near 2 Tn, 3 Tn or 5 Tn, and
-     long periods where the bound is loose) and otherwise reports
-     roll = largest band roll / (1 − ε), with `harmonic_factor` = 1/(1 − ε).
-* When the roll from the GZ integration could be exceeded by another steady
-  state, because the energy bound reaches the governing limit, the result
-  carries a warning. The integration reports the roll reached from rest only.
+  with odd symmetry. Using one solver removes the artificial switch at
+  the 10% limit. Nonlinear branches can still jump as wave height varies.
+  Divide both coordinates of the hardening table below by four and keep
+  its period and damping. The peak from rest rises from **2.087191°** at
+  0.6324 m to **6.379501°** at 0.6325 m, both below the 9.462° wall limit.
+* **With GM only**, supply the first angle through which GZ is verified
+  within the 10% band. For nonzero forcing the screen checks the restoring
+  sign, peak-to-peak travel and mean plus higher harmonics as derived below.
+  It refuses an inconclusive case and requests GZ. The guarantee covers
+  steady motion of period Te within the positive GZ range and governing
+  angle. It cannot certify transients, subharmonics or branches outside
+  those limits. Without forcing, the upright solution from rest stays at
+  zero, with harmonic factor one on the GM-only path.
+* A forced GZ result describes the branch reached from rest. The screen
+  checks the total restoring moment at every positive knot inside the
+  governing angle and at the interpolated endpoint. Linear interpolation
+  makes this a sign check on every segment. A nonpositive value, or a
+  travel bound reaching the governing angle, triggers a coexistence warning.
+  Absence of the warning does not establish uniqueness.
 * Each refusal at a limit names the limit that governs: `limit_angle_deg`,
   the lost-buoyancy downflooding angle, the angle of vanishing stability or
   the end of the GZ table, the assumed 15 deg small-motion limit, or the
@@ -160,6 +171,59 @@ with K = −Re F and Bt = −Im F / Ω. The response is
   without convergence. Turning points check peak roll including transients
   against limits. Use 256 equally spaced samples for the final harmonic.
 
+### Why the mean heel matters
+
+Write Bₜₒₜ = B + Bt. Multiplying the equation by roll rate and averaging
+over a period cancels the inertia and restoring work. Cauchy–Schwarz gives
+rms(φ′) ≤ M/(√2 Bₜₒₜ). Total angular travel in a cycle is at least twice
+the peak-to-peak span and at most Te rms(φ′). Thus
+
+**max φ − min φ ≤ π M / (√2 Ω Bₜₒₜ).**
+
+The span bounds absolute heel if the cycle crosses upright. Average the
+equation over the cycle. The mean total restoring moment must be zero.
+A strictly positive mg GZ(φ) + K φ for positive heel, reflected oddly, forces
+a crossing. It still permits nonzero mean heel. With GM only and K ≥ 0,
+positive GZ suffices. For K < 0 require the verified band through the governing
+angle and 0.9 C + K > 0. Otherwise a second equilibrium can lie inside the
+envelope. Require the span bound strictly below the verified linear limit.
+
+For the offset example take GM = 1 m, JΩ²/C = 0.98, K/C = −0.1024,
+Ω Bₜₒₜ/C = 0.3648 and M/C = 0.05π/80. The heel knots are (0, 1, 2, 4.6, 8)°
+and arms in metres are (0, 1, 2, 0.112, 3.512) × π/180. The 10% band holds
+through 2.122990°. On the last segment the total restoring moment divided
+by C is 0.8976 times the angle relative to 5°. The periodic excursion is
+(0.05π/80) / √(0.0824² + 0.3648²) rad = 0.300810° about that equilibrium.
+The minimum exceeds 4.6°, so the entire cycle stays on that segment. The
+0.685066° span bound cannot exclude its 5.300810° peak.
+
+### GM-only peak including the mean
+
+Let P = max |φ|, Zₙ = C + K − J(nΩ)² + i nΩ Bₜₒₜ, and R = mg GZ − Cφ.
+Inside the verified band |R| ≤ 0.1 C |φ|. For the mean and all modes n ≥ 2,
+Zₙ Φₙ = −Rₙ. Parseval gives |R₀|² + Σₙ≥₁ |Rₙ|²/2 ≤ (0.1 C P)² for real
+harmonic amplitudes. By Cauchy–Schwarz, the sum of absolute mean heel and
+higher amplitudes is at most εP, with
+
+**ε = 0.1 C √[1/|Z₀|² + 2 Σₙ≥₂ 1/|Zₙ|²].**
+
+The sum includes n = 2 through 399 explicitly. For n ≥ N = 400,
+|Zₙ| ≥ nΩ Bₜₒₜ and |Zₙ| ≥ n² [JΩ² − (C + K)/N²]. Integrate the inverse
+squares from N − 1 to infinity, taking the smaller bound when the second
+bracket is positive. Refuse ε ≥ 0.5.
+
+This cutoff implies |Zₙ| > 0.1 C for every mode except the fundamental.
+Applying Parseval to rms(R) ≤ 0.1 C rms(φ) and subtracting those modes
+gives |R₁| ≤ 0.1 C |Φ₁|. In phase with Φ₁ the effective restoring coefficient
+therefore lies in [0.9 C, 1.1 C]. In quadrature the forcing must cover
+at least Ω Bₜₒₜ |Φ₁|, since energy is dissipated at every harmonic.
+Thus |Φ₁| cannot exceed the largest linear amplitude over that stiffness
+band. The maximum occurs at an endpoint or at c = (JΩ² − K)/C inside
+[0.9, 1.1]. The minimum linear amplitude occurs at an endpoint.
+`linear_band_deg` gives those two linear extremes. The screen reports
+the maximum times `harmonic_factor` = 1/(1 − ε), since P ≤ |Φ₁| + εP.
+Both the band maximum and the resulting peak must fit the verified range.
+
 ## Independent checks
 
 All inputs below are synthetic except the damaged-ship comparison.
@@ -167,7 +231,7 @@ All inputs below are synthetic except the damaged-ship comparison.
 | Check | Independent derivation | Test criterion |
 |---|---|---|
 | Resonance | m = 10⁶ kg, GM = 1 m, R² = 4.9 m², Ω² = g/5, H = 0.1 m in beam seas. With b = π m, tanh(πh/b) = 0.8, ζs = 0.25 and S/C = 0.1, D = 1.2 − 0.4i. For BΩ/C = 0.16, impedance divided by C is 1 − 0.98 − 0.02 + 0.20i. | Linear (0.01/0.20) rad = 2.864789°, relative tolerance 10⁻⁶; the straight GZ integrated to 2 × 10⁻⁵ |
-| GM-only band | The same case with GM 1 m. Z(c)/C = c − 1 + 0.2i: resonance c = 1 inside the band gives 0.05 rad; both ends give 0.01/√0.05 rad. Z(nΩ)/C has real part 0.98(1 − n²) and imaginary part 0.2n, giving ε = 0.0526. | Band 2.562345° to 2.864789°, reported 3.023830°; a 3° limit is refused by the energy bound 3.674° |
+| GM-only band | The same case with GM 1 m and a 7° verified limit. Z(c)/C = c − 1 + 0.2i: resonance c = 1 inside the band gives 0.05 rad; both ends give 0.01/√0.05 rad. Z(nΩ)/C has real part 0.98(1 − n²) and imaginary part 0.2n, giving ε = 0.114798 including the mean. | Band 2.562345° to 2.864789°, reported 3.236312°. A 3° limit is refused by the span bound 6.363961° |
 | Soft barge | The after-merge read's barge with GZ = 3.2 sin φ (1 − 1.6 φ/60), φ in degrees. | 9.966°, 10.31° and 10.39° at 3.0, 3.05 and 3.06 m; 9.78° for the 1° table at 1.17 m, 12 s |
 | Free decay | φ″ + 0.2 φ′ + φ = 0 has roots −0.1 ± i√0.99. From 0.1 rad at rest, the first positive return is 0.1 exp(−0.2π/√0.99) rad with zero rate. | Absolute tolerance 10⁻¹⁰ in rad and rad/s |
 | Straight GZ | At the same resonance the integrated first harmonic tends to −0.05i rad. | Relative tolerance 2 × 10⁻⁵ |
@@ -204,45 +268,35 @@ Table: Soft barge of the after-merge read, revision 1 against revision 2.
 
 ### Does a fixed 0.9–1.1 band bound the integrated roll?
 
-No. `scripts/reusable/damaged_roll_band_sweep.py` compares, on the same case,
-the GM-only answer (GM and the GZ's own 10% limit) with the integration of
-the GZ table. It samples five GZ families (softening sin φ (1 − pφ) and
-φ (1 − pφ²), hardening φ (1 + pφ²), and curves running along the lower or
-upper band edge), 1° and 5° tables, Te/Tn from 0.6 to 6, damping 0.02 to
-0.5 of critical and floodwater depths of 2 m and 5 m. The integration is run
-from rest and from 1.0 and 1.5 times the screening roll, with the 15° and
-wall-rise limits lifted so that only steady peaks are compared.
+No. The reproducible hardening case in `test_hardening_jump_refused_without_gz`
+uses GZ = 3 φ (1 + 4.7 φ²) with φ in radians, 5° knots, damping 0.02,
+H = 2.608 m and Te = 0.818 Tn. The band maximum 9.445119° is below both
+the 9.658345° linear limit and the 9.462401° wall limit. The GM-only
+screen refuses the 157.296° span bound. With GZ the integration reaches
+the wall limit. Lifting that limit and the 15° cutoff for diagnosis gives
+a steady peak from rest of **25.60°**.
 
-* **Band alone (exploratory run of a draft of the script, Te/Tn 0.75 to 1.5,
-  damping 0.02 to 0.3, 3,000 cases):** of 691 answers inside the screening
-  limits, 4 fell below the integration. The worst is a hardening GZ
-  3 φ (1 + 4.70 φ²), 5° table, damping 0.02, Te = 0.818 Tn: band 9.444°
-  below the 9.650° limit, while the roll from rest jumps to an upper branch
-  at **25.6°** (2.71 times). Three further cases had a coexisting upper
-  branch at 16° to 30°. `test_hardening_jump_refused_without_gz` pins a
-  rounded version of this case (limit 9.658°, band 9.445°, jump 25.60°).
-* **Band and energy bound (draft, 2,600 cases):** 273 answers, no upper
-  branch, integration above the band by at most 0.18% (higher harmonics near
-  resonance). The harmonic allowance was then added.
-* **Revision 2 rule, committed script:**
+`scripts/reusable/damaged_roll_band_sweep.py` compares the GM-only answer
+with the integration of the same GZ table. It samples five families
+(softening sin φ (1 − pφ) and φ (1 − pφ²), hardening φ (1 + pφ²), and
+curves approaching the lower or upper band edge), 1° and 5° tables, Te/Tn
+from 0.6 to 6, damping 0.02 to 0.5 of critical and depths of 2 m and 5 m.
+Only the GZ integrations lift the 15° and wall limits. Starts are rest,
+1.0 and 1.5 times the reported peak. The comparison uses the peak from
+rest. An upper branch here means a restart exceeds that peak by over 1%.
 
-| Run | Cases evaluated | Answers inside limits | Smallest reported/integrated | Largest over-prediction | Largest ratio | Upper branch |
+| Run | Cases evaluated | Answers inside limits | Smallest reported/integrated | Largest overprediction | Largest ratio | Upper branch |
 |---|---|---|---|---|---|---|
-| `--cases 2400 --seed 4` | 1,863 | 154 | 1.046 | 2.529° (8.629 vs 6.100°) | 1.753 | 0 |
-| `--cases 1600 --seed 5 --edge` | 1,240 | 246 | 1.022 | 7.070° (9.798 vs 2.729°) | 3.591 | 0 |
+| `--cases 2400 --seed 4` | 1,679 | 40 | 1.124 | 1.155° (5.738 vs 4.583°) | 1.395 | 0 |
+| `--cases 1600 --seed 5 --edge` | 1,131 | 187 | 1.117 | 4.540° (10.380 vs 5.840°) | 2.210 | 0 |
 
-Table: GM-only screening answer against the integrated GZ roll, revision 2 rule. Cases the unit-height probe refuses (mostly wave slope above 0.1) are not evaluated.
+Table. GM-only answers against the integrated GZ roll. Cases refused at the
+1 m probe are excluded from the evaluated count.
 
-The largest over-prediction is a GZ running along the lower band edge
-(0.9 GM φ beyond the first knot), 1° table, damping 0.02, Te = 0.932 Tn: the
-band end at 1.1 C lies near resonance while the actual curve is 0.9 C.
-
-The GM-only path now refuses most cases near resonance at low damping and at
-Te above about 2 Tn. The rule is a bound under the model's assumptions
-(damping linear and constant, coefficients at Ω, GZ in the band up to the
-limit, periodic steady roll of period Te). Subharmonic responses are not
-covered by the energy argument and were not searched for. The sweep is a
-sample, not a proof.
+The largest difference occurs on the lower-edge family with 5° knots,
+damping 0.05 and Te/Tn ≈ 1.130. These fixed starts sample possible
+responses. They cannot rule out other branches. The earlier exploratory
+drafts are unavailable and their results are unconfirmed.
 
 ## Damaged-ship model comparison
 

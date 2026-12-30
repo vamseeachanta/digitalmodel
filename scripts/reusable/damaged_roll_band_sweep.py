@@ -1,6 +1,6 @@
-"""Check that the GM-only damaged roll answer bounds the integrated GZ roll (#9478).
+"""Compare the GM-only screen with sampled integrated GZ roll (#9478).
 
-For random GZ curves, cut at their first exit from 0.9-1.1 x GM phi, the script
+For random GZ curves with a first-exit limit at 0.9-1.1 x GM phi, the script
 runs `damaged_ship_roll` twice on the same case: with GM and the verified 10% limit
 (screening answer) and with the GZ table (time integration). The integration
 lifts the 15 deg and wall-rise bounds so that only steady peaks are compared, and
@@ -115,10 +115,13 @@ def _case(job):
 def _init():
     roll._steady_roll = _multi_start
     _multi_start.starts = ()
-    # Steady peaks only: lift 15 deg and wall rise, keep the GZ range end.
+    # Only GZ integrations have a table end here. Preserve the real wall
+    # and angle limits for the GM-only checks, including the coverage test.
+    original = roll._governing_limit
     roll._governing_limit = lambda end, name, wall: (
-        math.radians(min(end or 60, 60)) * 0.999,
-        "lifted",
+        original(end, name, wall)
+        if end is None
+        else (math.radians(min(end, 60)) * 0.999, "lifted")
     )
 
 
@@ -151,7 +154,7 @@ def main():
     with Pool(args.workers, initializer=_init) as pool:
         cases = [c for c in pool.map(_case, jobs, chunksize=4) if c]
     if args.json:
-        with open(args.json, "w") as handle:
+        with open(args.json, "w", encoding="utf-8") as handle:
             json.dump(cases, handle)
     both = [c for c in cases if c.get("inside") and "integrated" in c]
     print(f"cases {len(cases)}, screening answers inside limits {len(both)}")
