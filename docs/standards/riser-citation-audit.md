@@ -64,7 +64,7 @@ Each listed occurrence has a finding ID, deferred action and rationale in JSON. 
 
 | ID | Source symbols and comparison conditions | Action and rationale |
 |---|---|---|
-| T01 | C `ApiRp2rdStrategy.C_A` / operating WSD versus D `ApiStd2rdStrategy.COMBINED_DESIGN_FACTOR` / SLS/ULS internal LRFD Method 1; both dimensionless. | NON_COMPARABLE: designation, parameter, condition and method differ; no conflicting same-standard allowable is established. |
+| T01 | C `ApiRp2rdStrategy.C_A` for operating burst (WSD) versus D `ApiStd2rdStrategy.COMBINED_DESIGN_FACTOR` for combined loading under internal pressure (SLS/ULS, LRFD Method 1). Both factors are dimensionless. | NON_COMPARABLE. The limit states and methods differ. The STD burst check assigns its factor independently. |
 | T02 | E `DEFAULT_FACTORS` / `gamma_SC` for pressure containment versus G `scr_touchdown` / `dff` for high-class fatigue; both dimensionless. | NON_COMPARABLE: edition labels, parameter, limit state, condition and method differ. Document review is required before qualifying either factor. |
 
 Comparisons carry designation, edition, parameter, units, limit state, condition and method. Unknown editions are explicitly unverified and do not qualify a comparison. No licensed numerical table or factor value is reproduced.
