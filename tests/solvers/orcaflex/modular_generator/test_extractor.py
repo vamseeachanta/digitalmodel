@@ -718,3 +718,31 @@ class TestFullRoundTrip:
         assert spec.is_generic() is True
         assert spec.generic.line_types == []
         assert spec.generic.vessels == []
+
+
+# ---------------------------------------------------------------------------
+# Time-form numbers (#9587 review round 4)
+# ---------------------------------------------------------------------------
+
+LINE_TYPE_TEXT = (
+    "Environment:\n  WaterDepth: 100\n"
+    "LineTypes:\n  - Name: Riser\n    OD: 0.3\n    Cd: 1.1\n    CdAxial: {axial}\n"
+)
+
+
+@pytest.mark.parametrize("axial", ["12:30:00", "1:02", "1:02.5", "!!int 1:02"])
+@pytest.mark.parametrize("tab", ["", "\t"])  # the tab sends the text to the Python parser
+def test_monolithic_import_refuses_time_form_numbers(tmp_path, axial, tab):
+    yml = tmp_path / "model.yml"
+    yml.write_text(LINE_TYPE_TEXT.format(axial=axial) + f"# note{tab}\n")
+    with pytest.raises(ValueError, match="time-form"):
+        MonolithicExtractor(yml).extract()
+
+
+@pytest.mark.parametrize("axial", ["0.04", "'12:30:00'", "12.5"])
+def test_monolithic_import_keeps_ordinary_values(tmp_path, axial):
+    yml = tmp_path / "model.yml"
+    yml.write_text(LINE_TYPE_TEXT.format(axial=axial))
+    (line_type,) = MonolithicExtractor(yml)._load_yaml()["LineTypes"]
+    assert line_type["CdAxial"] == yaml.safe_load(axial)
+    assert line_type["Cd"] == 1.1

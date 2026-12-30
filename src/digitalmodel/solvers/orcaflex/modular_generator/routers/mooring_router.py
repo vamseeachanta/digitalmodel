@@ -9,6 +9,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from digitalmodel.common import validate
+
 from ..schema.mooring import (
     MooringLine,
     MooringSegment,
@@ -139,6 +141,15 @@ class MooringRouter(BaseRouter):
         for ml in spec.lines:
             # Build and deduplicate line types
             for seg in ml.segments:
+                # In-place edits skip the schema check, so recheck friction here.
+                if seg.seabed_lateral_friction is not None:
+                    try:
+                        checked = validate.non_negative(
+                            "seabed_lateral_friction", seg.seabed_lateral_friction
+                        )
+                    except TypeError as exc:
+                        raise ValueError(str(exc)) from exc
+                    seg = seg.model_copy(update={"seabed_lateral_friction": checked})
                 lt = self._segment_to_linetype(seg)
                 if lt["name"] not in seen_lt_names:
                     line_types.append(lt)

@@ -20,11 +20,26 @@ from digitalmodel.common.yaml_dump import NoAliasSafeDumper
 logger = logging.getLogger(__name__)
 
 
+class _SpecLoader(yaml.SafeLoader):
+    """OrcaFlex specifications do not use YAML 1.1 base-60 numbers."""
+
+
+def _construct_number(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> int | float:
+    """Read ordinary YAML integers and floats before their spelling is lost."""
+    if ":" in node.value:
+        raise ValueError(f"Invalid time-form number {node.value!r} at {node.start_mark}")
+    return yaml.SafeLoader.yaml_constructors[node.tag](loader, node)
+
+
+for _tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float"):
+    _SpecLoader.add_constructor(_tag, _construct_number)
+
+
 def load_yaml_document(path: Path) -> Any:
-    """Read UTF-8 YAML, warning when legacy cp1252 decoding is used."""
+    """Read a UTF-8 or legacy cp1252 YAML path, refusing time-form numbers."""
     try:
         with path.open(encoding="utf-8-sig") as stream:
-            return fast_yaml.safe_load(stream)
+            return fast_yaml.safe_load(stream, loader=_SpecLoader)
     except UnicodeDecodeError:
         raw = path.read_bytes()
         text = raw.decode("cp1252")
@@ -33,7 +48,7 @@ def load_yaml_document(path: Path) -> Any:
             "check the source encoding for mixed or damaged text",
             path,
         )
-        return fast_yaml.safe_load(text)
+        return fast_yaml.safe_load(text, loader=_SpecLoader)
 
 
 class OrcaFlexLoader(yaml.SafeLoader):
@@ -53,7 +68,12 @@ def _construct_native_null(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> An
     return "" if value == "" else None
 
 
-OrcaFlexLoader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
+class _GeneratedModelLoader(_SpecLoader):
+    """Use specification number rules with native blank and default scalars."""
+
+
+for _loader in (OrcaFlexLoader, _GeneratedModelLoader):
+    _loader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
 
 
 class OrcaFlexDumper(NoAliasSafeDumper):

@@ -28,9 +28,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"CP design failed: {exc}", file=sys.stderr)
         return 1
 
-    print(f"Mean current demand: {result['current_demand_A']:.1f} A")
-    print(f"Lifetime charge: {result['required_charge_Ah']:.1f} Ah")
-    print(f"Required net anode mass: {result['required_anode_mass_kg']:.1f} kg")
+    print(f"Mean current demand: {result['current_demand_A']:.10g} A")
+    print(f"Lifetime charge: {result['required_charge_Ah']:.10g} Ah")
+    print(f"Required net anode mass: {result['required_anode_mass_kg']:.10g} kg")
     print(result["limitation"])
     return 0
 

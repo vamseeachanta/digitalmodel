@@ -33,6 +33,17 @@ def load_example():
     return module
 
 
+def test_invalid_mesh_area_preserves_previous_run(tmp_path):
+    module = load_example()
+    module.run_example(tmp_path, n=32, mesh_area=16.0)
+    original = {path: path.read_bytes() for path in tmp_path.iterdir()}
+    assert len(original) == 4
+    for area in (float("nan"), float("inf"), 0.0, -1.0):
+        with pytest.raises(ValueError, match="mesh_area"):
+            module.run_example(tmp_path, n=32, mesh_area=area, kappa=-1e-6)
+        assert {path: path.read_bytes() for path in tmp_path.iterdir()} == original
+
+
 @pytest.mark.parametrize("sides,area", [(32, 16.0), (64, 4.0)])
 @pytest.mark.parametrize("strain,curvature", [(1e-4, 1e-6), (1e-4, -1e-6), (0.0, 0.0)])
 def test_library_stress_outputs(sides, area, strain, curvature, tmp_path, monkeypatch):

@@ -14,6 +14,8 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from digitalmodel.common import validate
+
 from ..yaml_utils import read_compound_table
 from .builders.riser_lines_builder import RiserLinesBuilder
 from .schema.generic import GenericModel, TYPED_FIELD_MAP
@@ -87,6 +89,8 @@ def _extract_scalars(obj: dict, fields: dict[str, str]) -> dict[str, Any]:
     List-valued native data in ``_CELL_FIELDS`` stay in ``properties`` as a
     layout template; only the mapped cell is extracted. ``EI``, ``Cd`` and
     ``Ca`` lists must be isotropic (y cell ``~`` or equal to the x cell).
+    Legacy ``CdAxial`` requires a normal ``Cd`` and a finite, nonnegative real
+    scalar. An explicit axial cell must be a real coefficient of equal value.
     """
     properties = obj.setdefault("properties", {})
     effective = dict(properties)
@@ -100,6 +104,8 @@ def _extract_scalars(obj: dict, fields: dict[str, str]) -> dict[str, Any]:
         value = effective[native]
         if field in _CELL_FIELDS and isinstance(value, list):
             _, index, width = _CELL_FIELDS[field]
+            if native in ("Cd", "Ca") and (not value or value[0] is None):
+                raise ValueError(f"{native} list requires a normal coefficient")
             if len(value) > width:
                 raise ValueError(f"Invalid {native} list: {value}")
             _check_isotropic(native, value)
@@ -114,6 +120,21 @@ def _extract_scalars(obj: dict, fields: dict[str, str]) -> dict[str, Any]:
         for generic_field, generic_native in TYPED_FIELD_MAP.items():
             if generic_native == native:
                 obj.pop(generic_field, None)
+    if "axial_drag_coefficient" in fields and "CdAxial" in properties:
+        if "drag_coefficient" not in extracted:
+            raise ValueError("CdAxial requires a normal Cd")
+        try:
+            legacy = validate.non_negative("CdAxial", properties["CdAxial"])
+            if "axial_drag_coefficient" in extracted:
+                axial = validate.non_negative(
+                    "axial Cd cell alongside CdAxial", extracted["axial_drag_coefficient"]
+                )
+                if axial != legacy:
+                    raise ValueError("CdAxial conflicts with the axial Cd cell")
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        del properties["CdAxial"]
+        extracted["axial_drag_coefficient"] = legacy
     return extracted
 
 
@@ -192,11 +213,21 @@ def _restore_scalars(obj: dict, typed: Any, fields: dict[str, str]) -> None:
     than emitted as ``[~, ~, axial]``.
     """
     properties = obj.setdefault("properties", {})
+    if "axial_drag_coefficient" in fields and "CdAxial" in properties:
+        raise ValueError("Legacy CdAxial in riser fallback: upgrade the original generic input")
     obj["name"] = typed.name
     for field, native in fields.items():
         if field not in typed.model_fields_set:
             continue
         value = getattr(typed, field)
+        # This route bypasses the typed line builder's checks on in-place edits.
+        if field == "seabed_lateral_friction" or (
+            field == "seabed_axial_friction" and value is not None
+        ):
+            try:
+                value = validate.non_negative(field, value)
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
         current = properties.get(native)
         if field in _CELL_FIELDS and (isinstance(current, list) or _CELL_FIELDS[field][1]):
             _, index, width = _CELL_FIELDS[field]

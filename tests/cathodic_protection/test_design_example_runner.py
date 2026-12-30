@@ -34,13 +34,24 @@ def test_default_is_repeatable_from_unrelated_cwd(tmp_path):
     assert first.stdout == second.stdout
     assert first.stderr == second.stderr == ""
     assert "Mean current demand: 1.2 A" in first.stdout
-    assert "Lifetime charge: 105120.0 Ah" in first.stdout
+    assert "Lifetime charge: 105120 Ah" in first.stdout
     assert "Required net anode mass: 87.6 kg" in first.stdout
     from digitalmodel.cathodic_protection.design_spec import design_from_yaml
 
     assert design_from_yaml(str(TEMPLATE))["limitation"] in first.stdout
     assert list(tmp_path.iterdir()) == []
     assert TEMPLATE.read_bytes() == before
+
+
+@pytest.mark.parametrize("area,demand,mass", [(3.2, 0.032, 2.336), (124, 1.24, 90.52)])
+def test_preserves_demand_and_mass_precision(tmp_path, area, demand, mass):
+    # Synthetic basis: I = area * 0.05 * 0.2, mass = I * 87600 / (1500 * 0.8).
+    config = tmp_path / "custom.yml"
+    config.write_text(TEMPLATE.read_text().replace("area_m2: 120.0", f"area_m2: {area}"))
+    result = invoke(tmp_path, "--config", config)
+    assert result.returncode == 0, result.stderr
+    assert f"Mean current demand: {demand} A" in result.stdout
+    assert f"Required net anode mass: {mass} kg" in result.stdout
 
 
 def test_explicit_config_takes_precedence(tmp_path):
@@ -50,7 +61,7 @@ def test_explicit_config_takes_precedence(tmp_path):
     result = invoke(tmp_path, "--config", config.name)
     assert result.returncode == 0, result.stderr
     assert "Mean current demand: 2.4 A" in result.stdout
-    assert "Lifetime charge: 210240.0 Ah" in result.stdout
+    assert "Lifetime charge: 210240 Ah" in result.stdout
     assert "Required net anode mass: 175.2 kg" in result.stdout
     assert snapshot(tmp_path) == before
 

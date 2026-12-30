@@ -143,18 +143,23 @@ def safe_load(stream: str | bytes | IO, loader: type = yaml.SafeLoader) -> Any:
     return yaml.load(stream, Loader=loader)  # nosec B506 - a SafeLoader subclass
 
 
-def safe_load_all(text: str | bytes) -> list[Any]:
-    """Return ``list(yaml.safe_load_all(text))``, or raise what it raises."""
+def safe_load_all(text: str | bytes, loader: type = yaml.SafeLoader) -> list[Any]:
+    """Return ``list(yaml.safe_load_all(text))``, or raise what it raises.
+
+    ``loader`` is as for :func:`safe_load`.
+    """
     if _uses_libyaml(text):
         try:
-            return list(yaml.load_all(text, Loader=_C_LOADER))  # nosec B506 - CSafeLoader
+            return list(yaml.load_all(text, Loader=_c_twin(loader)))  # nosec B506 - CSafeLoader
         except yaml.YAMLError:
             pass  # the Python parser decides, with its own message
     else:
         try:
-            documents = _libyaml_documents(text, yaml.SafeLoader)
+            documents = _libyaml_documents(text, loader)
             if documents is not None:
                 return documents
         except yaml.YAMLError:
             pass
-    return list(yaml.safe_load_all(text))
+    if loader is yaml.SafeLoader:
+        return list(yaml.safe_load_all(text))
+    return list(yaml.load_all(text, Loader=loader))  # nosec B506 - a SafeLoader subclass

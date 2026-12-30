@@ -26,7 +26,7 @@ from typing import Any
 
 from digitalmodel.common import fast_yaml
 
-from ..yaml_utils import OrcaFlexLoader, read_compound_table
+from ..yaml_utils import _GeneratedModelLoader, _SpecLoader, read_compound_table
 from .schema.environment import (
     NONLINEAR_MODEL, SPECTRAL_WAVE_TYPES, NonlinearSoil, native_wave_type,
     require_si_soil_units,
@@ -160,13 +160,15 @@ class MonolithicExtractor:
         Raises:
             FileNotFoundError: If the YAML file does not exist.
             yaml.YAMLError: If the file cannot be parsed.
+            ValueError: If a number is written in YAML 1.1 time form, such as 12:30:00.
         """
         try:
             text = self.yaml_path.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError:
             text = self.yaml_path.read_text(encoding="latin-1")
         merged: dict[str, Any] = {}
-        for doc in fast_yaml.safe_load_all(text):
+        # Refuse YAML 1.1 time-form numbers such as 12:30:00 (read as 45000).
+        for doc in fast_yaml.safe_load_all(text, loader=_SpecLoader):
             if isinstance(doc, dict):
                 merged.update(doc)
         return merged
@@ -708,10 +710,11 @@ class GeneratedModelExtractor(MonolithicExtractor):
 
     @staticmethod
     def _read_document(path: Path) -> Any:
+        """Read one UTF-8 YAML master or include, rejecting base-60 numbers."""
         if path.suffix.lower() not in {".yml", ".yaml"}:
             raise ValueError("Only OrcaFlex YAML inputs are supported")
         with path.open(encoding="utf-8-sig") as stream:
-            return fast_yaml.safe_load(stream, OrcaFlexLoader)
+            return fast_yaml.safe_load(stream, _GeneratedModelLoader)
 
     def _include_paths(self) -> Iterator[Path]:
         directives = self._read_document(self.yaml_path)

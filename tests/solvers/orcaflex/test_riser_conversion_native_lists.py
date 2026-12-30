@@ -10,14 +10,18 @@ public OrcaFlex example risers under docs/domains/orcaflex/library/model_library
 from __future__ import annotations
 
 from copy import deepcopy
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
 from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
+from digitalmodel.solvers.orcaflex.modular_generator.extractor import GeneratedModelExtractor
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 from digitalmodel.solvers.orcaflex.spec_upgrader import DetectedModelType, upgrade_spec
+from digitalmodel.solvers.orcaflex.yaml_utils import load_yaml_document
 
 LIBRARY = Path(__file__).resolve().parents[3] / "docs/domains/orcaflex/library/model_library"
 # Single-line public examples whose referenced line types are General
@@ -119,6 +123,111 @@ def test_axial_drag_on_scalar_cd_writes_native_list(tmp_path):
     emitted = objects["LineTypes"][0]
     assert emitted["Cd"] == [1.1, None, 0.02]
     assert "CdAxial" not in emitted
+
+
+@pytest.mark.parametrize("native", ["Cd", "Ca"])
+@pytest.mark.parametrize("cells", [[], [None, None, None], [None, None, 0.02]])
+def test_coefficient_list_requires_normal_value(native, cells):
+    with pytest.raises(ValueError, match=native):
+        upgrade_spec(_a01_with_cells(native, cells), DetectedModelType.RISER)
+
+
+@pytest.mark.parametrize("value", [
+    yaml.safe_load("yes"), yaml.safe_load("off"), yaml.safe_load(".inf"),
+    -float("inf"), float("nan"), -0.1, None, "", "bad", 1 + 0j,
+    datetime(2026, 1, 1), timedelta(days=1), np.bool_(True), np.ma.masked,
+    np.datetime64("2026-01-01"), np.timedelta64(1, "s"),
+])
+def test_invalid_legacy_axial_drag_is_rejected_before_migration(value):
+    spec = _spec("a01_catenary_riser")
+    spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial=value)
+    with pytest.raises(ValueError, match="CdAxial must"):
+        upgrade_spec(spec, DetectedModelType.RISER)
+
+
+@pytest.mark.parametrize("token", ["12:30:00", "1:02", "1:02.5", "!!int 1:02"])
+@pytest.mark.parametrize("encoding", ["utf-8", "cp1252"])
+def test_time_form_axial_drag_rejected_at_load(tmp_path, token, encoding):
+    spec = _spec("a01_catenary_riser")
+    spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial="TOKEN")
+    source = tmp_path / "spec.yml"
+    text = yaml.safe_dump(spec).replace("CdAxial: TOKEN", f"CdAxial: {token}")
+    source.write_text("# A01 – axial drag\n" + text, encoding=encoding)
+    with pytest.raises(ValueError, match="time-form"):
+        load_yaml_document(source)
+
+
+@pytest.mark.parametrize("token", ["12:30:00", "1:02.5", "!!int 1:02"])
+def test_generated_riser_rejects_time_form_axial_drag(tmp_path, token):
+    spec = _spec("a01_catenary_riser")
+    spec["generic"]["general_properties"].update(RestartStateRecordingTest="", StartTime=None)
+    spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial=0.04)
+    model = tmp_path / "generic"
+    _generated(spec, model)
+    objects = model / "includes/20_generic_objects.yml"
+    text = objects.read_text(encoding="utf-8").replace(
+        "RestartStateRecordingTest: ''", "RestartStateRecordingTest:"
+    )
+    assert "RestartStateRecordingTest:\n" in text
+    objects.write_text(text, encoding="utf-8")
+    master = model / "master.yml"
+    extracted = GeneratedModelExtractor(master).extract()
+    general = extracted["generic"]["general_properties"]
+    assert general["RestartStateRecordingTest"] == ""
+    assert general["StartTime"] is None
+    upgraded = upgrade_spec(extracted, DetectedModelType.RISER)
+    emitted = _generated(upgraded, tmp_path / "riser")["20_generic_objects.yml"]
+    assert emitted["LineTypes"][0]["Cd"] == [1.1, None, 0.04]
+    assert "CdAxial" not in emitted["LineTypes"][0]
+
+    objects.write_text(text.replace("CdAxial: 0.04", f"CdAxial: {token}"), encoding="utf-8")
+    with pytest.raises(ValueError, match="time-form"):
+        GeneratedModelExtractor(master).extract()
+
+
+def test_legacy_axial_drag_cannot_hide_a_boolean_native_cell():
+    spec = _a01_with_cells("Cd", [1.1, None, False])
+    spec["generic"]["line_types"][0]["properties"]["CdAxial"] = 0
+    with pytest.raises(ValueError, match="CdAxial"):
+        upgrade_spec(spec, DetectedModelType.RISER)
+
+
+@pytest.mark.parametrize("legacy", [0.04, np.int32(0)])
+def test_legacy_axial_drag_moves_to_editable_native_cell(tmp_path, legacy):
+    spec = _spec("a01_catenary_riser")
+    spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial=legacy)
+    upgraded = upgrade_spec(spec, DetectedModelType.RISER)
+    line_type = upgraded["riser"]["line_types"][0]
+    assert line_type["axial_drag_coefficient"] == legacy
+    line_type["axial_drag_coefficient"] = 0.02
+    emitted = _generated(upgraded, tmp_path)["20_generic_objects.yml"]["LineTypes"][0]
+    assert emitted["Cd"] == [1.1, None, 0.02]
+    assert "CdAxial" not in emitted
+
+
+@pytest.mark.parametrize("value", [-0.1, float("nan"), float("inf")])
+@pytest.mark.parametrize("field", ["seabed_lateral_friction", "seabed_axial_friction"])
+def test_riser_friction_edit_rejected(field, value, tmp_path):
+    upgraded = upgrade_spec(_spec("a01_catenary_riser"), DetectedModelType.RISER)
+    generator = ModularModelGenerator.from_spec(ProjectInputSpec(**upgraded))
+    setattr(generator.spec.riser.line_types[0], field, value)
+    with pytest.raises(ValueError, match=field):
+        generator.generate(tmp_path / "model")
+
+
+def test_stale_legacy_axial_drag_in_upgraded_fallback_is_rejected(tmp_path):
+    upgraded = upgrade_spec(_spec("a01_catenary_riser"), DetectedModelType.RISER)
+    upgraded["generic"]["line_types"][0]["properties"]["CdAxial"] = 0.04
+    upgraded["riser"]["line_types"][0]["axial_drag_coefficient"] = 0.02
+    with pytest.raises(ValueError, match="CdAxial"):
+        _generated(upgraded, tmp_path)
+
+
+def test_conflicting_legacy_axial_drag_is_rejected():
+    spec = _a01_with_cells("Cd", [1.1, None, 0.02])
+    spec["generic"]["line_types"][0]["properties"]["CdAxial"] = 0.04
+    with pytest.raises(ValueError, match="CdAxial"):
+        upgrade_spec(spec, DetectedModelType.RISER)
 
 
 def test_anisotropic_ei_rejected():

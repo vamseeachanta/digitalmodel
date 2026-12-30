@@ -51,6 +51,36 @@ def _riser_line_type(**extra) -> dict:
     return RiserLineTypeBuilder(spec, BuilderContext()).build()["LineTypes"][0]
 
 
+@pytest.mark.parametrize("field", ["seabed_lateral_friction", "seabed_axial_friction"])
+@pytest.mark.parametrize("switch", ["yes", "off"])
+def test_riser_friction_rejects_yaml_switches(field, switch):
+    with pytest.raises(ValueError, match=field):
+        _riser_spec(**yaml.safe_load(f"{field}: {switch}"))
+    assert getattr(_riser_spec(**{field: 0}).riser.line_types[0], field) == 0.0
+
+
+@pytest.mark.parametrize("value", [-0.1, float("nan"), float("inf"), True])
+def test_mooring_friction_edit_rejected(value):
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.mooring import MooringSystem
+
+    system = MooringSystem(lines=[{
+        "name": "L1",
+        "segments": [{"type": "chain", "diameter": 0.076, "length": 900, "grade": "R3"}],
+        "anchor": {"type": "anchor", "position": [800, 0, -200]},
+        "fairlead": {"type": "fairlead", "position": [40, 0, -10], "vessel": "V"},
+    }])
+    system.lines[0].segments[0].seabed_lateral_friction = value
+    with pytest.raises(ValueError, match="seabed_lateral_friction"):
+        MooringRouter().route(system)
+
+
+def test_mooring_friction_null_keeps_material_default():
+    segment = MooringSegment(
+        type="chain", grade="R3", diameter=0.076, length=900, seabed_lateral_friction=None
+    )
+    assert segment.seabed_lateral_friction is None
+
+
 def test_riser_friction_default_unchanged():
     lt = _riser_line_type()
     assert lt["SeabedLateralFrictionCoefficient"] == 0.5
