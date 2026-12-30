@@ -164,7 +164,7 @@ class PipeSpanInput:
     hydrodynamic_od_m: float | None = None
 
     # Concrete stiffness factor CSF (#7298), appended likewise. Opt-in: the default
-    # 0.0 keeps the bare steel stiffness, as F105 (2006) Sec. 6.2.3 (assumed) normally
+    # 0.0 keeps the bare steel stiffness, as F105 (2006) Sec. 6.2.3 normally
     # disregards the coating's stiffening. When given (for example from
     # concrete_stiffening.concrete_stiffness_factor), it enters as assumed for F105 (2006)
     # Sec. 6.7.2, f1 ~ C1 sqrt(1 + CSF) ..., Pcr = (1 + CSF) C2 pi^2 EI / Leff^2,
