@@ -392,7 +392,8 @@ def test_f109_liquefied_backfill_minimum_ratio():
 
 def test_total_download_includes_pipe_weight():
     # Synthetic soil requirement of 8000 N/m plus the submerged pipe.
-    result = screen(required_download={"value": 8000 + 1500, "unit": "N/m"})
+    result = screen(required_download={"value": 8000 + CASE["pipe_submerged_weight_n_per_m"],
+                                      "unit": "N/m"})
     download = result["download"]
     assert download["status"] == "fail"
     assert download["margin_n_per_m"] == pytest.approx(7091.427 - 8000, abs=0.001)
