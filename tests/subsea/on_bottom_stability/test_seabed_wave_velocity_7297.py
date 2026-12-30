@@ -38,7 +38,7 @@ DENSITIES = {"steel_density_kgm3": 7850.0, "coating_density_kgm3": 3040.0,
 LOADS = [{"name": "l1", "peak_horizontal_n_per_m": 500.0, "peak_lift_n_per_m": 200.0}]
 
 
-def _independent_us(hs, tp, h):
+def _independent_us(hs, tp, h, cutoff=10):
     """Us and Tu at the seabed by adaptive quadrature (no shared code)."""
     phi = tp / math.sqrt(hs)
     gamma = 5.0 if phi <= 3.6 else 1.0 if phi >= 5.0 else math.exp(5.75 - 1.15 * phi)
@@ -56,7 +56,7 @@ def _independent_us(hs, tp, h):
 
     def moment(n):
         return quad(lambda w: w**n * scale * shape(w) * (w / math.sinh(k(w) * h)) ** 2,
-                    0.05 * wp, 10 * wp, limit=400, points=[wp])[0]
+                    0.05 * wp, cutoff * wp, limit=400, points=[wp])[0]
 
     m0, m2 = moment(0), moment(2)
     return 2 * math.sqrt(m0), 2 * math.pi * math.sqrt(m0 / m2)
@@ -86,6 +86,20 @@ def test_buchan_deep_120_m_matches_an_independent_integration():
 def test_shallow_water_limit(hs, tp, h):
     v = seabed_wave_velocity({"value": hs}, {"value": tp}, h)
     assert v["value"] == pytest.approx(hs / 2 * math.sqrt(G / h), rel=0.03)
+
+
+@pytest.mark.parametrize("hs,tp,h", [(0.2, 20.0, 1.0), (0.5, 40.0, 3.0)])
+def test_shallow_water_moments_match_wide_band_quadrature(hs, tp, h):
+    us, tu = _independent_us(hs, tp, h, cutoff=80)
+    v = seabed_wave_velocity({"value": hs}, {"value": tp}, h)
+    assert v["tu_s"] == pytest.approx(tu, rel=1e-4)
+    assert v["value"] == pytest.approx(us, rel=1e-4)
+
+
+def test_f105_clause_attribution_is_assumed():
+    v = seabed_wave_velocity({"value": 0.2}, {"value": 20.0}, 1.0)
+    for key in ("method", "reason"):
+        assert "F105 Sec. 3.4 assumed" in v[key]
 
 
 def test_velocity_falls_with_depth():

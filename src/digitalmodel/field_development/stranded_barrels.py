@@ -25,8 +25,8 @@ NaN, text, complex, time and masked values are refused for every input.
 plan, not the volume recovered to date; recovered to date would count barrels
 the current plan will still produce, and the stranded range would be too high.
 
-``load_field_recoveries`` reads an integer only in plain decimal form (``1000``,
-``-3``, as in the YAML 1.2 core schema) and a float only with a dot. YAML 1.1
+``load_field_recoveries`` reads decimal integers (``1000``, ``1_000``, ``-3``)
+and dotted floats with an optional signed exponent (``1.0e+3``). YAML 1.1
 base-60 forms (``1:30`` = 90, ``12:30:00`` = 45000), leading-zero octal
 (``010`` = 8), ``0x``/``0b`` forms and base-60 floats stay text, so the
 validators refuse them with a TypeError. Explicit numeric tags on these
@@ -103,7 +103,7 @@ _DecimalSafeLoader.add_constructor(_FLOAT_TAG, _construct_decimal)
 
 
 def _load_yaml_text(stream):
-    """Parse one YAML document with safe tags and YAML 1.2 core numbers."""
+    """Parse one YAML document with safe tags and the loader's decimal syntax."""
     return yaml.load(stream, Loader=_DecimalSafeLoader)  # noqa: S506
 
 

@@ -244,6 +244,8 @@ the hand calculation against `results.json`, a byte-identical rebuild and the ma
 
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if isinstance(output_dir, str) and not output_dir.strip():
+        raise ValueError("output directory cannot be empty")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -262,8 +264,11 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    build(parser.parse_args().output_dir)
+    parser.add_argument("--output-dir", required=True)
+    args = parser.parse_args()
+    if not args.output_dir.strip():
+        parser.error("--output-dir cannot be empty")
+    build(args.output_dir)
 
 
 if __name__ == "__main__":

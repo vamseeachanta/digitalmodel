@@ -8,6 +8,7 @@ import importlib.util
 import json
 import math
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -43,6 +44,20 @@ def assert_oracle(data):
     assert v["empty_interval_bbl"] == 0.0
     for key, text in data["refusals"].items():
         assert text.startswith("ValueError"), key
+
+
+def test_empty_output_dir_preserves_working_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--output-dir", ""])
+    for name in ARTIFACTS:
+        (tmp_path / name).write_bytes(b"existing")
+    with pytest.raises(SystemExit) as error:
+        builder().main()
+    assert error.value.code == 2
+    with pytest.raises(ValueError, match="output directory"):
+        builder().build("")
+    for name in ARTIFACTS:
+        assert (tmp_path / name).read_bytes() == b"existing"
 
 
 def test_committed_results_match_hand_calculation():

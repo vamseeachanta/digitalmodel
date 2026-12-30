@@ -46,6 +46,24 @@ def assert_oracle(data):
         assert r[key].startswith("ValueError"), key
 
 
+def test_report_describes_loader_decimal_syntax(tmp_path):
+    from digitalmodel.field_development.stranded_barrels import load_field_recoveries
+
+    path = tmp_path / "fields.yaml"
+    field = ("fields:\n  - name: A\n    ooip_mmbbl: {}\n    observed_recovery: 0.25\n"
+             "    analog_recovery_low: 0.30\n    analog_recovery_high: 0.40\n")
+    for number in ("1_000", "1.0e+3"):
+        path.write_text(field.format(number), encoding="utf-8")
+        assert load_field_recoveries(path)[0].ooip_mmbbl == 1000
+    path.write_text(field.format("1e3"), encoding="utf-8")
+    with pytest.raises(TypeError):
+        load_field_recoveries(path)
+
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "YAML 1.2" not in page
+    assert "1_000" in page and "1.0e+3" in page and "rejects 1e3" in page
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
