@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the well/drilling module report (#7856).
 
-Expected values are the hand calculations H1 to H10 of the report, section 5,
+Expected values are the hand calculations H1 to H12 of the report, section 5,
 never builder output.
 """
 import copy
@@ -60,6 +60,46 @@ def assert_hand_values(data):
     assert_hydraulics_values(data)
     assert_rig_values(data)
     assert_swab_surge_values(data)
+    assert_cementing_values(data)
+
+
+def assert_cementing_values(case):
+    # H12: the D_p x D_pi body as casing to TD, collar 80 ft above the shoe,
+    # 20 % excess, TOC 17 000 ft, 1 000 ft spacer. Volumes from cubic inches
+    # (231 in^3/US gal, 42 US gal/bbl, 12 in/ft); pressures from
+    # 1 lb/US gal over 1 ft = 12/231 psi (NIST SP 811 (2008), App. B.8).
+    d_pi, collar, excess, toc, spacer = 4.0, 19920.0, 0.2, 17000.0, 1000.0
+    rho_sp, rho_sl, bbl = 14.5, 16.4, 231 * 42
+    bore = math.pi / 4 * d_pi**2 * 12 / bbl
+    ann = math.pi / 4 * (DH**2 - DP**2) * 12 / bbl
+    nominal = ann * (TD - toc)
+    track = bore * (TD - collar)
+    assert case["cem_nominal_annular_slurry_bbl"] == pytest.approx(nominal, **EXACT)
+    assert case["cem_annular_excess_bbl"] == pytest.approx(excess * nominal, **EXACT)
+    assert case["cem_shoe_track_bbl"] == pytest.approx(track, **EXACT)
+    total = nominal * (1 + excess) + track
+    assert case["cem_total_slurry_bbl"] == pytest.approx(total, **EXACT)
+    assert case["cem_spacer_bbl"] == pytest.approx(ann * (1 + excess) * spacer, **EXACT)
+    assert case["cem_displacement_to_bump_bbl"] == pytest.approx(bore * collar, **EXACT)
+    assert case["cem_top_of_cement_ft"] == pytest.approx(toc, **EXACT)
+    assert round(case["cem_total_slurry_bbl"], 3) == 166.483
+    assert round(case["cem_displacement_to_bump_bbl"], 3) == 309.613
+    k = 12 / 231
+    shoe = k * (MW * (toc - spacer) + rho_sp * spacer + rho_sl * (TD - toc))
+    assert case["cem_annulus_shoe_psi"] == pytest.approx(shoe, **EXACT)
+    assert case["cem_fracture_shoe_psi"] == pytest.approx(k * FG * TD, **EXACT)
+    assert case["cem_fracture_margin_psi"] == pytest.approx(k * FG * TD - shoe, **EXACT)
+    # Slurry fills the annulus from the collar to the shoe, so the U-tube
+    # pressure under the plug equals the annulus pressure at collar depth.
+    under = shoe - k * rho_sl * (TD - collar)
+    assert case["cem_plug_underside_psi"] == pytest.approx(under, **EXACT)
+    assert case["cem_annulus_collar_psi"] == pytest.approx(under, **EXACT)
+    assert case["cem_casing_collar_psi"] == pytest.approx(k * MW * collar, **EXACT)
+    assert case["cem_bump_differential_psi"] == pytest.approx(k * 7508, **EXACT)
+    assert round(case["cem_fracture_margin_psi"], 3) == 1677.922
+    assert round(case["cem_bump_differential_psi"], 3) == 390.026
+    # F8 (fixed, revision I): a NumPy Boolean excess is refused.
+    assert case["f8_numpy_bool_refusal"].startswith("ValueError: annular_excess_fraction")
 
 
 def assert_swab_surge_values(case):
@@ -99,6 +139,23 @@ def assert_swab_surge_values(case):
     assert round(case["ss_swab_limit_ft_min"], 3) == 171.157
     assert round(case["ss_surge_limit_ft_min"], 3) == 3091.525
     assert case["ss_governing_limit_ft_min"] == case["ss_swab_limit_ft_min"]
+    # H11: Joukowsky rho a dv for stopping the closed string from 90 ft/min,
+    # a = 4400 ft/s (assumed), over the TD column. Exact SI factors: 1 lb =
+    # 0.45359237 kg, 1 US gal = 3.785411784 L, 1 ft = 0.3048 m, 1 in = 0.0254 m,
+    # g = 9.80665 m/s^2 (NIST SP 811 (2008), App. B.8).
+    psi = 0.45359237 * 9.80665 / 0.0254**2
+    rho = MW * 0.45359237 / 3.785411784e-3
+    dv = 90.0 * (0.45 + 25 / 47.25) * 0.3048 / 60
+    stop = rho * 4400 * 0.3048 * dv / psi
+    assert case["ss_transient_stop_psi"] == pytest.approx(stop, rel=1e-9)
+    assert round(case["ss_transient_stop_psi"], 3) == 146.071
+    # Field-unit cross-check with the rounded 0.052 psi/ft/ppg and g = 32.174 ft/s^2.
+    assert case["ss_transient_stop_psi"] == pytest.approx(
+        G * MW * 4400 * 88.1190476 / 60 / 32.174, rel=2e-3)  # 0.052 is 0.10 % high
+    # A 20 s ramp exceeds 2 L / a = 9.0909 s: attenuation (40000 / 4400) / 20.
+    assert case["ss_transient_ramp_psi"] == pytest.approx(stop * 40000 / 4400 / 20, rel=1e-9)
+    # A reversal from +90 to -90 ft/min doubles the velocity change.
+    assert case["ss_transient_reversal_psi"] == pytest.approx(2 * stop, rel=1e-9)
     # F7 (fixed, revision G): a boolean trip speed is refused.
     assert case["f7_transient_bool_refusal"].startswith("TypeError: initial_trip_speed_ft_min")
 
@@ -201,7 +258,8 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics", "rig", "swab"])
+@pytest.mark.parametrize("error", [
+    "pressure", "false_pass", "hydraulics", "rig", "swab", "transient", "cement"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -216,6 +274,12 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         elif error == "swab":
             # Clinging constant dropped: displacement only.
             data["ss_effective_velocity_ft_min"] = 90.0 * 25 / 47.25
+        elif error == "transient":
+            # Displacement only: the clinging constant dropped from dv.
+            data["ss_transient_stop_psi"] *= (25 / 47.25) / (0.45 + 25 / 47.25)
+        elif error == "cement":
+            # Excess applied to the shoe track as well as the annulus.
+            data["cem_total_slurry_bbl"] += 0.2 * data["cem_shoe_track_bbl"]
         elif error == "rig":
             # A duplex-style double count of the swept volume.
             data["rig_volume_per_stroke_bbl"] *= 2
@@ -255,8 +319,17 @@ def test_rendered_hand_steps_match_independent_values():
         "= 78.480 min",
         "= 88.119 ft/min", "= 476.648 psi", "= 13.542 ppg", "is 457.654 psi",
         "= 171.157 ft/min", "gives 3 091.525 ft/min",
+        "= 146.071 psi", "= 66.396 psi", "= 292.141 psi",
+        "= 166.483 bbl", "= 309.613 bbl", "= 17 000 ft", "= 14 945.455 psi",
+        "margin of 1 677.922 psi", "= 390.026 psi",
     ):
         assert text in section, text
+
+
+def test_f3_limits_h9_to_the_checked_rig_functions():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    finding = page.split("<p>F3 (open).", 1)[1].split("</p>", 1)[0]
+    assert "only pump_output, annular_capacity and circulation_times are checked [H9]" in finding
 
 
 def test_rendered_decisions_preserve_both_failures():

@@ -452,3 +452,46 @@ def test_poisson_ratio_numpy_scalars_match_floats():
     # A NumPy integer 0 is a real nu = 0: Pel = 2*200e9*(0.02/0.5)^3 = 25.6 MPa.
     zero = pressure_screen(**{**pressure_inputs(), "poisson_ratio": np.int64(0)})
     assert zero.elastic_collapse_pa == pytest.approx(25.6e6)
+
+
+def test_review_float32_collapse():
+    import numpy as np
+
+    args = dict(pressure_inputs(), wall_thickness_m=.03125, fabrication_factor=.85,
+                yield_strength_pa=350e6, external_pressure_pa=28e6)
+    # Exercise NumPy 1.26's opt-in single-precision scalar arithmetic.
+    previous = np._get_promotion_state()
+    try:
+        np._set_promotion_state("weak")
+        with np.errstate(over="ignore", invalid="ignore"):
+            result = pressure_screen(**{k: np.float32(v) for k, v in args.items()})
+    finally:
+        np._set_promotion_state(previous)
+    # Smaller positive root of the BSEE collapse cubic, Pel=107.31456, Pp=37.1875 MPa.
+    assert result.collapse_pa == pytest.approx(35.04424e6, rel=1e-6)
+    assert not result.collapse_passes
+
+
+def test_review_unsigned_cable():
+    import numpy as np
+
+    result = ar_cable_tension(horizontal_end_force_n=30000, downward_end_force_n=40000,
+                              suspended_cable_length_m=np.uint16(1000),
+                              cable_submerged_weight_n_per_m=np.uint16(100),
+                              submerged_head_weight_n=0, dynamic_factor=1.2)
+    assert result.top_vertical_force_n == 140000
+    assert result.design_top_tension_n == pytest.approx(1.2 * math.hypot(30000, 140000))
+
+
+@pytest.mark.parametrize("diameter,wall", [(.45, .03), (.3555, .0079)])
+def test_review_open_ratio(diameter, wall):
+    with pytest.raises(ValueError, match="D/t"):
+        pressure_screen(**dict(pressure_inputs(), outer_diameter_m=diameter, wall_thickness_m=wall))
+
+
+def test_review_unsigned_pressure():
+    import numpy as np
+
+    with pytest.raises(ValueError, match="internal overpressure"):
+        pressure_screen(**dict(pressure_inputs(), external_pressure_pa=np.uint32(2e6),
+                               minimum_internal_pressure_pa=np.uint32(3e6)))

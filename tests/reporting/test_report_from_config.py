@@ -156,3 +156,43 @@ def test_failed_computation_cannot_use_reference_value(tmp_path, scalar, monkeyp
     with pytest.raises(SystemExit):
         run(tmp_path, scalar)
     assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("depth", ["3:00:00", "020000"])
+def test_ambiguous_depth_rejected_before_sweep(tmp_path, scalar, depth):
+    path = tmp_path / "case.yaml"
+    path.write_text(yaml.safe_dump(scalar).replace("- 20000", f"- {depth}"))
+    with pytest.raises(ValueError, match="decimal"):
+        builder.Report(path)
+
+
+def test_failed_publication_restores_entire_delivery(tmp_path, scalar, monkeypatch):
+    run(tmp_path, scalar)
+    out = tmp_path / "out"
+    before = files(out)
+    replace = Path.replace
+
+    def fail_publication(source, target):
+        if target in (out, out / "results.json"):
+            raise PermissionError("publication blocked")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", fail_publication)
+    with pytest.raises(SystemExit):
+        run(tmp_path, {**scalar, "title": "Revised pressure"})
+    assert files(out) == before
+
+
+def test_read_only_delivery_stays_intact(tmp_path, scalar):
+    run(tmp_path, scalar)
+    out = tmp_path / "out"
+    before = files(out)
+    result = out / "results.json"
+    mode = result.stat().st_mode
+    result.chmod(0o444)
+    try:
+        with pytest.raises(SystemExit):
+            run(tmp_path, {**scalar, "title": "Revised pressure"})
+        assert files(out) == before
+    finally:
+        result.chmod(mode)

@@ -33,6 +33,16 @@ def test_direct_wave_max_stress_hand_value():
     assert out["sigma_fm_max_pa"] == pytest.approx(kp * 1.1 * 10e6, rel=1e-12)
 
 
+def test_drag_damping_can_reduce_the_resonant_response():
+    # Linear mode at resonance. Quadrature forcing increases by hypot(100,20)/100
+    # while relative-velocity drag doubles the damping from 20 to 40 N s/m.
+    ratio = math.hypot(100, 20) / 200
+    assert ratio == pytest.approx(0.509902)
+    with pytest.raises(ValueError, match="assumes"):
+        direct_wave_max_stress(vibration_frequency_hz=1 / (2 * math.pi),
+                               stress_std_pa=10e6 * ratio, stress_std_no_drag_pa=10e6)
+
+
 def test_in_line_takes_the_larger_of_il_and_40pct_cf():
     # S_IL 20 MPa; 0.4 * 60 MPa * (2e9 / 4e9) = 12 MPa -> S_IL governs
     out = in_line_environmental_stress(in_line_stress_range_pa=20e6,
