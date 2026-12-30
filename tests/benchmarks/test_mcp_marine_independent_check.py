@@ -393,6 +393,20 @@ def _capture():
     return json.loads(CHECK.CAPTURE.read_text(encoding="utf-8"))
 
 
+def test_snapback_fixture_uses_unloaded_length():
+    case = next(c for c in CASES if (c["tool"], c["case"]) == ("snapback_energy", "at_mbl"))
+    captured = _capture()["snapback_energy"]["at_mbl"]
+    assert case["args"] == captured["args"] == dict(
+        line_length_m=100, line_load_t=100, line_mbl_t=100, elongation_at_break_percent=20,
+    )
+    # At break, 20% of 100 m unloaded adds 20 m. The API takes 120 m stretched.
+    energy = 0.5 * 100 * TF * 20
+    for result in (case["expected"], captured["result"]):
+        assert result["line_stretch_m"] == 20
+        assert result["stored_energy_kj"] == pytest.approx(energy)
+    assert _snapback(case["args"])["stored_energy_kj"] == pytest.approx(energy)
+
+
 def _row(cap, tool, name, field=None):
     return next(r for r in CHECK.rows(cap) if r[0] == tool and r[1] == name and field in (None, r[3]))
 

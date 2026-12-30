@@ -1,12 +1,23 @@
 """Packaged vendor records and durable rigging summaries."""
 
 import json
+from importlib.resources import files
 from pathlib import Path
 
 import numpy as np
+import openpyxl
 import pytest
 
 from digitalmodel.specialized.rigging import Rigging
+
+
+def test_twinpath_workbook_g11():
+    """Hanes Supply, Synthetic Slings, PDF page 13, TPXCF/TPXC 8500."""
+    path = files("digitalmodel").joinpath("data/slings/MIS-ProductSheets_twinPathSlings.xlsx")
+    with path.open("rb") as stream:
+        sheet = openpyxl.load_workbook(stream, data_only=True)["Sheet1"]
+    assert (sheet["A1"].value, sheet["G1"].value) == ("part_number", "w_lb_per_ft")
+    assert (sheet["A11"].value, sheet["G11"].value) == (8500, 1.65)
 
 
 def test_twinpath_8500_weight():
