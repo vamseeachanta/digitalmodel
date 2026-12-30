@@ -380,17 +380,25 @@ Lines:
 
 
 @pytest.mark.parametrize("strict_profile", [False, True])
-@pytest.mark.parametrize("assignment", [
-    "length: [110]",
-    "STARTINGSHAPEX: [0, 110]",
-    "numberOfSegments: [2]",
-    "lineType, LENGTH, NumberOfSegments: [[Chain, 110, 1]]",
+@pytest.mark.parametrize(("assignment", "deferred"), [
+    ("length: [110]", {"arc_length", "sections"}),
+    ("STARTINGSHAPEX: [0, 110]", {"table"}),
+    ("numberOfSegments: [2]", {"sections"}),
+    ("lineType, LENGTH, NumberOfSegments: [[Chain, 110, 1]]", {"arc_length", "sections"}),
+    ("targetSegmentLength: [25]", {"sections"}),
+    ("Length[1]: 110", {"arc_length", "sections"}),
+    ("StartingShapeX[2]: 110", {"table"}),
+    ("NumberOfSegments[1]: 4", {"sections"}),
 ])
-def test_competing_line_spellings_defer_geometry(tmp_path, strict_profile, assignment):
+def test_only_dependent_checks_defer(tmp_path, strict_profile, assignment, deferred):
     result, _ = _run(tmp_path, _SHAPE_MODEL + f"  {assignment}\n", strict_profile)
     assert result.units == {"model.yml": {"UnitsSystem": "SI"}}
-    assert [(f.check, f.status) for f in result.starting_shapes] == [("table", "NOT_EVALUATED")]
-    assert "ambiguous" in result.starting_shapes[0].message.lower()
+    statuses = {f.check: f.status for f in result.starting_shapes}
+    for check in ("table", "arc_length", "sections"):
+        assert statuses[check] == ("NOT_EVALUATED" if check in deferred else "PASS")
+        if check == "table" and check in deferred:
+            assert "StartingShapeX" in result.starting_shapes[0].message
+            break
 
     # With one spelling the same 100 m chord differs from 110 m by 10/110.
     resolved = _SHAPE_MODEL.replace("Length: [100]", "Length: [110]")
@@ -429,3 +437,64 @@ def test_unrelated_spellings_cannot_hide_geometry_error(tmp_path, strict_profile
     assert {f.check for f in result.starting_shapes if f.status == "FAIL"} == {
         "arc_length", "sections",
     }
+
+_COMBINED = """\
+General: {UnitsSystem: US, unitsSystem: SI}
+LineTypes: [{Name: Chain}]
+Lines:
+- Name: L
+  StaticsStep1: User specified
+  StartingShapeX, StartingShapeY, StartingShapeZ:
+  - [0, 0, 0]
+  - [100, 0, 0]
+  LineType, Length, NumberOfSegments:
+  - [Chain, 100, 1]
+  Connection, ConnectionX, ConnectionY, ConnectionZ:
+  - [Fixed, 0, 0, 0]
+  - [Fixed, 100, 0, 0]
+"""
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize(("assignment", "arc"), [
+    ("Length[1]: 110", "NOT_EVALUATED"),
+    ("TargetSegmentLength: [25]", "PASS"),
+    ("targetSegmentLength[1]: 25", "PASS"),
+    ("NumberOfSegments: [4]", "PASS"),
+    ("numberOfSegments: [4]", "PASS"),
+    ("NumberOfSegments, targetSegmentLength: [[1, 25]]", "PASS"),
+])
+def test_combined_table_updates_keep_end_checks(tmp_path, strict_profile, assignment, arc):
+    result, _ = _run(tmp_path, _COMBINED + f"  {assignment}\n", strict_profile)
+    checks = {f.check: f.status for f in result.starting_shapes}
+    assert checks["arc_length"] == arc
+    assert checks["sections"] == "NOT_EVALUATED"
+    assert checks["end_a"] == checks["end_b"] == "PASS"
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize(("assignment", "sections"), [
+    ("numberOfSegments: [1]", "FAIL"),
+    ("numberOfSegments: [4]", "NOT_EVALUATED"),
+    ("targetSegmentLength: [25]", "NOT_EVALUATED"),
+])
+def test_segment_assignments_cannot_hide_length_failure(tmp_path, strict_profile, assignment, sections):
+    text = _COMBINED.replace("[100, 0, 0]", "[110, 0, 0]").replace("Fixed, 100", "Fixed, 110")
+    result, _ = _run(tmp_path, text + f"  {assignment}\n", strict_profile)
+    assert not result.valid
+    checks = {f.check: f for f in result.starting_shapes}
+    assert checks["arc_length"].status == "FAIL"
+    assert checks["arc_length"].actual == (110 - 100) / 100
+    assert checks["sections"].status == sections
+    if sections == "FAIL":
+        assert checks["sections"].actual == (110 - 100) / 100
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+def test_competing_lengths_cannot_hide_missing_table(tmp_path, strict_profile):
+    text = _SHAPE_MODEL.split("  StartingShapeX:")[0] + "  Length: [100]\n  length: [110]\n"
+    result, _ = _run(tmp_path, text, strict_profile)
+    assert not result.valid
+    finding, = result.starting_shapes
+    assert finding.check == "table" and finding.status == "FAIL"
+    assert "Missing" in finding.message

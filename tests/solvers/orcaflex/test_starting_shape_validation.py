@@ -524,3 +524,48 @@ def test_real_integer_geometry_and_invalid_cells(model):
             row[index] = invalid
             assert findings(model)[check].status != "PASS", (key, index, invalid)
         row[index] = original
+
+
+def test_separate_counts_require_valid_integer_cells(model):
+    import numpy as np
+
+    line = model["Lines"][0]
+    line["numberOfSegments"] = [np.int32(1), np.int32(1)]
+    line[SHAPE][1] = [0, 0, 0]
+    # The total still agrees, but zero and ten differ from five in each section.
+    assert findings(model)["sections"].status == "FAIL"
+    line[SHAPE][1] = [3, 4, 0]
+    assert findings(model)["sections"].status == "PASS"
+    for invalid in (True, np.bool_(True), np.ma.masked, np.nan, None, 1j,
+                    np.datetime64("2026-01-01"), np.timedelta64(1, "D"), "1"):
+        line["numberOfSegments"] = [invalid, invalid]
+        result = findings(model)
+        assert result["arc_length"].status == "PASS"
+        assert result["sections"].status != "PASS", invalid
+
+
+@pytest.mark.parametrize("targets", [
+    [float("nan"), float("nan")], [5, float("nan")], [None, None], [True, True], ["5", "5"],
+])
+def test_invalid_target_column_cannot_activate_counts(model, targets):
+    model["Lines"][0]["targetSegmentLength"] = targets
+    result = findings(model)
+    assert result["arc_length"].status == "PASS"
+    assert result["sections"].status == "FAIL"
+
+def test_mixed_case_target_inside_combined_header(model):
+    line = model["Lines"][0]
+    line[SECTIONS + ", targetSegmentLength"] = [row + [1] for row in line.pop(SECTIONS)]
+    result = findings(model)
+    assert result["arc_length"].status == "PASS"
+    assert result["sections"].status == "NOT_EVALUATED"
+
+
+def test_indexed_connection_keeps_length_failure(model):
+    line = model["Lines"][0]
+    line["ConnectionX[1]"] = 1
+    line[SECTIONS][0][1] = 10
+    result = findings(model)
+    assert result["end_a"].status == "NOT_EVALUATED"
+    assert result["arc_length"].status == "FAIL"
+    assert result["sections"].status == "FAIL"

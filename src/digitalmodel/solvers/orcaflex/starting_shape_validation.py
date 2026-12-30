@@ -42,7 +42,7 @@ _OPTIONAL = {
     _SECTIONS: ("NumberOfSegments", "TargetSegmentLength"),
     _CONNECTIONS: ("ConnectionzRelativeTo",),
 }
-_GEOMETRY_KEYS = {key.casefold() for key in (
+_GEOMETRY_KEYS = {key.casefold(): key for key in (
     "StaticsStep1", "LengthAndEndOrientations", *_SHAPE, *_SECTIONS, *_CONNECTIONS,
     *_OPTIONAL[_SECTIONS], *_OPTIONAL[_CONNECTIONS],
 )}
@@ -130,7 +130,9 @@ def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
     """Inspect explicitly user-specified lines in a flat model mapping.
 
     Lines are mappings with parallel arrays or combined table headers.
-    Competing column spellings cannot be resolved from a decoded dictionary.
+    XYZ values must be finite reals, lengths positive and explicit counts
+    positive integers. Indexed edits and conflicting columns defer only
+    dependent checks. A decoded mapping cannot recover assignment order.
     PASS applies only to the named check. NOT_EVALUATED is never geometric
     acceptance. A complete acceptance also requires independent shape provenance
     and native statics, neither of which this offline screen establishes.
@@ -143,7 +145,11 @@ def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
     si = isinstance(general, dict) and general.get("UnitsSystem") == "SI"
     unresolved = _has_dependencies(model)
     for index, line in enumerate(lines):
-        if not isinstance(line, dict) or line.get("StaticsStep1") != "User specified":
+        if not isinstance(line, dict) or not any(
+            isinstance(key, str) and key.casefold() == "staticsstep1"
+            and isinstance(value, str) and value == "User specified"
+            for key, value in line.items()
+        ):
             continue
         name = str(line.get("Name", f"Lines[{index}]"))
 
@@ -154,13 +160,6 @@ def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
 
         if unresolved:
             add("table", "NOT_EVALUATED", "Unresolved BaseFile or include dependencies")
-            continue
-        # A dict has already lost repeated keys and their original order.
-        # Include individual columns in combined headers in the comparison.
-        names = {part.strip() for key in line if isinstance(key, str)
-                 for part in key.split(",") if part.strip().casefold() in _GEOMETRY_KEYS}
-        if len({name.casefold() for name in names}) != len(names):
-            add("table", "NOT_EVALUATED", "Ambiguous line property spellings")
             continue
         _validate_line(line, si, add)
     return findings
@@ -205,8 +204,41 @@ def _length_status(length, length_roundoff, expected, expected_roundoff):
     return _comparison_status(difference, limit, roundoff)
 
 
-def _validate_line(line, si, add):
-    """Read at least two nodes with finite real XYZ cells from a line mapping."""
+def _validate_line(source, si, add):
+    """Read a user-specified line with finite XYZ rows and an SI evidence flag."""
+    # A decoded mapping loses repeated keys and their ordering. Track edits
+    # by column so a segmentation update cannot suppress the arc comparison.
+    line = {}
+    ambiguous = set()
+    seen = {}
+    segments = {key: [] for key in _OPTIONAL[_SECTIONS]}
+    for key, rows in source.items():
+        if not isinstance(key, str):
+            continue
+        names = key.split(",")
+        columns = []
+        for i, part in enumerate(names):
+            raw, bracket, _ = part.partition("[")
+            raw = raw.strip()
+            column = _GEOMETRY_KEYS.get(raw.casefold(), raw)
+            columns.append(column)
+            if bracket:
+                ambiguous.add(column)
+            elif column in segments:
+                values = rows
+                if len(names) > 1 and isinstance(rows, list):
+                    values = [row[i] if isinstance(row, list) and i < len(row) else None
+                              for row in rows]
+                segments[column].append(values)
+            elif seen.setdefault(column, raw) != raw:
+                ambiguous.add(column)
+        if len(columns) > 1 or columns[0] not in segments:
+            line[", ".join(columns)] = rows
+
+    blocked = ambiguous.intersection((*_SHAPE, "StaticsStep1"))
+    if blocked:
+        add("table", "NOT_EVALUATED", f"Ambiguous assignments for {', '.join(sorted(blocked))}")
+        return
     try:
         rows = _table(line, _SHAPE)
         if rows is None:
@@ -241,12 +273,27 @@ def _validate_line(line, si, add):
         return
     chord_roundoff = [_distance_roundoff(a, b, chord)
                       for a, b, chord in zip(points, points[1:], chords)]
-    _validate_lengths(line, chords, chord_roundoff, shape_length, add)
-    _validate_endpoints(line, points, add)
+    if ambiguous.intersection((*_SECTIONS, "LengthAndEndOrientations")):
+        for check in ("arc_length", "sections"):
+            add(check, "NOT_EVALUATED", "Ambiguous section assignments")
+    else:
+        if ambiguous.intersection(segments):
+            segments = None
+        _validate_lengths(line, chords, chord_roundoff, shape_length, segments, add)
+    if ambiguous.intersection((*_CONNECTIONS, *_OPTIONAL[_CONNECTIONS])):
+        for check in ("end_a", "end_b"):
+            add(check, "NOT_EVALUATED", "Ambiguous connection assignments")
+    else:
+        _validate_endpoints(line, points, add)
 
 
-def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
-    """Compare finite SI chords to positive lengths and active integer counts."""
+def _validate_lengths(line, chords, chord_roundoff, shape_length, segments, add):
+    """Compare finite SI chords with positive section lengths.
+
+    Segmentation columns must match the section rows. Active counts are
+    positive integers, targets positive reals or the literal default marker.
+    Indexed segment edits leave the active columns unknown.
+    """
     if line.get("LengthAndEndOrientations", "Explicit") != "Explicit":
         for check in ("arc_length", "sections"):
             add(check, "NOT_EVALUATED", "Calculated section lengths are not resolved")
@@ -281,21 +328,33 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
 
     # Orcina Structure: target length takes precedence over NumberOfSegments.
     # Rounding and automatic segmentation are deliberately deferred.
-    counts = [s.get("NumberOfSegments") for s in sections]
-    if any(s.get("TargetSegmentLength") not in (None, "~") for s in sections) or any(
-        n is None for n in counts
-    ):
-        add("sections", "NOT_EVALUATED", "Explicit active segment counts are required")
+    if segments is None:
+        add("sections", "NOT_EVALUATED", "Indexed segmentation is not resolved")
         return
     try:
-        for n in counts:
-            positive("NumberOfSegments", n)
-            if not isinstance(n, Integral):
-                raise ValueError("Non-integer count")
-        counts = [int(n) for n in counts]
-    except (TypeError, ValueError):
-        add("sections", "FAIL", "Segment counts must be positive integers")
+        if any(not isinstance(values, list) or len(values) != len(sections)
+               for columns in segments.values() for values in columns):
+            raise ValueError("Segmentation columns must match the section count")
+        targets = [positive("TargetSegmentLength", value)
+                   for values in segments["TargetSegmentLength"] for value in values
+                   if not (isinstance(value, str) and value == "~")]
+        if targets:
+            add("sections", "NOT_EVALUATED", "Target-based segmentation is not resolved")
+            return
+        assignments = set()
+        for values in segments["NumberOfSegments"]:
+            for n in values:
+                positive("NumberOfSegments", n)
+                if not isinstance(n, Integral):
+                    raise ValueError("Segment counts must be positive integers")
+            assignments.add(tuple(int(n) for n in values))
+    except (TypeError, ValueError) as exc:
+        add("sections", "FAIL", f"Malformed segmentation: {exc}")
         return
+    if len(assignments) != 1:
+        add("sections", "NOT_EVALUATED", "Missing or conflicting segment counts")
+        return
+    counts, = assignments
     # Consecutive sections share a boundary node: N nodes = sum(nsegments) + 1.
     # Compare chord counts instead, avoiding any tolerance on this exact count.
     if sum(counts) != len(chords):
