@@ -1,0 +1,1 @@
+- field_development module report for `water_production.py` (part of #7104): one synthetic well and watercut curve worked by hand (watercut 0.15, water 176.471 and liquid 1,176.471 bbl/day at 300 days; 386,294.361 bbl of water over 1 MMbbl of oil, 172,944.473 bbl from 0.25 to 0.75 MMbbl). No defect found; no code change.

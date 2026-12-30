@@ -26,7 +26,10 @@ CHANGES = [{
         "whole-joint ceiling."
     ),
 }, {
-    "revision": "B", "date": "2026-12-27",
+    "revision": "B", "date": "2026-12-26",
+    "change": "The adapter resolves joint boundaries from higher precision catenary lengths. Boolean geometry, malformed decimal rates and non-text citation notes are refused.",
+}, {
+    "revision": "C", "date": "2026-12-27",
     "change": (
         "Installed length and cost now use independent decimal contexts. "
         "A caller's exponent limit could reduce the joint count or the total."
@@ -284,11 +287,17 @@ fixture in `examples/riser_bom/`. It writes `index.html`, `results.json`,
 
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if isinstance(output_dir, str) and not output_dir.strip():
+        raise ValueError("output_dir must not be blank")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
+    for name in (*outputs, "manifest.json"):
+        target = output_dir / name
+        if target.is_symlink() or (target.exists() and target.stat().st_nlink > 1):
+            raise ValueError(f"refusing linked report target {name}")
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
@@ -302,7 +311,7 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", required=True)
     build(parser.parse_args().output_dir)
 
 

@@ -8,5 +8,15 @@
     "change": "Use touchdown tension for the route, isolate the compression regression and state the concrete strain assumption.",
     "date": "2026-12-27",
     "revision": "B"
+  },
+  {
+    "change": "Reject infeasible weld repairs, crushing factors below one and boolean stress inputs. Clarify conversion from effective tension to wall force.",
+    "date": "2026-12-28",
+    "revision": "C"
+  },
+  {
+    "change": "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged.",
+    "date": "2026-12-28",
+    "revision": "D"
   }
 ]

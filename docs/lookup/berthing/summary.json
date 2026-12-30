@@ -350,7 +350,7 @@
   }
  },
  "total_cells": 119305,
- "build_seconds": 17.5,
+ "build_seconds": 33.3,
  "ce_below_practice_range": {
   "cells": 7172,
   "of": 59136,
@@ -576,33 +576,33 @@
    "points": 400,
    "trusted": 317,
    "untrusted_flag_boundary": 83,
-   "rel_error_median": 0.010416591731255753,
-   "rel_error_p99": 0.05338211029915496,
-   "rel_error_max": 0.05339711070491138,
-   "lookup_us": 254.04260999891903,
-   "direct_us": 18.768053624491344
+   "rel_error_median": 0.0,
+   "rel_error_p99": 0.0,
+   "rel_error_max": 0.0,
+   "lookup_us": 462.7888974954431,
+   "direct_us": 33.566205048181146
   },
   "pianc2002_factor_product": {
    "output": "factor_product",
    "points": 400,
    "trusted": 400,
    "untrusted_flag_boundary": 0,
-   "rel_error_median": 0.0019841079891308455,
-   "rel_error_p99": 0.01150686067004525,
-   "rel_error_max": 0.01395018727013042,
-   "lookup_us": 287.7021625000964,
-   "direct_us": 150.53396249982143
+   "rel_error_median": 0.0,
+   "rel_error_p99": 0.0,
+   "rel_error_max": 0.0,
+   "lookup_us": 1111.5633149998416,
+   "direct_us": 345.23607249809635
   },
   "pianc2002_ce": {
    "output": "ce",
    "points": 400,
    "trusted": 400,
    "untrusted_flag_boundary": 0,
-   "rel_error_median": 0.002188394999255938,
-   "rel_error_p99": 0.010849718453919244,
-   "rel_error_max": 0.01311164174154622,
-   "lookup_us": 291.3852700004327,
-   "direct_us": 149.66243250029265
+   "rel_error_median": 0.0,
+   "rel_error_p99": 0.0,
+   "rel_error_max": 0.0,
+   "lookup_us": 916.812527500781,
+   "direct_us": 274.4301925034165
   }
  },
  "range_probes": [

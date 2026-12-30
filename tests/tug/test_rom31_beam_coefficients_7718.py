@@ -111,13 +111,15 @@ def test_yaw_stays_about_cg_without_cg_position_and_says_so():
 
 
 def _ufc_beam(offset):
+    # An unknown offset is omitted so the wind origin stays at the centre of gravity.
+    cg = {} if offset is None else {"cg_forward_of_midships_m": offset}
     return ufc.beam_coefficients(
         wind_ship_type="typical", wind_yaw_row="others_midships_superstructure",
         current_hull="ffg", water_depth_m=1e6,
         superstructure_height_m=23.9, hull_height_m=6.43, superstructure_area_m2=1203.0,
         hull_area_m2=1036.1, longitudinal_area_m2=A_LV,
         waterline_length_m=LPP, beam_m=B, draft_m=D, midship_coefficient=0.78,
-        displaced_volume_m3=3555.7, cg_forward_of_midships_m=offset)
+        displaced_volume_m3=3555.7, **cg)
 
 
 def test_rom_versus_ufc_spread_same_ship():

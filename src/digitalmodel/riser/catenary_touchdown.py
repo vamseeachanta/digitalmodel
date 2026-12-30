@@ -243,6 +243,7 @@ def catenary_arc_length(horizontal_tension: float, submerged_weight: float, x: f
 
 def catenary_effective_tension(horizontal_tension: float, submerged_weight: float, height: float) -> float:
     """Effective tension at height ``y`` above the TDP, ``T = H + w y``."""
+    _positive(horizontal_tension=horizontal_tension, submerged_weight=submerged_weight)
     return horizontal_tension + submerged_weight * height
 
 

@@ -5,8 +5,18 @@
     "revision": "A"
   },
   {
-    "change": "Check the named FAT80 slope and intercept and the dynamic touchdown bounds. Each fatigue document evaluates one sea state.",
-    "date": "2026-12-27",
+    "change": "Contact uses line nodes and adjacent stress stations. The exchange checks stress identity and units, strength and fatigue summaries, and station, fibre and sea-state coverage on retry.",
+    "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Adapters must supply contact nodes even when they coincide with stress stations. The strength summary checks the contact bounds and records separate stations for peak utilisation and longitudinal range. Retry rejects obsolete summaries and checks the range against the fatigue histories when supplied.",
+    "date": "2026-12-28",
+    "revision": "C"
+  },
+  {
+    "change": "Check the named FAT80 slope and intercept and the dynamic touchdown bounds. Each fatigue document evaluates one sea state.",
+    "date": "2026-12-30",
+    "revision": "D"
   }
 ]

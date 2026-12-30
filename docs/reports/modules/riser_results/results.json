@@ -256,6 +256,7 @@
     },
     "touchdown": {
       "arc_length_m": 20.0,
+      "contact_arc_m": null,
       "dynamic_arc_max_m": 20.0,
       "dynamic_arc_min_m": 20.0,
       "earlier_contacts_m": [
@@ -267,6 +268,7 @@
       ],
       "fibre_deg": 0.0,
       "stress_range_MPa": 50.0,
+      "stress_range_arc_m": 20.0,
       "utilisation": 0.5
     },
     "utilisation_method": {
@@ -337,6 +339,12 @@
     },
     "dynamic_snapshot": {
       "arc_length": [
+        0,
+        10,
+        20,
+        30
+      ],
+      "contact_nodes": [
         0,
         10,
         20,
@@ -548,7 +556,7 @@
   ],
   "refusals": [
     {
-      "check": "utilisation at 20 m lowered from 0.5 to 0.4 without the stress",
+      "check": "utilisation at 20 m reduced from 0.5 to 0.4 without the stress",
       "message": "utilisation: inconsistent equivalent stress / allowable",
       "refused": true
     },
@@ -564,12 +572,12 @@
     },
     {
       "check": "touchdown placed between stations (15 m)",
-      "message": "touchdown: inconsistent station or utilisation",
+      "message": "touchdown: inconsistent governing station or utilisation",
       "refused": true
     },
     {
       "check": "touchdown outside the 20 m sweep",
-      "message": "touchdown: inconsistent sweep bounds",
+      "message": "touchdown: inconsistent governing station or utilisation",
       "refused": true
     },
     {
@@ -676,6 +684,7 @@
     },
     "touchdown": {
       "arc_length_m": 20.0,
+      "contact_arc_m": 20.0,
       "dynamic_arc_max_m": null,
       "dynamic_arc_min_m": null,
       "earlier_contacts_m": [
@@ -683,6 +692,7 @@
       ],
       "fibre_deg": null,
       "stress_range_MPa": null,
+      "stress_range_arc_m": null,
       "utilisation": 0.4
     },
     "utilisation_method": {

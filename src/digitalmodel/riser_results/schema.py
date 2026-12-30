@@ -11,7 +11,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from digitalmodel.common.validate import finite, in_range, non_negative, positive
+import numpy as np
+
+from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive
 
 Document = dict[str, Any]
 
@@ -23,16 +25,15 @@ FAT80_INTERCEPT = 2_000_000 * 80.0**FAT80_SLOPE
 
 
 def number(value: Any, label: str, minimum: float | None = None) -> float:
-    """Require a finite JSON number, excluding booleans."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{label}: expected a number")
+    """Accept a finite real scalar with an optional finite inclusive minimum."""
     try:
-        result = float(value)
-    except OverflowError:
-        # An integer beyond the float range is not a finite engineering value.
+        result = finite(label, value)
+        if minimum is not None and result < finite("minimum", minimum):
+            raise ValueError
+    except TypeError:
+        raise ValueError(f"{label}: expected a number") from None
+    except ValueError:
         raise ValueError(f"{label}: invalid numeric value") from None
-    if not math.isfinite(result) or (minimum is not None and result < minimum):
-        raise ValueError(f"{label}: invalid numeric value")
     return result
 
 
@@ -44,12 +45,18 @@ def text(value: Any, label: str) -> str:
 
 
 def vector(value: Any, label: str, size: int | None = None) -> list[float]:
-    """Require a nonempty finite numeric array of the requested size."""
-    if not isinstance(value, (list, tuple)) or not value:
+    """Accept a nonempty 1-D sequence of finite reals and optional positive integer size."""
+    if not isinstance(value, (list, tuple, np.ndarray)):
         raise ValueError(f"{label}: expected a nonempty array")
-    if size is not None and len(value) != size:
+    try:
+        values = finite_values(label, value)
+    except (ValueError, np.ma.MaskError) as error:
+        raise ValueError(f"{label}: expected a number at each array position") from error
+    if values.ndim != 1 or not values.size:
+        raise ValueError(f"{label}: expected a nonempty array")
+    if size is not None and len(values) != number(size, "size", 1):
         raise ValueError(f"{label}: array length mismatch")
-    return [number(item, label) for item in value]
+    return values.tolist()
 
 
 def _keys(value: Any, required: tuple[str, ...], label: str) -> None:
@@ -81,8 +88,21 @@ def _validate_run(run: Document) -> None:
     datetime.fromisoformat(date.replace("Z", "+00:00"))
 
 
+def _stress_zone(arcs: list[float], low: float, high: float) -> list[float]:
+    """Include both bounding stress stations when contact is between stations."""
+    if not arcs[0] <= low <= high <= arcs[-1]:
+        raise ValueError("touchdown outside stress grid")
+    left = max(s for s in arcs if s <= low)
+    right = min(s for s in arcs if s >= high)
+    return [s for s in arcs if left <= s <= right]
+
+
+_CASE_FACTORS = {"functional": 1.0, "extreme": 1.2}
+
+
 def _strength(doc: Document) -> None:
-    _keys(doc, ("software", "load_case", "arc_length_m", "effective_tension_kN",
+    """Check a static or dynamic strength record on increasing stations from zero."""
+    _keys(doc, ("analysis_type", "software", "load_case", "arc_length_m", "effective_tension_kN",
                 "bending_moment_kNm", "von_mises_stress_MPa", "envelopes",
                 "von_mises_utilisation", "utilisation_method",
                 "max_utilisation", "touchdown", "top_angle_deg", "hang_off_tension_kN"), "strength")
@@ -95,9 +115,9 @@ def _strength(doc: Document) -> None:
     arcs = vector(doc["arc_length_m"], "arc_length_m")
     if arcs[0] != 0 or any(b <= a for a, b in zip(arcs, arcs[1:])):
         raise ValueError("arc_length_m: expected increasing stations from hang-off zero")
-    for key in ("effective_tension_kN", "bending_moment_kNm", "von_mises_utilisation"):
+    for key in ("effective_tension_kN", "bending_moment_kNm"):
         vector(doc[key], key, len(arcs))
-    util = doc["von_mises_utilisation"]
+    util = vector(doc["von_mises_utilisation"], "von_mises_utilisation", len(arcs))
     for value in util:
         number(value, "utilisation", 0)
     method = doc["utilisation_method"]
@@ -107,6 +127,12 @@ def _strength(doc: Document) -> None:
     allowable = number(method["allowable_MPa"], "allowable_MPa", 0)
     if allowable == 0:
         raise ValueError("allowable_MPa: must be positive")
+    factor = _CASE_FACTORS.get(method["load_condition"])
+    smys = number(method["smys_MPa"], "smys_MPa", 0)
+    if (factor is None or number(method["design_case_factor"], "design_case_factor") != factor
+            or number(method["basic_factor"], "basic_factor") != 2 / 3
+            or not math.isclose(allowable, smys * (2 / 3) * factor)):
+        raise ValueError("allowable_MPa: inconsistent screening factors or SMYS")
     stresses = vector(doc["von_mises_stress_MPa"], "von_mises_stress_MPa", len(arcs))
     for stress, utilisation in zip(stresses, util):
         number(stress, "equivalent stress", 0)
@@ -121,17 +147,41 @@ def _strength(doc: Document) -> None:
     if not math.isclose(peak["value"], util[arcs.index(arc)]):
         raise ValueError("max_utilisation: inconsistent station")
     touchdown = doc["touchdown"]
-    _keys(touchdown, ("arc_length_m", "utilisation", "stress_range_MPa"), "touchdown")
+    # Pre-node exports used stress stations as contact bounds. They cannot
+    # establish which stations to sample, even with matching input digests.
+    _keys(touchdown, ("contact_arc_m", "dynamic_arc_min_m", "dynamic_arc_max_m",
+                      "arc_length_m", "utilisation", "stress_range_arc_m",
+                      "stress_range_MPa", "fibre_deg"), "touchdown")
+    if doc["analysis_type"] not in {"static", "dynamic"}:
+        raise ValueError("analysis_type must be static or dynamic")
+    static = doc["analysis_type"] == "static"
+    if static:
+        low_arc = high_arc = number(touchdown["contact_arc_m"], "touchdown contact", 0)
+        if any(touchdown[k] is not None for k in ("dynamic_arc_min_m", "dynamic_arc_max_m",
+                                                  "stress_range_arc_m", "stress_range_MPa", "fibre_deg")):
+            raise ValueError("static touchdown: dynamic quantities must be null")
+    else:
+        if touchdown["contact_arc_m"] is not None:
+            raise ValueError("dynamic touchdown: static contact must be null")
+        low_arc = number(touchdown["dynamic_arc_min_m"], "minimum touchdown", 0)
+        high_arc = number(touchdown["dynamic_arc_max_m"], "maximum touchdown", 0)
+    zone = _stress_zone(arcs, low_arc, high_arc)
     td_arc = number(touchdown["arc_length_m"], "touchdown arc")
-    if td_arc not in arcs or not math.isclose(
-            number(touchdown["utilisation"], "touchdown utilisation"), util[arcs.index(td_arc)]):
-        raise ValueError("touchdown: inconsistent station or utilisation")
-    static = doc.get("analysis_type") == "static"
+    by_arc = dict(zip(arcs, util))
+    if td_arc != max(zone, key=by_arc.__getitem__) or not math.isclose(
+            number(touchdown["utilisation"], "touchdown utilisation", 0), by_arc[td_arc]):
+        raise ValueError("touchdown: inconsistent governing station or utilisation")
+    location = "hang_off" if arc == 0 else ("touchdown" if arc in zone else "span")
+    if peak["location"] != location:
+        raise ValueError("max_utilisation: inconsistent location relative to touchdown")
     if not static:
-        start = number(touchdown.get("dynamic_arc_min_m"), "minimum touchdown arc")
-        end = number(touchdown.get("dynamic_arc_max_m"), "maximum touchdown arc")
-        if not arcs[0] <= start <= td_arc <= end <= arcs[-1]:
-            raise ValueError("touchdown: inconsistent sweep bounds")
+        if number(touchdown["stress_range_arc_m"], "touchdown range station") not in zone:
+            raise ValueError("touchdown range station outside contact zone")
+        if number(touchdown["fibre_deg"], "touchdown fibre", 0) >= 360:
+            raise ValueError("touchdown fibre must be in [0,360)")
+        if touchdown["stress_range_MPa"] is None:
+            raise ValueError("touchdown range: missing dynamic value")
+        number(touchdown["stress_range_MPa"], "touchdown range", 0)
     for field in ("effective_tension_kN", "bending_moment_kNm", "von_mises_stress_MPa"):
         envelope = doc["envelopes"][field]
         _keys(envelope, ("static", "min", "max"), "envelope")
@@ -146,7 +196,11 @@ def _strength(doc: Document) -> None:
             if any(a > b for a, b in zip(low, high)):
                 raise ValueError("envelope: inverted range")
             governing = [max(a, b) for a, b in zip(static_values, high)]
-        if field == "von_mises_stress_MPa":
+        if field != "von_mises_stress_MPa":
+            summary = static_values if static else high
+            if any(not math.isclose(a, b) for a, b in zip(doc[field], summary)):
+                raise ValueError(f"{field}: inconsistent load envelope")
+        else:
             for values in envelope.values():
                 if values is not None:
                     for value in values:
@@ -154,17 +208,14 @@ def _strength(doc: Document) -> None:
             if any(not math.isclose(a, b, rel_tol=1e-9, abs_tol=0)
                    for a, b in zip(stresses, governing)):
                 raise ValueError("equivalent stress: inconsistent governing envelope")
-    if touchdown["stress_range_MPa"] is None:
-        if not static:
-            raise ValueError("touchdown range: missing dynamic value")
-    else:
-        number(touchdown["stress_range_MPa"], "touchdown range", 0)
     angles = doc["top_angle_deg"]
     _keys(angles, ("static", "dynamic_min", "dynamic_max"), "top_angle_deg")
     number(angles["static"], "static angle", 0)
     tension = doc["hang_off_tension_kN"]
     _keys(tension, ("static", "dynamic_max"), "hang_off_tension_kN")
-    number(tension["static"], "static tension")
+    env = doc["envelopes"]["effective_tension_kN"]
+    if not math.isclose(number(tension["static"], "static tension"), env["static"][0]):
+        raise ValueError("hang-off tension differs from static envelope")
     if static:
         if any(v is not None for v in (angles["dynamic_min"], angles["dynamic_max"], tension["dynamic_max"])):
             raise ValueError("static result: dynamic quantities must be null")
@@ -173,7 +224,8 @@ def _strength(doc: Document) -> None:
         high = number(angles["dynamic_max"], "maximum angle", 0)
         if high < low:
             raise ValueError("angle: inverted dynamic range")
-        number(tension["dynamic_max"], "maximum tension")
+        if not math.isclose(number(tension["dynamic_max"], "maximum tension"), env["max"][0]):
+            raise ValueError("hang-off tension differs from maximum envelope")
 
 
 def _fatigue(doc: Document) -> None:
@@ -238,18 +290,21 @@ def _fatigue(doc: Document) -> None:
             raise ValueError("histogram: expected array")
         cycles = []
         contributions = []
+        largest = 0.0
         for row in hot["range_histogram"]:
             _keys(row, ("stress_range_MPa", "cycles"), "histogram")
             stress_range = non_negative("stress range", row["stress_range_MPa"])
             count = non_negative("cycle count", row["cycles"])
+            if count > 0:
+                largest = max(largest, stress_range)
             cycles.append(count)
             contributions.append(count * (stress_range * scf * thickness) ** slope / intercept)
         expected_cycles = non_negative("derived annual cycles", math.fsum(cycles) * year_multiplier)
         expected_damage = non_negative("derived station damage", math.fsum(contributions) * year_multiplier)
         if not math.isclose(annual_cycles, expected_cycles, rel_tol=1e-9, abs_tol=0):
             raise ValueError("annual cycles: inconsistent histogram or annualisation")
-        if "stress_range_MPa" in hot:
-            non_negative("stress range", hot["stress_range_MPa"])
+        if not math.isclose(non_negative("stress range", hot["stress_range_MPa"]), largest):
+            raise ValueError("histogram maximum differs from recorded stress range")
         station_damage = non_negative("station damage", hot["damage_per_year"])
         if not math.isclose(station_damage, expected_damage, rel_tol=1e-9, abs_tol=0):
             raise ValueError("station damage: inconsistent histogram or S-N curve")

@@ -14,6 +14,7 @@ moored_vessel:
     beam: 60.0          # Breadth moulded (m)
     draft: 21.5         # Design draft (m) — full load
     block_coefficient: 0.83
+    midship_coefficient: 0.83  # Independent example area assumption
     displacement_tonnes: 320000.0
   loading_condition: full_load
   mooring_lines:
@@ -73,6 +74,7 @@ passing_ship:
     beam: 48.0          # Breadth moulded (m)
     draft: 17.0         # Full-load draft (m)
     block_coefficient: 0.80
+    midship_coefficient: 0.80  # Independent example area assumption
     displacement_tonnes: 160000.0
   track:
     speed_knots: 5.0     # Typical port transit speed
