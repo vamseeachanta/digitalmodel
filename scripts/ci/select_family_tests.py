@@ -9,93 +9,20 @@ import argparse
 import json
 import subprocess
 import sys
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
 if __package__:
     from . import detect_touched_domains as detector
+    from .generate_module_families import (
+        OUTPUT, load_family_map, module_for_path, relative_path, validate_family_map,
+    )
 else:
     import detect_touched_domains as detector
+    from generate_module_families import (
+        OUTPUT, load_family_map, module_for_path, relative_path, validate_family_map,
+    )
 
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def relative_path(path: str) -> str:
-    """Accept normalized repository paths with an optional leading dot slash."""
-    if not isinstance(path, str):
-        raise ValueError("path must be a string")
-    normalized = path.removeprefix("./")
-    if (
-        not normalized or PureWindowsPath(normalized).drive
-        or "\\" in normalized or any(ord(char) < 32 for char in normalized)
-        or any(part in {"", ".", ".."} for part in normalized.split("/"))
-    ):
-        raise ValueError("path must be normalized and repository-relative")
-    return normalized
-
-
-def unique_object(pairs: list[tuple]) -> dict:
-    """Reject duplicate inventory keys instead of silently dropping homes."""
-    result: dict = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("duplicate inventory key")
-        result[key] = value
-    return result
-
-
-def validate_family_map(inventory: dict) -> None:
-    """Check the version-one inventory fields consumed by this selector."""
-    if not isinstance(inventory, dict) or type(inventory.get("schema_version")) is not int or inventory["schema_version"] != 1:
-        raise ValueError("expected inventory schema_version 1")
-    families = inventory.get("families")
-    if (
-        not isinstance(families, list) or not families
-        or any(not isinstance(name, str) or not name for name in families)
-        or len(set(families)) != len(families) or "ENGINE" not in families
-    ):
-        raise ValueError("expected unique families including ENGINE")
-    for field in ("module_to_family", "test_file_to_family"):
-        homes = inventory.get(field)
-        if not isinstance(homes, dict) or not homes:
-            raise ValueError(f"expected nonempty {field}")
-        for path, family in homes.items():
-            if not isinstance(family, str) or family not in families:
-                raise ValueError(f"unknown family in {field}")
-            if field == "module_to_family":
-                if not isinstance(path, str) or not (
-                    path == "digitalmodel" or path.startswith("digitalmodel.")
-                ):
-                    raise ValueError("invalid module name")
-                # The inventory derives names from file paths, including legacy
-                # filenames that are not valid import identifiers.
-                relative_path(path.replace(".", "/"))
-            elif relative_path(path) != path or not path.endswith(".py"):
-                raise ValueError("invalid test file path")
-    deps = inventory.get("family_to_engine_deps")
-    if not isinstance(deps, dict) or set(deps) != set(families) - {"ENGINE"}:
-        raise ValueError("expected dependencies for each application family")
-    for modules in deps.values():
-        if not isinstance(modules, list) or any(
-            not isinstance(module, str)
-            or inventory["module_to_family"].get(module) != "ENGINE"
-            for module in modules
-        ):
-            raise ValueError("dependency must name a recorded ENGINE module")
-
-
-def load_family_map(path: Path) -> dict:
-    """Read a recorded map without generating, importing or updating anything."""
-    inventory = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
-    validate_family_map(inventory)
-    return inventory
-
-
-def module_for_path(path: str) -> str | None:
-    """Translate a Python source path, treating package initializers exactly."""
-    if not path.startswith("src/digitalmodel/") or not path.endswith(".py"):
-        return None
-    module = path.removeprefix("src/").removesuffix(".py").replace("/", ".")
-    return module.removesuffix(".__init__")
 
 
 def select_tests(changed_paths: list[str], inventory: dict) -> dict:
@@ -185,7 +112,7 @@ def explain(
 def main(argv: list[str] | None = None) -> int:
     """Print a JSON dry run for revision endpoints or explicit changed paths."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--families-file", type=Path, default=ROOT / "config/ci/module-families.json")
+    parser.add_argument("--families-file", type=Path, default=OUTPUT)
     parser.add_argument("--domains-file", type=Path, default=ROOT / "tests/DOMAINS.md")
     parser.add_argument("--base", help="Base revision endpoint (git diff, not merge-base).")
     parser.add_argument("--head", help="Head revision endpoint.")
@@ -199,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(error))
     try:
         inventory = load_family_map(args.families_file)
-    except (OSError, ValueError):
+    except (OSError, ValueError, subprocess.CalledProcessError):
         print("family inventory unavailable or invalid; supply --families-file", file=sys.stderr)
         return 2
     try:

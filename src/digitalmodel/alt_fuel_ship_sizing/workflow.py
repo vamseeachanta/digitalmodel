@@ -164,7 +164,7 @@ def router(cfg: dict) -> dict:
         efficiency, "electric_drivetrain", "efficiency.electric_drivetrain"
     )
 
-    fuel_settings = settings.get("fuel") or {}
+    fuel_settings = _optional_mapping(settings, "fuel")
     fuel = _fuel_properties(fuel_settings)
     margin = _number("margin_fraction", fuel_settings.get("margin_fraction", 0.10))
 
@@ -181,9 +181,11 @@ def router(cfg: dict) -> dict:
     )
     wind_inputs = _wind_inputs(wind_settings) if wind_enabled else None
 
-    economics = settings.get("economics") or {}
-    fuel_price = economics.get("fuel_price_per_kg")
-    fuel_price = float(fuel_price) if fuel_price is not None else None
+    economics = _optional_mapping(settings, "economics")
+    fuel_price = (
+        _non_negative(economics, "fuel_price_per_kg", "economics.fuel_price_per_kg")
+        if economics.get("fuel_price_per_kg") is not None else None
+    )
 
     inputs = TradeStudyInputs(
         distance_nm=distance_nm,
@@ -316,7 +318,7 @@ def router(cfg: dict) -> dict:
             "bins": bin_rows,
         }
 
-    trade_settings = settings.get("trade_study") or {}
+    trade_settings = _optional_mapping(settings, "trade_study")
     if trade_settings:
         rows = run_trade_study(
             inputs,
@@ -330,7 +332,7 @@ def router(cfg: dict) -> dict:
         tables["trade_study"] = rows
         result["trade_study"] = rows
 
-    tonnage_settings = settings.get("tonnage") or {}
+    tonnage_settings = _optional_mapping(settings, "tonnage")
     if tonnage_settings:
         ton = tonnage(
             total_enclosed_volume_m3=_positive(
@@ -373,6 +375,16 @@ def _mapping(settings: dict[str, Any], name: str) -> dict[str, Any]:
     value = settings.get(name)
     if not isinstance(value, dict) or not value:
         raise ValueError(f"{_LABEL} {name} mapping is required")
+    return value
+
+
+def _optional_mapping(settings: dict[str, Any], name: str) -> dict[str, Any]:
+    """An optional section: absent or empty gives {}, anything else must be a mapping."""
+    value = settings.get(name)
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"{_LABEL} {name} must be a mapping")
     return value
 
 
@@ -537,10 +549,11 @@ def _wind_inputs(wind_settings: dict[str, Any]) -> WindAssistInputs:
         isinstance(row, (list, tuple)) for row in rows
     ):
         raise ValueError(f"{_LABEL} wind_assist.thrust_matrix.thrust_kn must contain rows")
-    matrix = ThrustMatrix.from_lists(
+    matrix = ThrustMatrix(
         _float_list(matrix_settings, "tws_mps", "wind_assist.thrust_matrix.tws_mps"),
         _float_list(matrix_settings, "twa_deg", "wind_assist.thrust_matrix.twa_deg"),
         [[_number("thrust_kn", v) for v in row] for row in rows],
+        ship_speed_mps=matrix_settings.get("ship_speed_mps"),
     )
     rose_raw = wind_settings.get("wind_rose")
     if not isinstance(rose_raw, list) or not rose_raw:

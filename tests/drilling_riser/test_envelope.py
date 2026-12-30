@@ -539,3 +539,15 @@ def test_drag_diameter_scales_current_angle_and_keeps_steel_stiffness():
 def test_drag_diameter_refuses_non_positive_or_non_finite(bad):
     with pytest.raises(ValueError, match="drag_diameter_m"):
         RiserSection(0.5334, 0.0254, drag_diameter_m=bad)
+
+
+def test_missing_stroke_demand():
+    # At 6% offset, setdown alone is 90**2 / 3000 = 2.7 m against 2 m.
+    limits = RigEnvelopeLimits(tj_stroke_m=6, tensioner_stroke_m=2)
+    with pytest.raises(ValueError, match="hs_m"):
+        _env([6], [0], [SeaState(np.nan, 10)], mode=OperatingMode.HANG_OFF,
+             rig_limits=limits, rao_heave_m_per_m=1)
+    calm = _env([6], [0], [SeaState(0, 10)], mode=OperatingMode.HANG_OFF,
+                rig_limits=RigEnvelopeLimits(tensioner_stroke_m=2), rao_heave_m_per_m=1)
+    assert calm.per_limit_utilisation["stroke"].item() == pytest.approx(1.35)
+    assert not calm.allowable_mask.item()
