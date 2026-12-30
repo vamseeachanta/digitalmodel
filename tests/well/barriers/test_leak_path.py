@@ -312,3 +312,39 @@ def test_exact_average_reverses_first_order_ranking():
                (SinkConsequence("s", "water", 1, 0), SinkConsequence("w", "water", 1, .02)))
     assert [r.sink_id for r in rows] == ["w", "s"]
     assert [r.risk.nominal for r in rows] == pytest.approx([.04933705, .04837418], abs=1e-7)
+
+
+# After-merge read of #9142, point 3: the exact average is an assumption plus a
+# derivation, not a formula attributed to NUREG-0492.
+def test_exact_average_is_assumption_and_derivation_not_nureg_formula():
+    from digitalmodel.well.barriers import leak_path
+
+    doc = " ".join(pfd_average.__doc__.split())
+    assert "exponential failure model is an assumption" in doc
+    assert "derivation" in doc and "first-order limit lambda * tau / 2" in doc
+    assert "the exact average is not attributed to it" in " ".join(leak_path.__doc__.split())
+
+
+_REFUSED_RATE_INPUTS = [True, __import__("numpy").bool_(True), __import__("numpy").ma.masked,
+                        math.nan, None, __import__("numpy").timedelta64(5, "h"),
+                        __import__("datetime").timedelta(hours=5),
+                        __import__("datetime").datetime(2026, 1, 1), 1 + 0j, "1e-5", "12a"]
+
+
+@pytest.mark.parametrize("value", _REFUSED_RATE_INPUTS, ids=repr)
+@pytest.mark.parametrize("where", ["rate", "interval"])
+def test_pfd_refuses_values_outside_domain(value, where):
+    if where == "rate":
+        args = RateBand(0, value, 1e-5, "Synthetic"), 1000
+    else:
+        args = RateBand(1e-6, 1e-6, 1e-6, "Synthetic"), value
+    with pytest.raises(ValueError):
+        pfd_average(*args)
+
+
+def test_pfd_accepts_numpy_numbers():
+    np = pytest.importorskip("numpy")
+    # x = 1e-4 * 1000 = 0.1: 1 - (1 - exp(-0.1)) / 0.1 = 0.048374180...
+    q = pfd_average(RateBand(np.int64(0), np.float64(1e-4), np.float64(1e-4), "Synthetic"),
+                    np.int64(1000))
+    assert q.low == 0 and q.nominal == pytest.approx(0.04837418036, rel=1e-9)

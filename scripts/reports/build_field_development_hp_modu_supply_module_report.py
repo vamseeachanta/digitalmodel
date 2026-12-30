@@ -24,6 +24,12 @@ CHANGES = [{
         "the utilization sweep and the 1e-9 equality band, all worked by hand. No code change "
         "and no published value change; three open findings are recorded."
     ),
+}, {
+    "revision": "B", "date": "2026-12-29",
+    "change": (
+        "Correct the 2029 allocation by pressure rating, identify the inputs that require "
+        "sources and show the zero absolute tolerance. Calculated results are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     "tests/field_development/test_hp_modu_supply.py",
@@ -192,7 +198,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s2">2. Context and scope</h2>
 <p>This report covers <code>hp_modu_supply.py</code> in <code>src/digitalmodel/field_development</code> (issue #892), one of the follow-up groups listed for issue #7104. Fleet counts, utilization and intervention share come from the caller; the module adds no fleet numbers [S]. <code>plot_crossover</code> and <code>load_scenario</code> are listed in the inventory and not exercised here.</p>
 <h2 id="s3">3. Input basis</h2>
-<p>All inputs are synthetic [H]: years 2027 to 2029, 365 days per year, 20 rig-days per well, and the rigs and class demand of Table 2. Each scenario number carries the source text "{esc(SOURCE_NOTE)}", which <code>run_scenario</code> requires.</p>
+<p>All inputs are synthetic [H]: years 2027 to 2029, 365 days per year, 20 rig-days per well, and the rigs and class demand of Table 2. <code>run_scenario</code> requires a source for each fleet count series, utilization, intervention share and any supplied mob/demob days. Years, demand, days per year and rig-days per well take plain numbers. The sourced inputs use "{esc(SOURCE_NOTE)}".</p>
 <table><thead><tr><th>Class [psi]</th><th>Rigs</th><th>Rig-days of the class [per yr]</th><th>Supply at or above</th><th>Demand of the class alone</th><th>Demand at or above</th></tr></thead><tbody>{class_rows}</tbody></table>
 <p class="caption">Table 2. Synthetic fleet and demand, and the at-or-above sums from the API, 2027 to 2029 [H, S].</p>
 <h2 id="s4">4. Method and public API inventory</h2>
@@ -202,7 +208,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s5">5. Worked example</h2>
 <p>Rig-days per rig: (365 − 15) × 0.8 × 0.5 = 140 per year. The class rig-days are 5 × 140 = 700, 3 × 140 = 420 and 1 × 140 = 140; supply at or above is 140 for 20,000 psi, 420 + 140 = 560 for 15,000 psi and 700 + 560 = 1,260 for 10,000 psi [H].</p>
 <p>Demand at or above 20,000 psi is 100, 150 and 180: above 140 from 2028, shortfall 0, 10 and 40 rig-days, or 0, 0.5 and 2.0 wells at 20 rig-days per well. At or above 15,000 psi: 300 + 100 = 400, 380 + 150 = 530 and 420 + 180 = 600 against 560: crossover 2029, shortfall 40. At or above 10,000 psi: 900, 1,130 and 1,300 against 1,260: crossover 2029, shortfall 40 [H].</p>
-<p>The 15,000 psi demand alone, 300, 380 and 420, stays below 560 in every year, so a class-alone comparison shows no crossover; the 20,000 psi wells take 180 of the 560 rig-days in 2029 [H].</p>
+<p>The 15,000 psi demand alone, 300, 380 and 420, stays below 560 in every year, so a class-alone comparison shows no crossover. In 2029 only one rig can serve 20,000 psi wells. The 20,000 psi wells receive 140 of the 180 rig-days requested, leaving 40 rig-days unmet. The remaining 420 rig-days cover all 15,000 psi demand [H].</p>
 <p>Sweep: 4, 5 and 6 rigs against 600, 700 and 800 rig-days. At 0.8 utilization and 0.5 share each rig gives 182.5 × 0.8 = 146 at 365 days with no mob/demob, so supply is 584, 730 and 876: 600 &gt; 584 in 2027. At 0.9 each rig gives 164.25: 657, 821.25 and 985.5, above demand in every year, so no crossover [H].</p>
 <p>Equality band: against 140 rig-days, demand of 140 × (1 + 10<sup>−10</sup>) is within 1e-9 and not a shortfall; 140 × (1 + 10<sup>−8</sup>) is, so the crossover is {eq['year']} with a shortfall of {eq['shortfall_rig_days'][1]:.1e} rig-days [H, S].</p>
 <h2 id="s6">6. Checks</h2>
@@ -216,7 +222,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, open.</b> <code>run_scenario</code> requires a source for the utilization, intervention share, mob/demob days and rig counts, but not for <code>rig_days_per_well</code> or <code>days_per_year</code>. Rig-days per well sets the wells deferred, so an unsourced value changes a reported number; the docstring states the rule, but the sourced-number check of issue #892 does not cover it [S].</li>
-<li><b>F2, open.</b> The equality band uses <code>np.isclose(demand, supply, rtol=1e-9)</code>, which scales the tolerance by the supply only, while the comment names <code>math.isclose</code>, which scales by the larger of the two. The two differ only below about 10<sup>−18</sup> relative, so no reported year changes; the comment should name the rule used [S].</li>
+<li><b>F2, open.</b> The equality band uses <code>np.isclose(demand, supply, rtol=1e-9, atol=0.0)</code>, which scales the tolerance by the supply only, while the comment names <code>math.isclose</code>, which scales by the larger of the two. The two differ only below about 10<sup>−18</sup> relative, so no reported year changes; the comment should name the rule used [S].</li>
 <li><b>F3, open.</b> <code>crossover_sensitivity</code> compares one class with one demand series. For several classes it does not cumulate demand, so a caller who passes the class-alone demand gets the masked result of section 5; the docstring directs such callers to <code>run_scenario</code> [S].</li>
 <li>NOT_EVALUATED: fleet counts, utilization, intervention share and rig-days per well for any real fleet (none bundled; issues #899 and #891); <code>plot_crossover</code> (drawing only); <code>load_scenario</code> (file reading).</li>
 </ul>

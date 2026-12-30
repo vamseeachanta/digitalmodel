@@ -15,7 +15,7 @@ route. Joule-Thomson cooling, phase change, frictional heating and transient
 (start-up, shut-in) states are not included. Every input is a caller input;
 no U-value, fluid property or seabed temperature is held here.
 
-``restrained_force_profile`` gives the fully restrained effective force at
+``restrained_force_profile`` gives the fully restrained compressive force at
 each point from that profile with
 :func:`~.hobbs_lateral.effective_driving_force` (temperature rise above the
 installation temperature). The internal pressure is one value for the whole
@@ -25,7 +25,7 @@ is a screening input, not a DNV-RP-F110 check.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence, Set
 from typing import Any
 
 from digitalmodel.common import validate as _v
@@ -46,8 +46,29 @@ def _finite(name: str, value: float) -> float:
     return float(value)
 
 
+def _temperature(name: str, value: float) -> float:
+    t = _finite(name, value)
+    if t < -273.15:
+        raise ValueError(f"{name} is below absolute zero")
+    return t
+
+
+def _byte_data(values: Any) -> bool:
+    return isinstance(values, (bytes, bytearray)) or (
+        isinstance(values, memoryview) and values.itemsize == 1)
+
+
+def _readings(name: str, values: Any):
+    if isinstance(values, (str, Mapping, Set)) or _byte_data(values):
+        raise ValueError(f"{name} must be an ordered sequence of readings")
+    try:
+        return iter(values)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be an ordered sequence of readings") from exc
+
+
 def _distances(distance_m: Any) -> list[float]:
-    values = [_finite("distance_m", d) for d in distance_m]
+    values = [_finite("distance_m", d) for d in _readings("distance_m", distance_m)]
     if not values:
         raise ValueError("distance_m must hold at least one point")
     if values[0] < 0 or any(b < a for a, b in zip(values, values[1:])):
@@ -67,8 +88,8 @@ def steady_temperature_profile(
 ) -> dict[str, Any]:
     """Steady temperature at each distance from the inlet [deg C] (see module)."""
     points = _distances(distance_m)
-    t_in = _finite("inlet_temperature_c", inlet_temperature_c)
-    t_amb = _finite("ambient_temperature_c", ambient_temperature_c)
+    t_in = _temperature("inlet_temperature_c", inlet_temperature_c)
+    t_amb = _temperature("ambient_temperature_c", ambient_temperature_c)
     flow = {name: _v.positive(name, _finite(name, value)) for name, value in (
         ("mass_flow_kg_s", mass_flow_kg_s),
         ("specific_heat_j_kg_k", specific_heat_j_kg_k),
@@ -91,16 +112,28 @@ def restrained_force_profile(
     poisson_ratio: float = 0.3,
     residual_lay_tension_N: float = 0.0,
 ) -> dict[str, Any]:
-    """Fully restrained effective force [N, compression positive] at each point.
+    """Fully restrained compressive force [N] at each point.
 
-    ``temperature_profile`` is a :func:`steady_temperature_profile` result. A
-    point below the installation temperature is refused: the force there would
-    be tensile from cooling, which ``effective_driving_force`` does not model.
+    The screen returns ``max(0, EA alpha dT + p_i A_i (1 - 2 nu) - H)``.
+    ``temperature_profile`` is a :func:`steady_temperature_profile` result.
+    Cooling below installation temperature is outside the model even when
+    internal pressure would keep the net force compressive.
     ``internal_pressure_pa`` is one pressure for every point or a sequence with
     one pressure per point of the profile [Pa]; the result lists it per point.
     """
-    t_inst = _finite("installation_temperature_c", installation_temperature_c)
-    points = len(temperature_profile["temperature_c"])
+    t_inst = _temperature("installation_temperature_c", installation_temperature_c)
+    if (not isinstance(temperature_profile, Mapping)
+            or not isinstance(temperature_profile.get("basis"), str)
+            or "distance_m" not in temperature_profile or "temperature_c" not in temperature_profile):
+        raise ValueError("temperature_profile needs distance_m, temperature_c and a text basis")
+    distances = _distances(temperature_profile["distance_m"])
+    temps = [_temperature("temperature_c", t)
+             for t in _readings("temperature_c", temperature_profile["temperature_c"])]
+    points = len(distances)
+    if len(temps) != points:
+        raise ValueError("temperature_c must have one value per distance_m")
+    if _byte_data(internal_pressure_pa):
+        raise ValueError("internal_pressure_pa cannot be a byte buffer")
     if isinstance(internal_pressure_pa, (str, bytes)) or not hasattr(
             internal_pressure_pa, "__iter__"):
         pressures = [internal_pressure_pa] * points
@@ -113,10 +146,10 @@ def restrained_force_profile(
                              f"{points} profile points")
     pressures = [_v.non_negative("internal_pressure_pa", _finite("internal_pressure_pa", p))
                  for p in pressures]
-    rises = [t - t_inst for t in temperature_profile["temperature_c"]]
+    rises = [t - t_inst for t in temps]
     if min(rises) < 0:
         raise ValueError(
-            f"profile falls to {min(temperature_profile['temperature_c']):.6g} C, below "
+            f"profile falls to {min(temps):.6g} C, below "
             f"the installation temperature {t_inst:g} C")
     forces = [effective_driving_force(
         pipe, temperature_rise_K=rise, internal_pressure_pa=pressure,
@@ -124,9 +157,9 @@ def restrained_force_profile(
         for rise, pressure in zip(rises, pressures)]
     pressure_basis = ("internal pressure per point (caller values)" if per_point
                       else "constant internal pressure")
-    return {"distance_m": list(temperature_profile["distance_m"]),
+    return {"distance_m": distances,
             "temperature_rise_k": rises, "restrained_force_n": forces,
             "installation_temperature_c": t_inst,
             "internal_pressure_pa": pressures,
             "basis": temperature_profile["basis"] + f"; {pressure_basis}"
-            + "; force S = EA alpha dT + p_i A_i (1 - 2 nu) - H (effective_driving_force)"}
+            + "; compression S = max(0, EA alpha dT + p_i A_i (1 - 2 nu) - H) (effective_driving_force)"}

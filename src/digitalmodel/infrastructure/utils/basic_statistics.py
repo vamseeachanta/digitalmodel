@@ -27,7 +27,20 @@ class BasicStatistics:
         Returns:
             pd.DataFrame: DataFrame with columns 'frequency', 'start_value',
                 'end_value', and 'labels' describing each histogram bin.
+
+        Raises:
+            ValueError: If a sample is NaN or infinite. numpy.histogram drops
+                a NaN sample without notice, so the counts would no longer sum
+                to the sample count (#6339); count_cycles refuses the same
+                input (#5966).
         """
+        samples = np.asarray(dataset, dtype=float)
+        bad = np.flatnonzero(~np.isfinite(samples))
+        if bad.size:
+            raise ValueError(
+                f"dataset sample {int(bad[0])} is not finite ({samples.flat[bad[0]]}); "
+                f"{bad.size} non-finite sample(s) in total"
+            )
         bins = cfg["bins"]
         bin_range = cfg.get("bin_range", None)
         if bin_range == None:

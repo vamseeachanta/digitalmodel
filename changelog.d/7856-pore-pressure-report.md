@@ -1,0 +1,1 @@
+- Drilling report revision L: `pore_pressure` reviewed with one assumed depth worked by hand (H13): Eaton from resistivity 14.473137 ppg, from sonic 13.6752 ppg, Bowers 12.477412 ppg and the combined P50 13.541916 ppg. Records F10 (open): `bowers_pore_pressure` has no lower bound, so 20 000 ft/s gives -19.001 ppg. No module change (part of #7856).

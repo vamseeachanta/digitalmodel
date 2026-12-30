@@ -267,11 +267,11 @@ def build(raw: Path) -> tuple[dict, dict]:
             "hydrostatic_stiffness": item(
                 [0.0, 0.0, 3.836e6, -3.776e8, -3.776e8, 0.0],
                 "N/m for heave; N m/rad for roll and pitch",
-                f"{REPORT}; Table 4-6 and Eq. (4-3); gravity term excluded; printed pages 11, 25"),
+                f"{REPORT}; Table 4-6 and Eq. (4-3); gravity term excluded; printed pages 12, 25"),
             "natural_frequencies_text": item(
                 {"surge": 0.01, "heave": 0.058, "pitch": 0.04}, "Hz",
-                f"{PHASE2}; results text on the response spectra for irregular-wave load "
-                "cases 2.2 and 3.2 (Hs 6 m, Tp 10 s), PDF page 13; "
+                f"{PHASE2}; response spectra, PDF page 13, Figures 15 and 16 "
+                "(cases 2.6 and 3.7, banded white noise, PDF page 15); "
                 "quoted to one or two significant figures"),
         },
         "comparators": {
