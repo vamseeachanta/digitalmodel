@@ -55730,14 +55730,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver._solve_eigenvalue_problem
-  line: 365
+  line: 370
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver.get_solver_metadata
-  line: 461
+  line: 465
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -59769,7 +59769,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver._estimate_element_axial_force
-  line: 206
+  line: 209
   families:
   - *a07dc977c19
   disposition: needs_review

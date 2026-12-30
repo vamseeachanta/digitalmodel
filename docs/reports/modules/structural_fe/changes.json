@@ -25,7 +25,7 @@
     "revision": "E"
   },
   {
-    "change": "Check restraints on each beam and solve for displacement increments on graded meshes. Accept YAML scientific notation for beam quantities.",
+    "change": "Check restraints on each beam and build the elastic stiffness from element factors, so a short element anywhere on a graded mesh keeps its accuracy. Accept YAML scientific notation for beam quantities.",
     "date": "2026-12-29",
     "revision": "F"
   }

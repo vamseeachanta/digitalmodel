@@ -4,7 +4,7 @@ ABOUTME: Solves eigenvalue problem for critical loads and mode shapes
 """
 
 import numpy as np
-from scipy.linalg import eig
+from scipy.linalg import eigh, qr, solve_triangular
 from typing import Dict, Any, List, Tuple
 import logging
 
@@ -131,10 +131,13 @@ class ElasticBucklingSolver(StructuralSolver):
             # Apply boundary conditions
             logger.info("Applying boundary conditions")
             K_mod, Kg_mod, basis = self._reduce_buckling_matrices(K, Kg)
+            factor = self._stiffness_factor(K.shape[0]) @ basis
 
             # Solve eigenvalue problem
             logger.info("Solving eigenvalue problem: (K - λKg)φ = 0")
-            eigenvalues, eigenvectors = self._solve_eigenvalue_problem(K_mod, Kg_mod)
+            eigenvalues, eigenvectors = self._solve_eigenvalue_problem(
+                K_mod, Kg_mod, factor=factor
+            )
             eigenvectors = basis @ eigenvectors
             eigenvectors /= np.linalg.norm(eigenvectors, axis=0)
 
@@ -276,7 +279,7 @@ class ElasticBucklingSolver(StructuralSolver):
         Constrained DOFs must be removed rather than identity-stamped into both
         matrices; otherwise fixed DOFs create artificial eigenvalues of 1.0.
         """
-        from scipy.sparse.csgraph import breadth_first_order, connected_components
+        from scipy.sparse.csgraph import connected_components
 
         K = validate.finite_values("K", K)
         Kg = validate.finite_values("Kg", Kg)
@@ -291,7 +294,6 @@ class ElasticBucklingSolver(StructuralSolver):
         # Each connected straight beam has two rigid motions, v(x) = a + b*x.
         # A pin fixes v at one x. A second distinct pin or any fixed rotation
         # removes the remaining slope, independently of mesh conditioning.
-        basis = np.eye(n_dof)[:, free_dofs]
         adjacency = K[::2, ::2] != 0
         count, labels = connected_components(adjacency, directed=False)
         for component in range(count):
@@ -302,26 +304,29 @@ class ElasticBucklingSolver(StructuralSolver):
             if not pins or (len(positions) == 1 and not rotation_fixed):
                 raise ValueError("Singular elastic stiffness: unrestrained rigid-body motion")
 
-            # Use displacement increments along the beam, starting at a
-            # restraint. This keeps small relative motions on short elements
-            # even when their two ends move almost identically.
-            order, parent = breadth_first_order(adjacency, pins[0], directed=False)
-            for i in order[1:]:
-                if 2 * i not in constrained:
-                    basis[2 * i] += basis[2 * parent[i]]
+        basis = np.eye(n_dof)[:, free_dofs]
+        selector = np.ix_(free_dofs, free_dofs)
+        return K[selector], Kg[selector], basis
 
-        reduced = basis.T @ K @ basis
-        # Each beam contributes k*(v_i - v_j)^2 to the translation block.
-        # Recover k from the off-diagonal so a much stiffer neighbour
-        # cannot round away its contribution on the assembled diagonal.
-        i, j = np.nonzero(np.triu(K[::2, ::2], 1))
-        translations = np.flatnonzero(np.asarray(free_dofs) % 2 == 0)
-        v = basis[::2, translations]
-        jumps = v[i] - v[j]
-        reduced[np.ix_(translations, translations)] = (
-            jumps.T @ (-K[2 * i, 2 * j, None] * jumps)
-        )
-        return reduced, basis.T @ Kg @ basis, basis
+    def _stiffness_factor(self, n_dof: int) -> np.ndarray:
+        """Return M with M.T @ M equal to the assembled elastic stiffness.
+
+        Each element has positive finite E, I and L. Its stiffness is
+        (EI/L) [[4, 2], [2, 4]] on the end rotations relative to the chord,
+        theta - (v2 - v1)/L, which is exact for the Hermite beam element.
+        Building K from these rows keeps a short element's large stiffness
+        out of its neighbours' entries, so no cancellation occurs.
+        """
+        chord = np.array([[2.0, 1.0], [0.0, np.sqrt(3.0)]])  # chord.T @ chord = [[4, 2], [2, 4]]
+        rows = np.zeros((2 * len(self.elements), n_dof))
+        for k, element in enumerate(self.elements):
+            length = validate.positive("element L", element.L)
+            stiffness = validate.positive("element E*I", element.E * element.I) / length
+            relative = np.array([[1 / length, 1.0, -1 / length, 0.0],
+                                 [1 / length, 0.0, -1 / length, 1.0]])
+            local = np.sqrt(stiffness) * chord @ relative @ element.compute_transformation_matrix()
+            rows[2 * k:2 * k + 2, element.get_global_dof_indices()] += local
+        return rows
 
     @classmethod
     def constrained_dof_indices(cls, supports: Dict[str, Any], n_dof: int) -> set[int]:
@@ -365,14 +370,16 @@ class ElasticBucklingSolver(StructuralSolver):
     def _solve_eigenvalue_problem(
         self,
         K: np.ndarray,
-        Kg: np.ndarray
+        Kg: np.ndarray,
+        factor: np.ndarray | None = None,
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
         Solve eigenvalue problem (K - λKg)φ = 0.
 
-        K and Kg must be nonempty, equally sized square matrices of finite
-        real entries. The elastic stiffness K is symmetric and must have
-        positive stiffness in every free direction.
+        K and Kg must be nonempty, equally sized symmetric square matrices of
+        finite real entries; symmetry is tested relative to the largest entry.
+        K must be positive definite. An optional factor M, with as many
+        columns as K and M.T @ M = K, replaces K in the solve.
 
         Returns:
             Tuple of (eigenvalues, eigenvectors)
@@ -380,64 +387,61 @@ class ElasticBucklingSolver(StructuralSolver):
         Raises:
             ValueError: If eigenvalue solution fails
         """
+
         K = validate.finite_values("K", K)
         Kg = validate.finite_values("Kg", Kg)
         if K.ndim != 2 or not K.size or K.shape[0] != K.shape[1] or Kg.shape != K.shape:
             raise ValueError("K and Kg must be nonempty square matrices of the same size")
+        for name, matrix in (("elastic stiffness", K), ("geometric stiffness", Kg)):
+            if not np.allclose(matrix, matrix.T, rtol=0, atol=1e-12 * np.abs(matrix).max()):
+                raise ValueError(f"The {name} must be symmetric")
 
-        # Test positive definiteness without a size-dependent rank cutoff
-        # that can remove a flexible mode on a graded mesh.
-        diagonal = K.diagonal()
         singular = "Singular elastic stiffness: check supports for rigid-body modes"
-        if not np.allclose(K, K.T):
-            raise ValueError("The elastic stiffness must be symmetric")
-        if np.any(diagonal <= 0):
+        n = K.shape[0]
+        if factor is None:
+            # Factor K after unit-diagonal scaling; a failed Cholesky means K
+            # is not positive definite.
+            diagonal = K.diagonal()
+            if np.any(diagonal <= 0):
+                raise ValueError(singular)
+            scale = np.sqrt(diagonal)
+            try:
+                lower = np.linalg.cholesky(K / scale[:, None] / scale[None, :])
+            except np.linalg.LinAlgError as exc:
+                raise ValueError(singular) from exc
+            factor = lower.T * scale[None, :]
+        factor = validate.finite_values("factor", factor)
+        if factor.ndim != 2 or factor.shape[1] != n:
+            raise ValueError("The stiffness factor must have one column per DOF")
+
+        # With M P = Q R, K = P R^T R P^T. For y = R P^T phi the pair becomes
+        # the symmetric problem C y = (1/λ) y with C = R^-T P^T Kg P R^-1.
+        # Rows are sorted by norm so Householder QR stays accurate when
+        # element stiffnesses differ by many orders of magnitude.
+        order = np.argsort(-np.linalg.norm(factor, axis=1), kind="stable")
+        R, pivots = qr(factor[order], mode="r", pivoting=True)
+        R = R[:n]
+        pivot_diagonal = np.abs(np.diagonal(R))
+        if R.shape[0] < n or pivot_diagonal[-1] <= n * np.finfo(float).eps * pivot_diagonal[0]:
             raise ValueError(singular)
-        scale = np.sqrt(diagonal)
-        scaled = K / scale[:, None] / scale[None, :]
-        try:
-            np.linalg.cholesky(scaled)
-        except np.linalg.LinAlgError as exc:
-            raise ValueError(singular) from exc
+        inverse = solve_triangular(R, np.eye(n))
+        C = inverse.T @ Kg[np.ix_(pivots, pivots)] @ inverse
+        inverse_loads, modes = eigh((C + C.T) / 2)
 
-        try:
-            # Solve generalized eigenvalue problem
-            # Returns eigenvalues where λ = critical load factor
-            logger.debug("Solving generalized eigenvalue problem")
-            eigenvalues, eigenvectors = eig(scaled, Kg / scale[:, None] / scale[None, :])
-            eigenvectors /= scale[:, None]
+        # 1/λ within round-off of zero belongs to a direction that Kg does not load.
+        keep = inverse_loads > n * np.finfo(float).eps * np.abs(inverse_loads).max()
+        eigenvalues = 1.0 / inverse_loads[keep]
+        eigenvectors = np.zeros((n, int(keep.sum())))
+        eigenvectors[pivots] = inverse @ modes[:, keep]
 
-            # Filter to real positive eigenvalues
-            # (complex eigenvalues indicate numerical issues)
-            real_mask = (
-                np.isreal(eigenvalues)
-                & np.isfinite(np.real(eigenvalues))
-                & (np.real(eigenvalues) > 0)
-            )
-            eigenvalues = np.real(eigenvalues[real_mask])
-            eigenvectors = np.real(eigenvectors[:, real_mask])
-
-            # Sort by eigenvalue (ascending)
-            sort_indices = np.argsort(eigenvalues)
-            eigenvalues = eigenvalues[sort_indices]
-            eigenvectors = eigenvectors[:, sort_indices]
-
-            # Keep requested number of modes
-            n_modes = min(self.num_modes, len(eigenvalues))
-            eigenvalues = eigenvalues[:n_modes]
-            eigenvectors = eigenvectors[:, :n_modes]
-
-            if len(eigenvalues) == 0:
-                raise ValueError("No finite positive buckling eigenvalues found")
-
-            logger.debug("Eigenvalue problem solved - %d modes found", len(eigenvalues))
-            logger.debug("Eigenvalues (critical load factors): %s", eigenvalues)
-
-            return eigenvalues, eigenvectors
-
-        except Exception as e:
-            logger.error("Eigenvalue solution failed: %s", str(e))
-            raise ValueError(f"Failed to solve eigenvalue problem: {e}")
+        sort_indices = np.argsort(eigenvalues)
+        n_modes = min(self.num_modes, len(eigenvalues))
+        eigenvalues = eigenvalues[sort_indices][:n_modes]
+        eigenvectors = eigenvectors[:, sort_indices][:, :n_modes]
+        if len(eigenvalues) == 0:
+            raise ValueError("No finite positive buckling eigenvalues found")
+        logger.debug("Eigenvalue problem solved - %d modes found", len(eigenvalues))
+        return eigenvalues, eigenvectors
 
     def _store_results(self, eigenvalues: np.ndarray, eigenvectors: np.ndarray) -> None:
         """
