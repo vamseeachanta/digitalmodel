@@ -51,6 +51,7 @@ def _check_step_model(model) -> None:
     from OCP.StepBasic import (
         StepBasic_ConversionBasedUnitAndLengthUnit,
         StepBasic_SiUnitAndLengthUnit,
+        StepBasic_SiUnitName,
     )
     from OCP.STEPConstruct import STEPConstruct_UnitContext
     from OCP.StepGeom import StepGeom_CartesianPoint
@@ -78,9 +79,35 @@ def _check_step_model(model) -> None:
         lengths = [unit for unit in units if isinstance(unit, length_types)]
         if len(lengths) > 1:
             raise UnitsError("Mixed STEP length units")
-        if lengths and isinstance(lengths[0], StepBasic_ConversionBasedUnitAndLengthUnit):
+        if lengths and isinstance(
+            lengths[0], StepBasic_ConversionBasedUnitAndLengthUnit
+        ):
             unit = lengths[0]
             name = _unit(unit.Name().ToCString())
+            # OCCT scales any SI reference, an angle included, and still
+            # reports LengthDone. Accept only an SI metre length with
+            # exponents (1, 0, 0, 0, 0, 0, 0).
+            factor = unit.ConversionFactor()
+            target = factor.UnitComponent().NamedUnit() if factor else None
+            exponents = unit.Dimensions()
+            if not (
+                isinstance(target, StepBasic_SiUnitAndLengthUnit)
+                and target.Name() == StepBasic_SiUnitName.StepBasic_sunMetre
+                and exponents
+                and exponents.LengthExponent() == 1
+                and not any(
+                    getattr(exponents, f"{part}Exponent")()
+                    for part in (
+                        "Mass",
+                        "Time",
+                        "ElectricCurrent",
+                        "ThermodynamicTemperature",
+                        "AmountOfSubstance",
+                        "LuminousIntensity",
+                    )
+                )
+            ):
+                raise UnitsError("STEP conversion unit is not based on the metre")
             context = STEPConstruct_UnitContext()
             # OCCT 7.8 added explicit local factors. LengthFactor is in mm.
             if hasattr(StepData, "StepData_Factors"):

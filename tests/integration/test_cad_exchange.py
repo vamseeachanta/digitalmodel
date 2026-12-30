@@ -157,6 +157,41 @@ def test_step_inch_factor_must_agree_with_name(tmp_path, factor):
         read_cad(path)
 
 
+METRE_MM = "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) )"
+LENGTH_DIM = "1.,0.,0.,0.,0.,0.,0."
+
+
+@pytest.mark.parametrize(
+    "target,dims",
+    [
+        # 25.4 mrad has OCCT factor 25.4 but is an angle, not a length.
+        ("( NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT(.MILLI.,.RADIAN.) )", LENGTH_DIM),
+        # A length unit whose SI name is not the metre.
+        ("( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.SECOND.) )", LENGTH_DIM),
+        # Metre target, but the inch is declared with time dimensions.
+        (METRE_MM, "0.,0.,1.,0.,0.,0.,0."),
+        # Metre target, but length squared.
+        (METRE_MM, "2.,0.,0.,0.,0.,0.,0."),
+    ],
+)
+def test_step_inch_reference_must_be_metre_length(tmp_path, target, dims):
+    path = box(tmp_path / "inch-angle.step")
+    text = path.read_text().replace(
+        "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) );",
+        f"""( CONVERSION_BASED_UNIT('INCH',#900) LENGTH_UNIT() NAMED_UNIT(#901) );
+#900 = LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(25.4),#902);
+#901 = DIMENSIONAL_EXPONENTS({dims});
+#902 = {target};""",
+    )
+    path.write_text(text)
+    with pytest.raises(UnitsError):
+        read_cad(path)
+    # Control: the same file with an SI metre length target is accepted.
+    good = text.replace(target, METRE_MM).replace(f"({dims})", f"({LENGTH_DIM})")
+    path.write_text(good)
+    assert max(x for x, _, _ in read_cad(path).points) == pytest.approx(25.4)
+
+
 def test_iges_name_must_agree_with_flag(tmp_path):
     path = surface(tmp_path / "conflict.igs")
     path.write_text(path.read_text().replace(",1.,2,2HMM,", ",1.,1,2HMM,"))
