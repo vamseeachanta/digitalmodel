@@ -1,8 +1,11 @@
 """Offline beam compatibility checks for CalculiX decks.
 
 CIRC/B31 follows the v2.21 rejection recorded in issue #1676.
-The CalculiX input reader checks every PIPE and BOX member for B32R
-before assigning the section (src/beamgeneralsections.f, lines 195–207).
+For PIPE and BOX, the CalculiX input reader checks for B32R only on
+explicitly stored element IDs, including the endpoints of a generated range.
+It checks intermediate members of a generated range only for a beam type
+(src/beamgeneralsections.f, lines 196–242). This module therefore checks
+every resolved member itself.
 """
 
 from numbers import Integral
