@@ -100,3 +100,46 @@ def test_confined_discharge_matches_independent_hand_calculation(tmp_path):
     assert result.discharge_per_width == pytest.approx(0.00001, rel=0.01)
     assert (result.length_unit, result.time_unit) == ("m", "sec")
     assert result.converged
+
+
+@pytest.mark.parametrize("boundary", [[[0, 0], [0, 10]], [[0, 10], [0, 4], [0, 0]]])
+def test_conflicting_heads_on_shared_segment(boundary):
+    data = confined_profile()
+    data["seepage"]["heads_m"][1]["boundary_m"] = boundary
+    with pytest.raises(ValueError, match="head"):
+        validate_profile(data)
+
+
+@pytest.mark.parametrize("profile", [[], None])
+def test_invalid_profile_container(profile):
+    with pytest.raises(ValueError, match="profile"):
+        validate_profile(profile)
+
+
+@pytest.mark.parametrize("origin,scale", [(0, 1), (0, 1e-9), (1e6, 1)])
+@pytest.mark.parametrize("split_first", [False, True])
+def test_conflicting_heads_on_decimal_slope(origin, scale, split_first):
+    data = confined_profile()
+    left = [0, origin + 10 * scale]
+    mid = [scale, origin + 9.7 * scale]
+    right = [10 * scale, origin + 7 * scale]
+    data["ground_surface_m"] = [left, right]
+    heads = [
+        {"head_m": 5, "boundary_m": [left, right]},
+        {"head_m": 8, "boundary_m": [left, mid, right]},
+    ]
+    split = heads[1]
+    if split_first:
+        split["boundary_m"].reverse()
+        heads.reverse()
+    data["seepage"]["heads_m"] = heads
+    # 10 - 3 * (1 / 10) = 9.7. The split leaves the same prescribed edge.
+    with pytest.raises(ValueError, match="conflicting heads"):
+        validate_profile(data)
+
+    # A shared vertex, a nearby parallel line and a crossing share no length.
+    for boundary in ([right, [11 * scale, origin + 6.7 * scale]],
+                     [[x, y - 1e-7 * scale] for x, y in (left, right)],
+                     [[left[0], right[1]], [right[0], left[1]]]):
+        split["boundary_m"] = boundary
+        assert validate_profile(data)["seepage"]["heads_m"] == heads

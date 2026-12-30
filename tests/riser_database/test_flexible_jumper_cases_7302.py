@@ -71,6 +71,18 @@ def test_row_equals_its_example_extraction(rows, index):
         assert _same(got, value), key
 
 
+def test_missing_jumper_coordinate_cannot_shift_angles_into_position(tmp_path, rows):
+    source = shutil.copytree(ROOT / rows[0]["source_dir"] / "includes", tmp_path / "includes")
+    lines = source / "07_lines.yml"
+    text = lines.read_text(encoding="utf-8")
+    connection = "Top Can\n      - -5\n      - 1.20031261898868"
+    assert text.count(connection) == 1
+    lines.write_text(text.replace(connection, connection.replace("      - -5\n", "")),
+                     encoding="utf-8")
+    with pytest.raises(ValueError, match="connection"):
+        extract_row(tmp_path, "Product N In")
+
+
 def test_spot_values_from_a03(rows):
     # A03 includes/05_line_types.yml 'Production Jumper' (te/m, kN, kN.m2),
     # 07_lines.yml 'Product N Out', 03_environment.yml SeabedOriginDepth.

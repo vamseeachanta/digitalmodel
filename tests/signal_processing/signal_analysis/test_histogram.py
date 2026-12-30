@@ -50,3 +50,19 @@ def test_histogram_accepts_numpy_integer_samples(dtype):
     assert given["frequency"].tolist() == EXPECTED_GIVEN
     inferred = BasicStatistics().get_histograms(data, {"bins": 5})
     assert inferred["frequency"].tolist() == EXPECTED
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf")])
+@pytest.mark.parametrize("cfg", [{"bins": 5, "bin_range": (0, 5)}, {"bins": 5}])
+def test_histogram_refuses_non_finite_sample(bad, cfg):
+    """#6339: numpy.histogram dropped the NaN of [1, 2, nan] and returned
+    [0, 1, 1, 0, 0], two counts for three samples. The sample is refused,
+    naming its index, as count_cycles refuses it (#5966)."""
+    with pytest.raises(ValueError, match="sample 2 is not finite"):
+        BasicStatistics().get_histograms([1, 2, bad], cfg)
+
+
+def test_histogram_counts_sum_to_sample_count():
+    """Conservation: every finite sample inside the range is counted once."""
+    df = BasicStatistics().get_histograms(DATASET, {"bins": 5, "bin_range": GIVEN_RANGE})
+    assert sum(df["frequency"]) == len(DATASET)

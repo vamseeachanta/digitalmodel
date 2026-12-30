@@ -402,7 +402,8 @@ def build(output_dir: Path, *, basis_path: Path = DEMO / "allowable-basis.json",
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "report.html").write_text(report, encoding="utf-8", newline="\n")
     (output_dir / "results.json").write_text(
-        json.dumps(results, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+        json.dumps(results, indent=2, sort_keys=True, allow_nan=False) + "\n",
+        encoding="utf-8", newline="\n",
     )
     manifest = {
         "schema": "hull-girder-report/1", "report_revision": revisions["revision"],
@@ -415,7 +416,8 @@ def build(output_dir: Path, *, basis_path: Path = DEMO / "allowable-basis.json",
         "validation_basis": basis["validation"],
     }
     (output_dir / "manifest.json").write_text(
-        json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+        json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n",
+        encoding="utf-8", newline="\n",
     )
     verify_manifest(output_dir)
     return manifest

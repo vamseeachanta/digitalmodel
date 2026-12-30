@@ -58,3 +58,16 @@ def test_canonical_tensor_matches_selected_reading_and_saved_alternatives():
     for reading in ("at_cg", "at_tower_top"):
         np.testing.assert_allclose(system["inertia_readings"][reading]["value"],
                                    aggregate(basis, reading)["inertia_swl"], rtol=1e-12)
+
+
+@pytest.mark.parametrize("column", [0, 3, 4])
+@pytest.mark.parametrize("missing", [None, np.nan])
+def test_tower_integrals_require_finite_inputs(column, missing):
+    from digitalmodel.marine_ops.fowt_quasi_static.basis import aggregate
+
+    basis = yaml.safe_load(BASIS.read_text())
+    table = [[20, 0, 0, 10000, 0], [120, 0, 0, 10000, 0]]
+    table[1][column] = missing
+    basis["system"]["tower_table"]["value"] = table
+    with pytest.raises(ValueError, match="tower"):
+        aggregate(basis, "at_cg")
