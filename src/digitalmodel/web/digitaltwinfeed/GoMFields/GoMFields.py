@@ -14,7 +14,7 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, make_response,
 from flask_httpauth import HTTPBasicAuth
 from flask_restful import (Api, Resource, fields, marshal, marshal_with, reqparse)
 from flask_wtf import FlaskForm
-from wtforms import StringField, SubmitField, TextField, validators
+from wtforms import StringField, SubmitField, validators
 
 from services.GoMFields.gom_fields_components import GoMFieldsComponents
 from services.GoMFields.GoMFieldsCharts import GoMFieldsCharts
@@ -28,7 +28,6 @@ AppName = os.path.basename(__file__).split('.')[0]
 AppBlueprint = Blueprint(AppName, __name__, template_folder='templates')
 api = Api(AppBlueprint)
 
-context = {}
 form_submit_variable = 'textboxInput'
 
 app_choice_list_from_db = gom_fc.get_gom_field_list_from_db()
@@ -43,6 +42,7 @@ def set_up_app(choices=app_choice_list_from_db):
     Returns:
         dict: The initialized context dictionary.
     """
+    context = {}
     context['AppName'] = AppName
     context['AppNameAlias'] = 'GoM Blocks'
     context['title'] = 'GoM Blocks'
@@ -53,8 +53,6 @@ def set_up_app(choices=app_choice_list_from_db):
     context['cfg'] = {}
     return context
 
-
-set_up_app()
 
 
 class textBoxSubmitForm(FlaskForm):
@@ -78,7 +76,7 @@ def index():
     current_app.logger.debug("function name: {}; http request :{}".format('index', request.method))
 
     if request.method in ['GET']:
-        set_up_app()
+        context = set_up_app()
         form = textBoxSubmitForm(request.form)
         template_path = AppName + '/' + 'index.html'
         return render_template(template_path, form=form, context=context)
@@ -132,9 +130,7 @@ def app_menuitem(user_selected_choice, selectedMenuID):
                            _external=True)
         return redirect(url_path, code=302)
 
-    context_cfg_choice = context['cfg'].get('gom_block', None)
-    if context_cfg_choice != user_selected_choice:
-        assign_data_and_update_menu_items(user_selected_choice)
+    context = assign_data_and_update_menu_items(user_selected_choice)
 
     form = textBoxSubmitForm(request.form)
     template_path = AppName + '/' + selectedMenuID + '.html'
@@ -142,19 +138,11 @@ def app_menuitem(user_selected_choice, selectedMenuID):
 
 
 def get_form_submitted_value():
-    """Extract and store the submitted GoM block value from the form.
-
-    Returns:
-        str: The submitted GoM block identifier, or None if not present.
-    """
-    form_submitted_value = request.form.get(form_submit_variable)
-    current_app.logger.debug("Form Submitted :{}".format(form_submitted_value))
-
-    if form_submitted_value is not None:
-        if form_submitted_value != context['form_submitted_value']:
-            context['form_submitted_value'] = form_submitted_value
-
-    return form_submitted_value
+    """Reject a missing or blank selection before building the redirect."""
+    value = request.form.get(form_submit_variable, '').strip()
+    if not value:
+        abort(400)
+    return value
 
 
 def assign_data_and_update_menu_items(user_selected_choice=None, test_flag=False):
@@ -164,48 +152,27 @@ def assign_data_and_update_menu_items(user_selected_choice=None, test_flag=False
         user_selected_choice: GoM block identifier to analyze. Defaults to None.
         test_flag: If True, suppresses logging for test environments.
     """
-    if user_selected_choice in app_choice_list_from_db:
-        context['data'] = {}
-        context['title'] = user_selected_choice
-        context['error'] = True
-        if user_selected_choice is None:
-            user_selected_choice = context['form_submitted_value']
-        try:
-            data_df, data_dict = gom_fc.get_data_for_UI(gom_block=user_selected_choice)
-            if not test_flag:
-                current_app.logger.debug(
-                    f"{AppName} UI, Data loading from database for: {user_selected_choice} ... SUCCESS".format(
-                        AppName, user_selected_choice))
-        except:
-            if not test_flag:
-                current_app.logger.debug(
-                    f"{AppName} UI, Data loading from database for: {user_selected_choice} ... FAIL".format(
-                        AppName, user_selected_choice))
-        try:
-            context['cfg'] = data_dict
-            if not test_flag:
-                current_app.logger.debug(
-                    f"{AppName} UI, Data assignment for: {user_selected_choice} ... SUCCESS".format(
-                        AppName, user_selected_choice))
-        except:
-            if not test_flag:
-                current_app.logger.debug(f"{AppName} UI, Data assignment for: {user_selected_choice} ... FAIL".format(
-                    AppName, user_selected_choice))
-
-        try:
-            context['plot_data'] = gom_charts.get_plot_data(data_df)
-            context['error'] = False
-            if not test_flag:
-                current_app.logger.debug(f"{AppName} UI, Plot data for: {user_selected_choice} ... SUCCESS")
-        except:
-            if not test_flag:
-                current_app.logger.debug(f"{AppName} UI, Plot data for: {user_selected_choice} ... FAIL")
-
+    if not user_selected_choice or not user_selected_choice.strip() or user_selected_choice not in app_choice_list_from_db:
+        abort(404)
+    context = set_up_app()
+    context['form_submitted_value'] = user_selected_choice
+    context['data'] = {}
+    context['title'] = user_selected_choice
+    context['error'] = True
+    try:
+        data_df, data_dict = gom_fc.get_data_for_UI(gom_block=user_selected_choice)
+        if not data_dict.get('field_summary'):
+            return context
+        context['cfg'] = data_dict
+        context['plot_data'] = gom_charts.get_plot_data(data_df)
+    except Exception:
         if not test_flag:
-            context['menu_items'] = get_menu_items(user_selected_choice)
-    else:
-        if not test_flag:
-            current_app.logger.error(f"{AppName} UI, No data in database: {user_selected_choice} ... FAILED")
+            current_app.logger.exception("Unable to load %s results", AppName)
+        return context
+    context['error'] = False
+    if not test_flag:
+        context['menu_items'] = get_menu_items(user_selected_choice)
+    return context
 
 
 def get_menu_items(user_selected_choice):

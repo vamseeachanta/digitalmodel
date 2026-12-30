@@ -13,13 +13,13 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 from datetime import datetime, timezone
 from pathlib import Path
 
 import geopandas as gpd
 from shapely.geometry import Point, mapping
 
+from digitalmodel.gis.core.crs import detect_utm_zone
 from digitalmodel.gis.imagery.manifest import AddressRecord, ImageryManifest
 
 logger = logging.getLogger(__name__)
@@ -29,8 +29,8 @@ MILES_TO_METERS = 1609.344
 
 def local_utm_epsg(lat: float, lon: float) -> int:
     """Return the EPSG code of the UTM zone containing ``(lat, lon)``."""
-    zone = int(math.floor((lon + 180.0) / 6.0) + 1)
-    return (32600 if lat >= 0 else 32700) + zone
+    zone, hemisphere = detect_utm_zone(lon, lat)
+    return (32600 if hemisphere == "N" else 32700) + zone
 
 
 def feature_collection(geometry, properties: dict) -> dict:
@@ -87,6 +87,8 @@ def build_aoi(manifest: ImageryManifest, address: AddressRecord) -> dict:
     for scale, radius_miles in radii.items():
         buffer_metric = metric.geometry.iloc[0].buffer(radius_miles * MILES_TO_METERS)
         buffer_wgs84 = gpd.GeoSeries([buffer_metric], crs=utm).to_crs("EPSG:4326").iloc[0]
+        if buffer_wgs84.is_empty or not buffer_wgs84.is_valid:
+            raise ValueError(f"{slug}: invalid {scale} buffer")
         props = {
             "slug": slug,
             "label": address.label,

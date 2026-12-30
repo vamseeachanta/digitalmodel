@@ -231,6 +231,14 @@ def _quadrature(lower: float, upper: float) -> tuple[np.ndarray, np.ndarray]:
     return lower + half * (_GAUSS_X + 1.0), half * _GAUSS_W
 
 
+def _wave_quadrature(lower, upper, number):
+    """Keep k times each strip depth below eight for the cosh profile."""
+    count = max(1, math.ceil(number.max() * (upper - lower) / 8))
+    edges = np.linspace(lower, upper, count + 1)
+    points, weights = _quadrature(edges[:-1, None], edges[1:, None])
+    return points.ravel(), weights.ravel()
+
+
 def leg_length(system: System) -> float:
     """Leg length between the spudcan and the hull."""
     jackup = system.jackup
@@ -433,7 +441,7 @@ def wave_field(system: System, omega_rad_s: Sequence[float]) -> WaveField:
     area = math.pi * jackup.leg_hydrodynamic_diameter_m**2 / 4.0
     leg = 1j * jackup.leg_inertia_coefficient * density * area * omega**2 / np.sinh(number * depth)
     array = np.exp(-1j * np.outer(number, jackup.leg_positions_m)).sum(axis=1)
-    z, w = _quadrature(0.0, depth)
+    z, w = _wave_quadrature(0.0, depth, number)
     shape, _ = leg_shape(system, jackup.spudcan_depth_m + z)
     profile = np.cosh(np.outer(number, z))
     return WaveField(omega, number, pile, leg, leg * array * (profile @ (w * shape)),
@@ -444,7 +452,7 @@ def wave_load(system: System, place: Position, waves: WaveField) -> np.ndarray:
     """Load on each freedom per metre of wave amplitude, shape (frequency, 3)."""
     load = np.zeros((waves.omega_rad_s.size, 3), dtype=complex)
     load[:, 0] = waves.legs_on_hull_N
-    for s, w in zip(*_quadrature(place.mudline_m, place.waterline_m)):
+    for s, w in zip(*_wave_quadrature(place.mudline_m, place.waterline_m, waves.wave_number_rad_m)):
         height = s + system.site.water_depth_m - place.tip_depth_m
         strip = waves.pile_seabed_load_N_m * np.cosh(waves.wave_number_rad_m * height) * w
         load += np.outer(strip, _arm(system, s))
@@ -497,6 +505,8 @@ def standard_deviation(transfer: np.ndarray, spectrum: np.ndarray, omega_rad_s: 
     """Standard deviation of a response from its transfer function and the wave spectrum."""
     omega = np.asarray(omega_rad_s, dtype=float)
     spec = np.asarray(spectrum, dtype=float)
+    if omega.ndim != 1 or omega.size < 2 or omega.shape != spec.shape or np.shape(transfer) != omega.shape:
+        raise ValueError("transfer, spectrum and omega_rad_s need matching vectors of at least two samples")
     if not (np.isfinite(omega).all() and (omega >= 0).all()):
         raise ValueError("omega_rad_s must be finite and >= 0")
     if np.any(np.diff(omega) <= 0):

@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.process_piping import (
@@ -23,6 +24,27 @@ RUN = dict(outside_diameter_mm=168.3, wall_thickness_mm=7.11, design_pressure_ba
 LEG = dict(leg_length_m=6.0, outside_diameter_m=0.1683, nominal_wall_m=7.11e-3,
            absorbed_growth_m=0.0468, elastic_modulus_pa=200e9,
            allowable_stress_range_pa=205e6)
+
+
+def test_h18_short_run_requires_reachable_anchor_separation():
+    # A 9 m leg on a 10 m run leaves just 1 m to return towards the first anchor.
+    run = dict(RUN, anchor_spacing_m=np.int32(10), leg_lengths_m=[np.int32(9)],
+               simplified_criterion_constant=213.2)
+    for distance in (np.int32(7), math.nextafter(8.0, 0.0)):
+        with pytest.raises(ValueError, match="straight_line_distance_m"):
+            pipe_flexibility_screen(**run, straight_line_distance_m=distance)
+
+    # Equality is reachable. At 8 m the end movement is 12.48 mm, so
+    # 168.3 * 12.48 / (10 - 8)**2 = 525.096 mm²/m².
+    result = pipe_flexibility_screen(**run, straight_line_distance_m=np.int32(8))
+    assert result["simplified_criterion_value"] == pytest.approx(525.096, rel=1e-12)
+    assert result["formal_analysis_required"] is True
+
+
+def test_longest_leg_limits_supplied_distance_even_without_criterion():
+    run = dict(RUN, anchor_spacing_m=10, leg_lengths_m=[0.25, 9, 0.25])
+    with pytest.raises(ValueError, match="straight_line_distance_m"):
+        pipe_flexibility_screen(**run, straight_line_distance_m=7)
 
 
 @pytest.mark.parametrize("leg", [
@@ -59,6 +81,11 @@ def test_overflowing_leg_is_a_value_error(leg):
 def test_string_or_bool_legs_are_refused(legs):
     with pytest.raises(ValueError, match="leg_lengths_m"):
         pipe_flexibility_screen(**{**RUN, "leg_lengths_m": legs})
+
+
+def test_masked_integer_leg_is_refused_before_array_conversion():
+    with pytest.raises(ValueError, match="leg_lengths_m"):
+        pipe_flexibility_screen(**dict(RUN, leg_lengths_m=[np.ma.array(9, mask=True)]))
 
 
 def test_bool_leg_is_refused_by_the_leg_function():

@@ -12,10 +12,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite, sqrt
 
+import numpy as np
+
 from digitalmodel.structural.parachute.frame_model import tube_section_properties
 
 
 def _check(*dimensions: float) -> None:
+    # A boolean would pass as 1 or 0; refuse it before the arithmetic.
+    if any(isinstance(d, (bool, np.bool_)) for d in dimensions):
+        raise TypeError("Booleans are not accepted as section dimensions")
     if not all(isfinite(d) and d > 0 for d in dimensions):
         raise ValueError(
             "Section dimensions and clearances must be positive and finite"
@@ -78,6 +83,8 @@ class Section:
         The plate center is offset to the right of the bounding box center.
         """
         _check(spacing, thickness)
+        if isinstance(offset, (bool, np.bool_)):
+            raise TypeError("Booleans are not accepted as a plate offset")
         if not isfinite(offset):
             raise ValueError("Plate offset must be finite")
         width = spacing
@@ -123,6 +130,7 @@ def _combine(*parts: tuple[Section, float, float]) -> Section:
 
 def tee(width: float, depth: float, web: float, flange: float) -> Section:
     """Inverted T with overall width and depth, web and flange thicknesses."""
+    _check(width, depth, web, flange)
     _check(width - web)
     return _combine(
         (_rectangle(width, flange), 0, 0),
@@ -139,6 +147,7 @@ def plate_girder(
     top_thickness: float,
 ) -> Section:
     """Centered built-up girder. Measure clear web height between flanges."""
+    _check(web_height, web, bottom_width, bottom_thickness, top_width, top_thickness)
     _check(bottom_width - web, top_width - web)
     return _combine(
         (_rectangle(bottom_width, bottom_thickness), -bottom_width / 2, 0),
@@ -153,11 +162,13 @@ def plate_girder(
 
 def wide_flange(width: float, depth: float, web: float, flange: float) -> Section:
     """W shape of overall width and depth with equal flanges."""
+    _check(width, depth, web, flange)
     return plate_girder(depth - 2 * flange, web, width, flange, width, flange)
 
 
 def angle(width: float, depth: float, thickness: float) -> Section:
     """L with outside leg dimensions and equal thickness."""
+    _check(width, depth, thickness)
     _check(width - thickness)
     return _combine(
         (_rectangle(width, thickness), 0, 0),
@@ -167,6 +178,7 @@ def angle(width: float, depth: float, thickness: float) -> Section:
 
 def channel(width: float, depth: float, web: float, flange: float) -> Section:
     """C open to the right. Width includes the web."""
+    _check(width, depth, web, flange)
     _check(width - web)
     face = _rectangle(width, flange)
     return _combine(
@@ -178,6 +190,7 @@ def channel(width: float, depth: float, web: float, flange: float) -> Section:
 
 def box(width: float, depth: float, web: float, flange: float) -> Section:
     """Rectangular hollow section with side wall and face thicknesses."""
+    _check(width, depth, web, flange)
     _check(width - 2 * web)
     face = _rectangle(width, flange)
     wall = _rectangle(web, depth - 2 * flange)

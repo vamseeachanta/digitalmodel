@@ -12,8 +12,9 @@ Representation, each part checked against closed form with ccx 2.21:
   PL^3/(48 EI) = 0.6026 m (0.6027 m with nu = 0).  The pressure term
   dp_i A_i (1 - 2 nu) / (E A) keeps the pipe's nu in the equivalent temperature.
 * RC curvature 1/R over [a, b] as the end moments -/+ EI/R at a and b, each a
-  lateral force couple EI/(R h) on the mid-side nodes h apart (exact for an
-  elastic section; the couple keeps its global direction).  A thermal
+  lateral force couple EI/(R h) on the mid-side nodes h apart. The resultant
+  moment is exact, but the bending response is a mesh-dependent approximation
+  even for an elastic section. The couple keeps its global direction. A thermal
   gradient gives the right free curvature but 1.44 times the response on
   springs.  On 16 kN/m2 springs the couple is within 0.4 % of a
   finite-difference solution, and a point load within 0.05 % of Hetenyi.
@@ -70,6 +71,8 @@ def _layout_grid(layout: RCLayout, h: float) -> tuple[int, int, int]:
     ib = _grid(centres[0] + layout.rc_length_m / 2, h, "RC end")
     if ib - ia < 2:
         raise ValueError("the RC section must span at least two elements")
+    if ia < 1 or ib >= n:
+        raise ValueError("the force couples need one element outside each RC end")
     return n, ia, ib
 
 
@@ -81,7 +84,7 @@ def calculix_deck(pipe: RCPipe | None = None, seabed: Seabed | None = None,
 
     Accepted domain: positive finite ``element_length_m``, ``period_s`` and
     ``stabilisation``; fixed ends and one RC section of at least two elements
-    whose ends and the route end lie on the element grid (floats within
+    with a full element beyond each end. All ends lie on the grid (floats within
     rel 1e-9 count as on it); friction mobilisation below 1000 m.  ``lay_only`` stops after the lay step.
     """
     pipe = _case_input("pipe", pipe, RCPipe)
@@ -147,13 +150,19 @@ def last_displacements(dat_text: str) -> np.ndarray:
     blocks = _BLOCK.split(dat_text)
     if len(blocks) < 2:
         raise ValueError("no NALL displacement block in the .dat text")
-    rows = [line.split()[1:] for line in blocks[-1].strip().splitlines()]
-    rows = [r for r in rows if len(r) == 3]
+    block = re.split(r"(?m)^.* for set \S+ and time\b", blocks[-1], maxsplit=1)[0]
+    rows = [line.split() for line in block.splitlines() if line.strip()]
+    if not rows:
+        raise ValueError("empty NALL displacement block")
     try:
-        values = [[float(v) for v in r] for r in rows]
+        values = []
+        for node, row in enumerate(rows, start=1):
+            if len(row) != 4 or int(row[0]) != node:
+                raise ValueError(f"expected node {node} and three components")
+            values.append([float(v) for v in row[1:]])
     except ValueError as exc:
         raise ValueError(f"malformed displacement row: {exc}") from None
-    return finite_values("displacements", np.array(values, dtype=float).reshape(-1, 3))
+    return finite_values("displacements", np.array(values, dtype=float))
 
 
 def screen_displacements(u: np.ndarray, pipe: RCPipe | None = None,
