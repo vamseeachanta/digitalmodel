@@ -54,7 +54,7 @@ function hsLimitAt(op, tp){
     // positive root also covers inertia alone (k_qs = 0).
     const {k_qs, k_in, v_low, target} = model;
     const margin = target - k_qs*v_low*v_low;
-    if(margin<0) return NaN;
+    if(margin<=0) return 0; // still water already exceeds the target: no permissible Hs
     const b = 2*(k_qs*v_low + Math.PI*k_in/tp);
     const u = 2*margin/(b + Math.sqrt(b*b + 4*k_qs*margin));
     limit = Math.min(limit, u*tp/Math.PI);
@@ -96,6 +96,7 @@ function moorRisk(hs, wind){ let l='low', n='Line tensions low; watch-circle nom
 }
 function verdict(hs, lim){
   if(!Number.isFinite(hs) || !Number.isFinite(lim)) return 'UNAVAILABLE';
+  if(lim<=0) return 'NOGO'; // no permissible Hs: no safe lowering condition
   if(hs<=lim) return 'GO'; if(hs<=lim*1.25) return 'MARGINAL'; return 'NOGO'; }
 function nearestIdx(times){ const now=Date.now(); let bi=0,bd=1e18;
   times.forEach((t,i)=>{const dd=Math.abs(new Date(t).getTime()-now); if(dd<bd){bd=dd;bi=i;}}); return bi; }
@@ -129,7 +130,7 @@ function render(cur){ // cur = {hs,tp,wind,cur,times?,series?}
     let i0=nearestIdx(cur.times); let start=-1,len=0,best=0,bestStart=-1;
     for(let i=i0;i<s.hs.length;i++){
       const limit=Math.min(lim,hsLimitAt('heavy_lift',s.tp?.[i]));
-      if(Number.isFinite(s.hs[i]) && Number.isFinite(limit) && s.hs[i]<=limit){
+      if(Number.isFinite(s.hs[i]) && Number.isFinite(limit) && limit>0 && s.hs[i]<=limit){
         if(start<0)start=i; len++; if(len>best){best=len;bestStart=start;}
       } else {start=-1;len=0;} }
     if(best>0){ const hrs=best; const startsIn=Math.max(0,bestStart-i0);
@@ -631,10 +632,11 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
     if SZ and "heavy_lift" in monitor:
         heavy = monitor["heavy_lift"]
         # Keep the vessel envelope separate so it is interpolated on its own.
-        # A sampled limit must be finite and positive; a missing period
-        # (None) leaves that interval unavailable in the browser.
+        # A sampled limit must be finite and nonnegative; a missing period
+        # (None) leaves that interval unavailable in the browser. A zero
+        # limit means no positive Hs is permissible: the browser shows NO-GO.
         sampled = [
-            {k: None if h is None else positive(f"{s['item']} splash-zone Hs at {k} s", h)
+            {k: None if h is None else non_negative(f"{s['item']} splash-zone Hs at {k} s", h)
              for k, h in s["hs_by_tp"].items()}
             for s in SZ if "snap_model" not in s
         ]
@@ -645,16 +647,21 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
                 else min(e[key] for e in sampled)
                 for key in heavy["hs_by_tp"]
             }
-        # Force-balance terms: k_qs, k_in and v_low >= 0, target > 0.
+        # Force-balance terms: k_qs, k_in and v_low >= 0, target > 0, and at
+        # least one of k_qs and k_in > 0. With neither force term the Hs limit
+        # is undefined, as compute_splashzone_envelope also refuses.
         models = []
         for s in SZ:
             if "snap_model" in s:
                 m = s["snap_model"]
                 name = f"{s['item']} snap model"
-                models.append({
+                model = {
                     **{k: non_negative(f"{name} {k}", m[k]) for k in ("k_qs", "k_in", "v_low")},
                     "target": positive(f"{name} target", m["target"]),
-                })
+                }
+                if model["k_qs"] == 0 and model["k_in"] == 0:
+                    raise ValueError(f"{name} k_qs and k_in are both zero; Hs limit undefined")
+                models.append(model)
         monitor["heavy_lift"] = dict(heavy, sampled_hs_by_tp=lower, snap_models=models)
     script = _live_monitor_script(monitor, TP, DPCLASS)
 

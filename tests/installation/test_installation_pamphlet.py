@@ -1118,7 +1118,7 @@ def test_monitor_between_structure_periods(monitor_data, vessel_limit, height, e
 @pytest.mark.parametrize("sampled, height, expected, verdict", [
     # Lower sampled endpoint (0.60 m) governs below the 0.72 m force balance.
     ({"6.0": 0.9, "10.0": 0.6, "14.0": 0.9}, 0.60, "limit 0.60 m", "GO"),
-    # The sampled record is above the force balance at both endpoints.
+    # The lower sampled endpoint (0.90 m) is above the 0.72 m force limit at 8 s.
     ({"6.0": 0.9, "10.0": 0.9, "14.0": 0.9}, 0.71, "limit 0.72 m", "GO"),
 ])
 def test_monitor_mixed_structures(monitor_data, sampled, height, expected, verdict):
@@ -1174,6 +1174,8 @@ BAD = [float("nan"), float("inf"), True, np.bool_(True), np.timedelta64(1, "s"),
 
 @pytest.mark.parametrize("bad", BAD, ids=repr)
 def test_monitor_refuses_bad_sampled_limit(monitor_data, bad):
+    if bad == 0:
+        return  # a zero sampled limit is valid: no positive Hs is permissible
     data = _monitor_records(monitor_data)
     data["splashzone"][1]["hs_by_tp"]["10.0"] = bad
     with pytest.raises((TypeError, ValueError), match="splash-zone Hs at 10.0"):
@@ -1189,6 +1191,64 @@ def test_monitor_refuses_bad_snap_model(monitor_data, field, bad):
     data["splashzone"][0]["snap_model"][field] = bad
     with pytest.raises((TypeError, ValueError), match=f"snap model {field}"):
         render_pamphlet_html(data)
+
+
+def _zero_limit_lift(monitor_data):
+    """Still-water snap force exceeds the allowable force at every period.
+
+    Upward force at Hs = 0 is 0.5*1025*(3 + 2)*10*0.5**2 = 6406.25 N and the
+    allowable force is 8000/1.3 = 6153.85 N, so the sampled limits are zero.
+    """
+    import copy
+
+    data = copy.deepcopy(monitor_data)
+    grid = data["tp_grid_s"] = [6, 10, 14]
+    vessel = {"hs_by_tp": {f"{t:.1f}": 0.8 for t in grid}, "alpha": 1.0}
+    data["envelopes"]["heavy_lift"] = vessel
+    structure = {
+        "mass_properties": {"submerged_weight_kn": 8, "displaced_volume_m3": 2},
+        "projected_areas": {"bottom_m2": 10},
+        "hydrodynamic_coefficients": {
+            "slamming_coefficient_Cs": 3, "drag_coefficient_Cd": 2,
+            "added_mass_coefficient_Ca": 1,
+        },
+    }
+    lift = calc.compute_splashzone_set(
+        [{"item": "Lift", "catalog_record": structure}], grid, vessel,
+    )[0]
+    assert lift["hs_by_tp"] == {"6.0": 0.0, "10.0": 0.0, "14.0": 0.0}
+    return data, lift
+
+
+@pytest.mark.parametrize("height", [0.0, 0.7])
+def test_monitor_zero_sampled_limit_is_no_go(monitor_data, height):
+    """A coefficient-free record, as the previous calculation wrote it."""
+    data, lift = _zero_limit_lift(monitor_data)
+    data["splashzone"] = [{k: v for k, v in lift.items() if k != "snap_model"}]
+    _check_monitor(data, 8, height, "limit 0.00 m", "NO-GO")
+
+
+@pytest.mark.parametrize("height", [0.0, 0.7])
+def test_monitor_negative_force_margin_is_no_go(monitor_data, height):
+    data, lift = _zero_limit_lift(monitor_data)
+    data["splashzone"] = [lift]
+    _check_monitor(data, 8, height, "limit 0.00 m", "NO-GO")
+
+
+def test_monitor_refuses_jointly_zero_force_terms(monitor_data):
+    data = _monitor_records(monitor_data)
+    data["splashzone"] = data["splashzone"][:1]
+    data["splashzone"][0]["snap_model"].update(k_qs=0, k_in=np.int32(0))
+    with pytest.raises(ValueError, match="k_qs and k_in are both zero"):
+        render_pamphlet_html(data)
+
+
+@pytest.mark.parametrize("zero", ["k_qs", "k_in"])
+def test_monitor_accepts_one_zero_force_term(monitor_data, zero):
+    data = _monitor_records(monitor_data)
+    data["splashzone"] = data["splashzone"][:1]
+    data["splashzone"][0]["snap_model"][zero] = 0
+    assert '"%s": 0.0' % zero in render_pamphlet_html(data).split("<script>")[-1]
 
 
 def test_monitor_accepts_numpy_integers(monitor_data):
