@@ -6450,6 +6450,7 @@
   "tests/marine_ops/fowt_raft/test_fowt_raft_adapter.py": "marine-operations",
   "tests/marine_ops/installation/__init__.py": "marine-operations",
   "tests/marine_ops/installation/conftest.py": "marine-operations",
+  "tests/marine_ops/installation/test_campaign_weather.py": "marine-operations",
   "tests/marine_ops/installation/test_crane_significant_amplitude_doc.py": "marine-operations",
   "tests/marine_ops/installation/test_crane_tip_motion.py": "marine-operations",
   "tests/marine_ops/installation/test_fibre_sling.py": "marine-operations",
