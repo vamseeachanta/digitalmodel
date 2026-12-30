@@ -51,7 +51,10 @@ so no default rate is given (not established without the user's source).
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Any, Sequence
+
+from digitalmodel.common import validate
 
 __all__ = [
     "microgrid_load_step_screen",
@@ -314,17 +317,20 @@ def microgrid_load_step_screen(
 
 
 def _check_units(unit_ratings_mw: Sequence[float], forced_outage_rates: Sequence[float]):
-    ratings = list(unit_ratings_mw)
-    fors = list(forced_outage_rates)
-    if not ratings:
+    """Check paired vectors of positive MW ratings and probabilities in [0, 1]."""
+    ratings = validate.non_negative_values("unit_ratings_mw", unit_ratings_mw)
+    fors = validate.non_negative_values("forced_outage_rates", forced_outage_rates)
+    if ratings.ndim != 1 or fors.ndim != 1:
+        raise ValueError("unit_ratings_mw and forced_outage_rates must be one-dimensional")
+    if not ratings.size:
         raise ValueError("give at least one unit")
     if len(ratings) != len(fors):
         raise ValueError("unit_ratings_mw and forced_outage_rates differ in length")
-    ratings = [_finite(f"unit_ratings_mw[{i}]", v) for i, v in enumerate(ratings)]
-    fors = [_finite(f"forced_outage_rates[{i}]", v, allow_zero=True) for i, v in enumerate(fors)]
-    if any(q > 1.0 for q in fors):
-        raise ValueError("forced outage rates must be in [0, 1]")
-    return ratings, fors
+    if (ratings == 0).any():
+        raise ValueError("unit_ratings_mw must be positive")
+    if (fors > 1).any():
+        raise ValueError("forced_outage_rates must be in [0, 1]")
+    return ratings.tolist(), fors.tolist()
 
 
 def capacity_outage_table(
@@ -332,39 +338,91 @@ def capacity_outage_table(
 ) -> list[dict[str, float]]:
     """Exact capacity outage probability table of independent two-state units.
 
-    Rows in increasing capacity out: ``capacity_out_mw``,
-    ``capacity_available_mw``, ``probability`` (exactly this capacity out) and
-    ``cumulative_probability`` (this capacity out or more).
+    Supply equal-length, nonempty vectors of finite positive ratings in MW
+    and finite outage probabilities in [0, 1]. Total MW must fit in a float.
+    Rows are ordered by increasing outage. Starting at the largest outage,
+    group positive outages within 1e-9 MW of it or with the same float value.
+    Repeat from the next ungrouped outage. Combined rows show the largest
+    outage and least remaining capacity to nine decimal places, preserving
+    positive values that would round to zero.
+
+    Fields are ``capacity_out_mw``,
+    ``capacity_available_mw``, ``probability`` (this group) and
+    ``cumulative_probability`` (this group and all larger outages).
     """
-    ratings, fors = _check_units(unit_ratings_mw, forced_outage_rates)
-    table: dict[float, float] = {0.0: 1.0}
-    for c, q in zip(ratings, fors):
-        new: dict[float, float] = {}
-        for out, prob in table.items():
-            new[out] = new.get(out, 0.0) + prob * (1.0 - q)
-            key = round(out + c, 9)
-            new[key] = new.get(key, 0.0) + prob * q
-        table = new
-    installed = sum(ratings)
-    rows = []
-    cum = 0.0
-    for out in sorted(table, reverse=True):
-        cum += table[out]
-        rows.append(
-            {
-                "capacity_out_mw": out,
-                "capacity_available_mw": installed - out,
-                "probability": table[out],
-                "cumulative_probability": cum,
-            }
-        )
-    rows.reverse()
+    rows, _ = _outage_distribution(unit_ratings_mw, forced_outage_rates, load_mw=0.0)
     return rows
 
 
 # Capacity comparisons use this tolerance so that decimal ratings summing to the
 # load (10.1 + 20.2 = 30.299999999999997) count as carrying it.
-_MW_TOL = 1e-9
+_MW_DIGITS = 9
+_MW_TOL = 10.0 ** -_MW_DIGITS
+
+
+def _outage_distribution(
+    unit_ratings_mw: Sequence[float], forced_outage_rates: Sequence[float], load_mw: float
+) -> tuple[list[dict[str, float]], float]:
+    """Use capacity_outage_table inputs and a finite nonnegative load (zero for table only)."""
+    ratings, fors = _check_units(unit_ratings_mw, forced_outage_rates)
+    load = validate.non_negative("load_mw", load_mw)
+    # Sum the supplied decimal ratings exactly, even across large differences
+    # in scale. In particular, 0.1 + 0.2 and 0.3 have the same capacity.
+    capacities = [Fraction(str(c)) for c in ratings]
+    installed = sum(capacities)
+    validate.finite("unit_ratings_mw total", installed)
+    # The product of the rate denominators is common to every state.
+    # Keep integer weights until reporting, so the total is exactly one.
+    table = {Fraction(0): 1}
+    total = 1
+    for c, q in zip(capacities, fors):
+        down, denominator = Fraction(str(q)).as_integer_ratio()
+        total *= denominator
+        new: dict[Fraction, int] = {}
+        for out, weight in table.items():
+            new[out] = new.get(out, 0) + weight * (denominator - down)
+            key = out + c
+            new[key] = new.get(key, 0) + weight * down
+        table = new
+
+    groups: list[tuple[float, float, int]] = []
+    group_max = installed
+    lost = 0
+    for mw in sorted(table, reverse=True):
+        out = float(mw)
+        available = float(installed - mw)
+        weight = table[mw]
+        # Equal reported outages may leave different small units available.
+        # Check the load on each state before grouping for display.
+        if available < load - _MW_TOL:
+            lost += weight
+        # Anchor at the largest outage so successive small gaps cannot
+        # widen a group. Keep zero separate for the installed capacity.
+        if groups and mw and (out == float(group_max) or group_max - mw <= _MW_TOL):
+            largest, least, previous = groups[-1]
+            groups[-1] = (
+                round(largest, _MW_DIGITS) or largest,
+                round(least, _MW_DIGITS) or least,
+                previous + weight,
+            )
+            continue
+        group_max = mw
+        groups.append((out, available, weight))
+
+    rows = []
+    cum = 0
+    for out, available, weight in groups:
+        cum += weight
+        rows.append(
+            {
+                "capacity_out_mw": out,
+                "capacity_available_mw": available,
+                "probability": weight / total,
+                "cumulative_probability": cum / total,
+            }
+        )
+    rows.reverse()
+    return rows, lost / total
 
 
 def generation_capacity_reliability(
@@ -375,32 +433,37 @@ def generation_capacity_reliability(
 ) -> dict[str, Any]:
     """Capacity outage table, loss-of-load probability and an N+k check.
 
-    ``load_mw`` is a constant load [MW]. ``n_plus_k`` is the number of the
+    Ratings and rates follow ``capacity_outage_table``. The constant load
+    must be finite and positive in MW. ``n_plus_k`` is a nonnegative integer
+    smaller than the unit count. It specifies the number of the
     largest units that may be out while the rest carry the load (deterministic
-    check). The loss-of-load expectation in hours per year assumes this load all
-    year; with a load duration curve it is lower.
+    check). With unchanged availability, using the peak load all year gives
+    an upper bound on expected shortfall hours for a load duration curve.
+    Equality is possible. Using the mean load gives no such bound.
+    Loss of load is evaluated for each state before grouping reported outages.
     """
     ratings, fors = _check_units(unit_ratings_mw, forced_outage_rates)
-    load = _finite("load_mw", load_mw)
-    if isinstance(n_plus_k, bool) or int(n_plus_k) != n_plus_k or n_plus_k < 0:
+    try:
+        load = validate.positive("load_mw", load_mw)
+        count = validate.non_negative("n_plus_k", n_plus_k)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+    if not count.is_integer():
         raise ValueError("n_plus_k must be an integer >= 0")
-    k = int(n_plus_k)
+    k = int(count)
     if k >= len(ratings):
         raise ValueError("n_plus_k must be smaller than the number of units")
 
-    table = capacity_outage_table(ratings, fors)
-    installed = sum(ratings)
-    lolp = sum(
-        row["probability"] for row in table if row["capacity_available_mw"] < load - _MW_TOL
-    )
+    table, lolp = _outage_distribution(ratings, fors, load)
+    installed = table[0]["capacity_available_mw"]
     expected = sum(c * (1.0 - q) for c, q in zip(ratings, fors))
-    after = installed - sum(sorted(ratings, reverse=True)[:k])
+    after = math.fsum(sorted(ratings)[: len(ratings) - k])
     warnings: list[str] = []
     if installed < load - _MW_TOL:
         warnings.append(f"installed capacity {installed:.3f} MW is below the load {load:.3f} MW")
     warnings.append(
         "independent two-state units: common-cause outages, fuel supply, derated states "
-        "and planned maintenance are not modelled; each raises the true LOLP"
+        "and planned maintenance are not modelled"
     )
     return {
         "installed_capacity_mw": installed,

@@ -7,6 +7,7 @@ These tests verify that:
 4. Generated YAML loads in OrcFxAPI (if available)
 """
 
+import numpy as np
 import pytest
 import yaml
 from pydantic import ValidationError
@@ -27,6 +28,10 @@ from digitalmodel.solvers.orcaflex.modular_generator.schema import (
     LinkType,
 )
 from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
+from digitalmodel.solvers.orcaflex.modular_generator.builders import (
+    BuilderContext,
+    RiserLineTypeBuilder,
+)
 
 
 # Test data paths
@@ -221,6 +226,61 @@ class TestRiserModularGeneration:
         with open(A01_CATENARY_SPEC) as f:
             data = yaml.safe_load(f)
         return ProjectInputSpec(**data)
+
+    @pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+    @pytest.mark.parametrize("field, value", [
+        ("drag_diameter", float("nan")),
+        ("drag_diameter", float("inf")),
+        ("drag_diameter", 0.0),
+        ("axial_added_mass_coefficient", float("nan")),
+        ("axial_added_mass_coefficient", float("inf")),
+        ("axial_added_mass_coefficient", -0.1),
+    ])
+    def test_recheck_typed_line_before_publication(
+        self, catenary_spec, tmp_path, method, field, value
+    ):
+        assert catenary_spec.generic is None
+        generator = ModularModelGenerator.from_spec(catenary_spec)
+        generate = getattr(generator, method)
+        line = catenary_spec.riser.line_types[0]
+        setattr(line, field, value)
+        output = tmp_path / "model"
+        with pytest.raises(ValueError, match=field):
+            generate(output)
+        assert not output.exists()
+
+        # Retry the same generator with valid edits, including the axial Ca limit.
+        line.drag_diameter = np.int32(1)
+        line.axial_added_mass_coefficient = np.int32(0)
+        generate(output)
+        include = output / "includes" / "05_riser_line_types.yml"
+        row, = yaml.safe_load(include.read_text())["LineTypes"]
+        assert row["NormalDragLiftDiameter"] == row["AxialDragLiftDiameter"] == 1
+        assert row["Ca"] == [line.added_mass_coefficient, None, 0]
+        assert isinstance(line.drag_diameter, np.int32)
+
+    @pytest.mark.parametrize("field", ["drag_diameter", "axial_added_mass_coefficient"])
+    @pytest.mark.parametrize("value", [
+        True, np.bool_(False), np.ma.masked, np.timedelta64(1, "s"),
+        np.datetime64("2020-01-01"), 1 + 0j, "bad", "inf",
+    ])
+    def test_reject_invalid_typed_scalar_edits(self, catenary_spec, field, value):
+        setattr(catenary_spec.riser.line_types[0], field, value)
+        with pytest.raises(ValueError, match=field):
+            RiserLineTypeBuilder(catenary_spec, BuilderContext()).build()
+
+    @pytest.mark.parametrize("index", [0, 1, 2])
+    def test_revalidate_each_typed_line(self, catenary_spec, index):
+        lines = catenary_spec.riser.line_types
+        lines.extend(lines[0].model_copy(update={"name": name}) for name in ("a", "b"))
+        lines[index].inner_diameter = lines[index].outer_diameter
+        with pytest.raises(ValidationError, match="inner_diameter"):
+            RiserLineTypeBuilder(catenary_spec, BuilderContext()).build()
+
+    def test_missing_axial_coefficient_is_not_zero(self, catenary_spec):
+        catenary_spec.riser.line_types[0].axial_added_mass_coefficient = None
+        with pytest.raises(ValueError, match="axial_added_mass_coefficient"):
+            RiserLineTypeBuilder(catenary_spec, BuilderContext()).build()
 
     def test_generate_riser_modular_output(self, catenary_spec, tmp_path):
         """Test that ModularModelGenerator produces correct riser output."""

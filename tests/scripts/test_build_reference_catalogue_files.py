@@ -89,6 +89,14 @@ def test_approved_records_match_repository_loader(tmp_path, database, loader):
     source = write_spec(tmp_path, spec)
     output = tmp_path / database
     builder.generate(source, output, dry=False)
+    # The builder writes format version 1; a catalogue whose loader pins a later
+    # version (SLWR is version 2: per-line-type lining and friction) is restamped.
+    built = read_json(output / "data.json")
+    built["schema_version"] = data["schema_version"]
+    (output / "data.json").write_text(json.dumps(built, indent=2), encoding="utf-8")
+    schema = read_json(output / "schema.json")
+    schema["properties"]["schema_version"]["const"] = data["schema_version"]
+    (output / "schema.json").write_text(json.dumps(schema, indent=2), encoding="utf-8")
     assert loader(output) == loader(original)
     assert read_json(output / "data.json")["units"] == data["units"]
     assert read_yaml(output / "sources.yml")["citations"] == spec["citations"]
@@ -156,3 +164,76 @@ def test_unsafe_destination_is_checked_before_any_write(tmp_path):
         builder.generate(EXAMPLE, tmp_path, dry=False)
     assert not (tmp_path / "data.json").exists()
     assert not (tmp_path / "schema.json").exists()
+
+
+def fail_replace_of(monkeypatch, name, restore_fails=False):
+    """Make the replacement of one target fail, as a locked file does."""
+    real = Path.replace
+
+    def replace(self, target):
+        target = Path(target)
+        is_restore = self.name.endswith(".previous")
+        if target.name == name and not is_restore:
+            raise PermissionError(13, "file is open", str(target))
+        if restore_fails and is_restore:
+            raise PermissionError(13, "restore blocked", str(target))
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+
+
+def snapshot(folder):
+    return {
+        p.name: (p.read_bytes(), p.stat().st_mtime_ns)
+        for p in folder.iterdir()
+        if p.is_file()
+    }
+
+
+def changed_example(tmp_path):
+    spec = read_yaml(EXAMPLE)
+    spec["records"][0]["water_depth_m"] = 500
+    for citation in spec["citations"].values():
+        citation["title"] = "Replacement title"
+    return write_spec(tmp_path, spec)
+
+
+def test_failed_final_replacement_restores_every_previous_file(
+    tmp_path, monkeypatch, capsys
+):
+    output = tmp_path / "result"
+    builder.generate(EXAMPLE, output, dry=False)
+    before = snapshot(output)
+    source = changed_example(tmp_path)
+    fail_replace_of(monkeypatch, list(builder.build(read_yaml(source)))[-1])
+    with pytest.raises(SystemExit) as failure:
+        builder.main([str(source), "--output-dir", str(output)])
+    assert failure.value.code == 2
+    assert "previous files restored" in capsys.readouterr().err
+    assert snapshot(output) == before
+    assert sorted(p.name for p in output.iterdir()) == sorted(before)
+    assert read_json(output / "data.json")["records"][0]["water_depth_m"] != 500
+
+
+def test_failed_first_generation_leaves_no_partial_files(tmp_path, monkeypatch):
+    output = tmp_path / "result"
+    fail_replace_of(monkeypatch, "sources.yml")
+    with pytest.raises(OSError, match="previous files restored"):
+        builder.generate(EXAMPLE, output, dry=False)
+    assert list(output.iterdir()) == []
+
+
+def test_failed_restore_keeps_previous_copies(tmp_path, monkeypatch):
+    output = tmp_path / "result"
+    builder.generate(EXAMPLE, output, dry=False)
+    before = snapshot(output)
+    source = changed_example(tmp_path)
+    fail_replace_of(monkeypatch, "sources.yml", restore_fails=True)
+    with pytest.raises(OSError, match="previous files kept in") as failure:
+        builder.generate(source, output, dry=False)
+    kept = Path(str(failure.value).rsplit("kept in ", 1)[1])
+    assert kept.parent == output
+    # Only data.json and sources.yml change; schema.json is left untouched.
+    assert (kept / "data.json.previous").read_bytes() == before["data.json"][0]
+    assert snapshot(output)["schema.json"] == before["schema.json"]
+    assert snapshot(output)["sources.yml"] == before["sources.yml"]

@@ -1,0 +1,1 @@
+- Correct bracket stress, limit comparisons and mooring wave cases. Add regression tests for existing pipelay checks on pipe properties and environmental inputs. Reject distorted or malformed meshes, protect edited VIV reports and correct the stability and signal processing reports.

@@ -43,7 +43,7 @@ Limits:
   East') holds two lines joined at the 6D buoy 'Arch': the row's line runs
   from the host to the buoy (``end_b`` in the buoy frame) and
   ``lower_line`` from the buoy to the seabed anchor, with the buoy's mass,
-  volume, position, height, centres of mass and volume, inertia, drag areas
+  volume, position, attitude, height, centres of mass and volume, inertia, drag areas
   and translational drag and added-mass coefficients in ``arch_buoy``. A
   second row holds the West pair ('10" upper West', '10" lower West') on the
   same arch; its two lines meet the buoy 0.051 m apart in the example.
@@ -129,7 +129,16 @@ def _include(source_dir: Path, name: str) -> Any:
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
-    return next(item for item in items if item["Name"] == name)
+    """Find a nonblank text name in a list of YAML records, skipping unnamed records."""
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("extract_row requires a nonblank reference name")
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        raise TypeError("extract_row items must be a list of records")
+    for item in items:
+        candidate = item.get("Name")
+        if isinstance(candidate, str) and candidate == name:
+            return item
+    raise ValueError(f"extract_row: no record named {name!r}")
 
 
 def _normal_cd(line_type: dict[str, Any], tables: dict[str, list]) -> float:
@@ -178,15 +187,14 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     a complex value, bytes) is refused with TypeError, and an empty or
     unknown name with ValueError.
 
-    The lower line's End A must be on the same buoy as the upper line's
-    End B, at the same buoy-frame x and y (within ``_PAIR_XY_TOL_M``); a
-    lower line that starts elsewhere on the buoy belongs to another riser
-    (#7516 after-merge read). z is not compared: the cited A02 Steep S West
-    pair meets the buoy at z 0.178 and 0.127, 0.051 m apart. The two
-    connection points must be finite numbers (``validate.finite_values``).
-    A detailed lazy-S model whose up and down lines meet the arch on
-    opposite sides of its gutter (A02 Lazy S detailed, x -0.5 and +0.5) is
-    therefore refused; no such row is catalogued.
+    This extractor supports pairs whose lower End A and upper End B meet
+    the same buoy at the same buoy-frame x and y (within ``_PAIR_XY_TOL_M``).
+    The z coordinates can differ. The cited A02 Steep S West
+    pair meets the buoy at z 0.178 and 0.127, 0.051 m apart. Both
+    pairs of x and y coordinates must be finite (``validate.finite_values``).
+    A02 Lazy S detailed groups both north lines in the same riser set
+    (01_general.yml). Their connections are 1 m apart along the arch gutter
+    (x -0.5 and +0.5 m), so this geometry is unsupported.
     """
     for name, value in (("source_dir", source_dir), ("line_name", line_name),
                         ("lower_line_name", lower_line_name)):
@@ -204,7 +212,7 @@ def extract_row(source_dir: str | Path, line_name: str, *,
         raise ValueError("extract_row reads SI examples only")
     env = _include(source_dir, "03_environment.yml")["Environment"]
     lines = _include(source_dir, "07_lines.yml")["Lines"]
-    line_names = [item["Name"] for item in lines]
+    line_names = [item.get("Name") for item in lines]
     for name in (line_name, lower_line_name):
         if name is not None and name not in line_names:
             raise ValueError(f"extract_row: no line named {name!r} in {source_dir}")
@@ -236,7 +244,7 @@ def extract_row(source_dir: str | Path, line_name: str, *,
             raise ValueError(
                 f"End A of {lower_line_name!r} at buoy-frame x, y {lower_xy.tolist()} is not "
                 f"where End B of {line_name!r} meets buoy {end_b[0]!r} "
-                f"({upper_xy.tolist()}): the lines belong to different risers")
+                f"({upper_xy.tolist()}): unsupported connection geometry")
         if lower_b[0] != "Anchored":
             raise ValueError(f"End B of {lower_line_name!r} must be anchored")
     elif lower_line_name is not None:
@@ -309,13 +317,7 @@ def extract_row(source_dir: str | Path, line_name: str, *,
             row["tether_line"] = _tether_line(lines, types, buoy["Name"],
                                               exclude={line["Name"], lower["Name"]})
         else:
-            row["arch_buoy"] = {
-                "buoy": buoy["Name"],
-                "buoy_mass_kg": float(buoy["Mass"]) * 1000.0,
-                "buoy_volume_m3": float(buoy["Volume"]),
-                "buoy_initial_position_m": [float(v) for v in buoy["InitialPosition"]],
-                **_arch_hydrodynamics(buoy),
-            }
+            row["arch_buoy"] = _arch_buoy(buoy)
             row["arch_moorings"] = _arch_moorings(lines, types, buoy["Name"])
         row["lower_line"] = {
             "line_name": lower["Name"],
@@ -340,6 +342,33 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     if tether is not None:
         row["tether"] = tether
     return row
+
+
+def _arch_buoy(buoy: dict[str, Any]) -> dict[str, Any]:
+    """Name, mass, volume, initial position and attitude and hydrodynamics of the arch buoy.
+
+    Accepted domain: mass (te) and volume (m3) real, finite and positive;
+    InitialPosition (m) and InitialAttitude (deg, OrcaFlex 6D buoy rotations)
+    three finite reals each. A YAML 1.2 float written as text
+    (``1.24215170976777e2``, ``5e-2``), which YAML 1.1 loads as a string, is
+    read as its number. Booleans, NaN, None, other text, time and complex
+    values are refused (``digitalmodel.common.validate``).
+    """
+    position = validate.finite_values("arch buoy InitialPosition",
+                                     _yaml12_values(buoy.get("InitialPosition")))
+    attitude = validate.finite_values("arch buoy InitialAttitude",
+                                     _yaml12_values(buoy.get("InitialAttitude")))
+    if position.shape != (3,) or attitude.shape != (3,):
+        raise ValueError("arch buoy InitialPosition and InitialAttitude must hold three "
+                         "values each")
+    return {
+        "buoy": buoy["Name"],
+        "buoy_mass_kg": validate.positive("arch buoy Mass", _yaml12(buoy.get("Mass"))) * 1000.0,
+        "buoy_volume_m3": validate.positive("arch buoy Volume", _yaml12(buoy.get("Volume"))),
+        "buoy_initial_position_m": [float(v) for v in position],
+        "buoy_initial_attitude_deg": [float(v) for v in attitude],
+        **_arch_hydrodynamics(buoy),
+    }
 
 
 def _arch_hydrodynamics(buoy: dict[str, Any]) -> dict[str, Any]:
@@ -368,6 +397,18 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
     A bridle is a line with End A on ``buoy`` and End B on another line's
     End A; that line is a tether from a free End A to an anchored End B. All
     of them use one line type of one section each.
+
+    Accepted domain of the line type (``digitalmodel.common.validate``): OD,
+    mass per length, EA and both drag diameters real, finite and positive;
+    EI and the normal and axial Cd and Ca real, finite and non-negative;
+    section lengths real, finite and positive; tether and bridle end
+    positions (m) and the tether End B azimuth and declination (deg) real and
+    finite. Booleans, NaN, None, time and complex values, malformed text, a masked
+    entry or a missing key are refused. A NumPy integer or float is accepted
+    in any of these inputs. A YAML 1.2 float written as text
+    (``252.50000000000006e3``, the held EA), which YAML 1.1 loads as a string,
+    is accepted in all of them except Cd and Ca: those must be numbers, and
+    any text Cd or Ca, ``"5e-2"`` included, is refused, as on main.
     """
     bridles = [item for item in lines if item[_CONNECTION][0][0] == buoy
                and len(item[_CONNECTION][1]) > 8 and item[_CONNECTION][1][8] == "End A"]
@@ -383,7 +424,7 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
             raise ValueError("extract_row reads arch mooring lines of one section only")
         ((type_name, length, _segment),) = sections
         used.add(type_name)
-        return type_name, float(length)
+        return type_name, validate.positive(f"{item['Name']} section length", _yaml12(length))
 
     tether_rows = []
     for item in tethers:
@@ -394,9 +435,14 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
         type_name, length = one_section(item)
         tether_rows.append({
             "line_name": item["Name"], "line_type": type_name, "length_m": length,
-            "end_a": {"free_position_m": [float(v) for v in end_a[1:4]]},
-            "end_b": {"position_m": [float(v) for v in end_b[1:4]],
-                      "azimuth_deg": float(end_b[4]), "declination_deg": float(end_b[5])},
+            "end_a": {"free_position_m": [float(v) for v in validate.finite_values(
+                f"{item['Name']} End A position", _yaml12_values(end_a[1:4]))]},
+            "end_b": {"position_m": [float(v) for v in validate.finite_values(
+                          f"{item['Name']} End B position", _yaml12_values(end_b[1:4]))],
+                      "azimuth_deg": validate.finite(f"{item['Name']} End B azimuth",
+                                                     _yaml12(end_b[4])),
+                      "declination_deg": validate.finite(
+                          f"{item['Name']} End B declination", _yaml12(end_b[5]))},
         })
     bridle_rows = []
     for item in bridles:
@@ -404,7 +450,9 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
         type_name, length = one_section(item)
         bridle_rows.append({
             "line_name": item["Name"], "line_type": type_name, "length_m": length,
-            "end_a": {"buoy": buoy, "position_on_buoy_m": [float(v) for v in end_a[1:4]]},
+            "end_a": {"buoy": buoy, "position_on_buoy_m": [
+                float(v) for v in validate.finite_values(f"{item['Name']} End A position",
+                                                         _yaml12_values(end_a[1:4]))]},
             "end_b": {"line": end_b[0], "line_end": "End A"},
         })
     if len(used) != 1:
@@ -413,26 +461,48 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
     lt = _named(types, type_name)
     if any(isinstance(v, str) for v in (lt["Cd"][0], lt["Cd"][2], lt["Ca"][0], lt["Ca"][2])):
         raise ValueError("extract_row reads a mooring line type with numeric Cd and Ca only")
-    if any(isinstance(lt.get(k), (str, type(None)))
-           for k in ("NormalDragLiftDiameter", "AxialDragLiftDiameter")):
-        raise ValueError("extract_row reads a mooring line type with numeric drag diameters only")
+    name = f"mooring line type {type_name!r}"
     return {
         "line_type": {
             "name": type_name,
-            "outer_diameter_m": float(lt["OD"]),
-            "mass_per_length_kg_m": float(lt["MassPerUnitLength"]) * 1000.0,
-            "axial_stiffness_n": float(lt["EA"]) * 1000.0,
-            "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
-            "normal_drag_coefficient": float(lt["Cd"][0]),
-            "axial_drag_coefficient": float(lt["Cd"][2]),
-            "normal_drag_diameter_m": float(lt["NormalDragLiftDiameter"]),
-            "axial_drag_diameter_m": float(lt["AxialDragLiftDiameter"]),
-            "normal_added_mass_coefficient": float(lt["Ca"][0]),
-            "axial_added_mass_coefficient": float(lt["Ca"][2]),
+            "outer_diameter_m": validate.positive(f"{name} OD", _yaml12(lt.get("OD"))),
+            "mass_per_length_kg_m": validate.positive(
+                f"{name} MassPerUnitLength", _yaml12(lt.get("MassPerUnitLength"))) * 1000.0,
+            "axial_stiffness_n": validate.positive(f"{name} EA", _yaml12(lt.get("EA"))) * 1000.0,
+            "bending_stiffness_nm2": validate.non_negative(
+                f"{name} EI", _yaml12(lt["EI"][0])) * 1000.0,
+            "normal_drag_coefficient": validate.non_negative(
+                f"{name} Cd normal", _yaml12(lt["Cd"][0])),
+            "axial_drag_coefficient": validate.non_negative(
+                f"{name} Cd axial", _yaml12(lt["Cd"][2])),
+            # Positive: the bridge scales Cd by these diameters over the OD (#8405 read).
+            "normal_drag_diameter_m": validate.positive(
+                f"{name} NormalDragLiftDiameter", _yaml12(lt.get("NormalDragLiftDiameter"))),
+            "axial_drag_diameter_m": validate.positive(
+                f"{name} AxialDragLiftDiameter", _yaml12(lt.get("AxialDragLiftDiameter"))),
+            "normal_added_mass_coefficient": validate.non_negative(
+                f"{name} Ca normal", _yaml12(lt["Ca"][0])),
+            "axial_added_mass_coefficient": validate.non_negative(
+                f"{name} Ca axial", _yaml12(lt["Ca"][2])),
         },
         "tethers": tether_rows,
         "bridles": bridle_rows,
     }
+
+
+def _include_finite(name: str, value: object) -> float:
+    return validate.finite(name, _yaml12(value))
+
+
+def _first_entry(name: str, value: object) -> object:
+    """First entry of a nonempty YAML coefficient sequence.
+
+    A scalar (number or text), mapping or empty sequence is refused: indexing
+    the text ``1.2e0`` would read ``1`` (second reader, #9417 round 2).
+    """
+    if not isinstance(value, list) or not value:
+        raise TypeError(f"{name} must be a nonempty sequence, got {value!r}")
+    return value[0]
 
 
 def _spar_clamp(buoy: dict[str, Any]) -> dict[str, Any]:
@@ -443,28 +513,31 @@ def _spar_clamp(buoy: dict[str, Any]) -> dict[str, Any]:
     the example gives them (te and te.m2 converted to kg and kg.m2). The
     buoy volume follows from the cylinders; it is not a field of the example.
     """
+    def vector(item: dict[str, Any], key: str, scale: float = 1.0) -> list[float]:
+        return [_include_finite(key, v) * scale for v in item[key]]
+
     cylinders = []
     for cyl in buoy["Cylinders"]:
         if cyl.get("InertiaForceCoefficient", [None, None]) != [None, None]:
             raise ValueError("extract_row reads spar cylinders with default inertia "
                              "coefficients only")
         cylinders.append({
-            "outer_diameter_m": float(cyl["CylinderOuterDiameter"]),
-            "inner_diameter_m": float(cyl["CylinderInnerDiameter"]),
-            "length_m": float(cyl["CylinderLength"]),
-            "drag_area_m2": [float(v) for v in cyl["DragArea"]],
-            "drag_coefficient": [float(v) for v in cyl["DragForceCoefficient"]],
-            "added_mass_coefficient": [float(v) for v in cyl["AddedMassForceCoefficient"]],
+            "outer_diameter_m": _include_finite("CylinderOuterDiameter", cyl["CylinderOuterDiameter"]),
+            "inner_diameter_m": _include_finite("CylinderInnerDiameter", cyl["CylinderInnerDiameter"]),
+            "length_m": _include_finite("CylinderLength", cyl["CylinderLength"]),
+            "drag_area_m2": vector(cyl, "DragArea"),
+            "drag_coefficient": vector(cyl, "DragForceCoefficient"),
+            "added_mass_coefficient": vector(cyl, "AddedMassForceCoefficient"),
         })
     return {
         "buoy": buoy["Name"],
         "buoy_type": "spar",
-        "mass_kg": float(buoy["Mass"]) * 1000.0,
-        "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in buoy["MomentsOfInertia"]],
-        "centre_of_mass_m": [float(v) for v in buoy["CentreOfMass"]],
-        "stack_base_centre_m": [float(v) for v in buoy["StackBaseCentre"]],
-        "initial_position_m": [float(v) for v in buoy["InitialPosition"]],
-        "initial_attitude_deg": [float(v) for v in buoy["InitialAttitude"]],
+        "mass_kg": _include_finite("clamp Mass", buoy["Mass"]) * 1000.0,
+        "moments_of_inertia_kg_m2": vector(buoy, "MomentsOfInertia", 1000.0),
+        "centre_of_mass_m": vector(buoy, "CentreOfMass"),
+        "stack_base_centre_m": vector(buoy, "StackBaseCentre"),
+        "initial_position_m": vector(buoy, "InitialPosition"),
+        "initial_attitude_deg": vector(buoy, "InitialAttitude"),
         "cylinders": cylinders,
     }
 
@@ -486,22 +559,21 @@ def _tether_line(lines: list[dict[str, Any]], types: list[dict[str, Any]], buoy:
         raise ValueError("extract_row reads a tether line of one section only")
     ((type_name, length, _segment),) = sections
     lt = _named(types, type_name)
-    if isinstance(lt["Cd"][0], str):
-        raise ValueError("extract_row reads a tether line type with a numeric Cd only")
     return {
         "line_name": tether["Name"],
         "line_type": {
             "name": type_name,
-            "outer_diameter_m": float(lt["OD"]),
-            "mass_per_length_kg_m": float(lt["MassPerUnitLength"]) * 1000.0,
-            "axial_stiffness_n": float(lt["EA"]) * 1000.0,
-            "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
-            "normal_drag_coefficient": float(lt["Cd"][0]),
-            "normal_added_mass_coefficient": float(lt["Ca"][0]),
+            "outer_diameter_m": _include_finite("tether OD", lt["OD"]),
+            "mass_per_length_kg_m": _include_finite("tether mass", lt["MassPerUnitLength"]) * 1000.0,
+            "axial_stiffness_n": _include_finite("tether EA", lt["EA"]) * 1000.0,
+            "bending_stiffness_nm2": _include_finite("tether EI", _first_entry("tether EI", lt["EI"])) * 1000.0,
+            "normal_drag_coefficient": _include_finite("tether Cd", _first_entry("tether Cd", lt["Cd"])),
+            "normal_added_mass_coefficient": _include_finite("tether Ca", _first_entry("tether Ca", lt["Ca"])),
         },
-        "length_m": float(length),
-        "end_a": {"position_m": [float(v) for v in end_a[1:4]]},
-        "end_b": {"buoy": buoy, "position_on_buoy_m": [float(v) for v in end_b[1:4]]},
+        "length_m": _include_finite("tether length", length),
+        "end_a": {"position_m": [_include_finite("tether End A", v) for v in end_a[1:4]]},
+        "end_b": {"buoy": buoy, "position_on_buoy_m": [
+            _include_finite("tether End B", v) for v in end_b[1:4]]},
     }
 
 
@@ -524,19 +596,29 @@ def _lower_line_tether(source_dir: Path, lower: dict[str, Any]) -> dict[str, Any
         raise ValueError("extract_row reads one tether per lower line only")
     (link,) = links
     ends = {c[0]: c for c in link[_LINK_CONNECTION]}
-    if set(ends) != {"Anchored", lower["Name"]} or link["LinkType"] != "Tether":
+    if (len(link[_LINK_CONNECTION]) != 2 or set(ends) != {"Anchored", lower["Name"]}
+            or link["LinkType"] != "Tether"):
         raise ValueError("extract_row reads a tether from Anchored to the lower line only")
+    if link.get("ReleaseStage") is not None:
+        raise ValueError("extract_row reads a tether with a blank ReleaseStage only")
     anchor, on_line = ends["Anchored"], ends[lower["Name"]]
-    if len(on_line) < 5 or on_line[4] not in ("End A", "End B") or on_line[1:3] != [0, 0]:
+    if len(anchor) not in (4, 5) or (len(anchor) == 5 and anchor[4] is not None):
+        raise ValueError("tether anchor needs three coordinates and a blank zRelativeTo")
+    if (len(on_line) != 5 or on_line[4] not in ("End A", "End B")
+            or any(_include_finite("tether offset", v) != 0 for v in on_line[1:3])):
         raise ValueError("extract_row reads a tether on the line axis from End A or End B only")
+    length = math.fsum(validate.positive("lower section length", _yaml12(s[1]))
+                       for s in lower[_SECTIONS])
     return {
         "link": link["Name"],
         "link_type": "tether",
-        "anchor_position_m": [float(v) for v in anchor[1:4]],
-        "line_arclength_m": float(on_line[3]),
+        "anchor_position_m": [_include_finite("tether anchor", v) for v in anchor[1:4]],
+        "line_arclength_m": validate.in_range("tether arclength", _yaml12(on_line[3]), 0, length),
         "arclength_from": on_line[4],
-        "unstretched_length_m": float(link["UnstretchedLength"]),
-        "axial_stiffness_n": float(link["Stiffness"]) * 1000.0,
+        "unstretched_length_m": validate.positive(
+            "tether length", _yaml12(link.get("UnstretchedLength"))),
+        "axial_stiffness_n": validate.positive(
+            "tether stiffness", _yaml12(link.get("Stiffness"))) * 1000.0,
     }
 
 
@@ -556,6 +638,13 @@ def _yaml12(value: object) -> object:
     if isinstance(value, str) and _YAML12_FLOAT.fullmatch(value):
         return float(value)
     return value
+
+
+def _yaml12_values(values: object) -> object:
+    """Apply ``_yaml12`` to each entry of a YAML list; return anything else unchanged."""
+    if isinstance(values, list):
+        return [_yaml12(v) for v in values]
+    return values
 
 
 _CLUMP_KEYS = frozenset({"Name", "Mass", "Volume", "Height", "AlignWith", "Offset",
@@ -771,7 +860,12 @@ def load_flexible_rows(directory: str | Path = DATABASE_DIR, *,
             raise CatalogueValidationError("synthetic row and citation status disagree")
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
-        for section in row["sections"] + row.get("lower_line", {}).get("sections", []):
+        lower = row.get("lower_line", {})
+        if "tether" in lower:
+            length = math.fsum(s["length_m"] for s in lower["sections"])
+            if lower["tether"]["line_arclength_m"] > length:
+                raise CatalogueValidationError("tether arclength exceeds lower line length")
+        for section in row["sections"] + lower.get("sections", []):
             if section["line_type"] not in row["line_types"]:
                 raise CatalogueValidationError("section names an undefined line type")
         for props in row["line_types"].values():
@@ -899,9 +993,8 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
     Booleans, NumPy booleans, masked entries, NaN, infinity, ``None``,
     timedelta, datetime, complex values and text are refused with
     ``TypeError`` or ``ValueError``, as is a missing wave key. A case list
-    with two equal case IDs (for example offsets that agree to 6 significant
-    figures, which the ID tag cannot tell apart) is refused, because each
-    case ID names one output folder.
+    with IDs that coincide after case folding or offset rounding to 6
+    significant figures is refused because each ID names an output folder.
     """
     offsets = _offsets(vessel_offsets_m)
     waves = _waves(waves)
@@ -965,7 +1058,7 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                                 "source_dir": row["source_dir"], "line_name": row["line_name"],
                                 "gaps": list(row["gaps"])},
                 })
-    ids = [case["case_id"] for case in cases]
+    ids = [case["case_id"].casefold() for case in cases]
     if len(set(ids)) != len(ids):
         repeated = sorted({case_id for case_id in ids if ids.count(case_id) > 1})
         raise ValueError(f"case IDs must be unique, got repeats {repeated}")
@@ -1117,7 +1210,15 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
     end and the chain ends keep the generator's 0 (pinned), as in the example. Segment lengths are 1 m or the
     section length if shorter. A seabed tether on the lower line (pliant-S) is
     written as a riser link from the anchor to the line at its held arclength
-    and end. ``ARCH_BRIDGE_GAPS`` names what is not carried.
+    and end. The buoy keeps the catalogue's initial position and attitude.
+    ``ARCH_BRIDGE_GAPS`` names what is not carried.
+
+    Accepted domain of the inputs this function checks
+    (``digitalmodel.common.validate``): chain OD and both drag diameters real,
+    finite and positive; chain normal and axial Cd real, finite and
+    non-negative; the buoy attitude three finite reals (deg). Booleans, NaN,
+    None, text, time and complex values and masked entries are refused. The
+    other inputs come from a schema-checked catalogue row.
     """
     geometry, materials, env, soil = (case["geometry"], case["materials"],
                                       case["environment"], case["soil"])
@@ -1125,7 +1226,21 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
     buoy = arch["buoy"]
     end_a, end_b = geometry["end_a"], geometry["end_b"]
     chain = moorings["line_type"]
-    od = chain["outer_diameter_m"]
+    # Refuse before Cd is scaled: a boolean, NaN, zero or negative diameter
+    # would write a wrong or no chain drag (#8405 after-merge read).
+    od = validate.positive("chain outer_diameter_m", chain["outer_diameter_m"])
+    normal_cd = (validate.non_negative("chain normal_drag_coefficient",
+                                       chain["normal_drag_coefficient"])
+                 * validate.positive("chain normal_drag_diameter_m",
+                                     chain["normal_drag_diameter_m"]) / od)
+    axial_cd = (validate.non_negative("chain axial_drag_coefficient",
+                                      chain["axial_drag_coefficient"])
+                * validate.positive("chain axial_drag_diameter_m",
+                                    chain["axial_drag_diameter_m"]) / od)
+    attitude = validate.finite_values("arch buoy_initial_attitude_deg",
+                                      arch["buoy_initial_attitude_deg"])
+    if attitude.shape != (3,):
+        raise ValueError("arch buoy_initial_attitude_deg must hold three values")
     chain_name = "lt_chain"
     line_types = [*line_types, {
         "name": chain_name,
@@ -1137,9 +1252,8 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
         "axial_stiffness": chain["axial_stiffness_n"] / 1000.0,
         "torsional_stiffness": 0.0,
         "poisson_ratio": 0.5,
-        "drag_coefficient": chain["normal_drag_coefficient"] * chain["normal_drag_diameter_m"] / od,
-        "axial_drag_coefficient": chain["axial_drag_coefficient"]
-        * chain["axial_drag_diameter_m"] / od,
+        "drag_coefficient": normal_cd,
+        "axial_drag_coefficient": axial_cd,
         "added_mass_coefficient": chain["normal_added_mass_coefficient"],
         "axial_added_mass_coefficient": chain["axial_added_mass_coefficient"],
         "seabed_lateral_friction": soil["lateral_friction"],
@@ -1213,6 +1327,7 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
             "buoys": [{
                 "name": buoy, "connection": "Free",
                 "position": list(arch["buoy_initial_position_m"]),
+                "attitude": [float(v) for v in attitude],
                 "mass": arch["buoy_mass_kg"] / 1000.0,
                 "moments_of_inertia": [v / 1000.0 for v in arch["moments_of_inertia_kg_m2"]],
                 "centre_of_mass": list(arch["centre_of_mass_m"]),

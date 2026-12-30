@@ -16,9 +16,13 @@ DNV-ST-F101, etc.).
 """
 
 import logging
-from dataclasses import dataclass, field
+import math
+from collections.abc import Collection
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional
+
+import numpy as np
 
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
@@ -28,9 +32,10 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeMaterial,
     WallThicknessAnalyzer,
 )
-from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
+from digitalmodel.structural.analysis.wall_thickness_lookup import _validated_pipe
 from digitalmodel.common.limits import within_limit
-from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, is_missing
+from digitalmodel.common.validate import real
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +59,7 @@ def compare_codes(
     loads: DesignLoads,
     codes: List[DesignCode],
     factors: Optional[DesignFactors] = None,
+    *, zone: str = "pipeline",
 ) -> List[CodeComparisonResult]:
     """Run the same pipe through multiple design codes.
 
@@ -63,16 +69,24 @@ def compare_codes(
         loads: Applied design loads.
         codes: List of DesignCode enums to compare.
         factors: Optional design factors (defaults to medium safety class).
+        zone: Location zone accepted by every selected strategy.
 
     Returns:
         List of CodeComparisonResult, one per code.
     """
-    if factors is None:
-        factors = DesignFactors()
+    geometry, material = _validated_pipe(geometry, material)
+    if not isinstance(loads, DesignLoads):
+        raise ValueError("loads must be DesignLoads")
+    if not isinstance(codes, Collection) or not len(codes):
+        raise ValueError("codes must contain at least one design code")
+    if factors is not None and not isinstance(factors, DesignFactors):
+        raise ValueError("factors must be DesignFactors")
+    factors = DesignFactors() if factors is None else replace(factors)
 
     results = []
     for code in codes:
-        analyzer = WallThicknessAnalyzer(geometry, material, loads, factors, code)
+        code = DesignCode(code)
+        analyzer = WallThicknessAnalyzer(geometry, material, loads, factors, code, zone=zone)
         analysis = analyzer.perform_analysis()
 
         result = CodeComparisonResult(
@@ -101,6 +115,7 @@ def generate_comparison_report(
     title: str = "Design Code Comparison",
     factors: Optional[DesignFactors] = None,
     output_path: Optional[str] = None,
+    *, zone: str = "pipeline",
 ) -> str:
     """Generate an HTML comparison report for multiple design codes.
 
@@ -112,11 +127,12 @@ def generate_comparison_report(
         title: Report title.
         factors: Optional design factors.
         output_path: Optional file path to write the HTML report.
+        zone: Location zone accepted by every selected strategy.
 
     Returns:
         HTML string.
     """
-    results = compare_codes(geometry, material, loads, codes, factors)
+    results = compare_codes(geometry, material, loads, codes, factors, zone=zone)
     html = _build_comparison_html(geometry, material, loads, results, title)
 
     if output_path:
@@ -126,21 +142,74 @@ def generate_comparison_report(
     return html
 
 
+def _utilisation(value) -> Optional[float]:
+    """One utilisation as a float, or ``None`` when it is missing.
+
+    Accepted: ``None`` or NaN (missing), or any other real scalar, Python or
+    NumPy (int32, float32 ...), including positive infinity for unbounded
+    demand. Negative infinity is invalid. Booleans, NumPy booleans,
+    masked entries, timedelta, datetime, complex values and text are refused
+    with ``TypeError`` by :func:`digitalmodel.common.validate.real`.
+    """
+    if value is None:
+        return None
+    number = real("utilisation", value)
+    if number == -math.inf:
+        raise ValueError("utilisation cannot be negative infinity")
+    return None if math.isnan(number) else number
+
+
+def governing(r: CodeComparisonResult) -> tuple:
+    """Governing utilisation and check of one row, from what is available.
+
+    The highest of the available check utilisations and ``max_utilisation``
+    governs, so a caller-built row whose ``max_utilisation`` is missing or
+    lower than one of its checks is still ranked, shown and charted by its
+    worst check. Returns ``(None, None)`` when nothing was evaluated.
+    """
+    best, check = None, None
+    for name, value in r.checks.items():
+        number = _utilisation(value)
+        if number is not None and (best is None or number > best):
+            best, check = number, name
+    number = _utilisation(r.max_utilisation)
+    if number is not None and (best is None or number > best):
+        best, check = number, r.governing_check
+    return best, check if check is not None else r.governing_check
+
+
 def _verdict(r: CodeComparisonResult) -> tuple:
     """Verdict text and CSS class shown for one code (#5438).
 
+    A code fails when it says so or when its governing utilisation exceeds 1.
     A code with no checks, or with a check that has no utilisation, reads
     NOT EVALUATED unless it already fails; it is never shown as a PASS.
     """
-    if not r.is_safe:
+    if not isinstance(r.is_safe, (bool, np.bool_)):
+        raise ValueError("is_safe must be boolean")
+    utilisation, _ = governing(r)
+    # Caller-built rows may still carry the default is_safe=True.
+    if not r.is_safe or (utilisation is not None and not within_limit(utilisation, 1.0)):
         return "FAIL", "fail"
     if (
         not r.checks
-        or is_missing(r.max_utilisation)
-        or any(is_missing(u) for u in r.checks.values())
+        or _utilisation(r.max_utilisation) is None
+        or any(_utilisation(u) is None for u in r.checks.values())
     ):
         return "NOT EVALUATED", "na"
     return "PASS", "pass"
+
+
+def _shown(r: CodeComparisonResult) -> Optional[float]:
+    """Governing utilisation shown for a row, or ``None`` for NOT EVALUATED."""
+    return None if _verdict(r)[1] == "na" else governing(r)[0]
+
+
+def _ratio_text(value, digits=3):
+    """Keep three significant digits for small ratios and precision near unity."""
+    if value is not None and 0 < abs(value) < 10 ** (2 - digits):
+        return f"{value:.3g}"
+    return format_ratio(value, digits)
 
 
 def _build_comparison_html(
@@ -165,14 +234,12 @@ def _build_comparison_html(
     summary_rows = ""
     for r in results:
         verdict, verdict_class = _verdict(r)
-        util_text = (
-            NOT_EVALUATED if verdict_class == "na" else format_ratio(r.max_utilisation, 3)
-        )
+        check = governing(r)[1]
         summary_rows += f"""
         <tr>
             <td><strong>{r.code_label}</strong></td>
-            <td>{util_text}</td>
-            <td>{r.governing_check or NOT_EVALUATED}</td>
+            <td>{_ratio_text(_shown(r))}</td>
+            <td>{check or NOT_EVALUATED}</td>
             <td class="{verdict_class}">{verdict}</td>
         </tr>"""
 
@@ -185,10 +252,10 @@ def _build_comparison_html(
     for check in all_checks:
         detail_rows += f"<tr><td><strong>{check}</strong></td>"
         for r in results:
-            util = r.checks.get(check)
-            if not is_missing(util):
+            util = _utilisation(r.checks.get(check))
+            if util is not None:
                 cell_class = "pass" if within_limit(util, 1.0) else "fail"
-                detail_rows += f'<td class="{cell_class}">{format_ratio(util, 4)}</td>'
+                detail_rows += f'<td class="{cell_class}">{_ratio_text(util, 4)}</td>'
             else:
                 detail_rows += f'<td class="na">{NOT_EVALUATED}</td>'
         detail_rows += "</tr>"
@@ -275,9 +342,9 @@ def _build_comparison_html(
         <h3>Geometry</h3>
         <table>
             <tr><td>Outer Diameter</td><td>{od_mm:.1f} mm ({geometry.outer_diameter:.4f} m)</td></tr>
-            <tr><td>Wall Thickness</td><td>{wt_mm:.1f} mm ({geometry.wall_thickness:.4f} m)</td></tr>
+            <tr><td>Wall Thickness</td><td>{wt_mm:.3f} mm ({geometry.wall_thickness:.6f} m)</td></tr>
             <tr><td>D/t Ratio</td><td>{geometry.d_over_t:.1f}</td></tr>
-            <tr><td>Corrosion Allowance</td><td>{ca_mm:.1f} mm</td></tr>
+            <tr><td>Corrosion Allowance</td><td>{ca_mm:.3f} mm</td></tr>
         </table>
     </div>
     <div class="input-card">
@@ -291,9 +358,9 @@ def _build_comparison_html(
     <div class="input-card">
         <h3>Design Loads</h3>
         <table>
-            <tr><td>Internal Pressure</td><td>{pi_mpa:.1f} MPa</td></tr>
-            <tr><td>External Pressure</td><td>{pe_mpa:.1f} MPa</td></tr>
-            <tr><td>Net Pressure</td><td>{pi_mpa - pe_mpa:.1f} MPa</td></tr>
+            <tr><td>Internal Pressure</td><td>{pi_mpa:.9g} MPa</td></tr>
+            <tr><td>External Pressure</td><td>{pe_mpa:.9g} MPa</td></tr>
+            <tr><td>Net Pressure</td><td>{(loads.internal_pressure - loads.external_pressure) / 1e6:.9g} MPa</td></tr>
         </table>
     </div>
 </div>
@@ -322,8 +389,9 @@ def _build_bar_chart_svg(results: List[CodeComparisonResult]) -> str:
     margin_left = 50
     margin_top = 20
 
-    evaluated = [r.max_utilisation for r in results if _verdict(r)[1] != "na"]
-    max_util = max(evaluated, default=0.0)
+    shown_values = [_shown(r) for r in results]
+    # An infinite utilisation is drawn at the top of the plot, not at infinity.
+    max_util = max((u for u in shown_values if u is not None and math.isfinite(u)), default=0.0)
     y_max = max(max_util * 1.2, 1.1)  # at least show unity line
 
     # Bars are coloured by verdict, never by position: a failing code is red and
@@ -336,11 +404,11 @@ def _build_bar_chart_svg(results: List[CodeComparisonResult]) -> str:
     for i, r in enumerate(results):
         x = margin_left + i * (bar_width + bar_gap)
         verdict_class = _verdict(r)[1]
-        shown = verdict_class != "na"
-        bar_h = (r.max_utilisation / y_max) * plot_height if shown else 0.0
+        shown = shown_values[i]
+        bar_h = 0.0 if shown is None else min(max(shown, 0.0) / y_max, 1.0) * plot_height
         y = margin_top + plot_height - bar_h
         color = verdict_colors[verdict_class]
-        value_text = format_ratio(r.max_utilisation, 3) if shown else NOT_EVALUATED
+        value_text = _ratio_text(shown)
 
         bars += f'<rect x="{x}" y="{y}" width="{bar_width}" height="{bar_h}" fill="{color}" rx="3"/>\n'
         labels += f'<text x="{x + bar_width / 2}" y="{margin_top + plot_height + 18}" text-anchor="middle" font-size="11" fill="#333">{r.code_label}</text>\n'

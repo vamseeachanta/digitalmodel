@@ -9,8 +9,7 @@ beam over its pings and fitting the two lines is the estimate_roll fit in the
 first line's frame (NOAA Field Procedures Manual, 2020, section 1.5.6.2,
 reciprocal flat-bottom roll lines; derivation in patch_test_example.md).
 
-Import from this module: the package ``__init__`` and its pinned module report
-are left unchanged.
+The package ``__init__`` re-exports the public names of this module.
 """
 
 from dataclasses import dataclass
@@ -30,7 +29,15 @@ def _scalar(check, name, value, *args, **kw):
         raise ValueError(str(exc)) from exc
 
 
+def _raw_bytes(value) -> bool:
+    return isinstance(value, (bytes, bytearray)) or (
+        isinstance(value, memoryview) and value.format in ("b", "B", "c")
+    )
+
+
 def _array(check, name, values) -> np.ndarray:
+    if _raw_bytes(values):
+        raise ValueError(f"{name} requires numeric observations, not raw bytes")
     try:
         array = check(name, values)
     except TypeError as exc:

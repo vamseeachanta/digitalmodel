@@ -19,7 +19,7 @@ from typing import Callable, Literal, Sequence
 
 import numpy as np
 
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import finite_values, non_negative, non_negative_values, positive
 from digitalmodel.spectral_fatigue._occurrence import occurrence_weight
 
 from .frequency_domain import (
@@ -133,8 +133,8 @@ def scatter_fatigue_damage(
         [0, 1], and the probabilities must sum to 1.0 +/- 1e-3.
     stress_transfer_function : callable or ndarray
         Stress RAO.  If callable, ``H(f)`` returns complex or real
-        amplitudes at each frequency.  If ndarray, interpreted as
-        ``|H(f)|`` values on *frequencies*.
+        amplitudes at each frequency. Arrays supply real or complex
+        amplitudes on *frequencies*. Both paths use the squared magnitude.
     sn_curve : SNCurveBase
         S-N curve used for damage evaluation.
     frequencies : ndarray
@@ -180,6 +180,10 @@ def scatter_fatigue_damage(
             f"Probabilities must sum to 1.0 (+/- 1e-3), got {prob_sum:.6f}."
         )
 
+    frequencies = non_negative_values("frequencies", frequencies)
+    if frequencies.ndim != 1 or frequencies.size < 2 or np.any(np.diff(frequencies) <= 0):
+        raise ValueError("frequencies must be strictly increasing with at least two bins")
+
     # Resolve wave spectrum function
     spectrum_func = _resolve_wave_spectrum_func(wave_spectrum_func)
 
@@ -189,6 +193,10 @@ def scatter_fatigue_damage(
     positive("design_life_years", design_life_years)
     for entry in scatter_table:
         non_negative("hs_m", entry.hs_m)
+        try:
+            positive("tp_s", entry.tp_s)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
         non_negative("duration_hours", entry.duration_hours)
 
     # Constants
@@ -221,13 +229,15 @@ def scatter_fatigue_damage(
 
         # Wave PSD at each frequency
         wave_psd = spectrum_func(frequencies, entry.hs_m, entry.tp_s)
-        wave_psd = np.asarray(wave_psd, dtype=float)
+        wave_psd = non_negative_values("wave_psd", wave_psd)
+        if wave_psd.shape != frequencies.shape:
+            raise ValueError("wave_psd must match frequencies")
 
         # Response PSD
         response_psd = h_squared * wave_psd
 
         # If response is all zeros, skip expensive spectral calc
-        if np.all(response_psd <= 0):
+        if np.all(response_psd == 0):
             per_state.append(
                 {
                     "hs": entry.hs_m,
@@ -286,17 +296,20 @@ def _transfer_function_squared(
     frequencies: np.ndarray,
 ) -> np.ndarray:
     """Return |H(f)|^2 array from callable or array transfer function."""
-    if callable(tf):
-        h_vals = np.asarray(tf(frequencies))
-        return np.abs(h_vals) ** 2
-    else:
-        h_vals = np.asarray(tf, dtype=float)
-        if h_vals.shape != frequencies.shape:
-            raise ValueError(
-                f"Transfer function array shape {h_vals.shape} does not "
-                f"match frequencies shape {frequencies.shape}."
-            )
-        return np.abs(h_vals) ** 2
+    values = tf(frequencies) if callable(tf) else tf
+    if isinstance(values, (list, tuple)):
+        # Do not promote a boolean cell to complex before checking it.
+        values = [abs(v) if isinstance(v, (complex, np.complexfloating)) else v for v in values]
+    elif np.iscomplexobj(values):
+        values = np.abs(values)
+    amplitude = finite_values("transfer_function", values)
+    if amplitude.shape != frequencies.shape and not (callable(tf) and amplitude.ndim == 0):
+        raise ValueError(
+            f"Transfer function array shape {amplitude.shape} does not "
+            f"match frequencies shape {frequencies.shape}."
+        )
+    # Promote integer amplitudes before squaring to avoid modular overflow.
+    return amplitude ** 2
 
 
 def _resolve_wave_spectrum_func(

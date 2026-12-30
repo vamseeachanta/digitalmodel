@@ -416,7 +416,8 @@ def _lifting_lug_utilisation(point: dict[str, Any]) -> float:
     point, at a fixed reference padeye geometry. UC <= 1 passes."""
     from digitalmodel.lifting_lug.workflow import design_load_kn, lug_checks
 
-    factored = design_load_kn(float(point["static_load_kN"]), 2.0, 1.1)
+    # The atlas axis already includes the consequence factor (lifting-lug-atlas-query).
+    factored = design_load_kn(point["static_load_kN"], 2.0, 1.1, consequence_factor=1.0)
     checks = lug_checks(
         design_load_kn=factored,
         total_thickness_mm=float(point["plate_thickness_mm"]),
@@ -442,9 +443,9 @@ def _esp_pump_utilisation(point: dict[str, Any]) -> float:
         specific_gravity=0.85,
         tubing_inner_diameter_m=0.076,
         head_per_stage_m=6.0,
-        bhp_per_stage_hp=0.5,
+        bhp_per_stage_hp=2.0,
         max_stages=400,
-        motor_rating_hp=250.0,
+        motor_rating_hp=1000.0,
         min_rate_m3_per_day=600.0,
         max_rate_m3_per_day=2000.0,
         hazen_williams_c=120.0,
