@@ -67,11 +67,12 @@ class TestPydanticModels:
             length=200.0,
             beam=32.0,
             draft=12.0,
-            block_coefficient=0.85
+            block_coefficient=0.85, midship_coefficient=0.95
         )
         # Cross-sectional area
-        expected_area = 32.0 * 12.0 * 0.85
-        assert config.midship_area == expected_area
+        expected_area = 32.0 * 12.0 * 0.95
+        with pytest.warns(UserWarning, match="block volume"):
+            assert config.midship_area == expected_area
         
         # Displacement (approximate)
         expected_displacement = 200.0 * 32.0 * 12.0 * 0.85 * 1.025

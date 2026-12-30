@@ -25,6 +25,8 @@ from typing import Literal, TypeVar
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from digitalmodel.common import validate
+
 Status = Literal["PASS", "FAIL", "NOT_EVALUATED"]
 Array = NDArray[np.float64]
 _CHECK_NAMES = ("edge_ratio", "corner_angles", "convexity", "mapping_jacobian",
@@ -133,7 +135,9 @@ class QuadQualityCriteria:
             raise ValueError("criteria basis must be nonempty")
         for name in ("max_edge_ratio", "min_angle_deg", "max_angle_deg", "min_jacobian"):
             value = getattr(self, name)
-            if value is not None and (not math.isfinite(value) or value < 0):
+            if value is not None and (
+                isinstance(value, (bool, np.bool_)) or not math.isfinite(value) or value < 0
+            ):
                 raise ValueError(f"{name} must be finite and nonnegative")
         # Longest/shortest >= 1 by definition; [S1], Maximum Angle table row,
         # gives a full-range endpoint of 360 degrees. These are domains,
@@ -347,14 +351,15 @@ def assess_quad_mesh(
     only when its maximum vertex distance is within that tolerance. The minimum
     projected Jacobian has coordinate units squared; it is not a scaled Jacobian.
     """
-    if not math.isfinite(planarity_tolerance) or planarity_tolerance < 0:
+    if (isinstance(planarity_tolerance, (bool, np.bool_))
+            or not math.isfinite(planarity_tolerance) or planarity_tolerance < 0):
         raise ValueError("planarity_tolerance must be finite and nonnegative")
-    coordinates = np.asarray(nodes, dtype=float)
+    coordinates = validate.finite_values("nodes", nodes)
+    # Mixed Python rows can promote a Boolean index to an integer.
+    validate.finite_values("panels", panels)
     connectivity = np.asarray(panels)
     if coordinates.ndim != 2 or coordinates.shape[1] != 3:
         raise ValueError("nodes must have shape (n, 3)")
-    if not np.isfinite(coordinates).all():
-        raise ValueError("nodes must be finite")
     if connectivity.ndim != 2 or connectivity.shape[1] != 4:
         raise ValueError("panels must have shape (m, 4)")
     if not np.issubdtype(connectivity.dtype, np.integer):

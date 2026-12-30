@@ -8,10 +8,21 @@ validates results against expected sequences, and produces punch lists.
 import csv
 import re
 from dataclasses import dataclass
+from datetime import datetime, time, timedelta
 from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Decimal, InvalidOperation, localcontext
 from enum import Enum
 
 from digitalmodel.common import validate
+
+# ISO 8601 extended forms accepted for result timestamps: YYYY-MM-DD, optionally
+# followed by T or a space and HH[:MM[:SS[.fff]]] with an optional zone, or a time alone.
+_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[T ](.+))?", re.ASCII | re.DOTALL)
+# Check the offset fields before fromisoformat can normalize e.g. +00:60.
+_CLOCK = re.compile(
+    r"\d{2}(?::(\d{2})(?::(\d{2})(?:[.,](\d{1,6}))?)?)?"
+    r"(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?",
+    re.ASCII,
+)
 
 
 class CommissioningPhase(str, Enum):
@@ -37,7 +48,11 @@ class TestStep:
 
 @dataclass
 class TestResult:
-    """Result of executing a test step."""
+    """Result of executing a test step.
+
+    Use an ISO date or datetime, a same-day clock time, or MM/DD/YYYY
+    for timestamp. A date alone does not establish order within a day.
+    """
 
     step_id: str
     status: str  # "pass" | "fail" | "not_run"
@@ -235,17 +250,18 @@ class TestResultsValidator:
         "<number> <unit>" text. Elsewhere the stated status stands; a non-text
         reading (e.g. None from a short CSV row) is then only reported as an error.
         """
-        if not isinstance(r.status, str) or r.status not in _STATUSES:
+        status = r.status.strip().lower() if isinstance(r.status, str) else None
+        if status not in _STATUSES:
             return None, f"Step {r.step_id}: unknown status {_display(r.status)}", False
         criteria = step.acceptance_criteria
         criterion = _RESISTANCE_CRITERION.fullmatch(criteria) if isinstance(criteria, str) else None
         if not isinstance(r.actual_value, str):
             error = f"Step {r.step_id}: actual_value must be text, got {_display(r.actual_value)}"
-            if r.status == "pass" and criterion is not None:
+            if status == "pass" and criterion is not None:
                 return "fail", f"{error} for {criteria!r}", True
-            return r.status, error, False
-        if r.status != "pass" or criterion is None:
-            return r.status, None, False
+            return status, error, False
+        if status != "pass" or criterion is None:
+            return status, None, False
         try:
             reading = _RESISTANCE_READING.fullmatch(r.actual_value)
             if reading is None:
@@ -276,39 +292,114 @@ class TestResultsValidator:
                 for row in reader
             ]
 
-    def validate(self, results: list[TestResult]) -> dict:
-        """Validate results against expected sequence.
+    @staticmethod
+    def _unique(results: list[TestResult]) -> dict[str, TestResult]:
+        by_id = {}
+        for result in results:
+            if result.step_id in by_id:
+                raise ValueError(f"duplicate result for {result.step_id}")
+            by_id[result.step_id] = result
+        return by_id
 
-        Returns dict with passed, failed, not_run counts and error list.
+    @staticmethod
+    def _span(text: str):
+        """Return (earliest instant, resolution, dated) of a date, datetime or time.
+
+        Accept calendar dates (YYYY-MM-DD or MM/DD/YYYY), bare clocks,
+        and ISO dates with a clock and optional Z or ±HH:MM (00–23 hours,
+        00–59 minutes). Only dated clocks may have an offset.
+        The resolution is the unit of the last field given: a date alone covers
+        its whole day, ``09:00`` covers a minute and ``09:00:00.5`` a tenth of a
+        second. Return None for text that is not one of these forms.
         """
-        passed = 0
-        failed = 0
-        not_run = 0
-        errors = []
+        if not isinstance(text, str):
+            return None
+        text = text.strip()
+        if "/" in text:
+            try:
+                return datetime.strptime(text, "%m/%d/%Y"), timedelta(days=1), True
+            except ValueError:
+                return None
+        dated = _DATE.fullmatch(text)
+        date_part, clock_text = dated.groups() if dated else (None, text)
+        clock = None if clock_text is None else _CLOCK.fullmatch(clock_text)
+        if clock_text is not None and clock is None:
+            return None
+        if clock is None:
+            resolution = timedelta(days=1)
+        elif clock.group(3):
+            resolution = timedelta(seconds=10.0 ** -len(clock.group(3)))
+        elif clock.group(2):
+            resolution = timedelta(seconds=1)
+        elif clock.group(1):
+            resolution = timedelta(minutes=1)
+        else:
+            resolution = timedelta(hours=1)
+        try:
+            if date_part is None:
+                start = datetime.combine(datetime.min.date(), time.fromisoformat(text))
+                if start.tzinfo is not None:
+                    return None  # a time zone without a date has no defined instant
+            else:
+                start = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+        return start, resolution, date_part is not None
 
-        seen_ids = set()
-        for r in results:
-            seen_ids.add(r.step_id)
-            if r.step_id not in self._step_map:
-                errors.append(f"Unknown step_id '{r.step_id}'")
+    @classmethod
+    def _earlier(cls, first: str, second: str) -> bool:
+        """Require the first timestamp's entire period to end by the second's start.
+
+        Both inputs must be timestamp strings accepted by _span. Missing,
+        malformed, incomparable or overlapping periods cannot establish order.
+        """
+        a, b = cls._span(first), cls._span(second)
+        if a is None or b is None:
+            return False
+        (start_a, res_a, dated_a), (start_b, _, dated_b) = a, b
+        if dated_a != dated_b:  # a time of day alone cannot be placed against a date
+            return False
+        try:
+            return start_a + res_a <= start_b
+        except (TypeError, OverflowError):  # naive against aware, or past datetime.max
+            return False
+
+    def validate(self, results: list[TestResult]) -> dict:
+        """Assess TestResult records in sequence order, with one row per step ID.
+
+        Duplicate IDs raise ValueError. A pass needs every prerequisite to
+        have a credited pass with a provably earlier timestamp. A blocked pass
+        counts as not_run, names the unmet dependency and cannot satisfy later
+        steps. Two dates on the same day cannot establish order.
+        """
+        by_id = self._unique(results)
+        errors = [f"Unknown step_id '{key}'" for key in by_id if key not in self._step_map]
+        credited = {}
+        failed = not_run = 0
+        # Follow the planned sequence, independent of CSV row order.
+        for step in self._sequence:
+            r = by_id.get(step.step_id)
+            if r is None:
+                not_run += 1
                 continue
-            status, error, _ = self._assess(self._step_map[r.step_id], r)
+            status, error, _ = self._assess(step, r)
             if error:
                 errors.append(error)
             if status == "pass":
-                passed += 1
+                for dep in step.dependencies:
+                    if dep not in credited or not self._earlier(credited[dep], r.timestamp):
+                        errors.append(f"Step {r.step_id} requires an earlier pass for {dep}")
+                        not_run += 1
+                        break
+                else:
+                    credited[r.step_id] = r.timestamp
             elif status == "fail":
                 failed += 1
             elif status == "not_run":
                 not_run += 1
 
-        # Count steps with no result as not_run
-        for step_id in self._step_map:
-            if step_id not in seen_ids:
-                not_run += 1
-
         return {
-            "passed": passed,
+            "passed": len(credited),
             "failed": failed,
             "not_run": not_run,
             "errors": errors,
@@ -318,7 +409,7 @@ class TestResultsValidator:
         """Generate a critical punch item for each failed result, including a
         "pass" whose reading misses its resistance criterion."""
         punch_items = []
-        for r in results:
+        for r in self._unique(results).values():
             step = self._step_map.get(r.step_id)
             if step is None:
                 continue

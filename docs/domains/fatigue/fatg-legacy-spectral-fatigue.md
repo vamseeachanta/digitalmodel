@@ -62,6 +62,42 @@ trapezoid, discrete 3-block Rayleigh Miner roll-up, and the fixed
 0°/45°/90° spreading matrix. The port therefore reproduces the legacy
 arithmetic exactly rather than re-expressing it through the modern chain.
 
+## Screening decision
+
+The workflow reports the legacy life and margin. Each exposed spectral peak
+must lie inside the supplied frequency band. To check a possible pass, the
+workflow preserves the supplied response ordinates and uses shape-preserving
+cubic interpolation (PCHIP) between them. It starts with 16 equal steps per
+interval and doubles the count up to 1,024.
+
+For each exposed state, both the preceding linear grid and a logarithmic
+grid with the current step count must agree with the current linear grid
+within 0.1% of that state's current damage. Logarithmic spacing samples
+the low-frequency end of wide intervals more densely.
+
+Both grids can overestimate life near the limit. For each exposed state,
+take the larger absolute difference between its current linear damage and
+the two comparison values. Sum these differences across states to estimate
+the uncertainty `U` in annual damage `D`. This keeps opposite changes from
+cancelling. The estimate measures observed grid sensitivity and cannot
+guarantee the exact integration error.
+
+Refinement continues if the shortest and longest estimated lives,
+`1/(D + U)` and `1/(D − U)`, disagree on whether life reaches design life
+times DFF. For example, the two-state case with constant response 711.52
+in `test_apparent_grid_agreement_cannot_grant_a_pass` gives 20.000151 years
+on the linear grid and 20.005067 years on the logarithmic grid at 64 steps.
+The estimated range includes the 20-year requirement. At 1,024 steps the
+range is 19.999803 to 19.999896 years. The exact band integral gives
+19.999848 years, so the workflow withholds the legacy pass.
+
+If these checks remain unresolved at the cap, `refined_subdivisions` is
+blank in the summary CSV. The last linear estimate remains visible as
+`refined_life_years`. A legacy pass becomes `not established` with
+`passes=False` if convergence is unresolved, refined life is too short,
+or legacy annual damage differs from refined damage by more than 1%.
+A legacy failure remains a failure.
+
 ## Validation
 
 No executable or original input/output decks survived with the source, so
@@ -77,12 +113,6 @@ fully synthetic 18-point RAO + 3-row scatter deck:
   (algebraic identity);
 - sweeps over all member presets × S-N curves, both spreading modes,
   plus slope-3 scaling and Hs-linearity property checks.
-
-Gap: validation against an output deck produced by the compiled legacy
-binary is still outstanding (no Fortran compiler on the porting machine);
-the transliteration oracle is the interim source of truth. Re-running
-`gfortran -std=legacy` on the original source against the synthetic deck
-in `tests/fatigue/test_fatg.py` would close this.
 
 ## Usage
 
@@ -108,3 +138,9 @@ Outputs: per-sea-state CSV (Hs, Tz, Tp echo, significant stress range,
 damage/year), summary CSV, and the legacy report echoes
 (`life_used_percent_1yr`, `life_used_percent_10yr`) alongside the modern
 `fatigue_life_years` / `margin` / `screening_status` fields.
+
+## Continual improvement
+
+Validation against the compiled legacy program remains open. Compare the
+synthetic deck in `tests/fatigue/test_fatg.py` with the original Fortran
+output when a compiled version is available.

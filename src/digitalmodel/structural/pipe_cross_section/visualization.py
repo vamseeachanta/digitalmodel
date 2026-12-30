@@ -91,19 +91,20 @@ class PipeCrossSectionVisualizer:
 
         # Draw inner bore
         bore_radius = self.pipe.inner_diameter_mm / 2
-        x_bore, y_bore = create_circle_points(bore_radius)
-        fig.add_trace(
-            go.Scatter(
-                x=x_bore,
-                y=y_bore,
-                fill="toself",
-                fillcolor="white",
-                line=dict(color="black", width=1),
-                name="Internal Bore",
-                hoverinfo="text",
-                hovertext=f"<b>Internal Bore</b><br>Diameter: {self.pipe.inner_diameter_mm:.1f} mm<br>Contents: {self.pipe.internal_contents}",
+        if bore_radius > 0:
+            x_bore, y_bore = create_circle_points(bore_radius)
+            fig.add_trace(
+                go.Scatter(
+                    x=x_bore,
+                    y=y_bore,
+                    fill="toself",
+                    fillcolor="white",
+                    line=dict(color="black", width=1),
+                    name="Internal Bore",
+                    hoverinfo="text",
+                    hovertext=f"<b>Internal Bore</b><br>Diameter: {self.pipe.inner_diameter_mm:.1f} mm<br>Contents: {self.pipe.internal_contents}",
+                )
             )
-        )
 
         # Dimension annotation
         outer_radius = self.pipe.outer_diameter_mm / 2
