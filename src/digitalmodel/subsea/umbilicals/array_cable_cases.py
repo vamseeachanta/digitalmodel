@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Sequence
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -110,6 +111,13 @@ def expand_cases(*, bend_radii_m: Sequence[float],
     half = (buoy["count"] - 1) * buoy["spacing_m"] / 2
     cases = []
     for row in data["records"]:
+        limit = row["minimum_bend_radius_m"]
+        # The case format stores floats. Never export a sub-limit radius as equality.
+        for original, radius in zip(bend_radii_m, radii):
+            if radius == limit:
+                threshold = Decimal(str(limit)) if isinstance(original, Decimal) else limit
+                if original < threshold:
+                    raise ValueError("bend_radii_m rounds a below-limit radius up to the MBR")
         base = {
             "case_id": row["id"],
             "basis": {
@@ -141,7 +149,7 @@ def expand_cases(*, bend_radii_m: Sequence[float],
             },
         }
         for case in full_factorial(base, {"load_case.bend_radius_m": radii}):
-            margin = case["load_case"]["bend_radius_m"] - row["minimum_bend_radius_m"]
+            margin = case["load_case"]["bend_radius_m"] - limit
             case["analysis"]["radius_margin_m"] = margin
             case["analysis"]["status"] = "fail" if margin < 0 else "incomplete"
             cases.append(case)

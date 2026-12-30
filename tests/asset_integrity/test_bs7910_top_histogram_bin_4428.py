@@ -240,3 +240,41 @@ def test_approximate_acceptance_uses_the_grown_depth(counts, growth):
         depth = start + growth
         assert (row.a, row.K_r, row.L_r, row.K_r_allowable) == pytest.approx(
             (depth, depth / 100, depth / 10, 1.0 - depth / 100), rel=1e-12)
+
+
+@pytest.mark.parametrize("start", [-1000, "0"])
+def test_stress_range_starts_are_nonnegative_measurements(start):
+    # [-1000, 1000) would turn 400000 half cycles into zero growth.
+    stub = _Stub({"bins_upper_edge": 1000})
+    histogram = pd.DataFrame({"bins": [start], "component": [400000]})
+    with pytest.raises(ValueError, match="bin starts"):
+        stub.get_approximate_flaw_growth_solution_for_single_flaw_location(
+            1, 1, 1, histogram, "external", 1, "circumferential")
+
+
+@pytest.mark.parametrize("indices", [[], [0], [2], [True], [None], ["1"]])
+def test_histogram_component_must_select_counts(indices):
+    # Column 0 holds kPa. Misreading 1000 and 2000 as half cycles adds
+    # 500 * 1e-8 * 15**3 + 1000 * 1e-8 * 25**3 = 0.173125 mm.
+    stub = _Stub({"bins_upper_edge": 3000, "component_index": indices})
+    stub.cfg.default["settings"].update(
+        multi_process=False, factor_of_safety=1, location_array=["external"],
+        orientation_array=["circumferential"])
+    with pytest.raises(ValueError, match="component_index"):
+        stub.get_approximate_flaw_growth_due_to_histograms(_histograms([0, 0, 4]), 1)
+
+
+@pytest.mark.parametrize("values", [[1, float("nan")], [1, False], [1, -1], [1, None], [], None])
+@pytest.mark.parametrize("approximate", [True, False])
+def test_growth_validates_all_requested_lives_before_max(values, approximate):
+    stub = _Stub({"bins_upper_edge": 3000, "component_index": [1]})
+    stub.cfg.default["settings"].update(
+        multi_process=False, factor_of_safety=1, location_array=["external"],
+        orientation_array=["circumferential"], service_life=dict(values=values, solution_step=1))
+    # A valid one-year entry adds TOP_ROW_GROWTH. It cannot validate the other entry.
+    with pytest.raises(ValueError, match="service life"):
+        if approximate:
+            stub.get_approximate_flaw_growth_due_to_histograms(_histograms([0, 0, 4]), 1)
+        else:
+            stub.get_flaw_growth_for_single_flaw_location(
+                1, 1, 1, _histograms([0, 0, 4]), "external", "circumferential")

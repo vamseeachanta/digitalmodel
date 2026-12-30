@@ -60,11 +60,16 @@ def wave_alpha_factor(planned_operation_period_h, design_hs_m, forecast_level="C
     and Hs above 6 m takes the 6 m column. The monitoring Tables 4-4 and 4-5
     are not implemented.
     """
-    period = _v.in_range("planned_operation_period_h", planned_operation_period_h,
-                         0.0, _TPOP_H[-1], low_inclusive=False)
+    period = _v.positive("planned_operation_period_h", planned_operation_period_h)
+    # A higher-precision input can round down onto a row bound. Keep the
+    # recorded float on the same side of that bound as the supplied period.
+    if period in _TPOP_H and planned_operation_period_h > int(period):
+        period = float(np.nextafter(period, np.inf))
+    if period > _TPOP_H[-1]:
+        raise ValueError(f"planned_operation_period_h exceeds 72 h, got {planned_operation_period_h!r}")
     hs = _v.finite("design_hs_m", design_hs_m)
-    if hs < _HS_M[0]:
-        raise ValueError(f"design_hs_m must be at least 1 m (Table 4-1 Note 3), got {hs!r}")
+    if design_hs_m < int(_HS_M[0]):
+        raise ValueError(f"design_hs_m must be at least 1 m (Table 4-1 Note 3), got {design_hs_m!r}")
     if not isinstance(forecast_level, str):
         raise TypeError(f"forecast_level must be 'A', 'B' or 'C', got {forecast_level!r}")
     if forecast_level not in _TABLES:
