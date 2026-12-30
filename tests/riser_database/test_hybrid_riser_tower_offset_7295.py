@@ -203,10 +203,20 @@ def test_coarse_tolerance_cannot_accept_a_bundle_without_tension(row, jumpers):
     # the returned forces placed the can 0.333 m away from the returned position.
     heavy = copy.deepcopy(row)
     heavy["buoyancy_can"]["mass_kg"] = 2974984.0
-    for tolerance in (0.25, 1e-9):
+    # At 0.35 m the residual itself passes even though the sign is wrong.
+    for tolerance in (0.25, 0.35, 1e-9):
         with pytest.raises(ValueError, match="base tension"):
             can_static_offset(heavy, jumpers, riser_contents_density_kg_m3=700.0,
                               tolerance_m=tolerance)
+
+
+def test_coarse_tolerance_resolves_tension_just_below_limiting_mass(row, jumpers):
+    # A03 three-jumper equilibrium at 700 kg/m³, 1.218 kg below zero uplift.
+    heavy = copy.deepcopy(row)
+    heavy["buoyancy_can"]["mass_kg"] = 2974980.0
+    result = can_static_offset(heavy, jumpers, riser_contents_density_kg_m3=700.0,
+                               tolerance_m=0.25)
+    assert result["base_vertical_tension_n"] == pytest.approx(6.290, abs=0.001)
 
 
 @pytest.mark.parametrize("mass, tolerance", [

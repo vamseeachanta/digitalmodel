@@ -160,7 +160,7 @@ def _report_config(printed_output=3.0):
         "structure": {
             "zones": [{"zone": "submerged", "area_m2": 10, "coating_category": "bare"}],
             "verification_evidence": {"targets": [
-                {"quantity": q, "printed": v, "locator": "t"} for q, v in targets]}},
+                {"quantity": q, "printed": v, "unit": "A", "locator": "t"} for q, v in targets]}},
         "anode": {"type": "stand_off", "length_m": 2.0, "utilization_factor": 0.9,
                   "individual_anode_mass_kg": 200.0, "count": 2}}}
 
@@ -244,6 +244,7 @@ def _stray_dc(shift):
 
 def _stray_ac(**changes):
     values = dict(interference_type=stray_current.InterferenceType.AC_POWERLINE,
+                  cathodically_protected=True, protection_potentials_satisfied=True,
                   soil_resistivity_ohm_m=1000.0, ac_voltage_V=10.0, pipeline_od_m=0.5)
     return stray_current.assess_stray_current(
         stray_current.StrayCurrentInput(**(values | changes)), experimental=True).passes

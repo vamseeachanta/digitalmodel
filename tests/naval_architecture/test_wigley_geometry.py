@@ -73,3 +73,28 @@ def test_manifest_loads_in_the_case_builder(tmp_path):
     assert m.draft_m == pytest.approx(0.1884)
     assert data["bbox_min_m"][2] == 0.0
     assert data["source_sha256"] == __import__("hashlib").sha256(stl.read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize("dimension", [dict(beam=np.nan), dict(freeboard=np.nan), dict(draft=True)])
+def test_wigley_invalid_dimensions(dimension):
+    with pytest.raises((TypeError, ValueError)):
+        wg.WigleyHull(**dimension)
+
+
+def test_wigley_missing_triangle_cannot_be_certified(tmp_path):
+    hull = wg.WigleyHull(nx=20, nz_wet=10, nz_dry=2)
+    path = tmp_path / "open.stl"
+    count = wg.wigley_stl(hull, path) - 1
+    data = path.read_bytes()
+    path.write_bytes(data[:80] + struct.pack("<I", count) + data[84:-50])
+    with pytest.raises(ValueError, match="closed"):
+        wg.wigley_manifest(hull, path, count)
+
+
+def test_wigley_coarse_grid_beam_and_volume(tmp_path):
+    hull = wg.WigleyHull(nx=5, nz_wet=10, nz_dry=2)
+    path = tmp_path / "coarse.stl"
+    count = wg.wigley_stl(hull, path)
+    assert np.ptp(read_binary_stl(path)[:, :, 1]) == pytest.approx(hull.beam)
+    with pytest.raises(ValueError, match="displacement"):
+        wg.wigley_manifest(hull, path, count)

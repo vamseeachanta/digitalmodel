@@ -13,6 +13,7 @@ Tests:
 import pytest
 import yaml
 from digitalmodel.data_procurement.riser.database_clients import PipeSpecificationClient
+from digitalmodel.materials import smts_mpa, smys_mpa
 
 
 class TestPipeSpecificationClient:
@@ -212,12 +213,16 @@ class TestPipeSpecificationClient:
             assert len(pipes) > 0, f"No pipes found for {diameter}\" diameter"
 
     def test_all_grades(self, client):
-        """Test that all API 5L grades are available."""
-        grades = list(client.API_5L_GRADES.keys())
+        """The catalogue exposes the same six grades with canonical MPa strengths."""
+        grades = ["X42", "X52", "X60", "X65", "X70", "X80"]
+        assert list(client.API_5L_GRADES) == grades
 
         for grade in grades:
             pipes = client.find_by_diameter(10, grade=grade)
             assert len(pipes) > 0, f"No pipes found for grade {grade}"
+            for pipe in pipes:
+                assert pipe["yield_strength_mpa"] == smys_mpa(grade)
+                assert pipe["tensile_strength_mpa"] == smts_mpa(grade, psl="PSL2")
 
     def test_schedule_mapping(self, client):
         """Test that schedule mapping is complete."""
@@ -247,8 +252,8 @@ class TestPipeSpecificationClient:
         assert pipe['density_kg_m3'] == 7850
 
         # Grade properties should match
-        assert pipe['yield_strength_mpa'] == 359  # X52
-        assert pipe['tensile_strength_mpa'] == 455
+        assert pipe['yield_strength_mpa'] == 360  # X52
+        assert pipe['tensile_strength_mpa'] == 460
 
 
 class TestRiserClient:

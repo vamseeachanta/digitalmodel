@@ -111,6 +111,11 @@ The General conversion is the registry entry `sacs-wf-local` in
 `structural_model_registry.yml`: 21 matched-case checks pass, none fail. The
 check compares EA, mass per metre, GJ and the Poisson ratio of each WF line
 type one to one, and EIx, EIy as a sorted pair with E Iy, E Iz, because the
-axis assignment is not established. The pipe conversion is not tallied: its
-OD and ID are written to six decimals, so area and mass differ from the
-section by more than the checker's relative 1e-6.
+axis assignment is not established. The pipe conversion also passes 21 of 21
+checks. Each WF line type is compared with the annulus of equal A and
+sqrt(Iy Iz) above: OD and ID within half a final digit (0.0000005 m), density,
+E and the Poisson ratio one to one. Because OD and ID are written to six
+decimals, area may differ from A by pi / 2 (OD + ID) x 0.0000005 m: relative
+4.01e-5 for DIM (0.00570011 against 0.0057 m2) and 6.68e-5 for PRP
+(0.00285008 against 0.00285 m2). The member-mass check takes the larger bound,
+6.68e-5, against the 2.16e-5 (6.29 g) found.
