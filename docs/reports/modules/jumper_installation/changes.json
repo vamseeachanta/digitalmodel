@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Bending requires finite positive mass per metre and gravity. Rigging cannot substitute for jumper mass. The splash calculation rejects negative lowering speeds.",
+    "change": "Bending requires finite positive mass per metre and gravity. Rigging cannot substitute for jumper mass. Splash requires positive jumper mass and gravity, and permits zero lowering speed.",
     "date": "2026-12-30",
     "revision": "C"
   }

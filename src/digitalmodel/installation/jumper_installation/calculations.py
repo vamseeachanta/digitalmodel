@@ -106,19 +106,20 @@ def load_jumper_data(
 
 def _checked_real(value: Any, name: str, *, positive: bool) -> float:
     """Refuse a boolean, non-finite, negative (or, if ``positive``, zero) input."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
-    value = float(value)
-    if not math.isfinite(value) or value < 0 or (positive and value == 0):
-        bound = "positive" if positive else "non-negative"
-        raise ValueError(f"{name} must be finite and {bound}, got {value!r}")
-    return value
+    from digitalmodel.common import validate
+
+    check = validate.positive if positive else validate.non_negative
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        # The phase API reports invalid scalar inputs as ValueError.
+        raise ValueError(str(exc)) from exc
 
 
 def hs_to_tp(hs: float, config: Optional[Any] = None) -> float:
-    """Peak period Tp = coefficient * sqrt(Hs) [s], Hs in metres (finite, positive)."""
+    """Peak period Tp = coefficient * sqrt(Hs) [s], Hs and coefficient finite and positive."""
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
-    coeff = _cfg(config, "tp_coefficient", 4.0)
+    coeff = positive("tp_coefficient", _cfg(config, "tp_coefficient", 4.0))
     return coeff * math.sqrt(hs)
 
 
@@ -236,21 +237,28 @@ def calc_phase_3_splash(
     hs: float,
     config: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    g = _cfg(config, "gravity_m_s2", GRAVITY)
-    rho = _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY)
-    cs = _cfg(config, "cs_slamming", CS_PIPE)
-    cd = _cfg(config, "cd_cylinder", CD_CYLINDER)
-    v_low = _checked_real(_cfg(config, "v_lowering", V_LOWERING), "v_lowering", positive=False)
-    daf_splash = _checked_real(
-        _cfg(config, "daf_splash", DAF_SPLASH), "daf_splash", positive=True
+    """Screen splash loads using finite real inputs.
+
+    Gravity, density, length, diameter, mass per metre, wave height, period
+    coefficient, splash factor and crane capacity must be positive. Lowering
+    speed, rigging mass, submerged length and force coefficients may be zero.
+    """
+    g = positive("gravity_m_s2", _cfg(config, "gravity_m_s2", GRAVITY))
+    rho = positive("seawater_density_kg_m3", _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY))
+    cs = non_negative("cs_slamming", _cfg(config, "cs_slamming", CS_PIPE))
+    cd = non_negative("cd_cylinder", _cfg(config, "cd_cylinder", CD_CYLINDER))
+    v_low = non_negative("v_lowering", _cfg(config, "v_lowering", V_LOWERING))
+    daf_splash = positive("daf_splash", _cfg(config, "daf_splash", DAF_SPLASH))
+    rigging_kg = non_negative("rigging_mass_kg", _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG))
+    splash_sub = non_negative(
+        "splash_submerged_length_m", _cfg(config, "splash_submerged_length_m", SPLASH_SUBMERGED_LENGTH)
     )
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
-    splash_sub = _cfg(config, "splash_submerged_length_m", SPLASH_SUBMERGED_LENGTH)
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
 
-    od = common["od_m"]
-    length = jumper["length_m"]
-    mass_total = common["mass_per_meter"]["total_air_kg_per_m"] * length + rigging_kg
+    od = positive("od_m", common["od_m"])
+    length = positive("length_m", jumper["length_m"])
+    mass = positive("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    mass_total = mass * length + rigging_kg
     w_air = mass_total * g
     submerged_len = min(length, splash_sub)
     projected_area = od * submerged_len

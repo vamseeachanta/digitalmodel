@@ -31,7 +31,7 @@ CHANGES = [{
               "utilisations for decisions and reject invalid inputs before export.",
 }, {
     "revision": "C", "date": "2026-12-30",
-    "change": "Bending requires finite positive mass per metre and gravity. Rigging cannot substitute for jumper mass. The splash calculation rejects negative lowering speeds.",
+    "change": "Bending requires finite positive mass per metre and gravity. Rigging cannot substitute for jumper mass. Splash requires positive jumper mass and gravity, and permits zero lowering speed.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "calculations.py", "workflow.py")
@@ -55,7 +55,7 @@ INVENTORY = {
         "Lift span [m], moment [kN·m], bending stress and allowable [MPa], utilisation.",
     ),
     "calc_phase_3_splash": (
-        "As phase 1, plus OD [m], Hs [m], slamming and drag coefficients, lowering speed [m/s], water density [kg/m³], splash DAF.",
+        "Positive length and OD [m], air mass [kg/m], gravity [m/s²], Hs [m], period coefficient, water density [kg/m³], splash DAF and crane SWL [te]. Nonnegative rigging mass [kg], submerged length [m], slamming and drag coefficients and lowering speed [m/s].",
         "Slamming and drag force [kN], wave and relative velocity [m/s], hook load [te], utilisation of the crane SWL.",
     ),
     "calc_phase_4_lowering": (
@@ -67,7 +67,7 @@ INVENTORY = {
         "Unsupported span [m], line load [N/m], deflection [mm], utilisation of the tolerance.",
     ),
     "governing_phase": ("Phase utilisations.", "Name of the phase with the largest utilisation."),
-    "hs_to_tp": ("Hs [m], finite and positive; Tp coefficient.", "Peak period Tp = c √Hs [s]."),
+    "hs_to_tp": ("Finite positive Hs [m] and Tp coefficient.", "Peak period Tp = c √Hs [s]."),
     "run_parametric_sweep": (
         "Vessel and jumper catalogues; depths [m]; Hs values [m]; screen settings.",
         "Every case result, and a table of status, maximum utilisation and governing phase.",

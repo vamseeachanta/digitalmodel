@@ -181,3 +181,33 @@ def test_velocity_cannot_broadcast_or_lose_a_column(governing, component):
     m.velocity.pop(component)
     with pytest.raises(ValueError, match=component):
         compute_governing(m, governing)
+
+
+@pytest.mark.parametrize("governing", ["crane_tip_vertical_velocity", "helideck_heave_velocity"])
+def test_rolling_decision_requires_complete_ordered_velocity_history(governing):
+    from dataclasses import replace
+
+    from digitalmodel.motion_forecast import (
+        AnalyticRAO, WaveComponent, WaveForecast, load_criteria, reconstruct_motion, rolling_decision,
+    )
+
+    omega = np.pi / 5
+    motion = reconstruct_motion(
+        WaveForecast([WaveComponent(omega, 1, 0)], horizon=2),
+        AnalyticRAO({"heave": lambda *_: 1}), t_grid=np.arange(3, dtype=np.int32),
+    )
+    criterion = replace(load_criteria()["crane_lift"], governing=governing)
+    decision = rolling_decision(motion, criterion)
+    assert decision.values == pytest.approx(omega * np.sin(omega * motion.t))
+    assert decision.lead_time_to_no_go == 2
+    motion.t = np.array([0, 2, 1])
+    with pytest.raises(ValueError, match="time"):
+        rolling_decision(motion, criterion)
+    motion.t = np.arange(3)
+    motion.velocity["heave"] = motion.velocity["heave"][:1]
+    with pytest.raises(ValueError, match="heave"):
+        rolling_decision(motion, criterion)
+    for history in ({}, [], np.zeros(3)):
+        motion.velocity = history
+        with pytest.raises((TypeError, ValueError), match="heave|velocity"):
+            rolling_decision(motion, criterion)

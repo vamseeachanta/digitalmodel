@@ -10,6 +10,7 @@ velocity swing cannot slip past a below-limit check.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Callable, Dict, Tuple
 
@@ -39,7 +40,7 @@ class GoverningSeries:
 def vertical_velocity_magnitude(motion: MotionForecast | MeasuredMotion, offset: Offset) -> np.ndarray:
     """Vertical speed at a finite (x, y, z) offset in metres.
 
-    Forecast heave, pitch and roll need one finite value per increasing time.
+    Forecasts map heave, pitch and roll to one finite value per increasing time.
     One sample suffices only for analytic velocity. Measured dropouts
     propagate through differences for the NO-GO check in measured_status.
     """
@@ -53,6 +54,8 @@ def vertical_velocity_magnitude(motion: MotionForecast | MeasuredMotion, offset:
         return np.abs(time_derivative(t, vertical_motion_at(motion, offset)))
     velocity = getattr(motion, "velocity", None)
     source = motion.dof if velocity is None else velocity
+    if not isinstance(source, Mapping):
+        raise ValueError("velocity or displacement history must map component names to series")
     components = {}
     for name in ("heave", "pitch", "roll"):
         values = finite_values(name, source.get(name))
@@ -69,7 +72,7 @@ def vertical_excursion_magnitude(motion: MotionForecast, offset: Offset) -> np.n
 
 
 def heave_velocity_magnitude(motion: MotionForecast | MeasuredMotion) -> np.ndarray:
-    """Heave speed from one finite forecast value per strictly increasing time.
+    """Forecasts map heave to one finite value per strictly increasing time.
 
     Analytic velocity permits one sample. Displacement needs at least two.
     Measured dropouts propagate through differences for measured_status.
@@ -81,6 +84,8 @@ def heave_velocity_magnitude(motion: MotionForecast | MeasuredMotion) -> np.ndar
         return np.abs(time_derivative(t, motion.dof["heave"]))
     velocity = getattr(motion, "velocity", None)
     source = motion.dof if velocity is None else velocity
+    if not isinstance(source, Mapping):
+        raise ValueError("velocity or displacement history must map component names to series")
     heave = finite_values("heave", source.get("heave"))
     if heave.shape != t.shape:
         raise ValueError("heave must have one value per time sample")

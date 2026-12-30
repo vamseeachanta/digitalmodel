@@ -19,7 +19,7 @@ Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked aga
 
 The core superposes phased incident-wave components through a complex response amplitude operator (RAO), propagating the wave phase from a reference position to the asset and returning six motion histories and their analytic time derivatives. [src/digitalmodel/motion_forecast/reconstruct.py:L94-L203]
 
-The package also computes point-of-interest vertical motion, governing magnitudes, rolling decisions, measured-motion reconciliation, pooled forecast skill, affine output corrections, operability fractions and a lumped dynamic-tension screen. [src/digitalmodel/motion_forecast/reconstruct.py:L206-L244] [src/digitalmodel/motion_forecast/derived.py:L39-L123] [src/digitalmodel/motion_forecast/decision.py:L63-L106] [src/digitalmodel/motion_forecast/reconcile.py:L44-L155] [src/digitalmodel/motion_forecast/skill.py:L65-L115] [src/digitalmodel/motion_forecast/recalibrate.py:L58-L120] [src/digitalmodel/motion_forecast/feedback.py:L26-L56] [src/digitalmodel/motion_forecast/top_tension.py:L143-L182]
+The package also computes point-of-interest vertical motion, governing magnitudes, rolling decisions, measured-motion reconciliation, pooled forecast skill, affine output corrections, operability fractions and a lumped dynamic-tension screen. [src/digitalmodel/motion_forecast/reconstruct.py:L206-L244] [src/digitalmodel/motion_forecast/derived.py:L40-L128] [src/digitalmodel/motion_forecast/decision.py:L63-L106] [src/digitalmodel/motion_forecast/reconcile.py:L44-L155] [src/digitalmodel/motion_forecast/skill.py:L65-L115] [src/digitalmodel/motion_forecast/recalibrate.py:L58-L120] [src/digitalmodel/motion_forecast/feedback.py:L26-L56] [src/digitalmodel/motion_forecast/top_tension.py:L143-L182]
 
 The routing registry records maturity as beta. [docs/registry/module-routing.yaml:L241-L246]
 
@@ -51,7 +51,7 @@ Internal phase is `omega*t + phase + arg(H)`, with a negative projected spatial 
 | Output | Unit / interpretation | Source |
 | --- | --- | --- |
 | `MotionForecast.t`, `.dof`, `.significant()`, `.max_abs()` | Absolute s, translations m, rotations deg; significant amplitude is twice population standard deviation | [src/digitalmodel/motion_forecast/models.py:L74-L99] |
-| `GoverningSeries`, `RollingDecision` | Nonnegative magnitude in m, m/s or deg; first sample is forecast now; lead times s or `None` for no crossing | [src/digitalmodel/motion_forecast/derived.py:L27-L123] [src/digitalmodel/motion_forecast/decision.py:L40-L105] |
+| `GoverningSeries`, `RollingDecision` | Nonnegative magnitude in m, m/s or deg; first sample is forecast now; lead times s or `None` for no crossing | [src/digitalmodel/motion_forecast/derived.py:L28-L128] [src/digitalmodel/motion_forecast/decision.py:L40-L105] |
 | `MeasuredDecision`, seam offsets, overlap errors | Latest sample is measured now; errors in DOF units, correlation dimensionless or `None` | [src/digitalmodel/motion_forecast/measured.py:L54-L60] [src/digitalmodel/motion_forecast/reconcile.py:L44-L155] |
 | `AggregateSkill`, correction, holdout | RMSE/bias in DOF units; sample count, correlation median/IQR; gain dimensionless and bias in DOF units | [src/digitalmodel/motion_forecast/skill.py:L85-L115] [src/digitalmodel/motion_forecast/recalibrate.py:L28-L42] [src/digitalmodel/motion_forecast/recalibrate.py:L87-L120] |
 | `OperabilitySummary` | Fractions dimensionless; longest run counts samples, not duration | [src/digitalmodel/motion_forecast/feedback.py:L16-L56] |
