@@ -414,6 +414,15 @@ def test_surface_water_requires_positive_kelvin(temperature):
         b401.lookup_anodes(b401.build_table(grid=ONE), **point)
 
 
+def test_assumed_category_iv_breakdown_at_30_m():
+    # One year isolates the assumed 2021 annual slope on either side of 30 m.
+    for depth, b in ((30.0, 0.008), (math.nextafter(30.0, math.inf), 0.005)):
+        row = b401.b401_cell(0.01, 1, depth, 30)
+        assert row["f_ci_IV"] == pytest.approx(0.02)
+        assert row["f_cm_IV"] == pytest.approx(0.02 + b / 2)
+        assert row["f_cf_IV"] == pytest.approx(0.02 + b)
+
+
 @pytest.mark.parametrize("area", [0.01, 0.1])
 def test_small_coated_component_retains_demand_and_mass(area):
     # B401 Eqs. 1 and 2, tropical shallow water, category IV, one year.

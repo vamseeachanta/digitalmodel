@@ -38,8 +38,8 @@ temperature_c, anode=...)` calls the module and re-implements nothing:
 
 Fixed: seawater resistivity 0.30 ohm m, Al-Zn-In anode in seawater at ambient
 temperature (2,000 Ah/kg, 0.25 V), alloy density 2,750 kg/m3. Bare steel and
-categories I to III use the 2010 edition; category IV uses the 2021 edition,
-the only one that defines it.
+categories I to III use the 2010 edition. Category IV uses **assumed** 2021
+breakdown constants.
 
 ## Axes
 
@@ -154,8 +154,8 @@ densities 0.17 / 0.08 / 0.11, u = 0.80. `M = 80 x 10 x 8760 / 1600 = 4,380 kg`,
 **N = 98, mass governs.**
 
 **H6** stand-off, category IV (2021), 100,000 m2, 50 years, 300 m
-(">100-300"), 20 °C (sub-tropical): densities 0.16 / 0.08 / 0.11, a = 0.02,
-b = 0.005. `f_cm = 0.02 + 0.005 x 25 = 0.145`, `f_cf = 0.27`. `I_cm = 1,160 A`,
+(">100-300"), 20 °C (sub-tropical): densities 0.16 / 0.08 / 0.11,
+**assumed** a = 0.02 and b = 0.005 per year. `f_cm = 0.02 + 0.005 x 25 = 0.145`, `f_cf = 0.27`. `I_cm = 1,160 A`,
 `M = 1160 x 50 x 8760 / 1800 = 282,266.667 kg`, `N_mass = ceil(1411.33) = 1412`;
 `I_ci = 320 A`, `N_initial = ceil(101.11) = 102`; `I_cf = 2,970 A`,
 `N_final = ceil(1355.72) = 1356`. **N = 1412, mass governs.**
@@ -217,13 +217,18 @@ DNV-RP-F103 October 2010 for mean breakdown and the mass equation.
 The independent check used the edition datasets in
 `tests/fixtures/test_vectors/cathodic_protection/datasets/dnv-rp-b401/`.
 The 2005, 2017 and 2021 datasets agree on the densities and category I to III
-coefficients. The 2021 Table 8-4 dataset supports the category IV inputs.
-Direct confirmation of the cited clauses against the original publications
-is not established because the source PDFs were unavailable for this check.
+coefficients. [DNV identifies the May 2021 edition](https://www.dnv.com/energy/standards-guidelines/dnv-rp-b401-cathodic-protection-design/)
+but its public page does not show the coating table. The repository dataset
+labels it Table 8-4. That attribution and the category IV values are **assumed**.
+
+For category IV, the lookup assumes `a = 0.02` and annual `b = 0.008` through
+30 m and `0.005` deeper. At one year, `(a, a + b/2, a + b)` gives
+`(0.02, 0.024, 0.028)` at 30 m and `(0.02, 0.0225, 0.025)` immediately
+below that depth. `test_assumed_category_iv_breakdown_at_30_m` checks both.
 
 Assumed (not confirmed from two public sources):
 
-- the category IV constants (a = 0.02, b = 0.008 and 0.005) and other 2021 values,
+- other 2021 values,
 - the alloy density 2,750 kg/m3, which B401 does not tabulate.
 
 The 2010 Sec. 6.4.5 allows a lower `f_cm` when the design life exceeds the

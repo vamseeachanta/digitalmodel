@@ -25,7 +25,8 @@ The anode type is categorical: one table per type, each with one fixed anode.
 
 Editions: bare and categories I to III use the 2010 edition (October 2010,
 amended April 2011), whose tables were checked against the published print;
-category IV uses the 2021 edition, the only one that defines it.
+category IV uses assumed 2021 breakdown constants. The public edition
+summary does not confirm them (see docs/lookup/b401/README.md).
 """
 
 from __future__ import annotations

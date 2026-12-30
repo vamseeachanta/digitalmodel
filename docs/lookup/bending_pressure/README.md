@@ -133,7 +133,13 @@ The diameter is D = 0.3239 m throughout. For F101, f_y = 0.96 SMYS goes into p_c
 
 H6 is a cell the legacy screen passed and the D607 form fails (#6368). The first build's H5a and H5b (D/t 2.2 and 2.5, the thin-wall break of #6369) are now refused.
 
-For API, U = (f_i eps/eps_b + p_e/(f_o p_c))/g, with eps_b = t/(2D), p_c = p_y p_el/sqrt(p_y^2 + p_el^2), p_y = 2 SMYS t/D and g = 1/(1 + 20 delta):
+The API hand checks use **assumed** RP 1111 factors for D/t up to 50.
+The lookup takes f_i = 3.33 for installation and 2.0 in place, and f_o = 0.7
+for seamless pipe and 0.6 for DSAW. `test_assumed_api_factors_under_separate_loads`
+isolates each term. `test_api_geometry_limits_and_pressure_sign` accepts
+D/t = 50 and rejects 50.01.
+
+U = (f_i eps/eps_b + p_e/(f_o p_c))/g, with eps_b = t/(2D), p_c = p_y p_el/sqrt(p_y^2 + p_el^2), p_y = 2 SMYS t/D and g = 1/(1 + 20 delta).
 
 | cell | inputs (D/t, p_e, strain, ovality, SMYS, column) | working | U (hand) |
 |---|---|---|---|
@@ -155,11 +161,11 @@ For API, U = (f_i eps/eps_b + p_e/(f_o p_c))/g, with eps_b = t/(2D), p_c = p_y p
 | f_0 not below 0.005 | 2005 p. 38 and 2013 p. 74 | confirmed in two editions |
 | 15 <= D/t2 <= 45 and \|S_Sd\|/S_p < 0.4 for external overpressure | October 2013 Sec. 5 D607, p. 77 | confirmed for this edition |
 | E = 207,000 MPa, nu = 0.3 | the module's defaults | **assumed** |
-| API RP 1111 factors 3.33 and 2.0, 0.7 and 0.6, g = 1/(1 + 20 delta), eps_b = t/(2D), D/t <= 50 | the module and tool docstrings (2009 edition, May 2011 errata); the standard is not free, and no second public source was found | **assumed** |
+| API RP 1111 factors 3.33 and 2.0, 0.7 and 0.6, g = 1/(1 + 20 delta), eps_b = t/(2D), D/t <= 50 | [API's public summary](https://www.api.org/~/media/files/publications/whats%20new/1111_e5%20pa.pdf) covers the September 2015 fifth edition and does not establish the 2009 factors or limit. | **assumed** |
 
 The original source review covered two editions. The [October 2013 publisher PDF](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2013-10/OS-F101.pdf#page=77) confirms the factors on pp. 68–70, capacities on p. 76 and external-overpressure criterion on p. 77. The screen takes alpha_c = 1. Compliance with DNV-ST-F101 (2021) is **not established**.
 
-The collapse calculation uses [EPRG (2022), Sec. 3.1, Eq. (3)](https://www.eprg.net/docs/EPRG_Position_Paper_2022.pdf#page=7). The reference uses the external-pressure branch of `local_buckling_lcc` from DNV-OS-F101 (2013), Sec. 5 D607, Eq. 5.28. The API screen uses the module's 2009 Eq. (10) and Sec. 4.3.2.2 Eq. (13) implementation with the printed collapse factors. It omits the May 2011 erratum adjustment.
+The collapse calculation uses [EPRG (2022), Sec. 3.1, Eq. (3)](https://www.eprg.net/docs/EPRG_Position_Paper_2022.pdf#page=7). The reference uses the external-pressure branch of `local_buckling_lcc` from DNV-OS-F101 (2013), Sec. 5 D607, Eq. 5.28. The API screen uses constant collapse factors without an erratum adjustment. The module's attribution to RP 1111 (2009) Eq. (10), Sec. 4.3.2.2 Eq. (13) and the May 2011 erratum is **assumed**.
 
 For the original build, an independent calculation solved the dimensionless collapse equation with Brent's method and evaluated both interaction calculations at every node. All 541,440 rows agreed within 1% and all verdicts matched. A separate multilinear interpolation reproduced both seeded error samples.
 

@@ -37,7 +37,9 @@ parity check; :func:`split_disagreements` recomputes the legacy screen (before
 (API RP 1111, bending strain with external pressure), the function that the
 Deckhand tool ``pipe_bending_external_pressure`` is ported from, for the four
 factor pairs (seamless or DSAW, installation or in place). ERW takes the
-seamless factor. Axes: ``D_t`` 5 to 50, ``smys_mpa``, ``p_e_mpa`` 0 to 40,
+seamless factor. The 2009 factors and D/t limit are assumed
+(see docs/lookup/bending_pressure/README.md).
+Axes: ``D_t`` 5 to 50, ``smys_mpa``, ``p_e_mpa`` 0 to 40,
 ``strain`` 0 to 0.01 and ``ovality`` 0 to 0.03.
 """
 

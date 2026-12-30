@@ -336,6 +336,19 @@ def test_pressure_grid_requires_coordinates(build, loads, flag, bad):
         build(dict(grid, p_e_mpa=bad), refine=False)
 
 
+def test_assumed_api_factors_under_separate_loads():
+    # At D/t = 20, epsilon_b = 1/40. Zero ovality removes the reduction.
+    bending = bp.api_cell(20, 0, 0.001, 0, 448)
+    assert bending["util_seamless_installation"] == pytest.approx(3.33 * 0.001 / 0.025)
+    assert bending["util_seamless_in_place"] == pytest.approx(2.0 * 0.001 / 0.025)
+
+    # Pressure alone isolates the assumed collapse factors at nonzero ovality.
+    pressure = bp.api_cell(20, 40, 0, 0.01, 448)
+    ratio = 40 / 35.191590 * (1 + 20 * 0.01)
+    assert pressure["util_seamless_installation"] == pytest.approx(ratio / 0.7)
+    assert pressure["util_dsaw_installation"] == pytest.approx(ratio / 0.6)
+
+
 def test_api_geometry_limits_and_pressure_sign():
     assert bp.api_cell(50, 0, 0, 0, 448)["pass_seamless_installation"]
     for ratio in (2, 50.01):
