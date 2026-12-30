@@ -146,8 +146,9 @@ def screen_ttr(
     keeps the pinned end, including for nearly uniform tension (#7292).
 
     Accepted inputs (checked with :mod:`digitalmodel.common.validate`; a
-    supplied number must be real, with no booleans, missing or masked values,
-    time values or text): lengths, diameters,
+    supplied number must be real; a boolean, None, complex, timedelta,
+    datetime, masked value or text raises TypeError, a value outside its
+    domain ValueError): lengths, diameters,
     walls, the steel and seawater densities, Young's modulus, the tension
     inputs, the minimum tension factor and the stroke capacity are finite and
     positive; the contents density finite and nonnegative; ``top_offset_m`` and
