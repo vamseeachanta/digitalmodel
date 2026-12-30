@@ -164,16 +164,15 @@ class _DestinationNames:
     Fold case so the package also works on case-insensitive solver volumes.
     """
 
-    def __init__(self, output_dir: Path | None = None) -> None:
-        """Reserve an existing output directory, or plan names only for AQWA."""
-        self._occupied = (
-            {path.name.casefold(): path for path in Path(output_dir).iterdir()}
-            if output_dir is not None else {}
-        )
+    def __init__(self, output_dir: Path) -> None:
+        """Reserve all entries in an existing output directory."""
+        self._occupied = {path.name.casefold(): path for path in output_dir.iterdir()}
         self._claimed: dict[str, tuple[Path, str]] = {}
 
-    def claim(self, base_name: str, source_resolved: Path) -> str:
-        """Assign a single filename to a resolved source path."""
+    def claim(
+        self, base_name: str, source_resolved: Path, *, converted: Path | None = None
+    ) -> str:
+        """Claim a basename for a resolved file, comparing staged bytes if converted."""
         if (
             not isinstance(base_name, str) or not base_name or base_name == ".."
             or Path(base_name).name != base_name or "\x00" in base_name
@@ -181,6 +180,9 @@ class _DestinationNames:
             raise ValueError("base_name must be a filename")
         if not isinstance(source_resolved, Path) or not source_resolved.name:
             raise ValueError("source_resolved must be a file path")
+        if converted is not None and not isinstance(converted, Path):
+            raise ValueError("converted must be a staged file path")
+        content = source_resolved if converted is None else converted
         stem = Path(base_name).stem
         suffix = Path(base_name).suffix
         candidate = base_name
@@ -197,17 +199,17 @@ class _DestinationNames:
                     self._claimed[key] = (source_resolved, candidate)
                     return candidate
                 # Preparing an approved launch again must preserve its filenames.
-                # Reuse an unchanged copy without writing through a link. A
-                # converted mesh has a different extension from its input.
+                # Compare converted bytes, but distinguish inputs even when
+                # the converter reuses the same staging path for both.
                 if (
-                    existing.suffix.lower() == source_resolved.suffix.lower()
-                    and existing.is_file()
+                    existing.is_file()
+                    and content.is_file()
                     and (
-                        existing.samefile(source_resolved)
+                        (converted is None and existing.samefile(content))
                         or (
                             not existing.is_symlink()
-                            and existing.stat().st_size == source_resolved.stat().st_size
-                            and sha256_file(existing) == sha256_file(source_resolved)
+                            and existing.stat().st_size == content.stat().st_size
+                            and sha256_file(existing) == sha256_file(content)
                         )
                     )
                 ):
@@ -265,9 +267,10 @@ def package_spec_meshes(
     formats raise ``ValueError`` with the supported-format list before
     anything is written, and a missing file raises ``FileNotFoundError`` that
     names every missing mesh (D2-24). Existing entries are reserved, including
-    links. A link to the same mesh or an unchanged copy can be reused. Conflicts
-    ignoring case get deterministic ``_2``/``_3`` suffixes and the corresponding
-    spec references are rewritten.
+    links. Reuse a link to the same mesh or a byte-identical copy, including
+    an unchanged conversion. Keep the filename case and lowercase the format.
+    Resolve conflicts ignoring case with deterministic ``_2``/``_3`` suffixes
+    and rewrite the corresponding spec references.
 
     With *quality_gates* enabled (#608), every packaged panel mesh runs the
     geometry quality checks and every ``.fdf`` zone a structural check: a FAIL verdict raises ``MeshQualityError`` and
@@ -351,15 +354,16 @@ def package_spec_meshes(
                     source, solver, convert_dir
                 )
                 dest = output_dir / dest_names.claim(
-                    converted.name, source_resolved
+                    converted.name, source_resolved, converted=converted
                 )
-                shutil.move(str(converted), str(dest))
+                if not dest.exists():
+                    shutil.move(str(converted), str(dest))
                 record: dict[str, Any] = {
                     "reference": slot.label,
                     "source": str(source),
                     "source_format": extension.lstrip("."),
                     "packaged": dest.name,
-                    "target_format": dest.suffix.lstrip("."),
+                    "target_format": dest.suffix.lstrip(".").lower(),
                 }
                 units = getattr(slot.owner, "length_units", None)
                 if units is not None:
@@ -370,7 +374,7 @@ def package_spec_meshes(
                         getattr(symmetry, "value", symmetry)
                     )
                 provenance.append(record)
-            _set_mesh_reference(slot.owner, dest.name, dest.suffix.lstrip("."))
+            _set_mesh_reference(slot.owner, dest.name, dest.suffix.lstrip(".").lower())
             packaged.append(dest)
 
             if quality_gates:

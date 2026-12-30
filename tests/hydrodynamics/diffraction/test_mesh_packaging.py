@@ -308,6 +308,41 @@ class TestDestinationCollisions:
         assert [out / b.vessel.geometry.mesh_file for b in packaged.bodies] == paths
         assert [path.read_bytes() for path in paths] == hulls
 
+    @pytest.mark.parametrize("quality_gates", [True, False])
+    def test_uppercase_copy_keeps_name_and_uses_gdf_format(self, tmp_path, quality_gates):
+        box = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()
+        (tmp_path / "a.gdf").write_bytes(box)
+        spec = DiffractionSpec.model_validate(_spec_data("a.gdf"))
+        out = tmp_path / "out"
+        out.mkdir()
+        (out / "A.GDF").write_bytes(box)
+
+        packaged, paths, _ = package_spec_meshes(
+            spec, out, tmp_path, quality_gates=quality_gates
+        )
+
+        assert [path.name for path in paths] == ["A.GDF"]
+        assert packaged.vessel.geometry.mesh_file == "A.GDF"
+        assert packaged.vessel.geometry.mesh_format.value == "gdf"
+        assert paths[0].read_bytes() == box
+
+    def test_repeated_conversion_reuses_only_identical_output(self, tmp_path):
+        fixture = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.dat"
+        source = tmp_path / fixture.name
+        source.write_bytes(fixture.read_bytes())
+        spec = DiffractionSpec.model_validate(_spec_data(source.name))
+        out = tmp_path / "out"
+        _, first, _ = package_spec_meshes(spec, out, tmp_path)
+        original = first[0].read_bytes()
+
+        _, repeat, _ = package_spec_meshes(spec, out, tmp_path)
+        assert repeat == first == [out / "sample_box.gdf"]
+        source.write_bytes(source.read_bytes().replace(b"-1.000000", b"-2.000000"))
+        _, changed, _ = package_spec_meshes(spec, out, tmp_path)
+        assert changed == [out / "sample_box_2.gdf"]
+        assert changed[0].read_bytes() != original
+        assert first[0].read_bytes() == original
+
     def test_repeat_packaging_reuses_unchanged_copies_only(self, tmp_path):
         """Preparing an approved launch again must keep the same inputs."""
         spec = DiffractionSpec.model_validate(_multibody_spec_data("a.gdf", "two/a.gdf"))

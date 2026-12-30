@@ -69,6 +69,15 @@ interface.
 
 ## Quick Start
 
+### Mesh filenames
+
+The AQWA runner and `package_spec_meshes` reserve existing directory entries,
+including links, before assigning filenames. Names that differ only in case
+compete for the same slot. A different hull gets the next free suffix.
+An unchanged copy or conversion can keep its filename on repeat runs.
+For example, when `a.gdf` matches an existing `A.GDF`, packaging keeps
+`A.GDF` in the spec and uses `gdf` as the format identifier.
+
 ### Paired benchmark inputs
 
 Run `python -m digitalmodel.hydrodynamics.diffraction.paired_inputs row.yml out`
