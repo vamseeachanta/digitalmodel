@@ -141,9 +141,9 @@ def test_reviewed_baseline_survives_squash(report):
         sources[pack] = "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d"
     # Pin the reviewed dependencies independently of the rebuilt manifests.
     # Process diagrams was reviewed again after the validator correction (#9383).
-    # Assessment was reviewed again with the current limit checks (#9516), so its
-    # reviewed revision holds the build bytes of limits.py checked above.
-    if report == "assessment":
+    # Assessment (#9516) and subsea trees and connectors (#9124) include the
+    # current limit checks at the reviewed revision.
+    if report in {"assessment", "subsea_trees_connectors"}:
         assert sources[changed] == "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
         assert holds(git, revision, sources)
         return

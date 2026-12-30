@@ -5,15 +5,15 @@
   },
   "files": {
     "README.md": "648abeb6876323f7b9ab2bb33d942de9e73498bf244783fa1d9c6edb52a6a6f8",
-    "changes.json": "a02f83ba63b79126762da84f4ba65916314c508eafb9ed22086e42e7bc7b41e9",
-    "index.html": "0520c8c64f6640d71e84a44bd10588c82926419a36ad3b32b3cfc8da6263f706",
+    "changes.json": "88dd01112da75a2c08e8fcc9ee3cc1848e720ab9dda87655d1967a6777d7ea28",
+    "index.html": "e5edf5fa7a988ea16f5b6f9b641b6941190f218061b281a98d495feab64d1518",
     "results.json": "47818bf36913b2ea14b2dd5318fe4df9cb4fe3f52de42606b1e5c0bd7da6383a"
   },
-  "reviewed_source_revision": "bc8186a45347f43dbe02e32de898e74b1a09b763",
+  "reviewed_source_revision": "e17630103bf23dc12e81f62584118a3962b8c7e9",
   "schema_version": "1",
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
-    "scripts/reports/build_subsea_trees_connectors_module_report.py": "7f5c17357951766455c889b06278c0784a70ebab2f7ea480e803dc4ddd158633",
+    "scripts/reports/build_subsea_trees_connectors_module_report.py": "47a663b4e83658651aaaeb10adbd0b5cf3c1d4744f90666de4fc9278002f6302",
     "src/digitalmodel/subsea/connectors/__init__.py": "d1814f862cd06b5de1105927b84b5fbfa3c4dfddadc398a2af76bd02a76789a2",
     "src/digitalmodel/subsea/connectors/bending_analysis.py": "d5ec8f208fde9411355f1e37d888bb206c3e32eed2cf00eba7d098b656693c13",
     "src/digitalmodel/subsea/connectors/connector_design.py": "009dfaa1bf81638cffdf06159fd9418eb7d839d08d81cd1db8a9a801c749af4a",
