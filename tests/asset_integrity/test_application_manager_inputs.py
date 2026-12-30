@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 import yaml
 
+from digitalmodel.asset_integrity import engine
 from digitalmodel.asset_integrity.common import ApplicationManager
 from digitalmodel.asset_integrity.common.API579_components import API579_components
 
@@ -234,6 +235,47 @@ def test_legacy_escaped_row_still_decodes(manager, batch_dir):
 
 def test_legacy_escaped_single_field_is_not_a_flat_key(manager, batch_dir):
     cfg = configure_row(manager, r"API579Parameters:\n  Age: 5")
+    check_life(cfg)
+
+
+@pytest.mark.parametrize("quote", ["'", r"\'"])
+def test_legacy_launcher_keeps_literal_defaults_path(manager, batch_dir, monkeypatch, quote):
+    name = r"Line\n12.yml"
+    defaults = batch_dir / name
+    defaults.parent.mkdir(exist_ok=True)
+    defaults.write_text("API579Parameters: {Age: 5}", encoding="utf-8")
+    (batch_dir / "Line 12.yml").write_text(
+        "API579Parameters: {Age: 20}", encoding="utf-8"
+    )
+    launcher = batch_dir / "launcher.yml"
+    launcher.write_text(
+        "basename: API579\nRunName: case\nAPI579Parameters: {Age: 5}\n"
+        "CustomInputs: |-\n"
+        rf"  default_yaml: {quote}{name}{quote}\nAPI579Parameters: {{RSFa: 0.85}}",
+        encoding="utf-8",
+    )
+    # Exercise the launcher and configuration without running a workbook assessment.
+    monkeypatch.setattr(engine, "API579", lambda cfg: cfg)
+    monkeypatch.setattr(engine, "save_cfg", lambda cfg_base: None)
+    cfg = engine.engine(str(launcher))
+    assert cfg["Analysis"]["DefaultInputFile"] == name
+    assert cfg["API579Parameters"]["RSFa"] == 0.85
+    check_life(cfg)
+
+
+@pytest.mark.parametrize("quote", ["'", r"\'"])
+def test_legacy_row_keeps_field_like_text_inside_quotes(manager, batch_dir, quote):
+    note = r"Line\nNext: retained"
+    cfg = configure_row(manager, rf"Note: {quote}{note}{quote}\nAPI579Parameters: {{Age: 5}}")
+    assert cfg["Note"] == note
+    check_life(cfg)
+
+
+def test_legacy_row_keeps_indented_workbook_and_trailing_break(manager, batch_dir):
+    cfg = configure_row(
+        manager, r"API579Parameters: {Age: 5}\nReadingSets:\n  - io: 'C:\new\survey.xlsx'\n"
+    )
+    assert cfg["ReadingSets"] == [{"io": r"C:\new\survey.xlsx"}]
     check_life(cfg)
 
 

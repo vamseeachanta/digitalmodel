@@ -7,6 +7,7 @@ import logging
 import functools
 import json
 import pkgutil
+import re
 from collections.abc import Mapping
 from io import TextIOBase
 from uuid import uuid4
@@ -212,10 +213,10 @@ class ConfigureApplicationInputs():
 
     @classmethod
     def _decode_custom_inputs(cls, text):
-        """Accept a string containing a non-empty JSON or YAML mapping.
+        r"""Accept text containing a non-empty JSON or YAML mapping.
 
-        Parse ordinary documents unchanged. A legacy row can fail YAML
-        parsing or put an escaped line break and indentation in a plain key.
+        Legacy rows use literal \n between fields or list items and may
+        wrap whole field values in escaped single quotes.
         """
         if not isinstance(text, str):
             raise ValueError("CustomInputs must be YAML text")
@@ -232,7 +233,16 @@ class ConfigureApplicationInputs():
             if values is None or (
                 isinstance(key, str) and r":\n " in key and text.lstrip().startswith(key)
             ):
-                legacy = text.replace(r"\'", "'").replace(r"\n", "\n")
+                # Unwrap legacy quote pairs only around a complete value.
+                legacy = re.sub(r"(: +)\\'([^']*)\\'(?=\\n|$)", r"\1'\2'", text)
+                # Match quoted spans before field breaks. YAML would fold
+                # a newline inserted inside 'Line\n12.yml' into a space.
+                legacy = re.sub(
+                    r"""('[^']*'|"(?:[^"\\]|\\.)*")"""
+                    r"|\\n(?= *(?:\w+:|- |$))",
+                    lambda match: match[1] or "\n",
+                    legacy,
+                )
                 return cls._load_input_mapping(legacy, "CustomInputs")
         if not isinstance(values, dict) or not values:
             raise ValueError("CustomInputs must contain a non-empty YAML mapping")
