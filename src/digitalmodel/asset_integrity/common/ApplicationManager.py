@@ -215,9 +215,10 @@ class ConfigureApplicationInputs():
     def _decode_custom_inputs(cls, text):
         r"""Accept text containing a non-empty JSON or YAML mapping.
 
-        Legacy rows use literal \n between fields, comments or list items.
-        Blank lines may separate them. Quoted paths keep their backslashes
-        under YAML quoting rules. Non-text and invalid documents fail.
+        Legacy rows use literal \n between fields, comments or list items
+        and optionally at the end of the row. Plain keys may have spaces
+        before the colon. Single-quote paths that contain literal separators.
+        Non-text and invalid documents fail.
         """
         if not isinstance(text, str):
             raise ValueError("CustomInputs must be YAML text")
@@ -225,17 +226,16 @@ class ConfigureApplicationInputs():
             values = json.loads(text)
         except json.JSONDecodeError:
             # Split legacy fields before YAML can discard an override as
-            # part of a comment. Skip quoted scalars and quotes in comments.
+            # part of a comment. Leave whitespace validation to the YAML reader.
             row = re.sub(
                 r"""((?<!\w)'[^']*'|"(?:[^"\\]|\\.)*"|#.*?(?=\\n|$))"""
-                r"""|\\n(?: *\\n)*(?= *(?:#|['"]|[\w-]+:|- ))""",
+                r"""|\\n(?: *\\n)*(?=[ \t]*(?:#|['"]|[\w-]+[ \t]*:|- |$))""",
                 lambda match: match[1] or "\n",
                 text,
                 flags=re.MULTILINE,
             )
             if row != text:
-                # Only trim trailing breaks and unwrap escaped quotes in legacy rows.
-                row = re.sub(r"(?:\\n *)+$", "", row)
+                # Unwrap escaped quotes only around complete legacy values.
                 row = re.sub(
                     r"(: +)\\'([^'\n]*)\\'(?= +#| *$)", r"\1'\2'", row,
                     flags=re.MULTILINE,

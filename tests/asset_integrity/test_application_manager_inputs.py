@@ -272,6 +272,42 @@ def test_legacy_launcher_preserves_age_across_comments_and_blanks(
     check_life(cfg)
 
 
+def test_legacy_comment_cannot_hide_an_invalid_tab_before_the_colon(manager):
+    row = "default_yaml: defaults.yml # basis\\nAPI579Parameters\t: {Age: 5}"
+    with pytest.raises(ValueError, match="CustomInputs"):
+        manager._decode_custom_inputs(row)
+
+
+@pytest.mark.parametrize("row, expected_file", [
+    (r"default_yaml: defaults.yml # basis\nAPI579Parameters : {Age: 5}", "defaults.yml"),
+    (r"API579Parameters:\n  Age : 5", None),
+    (r"API579Parameters: {Age: 5}\n", None),
+    (r"default_yaml: d5.yml\n", "d5.yml"),
+    (r"default_yaml: 'Line\n12.yml'\n", r"Line\n12.yml"),
+    (r"default_yaml: \'Line\n12.yml\'\n", r"Line\n12.yml"),
+])
+def test_legacy_launcher_accepts_spaced_keys_and_row_terminators(
+    manager, batch_dir, monkeypatch, row, expected_file,
+):
+    (batch_dir / "defaults.yml").write_text("API579Parameters: {Age: 20}", encoding="utf-8")
+    for name in ("d5.yml", r"Line\n12.yml"):
+        path = batch_dir / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("API579Parameters: {Age: 5}", encoding="utf-8")
+    launcher = batch_dir / "launcher.yml"
+    launcher.write_text(
+        "basename: API579\nRunName: case\nAPI579Parameters: {Age: 12}\n"
+        f"CustomInputs: |-\n  {row}",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(engine, "API579", lambda cfg: cfg)
+    monkeypatch.setattr(engine, "save_cfg", lambda cfg_base: None)
+    cfg = engine.engine(str(launcher))
+    assert cfg["API579Parameters"]["Age"] == 5
+    assert cfg["Analysis"]["DefaultInputFile"] == expected_file
+    check_life(cfg)
+
+
 @pytest.mark.parametrize("quote", ["'", r"\'"])
 def test_legacy_launcher_keeps_literal_defaults_path(manager, batch_dir, monkeypatch, quote):
     name = r"Line\n12.yml"
