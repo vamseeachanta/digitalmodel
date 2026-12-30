@@ -34,26 +34,29 @@ shear, biaxial load or design acceptance factor is represented.
 """
 
 from math import floor, isfinite
+from numbers import Integral
 
+from digitalmodel.common.validate import positive
 from digitalmodel.structural.plate_capacity.elastic_buckling import (
     square_plate_elastic_buckling_stress,
 )
 
 
-def _positive_finite(name: str, value: float) -> None:
-    """Reject booleans and nonphysical scalar dimensions and aspect ratios."""
-    if isinstance(value, bool) or not isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and positive")
+_AUTO = object()
 
 
 def governing_half_waves(aspect_ratio: float) -> int:
     """Return the integer longitudinal half-wave count with the smallest k.
 
+    The aspect ratio must be a positive finite real.
     Only the two integers bracketing a/b are candidates; no mode cutoff or
     long-plate approximation is imposed. Equal floating-point coefficients
     select the lower integer. Near a transition either tied mode is physical.
     """
-    _positive_finite("aspect_ratio", aspect_ratio)
+    try:
+        aspect_ratio = positive("aspect_ratio", aspect_ratio)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if aspect_ratio <= 1:
         return 1
     lower = floor(aspect_ratio)
@@ -64,23 +67,25 @@ def governing_half_waves(aspect_ratio: float) -> int:
 
 
 def plate_buckling_coefficient(
-    aspect_ratio: float, *, half_waves: int | None = None
+    aspect_ratio: float, *, half_waves: int | object = _AUTO
 ) -> float:
     """Return dimensionless k for a specified mode, or the minimum over modes.
 
-    The modal relation and derivation appear in the module docstring. A mode
-    is a positive integer along the load direction; the transverse mode is 1.
+    The aspect ratio must be a positive finite real. Omit half_waves for
+    automatic selection or supply a positive Python or NumPy integer.
     Nonphysical inputs and unrepresentable coefficients raise ValueError.
     """
-    _positive_finite("aspect_ratio", aspect_ratio)
-    if half_waves is None:
-        half_waves = governing_half_waves(aspect_ratio)
-    if (
-        isinstance(half_waves, bool)
-        or not isinstance(half_waves, int)
-        or half_waves < 1
-    ):
-        raise ValueError("half_waves must be a positive integer")
+    try:
+        aspect_ratio = positive("aspect_ratio", aspect_ratio)
+        if half_waves is _AUTO:
+            half_waves = governing_half_waves(aspect_ratio)
+        else:
+            positive("half_waves", half_waves)
+            if not isinstance(half_waves, Integral):
+                raise ValueError("half_waves must be a positive integer")
+            half_waves = int(half_waves)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     try:
         coefficient = (half_waves / aspect_ratio + aspect_ratio / half_waves) ** 2
     except OverflowError as exc:
@@ -100,14 +105,18 @@ def rectangular_plate_elastic_buckling_stress(
 ) -> float:
     """Return the minimum critical compressive stress in modulus units.
 
+    Modulus and lengths must be positive finite reals.
     All lengths use one common unit. Length is parallel to the uniform load.
     The existing square-plate solution supplies the k=4 rigidity normalization;
     multiplying by k/4 gives the derived rectangular solution. Its physical
     input validation is retained, including -1 < nu < 0.5. Thin-plate and
     elastic applicability must be established separately.
     """
-    _positive_finite("length", length)
-    _positive_finite("width", width)
+    try:
+        length = positive("length", length)
+        width = positive("width", width)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     coefficient = plate_buckling_coefficient(length / width)
     square_stress = square_plate_elastic_buckling_stress(
         youngs_modulus=youngs_modulus,

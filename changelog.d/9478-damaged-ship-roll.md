@@ -1,0 +1,1 @@
+- Add a damaged-ship roll screen with the 10% righting-arm limit, nonlinear integration and a [model-test comparison](docs/domains/naval-architecture/damaged-ship-roll.md) (#9478).

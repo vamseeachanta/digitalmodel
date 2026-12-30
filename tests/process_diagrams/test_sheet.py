@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+import numpy as np
 import pytest
 
 from digitalmodel.process_diagrams import Sheet, TitleBlock, symbols
@@ -272,3 +273,33 @@ def test_control_valve_requires_distinct_body_edges(sheet, coordinate):
     with pytest.raises(ValueError, match="cy"):
         sheet.add_control_valve(0, coordinate, "FV-101", vertical_run=True)
     assert not sheet.loops()
+
+
+def test_review_282_zone_row_limit(sheet):
+    sheet.zone_rows = 8
+    assert ">H</text>" in sheet.render()
+    sheet.zone_rows = 9
+    with pytest.raises(ValueError, match="zone_rows"):
+        sheet.render()
+
+
+def test_review_282_sheet_numeric_domain(sheet):
+    for field in ("zone_rows", "zone_columns", "width", "height"):
+        original = getattr(sheet, field)
+        for bad in (True, np.bool_(False), np.nan, None, np.ma.masked, np.timedelta64(1, "s"),
+                    np.datetime64("2026-01-01"), 1j, "bad", np.ma.masked_all(3)):
+            setattr(sheet, field, bad)
+            with pytest.raises((TypeError, ValueError), match=field):
+                sheet.render()
+        setattr(sheet, field, np.int32(original))
+    sheet.zone_rows = np.int32(8)
+    assert ">H</text>" in sheet.render()
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, b"PT-101", 101], ids=repr)
+def test_sheet_refuses_non_text_tags_with_tag_error(sheet, bad):
+    # #8459: these raised AttributeError from inside parse_tag.
+    with pytest.raises(TagError, match="must be text"):
+        sheet.add_instrument(100, 100, bad, kind="bpcs")
+    with pytest.raises(TagError, match="must be text"):
+        sheet.add_control_valve(100, 100, bad)

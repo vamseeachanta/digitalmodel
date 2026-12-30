@@ -22,7 +22,7 @@
    "nominal_id_mm": 52.501799999999996,
    "study_status": "NOT_ESTABLISHED",
    "status": "NOT_ESTABLISHED",
-   "linearity_pct": 0.00027429172033036206,
+   "linearity_pct": 0.0002830081235773723,
    "diagnostics": {
     "ladder_pressure_mpa": 2.0,
     "remote_error_max_pct": 2.7657257460725924,
@@ -496,7 +496,7 @@
    "nominal_id_mm": 49.2506,
    "study_status": "NOT_ESTABLISHED",
    "status": "NOT_ESTABLISHED",
-   "linearity_pct": 0.00026816861053287425,
+   "linearity_pct": 0.00027520006655362033,
    "diagnostics": {
     "ladder_pressure_mpa": 2.0,
     "remote_error_max_pct": 2.76570345513035,
@@ -970,7 +970,7 @@
    "nominal_id_mm": 102.2604,
    "study_status": "REFERENCE_MATCH",
    "status": "REFERENCE_MATCH",
-   "linearity_pct": 0.0005001943603689457,
+   "linearity_pct": 0.0005103541032950343,
    "diagnostics": {
     "ladder_pressure_mpa": 2.0,
     "remote_error_max_pct": 2.57172941092009,
@@ -1444,7 +1444,7 @@
    "nominal_id_mm": 97.18039999999999,
    "study_status": "REFERENCE_MATCH",
    "status": "REFERENCE_MATCH",
-   "linearity_pct": 0.00027048003134457307,
+   "linearity_pct": 0.0002982438945270659,
    "diagnostics": {
     "ladder_pressure_mpa": 2.0,
     "remote_error_max_pct": 2.571636597539878,
@@ -1918,7 +1918,7 @@
    "nominal_id_mm": 154.051,
    "study_status": "REFERENCE_MATCH",
    "status": "REFERENCE_MATCH",
-   "linearity_pct": 0.00018589406416160336,
+   "linearity_pct": 0.0002089546600940883,
    "diagnostics": {
     "ladder_pressure_mpa": 2.0,
     "remote_error_max_pct": 2.380374144756221,
@@ -2392,7 +2392,7 @@
    "nominal_id_mm": 146.32939999999996,
    "study_status": "REFERENCE_MATCH",
    "status": "REFERENCE_MATCH",
-   "linearity_pct": 0.00020421716899572445,
+   "linearity_pct": 0.00021284245625311215,
    "diagnostics": {
     "ladder_pressure_mpa": 2.0,
     "remote_error_max_pct": 2.3790875041830897,
