@@ -28,6 +28,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common.validate import finite_values, positive
+
 ROOT = Path(__file__).resolve().parents[3]
 FOLDER = ROOT / "docs" / "domains" / "orcaflex" / "wind" / "fowt-volturnus"
 ORCAFLEX_GRAVITY = 9.80665  # OrcaFlex default; the generated General section does not override it
@@ -102,6 +104,13 @@ def _dimensional(matrix: list[list[float]], rho: float, factor: float = 1.0) -> 
 
 
 def radiation_entries(data: dict, rho: float, *, require_screened: bool = False) -> list[dict]:
+    """Dimensional radiation entries, infinite frequency first.
+
+    Accepted domain: each period is a finite real number > 0 and each added-mass
+    and damping matrix is 6x6 of finite real numbers (``digitalmodel.common.validate``
+    ``positive`` and ``finite_values``). Booleans, None, NaN, complex, datetime,
+    timedelta and text are refused.
+    """
     hydro = data["hydrodynamics"]
     if _v(hydro["wamit_length_scale"]) != 1.0:
         raise ValueError("conversion assumes WAMITULEN = 1 m")
@@ -111,9 +120,13 @@ def radiation_entries(data: dict, rho: float, *, require_screened: bool = False)
         "damping": [[0.0] * 6 for _ in range(6)],
     }]
     for row in _radiation_rows(hydro, require_screened=require_screened):
-        period = row[0]
+        period = positive("radiation period", row[0])
         omega = 2.0 * math.pi / period
         a, b = _expand(row)
+        for label, matrix in (("added mass", a), ("damping", b)):
+            values = finite_values(f"radiation {label} at {period:g} s", matrix)
+            if values.shape != (6, 6):
+                raise ValueError(f"radiation {label} at {period:g} s must be 6x6, got shape {values.shape}")
         entries.append({"period": period,
                         "added_mass": _dimensional(a, rho),
                         "damping": _dimensional(b, rho, omega)})

@@ -281,3 +281,38 @@ def test_iea15_refuses_malformed_screened_radiation(sources, bad):
     data["hydrodynamics"]["screened_radiation_nondimensional"]["value"] = bad
     with pytest.raises(ValueError, match="screened"):
         build_spec(basis, data)
+
+
+@pytest.mark.parametrize("period", [
+    float("nan"), float("inf"), 0.0, -2.0, None, True, "2.0", 2 + 0j,
+    __import__("numpy").timedelta64(2, "s"), __import__("datetime").timedelta(seconds=2),
+])
+def test_iea15_refuses_invalid_radiation_periods(sources, period):
+    basis, data = copy.deepcopy(sources)
+    data["hydrodynamics"]["screened_radiation_nondimensional"]["value"][0][0] = period
+    with pytest.raises((ValueError, TypeError)):
+        build_spec(basis, data)
+
+
+def test_iea15_accepts_numpy_integer_period(sources):
+    import numpy as np
+
+    basis, data = copy.deepcopy(sources)
+    data["hydrodynamics"]["screened_radiation_nondimensional"]["value"][0][0] = np.int32(3)
+    periods = [e["period"] for e in build_spec(basis, data)["fowt"]["hull"]["radiation"]]
+    assert 3.0 in periods
+
+
+@pytest.mark.parametrize("cell", [float("nan"), None, True, "1.0"])
+def test_iea15_refuses_invalid_radiation_matrix_entries(sources, cell):
+    basis, data = copy.deepcopy(sources)
+    data["hydrodynamics"]["screened_radiation_nondimensional"]["value"][0][2][1][1] = cell
+    with pytest.raises((ValueError, TypeError)):
+        build_spec(basis, data)
+
+
+def test_iea15_refuses_a_short_radiation_matrix(sources):
+    basis, data = copy.deepcopy(sources)
+    data["hydrodynamics"]["screened_radiation_nondimensional"]["value"][0][1].pop()
+    with pytest.raises(ValueError, match="6x6|shape|sequence|inhomogeneous"):
+        build_spec(basis, data)
