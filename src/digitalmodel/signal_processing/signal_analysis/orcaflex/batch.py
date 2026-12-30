@@ -19,7 +19,7 @@ except ImportError:
     HAS_TQDM = False
     tqdm = lambda x, **kwargs: x
 
-from .analyzer import file_analysis_complete, file_errors, reserve_path
+from .analyzer import file_analysis_complete, file_errors, write_batch_report
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +76,8 @@ class BatchProcessor:
         """
         files = [Path(f) for f in files]
         self.inputs = frozenset(f.resolve() for f in files)
+        self.errors = {}
+        self.processing_times = {}
         total_files = len(files)
         
         logger.info(f"Starting batch processing of {total_files} files")
@@ -253,7 +255,7 @@ class BatchProcessor:
         raise last_error
     
     def _generate_batch_report(self, results: Dict, output_dir: Optional[Path]):
-        """Generate comprehensive batch processing report"""
+        """Report this run's completed file results in an optional output directory."""
         if not output_dir:
             return
         
@@ -298,34 +300,24 @@ class BatchProcessor:
                 
                 summary_data.append(col_summary)
         
-        # Create summary DataFrame
-        summary_df = pd.DataFrame(summary_data)
-        
-        # Save summary CSV
-        summary_csv = reserve_path(output_dir, "batch_summary", ".csv", self.inputs)
-        summary_df.to_csv(summary_csv, index=False)
-        logger.info(f"Saved batch summary: {summary_csv}")
+        summary_df = pd.DataFrame(summary_data, columns=None if summary_data else ["file", "column"])
+        write_batch_report(output_dir / "batch_summary.csv", self.inputs, summary_df.to_csv(index=False))
         
         # Generate HTML report if configured
         if self.config.get('output', {}).get('summary', {}).get('format') == 'html':
             self._generate_html_report(summary_df, results, output_dir)
         
-        # Save error log
+        error_text = ""
         if self.errors:
-            error_log = reserve_path(output_dir, "batch_errors", ".txt", self.inputs)
-            with open(error_log, 'w', encoding='utf-8') as f:
-                f.write(f"Batch Processing Errors - {datetime.now().isoformat()}\n")
-                f.write("="*60 + "\n\n")
-                
-                for file_path, error in self.errors.items():
-                    f.write(f"File: {file_path}\n")
-                    f.write(f"Error: {error}\n")
-                    f.write("-"*40 + "\n")
-            
-            logger.info(f"Saved error log: {error_log}")
+            error_text = f"Batch Processing Errors - {datetime.now().isoformat()}\n" + "=" * 60 + "\n\n"
+            error_text += "".join(
+                f"File: {file_path}\nError: {error}\n" + "-" * 40 + "\n"
+                for file_path, error in self.errors.items()
+            )
+        write_batch_report(output_dir / "batch_errors.txt", self.inputs, error_text)
     
     def _generate_html_report(self, summary_df: pd.DataFrame, results: Dict, output_dir: Path):
-        """Generate HTML report with interactive tables and charts"""
+        """Render the current summary frame and completed results in the output directory."""
         html_content = f"""
         <!DOCTYPE html>
         <html>
@@ -407,9 +399,4 @@ class BatchProcessor:
         </html>
         """
         
-        # Save HTML report
-        html_report = reserve_path(output_dir, "batch_report", ".html", self.inputs)
-        with open(html_report, 'w', encoding='utf-8') as f:
-            f.write(html_content)
-        
-        logger.info(f"Saved HTML report: {html_report}")
+        write_batch_report(output_dir / "batch_report.html", self.inputs, html_content)

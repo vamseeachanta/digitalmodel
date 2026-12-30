@@ -105,6 +105,26 @@ def reserve_path(directory: Path, stem: str, suffix: str, inputs: AbstractSet[Pa
             continue
 
 
+def write_batch_report(destination: Path, inputs: AbstractSet[Path], text: str) -> None:
+    """Publish UTF-8 report text in an existing directory, skipping resolved input paths.
+
+    A batch has one current report of each kind. Reuse the first eligible
+    name even on a rerun. Empty text clears a previous error log.
+    """
+    path = destination
+    number = 1
+    while path.is_symlink() or path.is_dir() or path.resolve() in inputs:
+        number += 1
+        path = destination.with_stem(f"{destination.stem}_{number}")
+    if not text and not path.exists():
+        return
+    with TemporaryDirectory(dir=path.parent) as staging:
+        staged = Path(staging) / path.name
+        staged.write_text(text, encoding="utf-8", newline="")
+        staged.replace(path)
+    logger.info("Saved batch report: %s", path)
+
+
 class TimeSeriesAnalyzer:
     """Main analyzer for time series data processing"""
     
@@ -346,11 +366,7 @@ class TimeSeriesAnalyzer:
         
         if not files:
             logger.warning(f"No files found matching pattern: {pattern}")
-            return {}
-        
-        logger.info(f"Found {len(files)} files to process")
-        
-        results = self.batch_process(files, output_dir, parallel)
+        results = self.batch_process(files, output_dir, parallel) if files else {}
 
         # Generate summary if configured
         if self.config.get('output', {}).get('summary', {}).get('create', True):
@@ -573,7 +589,7 @@ class TimeSeriesAnalyzer:
         logger.info(f"Saved plot: {plot_path}")
     
     def _generate_summary(self, results: Dict, output_dir: Optional[Path], files: List[Path]):
-        """Write one row per column with the overall file status and available peaks."""
+        """Summarize analyzer results for requested paths in an optional output directory."""
         if not output_dir:
             return
             
@@ -604,9 +620,7 @@ class TimeSeriesAnalyzer:
                 
                 summary_data.append(row)
         
-        summary_df = pd.DataFrame(summary_data)
-        
-        # Save summary
-        summary_path = reserve_path(output_dir, "batch_summary", ".csv", {p.resolve() for p in files})
-        summary_df.to_csv(summary_path, index=False)
-        logger.info(f"Saved batch summary: {summary_path}")
+        columns = None if summary_data else ["file", "column", "analysis_complete"]
+        summary_df = pd.DataFrame(summary_data, columns=columns)
+        write_batch_report(output_dir / "batch_summary.csv", {p.resolve() for p in files},
+                           summary_df.to_csv(index=False))

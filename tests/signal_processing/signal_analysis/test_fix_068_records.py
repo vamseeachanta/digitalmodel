@@ -2,6 +2,7 @@
 
 import json
 import sys
+from pathlib import Path
 from threading import Barrier
 
 import numpy as np
@@ -583,6 +584,94 @@ def test_batch_reports_preserve_requested_inputs(tmp_path, config):
     assert len(pd.read_csv(tmp_path / "batch_summary_2.csv")) == len(files)
     assert "75.0%" in (tmp_path / "batch_report_2.html").read_text()
     assert bad.name in (tmp_path / "batch_errors_2.txt").read_text()
+
+
+@pytest.mark.parametrize("by_file", [True, False])
+def test_pattern_rerun_refreshes_summary(tmp_path, config, by_file):
+    config["output"]["organization"] = {"by_file": by_file}
+    source = tmp_path / "in" / "a.csv"
+    out = tmp_path / "out"
+    n = np.arange(256, dtype=np.int32)
+    for period, hz in [(8, 5), (4, 10)]:  # 40 samples/s divided by samples/cycle
+        record(source, 40, np.cos(2 * np.pi * n / period))
+        results = TimeSeriesAnalyzer(config).process_pattern("*.csv", source.parent, out)
+        summary = pd.read_csv(out / "batch_summary.csv")
+        assert summary.dominant_freq.tolist() == pytest.approx([hz])
+        assert summary.analysis_complete.tolist() == [True]
+        fft = pd.read_csv(results[str(source)]["columns"]["Tension"]["exports"]["fft"])
+        assert fft.loc[fft.power.idxmax(), "frequency"] == pytest.approx(hz)
+    if not by_file:
+        # A flat export keeps both generations, unlike the batch summary.
+        assert (out / "fft_Tension.csv").exists() and (out / "fft_Tension_2.csv").exists()
+
+    frame = pd.read_csv(source)
+    frame.loc[1::2, "Time"] += 0.004  # Alternating 29 ms and 21 ms intervals
+    frame.to_csv(source, index=False)
+    TimeSeriesAnalyzer(config).process_pattern("*.csv", source.parent, out)
+    summary = pd.read_csv(out / "batch_summary.csv")
+    assert summary.analysis_complete.tolist() == [False]
+    assert "dominant_freq" not in summary or summary.dominant_freq.isna().all()
+    assert not list(out.glob("batch_summary_*.csv"))
+
+
+def test_pattern_rerun_without_matches_clears_previous_pass(tmp_path, config):
+    source = record(tmp_path / "in" / "a.csv", 40)
+    out = tmp_path / "out"
+    analyzer = TimeSeriesAnalyzer(config)
+    analyzer.process_pattern("*.csv", source.parent, out)
+    assert analyzer.process_pattern("missing*.csv", source.parent, out) == {}
+    assert pd.read_csv(out / "batch_summary.csv").empty
+
+
+@pytest.mark.parametrize("protect_inputs", [False, True])
+def test_batch_rerun_refreshes_reports_and_clears_errors(tmp_path, config, protect_inputs):
+    out = tmp_path / "out"
+    protected = [record(out / name, 40) for name in
+                 ("batch_summary.csv", "batch_report.html", "batch_errors.txt")] if protect_inputs else []
+    originals = [p.read_bytes() for p in protected]
+    suffix = "_2" if protected else ""
+    summary = out / f"batch_summary{suffix}.csv"
+    report = out / f"batch_report{suffix}.html"
+    errors = out / f"batch_errors{suffix}.txt"
+    batch = BatchProcessor(TimeSeriesAnalyzer(config), config)
+    for name in ("first.csv", "second.csv"):
+        failed = record(tmp_path / name, 40, np.full(256, np.nan))
+        batch.process_files([*protected, failed], out, parallel=False)
+        assert failed.name in errors.read_text()
+        assert failed.name in report.read_text()
+        assert list(batch.errors) == [str(failed)]
+        assert len(pd.read_csv(summary)) == len(protected)
+
+    good = record(tmp_path / "good.csv", 40, np.tile(np.array([0, 1, 0, -1], dtype=np.int32), 64))
+    batch.process_files([*protected, good], out, parallel=False)
+    assert good.name in pd.read_csv(summary).file.tolist()
+    assert "100.0%" in report.read_text()
+    assert not errors.read_text() and not batch.errors
+    assert [p.read_bytes() for p in protected] == originals
+    assert not list(out.glob("batch_*_3.*"))
+
+
+def test_interrupted_summary_keeps_last_complete_file(tmp_path, config, monkeypatch):
+    source = record(tmp_path / "in" / "a.csv", 40)
+    out = tmp_path / "out"
+    analyzer = TimeSeriesAnalyzer(config)
+    analyzer.process_pattern("*.csv", source.parent, out)
+    summary = out / "batch_summary.csv"
+    original = summary.read_bytes()
+    replace = Path.replace
+
+    def interrupt(path, target):
+        if target == summary:
+            assert path != summary and path.read_bytes() != original
+            raise OSError("interrupted publication")
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", interrupt)
+    record(source, 20)
+    with pytest.raises(OSError, match="interrupted publication"):
+        analyzer.process_pattern("*.csv", source.parent, out)
+    assert summary.read_bytes() == original
+    assert sorted(p.name for p in out.iterdir()) == ["a", "batch_summary.csv"]
 
 
 def test_recursive_inputs_take_priority_over_previous_exports(tmp_path, config):
