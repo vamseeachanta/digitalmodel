@@ -175,12 +175,13 @@ def _structure_of(raw: str) -> int | None:
 
 
 #: A per-structure block header: a name in columns 11-14 ending in the
-#: structure number -- ``ELM1``, ``FDR1``, ``WFS2``, ``DRC1`` -- with nothing in
-#: columns 1-10. Records inside the block may leave the structure field blank;
+#: structure number. Columns 5-6 may hold a user identifier (AQWA 2025 R1
+#: section 10.2). Records inside the block may leave the structure field blank;
 #: AQWA takes it from the header. ``COOR``, ``MATE``, ``GEOM`` and ``GLOB`` carry
 #: no number, and their records name the structure themselves. A header may
 #: carry a title after the keyword (``          ELM1      ShipHull``).
-_BLOCK_HEADER = re.compile(r"^ {10}([A-Z]{2,3})(\d{1,2})(?:\s.*)?$")
+_BLOCK_HEADER = re.compile(r"^ {4}.. {4}([A-Z]{2,3})(\d{1,2})(?:\s.*)?$", re.I)
+_COMMENTS = ("*", "!", "/")  # AQWA Reference Manual 2025 R2, section 3.1.4
 
 
 def _block_structure(raw: str) -> int | None | bool:
@@ -196,7 +197,7 @@ def _block_structure(raw: str) -> int | None | bool:
 
 
 def _is_block_end(raw: str) -> bool:
-    return raw.strip() in ("END", "FINI")
+    return raw.strip().upper() in ("END", "FINI")
 
 
 #: Record keywords that carry per-structure physical data. Structure detection
@@ -260,7 +261,7 @@ def structures_in_deck(path: str | Path) -> tuple[int, ...]:
     in_mate = False
     block: int | None = None
     for raw in Path(path).read_text(errors="replace").splitlines():
-        if raw.lstrip().startswith("*"):
+        if raw.lstrip().startswith(_COMMENTS):
             continue
         header = _block_structure(raw)
         if header is not False:
@@ -332,6 +333,8 @@ def read_aqwa_basis(
 
     Parameters
     ----------
+    path:
+        String or Path naming a readable AQWA text deck.
     structure:
         Which body to read. A deck defining exactly one structure needs no
         argument. A deck defining several raises :class:`AmbiguousDeck` unless
@@ -345,7 +348,8 @@ def read_aqwa_basis(
 
     Frequencies come only from ``HRTZ``, ``FREQ`` and ``PERD`` cards inside
     ``FDRn`` blocks (Deck 6); every such card, including one with a blank
-    value field, is checked by the shared Deck 6 reader. Deck 7 records with
+    required field, is checked by position. The block number selects the
+    structure regardless of the user identifier in columns 5-6. Deck 7 records with
     the same names cross-check an existing frequency and are not read here.
     """
     path = Path(path)
@@ -391,10 +395,14 @@ def read_aqwa_basis(
     for raw in lines:
         line = raw.rstrip()
         body = line.lstrip()
+        if body.startswith(_COMMENTS):
+            if "Unit System" in line:
+                unit_system = line.split(":", 1)[-1].strip()
+            continue
         header = _block_structure(raw)
         if header is not False:
             block = header
-            in_fdr = header is not None and body.upper().startswith("FDR")
+            in_fdr = header is not None and raw[10:13].upper() == "FDR"
             continue
         if _is_block_end(raw):
             block = None
@@ -405,10 +413,6 @@ def read_aqwa_basis(
         fdr_card = in_fdr
         if closes:
             in_fdr = False
-        if body.startswith("*"):
-            if "Unit System" in line:
-                unit_system = line.split(":", 1)[-1].strip()
-            continue
         if body.startswith("OPTIONS"):
             options.extend(body.split()[1:])
             continue
@@ -418,7 +422,8 @@ def read_aqwa_basis(
 
         token = body.split()[0] if body.split() else ""
         keyword = _keyword_of(raw)
-        owner = _structure_of(raw)
+        # Deck 6 columns 5-6 are a user label even when both are digits.
+        owner = block if fdr_card else _structure_of(raw)
         # A record with a blank structure field belongs to the structure whose
         # block it sits in (WFS2, FDR1, ...), not to whichever body was asked
         # for. With one body in the deck there is no one else it can belong to.

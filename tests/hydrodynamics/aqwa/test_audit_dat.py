@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.aqwa.aqwa_dat_files import AqwaDATFiles
+from digitalmodel.hydrodynamics.aqwa.dat_frequency import record_values
 from digitalmodel.hydrodynamics.aqwa.viscous_damping_determination import ViscousDampingDetermination
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -108,3 +109,16 @@ def test_committed_deck6_examples_and_validators():
     # were moved to the private data repository.
     assert count == 22
     assert accepted == {"LDRG": 0, "CoG": 21}
+
+
+@pytest.mark.parametrize("previous", [True, np.bool_(True), -1, 1.5, float("nan"),
+                                      None, "1", 1 + 0j, np.ma.masked,
+                                      np.timedelta64(1, "s"), np.datetime64("2020-01-01")])
+def test_invalid_previous_count_is_rejected(previous):
+    with pytest.raises((ValueError, TypeError), match="previous_count"):
+        record_values("      FREQ    2    2       0.3", previous)
+
+
+def test_unknown_record_cannot_supply_frequency_values():
+    with pytest.raises(ValueError, match="Unknown deck-6 card"):
+        record_values("      XXXX    1    1       0.3", np.int32(0))
