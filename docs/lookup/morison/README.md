@@ -46,7 +46,7 @@ Current is a separate table, not an axis. Each cell solves its own stream-functi
 
 ## How to read the table
 
-- **Build.** `python scripts/lookup/build_morison_table.py --workers 5` rebuilt the 12 tables in 3,367.9 s (56.1 minutes). After #6539 the pile table and its accuracy sample were rebuilt separately with the script’s `build_one`, then `--reuse` rechecked all tables. The overall build time records the initial run. The default is 12 workers. The script sets one BLAS thread per process (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` default to 1); with the default thread pool on a loaded machine one cell ran about 6 times slower. It writes the tables (CSV, metadata JSON and Parquet when PyArrow is available) and their violation lists to `reports/lookup/morison/`, which git ignores, and writes `docs/lookup/morison/summary.json`. `--reuse` re-checks tables that are already built. The cell counts, solver failures, order warnings and accuracy figures here are those of the published build. The stream function near breaking and the capped refinement react to last-bit floating-point differences, so a rebuild on other hardware can choose slightly different refined grids (the second reader's rebuild gave 106,839 cells: `member_u1p5` 3,990 and `elevation_u1` 7,840). The published summary records the results of this build.
+- **Build.** `python scripts/lookup/build_morison_table.py --workers 4` rebuilt the 12 tables in 1,417.7 s (23.6 minutes). A separate `build_one` run refreshed the instantaneous accuracy sample after the signed-force fix. The two instantaneous CSVs were byte-identical. The `--reuse` check covered all tables. The default is 12 workers. The script sets one BLAS thread per process (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` default to 1); with the default thread pool on a loaded machine one cell ran about 6 times slower. It writes the tables (CSV, metadata JSON and Parquet when PyArrow is available) and their violation lists to `reports/lookup/morison/`, which git ignores, and writes `docs/lookup/morison/summary.json`. `--reuse` re-checks tables that are already built. The cell counts, solver failures, order warnings and accuracy figures here are those of the published build. The stream function near breaking and the capped refinement react to last-bit floating-point differences, so a rebuild on other hardware can choose slightly different refined grids (the second reader's rebuild gave 106,839 cells: `member_u1p5` 3,990 and `elevation_u1` 7,840). The published summary records the results of this build.
 - **Flags.**
   - `breaking`: H >= H_b at the apparent period. These cells hold NaN loads.
   - `stream_function`: the chart chose the stream function.
@@ -76,6 +76,7 @@ Current is a separate table, not an axis. Each cell solves its own stream-functi
   | `member_*` | rough-pair shear | 0.24–1.1 % | 0.96–3.3 % | 2.9–8.4 % |
   | `member_*` | rough-pair moment | 1.0–1.3 % | 1.8–2.6 % | 4.0–6.3 % |
   | `coeff_*` | total shear | 0.4–2.8 % | 2.3–11 % | 28–35 % |
+  | `instant` | total horizontal force | 0 % | 0 % | 0 % |
   | `pile` | shear | 1.55 % | 3.68 % | 12.23 % |
   | `elevation_*` | rough-pair force | 5.3–9.9 % | 18–72 % | 47 % to 28 times |
 
