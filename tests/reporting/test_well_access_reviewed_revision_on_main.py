@@ -68,3 +68,33 @@ def test_revision_e_identifies_the_previous_reviewed_merge():
     entry = next(row["change"] for row in changes if row["revision"] == "E")
     assert "revision B merge (#8524, afb48bc57)" in entry
     assert "revision D merge" in entry and "dd571f0c" in entry
+
+
+# Revision E landed in the #8882 merge. Revisions C and D (#8669, #8792) named
+# the revision B merge; revision E moved to the revision D merge.
+REVISION_B_MERGE = "afb48bc57d6e1f6f1e0ec3ab4b6cb1157d4e7161"
+REVISION_D_MERGE = "dd571f0c8c3386d68a14023d26873ad63cd23ceb"
+REVISION_E_MERGE = "12c6449213"
+REVISION_C_MERGE = "cc0734af76"
+
+
+def committed_manifest(kit, commit):
+    shown = kit._git("show", f"{commit}:docs/reports/modules/well_access/manifest.json")
+    if shown.returncode:
+        pytest.skip(f"{commit} is not in this checkout (shallow or partial history)")
+    return json.loads(shown.stdout)
+
+
+def test_revision_history_merges_and_bound_bytes():
+    kit = builder().kit
+    for commit, number in ((REVISION_B_MERGE, "#8524"), (REVISION_D_MERGE, "#8792")):
+        subject = kit._git("log", "-1", "--format=%s", commit)
+        if subject.returncode:
+            pytest.skip(f"{commit} is not in this checkout")
+        assert f"({number})" in subject.stdout.decode()
+    for commit in (REVISION_C_MERGE, REVISION_D_MERGE):
+        assert committed_manifest(kit, commit)["reviewed_source_revision"] == REVISION_B_MERGE
+    revision_e = committed_manifest(kit, REVISION_E_MERGE)
+    assert revision_e["reviewed_source_revision"] == REVISION_D_MERGE
+    assert len(revision_e["sources"]) == 12
+    assert holds_bound_bytes(kit, REVISION_D_MERGE, revision_e)
