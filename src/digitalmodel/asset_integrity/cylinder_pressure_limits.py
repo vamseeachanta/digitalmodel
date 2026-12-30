@@ -117,7 +117,13 @@ def hoop_pressure_limits(inputs: CylinderPressureInputs) -> PressureEquationResu
     stress scales S by p/capacity because capacity is linear in S. Logarithmic
     thickness is r*expm1(p/(S*E)); stress is p/(E*log1p(t/r)).
     """
+    if not isinstance(inputs, CylinderPressureInputs):
+        raise ValueError('inputs must be CylinderPressureInputs')
     x = inputs
+    # Conversion to MPa can round a zero denominator to a positive value.
+    factored_stress = x.allowable_stress_pa * x.joint_efficiency_ratio
+    if factored_stress <= 0.6 * x.pressure_pa:
+        raise ValueError('nonpositive rational hoop denominator')
     r_mm = ureg.Quantity(x.inner_radius_m, 'm').to('mm').magnitude
     t_mm = ureg.Quantity(x.wall_thickness_m, 'm').to('mm').magnitude
     p_mpa = ureg.Quantity(x.pressure_pa, 'Pa').to('MPa').magnitude
@@ -135,7 +141,6 @@ def hoop_pressure_limits(inputs: CylinderPressureInputs) -> PressureEquationResu
     capacity_mpa = calc.calculate_mawp(t_mm, r_mm, s_mpa, x.joint_efficiency_ratio, 0.0)
     capacity_pa = ureg.Quantity(capacity_mpa, 'MPa').to('Pa').magnitude
     logarithm = math.log1p(x.wall_thickness_m / x.inner_radius_m)
-    factored_stress = x.allowable_stress_pa * x.joint_efficiency_ratio
     return PressureEquationResult(
         rational_required_thickness_m=ureg.Quantity(thickness_mm, 'mm').to('m').magnitude,
         rational_pressure_limit_pa=capacity_pa,
@@ -153,6 +158,8 @@ def longitudinal_pressure_limits(inputs: CylinderPressureInputs) -> PressureEqua
     inconsistent numerator reference in the source thickness expression.
     The thick inverse uses q/(sqrt(1+q)+1) to retain small-pressure accuracy.
     """
+    if not isinstance(inputs, CylinderPressureInputs):
+        raise ValueError('inputs must be CylinderPressureInputs')
     x = inputs
     r = x.inner_radius_m
     h = x.wall_thickness_m - x.supplemental_thickness_m
@@ -186,9 +193,10 @@ def select_pressure_limits(
     caller inputs. Family functions require positive rational denominators
     even when a thick branch is selected, because both families are evaluated.
     """
-    for name, value in (('hoop_transition_ratio', hoop_transition_ratio),
-                        ('longitudinal_transition_ratio', longitudinal_transition_ratio)):
-        _finite(name, value, positive=True)
+    hoop_transition_ratio = _finite('hoop_transition_ratio', hoop_transition_ratio, positive=True)
+    longitudinal_transition_ratio = _finite(
+        'longitudinal_transition_ratio', longitudinal_transition_ratio, positive=True,
+    )
     hoop = hoop_pressure_limits(inputs)
     longitudinal = longitudinal_pressure_limits(inputs)
     # Compare in pressure units to preserve equality at a supplied threshold.

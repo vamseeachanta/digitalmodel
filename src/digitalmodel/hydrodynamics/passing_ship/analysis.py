@@ -78,6 +78,7 @@ def _calculator(spec: PassingShipSpec) -> PassingShipCalculator:
             beam=hull.beam,
             draft=draft,
             block_coefficient=hull.block_coefficient,
+            midship_coefficient=hull.midship_coefficient,
         )
 
     return PassingShipCalculator(

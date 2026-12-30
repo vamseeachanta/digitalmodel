@@ -104,10 +104,11 @@ def test_touchdown_scope_matches_station_check():
     td = doc["touchdown"]
     assert td["dynamic_arc_min_m"] == td["dynamic_arc_max_m"] == 20
     td.update(arc_length_m=10, utilisation=150 / 360)
-    validate_document(doc, "strength")
+    with pytest.raises(ValueError, match="touchdown"):
+        validate_document(doc, "strength")
     td["utilisation"] = 180 / 360
     with pytest.raises(ValueError, match="touchdown"):
         validate_document(doc, "strength")
     assert "any structural or arithmetic inconsistency" not in page
-    assert "checks station membership and utilisation" in page
-    assert "does not check the recorded touchdown bounds" in page
+    assert "checks the recorded touchdown bounds" in page
+    assert "stress_range_arc_m" in page

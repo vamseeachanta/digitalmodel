@@ -526,7 +526,7 @@ class CriterionResult:
     value: float | None
     required: float
     unit: str
-    comparison: str  # ">=" or "<="
+    comparison: str  # ">=", ">" or "<="
     passed: bool
     citation: str  # Citation.label()
 
@@ -534,7 +534,7 @@ class CriterionResult:
     def margin(self) -> float | None:
         if self.value is None:
             return None
-        if self.comparison == ">=":
+        if self.comparison in (">=", ">"):
             return self.value - self.required
         return self.required - self.value
 
@@ -1052,7 +1052,7 @@ def _first_down_crossing(
     net, from_deg: float, to_deg: float, steps: int = 2000,
     knots: tuple[float, ...] = (),
 ) -> float | None:
-    """First heel after ``from_deg`` where the net arm drops below 0.
+    """First heel after ``from_deg`` where the net arm ceases to be positive.
 
     ``knots`` adds the table angles to the search, so a dip narrower than one
     step is found.
@@ -1062,7 +1062,10 @@ def _first_down_crossing(
     points.update(phi for phi in knots if start < phi < to_deg)
     prev = from_deg
     for phi in [*sorted(points), to_deg]:
-        if net(phi) < 0.0:
+        value = net(phi)
+        if value == 0.0:
+            return prev if net(prev) == 0.0 else phi
+        if value < 0.0:
             lo, hi = prev, phi  # net >= 0 at lo, < 0 at hi
             for _ in range(60):
                 if hi - lo < 1e-4:
@@ -1212,10 +1215,18 @@ def max_kg_screening(
                     deck_edge_immersion_deg,
                 ).criteria
             )
+        if results:
+            # The workflow checks the initial arm even with IMO excluded.
+            results.append(CriterionResult(
+                "initial_gz", f"Positive GZ at {heel_deg[1]:g} deg", curve.gz_m[1],
+                0.0, "m", ">", curve.gz_m[1] > 0, "GZ = KN - KG sin(heel)",
+            ))
         return results
 
     def inside(criterion: CriterionResult) -> bool:
         # Plain comparison: the verdict tolerance must not move the KG found.
+        if criterion.comparison == ">":
+            return criterion.passed
         return criterion.margin is not None and criterion.margin >= 0.0
 
     base = criteria_at(0.0)

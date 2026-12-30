@@ -11,9 +11,8 @@ optional variable modifier, one or more succeeding letters (the functions the
 device performs), and the loop number. Every device on a loop shares the number,
 so ``PDIC-1204`` and its final element ``PDV-1204`` are the same loop.
 
-A ``Z`` in the modifier position marks a safety-instrumented function, which is
-how a reader distinguishes a trip from an alarm without tracing bubble geometry
-(ISA-5.1-2009 permits this or an explicit ``(SIS)`` suffix).
+A Z modifier or (SIS) suffix marks a safety function in this grammar.
+Only the documented control logic establishes an automatic trip.
 """
 
 from __future__ import annotations
@@ -99,7 +98,12 @@ class Tag:
         return self.variable_modifier == "Z" or self.sis_suffix
 
     @property
-    def is_trip(self) -> bool:
+    def is_trip(self) -> None:
+        """Trip status is unknown from a tag alone. Consult the control logic."""
+        return None
+
+    @property
+    def has_hh_ll(self) -> bool:
         """True where the tag carries a high-high or low-low function modifier."""
         return self.function_modifier in ("HH", "LL")
 
@@ -120,6 +124,16 @@ class Tag:
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return self.raw
+
+
+def _tag_text(name: str, text: object) -> str:
+    """Refuse a non-text tag (None, NaN, bytes, numbers) with :class:`TagError`.
+
+    Nothing is coerced; a NumPy ``str_`` is a ``str`` and passes (#8459).
+    """
+    if not isinstance(text, str):
+        raise TagError(f"{name} must be text (str), got {text!r}")
+    return text
 
 
 def parse_tag(text: str) -> Tag:
@@ -147,6 +161,7 @@ def parse_tag(text: str) -> Tag:
     ISA usage — ``SDV`` shutdown valve, ``BDV`` blowdown valve — parse, but
     they parse against the ISA reading of each letter, not the house meaning.
     """
+    text = _tag_text("instrument tag", text)
     m = _TAG_RE.match(text.strip().upper())
     if not m:
         raise TagError(f"not a well-formed ISA-5.1 tag: {text!r}")
@@ -224,6 +239,7 @@ def parse_line_number(text: str) -> LineNumber:
     A new line number is assigned whenever size, service, or piping class
     changes, so these three fields together are what makes a run distinct.
     """
+    text = _tag_text("line number", text)
     m = _LINE_RE.match(text.strip().upper())
     if not m:
         raise TagError(f"not a well-formed line number: {text!r}")
