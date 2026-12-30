@@ -65,7 +65,9 @@ Revision AH checks boolean inputs and named modal bands and limits the
 reported motion result to the H10 spar.
 Revision AI adds the ITI barge and MIT/NREL TLP builders: their member drag
 worked by hand (H32); no defect was found.
-Revision AJ identifies the synthetic model masses in F45 and rejects
+Revision AJ adds the OC4-DeepCwind builder: its whole-system mass, centre of
+mass and inertia aggregated by hand from four components (H33); no defect was found.
+Revision AK identifies the synthetic model masses in F45 and rejects
 unknown cost inputs. The workflow accepts project fields directly or in
 a `project` block, which takes precedence. In both forms the router handles
 `reliability` and `sensitivities` separately and replaces `result` on rerun.

@@ -6,7 +6,8 @@ panels mirrored by the stated symmetry planes and moved by the mesh
 position. Panels the solver adds itself (interior surface panels, the
 resonance damping lid) cannot be listed from the inputs, so they are named
 under ``generated``. The output carries ``readiness: NOT_EVALUATED``: it is a
-sub-check input, not whole-model qualification.
+sub-check input, not whole-model qualification. ``orcawave_body_domain_from_files``
+reads both files once and adds their ``artifacts`` digests.
 """
 import re
 
@@ -14,6 +15,7 @@ import numpy as np
 import yaml
 
 from digitalmodel.common import validate
+from digitalmodel.common.source_digest import read_text_artifact
 
 # OrcaWave symmetry setting -> GDF (ISX, ISY). WAMIT: ISX = 1 when x = 0
 # (the yz plane) is a symmetry plane, ISY = 1 when y = 0 (the xz plane) is.
@@ -153,3 +155,23 @@ def orcawave_body_domain(yml_text, gdf_text, gdf_name):
     return {'unit': 'm', 'nodes': np.vstack(nodes).tolist(), 'cells': cells,
             'stated_panels': neqn, 'generated': generated,
             'readiness': 'NOT_EVALUATED'}
+
+
+def orcawave_body_domain_from_files(yml_path, gdf_path, gdf_name):
+    """Run ``orcawave_body_domain`` on a YAML and a GDF file and bind it to their bytes.
+
+    Accepted input: ``yml_path`` and ``gdf_path`` each a nonempty ``str`` or
+    ``os.PathLike`` naming a readable UTF-8 file, and ``gdf_name`` the
+    ``BodyMeshFileName`` the YAML shall state (a ``str``; it is not derived
+    from ``gdf_path``, because the setting may hold a relative folder). Each
+    file is read once. ``artifacts`` lists the YAML then the GDF record, each
+    with ``role``, path, byte count and SHA-256 with CRLF read as LF
+    (``common.source_digest.read_text_artifact``). The digests name the
+    inputs; they do not prove these are the files the governing run solved.
+    Raises ValueError otherwise.
+    """
+    yml_text, yml = read_text_artifact(yml_path, 'OrcaWave YAML')
+    gdf_text, gdf = read_text_artifact(gdf_path, 'OrcaWave GDF')
+    result = orcawave_body_domain(yml_text, gdf_text, gdf_name)
+    result['artifacts'] = [{'role': 'yml', **yml}, {'role': 'gdf', **gdf}]
+    return result

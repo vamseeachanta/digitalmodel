@@ -842,6 +842,32 @@
     ],
     "water_density_te_m3": 1.025
   },
+  "oc4_spec_mass": {
+    "centre_of_mass_m": [
+      -0.010129812534732885,
+      0.0,
+      -9.894318090911867
+    ],
+    "components": 4,
+    "inertia_te_m2": [
+      [
+        11323694.059527006,
+        0.0,
+        14560.473544570894
+      ],
+      [
+        0.0,
+        11308588.6149532,
+        0.0
+      ],
+      [
+        14560.473544570894,
+        0.0,
+        12285114.089269117
+      ]
+    ],
+    "mass_te": 14072.324492717917
+  },
   "packaged_calibration": {
     "reliability_100": 139.5387410391955,
     "reliability_25": 172.60170673953087,
@@ -881,7 +907,7 @@
           "weight": 0.2
         },
         {
-          "description": "Confidence in the cost basis (informs the LCOE engine,",
+          "description": "Confidence in the cost basis used to calculate LCOE",
           "key": "cost_confidence",
           "weight": 0.2
         }

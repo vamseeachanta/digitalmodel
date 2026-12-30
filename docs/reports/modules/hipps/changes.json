@@ -5,8 +5,13 @@
     "revision": "A"
   },
   {
-    "change": "Adds SIL crossings and the wave round trip to the curves, evaluates valve closure and includes equality at choking.",
+    "change": "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Adds SIL crossings and the wave round trip to the curves, evaluates valve closure and includes equality at choking.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]

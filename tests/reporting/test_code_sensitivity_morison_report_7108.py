@@ -9,6 +9,7 @@ DNV-RP-C205 chosen. The closed forms are written out here from the dispersion
 relation and the integrals of tests/code_sensitivity/test_morison_codes.py; no
 module output is used as the oracle.
 """
+import copy
 import json
 import math
 from pathlib import Path
@@ -107,6 +108,21 @@ def test_inertia_only_shear_has_reproducible_report_precision():
         cm, fk = (CM_DNV, 1.0) if row["code"] == DNV else (1.2, 0.95)
         force = RHO * cm * math.pi * D**2 / 4 * fk * SI
         assert row["inertia_only_n"] == round(force, 9)
+
+
+def test_morison_report_ignores_last_bit_roundoff(tmp_path, monkeypatch):
+    report = builder()
+    raw = report.calculate()
+    monkeypatch.setattr(report, "calculate", lambda: copy.deepcopy(raw))
+    report.build(tmp_path / "first")
+    mo = raw["morison"]
+    for row in [*mo["codes"], mo["highest"], mo["lowest"], mo]:
+        for key in ("value", "drag_only_n", "inertia_only_n", "ratio_to_chosen", "spread_ratio"):
+            if key in row:
+                row[key] = row[key] + 6 * math.ulp(row[key])
+    report.build(tmp_path / "second")
+    for name in ("results.json", "index.html", "manifest.json"):
+        assert (tmp_path / "first" / name).read_bytes() == (tmp_path / "second" / name).read_bytes(), name
 
 
 def test_wrong_morison_value_fails_oracle():

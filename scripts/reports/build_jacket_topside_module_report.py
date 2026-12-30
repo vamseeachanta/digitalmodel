@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/jacket_topside"
-REVIEWED_REVISION = "286010101ba624e9e4e9ad877f68a311476b6cc1"
+REVIEWED_REVISION = "3bf22882c8eca0153300680b09f1d3da557e6412"
 PACK = f"{PACKAGE}/docs/agent-pack.md"
 REVIEWED_MODULES = ["member_checks", "joint_checks"]
 INVENTORIED_MODULES = ["hydrostatic_checks", "dented_axial_screen", "damaged_member_screen", "workflow"]
@@ -33,10 +33,11 @@ SOURCES = [f"{PACKAGE}/{name}.py" for name in ["__init__", *REVIEWED_MODULES, *I
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Initial module report for #3307: public API inventory, synthetic member and T/Y joint "
             "worked examples against hand calculations, two builder-drawn sweeps, review findings "
-            "F1 to F3 open."}, {
-    "revision": "B", "date": "2026-12-26",
-    "change": "Reports the governing axial allowable, LRFD units and the length at unity.",
-}]
+            "F1 to F3 open."},
+            {"revision": "B", "date": "2026-12-26", "change":
+             "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged."},
+            {"revision": "C", "date": "2026-12-26", "change":
+             "Reports the governing axial allowable, LRFD units and the length at unity."}]
 
 # All inputs are synthetic illustrations chosen for this report. They are not
 # a project member, a project load case or a qualified material basis.

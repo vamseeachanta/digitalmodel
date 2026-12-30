@@ -227,6 +227,31 @@ def test_stated_flow_head_put_on_a_pump_curve_returns_the_flow():
     assert r["fixed_head_residual_m"] <= 1e-8
 
 
+@pytest.mark.parametrize("flow, points", [
+    (100.0, [(0, 0.14287955496893506), (100, -0.05712044503106496)]),
+    (250.0, [(250, 0.027520470370712848), (400, -0.2724795296292871)]),
+])
+def test_pump_endpoint_matches_stated_flow_balance(flow, points):
+    network = dict(PIPE, pipes=_pipes(TWO_LOOPS), offtakes_m3_h={"2": 200, "4": 160},
+                   supply_node="0")
+    stated = ring_main_mesh(**network, supply_flows_m3_h={"3": flow})
+    result = ring_main_mesh(**network, supply_pump_curves={"3": _curve(*points)})
+    (point,) = result["pump_operating_points"]
+    assert point["flow_m3_h"] == flow
+    head = -next(n["head_below_supply_m"] for n in stated["nodes"] if n["node"] == "3")
+    assert point["head_m"] == pytest.approx(head, abs=1e-9)
+    assert result["fixed_head_residual_m"] <= 1e-9
+    assert result["reference_supply_m3_h"] == 360 - flow
+
+
+def test_pump_extrapolation_with_small_flow_error_but_excess_head_is_refused():
+    # At 1 m3/h the pipe carries zero flow, so the 5e-9 m pump head is unbalanced.
+    with pytest.raises(ValueError, match="outside the supplied pump curve"):
+        ring_main_mesh(pipes=_pipes([("0", "3", 100)]), offtakes_m3_h={"3": 1},
+                       supply_node="0", **LAMINAR,
+                       supply_pump_curves={"3": _curve((0, 10.000000005), (1, 5e-9))})
+
+
 def test_operating_point_beyond_the_curve_is_refused():
     offtakes = {"2": 200.0, "4": 160.0}
     stated = ring_main_mesh(pipes=_pipes(TWO_LOOPS), offtakes_m3_h=offtakes, supply_node="0",

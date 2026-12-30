@@ -248,6 +248,17 @@ def test_reference_compare_hand_cases_and_refusals():
     assert "amplitude" in rc["infinite_amplitude_refusal"] and "amplitude" in rc["bool_amplitude_refusal"]
 
 
+@pytest.mark.parametrize("path", [
+    REPORT / "README.md", ROOT / "changelog.d/7107-reference-compare-report-h.md",
+])
+def test_boolean_amplitude_history(path):
+    if path.parent.name == "changelog.d" and not path.exists():
+        path = ROOT / "CHANGELOG.md"  # Fragments are folded at release.
+    summary = " ".join(path.read_text(encoding="utf-8").split())
+    assert "`amplitude=True` was read as 1 m" in summary
+    assert "infinite amplitude returned NaN" in summary
+
+
 def test_committed_reference_compare_results_match_hand_case():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert data["reference_compare"]["cases"]["negative"]["nrmse"] == pytest.approx([2.0, 2.0], abs=1e-12)
