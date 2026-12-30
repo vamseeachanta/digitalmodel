@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="8d0064e4232f7497c1bd0917328f3da1f5b9cd73",
+    reviewed_revision="dc0112f836af680162b8cc3477656a7682a95d1d",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -61,7 +61,7 @@ SPEC = kit.ReportSpec(
              {"revision": "K", "date": "2026-12-30", "change":
               "The tag and line-number text check of revision I uses the shared validator "
               "digitalmodel.common.validate.text, and section 2 names the NumPy dependency it loads. "
-              "The worked results are unchanged. The reviewed revision is MERGESHA, the merge commit of the pull request "
+              "The worked results are unchanged. The reviewed revision is dc0112f8, the merge commit of the pull request "
               "branch that combines this check with revision J."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"

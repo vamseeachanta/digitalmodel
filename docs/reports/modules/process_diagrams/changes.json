@@ -48,5 +48,10 @@
     "change": "Bind revision I to its squash commit 8d0064e4 on main. Worked values are unchanged.",
     "date": "2026-12-29",
     "revision": "J"
+  },
+  {
+    "change": "The tag and line-number text check of revision I uses the shared validator digitalmodel.common.validate.text, and section 2 names the NumPy dependency it loads. The worked results are unchanged. The reviewed revision is dc0112f8, the merge commit of the pull request branch that combines this check with revision J.",
+    "date": "2026-12-30",
+    "revision": "K"
   }
 ]
