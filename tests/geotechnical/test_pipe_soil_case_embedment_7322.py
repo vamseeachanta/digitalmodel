@@ -109,6 +109,28 @@ def test_computed_embedment_preserves_unresolved_seabed_methods():
         assert result["gaps"] == ["vertical_embedment"]
 
 
+@pytest.mark.parametrize("seabed, key", [
+    ("test_clay", "su_mudline_pa"),
+    ("test_clay", "su_gradient_pa_per_m"),
+    ("test_clay", "total_unit_weight_n_per_m3"),
+    ("test_sand", "total_unit_weight_n_per_m3"),
+    ("test_sand", "critical_state_friction_angle_deg"),
+])
+def test_explicit_gap_overrides_numeric_soil_value(seabed, key):
+    inputs = synthetic_inputs()
+    reason = "estimate only, not established for this depth"
+    inputs.seabeds[seabed].gaps[key] = reason
+    case = pipe_soil_case_matrix(
+        PIPES, [seabed], ["empty"], inputs, water_unit_weight_kn_m3=WATER,
+        water_unit_weight_source=WATER_SOURCE,
+    )[0]
+    assert case["soil"]["values"][key]["value"] > 0
+    result = case["pipe_soil"]["embedment"]
+    assert result["status"] == "not established"
+    assert result["missing"] == {key: reason}
+    assert "penetration_m" not in result
+
+
 def test_committed_seabeds_name_the_missing_inputs():
     wired = pipe_soil_case_matrix(PIPES, load_cases=("empty",),
                                   water_unit_weight_kn_m3=WATER,

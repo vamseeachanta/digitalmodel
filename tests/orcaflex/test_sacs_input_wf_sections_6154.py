@@ -144,3 +144,9 @@ def test_member2_with_global_offsets_card_differs_from_flag_1():
     # The same six numbers read in global axes (flag 1) give other end points.
     flag1 = parse_sacinp(_deck_with("MEMBER1 101 102 DIM"))
     assert flag1.find_member("101", "102").offset_a_m == pytest.approx((0.20, 0.10, 0.05), abs=1e-12)
+
+
+def test_overflowing_flange_inertia_is_an_input_error():
+    # The width fits the card but its cube exceeds the floating point range.
+    with pytest.raises(SacsInputError, match="SECT WF"):
+        parse_sacinp(_plain_member_deck().replace(" 12.00", " 1e110"))

@@ -431,8 +431,11 @@ def case_embedment(
     seawater unit weight. Values come from the case's soil record only; a
     missing or not-established input gives ``status`` ``not established`` and
     ``missing`` names each input with its reason. A weight beyond the method
-    limit is also ``not established``. Touchdown load concentration and
-    dynamic lay effects are excluded (see ``pipe_embedment``).
+    limit is also ``not established``.
+
+    Only ``touchdown`` includes touchdown load concentration through the lay
+    factor. Both ``static`` and ``method1`` exclude it. All three methods
+    exclude dynamic lay effects (see ``pipe_embedment``).
     """
     from .pipe_embedment import (
         PipeEmbedmentError,
@@ -466,11 +469,14 @@ def case_embedment(
     got: dict[str, float] = {}
     missing: dict[str, str] = {}
     for key, factor in _EMBEDMENT_INPUTS[drainage]:
+        if key in gaps:
+            missing[key] = gaps[key] or NOT_ESTABLISHED
+            continue
         v = (values.get(key) or {}).get("value")
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             got[key] = float(v) * factor
         else:
-            missing[key] = ((values.get(key) or {}).get("reason") or gaps.get(key)
+            missing[key] = ((values.get(key) or {}).get("reason")
                             or "no row in the seabed record")
     lay: dict[str, float] = {}
     if method == "touchdown":

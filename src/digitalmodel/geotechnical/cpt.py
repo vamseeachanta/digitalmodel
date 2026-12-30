@@ -257,7 +257,7 @@ def _normalise_row(
         return unavailable(
             "normalisation requires positive qn, fs and effective stress"
         )
-    # R09 eqs. 5-7: base-10 logs; Fr is percent; n starts at the clay value 1.
+    # R09 eqs. 2 and 5-7: base-10 logs; Fr is percent; n starts at the clay value 1.
     # Log-space arithmetic prevents intermediate stress-ratio underflow.
     try:
         log_fr = log10(row.fs_pa) - log10(row.qn_pa) + 2  # percent: log10(100)=2
@@ -292,7 +292,7 @@ def normalise_cpt(
     iteration_tolerance: float = 1e-10,
     max_iterations: int = 200,
 ) -> tuple[NormalisedCPT, ...]:
-    """Compute Qtn, Fr and Ic using R09 equations 5-7, or fixed n=1 (1990).
+    """Compute Qtn, Fr and Ic using R09 equations 2 and 5-7, or fixed n=1 (1990).
 
     Reference pressure 100 kPa is printed in G22 fig. 22 p. 29. The iteration
     tolerance and iteration budget are software controls, not engineering limits.
@@ -741,7 +741,7 @@ def to_database_rows(
         correction = f"qt=qc+u2(1-a); qn=qt-sigma_v; Rf=100fs/qt; Bq=(u2-u0)/qn; {GUIDE_SOURCE}, pp. 18,31-32"
         normalisation = (
             f"Interpretation of cone penetration tests — a unified approach (2009), "
-            f"eqs. 5-7; method={point.method}; pa={point.atmospheric_pressure_pa:g} Pa; "
+            f"eqs. 2 and 5-7; method={point.method}; pa={point.atmospheric_pressure_pa:g} Pa; "
             f"iterations={point.iterations}"
         )
         drainage_method = (
