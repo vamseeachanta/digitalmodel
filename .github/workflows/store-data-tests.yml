@@ -44,7 +44,7 @@ jobs:
           cache: pip
           cache-dependency-path: uv.lock
       - name: Install test dependencies
-        # Same constraints as the [test] extra in pyproject.toml (#2554).
-        run: python -m pip install "pytest>=7.4.3,<9.0.0" "pytest-asyncio==1.5.0" "pyyaml>=6.0.0,<7.0.0"
+        # Match pyproject.toml, including NumPy for the invalid path cases in test_qualify.py.
+        run: python -m pip install "pytest>=7.4.3,<9.0.0" "pytest-asyncio==1.5.0" "pyyaml>=6.0.0,<7.0.0" "numpy>=1.24.0,<2.0.0"
       - name: Test retrieval and manifest
         run: python -m pytest tests/data

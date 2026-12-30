@@ -37,3 +37,7 @@ The independent hand checks are in
 The rebuild, payload, display and digest checks are in
 `tests/reporting/test_offshore_resilience_module_report.py`.
 Passing arithmetic cases do not establish operational approval.
+
+## Continual improvement
+
+Validate the illustrative construction fatigue budget against project-specific fatigue assessments.
