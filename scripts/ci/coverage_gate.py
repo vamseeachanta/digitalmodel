@@ -199,9 +199,14 @@ def sample(values):
 
 
 def read_nodes(path, issues, side, call_outcomes=None):
+    """Read a JUnit Path for the before or after run, adding issues to sets by reason.
+
+    Optional call records map pytest node IDs to passed, failed or skipped strings.
+    """
     nodes, teardown = {}, set()
     if call_outcomes is not None and (not isinstance(call_outcomes, dict)
-            or any(not isinstance(node, str) or state not in ("passed", "failed", "skipped")
+            or any(not isinstance(node, str) or not isinstance(state, str)
+                   or state not in ("passed", "failed", "skipped")
                    for node, state in call_outcomes.items())):
         raise ValueError(f"{path}: invalid call-phase record")
     if path.stat().st_size == 0:
@@ -244,12 +249,15 @@ def read_nodes(path, issues, side, call_outcomes=None):
                 issues["collection error"].add(node)
             standalone_teardown = (error is not None
                                    and (error.get("message") or "").startswith("failed on teardown"))
+            call_passed = call_outcomes is not None and call_outcomes.get(node) == "passed"
             if combined_skip_error:
+                if call_passed:
+                    raise ValueError(f"{path}: recorded pass contradicts JUnit skip for {node}")
                 extra += 1  # Both the skipped call and teardown error contribute to pytest's total.
             elif standalone_teardown or skip is not None:
                 if call_outcomes is None:
                     ambiguous += 1  # XML alone cannot establish a preceding passed call.
-                elif call_outcomes.get(node) == "passed":
+                elif call_passed:
                     extra += 1
             if tags == ["failure"]:
                 call_failures.add(node)
@@ -426,9 +434,8 @@ def write_report(args, text):
     """Write UTF-8 text (str) to the compare namespace's report (Path).
 
     Protect current and repeated input paths (str or Path) from args and
-    args.supplied. Optional paths may be absent or None. An uninspectable
-    directory may contain evidence under either spelling of the report path
-    or under another hard link.
+    args.supplied. Optional paths may be absent or None. Protect unlisted
+    directories along the report path, including aliases and hard links.
     """
     inputs, unlisted = set(), set()
     supplied = getattr(args, "supplied", None) or {}
@@ -449,17 +456,20 @@ def write_report(args, text):
             except OSError:
                 unlisted.add(path)
 
-    # abspath preserves the named directory even if a child links outside it.
     # Non-strict realpath keeps the unresolved suffix of a link loop.
-    named_report = Path(os.path.abspath(args.report))
     report = Path(os.path.realpath(args.report))
+    # A link can enter an evidence directory and a second link can lead out.
+    # Resolve each prefix before normalizing any ".." in the remaining path.
+    report_paths = {report}
+    if unlisted:
+        for parent in args.report.parents:
+            partial = Path(os.path.realpath(parent)) / args.report.relative_to(parent)
+            report_paths.add(Path(os.path.normpath(partial)))
     exists = report.exists()
     linked = exists and report.stat().st_nlink != 1
     for path in inputs:
         target = Path(os.path.realpath(path))
-        if path in unlisted and (
-            linked or named_report.is_relative_to(os.path.abspath(path)) or report.is_relative_to(target)
-        ):
+        if path in unlisted and (linked or any(p.is_relative_to(target) for p in report_paths)):
             raise ValueError(f"--report may overlap unlisted input {path}")
         conflict = target == report
         if exists and not conflict:

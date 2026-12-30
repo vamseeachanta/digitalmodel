@@ -422,6 +422,14 @@ def test_call_phase_evidence_rejects_wrong_native_total(tmp_path, called, total)
         read_nodes(report, defaultdict(set), "after", calls)
 
 
+def test_call_outcome_must_be_text():
+    import numpy as np
+
+    calls = {"test_pair.py::test_after_pass": np.array(["passed"])}
+    with pytest.raises(ValueError, match="invalid call-phase record"):
+        read_nodes(FIXTURES / "teardown-phases/after-pass.xml", defaultdict(set), "after", calls)
+
+
 def test_collect_diagnoses_missing_options(tmp_path, monkeypatch, capsys):
     namespace = gate.collect.__globals__
     monkeypatch.setitem(namespace, "tree_record", lambda _: {})
@@ -647,6 +655,31 @@ def verdict(args, monkeypatch, extra):
         return exc.code
 
 
+def test_skipped_call_with_teardown_error_rejects_stale_pass(tmp_path, monkeypatch):
+    args = comparison(tmp_path, "consolidation")
+    for side in ("before", "after"):
+        shutil.copytree(FIXTURES / "teardown/before/py", tmp_path / side / "py", dirs_exist_ok=True)
+    after = tmp_path / "after/py"
+    tree = ElementTree.parse(after / "junit.xml")
+    suite = tree.find("testsuite")
+    failure, teardown, _ = suite.findall("testcase")
+    suite.remove(failure)
+    teardown.insert(0, ElementTree.Element("skipped", message="optional"))
+    # The skipped call and its teardown error count separately, plus test_two's skip.
+    suite.attrib.update(tests="3", failures="0", skipped="2")
+    tree.write(after / "junit.xml")
+    env = after / "env.json"
+    record = json.loads(env.read_text())
+    record["call_outcomes"] = {"test_pair.py::test_one": "passed"}
+    env.write_text(json.dumps(record))
+
+    report = tmp_path / "report.md"
+    assert verdict(args + ["--report", str(report)], monkeypatch, []) == 2
+    content = report.read_text()
+    assert "FAIL (invalid input)" in content
+    assert "test_pair.py::test_one" in content
+
+
 @pytest.mark.parametrize("kind", ["selection", "consolidation", "removal"])
 @pytest.mark.parametrize("fault", ["stat", "loop"])
 @pytest.mark.parametrize("extra", [[], ["--mapping"]])
@@ -694,6 +727,34 @@ def test_unlisted_directory_protects_symlinked_environment(tmp_path, monkeypatch
     deny_listing(monkeypatch, blocked)
     monkeypatch.chdir(tmp_path)
     assert verdict(args + ["--report", report], monkeypatch, extra) == 2
+    assert evidence.read_bytes() == original
+
+
+@pytest.mark.parametrize("kind", ["consolidation", "removal"])
+@pytest.mark.parametrize("extra", [[], ["--mapping"]])
+@pytest.mark.parametrize("report_root", [
+    "before",
+    pytest.param("via/..", marks=pytest.mark.skipif(os.name == "nt", reason="Windows normalizes .. before links")),
+])
+def test_unlisted_alias_protects_linked_environment(tmp_path, monkeypatch, kind, extra, report_root):
+    args = comparison(tmp_path, kind)
+    before = tmp_path / "before"
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    environment = (before / "py").rename(archive / "py")
+    (before / "py").symlink_to(environment, target_is_directory=True)
+    current = tmp_path / "current"
+    current.symlink_to(before, target_is_directory=True)
+    if report_root == "via/..":
+        (before / "sub").mkdir()
+        (tmp_path / "via").symlink_to(before / "sub", target_is_directory=True)
+    args[args.index("--before") + 1] = str(current)
+    deny_listing(monkeypatch, current)
+    evidence = environment / "junit.xml"
+    original = evidence.read_bytes()
+
+    report = tmp_path / report_root / "py/junit.xml"
+    assert verdict(args + ["--report", str(report)], monkeypatch, extra) == 2
     assert evidence.read_bytes() == original
 
 
