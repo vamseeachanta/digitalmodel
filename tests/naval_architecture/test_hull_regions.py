@@ -236,16 +236,24 @@ def test_weld_bound_is_local_to_the_component_and_accepts_a_repaired_seam() -> N
                                 weld_displacements=[0] * (len(FIN) - 1) + [bad])
 
 
-def test_missing_x_at_every_vertex_is_refused(tmp_path: Path) -> None:
-    for xmin in (-1, -2):
-        box = closed_box((xmin, 1), (-0.5, 0.5), (1, 3))
-        fin = [
-            tuple(np.ma.array(p, mask=[True, False, False]) for p in tri)
-            for tri in box
-        ]
-        with pytest.raises(ValueError, match="coordinates"):
-            ingest(tmp_path, appendages={"fin": fin})
-        assert not list(tmp_path.iterdir())
+@pytest.mark.parametrize("region", ["hull", "fin"])
+@pytest.mark.parametrize("stretch", [1, 2])
+def test_missing_x_at_every_vertex_is_refused(tmp_path: Path, region: str, stretch: int) -> None:
+    # Both hidden shapes are valid solids. No hidden x may reach the export.
+    if region == "hull":
+        box = closed_box((0, 20 * stretch), (-3, 3), (0, 4))
+    else:
+        box = closed_box((-stretch, 1), (-0.5, 0.5), (1, 3))
+    masked = [
+        tuple(np.ma.array(p, mask=[True, False, False]) for p in tri)
+        for tri in box
+    ]
+    with pytest.raises(ValueError, match="coordinates"):
+        if region == "hull":
+            ingest_triangles(masked, tmp_path, units_in="m", forward="+x", draft_m=DRAFT)
+        else:
+            ingest(tmp_path, appendages={"fin": masked})
+    assert not list(tmp_path.iterdir())
 
 
 def test_read_only_hull_keeps_previous_fin(tmp_path: Path) -> None:

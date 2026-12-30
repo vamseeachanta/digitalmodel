@@ -78,6 +78,7 @@ def test_wrong_value_fails_oracle():
 
 @pytest.mark.parametrize("source", [
     "IIW FAT80, 80 MPa at 2 million cycles, m=3",
+    "IIW FAT class 80, 80 MPa at 2 million cycles, m=3",
     "https://doi.org/10.1016/j.matdes.2015.04.046",
     "10.1016/j.matdes.2015.04.046 section 3.2.1 / Figure 16, IIW FAT80",
 ])
@@ -110,7 +111,9 @@ def test_fat80_source_rejects_doubled_life(tmp_path, source, retry):
             validate_document(doc, "fatigue")
     adapter.read.assert_called_once()
 
-    doc["sn_curve"]["source"] = "Synthetic FAT800, record 528620, 10.1016/j.matdes.2015.04.0460"
+    doc["sn_curve"]["source"] = (
+        "Synthetic FAT800, FAT class 800, record 528620, 10.1016/j.matdes.2015.04.0460"
+    )
     validate_document(doc, "fatigue")
 
 
