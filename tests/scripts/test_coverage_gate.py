@@ -611,3 +611,110 @@ def test_collect_native_phase_evidence(tmp_path, clone_template, setup_only, out
     assert read_nodes(evidence / "junit.xml", defaultdict(set), "after", expected_calls) == {
         "test_pair.py::test_one": (state, "optional" if state == "skipped" else {"teardown"})}
     assert result.returncode == (1 if setup_only or state == "failed" else 0)
+
+
+def comparison(tmp_path, kind):
+    for side in ("before", "after"):
+        shutil.copytree(FIXTURES / "reference", tmp_path / side / "py")
+    defaults = FIXTURES / "defaults"
+    args = [str(GATE), "compare", "--kind", kind, "--before", str(tmp_path / "before"),
+            "--after", str(tmp_path / "after"), "--commit", SHA,
+            "--touched-modules", str(defaults / "touched-modules.json")]
+    for name in ("closure", "pr-path-nodes", "nightly-path-nodes"):
+        args += ["--" + name, str(defaults / f"{name}.json")]
+    if kind == "removal":
+        (tmp_path / "mapping.json").write_text("{}")
+        args += ["--mapping", str(tmp_path / "mapping.json")]
+    return args
+
+
+def deny_listing(monkeypatch, blocked):
+    iterdir = Path.iterdir
+
+    def listing(path):
+        if path == blocked:
+            raise PermissionError(13, "Access is denied", str(path))
+        return iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", listing)
+
+
+def verdict(args, monkeypatch, extra):
+    monkeypatch.setattr(sys, "argv", [*args, *extra])
+    if not extra:
+        return gate.main()
+    with pytest.raises(SystemExit) as exc:
+        gate.main()
+    return exc.value.code
+
+
+@pytest.mark.parametrize("kind", ["consolidation", "removal"])
+@pytest.mark.parametrize("extra", [[], ["--mapping"]])
+def test_unreadable_evidence_directory_replaces_pass(tmp_path, monkeypatch, kind, extra):
+    args = comparison(tmp_path, kind)
+    report = tmp_path / "result.md"
+    args += ["--report", str(report)]
+    assert verdict(args, monkeypatch, []) == 0
+    assert report.read_text().splitlines()[0].endswith(": PASS")
+
+    blocked = tmp_path / "blocked"
+    shutil.copytree(FIXTURES / "reference", blocked / "py")
+    deny_listing(monkeypatch, blocked)
+    args[args.index("--before") + 1] = str(blocked)
+    assert verdict(args, monkeypatch, extra) == 2
+    reason = "invalid usage" if extra else "invalid input"
+    assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: FAIL ({reason})"
+
+
+@pytest.mark.parametrize("link", ["inside", "hard link"])
+def test_unreadable_evidence_directory_may_hold_report(tmp_path, monkeypatch, link):
+    args = comparison(tmp_path, "consolidation")
+    blocked = tmp_path / "before"
+    evidence = blocked / "py/junit.xml"
+    report = evidence if link == "inside" else tmp_path / "result.md"
+    if link == "hard link":
+        report.hardlink_to(evidence)
+    original = evidence.read_bytes()
+    deny_listing(monkeypatch, blocked)
+    assert verdict(args + ["--report", str(report)], monkeypatch, ["--mapping"]) == 2
+    assert evidence.read_bytes() == original
+
+
+@pytest.mark.parametrize("extra", [[], ["--mapping"]])
+def test_invalid_path_syntax_replaces_pass(tmp_path, monkeypatch, extra):
+    folder = FIXTURES / "saving"
+    report = tmp_path / "result.md"
+    args = [str(GATE), "compare", "--kind", "selection", "--before", str(folder / "before.json"),
+            "--after", str(folder / "after.json"), "--closure", str(folder / "closure.json"),
+            "--report", str(report), "--commit", SHA]
+    assert verdict(args, monkeypatch, []) == 0
+    assert report.read_text().splitlines()[0].endswith(": PASS")
+
+    samefile = Path.samefile
+
+    def invalid_name(path, other):
+        if "*" in str(other):
+            # Windows refuses wildcard characters in a file name (WinError 123).
+            raise OSError(22, "The filename syntax is incorrect", str(other))
+        return samefile(path, other)
+
+    monkeypatch.setattr(Path, "samefile", invalid_name)
+    args[args.index("--before") + 1] = "*.json"
+    assert verdict(args, monkeypatch, extra) == 2
+    reason = "invalid usage" if extra else "invalid input"
+    assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: FAIL ({reason})"
+
+
+def test_invalid_path_syntax_keeps_hard_link_protection(tmp_path, monkeypatch):
+    folder = FIXTURES / "saving"
+    closure = tmp_path / "closure.json"
+    closure.write_bytes((folder / "closure.json").read_bytes())
+    report = tmp_path / "result.md"
+    report.hardlink_to(closure)
+    original = closure.read_bytes()
+    monkeypatch.setattr(Path, "samefile", lambda path, other: (_ for _ in ()).throw(OSError(22, "syntax")))
+    args = [str(GATE), "compare", "--kind", "selection", "--before", "*.json",
+            "--after", str(folder / "after.json"), "--closure", str(closure),
+            "--report", str(report), "--commit", SHA]
+    assert verdict(args, monkeypatch, ["--mapping"]) == 2
+    assert closure.read_bytes() == original

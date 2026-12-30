@@ -429,8 +429,10 @@ def write_report(args, text):
 
     Besides each current value, every value recorded in args.supplied (from
     locate) is protected, so a later repeated input cannot hide an earlier one.
+    An input that cannot be listed or compared (no permission, invalid name) is
+    separate only when the report lies outside it and has no other hard link.
     """
-    inputs = []
+    inputs, unlisted = [], []
     supplied = getattr(args, "supplied", None) or {}
     for name in COMPARE_INPUTS:
         values = [*supplied.get(name, []), getattr(args, name.replace("-", "_"), None)]
@@ -440,11 +442,17 @@ def write_report(args, text):
                 inputs.append(path / "selected-shards.json")
                 if getattr(args, "kind", None) == "selection":
                     continue
-                for env in path.iterdir():
-                    if env.is_dir():
-                        inputs.extend(env / filename for filename in EVIDENCE_FILES)
+                try:
+                    inputs.extend(env / filename for env in path.iterdir() if env.is_dir()
+                                  for filename in EVIDENCE_FILES)
+                except OSError:
+                    unlisted.append(path)
     report = args.report.resolve()
     exists = report.exists()
+    linked = exists and report.stat().st_nlink != 1
+    for path in unlisted:
+        if linked or report.is_relative_to(path.resolve()):
+            raise ValueError(f"--report may overlap unlisted input {path}")
     for path in inputs:
         conflict = path.resolve() == report
         if exists and not conflict:
@@ -452,10 +460,9 @@ def write_report(args, text):
                 conflict = report.samefile(path)
             except (FileNotFoundError, NotADirectoryError):
                 continue
-            except PermissionError:
-                # A distinct, inaccessible path could still be a hard link.
-                if report.stat().st_nlink != 1:
-                    raise
+            except OSError:
+                # A distinct path that cannot be compared could still be a hard link.
+                conflict = linked
         if conflict:
             raise ValueError(f"--report conflicts with input {path}")
     args.report.write_text(text, encoding="utf-8")
