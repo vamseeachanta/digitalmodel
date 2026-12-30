@@ -367,6 +367,18 @@ def test_header_only_forbidden_column(tmp_path, ban):
             catalog.load("wall", validate=True)
 
 
+def test_empty_frame_requires_a_measurement_even_when_both_alternatives_match(tmp_path):
+    columns = ["wall_mm", "wall_in"]
+    schema = {"anyOf": [
+        {"properties": {name: {"type": "number"}}, "required": [name]} for name in columns
+    ]}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    strict = SchemaValidator(tmp_path, strict=True)
+    with pytest.raises(SchemaValidationError, match="measurement"):
+        strict.validate(pd.DataFrame(columns=columns), "wall.json")
+    assert strict.validate(pd.DataFrame({"wall_mm": [np.int32(10)]}), "wall.json")
+
+
 def test_empty_frame_distinguishes_optional_and_required_measurements(tmp_path):
     schema = {"type": "object", "properties": {
         "name": {"type": "string"}, "wall": {"$ref": "#/$defs/count"},

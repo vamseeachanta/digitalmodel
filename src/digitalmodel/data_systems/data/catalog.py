@@ -216,13 +216,17 @@ class SchemaValidator:
                             except (TypeError, ValueError) as exc:
                                 raise ValidationError(str(exc)) from exc
                 validator.validate(record)
-                if header_only and measurements:
-                    # Check names first, then ask whether the remaining fields
-                    # alone can satisfy the same required/alternative rules.
-                    metadata = {k: v for k, v in header.items() if v not in measurements}
-                    if not validator.is_valid(metadata):
-                        raise ValidationError("Required measurements need at least one data row",
-                                              validator="required")
+                if header_only:
+                    # anyOf can stop at its first match. Removing that branch's
+                    # numeric columns can expose another measurement requirement.
+                    metadata = header
+                    while measurements.intersection(metadata.values()):
+                        metadata = {k: v for k, v in metadata.items() if v not in measurements}
+                        if not validator.is_valid(metadata):
+                            raise ValidationError(
+                                "Required measurements need at least one data row",
+                                validator="required",
+                            )
             except ValidationError as e:
                 location = f"header ({e.validator})" if header_only else f"row {index}"
                 message = f"Validation failed at {location}: {e.message}"
