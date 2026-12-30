@@ -623,3 +623,15 @@ def test_unpaired_face_at_a_contact_edge_is_refused():
     hull.append((a, b, (0, 10, 1)))
     with pytest.raises(ValueError, match="non.manifold"):
         hydrostatics_at(hull, draft_m=5)
+
+
+def test_refined_bottom_patch_keeps_the_displacement():
+    # Split one bottom triangle into four. Its new edges do not match the
+    # original neighbours, so the patch and the rest are open components.
+    h = _box(0, 100, -10, 10, 1, 11)
+    a, b, c = h[0]
+    m, n, p = (50, -10, 1), (100, 0, 1), (50, 0, 1)
+    mesh = [tri[::-1] for tri in [(a, m, p), (m, b, n), (n, c, p), (m, n, p)] + h[1:]]
+    rows = hydrostatic_table(mesh, [3, 5, 7])
+    # 100 m x 20 m x draft x 1.025 t/m3: 6,150, 10,250 and 14,350 t.
+    assert [r.displacement_t for r in rows] == pytest.approx([6150, 10250, 14350])

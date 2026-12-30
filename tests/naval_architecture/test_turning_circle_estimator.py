@@ -297,7 +297,7 @@ def test_turning_sidecar_collision_preserves_files(tmp_path):
     r = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
     name = "turning_circle_results.json"
     (tmp_path / name).write_text("prior")
-    r["metadata"]["sidecars"]["artifact_manifest"] = "./" + name
+    r["metadata"]["sidecars"]["artifact_manifest"] = name
     with pytest.raises(ValueError, match="collid"):
         tc.write_turning_circle_results(r, tmp_path, ("json",), ())
     assert (tmp_path / name).read_text() == "prior"
@@ -317,6 +317,26 @@ def test_turning_hard_link_collision_preserves_all_files(tmp_path):
         tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
     assert metrics.read_text() == manifest.read_text() == "prior"
     assert set(tmp_path.iterdir()) == {metrics, manifest}
+
+
+@pytest.mark.parametrize("name", [
+    "turning_circle_metrics.csv/manifest.json",
+    "reports/manifest.json",
+    r"reports\manifest.json",
+])
+def test_turning_sidecar_in_a_subdirectory_preserves_files(tmp_path, name):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    raw = tc.load_packaged_turning_circle_yaml().raw
+    raw["outputs"]["sidecars"]["artifact_manifest"] = name
+    result = tc.run_turning_circle_sweep(tc.validate_turning_circle_input(raw))
+    prior = [tmp_path / f"turning_circle_{key}.csv" for key in ("time_history", "metrics")]
+    for path in prior:
+        path.write_bytes(b"prior")
+    with pytest.raises(ValueError, match="file name"):
+        tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
+    assert [path.read_bytes() for path in prior] == [b"prior", b"prior"]
+    assert set(tmp_path.iterdir()) == set(prior)
 
 
 @pytest.mark.parametrize("name", [

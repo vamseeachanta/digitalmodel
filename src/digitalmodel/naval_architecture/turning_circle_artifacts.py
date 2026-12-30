@@ -8,7 +8,7 @@ import csv
 import json
 import math
 from functools import partial
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Iterable
 
 from digitalmodel.common.validate import finite, finite_values
@@ -97,7 +97,7 @@ def write_turning_circle_results(
     Only a warning row may have an entire missed crossing group set to null.
     JSON also requires metadata and a list of cases. Pass iterables of table
     (csv/json) and chart (png/html) names, or empty iterables to skip either.
-    Sidecar names must be nonblank and unambiguous on Windows.
+    Sidecar names must be bare file names, nonblank and unambiguous on Windows.
     """
     if not isinstance(result, dict):
         raise ValueError("result must be a turning-circle sweep dictionary")
@@ -127,6 +127,10 @@ def write_turning_circle_results(
         name = sidecar_names.get(key, default)
         if not isinstance(name, str) or PureWindowsPath(name).name in ("", ".."):
             raise ValueError(f"{key} must name a file")
+        # Keep every output in output_dir, so no planned file can be the parent
+        # of another and no missing subdirectory can stop the run part-way.
+        if PureWindowsPath(name).name != name or PurePosixPath(name).name != name:
+            raise ValueError(f"{key} must be a file name in output_dir, not a path")
         sidecars[key] = output_path / name
     headers = {"time_history": TIME_HISTORY_HEADERS, "metrics": METRICS_HEADERS}
     tables = {}

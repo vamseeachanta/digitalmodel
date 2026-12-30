@@ -313,6 +313,8 @@ def orient_consistently(
     its outward direction independently. An edge with more than two incident
     faces can join separate hulls. Follow only two-face edges and require each
     hull to contribute one opposite pair at every contact it touches.
+    A component with an open edge has no volume of its own, so all open
+    components keep their relative input winding and share one sense.
 
     Accept an empty sequence or finite real coordinates of shape (n, 3, 3).
     ``quantise`` is the integer number of decimal places for matching vertices.
@@ -351,11 +353,13 @@ def orient_consistently(
 
     flipped = [False] * len(faces)
     seen = [False] * len(faces)
+    open_faces: List[int] = []
     for seed in range(len(faces)):
         if seen[seed]:
             continue
         seen[seed] = True
         component = []
+        is_open = False
         contacts: Dict[Tuple[int, int], List[int]] = defaultdict(list)
         stack = [seed]
         while stack:
@@ -369,6 +373,7 @@ def orient_consistently(
             for a, b in directed:
                 key = (a, b) if a < b else (b, a)
                 incident = edge_map[key]
+                is_open = is_open or len(incident) == 1
                 if len(incident) > 2:
                     contacts[key].append(a)
                     continue
@@ -385,9 +390,17 @@ def orient_consistently(
         for edge, starts in contacts.items():
             if len(starts) != 2 or starts[0] == starts[1]:
                 raise ValueError(f"tris have an ambiguous non-manifold edge {edge}")
-        if math.fsum(_flux_z(oriented[n], 0.0) for n in component) < 0.0:
+        if is_open:
+            open_faces.extend(component)
+        elif math.fsum(_flux_z(oriented[n], 0.0) for n in component) < 0.0:
             for n in component:
                 oriented[n] = oriented[n][::-1]
+    # An open component has no volume of its own, for example a refined patch
+    # whose split edges do not match its neighbours. Keep the open components'
+    # input winding relative to each other and choose one sense for all of them.
+    if math.fsum(_flux_z(oriented[n], 0.0) for n in open_faces) < 0.0:
+        for n in open_faces:
+            oriented[n] = oriented[n][::-1]
     return oriented
 
 
