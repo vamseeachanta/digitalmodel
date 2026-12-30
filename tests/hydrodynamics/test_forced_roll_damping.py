@@ -101,3 +101,59 @@ def test_constant_moment_does_not_bias_damping_between_samples():
     roll = 0.1 * np.sin(omega * t)
     moment = offset - b44 * 0.1 * omega * np.cos(omega * t)
     assert forced_roll_coefficients(t, roll, moment, omega).damping == pytest.approx(b44, rel=2e-2)
+
+
+def test_rounded_decay_extrema():
+    t = np.arange(0, 60.01, 0.1)
+    omega = 2 * math.pi / 10
+    fit = decay_coefficients(t, np.round(10 * np.exp(-0.03*t) * np.cos(omega*t), 2))
+    assert fit.period == pytest.approx(10, rel=0.005)
+    assert fit.r == pytest.approx(0.03 / math.hypot(0.03, omega), rel=0.01)
+
+
+def test_interrupted_harmonic_with_constant_moment():
+    # The 0.6 s gap is below T/16 but biases a separate sine/cosine projection.
+    t = np.delete(np.linspace(0, 60, 601), np.s_[300:305])
+    omega = 2 * math.pi / 10
+    result = forced_roll_coefficients(
+        t, 0.1 * np.sin(omega*t), 1000 - 10 * omega * np.cos(omega*t), omega
+    )
+    assert result.damping == pytest.approx(10 / 0.1)
+
+
+def test_stationary_roll():
+    t = np.linspace(0, 60, 601)
+    with pytest.raises(ForcedRollDataError, match="first-harmonic"):
+        forced_roll_coefficients(t, np.full_like(t, 0.1), np.full_like(t, 50), math.pi / 5)
+
+
+def test_adaptive_quadratic_damping_weights_elapsed_time():
+    omega = math.pi / 5
+    t = np.arange(1201) * 0.05
+    t = t[(np.arange(len(t)) % 2 == 0) | (abs(np.cos(omega*t)) > 0.7)]
+    v = 0.1 * omega * np.cos(omega*t)
+    result = forced_roll_coefficients(t, 0.1 * np.sin(omega*t), -1875*v*abs(v), omega)
+    # ITTC 7.5-02-07-04.5 rev. 02, eq. (26), also integral |cos|^3 / integral cos^2.
+    expected = 1875 * 8 / (3 * math.pi) * 0.1 * omega
+    assert result.damping == pytest.approx(expected, rel=1e-4)
+
+
+def test_roll_fit_refuses_hidden_samples_and_invalid_scalars():
+    t = np.linspace(0, 60, 601)
+    roll = np.sin(t)
+    moment = -np.cos(t)
+    args = [t, roll, moment, np.int32(1), np.int32(2)]
+    assert forced_roll_coefficients(*args).damping == pytest.approx(1)
+    for bad in (True, np.bool_(True), np.ma.masked, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), None, np.nan, 1j, "1"):
+        for i in range(len(args)):
+            values = args.copy()
+            if i < 3:
+                values[i] = list(values[i])
+                values[i][10] = bad
+            else:
+                values[i] = bad
+            with pytest.raises(ForcedRollDataError):
+                forced_roll_coefficients(*values)
+    with pytest.raises(ForcedRollDataError):
+        forced_roll_coefficients(t, roll, np.full_like(t, np.nan), 1)

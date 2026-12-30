@@ -186,10 +186,10 @@ def test_rod_with_the_area_of_another_size_is_refused_by_name():
         rod_properties("D", "0.813")
 
 
-def test_eleven_rod_rows_beyond_three_percent_are_out_of_the_rod_list():
+def test_quarantined_rods_are_out_of_the_rod_list():
     catalog = load_catalog()
-    assert len(catalog.quarantined_rods) == 11
-    assert len(catalog.rods) + 11 == 719
+    assert len(catalog.quarantined_rods) == 12
+    assert len(catalog.rods) + 12 == 719
     for row in catalog.rods:
         nominal = math.pi * float(row.diameter_in) ** 2 / 4
         assert abs(float(row.area_in2) / nominal - 1) <= 0.03, row

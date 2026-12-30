@@ -441,3 +441,44 @@ def test_accuracy_uses_nearest_rank_for_small_samples():
     assert builder._stats([0.0, 0.2, 0.3, 0.6])["p99"] == 0.6
     with pytest.raises(ValueError, match="n must"):
         builder._accuracy({}, n=0)
+
+
+@pytest.mark.parametrize("name", ["gear", "gear_check"])
+def test_lookup_uses_gear_minima_at_actual_pull(name):
+    extra = {"dynamic_factor": 1} if name == "gear" else {"selected_mbl_t": 300}
+    grid = {"bp_t": [40, 70], **{k: [v] for k, v in extra.items()}}
+    result = tl.lookup_towline(tl.build_table(name, grid, refine=False), bp_t=55, **extra)
+    assert result.trusted
+    # N001 Table 11-18 and 11.13.3.5. 55 (220 - 55) / 60 = 151.25 tf.
+    if name == "gear":
+        assert result.values["n001_mbl_other_t"] == pytest.approx(151.25)
+        assert result.values["n001_leg_other_t"] == pytest.approx(151.25 * 1.25)
+        assert result.values["dnv2010_mbl_t"] == pytest.approx(55 * (3.64 - 0.016 * 55))
+        assert result.values["dnv2020_mbl_t"] == pytest.approx(55 * (2.625 - 55 * 9.80665 / 1600))
+    else:
+        assert result.values["required_mbl_t"] == pytest.approx(151.25)
+        assert result.values["required_leg_ulc_t"] == pytest.approx(151.25 * 1.25)
+        assert result.values["utilisation"] == pytest.approx(151.25 / 300)
+
+
+def test_lookup_utilisation_uses_actual_capacity():
+    table = tl.build_table("gear_check", {"bp_t": [55], "selected_mbl_t": [200, 400]})
+    result = tl.lookup_towline(table, ["utilisation"], bp_t=55, selected_mbl_t=300)
+    assert result.trusted and result.flags == {"towline_ok": True, "bridle_ok": True}
+    assert result.values == {"utilisation": pytest.approx(151.25 / 300)}
+
+
+@pytest.mark.parametrize("outputs", [None, ["resultant_n"]])
+def test_lookup_beam_resultant_matches_vector_sum(outputs):
+    point = dict(tow_speed_m_s=1, current_speed_m_s=0, wind_speed_m_s=25,
+                 water_area_m2=100, water_cd=1, air_area_m2=150, air_cd=1)
+    grid = {k: [v] for k, v in point.items()}
+    grid.update(water_area_m2=[0, 20000], air_area_m2=[0, 50000], water_cd=[0, 5], air_cd=[0, 5])
+    table = tl.build_table("drift_beam", grid, refine=False)
+    result = tl.lookup_towline(table, outputs, **point)
+    # Water velocity (-1, 0), wind (-1, 25). Sum drag vectors before taking the norm.
+    wind = 0.5 * 1.222 * 150 * math.hypot(1, 25)
+    assert result.trusted
+    assert result.values["resultant_n"] == pytest.approx(math.hypot(51250 + wind, 25 * wind))
+    if outputs:
+        assert list(result.values) == outputs

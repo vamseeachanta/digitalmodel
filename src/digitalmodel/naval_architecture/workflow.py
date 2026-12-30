@@ -69,7 +69,11 @@ class NavalArchitectureWorkflow:
     """Route selected naval architecture calculations through existing helpers."""
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(cfg, dict) or not isinstance(cfg.get("outputs", {}), dict):
+            raise ValueError("configuration and outputs must be mappings")
         workflow_cfg = cfg.get("naval_arch", {})
+        if not isinstance(workflow_cfg, dict):
+            raise ValueError("naval_arch must be a mapping")
         calculation = workflow_cfg.get("calculation")
         handlers = {
             "yaw_moment": self._run_yaw_moment,
@@ -80,7 +84,10 @@ class NavalArchitectureWorkflow:
             "hull_resistance": self._run_hull_resistance,
             "hull_seakeeping": self._run_hull_seakeeping,
         }
-        if calculation in handlers:
+        if isinstance(calculation, str) and calculation in handlers:
+            payload = workflow_cfg.get(calculation)
+            if not isinstance(payload, dict) or not isinstance(payload.get("outputs", {}), dict):
+                raise ValueError(f"{calculation} and its outputs must be mappings")
             # Each handler reads only its own block (#5415).
             refuse_unknown_keys("naval_arch", workflow_cfg, ("calculation", calculation))
             return handlers[calculation](cfg, workflow_cfg)

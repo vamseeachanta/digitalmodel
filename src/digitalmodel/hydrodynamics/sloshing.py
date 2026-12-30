@@ -217,7 +217,7 @@ OVAL_FILL_VALID = (0.15, 0.75)
 
 def _ellipse_equivalent_rectangle(width: float, height: float, fill_fraction: float):
     """
-    Equivalent-rectangle reduction of an elliptical / obround / horizontal-cylinder
+    Equivalent-rectangle reduction of an elliptical / horizontal-cylinder
     cross-section at a partial fill.
 
     Returns ``(a, b_s, h_eq)`` — semi-major (half-width) ``a``, the free-surface
@@ -239,7 +239,7 @@ def oval_tank_periods(
     width: float, height: float, fill_fraction: float, n_modes: int = 3, g: float = G_STD
 ) -> List[float]:
     """
-    Transverse sloshing natural periods (s) of an elliptical / obround / horizontal
+    Transverse sloshing natural periods (s) of an elliptical / horizontal
     cylindrical tank via the equivalent-rectangle method (Lamb, with the free-surface
     width and equivalent depth from the cross-section geometry at ``fill_fraction``).
 
@@ -323,6 +323,8 @@ def resonance_check(
         raise ValueError(f"tolerance must be a finite number >= 0, got {tolerance!r}")
     if not (math.isfinite(tolerance) and tolerance >= 0):
         raise ValueError(f"tolerance must be a finite number >= 0, got {tolerance!r}")
+    natural_periods = list(natural_periods)
+    excitation_periods = list(excitation_periods)
     for tn in natural_periods:
         _require_finite_positive(natural_period=tn)
     for te in excitation_periods:
@@ -330,8 +332,9 @@ def resonance_check(
     hits: List[float] = []
     for tn in natural_periods:
         for te in excitation_periods:
-            if abs(tn - te) / te <= tolerance:
-                hits.append(tn)
+            difference = abs(float(tn) - float(te)) / float(te)
+            if difference <= tolerance or math.isclose(difference, tolerance, rel_tol=1e-14):
+                hits.append(float(tn))
                 break
     return hits
 
@@ -366,6 +369,7 @@ def screen_tank(
     else:
         raise ValueError("geometry must be 'rectangular' or 'cylindrical'")
 
+    excitation_periods = [] if excitation_periods is None else list(excitation_periods)
     if not excitation_periods:
         # No excitation periods: resonance is not evaluated, not "absent" (HY-01).
         resonance_check([], [], resonance_tolerance)

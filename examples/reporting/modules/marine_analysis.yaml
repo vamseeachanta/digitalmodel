@@ -1,10 +1,12 @@
 slug: "marine_analysis"
 title: "Marine analysis module analysis"
 subtitle: "Closed-form simplified catenary: angle route, force route and fairlead forces"
-reviewed_revision: "e0161057e85cc044c559e530e0b22702a069544b"
+reviewed_revision: "a3b4965abd053285951ae8b32270c6c3225a20f1"
 report_test: "tests/reporting/test_marine_analysis_module_report.py"
 changes:
   - {"revision": "A", "date": "2026-12-25", "change": "Initial module report for #7846: API inventory of the closed-form simplified catenary (catenary/simplified.py), a synthetic line worked by hand through the angle and force routes and the fairlead forces, open findings F1 (missing dictionary keys escape as KeyError), F2 (conflicting inputs) and F3 (rest of the package not covered)."}
+  - {"revision": "B", "date": "2026-12-27", "change": "F2 closed for #7846: solve_catenary_dict refuses a q or X given with F that the force route does not reproduce within 0.0005 m, and keeps one that does, so a solved record can be solved again. The hand values H1 to H3 are unchanged."}
+  - {"revision": "C", "date": "2026-12-29", "change": "Revision B missed a conflicting q when angle_from_vertical_deg was also supplied. The force route now checks both angles independently (#7846, F2). The hand values H1 to H3 are unchanged."}
 sources:
   src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py: "[S] Closed-form catenary. Angle from vertical (deg), depth (m), weight (N/m) and tension (N) give geometry (m) and forces (N)."
   tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py: Angle datum checks
@@ -54,6 +56,6 @@ worked: |
   [H3] H = 100 000 − 500 × 100 = {force_horizontal_tension_N:3} N. a = 50 000/500 = {force_catenary_parameter_m:3} m. X = 100 × acosh(2) = 100 × ln(2 + √3) = {force_horizontal_distance_m:3} m. S = 100 × √3 = {force_arc_length_m:3} m. W = 500 × S = {force_weight_suspended_N:3} N. w/H = {force_shape_parameter_per_m:6} 1/m.
 limits: |
   F1 (open). `solve_catenary_dict` documents ValueError for invalid input, and `calculate_forces_dict` documents ValueError only for a geometry record that matches neither datum. Missing keys can escape as KeyError. Omitting w gives `{f1_missing_w}`.
-  F2 (open). The force route ignores a conflicting angle or span when F is present.
+  F2 (closed in revision C). Each supplied angle must reproduce the force solution’s span and arc length within 0.0005 m. The solver uses the declared axis for q and defaults to vertical. It checks any supplied span to the same tolerance and returns the calculated span.
   F3 (open). Coverage excludes RAO processing, BVP, multi-segment and lazy-wave solvers and the remaining package. Elastic stretch, bending stiffness, seabed friction, drag, dynamics, mooring code conformance and physical validation are NOT_EVALUATED.
-next_step: Fix F1 and rebuild the mooring screening and passing-ship records that bind the source. Resolve F2 and extend F3 coverage to an elastic multi-segment hand case and RAO processing.
+next_step: Fix F1 and rebuild the mooring screening and passing-ship records that bind the source. Extend F3 coverage to an elastic multi-segment hand case and RAO processing.
