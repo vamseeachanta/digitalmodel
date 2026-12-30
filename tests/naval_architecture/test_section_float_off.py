@@ -27,7 +27,10 @@ def test_hand_calculated_sequence():
     assert s.passes is True
     assert [st.water_over_deck_m for st in s.steps] == pytest.approx([-1.0, 1.5, 3.0, 5.5, 6.0])
     assert [st.section.water_over_keel_m for st in s.steps] == pytest.approx(
-        [0.0, 0.0, 1.5, 4.0, 4.5])
+        [0.0, 0.0, 1.5, 4.0, 4.0])
+    # At 12 m, 4.5 m over the grillage leaves 0.5 m under the floating keel.
+    last = s.steps[-1]
+    assert last.water_over_deck_m - 1.5 - last.section.water_over_keel_m == pytest.approx(0.5)
     # Step 3: block reaction P = 4920 - 1.025 * 1200 * 1.5 = 3075 t.
     assert s.steps[2].section.upthrust_t == pytest.approx(3075.0)
     assert s.steps[0].section.upthrust_t == pytest.approx(4920.0)
@@ -114,9 +117,10 @@ def test_first_last_and_single_step():
     s = section_float_off_sequence(barge_draughts_m=np.array([12.0]), max_barge_draught_m=12.0,
                                    **SEC)
     assert len(s.steps) == 1 and s.first_afloat_step == 0
-    s = section_float_off_sequence(barge_draughts_m=(12.0, 9.0, 7.0), max_barge_draught_m=12.0,
+    s = section_float_off_sequence(barge_draughts_m=(12.5, 9.0, 7.0), max_barge_draught_m=12.5,
                                    **SEC)  # float-in order: deballasting
     assert s.first_afloat_step == 0
+    assert s.steps[0].section.water_over_keel_m == pytest.approx(4.0)
     assert s.steps[-1].section.water_over_keel_m == 0.0
 
 
