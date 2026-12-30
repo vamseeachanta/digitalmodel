@@ -38,7 +38,7 @@ from digitalmodel.asset_integrity.applicability import Applicability
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common import validate
 from .ffs_decision import ASSET_CLASSES, Verdict, _allowable_text, action_for
-from .ffs_router import _validate_grid
+from .ffs_router import _validate_grid, _with_nan
 
 _VERDICT_COLORS = {
     "ACCEPT": "#2e7d32",  # green
@@ -92,7 +92,7 @@ def _mawp_text(value: float) -> str:
 def _projection_text(value: float, digits: int) -> str:
     """Use three significant digits if fixed decimals lose more than 0.5%."""
     text = f"{value:.{digits}f}"
-    if value > 0 and math.isfinite(value) and not math.isclose(float(text), value, rel_tol=0.005):
+    if value != 0 and math.isfinite(value) and not math.isclose(float(text), value, rel_tol=0.005):
         return np.format_float_positional(value, precision=3, fractional=False, trim="-")
     return text
 
@@ -286,14 +286,18 @@ class FFSReport:
         for row in campaign["rbi_rank_register"]:
             inputs = row["inputs"]
             life = inputs["remaining_life_yr"]
+            estimate = validate.non_negative(
+                "recommended_interval_yr", row["recommended_interval_yr"])
+            interval = validate.non_negative(
+                "next_inspection_interval_yr", row["next_inspection_interval_yr"])
             rows.append((
                 row["rank"], row["component_id"],
-                "Act now" if row["next_inspection_interval_yr"] == 0 else "Planned",
+                "Act now" if interval == 0 else "Planned",
                 row["pof_category"], row["cof_class"],
                 row["risk_score"], row["risk_band"], f"{inputs['current_mm']:.3f}",
                 f"{inputs['required_mm']:.3f}", f"{inputs['rsf']:.4f}",
                 "Zero rate" if life is None else f"{life:g}",
-                f"{row['recommended_interval_yr']:g}", f"{row['next_inspection_interval_yr']:g}",
+                f"{estimate:g}", f"{interval:g}",
                 row["next_inspection_basis"],
             ))
         parts.append(table((
@@ -436,9 +440,11 @@ class FFSReport:
         # valid cells (mean-of-column-means is biased under unequal NaNs, #1094).
         # A grid without any measured cell is reported as unevaluated: an explicit
         # route can still return ESCALATE, so no wall number is invented for it.
+        grid_df = _with_nan(grid_df)
         if _validate_grid(grid_df, require_measured=False):
-            t_mm = float(grid_df.min(skipna=True).min())
-            t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
+            readings = grid_df.to_numpy(dtype=float, na_value=np.nan)
+            t_mm = float(np.nanmin(readings))
+            t_am = float(np.nanmean(readings))
         else:
             t_mm = t_am = float("nan")
 
@@ -607,9 +613,11 @@ class FFSReport:
         excluded = recommendation.get("excluded", {}) or {}
         basis = recommendation.get("standards_basis", []) or []
         interval = recommendation.get("reinspection_interval_yr")
+        if interval is not None:
+            interval = validate.positive("reinspection_interval_yr", interval)
         interval_row = (
             "<tr><td>Re-inspection interval</td>"
-            f"<td>{float(interval):.1f} yr</td></tr>\n"
+            f"<td>{interval} yr</td></tr>\n"
             if interval is not None
             else ""
         )
@@ -794,7 +802,7 @@ class FFSReport:
         margin = t_mm - t_min
         wall_fails = not within_limit(t_min, t_mm)
         t_mm_str = _fixed_beside(t_mm, 4, t_min, wall_fails)
-        margin_str = _fixed_beside(margin, 4, 0.0, wall_fails)
+        margin_str = _projection_text(margin, 4) if math.isfinite(margin) else "Not evaluated"
         # The decision's Level 1 verdict (FCA, pitting ligament screen) governs
         # when supplied; the raw wall comparison cannot override it, and an
         # absent verdict is not evaluated, never an ACCEPT (#3279 A24).
@@ -842,6 +850,10 @@ class FFSReport:
             "ACCEPT" if verdict == "ACCEPT" else "REPAIR", _DEFAULT_COLOR
         )
         folias = decision.get("folias_factor")
+        if folias is not None:
+            folias = validate.real("folias_factor", folias)
+            if math.isfinite(folias):
+                validate.in_range("folias_factor", folias, 1.0, math.sqrt(1 + 0.48 * 20**2))
         folias_str = (f"{folias:.4f}" if folias is not None and math.isfinite(folias)
                       else "Not evaluated")
         l2_verdict = str(decision.get("level2_verdict") or "Not evaluated")
@@ -912,8 +924,9 @@ class FFSReport:
             ),
             (
                 "Folias M_t",
-                "&#8730;(1+0.48&#955;&#178;), &#955;=1.285L_a/&#8730;(Dt_c)",
-                "API 579 Tbl 4.4",
+                "1 for &#955; &le; 0.354, otherwise &#8730;(1+0.48 min(&#955;, 20)&#178;), "
+                "&#955;=1.285L_a/&#8730;(D t_min), D=OD&#8722;2 t_min",
+                "Level2Engine simplified screen",
             ),
             ("RSF LML", "R_t/(1&#8722;(1&#8722;R_t)/M_t)", "API 579 §5.4.2.2"),
         ]
@@ -968,7 +981,8 @@ class FFSReport:
         )
         rows = "".join(
             f"<tr><td>{idx}</td>"
-            + "".join(f"<td>{v:.4f}</td>" for v in row.values)
+            + "".join("<td>Not measured</td>" if pd.isna(v) else f"<td>{v:.4f}</td>"
+                      for v in row.values)
             + "</tr>"
             for idx, row in display_df.iterrows()
         )

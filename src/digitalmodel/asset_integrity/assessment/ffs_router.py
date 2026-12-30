@@ -96,11 +96,7 @@ def below_threshold(values, threshold: float) -> np.ndarray:
     ``threshold`` real, finite and positive.
     """
     threshold = validate.positive("threshold", threshold)
-    if np.ma.isMaskedArray(values):
-        values = validate.finite_values("grid readings", values)  # refuses a masked entry
-    raw = np.asarray(values, dtype=object if isinstance(values, (list, tuple)) else None)
-    validate.finite_values("grid readings", raw[~pd.isna(raw)])
-    arr = raw.astype(float)
+    arr = _grid_readings(values)
     return ~np.isnan(arr) & (arr < threshold)
 
 
@@ -119,17 +115,34 @@ def below_wall_cutoff(values, nominal: float, fraction: float) -> np.ndarray:
     return below_threshold(values, _wall_threshold(nominal, fraction))
 
 
-def _check_cell_types(grid) -> None:
-    """Preserve missing cells and catch booleans before a mixed list casts to float."""
-    raw = np.asarray(grid, dtype=object if isinstance(grid, (list, tuple)) else None)
-    if raw.dtype.kind not in "iuf":
-        validate.finite_values("grid readings", raw[~pd.isna(raw)])
+def _grid_readings(grid) -> np.ndarray:
+    """Check before casting and map unmeasured cells to NaN without touching the input."""
+    sequence = isinstance(grid, (list, tuple))
+    if np.ma.isMaskedArray(grid) or (sequence and any(np.ma.isMaskedArray(row) for row in grid)):
+        if np.ma.getmaskarray(np.ma.asarray(grid)).any():
+            raise ValueError("grid readings must not contain masked entries")
+    raw = np.asarray(grid, dtype=object if sequence else None)
+    measured = ~pd.isna(raw)
+    values = np.full(raw.shape, np.nan)
+    values[measured] = validate.finite_values("grid readings", raw[measured])
+    return values
+
+
+def _with_nan(grid):
+    """Object columns can cast pd.NA before pandas applies to_numpy's na_value."""
+    if isinstance(grid, pd.DataFrame) and any(dtype.kind == "O" for dtype in grid.dtypes):
+        return grid.where(grid.notna(), np.nan)
+    if isinstance(grid, np.ndarray) and grid.dtype.kind == "O":
+        grid = grid.copy()
+        grid[pd.isna(grid)] = np.nan
+    return grid
 
 
 def _validate_grid(grid_df, *, require_measured=True) -> int:
     if not isinstance(grid_df, pd.DataFrame) or grid_df.empty:
         raise ValueError("Thickness grid must be a non-empty DataFrame.")
-    _check_cell_types(grid_df)
+    if any(dtype.kind not in "iuf" for dtype in grid_df.dtypes):
+        _grid_readings(grid_df)
     return GridParser.validate_readings(grid_df, require_measured=require_measured)
 
 
@@ -177,6 +190,7 @@ class FFSRouter:
         nominal_wt_in = validate.positive("nominal_wt_in", nominal_wt_in)
         if nominal_od_in <= 2 * nominal_wt_in:
             raise ValueError("nominal_od_in must exceed twice nominal_wt_in")
+        grid_df = _with_nan(grid_df)
         if force_type is not None:
             if not isinstance(force_type, str):
                 raise ValueError("force_type must be GML, LML, PITTING or None")
@@ -264,9 +278,10 @@ class FFSRouter:
         nominal_wt_in = char.nominal_wt_in
         total = max(char.total_valid_cells, 1)
         largest_fraction = char.largest_pit_cells / total
-        background_ratio = (
-            char.background_median_in / nominal_wt_in if nominal_wt_in > 0 else 0.0
-        )
+        background_limit = _wall_threshold(nominal_wt_in, _PITTING_MIN_BACKGROUND_FRACTION)
+        background_ratio = (_PITTING_MIN_BACKGROUND_FRACTION
+                            if char.background_median_in == background_limit
+                            else char.background_median_in / nominal_wt_in)
 
         sharp_pits = (
             0.0 < char.pitted_cell_fraction <= _PITTING_MAX_PITTED_FRACTION
@@ -274,7 +289,7 @@ class FFSRouter:
             # grid is too small for the area fraction to show it.
             and (largest_fraction <= _PITTING_MAX_COMPONENT_FRACTION
                  or char.largest_pit_cells == 1)
-            and background_ratio >= _PITTING_MIN_BACKGROUND_FRACTION
+            and char.background_median_in >= background_limit
         )
 
         return {
@@ -295,7 +310,7 @@ class FFSRouter:
         if total_cells == 0:
             # An explicit route still permits an unevaluated assessment.
             return float("nan")
-        values = grid_df.to_numpy(dtype=float)
+        values = grid_df.to_numpy(dtype=float, na_value=np.nan)
         degraded_cells = below_wall_cutoff(
             values, nominal_wt_in, 1.0 - _DEGRADED_FRACTION_OF_NOMINAL).sum()
         return float(degraded_cells) / float(total_cells)
@@ -307,6 +322,7 @@ def routing_basis_or_unavailable(grid_df, nominal_od_in, nominal_wt_in) -> dict:
     Automatic classification still refuses an unmeasured grid; a caller that
     has already produced unevaluated screens reports the route as unavailable.
     """
+    grid_df = _with_nan(grid_df)
     if _validate_grid(grid_df, require_measured=False):
         return FFSRouter.classify(grid_df, nominal_od_in, nominal_wt_in)["routing_basis"]
     validate.positive("nominal_od_in", nominal_od_in)
