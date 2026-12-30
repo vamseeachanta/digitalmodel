@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Validate exported angles and tensions, preserve exceedances and show gaps in touchdown ratios.",
+    "change": "Validate exported angles and tensions, preserve exceedances and show gaps in touchdown ratios. Withhold reports during CSV replacement and retain backups if rollback fails.",
     "date": "2026-12-27",
     "revision": "C"
   }

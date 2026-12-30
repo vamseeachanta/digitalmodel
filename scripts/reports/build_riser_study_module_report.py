@@ -32,7 +32,7 @@ CHANGES = [{
     "change": "Check touchdown samples within 1e-9 m and retain three decimals or more for screening ratios.",
 },
     {"revision": "C", "date": "2026-12-27",
-     "change": "Validate exported angles and tensions, preserve exceedances and show gaps in touchdown ratios."}]
+     "change": "Validate exported angles and tensions, preserve exceedances and show gaps in touchdown ratios. Withhold reports during CSV replacement and retain backups if rollback fails."}]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "results_exchange.py", "results_exchange.schema.json",
     "riser_strength_runs.py", "plotting.py", "riser_configuration_plot.py", "README.md",

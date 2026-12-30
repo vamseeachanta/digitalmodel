@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "4a7d0fca18b02ce70536cfac724ad47e5093edf7e5cfa2246152352acb0f4f15",
     "changes.json": "2a8172b5c3d86bf95c15b1f407a4bc50aa9f07056472043372d9b51fc3c9be9a",
-    "index.html": "330b2f1750bc58d0f930d8727e259f85d41205c85ae4abf18315cfd1152fc30f",
+    "index.html": "ef16f305f68c9f0752341ad346a65a0de9443585bd7776389951180ac88cc3c8",
     "results.json": "76fc057337ee7beb4fa58e546097e14c260881cc4bd85e8d70190c1c076e8e5d"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -17,6 +17,6 @@
     "src/digitalmodel/subsea/vertical_riser/vertical_riser.py": "04fe3e6abb85ca5abbc486095371db2ef6a0f92fbc938019a8444c4ba970c487",
     "src/digitalmodel/subsea/vertical_riser/vertical_riser_components.py": "4d01cde45f6d1b578131f7e0898a2bf8f9e49f8c213e961b95776b2ada659109",
     "tests/reporting/test_vertical_riser_module_report.py": "7bd50ef29f7a59370b080f8e14d109812fffb843200d00dd0b50a868a37e89a4",
-    "tests/subsea/vertical_riser/test_joint_properties_3320.py": "8774ab41928be8575575c59b660c8239723c7f368aa6e2f7b6910c71745878f0"
+    "tests/subsea/vertical_riser/test_joint_properties_3320.py": "993947223eedf635db7be1ec5ad41ac7a76aad3edb674319cba46b21c2624be8"
   }
 }

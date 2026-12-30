@@ -3,7 +3,7 @@
 | Header | Value |
 |---|---|
 | Package | `src/digitalmodel/subsea/rov` |
-| Code pin | `09089a121a16069c4b657d1a320a630a23ab1dd5` |
+| Code pin | `702217ed268516c24206631314cc9ce55ceb4791` |
 | Status | DRAFT; software screening behavior, engineering qualification incomplete |
 | Analysis family | EC |
 | Import | `digitalmodel.subsea.rov` |
@@ -61,11 +61,11 @@ row cites the definition and is checked by the existing AST checker.
 | `ToolSpec` | Required name, kind and interface; same optional capacity fields/units/defaults as duty | Frozen candidate; `None` means unknown capacity, not unlimited | [src/digitalmodel/subsea/rov/tool_library.py:L48-L58] |
 | `find_tools` | Iterable of tools and duty; validates every candidate's capacities, interface demands and nonempty name, even if kind mismatches | Ordered tuple meeting all specified capacities; empty tuple if none; invalid supplied domain raises `ValueError`; geometry is checked separately | [src/digitalmodel/subsea/rov/tool_library.py:L84-L106] |
 | `SeaStateResult` | Required `hs`, `hs_oplim`, `margin` m, dimensionless `utilisation`, `operable` bool | Frozen Hs result; positive margin is remaining height allowance | [src/digitalmodel/subsea/rov/seastate_limits.py:L64-L85] |
-| `seastate_operability` | `hs` m nonnegative, `hs_limit` m positive, `alpha=1.0` dimensionless in (0,1]; comparison checks only, no general finite check | `SeaStateResult`; operational limit alpha times rated limit, inclusive comparison; invalid checked domains raise `ValueError` | [src/digitalmodel/subsea/rov/seastate_limits.py:L88-L133] |
+| `seastate_operability` | `hs` m nonnegative, `hs_limit` m positive, `alpha=1.0` dimensionless in (0,1]; finite real inputs | `SeaStateResult`; operational limit alpha times rated limit, inclusive comparison; invalid checked domains raise `ValueError` | [src/digitalmodel/subsea/rov/seastate_limits.py:L88-L133] |
 | `OperabilityResult` | Required `operability_pct` percent, `hs_oplim` m, `n_operable`, `n_total` cell counts | Frozen weighted percentage plus unweighted counts | [src/digitalmodel/subsea/rov/seastate_limits.py:L137-L155] |
-| `scatter_operability` | Nonempty sequence of mappings with `hs` m and `probability` nonnegative weight; positive total weight; positive `hs_limit` m; `alpha=1.0` in (0,1]; no general finite check | `OperabilityResult`; normalizes arbitrary weights; missing mapping keys raise `KeyError`, invalid checked domains raise `ValueError` | [src/digitalmodel/subsea/rov/seastate_limits.py:L158-L222] |
+| `scatter_operability` | Nonempty sequence of mappings with `hs` m and `probability` nonnegative weight; positive total weight; positive `hs_limit` m; `alpha=1.0` in (0,1]; finite real inputs | `OperabilityResult`; normalizes arbitrary weights; missing mapping keys raise `KeyError`, invalid checked domains raise `ValueError` | [src/digitalmodel/subsea/rov/seastate_limits.py:L158-L222] |
 | `RaoOperabilityResult` | Required significant single-amplitude `v_significant`, `v_oplim`, `margin` m/s, dimensionless `utilisation`, `operable` bool | Frozen response screen; velocity amplitude convention must match caller limit | [src/digitalmodel/subsea/rov/seastate_limits.py:L226-L248] |
-| `rao_based_operability` | Forecast and RAO provider; required positive `velocity_limit` m/s; keyword `deployment_offset=(0.0,0.0,0.0)` m, `alpha=1.0` in (0,1], `dt=0.2` s; finite/shape/time checks not comprehensive here | `RaoOperabilityResult` from reconstructed vertical-velocity variability; imports NumPy and motion_forecast lazily; dependency errors propagate | [src/digitalmodel/subsea/rov/seastate_limits.py:L251-L318] |
+| `rao_based_operability` | Forecast and RAO provider; required positive `velocity_limit` m/s; keyword `deployment_offset=(0.0,0.0,0.0)` m, `alpha=1.0` in (0,1], `dt=0.2` s; finite real inputs, at least two intervals and four per shortest period | `RaoOperabilityResult` from full-window vertical-velocity variance; imports NumPy and motion_forecast lazily; dependency errors propagate | [src/digitalmodel/subsea/rov/seastate_limits.py:L259-L390] |
 | `InterventionTask` | Required task/equipment/interface labels, `duration_steps`, `weather_window_steps`; `dependencies=()`; counts and labels validated by factory/planner | Frozen task; identifiers are labels, not validated asset/interface connections | [src/digitalmodel/subsea/rov/intervention_sequence.py:L40-L78] |
 | `InterventionTask.from_operation_periods` | Required labels, keyword positive integer `planned_steps`, nonnegative integer `contingency_steps`; excludes bool; `dependencies=()`; validates labels and duplicate dependencies | Task duration equals planned count; weather cover equals planned plus contingency; graph resolution remains in planner | [src/digitalmodel/subsea/rov/intervention_sequence.py:L51-L78] |
 | `ScheduledTask` | Required labels, `start_hours`, `end_hours` h from forecast origin | Frozen scheduled task; execution end excludes contingency cover | [src/digitalmodel/subsea/rov/intervention_sequence.py:L82-L89] |
@@ -100,11 +100,14 @@ not engineering constants.
   weight, including zero-weight cells in the cell counts.
   [src/digitalmodel/subsea/rov/seastate_limits.py:L122-L133]
   [src/digitalmodel/subsea/rov/seastate_limits.py:L190-L222]
-- Response C: vertical motion at the deployment offset is differentiated;
-  significant single velocity amplitude is twice NumPy's population standard
-  deviation. It is compared inclusively with the alpha-adjusted velocity limit.
+- The response screen differentiates each harmonic and sums the vertical
+  velocities at the deployment offset. Eight-point Gauss–Legendre integration
+  over panels of at most a quarter of the shortest period gives the mean
+  and centred variance over the full forecast. Twice the standard deviation
+  is compared inclusively with the alpha-adjusted velocity limit. The
+  requested step controls the resolution check only.
   This does not calculate contact or snatch loads.
-  [src/digitalmodel/subsea/rov/seastate_limits.py:L300-L318]
+  [src/digitalmodel/subsea/rov/seastate_limits.py:L363-L390]
 - Planning C: each Hs sample covers a full uniform interval. Execution occupies
   the task duration; contingency reserves forecast cover without occupying the
   resource. Complete-campaign waiting fraction is elapsed minus working time,
@@ -253,8 +256,7 @@ rg -n 'except|continue|return None|return \[\]|return \{\}|return \(\)|= 0([.]0)
 Each row identifies one behavior or assumption; related fields sharing a single
 unit convention are grouped. Zero accumulators are identities, not hidden
 engineering allowances. No swallowed exceptions, external-text numeric
-conversions, epoch defaults or cache writes occur in this package. The one
-`float()` conversion consumes a calculated NumPy scalar, not external text.
+conversions, epoch defaults or cache writes occur in this package.
 Open detection gaps remain under #3335; no production behavior changes here.
 
 | Pinned location | Symptom or assumption | Detection in section 5 or remaining gap |
@@ -267,19 +269,19 @@ Open detection gaps remain under #3335; no production behavior changes here.
 | `src/digitalmodel/subsea/rov/tool_library.py:98` | Empty candidate input or no qualifying candidate yields an empty result tuple | C1 checks both empty input and no match |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:54` | Hs values and limits share metres; alpha is dimensionless and scatter weights share one scale | H1 and S1 check numeric examples; no detection check exists for mixed units (#3335) |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:91` | Default alpha 1.0 leaves the Hs limit unchanged; allowance adequacy is external | H1 compares default and reduced limits |
-| `src/digitalmodel/subsea/rov/seastate_limits.py:115` | Comparison-only Hs/limit checks can propagate NaN/Inf or misleading margins | No detection check exists for non-finite direct Hs inputs (#3335) |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:115` | Finite Hs, limit and allowance required | `test_seastate_refuses_non_finite_inputs` |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:161` | Scatter default alpha 1.0 retains the supplied Hs limit | S2 checks explicit reduction against S1's default case |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:194` | Operable weight begins at zero before accepted cells are accumulated | S1 checks weighted acceptance |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:195` | Total weight begins at zero and must become positive before division | S1 checks the weighted denominator |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:196` | Operable-cell count begins at zero and includes accepted zero-weight cells | S1 checks ordinary counts; no detection check exists for accepted zero-weight cells (#3335) |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:197` | Total-cell count begins at zero and counts all records, independent of weight | S1 checks ordinary counts; no detection check exists for zero-weight counting (#3335) |
-| `src/digitalmodel/subsea/rov/seastate_limits.py:201` | Scatter heights, weights and limits lack comprehensive finite validation | No detection check exists for non-finite scatter inputs (#3335) |
-| `src/digitalmodel/subsea/rov/seastate_limits.py:255` | Default deployment offset is the zero reference point in metres | R1 exercises the default; R2 compares an explicit origin and lever arm |
-| `src/digitalmodel/subsea/rov/seastate_limits.py:257` | Response default alpha 1.0 is an identity, not a qualified allowance | R1 checks default-limit decisions; no detection check exists for response alpha reduction (#3335) |
-| `src/digitalmodel/subsea/rov/seastate_limits.py:258` | Default dt 0.2 s assumes an adequate reconstruction interval | R1 exercises the default; no detection check exists for sampling adequacy (#3335) |
-| `src/digitalmodel/subsea/rov/seastate_limits.py:310` | `float()` converts calculated population variability, without parsing external text | R1 checks the resulting operability decisions |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:201` | Scatter cells require finite heights and weights | `test_scatter_refuses_non_finite_probability` |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:263` | Default deployment offset is the zero reference point in metres | R1 exercises the default; R2 compares an explicit origin and lever arm |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:265` | Response default alpha 1.0 is an identity, not a qualified allowance | R1 checks default-limit decisions; no detection check exists for response alpha reduction (#3335) |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:354` | The requested step must resolve the shortest period | `test_unresolved_component_frequency_is_refused` |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:380` | Partial periods can have nonzero mean velocity | `test_partial_period_launch_uses_whole_window` and `test_phased_launch_includes_cross_terms` |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:233` | Caller velocity limit must use the same significant single-amplitude m/s convention | R1 checks inequalities only; no detection check exists for a mismatched amplitude convention (#3335) |
-| `src/digitalmodel/subsea/rov/seastate_limits.py:295` | Response limits, offsets and computed outputs lack comprehensive finite checks here | No detection check exists for non-finite response inputs or outputs (#3335) |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:320` | The response requires finite inputs | `test_rao_operability_refuses_out_of_domain_inputs` and `test_launch_validates_wave_fields_before_reconstruction` |
 | `src/digitalmodel/subsea/rov/intervention_sequence.py:14` | Samples are full uniform intervals; step_hours and output times use hours | P3 checks half-hour interval arithmetic; no detection check exists for mixed units (#3335) |
 | `src/digitalmodel/subsea/rov/intervention_sequence.py:167` | Window search begins with zero consecutive operable samples | P3 checks the required continuous window |
 | `src/digitalmodel/subsea/rov/intervention_sequence.py:169` | A failed sample resets the contiguous run to zero | P3 checks a broken window followed by a complete one |
@@ -306,14 +308,14 @@ are accumulated in fixed order, not ranked by severity. Dataclass construction
 alone does not validate geometry or establish qualified ratings.
 [src/digitalmodel/subsea/rov/interface_checks.py:L65-L122]
 
-Direct Hs/scatter and response limit checks use comparisons without comprehensive
-finite validation. NaN/Inf can propagate or yield misleading margins and
-Booleans. Scatter mappings require both documented keys. The planner separately
+The Hs, scatter and response screens require finite real limits. The
+response screen also checks component fields, offsets and the calculated
+significant velocity. Scatter mappings require both documented keys. The planner separately
 checks finite Hs, limit, alpha and interval values before delegation. Extreme
 finite arithmetic and output finiteness are not comprehensively guarded.
 [src/digitalmodel/subsea/rov/seastate_limits.py:L115-L126]
 [src/digitalmodel/subsea/rov/seastate_limits.py:L185-L214]
-[src/digitalmodel/subsea/rov/seastate_limits.py:L295-L318]
+[src/digitalmodel/subsea/rov/seastate_limits.py:L319-L390]
 [src/digitalmodel/subsea/rov/intervention_sequence.py:L146-L161]
 
 Tasks are processed in stable dependency order with input-order ties. This is
@@ -357,7 +359,7 @@ called, with that package's transitive dependencies. The AST checker imports no
 ROV package. Tests use pytest and registry parsing uses PyYAML.
 [src/digitalmodel/subsea/rov/tool_library.py:L16-L22]
 [src/digitalmodel/subsea/rov/intervention_sequence.py:L30-L36]
-[src/digitalmodel/subsea/rov/seastate_limits.py:L300-L309]
+[src/digitalmodel/subsea/rov/seastate_limits.py:L312-L318]
 [scripts/docs/check_agent_pack_functions.py:L76-L91]
 
 Public call routes are explicit imports from `digitalmodel.subsea.rov`, with
