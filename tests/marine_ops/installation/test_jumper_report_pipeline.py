@@ -46,6 +46,16 @@ def test_defaults_preserve_outputs(tmp_path):
     assert not list(tmp_path.rglob("*.html"))
 
 
+@pytest.mark.parametrize("name", NAMES)
+def test_deck_utilisation_preserves_small_ratio(name, tmp_path):
+    output = run_pipeline(str(SPECS / name / "spec.yml"), str(tmp_path), generate_report=True)
+    soup = BeautifulSoup(Path(output.report_path).read_text(encoding="utf-8"), "html.parser")
+    row = next(row for row in soup.select("#decision-criteria tbody tr")
+               if "Vessel deck payload utilisation" in row.get_text())
+    # Dry lift from the shipped weight tally (kg), divided by deck payload (t).
+    assert float(row.select("td")[2].get_text()) == pytest.approx(47200.03176 / 1000 / 14000)
+
+
 def test_real_splash_zone_failure(tmp_path):
     output = run_pipeline(str(SPECS / NAMES[0] / "spec.yml"), str(tmp_path), generate_report=True)
     soup = BeautifulSoup(Path(output.report_path).read_text(encoding="utf-8"), "html.parser")
@@ -54,6 +64,8 @@ def test_real_splash_zone_failure(tmp_path):
     row = next(row for row in soup.select("#decision-criteria tbody tr") if criterion.name in row.get_text())
     assert [c.get_text() for c in row.select("td")] == [criterion.name, "FAIL", "4.000", f"{criterion.limit:.3f}", criterion.unit, f"{criterion.margin:.3f}", criterion.description, criterion.reference]
     assert output.go_no_go.overall_state.value in soup.select_one("#executive-summary").get_text()
+    assert "NO_GO" in soup.select_one("#header").get_text()
+    assert "NO CHECKS" not in soup.select_one("#header").get_text()
 
 
 def test_report_write_failure_surfaces(tmp_path, monkeypatch):

@@ -8,7 +8,11 @@ from .utils import _escape
 def _build_header_html(report: OrcaFlexAnalysisReport) -> str:
     """Builds the report header and sticky navigation bar."""
     status = report.overall_pass
-    if status is True:
+    if report.jumper_installation is not None:
+        decision = report.jumper_installation["decision"]
+        pass_badge = {"GO": "badge-pass", "NO_GO": "badge-fail"}.get(decision, "badge-warning")
+        pass_text = _escape(decision)
+    elif status is True:
         pass_badge, pass_text = "badge-pass", "ALL PASS"
     elif status is False:
         pass_badge, pass_text = "badge-fail", "FAIL"

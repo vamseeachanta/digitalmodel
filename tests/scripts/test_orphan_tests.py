@@ -62,6 +62,24 @@ def test_selector_matches_directory_boundaries_and_explicit_ignored_files(tmp_pa
     assert audit.selected_paths("pytest . --ignore=.", files, set(), tmp_path) == set()
 
 
+@pytest.mark.parametrize("operand", ["tests/**/test_*.py", "tests/ --ignore=tests/a/b/../test_one.py"])
+def test_automatic_coverage_respects_shell_and_pytest_paths(selection_tree, operand):
+    root, _ = selection_tree
+    (root / "tests/a/b").mkdir(parents=True)
+    for path in ("tests/test_root.py", "tests/a/test_one.py", "tests/a/b/test_nested.py"):
+        (root / path).touch()
+    (root / ".github/workflows/paths.yml").write_text(
+        f"on: [push]\njobs:\n  check:\n    steps:\n      - run: pytest {operand}\n"
+    )
+    data = audit.inventory(root, require_base=False)
+    if "**" in operand:
+        assert any("paths.yml" in error for error in data["unknown"])
+        assert {"tests/test_root.py", "tests/a/b/test_nested.py"} <= set(data["automatic_orphans"])
+    else:
+        assert not data["unknown"]
+        assert data["automatic_orphans"] == ["tests/a/test_one.py"]
+
+
 def test_file_selection_across_triggers(selection_tree):
     code, data = inventory_cli(*selection_tree)
     assert code == 1 and data["unknown"] == ["test root has no Git revision"]

@@ -220,13 +220,18 @@ def selected_paths(command, files, ignored, root):
             operand = next(args) if arg == "--ignore" else arg.partition("=")[2]
             if not re.fullmatch(r"[./\w-]+", operand):
                 raise ValueError(f"unresolved pytest exclusion {operand!r}")
-            excludes.append(Path(operand).as_posix())
+            # Match pytest's lexical absolute path, including parent segments.
+            excluded = Path(os.path.abspath(root / operand))
+            excludes.append(excluded.relative_to(root.absolute()).as_posix())
         elif re.fullmatch(r"-(?:[qvx]+|r\w+)|--no-header|--(?:tb|basetemp|cov(?:-[\w-]+)?)=.+", arg):
             continue
         elif arg.startswith("-") or re.search(r"[$;&|`<>]", arg):
             raise ValueError(f"unresolved pytest argument {arg!r}")
         else:
             operand = arg.partition("::")[0]
+            # Path.glob recurses here even when the shell has globstar off.
+            if "**" in Path(operand).parts:
+                raise ValueError(f"unresolved recursive shell glob {operand!r}")
             matches = [root] if operand == "." else list(root.glob(operand))
             if not matches:
                 raise ValueError(f"missing pytest operand {operand!r}")
