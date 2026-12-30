@@ -1,5 +1,6 @@
 """Synthetic cases and hand calculations. No OpenFOAM installation required."""
 
+import datetime
 import gzip
 import hashlib
 import json
@@ -7,6 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from scripts.cfd.case_keep import compare, keep
@@ -375,3 +377,91 @@ def test_directory_junction_excludes_target(tmp_path, monkeypatch):
         "application toyFoam;",
     )
     assert list(cases(left)) == [left]
+
+
+def test_newer_suffixed_moment_without_force_is_unavailable(case):
+    # Review round 2, point 1: force.dat is stable (0% drift), but the
+    # restart at 0.5 wrote moment_0.5.dat with no force_0.5.dat.
+    folder = "postProcessing/body/0.5"
+    put(case, f"{folder}/force.dat", "0.5 100 0 0\n0.6 100 0 0")
+    put(case, f"{folder}/moment.dat", "0.5 1 2 3\n0.6 1 2 3")
+    put(case, f"{folder}/moment_0.5.dat", "0.5 1 2 3\n0.6 4 5 6")
+    result = keep(case, window=1)
+    assert result["converged"] is None
+    assert result["histories"] == [
+        {
+            "source": f"{folder}/moment_0.5.dat",
+            "reason": "latest force history unavailable",
+            "converged": None,
+        }
+    ]
+
+
+def test_moment_restart_does_not_hide_failing_force(case):
+    # A failing unsuffixed force, a stable force_0.5.dat and a later
+    # moment_0.75.dat without its force counterpart: never PASS.
+    folder = "postProcessing/body/0.5"
+    put(case, f"{folder}/force.dat", "0 100 0 0\n1 120 0 0")
+    put(case, f"{folder}/force_0.5.dat", "0 100 0 0\n1 100 0 0")
+    put(case, f"{folder}/moment_0.75.dat", "0 1 2 3\n1 1 2 3")
+    assert keep(case, window=1)["converged"] is None
+    # With the matching force file the stable history governs and passes.
+    put(case, f"{folder}/force_0.75.dat", "0 100 0 0\n1 100 0 0")
+    result = keep(case, window=1)
+    assert result["histories"][0]["drift_pct"] == 0
+    assert result["converged"] is True
+
+
+@pytest.mark.parametrize(
+    "window,limit",
+    [
+        (True, 1.0),
+        (0, 1.0),
+        (1.5, 1.0),
+        (float("nan"), 1.0),
+        (None, 1.0),
+        (np.timedelta64(2, "s"), 1.0),
+        (1, float("nan")),
+        (1, -0.1),
+        (1, np.bool_(True)),
+        (1, 1 + 0j),
+        (1, "1"),
+        (1, None),
+        (np.ma.masked, 1.0),
+        (1, datetime.datetime(2026, 12, 30)),
+    ],
+)
+def test_keep_refuses_out_of_domain_settings(case, window, limit):
+    with pytest.raises((TypeError, ValueError)):
+        keep(case, window=window, limit_pct=limit)
+
+
+def test_keep_accepts_numpy_integer_settings(case):
+    row = keep(case, window=np.int32(2), limit_pct=np.float32(5))
+    assert row["window_samples"] == 2 and type(row["window_samples"]) is int
+    # Means of (98, 102) and (100, 102) are 100 and 101 N: 1% drift.
+    assert row["histories"][0]["drift_pct"] == pytest.approx(1.0)
+    assert row["converged"] is True
+
+
+def test_junction_system_keeps_case_in_inventory(tmp_path, monkeypatch, capsys):
+    # Review round 2, point 2: B's system is a junction, constant is local.
+    root = tmp_path / "cases"
+    put(root, "a/system/controlDict", "x" * 20)
+    put(root, "b/constant/fluid", "y" * 200)
+    link = root / "b/system"
+    if sys.platform == "win32":
+        outside = put(tmp_path, "outside/controlDict", "application toyFoam;").parent
+        subprocess.run(["cmd", "/c", "mklink", "/J", link, outside], check=True)
+    else:
+        put(link, "controlDict", "application toyFoam;")
+        monkeypatch.setattr(
+            Path, "is_junction", lambda path: path == link, raising=False
+        )
+    from scripts.reusable.case_keep import cases, report
+
+    assert list(cases(root)) == [root / "a", root / "b"]
+    assert keep(root / "b")["before_bytes"] == 200
+    report(root, root / "a", root / "b")
+    out = capsys.readouterr().out
+    assert "The 2 cases under" in out and "total 220 bytes" in out

@@ -25,13 +25,18 @@ def cases(root):
 
     for current, dirs, files in os.walk(root, onerror=fail):
         folder = Path(current)
-        dirs[:] = sorted(d for d in dirs if not archive.is_junction(folder / d))
         system = folder / "system"
+        # Detect the case before pruning: a linked or junction system folder
+        # still marks a case when constant sits beside it.
+        linked = system.is_symlink() or (
+            "system" in dirs and archive.is_junction(system)
+        )
         if "system" in dirs and (
-            (system.is_symlink() and "constant" in dirs)
-            or (not system.is_symlink() and (system / "controlDict").is_file())
+            (linked and "constant" in dirs)
+            or (not linked and (system / "controlDict").is_file())
         ):
             yield folder
+        dirs[:] = sorted(d for d in dirs if not archive.is_junction(folder / d))
 
 
 def label(path):

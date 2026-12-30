@@ -21,11 +21,14 @@ from contextlib import nullcontext
 from pathlib import Path
 from statistics import fmean
 
+from digitalmodel.common import validate
+
 WINDOW = 100
 LIMIT_PCT = 1.0
 NOTICE = "Screening result. Verify with a qualified engineer before use."
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 FORCE = re.compile(rf"(forces?)(?:_({NUMBER}))?\.dat(?:\.gz)?$", re.I)
+MOMENT = re.compile(rf"(moments?)(?:_({NUMBER}))?\.dat(?:\.gz)?$", re.I)
 TIME = re.compile(rf"^\s*Time\s*=\s*({NUMBER})\s*s?\s*$", re.M)
 RESIDUAL = re.compile(
     r"Solving for (\S+),\s*Initial residual\s*=\s*([^,]+),\s*Final residual\s*=\s*([^,\s]+)"
@@ -181,25 +184,35 @@ def force_screen(source, path, window, limit_pct):
 
 def convergence(case, paths, window, limit_pct, links=()):
     """Select the newest numeric start per function object, without stitching restarts."""
-    latest = {}
+    latest, moments = {}, {}
     skipped = {Path(name) for name in links if name.startswith("postProcessing/")}
     for path in [*paths, *sorted(skipped)]:
         match = FORCE.fullmatch(path.name)
-        if not match:
+        moment = MOMENT.fullmatch(path.name)
+        if not (match or moment):
             continue
         folder = path.parent
         timed = re.fullmatch(NUMBER, folder.name)
         key = folder.parent if timed else folder
-        order = (float(folder.name) if timed else -math.inf, float(match[2] or "-inf"))
-        if key not in latest or order > latest[key][0]:
+        suffix = (match or moment)[2]
+        order = (float(folder.name) if timed else -math.inf, float(suffix or "-inf"))
+        if moment:
+            # OpenFOAM writes force and moment files separately; a moment file
+            # newer than every force file marks a restart without its forces.
+            if key not in moments or order > moments[key][0]:
+                moments[key] = (order, path)
+        elif key not in latest or order > latest[key][0]:
             latest[key] = (order, [path])
         elif order == latest[key][0]:
             latest[key][1].append(path)
     checks = []
-    for key, ((start, _), sources) in latest.items():
+    for key, (order, sources) in latest.items():
+        start = order[0]
         # Only inspect siblings of known force histories. A newer start can
         # contain just moments, be empty, or itself be a skipped link.
         unavailable = next((p for p in sources if p in skipped), None)
+        if key in moments and moments[key][0] > order:
+            unavailable = moments[key][1]
         for folder in (case / key).iterdir():
             if not re.fullmatch(NUMBER, folder.name) or float(folder.name) <= start:
                 continue
@@ -385,8 +398,13 @@ def keep(
     case: Path, destination: Path | None = None, *, window=WINDOW, limit_pct=LIMIT_PCT
 ):
     """With no destination, measure a preview without creating any files."""
-    if window < 1 or not math.isfinite(limit_pct) or limit_pct < 0:
-        raise ValueError("window must be positive and limit-pct finite and nonnegative")
+    # Domain: window a whole number >= 1, limit_pct finite and >= 0 (percent).
+    # validate refuses bool, NumPy bool, None, NaN, complex, text and timedelta64.
+    count = validate.positive("window", window)
+    if not count.is_integer():
+        raise ValueError(f"window must be a whole number of samples, got {window!r}")
+    window = int(count)
+    limit_pct = validate.non_negative("limit_pct", limit_pct)
     case = case.resolve(strict=True)
     if destination is not None:
         if destination.is_symlink():

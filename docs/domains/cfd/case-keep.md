@@ -35,7 +35,11 @@ supply two adjacent final windows of 100 samples each. Set `--window` and
 the difference between window means divided by the older mean magnitude.
 Use total force vectors in N from `force.dat` or add the force components in
 [combined forces.dat records](https://cpp.openfoam.org/v12/forcesBase_8C_source.html#l00483).
-Moments are excluded. With two samples per window, synthetic x forces of
+Moment values are excluded from the drift. A moment file in a newer start
+folder, or with a higher time suffix than every force file of its object,
+marks a restart without its force history and gives `null`. The window must
+be a whole number of at least 1 and the limit a finite percentage of at
+least 0. Booleans, NaN, None, text and time values are refused. With two samples per window, synthetic x forces of
 98, 102, 100 and 102 N give means of 100 and 101 N and drift of 1%.
 
 Every evaluated history must meet the inclusive 1% limit. Any exceedance
@@ -53,7 +57,9 @@ Links use their literal target text. Empty directories, dates and permissions
 are outside the comparison. Read the JSON verdict even on exit code zero.
 
 For a read-only Markdown inventory of every case under a root and a comparison
-of two folders, run the following on Linux. Save stdout outside the case tree.
+of two folders (a folder counts as a case when `system/controlDict` exists, or
+when `system` is a link or directory junction beside `constant`; junctions
+are never traversed), run the following on Linux. Save stdout outside the case tree.
 
 ```sh
 ionice -c 3 nice -n 19 python scripts/reusable/case_keep.py cases cases/toy copies/toy
