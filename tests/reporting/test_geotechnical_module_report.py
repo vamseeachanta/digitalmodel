@@ -91,7 +91,7 @@ def assert_cpt_oracle(data):
 
 
 def assert_normalise_oracle(data):
-    """Revision F: normalise_cpt on the revision E rows, R09 eqs. 5-7 by hand."""
+    """Revision F: normalise_cpt on the revision E rows, R09 eqs. 2 and 5-7 by hand."""
     nc = data["cpt_normalise"]
     pa = 1.0e5
     hand = [(950e3, 20e3, 40e3), (1880e3, 30e3, 80e3)]
@@ -1543,6 +1543,15 @@ def test_report_records_revision_y_and_f49_to_f51():
         assert marker in page
 
 
+def test_anchor_table_limits_hard_group_and_qualifies_source():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    section = page.split("<h3>Drag anchors and suction caissons")[1].split("Table 4ah.")[0]
+    assert "Eq. 7-2 and Table 7.5-1" in section and "assumed" in section
+    assert "The hard group (assumed: sand or very stiff to hard clay)" in section
+    assert "The hard group covers" not in section
+    assert "hard group (API key stiff_clay) [kN]</td><td>933.692" in section
+
+
 def assert_spudcan_oracle(data):
     """Revision AB: Hu (2015) Eq. 5 at zero sand thickness and the circular-plate sand pressure."""
     sp = data["spudcan"]
@@ -1626,3 +1635,79 @@ def test_report_page_has_revision_ac_mudmat_section():
     for marker in ("Mudmat bearing and sizing (revision AC)", "Table 4az.", "Table 4ba.",
                    "<td>AC</td>"):
         assert marker in page
+
+
+def assert_gravity_base_oracle(data):
+    """Revision AD: gravity_base by hand; it reuses the revision AC mudmat equation."""
+    gb = data["gravity_base"]
+    rect = gb["rectangle"]
+    # Same base, soil and loads as the revision AC undrained mudmat: e = 0.5 m, B' = 3 m.
+    ic = 0.5 + 0.5 * math.sqrt(1.0 - 60.0 / (18.0 * 10.0))
+    capacity = 10.0 * (2.0 + math.pi) * 1.1 * ic * 18.0
+    assert rect["eccentricity_m"] == pytest.approx(0.5, rel=1e-12)
+    assert rect["effective_area_ratio"] == pytest.approx(18.0 / 24.0, rel=1e-12)
+    assert rect["bearing_capacity_kn"] == pytest.approx(capacity, rel=1e-12)
+    assert rect["bearing_capacity_kn"] == pytest.approx(924.62886, rel=1e-6)
+    assert rect["bearing_ratio"] == pytest.approx(capacity / 500.0, rel=1e-12)
+    assert rect["sliding_ratio"] == pytest.approx(180.0 / 60.0, rel=1e-12)
+    assert rect["overturning_ratio"] == pytest.approx(500.0 * 2.0 / 250.0, rel=1e-12)
+    assert (rect["bearing_pass"], rect["sliding_pass"], rect["overturning_pass"]) == (
+        False, True, True)
+    circ = gb["circle"]
+    # D 6 m, e = 300 / 500 = 0.6 m: A' = 2 (9 acos 0.2 - 0.6 sqrt 8.64), b/l = 2.4 / sqrt 8.64.
+    area = 2.0 * (9.0 * math.acos(0.2) - 0.6 * math.sqrt(8.64))
+    ratio = 2.4 / math.sqrt(8.64)
+    length = math.sqrt(area / ratio)
+    assert ratio == pytest.approx(math.sqrt(2.0 / 3.0), rel=1e-12)
+    assert circ["effective_area_m2"] == pytest.approx(area, rel=1e-12)
+    assert circ["effective_area_m2"] == pytest.approx(21.122626, rel=1e-7)
+    assert circ["effective_length_m"] == pytest.approx(length, rel=1e-12)
+    assert circ["effective_width_m"] == pytest.approx(length * ratio, rel=1e-12)
+    q = 10.0 * (2.0 + math.pi) * (1.0 + 0.2 * ratio)
+    assert circ["bearing_capacity_kn"] == pytest.approx(q * area, rel=1e-12)
+    assert circ["bearing_capacity_kn"] == pytest.approx(1263.38888, rel=1e-7)
+    assert circ["overturning_ratio"] == pytest.approx(500.0 * 3.0 / 300.0, rel=1e-12)
+    assert circ["sliding_ratio"] is None  # no horizontal load: infinite, stored as None
+    assert circ["passes"] is True
+    out = gb["outside"]
+    # e = 200 / 100 = 2 m reaches the edge of the 4 m base; restoring 100 x 2 = 200 kN m.
+    assert (out["eccentricity_m"], out["overturning_ratio"]) == (2.0, 1.0)
+    assert (out["bearing_pass"], out["sliding_pass"], out["overturning_pass"]) == (
+        False, False, False)
+    assert out["sliding_ratio"] == 0.0  # F53: no horizontal load, yet a failed sliding check
+    rows = gb["sizing"]["rows"]
+    assert [row["width_m"] for row in rows] == [4.0, 5.0, 6.0]
+    # B 5 m, L 7.5 m: B' = 4 m, A' = 30 m2, sc = 1 + 0.2 x 4 / 7.5, H / (A' su) = 0.2.
+    q5 = 10.0 * (2.0 + math.pi) * (1.0 + 0.2 * 4.0 / 7.5) * (0.5 + 0.5 * math.sqrt(0.8))
+    assert rows[1]["bearing_ratio"] == pytest.approx(q5 * 30.0 / 500.0, rel=1e-12)
+    assert [row["passes"] for row in rows] == [False, True, True]
+    assert gb["sizing"]["selected_width_m"] == 5.0
+    assert gb["sizing"]["embedment_refusal"].startswith("ValueError: embedment_m")
+
+
+def test_committed_gravity_base_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_gravity_base_oracle(data)
+
+
+def test_api_replay_gravity_base_match_hand_values():
+    assert_gravity_base_oracle(builder().calculate())
+
+
+def test_report_page_has_revision_ad_gravity_base_section():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("Gravity base (revision AD)", "Table 4bb.", "<td>AD</td>", "F53, open"):
+        assert marker in page
+
+
+def test_gross_circle_area_fails_gravity_base_oracle():
+    # Using the gross circle, pi x 3^2 = 28.274 m2, instead of the lens must fail.
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["gravity_base"]["circle"]["effective_area_m2"] = math.pi * 9.0
+    with pytest.raises(AssertionError):
+        assert_gravity_base_oracle(data)
+
+
+def test_friction_ratio_equation_source():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "R09 Eq. 2 for F<sub>r</sub> and Eqs. 5-7" in page

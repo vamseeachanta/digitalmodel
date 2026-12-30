@@ -1,0 +1,1 @@
+- Independent second-reader check of the campaign weather-downtime replay (#9479 slice 1): a brute-force reference reimplementation agrees with `weather_downtime` on seeded synthetic records.

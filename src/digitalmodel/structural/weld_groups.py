@@ -133,6 +133,12 @@ class WeldLineProperties:
     unit_modulus_top: float
     unit_modulus_bottom: float
 
+    def __post_init__(self) -> None:
+        for name in ("length", "unit_polar", "unit_modulus_top", "unit_modulus_bottom"):
+            object.__setattr__(self, name, require_positive(name, getattr(self, name)))
+        for name in ("x_bar", "y_bar"):
+            object.__setattr__(self, name, require_finite(name, getattr(self, name)))
+
     def area(self, throat: float) -> float:
         throat = require_positive("throat", throat)
         return throat * self.length
@@ -300,14 +306,23 @@ def resultant_shear(primary: float, secondary: float, cos_theta: float) -> float
     cos_theta = require_finite("cos_theta", cos_theta)
     if not -1.0 <= cos_theta <= 1.0:
         raise ValueError("cos_theta must lie in [-1, 1]")
-    return math.sqrt(primary**2 + secondary**2 + 2.0 * primary * secondary * cos_theta)
+    # Resolve along the angle bisector and its perpendicular to avoid
+    # subtracting nearly equal squares when the shears cancel.
+    return math.hypot(
+        (primary + secondary) * math.sqrt((1.0 + cos_theta) / 2.0),
+        (primary - secondary) * math.sqrt((1.0 - cos_theta) / 2.0),
+    )
 
 
 def max_normal_stress(normal: float, shear: float) -> float:
     """Maximum principal stress ``sigma/2 + sqrt(sigma**2 + 4 tau**2)/2``."""
     normal = require_finite("normal", normal)
     shear = require_finite("shear", shear)
-    return normal / 2.0 + math.sqrt(normal**2 + 4.0 * shear**2) / 2.0
+    radius = math.hypot(normal / 2.0, shear)
+    if normal < 0:
+        # Rationalize the difference when compression dominates.
+        return shear * (shear / (radius - normal / 2.0))
+    return normal / 2.0 + radius
 
 
 def max_shear_stress(normal: float, shear: float) -> float:
@@ -318,10 +333,10 @@ def max_shear_stress(normal: float, shear: float) -> float:
 
 
 def factor_of_safety(strength: float, stress: float) -> float:
-    """Strength divided by stress."""
+    """Strength for the applied load direction divided by stress magnitude."""
     strength = require_positive("strength", strength)
     stress = require_finite("stress", stress)
     if stress == 0.0:
         raise ValueError("stress must be non-zero")
-    return strength / stress
+    return strength / abs(stress)
 
