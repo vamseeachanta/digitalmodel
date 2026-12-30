@@ -161,7 +161,8 @@ class _DestinationNames:
     references to the same source reuse their name.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, output_dir: Path) -> None:
+        self._output_dir = output_dir
         self._claimed: dict[str, Path] = {}
 
     def claim(self, base_name: str, source_resolved: Path) -> str:
@@ -169,7 +170,10 @@ class _DestinationNames:
         counter = 2
         while True:
             previous = self._claimed.get(candidate)
-            if previous is None or previous == source_resolved:
+            # A generated suffix may already belong to a different hull on disk.
+            dest = self._output_dir / candidate
+            available = candidate == base_name or not (dest.exists() or dest.is_symlink())
+            if previous == source_resolved or (previous is None and available):
                 self._claimed[candidate] = source_resolved
                 return candidate
             stem = Path(base_name).stem
@@ -283,7 +287,7 @@ def package_spec_meshes(
     packaged: list[Path] = []
     provenance: list[dict[str, Any]] = []
     gate_results: list[Any] = []
-    dest_names = _DestinationNames()
+    dest_names = _DestinationNames(output_dir)
     convert_dir = output_dir / "_mesh_convert_tmp"
 
     try:

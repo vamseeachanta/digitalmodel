@@ -242,6 +242,32 @@ class TestDestinationCollisions:
         assert packaged_spec.bodies[1].vessel.geometry.mesh_file == "mesh_2.gdf"
         assert {p.name for p in packaged} == {"mesh.gdf", "mesh_2.gdf"}
 
+    def test_hard_link_and_occupied_suffix_preserved(self, tmp_path):
+        # Same-name hulls need two slots. The 2 m draft hull already in slot 2
+        # belongs to neither input and must survive the copy.
+        fixture = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf"
+        shallow = fixture.read_bytes()
+        deep = shallow.replace(b"-1.000000", b"-2.000000")
+        assert shallow != deep
+        source = tmp_path / "a.gdf"
+        source.write_bytes(shallow)
+        other = tmp_path / "other" / source.name
+        other.parent.mkdir()
+        other.write_bytes(shallow.replace(b"-1.000000", b"-3.000000"))
+        out = tmp_path / "out"
+        out.mkdir()
+        (out / source.name).hardlink_to(source)
+        preserved = out / "a_2.gdf"
+        preserved.write_bytes(deep)
+        spec = DiffractionSpec.model_validate(_multibody_spec_data("a.gdf", "other/a.gdf"))
+
+        _, paths, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+
+        assert preserved.read_bytes() == deep
+        assert paths == [out / "a.gdf", out / "a_3.gdf"]
+        assert paths[0].samefile(source)
+        assert paths[1].read_bytes() == other.read_bytes()
+
     def test_same_file_referenced_twice_is_fine(self, tmp_path: Path):
         """Two references to the SAME file are not a collision."""
         (tmp_path / "mesh.gdf").write_text("shared")

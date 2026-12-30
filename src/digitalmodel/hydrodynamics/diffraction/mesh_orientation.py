@@ -190,7 +190,19 @@ def _triangle_terms(
     verts = np.asarray(vertices, dtype=float)
     vecs, cens, owner = [], [], []
     for i, panel in enumerate(panels):
-        for vec, cen in _panel_triangles(verts, panel):
+        triangles = _panel_triangles(verts, panel)
+        if len(triangles) == 2:
+            # Check panel ordering (WAMIT v7.4 §6.1). In a crossed planar quad
+            # both diagonals give opposite normals. A concave quad has only one.
+            (u, _), (v, _) = triangles
+            dot = u @ v
+            if dot < 0 and np.isclose(
+                dot, -np.linalg.norm(u) * np.linalg.norm(v), rtol=1e-12, atol=0
+            ):
+                a, b, c, d = verts[list(panel)]
+                if _cross3(c - b, d - b) @ _cross3(d - b, a - b) < 0:
+                    raise UnreliableOrientation(f"crossed edges in wetted panel {i}")
+        for vec, cen in triangles:
             vecs.append(vec)
             cens.append(cen)
             owner.append(i)
