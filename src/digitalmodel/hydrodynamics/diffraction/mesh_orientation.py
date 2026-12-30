@@ -37,7 +37,7 @@ from typing import Iterable, Sequence
 
 import numpy as np
 
-from digitalmodel.common.validate import finite_values, non_negative, non_negative_values
+from digitalmodel.common.validate import finite_values, non_negative
 
 __all__ = [
     "OrientationReport",
@@ -140,12 +140,25 @@ class OrientationReport:
         )
 
 
+def _corners(panel: Sequence[int]) -> Sequence[int]:
+    """View an integer panel without the DAT reader's fourth-slot padding."""
+    return panel[:3] if len(panel) == 4 and panel[3] == -1 else panel
+
+
 def _panel_triangles(
     vertices: np.ndarray, panel: Sequence[int]
 ) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Fan-triangulate a panel, returning (vector area, centroid) per triangle."""
-    idx = list(panel)
-    pts = vertices[idx]
+    """Fan-triangulate three or more zero-based corners of finite xyz vertices."""
+    finite_values("panels", panel)
+    indices = np.asarray(panel)
+    if indices.ndim != 1 or len(indices) < 3 or indices.dtype.kind not in "iu":
+        raise ValueError("panels must contain at least three integer vertex indices")
+    idx = _corners(indices)
+    if np.any(idx < 0) or np.any(idx >= len(vertices)):
+        raise ValueError("panels contain an invalid vertex index")
+    pts = finite_values("vertices", vertices[idx])
+    if pts.ndim != 2 or pts.shape[1] != 3:
+        raise ValueError("vertices must contain xyz triples")
     v0 = pts[0]
     out = []
     for k in range(1, len(idx) - 1):
@@ -159,6 +172,9 @@ def panel_vector_areas(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Vector area and area-weighted centroid of every panel.
 
+    Accept finite xyz triples and zero-based integer panels with at least
+    three corners. A triangle may have a fourth slot containing -1.
+
     These are reported for inspection. The volume integrals do not use them,
     because collapsing a panel to a single centroid and a single vector area
     is exact only when the panel is planar: for a warped quadrilateral the two
@@ -166,7 +182,11 @@ def panel_vector_areas(
     summed vector area is not the integral. Hull meshes are routinely warped,
     so the integrals are accumulated per triangle in ``_axis_volumes``.
     """
-    verts = np.asarray(vertices, dtype=float)
+    verts = finite_values("vertices", vertices)
+    if verts.shape == (0,) and len(panels) == 0:
+        verts = verts.reshape(0, 3)
+    if verts.ndim != 2 or verts.shape[1] != 3:
+        raise ValueError("vertices must contain xyz triples")
     vec_areas = np.zeros((len(panels), 3))
     centroids = np.zeros((len(panels), 3))
     for i, panel in enumerate(panels):
@@ -181,7 +201,7 @@ def panel_vector_areas(
             weight += area
         vec_areas[i] = total
         centroids[i] = (weighted / weight if weight > _AREA_FLOOR
-                        else verts[list(panel)].mean(axis=0))
+                        else verts[list(_corners(panel))].mean(axis=0))
     return vec_areas, centroids
 
 
@@ -190,7 +210,8 @@ def _triangle_terms(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Triangulate finite xyz triples using zero-based integer panel indices.
 
-    Each panel has at least three corners. An empty panel list yields no terms.
+    Each panel has at least three corners, excluding a triangle's optional
+    fourth-slot -1. An empty panel list yields no terms.
     """
     verts = finite_values("vertices", vertices)
     if verts.shape == (0,) and len(panels) == 0:
@@ -199,13 +220,6 @@ def _triangle_terms(
         raise ValueError("vertices must contain xyz triples")
     vecs, cens, owner = [], [], []
     for i, panel in enumerate(panels):
-        indices = non_negative_values("panels", panel)
-        if (
-            indices.ndim != 1 or len(indices) < 3
-            or np.asarray(panel).dtype.kind not in "iu"
-            or np.any(indices >= len(verts))
-        ):
-            raise ValueError(f"panels[{i}] must contain at least three valid vertex indices")
         triangles = _panel_triangles(verts, panel)
         if len(triangles) == 2:
             # Check panel ordering (WAMIT v7.4 §6.1). In a crossed planar quad
@@ -385,12 +399,13 @@ def orientation_report(
 ) -> OrientationReport:
     """Assess a mesh of finite xyz triples and zero-based integer panels.
 
+    Panels have at least three corners. A fourth-slot -1 pads a triangle.
     Relative volume and absolute waterline tolerances are finite and non-negative.
     """
     rtol = non_negative("rtol", rtol)
     z_tol = non_negative("z_tol", z_tol)
-    panels = mesh.panels
-    tri_vecs, tri_cens, tri_owner = _triangle_terms(mesh.vertices, panels)
+    tri_vecs, tri_cens, tri_owner = _triangle_terms(mesh.vertices, mesh.panels)
+    panels = [_corners(panel) for panel in mesh.panels]
     vertices = np.asarray(mesh.vertices, dtype=float)
     flip, components, boundary, non_manifold, boundary_keys = _consistency_flips(panels)
 
@@ -487,8 +502,9 @@ def _refuse_if_unreliable(report: OrientationReport) -> None:
 def orient_outward(mesh, strict: bool = True) -> tuple[object, tuple[int, ...]]:
     """Return a copy of the mesh with every panel wound outward.
 
-    Vertex positions are untouched; only the order in which a panel lists them
-    changes. Quadrilaterals retain their first corner and fan diagonal, so a
+    Accept the geometry of orientation_report and a boolean strict flag.
+    Only real corners change order. DAT triangle padding stays in slot four.
+    Quadrilaterals retain their first corner and fan diagonal, so a
     warped panel still represents the same surface after rewinding. The indices
     of the panels that were rewound are returned so the caller can record
     exactly what the repair did.
@@ -497,15 +513,15 @@ def orient_outward(mesh, strict: bool = True) -> tuple[object, tuple[int, ...]]:
     the argument needs. Pass ``strict=False`` only when the caller has its own
     reason to trust the result.
     """
+    if not isinstance(strict, bool):
+        raise TypeError("strict must be a boolean")
     report = orientation_report(mesh)
     if strict:
         _refuse_if_unreliable(report)
     panels = np.asarray(mesh.panels).copy()
     for i in report.inverted_panels:
-        if len(panels[i]) == 4:
-            panels[i] = panels[i][[0, 3, 2, 1]]
-        else:
-            panels[i] = panels[i][::-1]
+        corners = _corners(panels[i])
+        corners[:] = corners[[0, 3, 2, 1]] if len(corners) == 4 else corners[::-1]
 
     vertices = np.asarray(mesh.vertices, dtype=float)
     vec_areas, centroids = panel_vector_areas(vertices, panels)

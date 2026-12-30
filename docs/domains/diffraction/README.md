@@ -83,6 +83,14 @@ panel even when no buoyancy tolerance is set. `OrcaWaveRunner.prepare`
 records the panel index in `mesh_quality_report.json` and raises
 `MeshQualityError` before writing the deck.
 
+### Panel orientation
+
+Use finite xyz coordinates and zero-based integer vertex indices. A four-slot DAT
+triangle ends in a zero in the file. The reader stores that slot as `-1`.
+`orientation_report` and `panel_vector_areas` use only the three corners.
+`orient_outward` keeps the padding in place when it reverses a triangle.
+Any other negative index or an index beyond the vertex array is invalid.
+
 ### Paired benchmark inputs
 
 Run `python -m digitalmodel.hydrodynamics.diffraction.paired_inputs row.yml out`
