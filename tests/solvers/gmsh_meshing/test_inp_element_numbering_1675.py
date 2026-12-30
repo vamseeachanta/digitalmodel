@@ -51,6 +51,15 @@ def test_volume_export_numbers_once_and_skips_surface_blocks(tmp_path):
     assert ids == [1, 2]
 
 
+def test_explicit_skin_mapping_keeps_all_four_faces_of_a_tetrahedron(tmp_path):
+    elements = {
+        "Triangle 3": _block([[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]], 2),
+        "Tetrahedron 4": _block([[0, 1, 2, 3]], 3),
+    }
+    path = _generator(elements).export_mesh_inp(str(tmp_path / "skin.inp"), {"Triangle 3": "S3"})
+    assert _element_ids(path) == ([1, 2, 3, 4], ["S3"])
+
+
 def test_two_solid_blocks_continue_the_numbering(tmp_path):
     elements = {
         "Tetrahedron 4": _block([[0, 1, 2, 3]], 3),

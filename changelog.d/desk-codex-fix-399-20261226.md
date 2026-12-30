@@ -1,0 +1,1 @@
+- OrcaFlex single-to-modular conversion now preserves the first named wave train's parameters when variation directives precede it.
