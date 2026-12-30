@@ -59,9 +59,17 @@ Scan A has two grids representing the same scan: neither is counted as
 an additional fleet joint. Roll-up uses the 26 distinct joint IDs of the register's Line A (main tube) rows;
 fit plus repair equals 26 for each of four campaign horizons. Campaign-end
 lengths shall not exceed corresponding start lengths. Hashes shall match the
-exact bytes parsed, including the register and provenance README. Missing cells
-are excluded and their count is reported; empty, nonpositive and nonfinite
-measured grids are rejected. Every Line A register row contributing to fleet counts
+exact bytes parsed, including the register and provenance README.
+
+The first nonblank CSV record sets the grid width. Every blank station,
+including a leading one, counts as a full row of unmeasured cells. Empty cells
+count against coverage but do not enter the wall minimum. By default, incomplete
+coverage changes ACCEPT or RESTRICTED to NOT_EVALUATED. A supplied minimum
+coverage allows either verdict at or above that threshold. The report rejects
+grids with no measurements and any reading that is malformed, nonpositive or
+nonfinite.
+
+Every Line A register row contributing to fleet counts
 shall carry a joint ID and finite nonnegative remaining life; invalid unselected
 rows are rejected before group-by, rather than silently dropped. Numeric practice
 zone margins, default weld Charpy energy, bending assumption and collapse factor

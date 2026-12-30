@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.validate import finite_values
+
 from .assessment.ffs_report import FFSReport
 from .corroded_pipe import _B31G_MAX_DT
 from .dnv_rp_f101 import _DNV_F101_MAX_DT
@@ -66,18 +68,26 @@ def _read_source(raw_path, base, sources):
 
 
 def _read_grid(raw_path, base, sources):
+    """Read a headerless CSV relative to base and append its digest to sources.
+
+    Readings must be finite, positive millimetres. Empty cells and blank
+    stations are unmeasured. At least one reading is required. Return inches.
+    """
     data = _read_source(raw_path, base, sources)
     try:
-        # Avoid inferring a column of flags as booleans and then 1/0 mm.
-        # An empty axial station still contributes to the coverage denominator.
+        # Infer width from the first nonblank record, then count every station.
+        columns = pd.read_csv(io.BytesIO(data), header=None, nrows=1).columns
+        # Only empty fields are missing. Parse as text first so flags cannot
+        # become 1/0 mm and invalid readings cannot silently become gaps.
         grid = pd.read_csv(
-            io.BytesIO(data), header=None, dtype=str, skip_blank_lines=False
-        ).astype(float)
-    except (ValueError, pd.errors.EmptyDataError) as exc:
+            io.BytesIO(data), names=columns, dtype=str, skip_blank_lines=False,
+            keep_default_na=False, na_values=[""],
+        ).apply(pd.to_numeric)
+    except ValueError as exc:
         raise ValueError("grid must contain numeric wall thickness in mm") from exc
     values = grid.to_numpy()
-    measured = values[~np.isnan(values)]
-    if not measured.size or not np.isfinite(measured).all() or (measured <= 0).any():
+    measured = finite_values("grid", values[~np.isnan(values)])
+    if not measured.size or (measured <= 0).any():
         raise ValueError("grid requires finite positive measured wall thickness")
     return grid / MM_PER_IN
 

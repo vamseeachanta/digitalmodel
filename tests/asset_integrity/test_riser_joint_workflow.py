@@ -217,6 +217,29 @@ def test_blank_station_counts_against_coverage(tmp_path):
     assert placement["verdict"] == "NOT_EVALUATED"
 
 
+@pytest.mark.parametrize(
+    "grid, missing, total",
+    [
+        ("\n12.7\n12.7\n", 1, 3),
+        ("\n12.7,12.7\n12.7,12.7\n", 2, 6),
+        ("\n\n12.7,\n12.7,\n", 6, 8),  # Two blank stations and an empty column.
+    ],
+)
+def test_leading_blank_stations_retain_grid_width(tmp_path, grid, missing, total):
+    result = _synthetic_report(tmp_path, "Line A,J,A,10,0\n", grid=grid)
+    assert result["scans"][0]["unmeasured_cells"] == missing
+    placement = result["joint_governing"][0]
+    assert placement["measured_coverage"] == pytest.approx((total - missing) / total)
+    assert placement["measured_stations_verdict"] == "ACCEPT"
+    assert placement["verdict"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("reading", ["NaN", "None", "1_2"])
+def test_invalid_reading_is_not_an_empty_cell(tmp_path, reading):
+    with pytest.raises(ValueError, match="grid"):
+        _synthetic_report(tmp_path, "Line A,J,A,10,0\n", grid=f"12.7,{reading}\n")
+
+
 def test_report_preserves_joint_id_digits(tmp_path):
     # Joint 1 has 10 years and covers three years. Joint 001 has one year.
     result = _synthetic_report(
