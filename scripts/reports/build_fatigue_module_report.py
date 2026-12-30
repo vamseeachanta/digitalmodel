@@ -112,7 +112,7 @@ SPEC = kit.ReportSpec(
               "are unchanged."},
              {"revision": "R", "date": "2026-12-30", "change":
               "Record main commit 13233f892e for revision Q after the squash merge of #8731. "
-              "The bound package and worked results are unchanged."}],
+              "The bound sources and worked results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"

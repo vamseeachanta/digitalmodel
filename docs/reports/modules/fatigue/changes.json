@@ -85,7 +85,7 @@
     "revision": "Q"
   },
   {
-    "change": "Record main commit 13233f892e for revision Q after the squash merge of #8731. The bound package and worked results are unchanged.",
+    "change": "Record main commit 13233f892e for revision Q after the squash merge of #8731. The bound sources and worked results are unchanged.",
     "date": "2026-12-30",
     "revision": "R"
   }
