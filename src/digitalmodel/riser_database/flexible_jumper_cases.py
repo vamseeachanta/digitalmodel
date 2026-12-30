@@ -144,7 +144,11 @@ def _end_fixity(stiffness: Any) -> str:
 def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     """Read the catalogue fields of one example jumper line, in SI units.
 
-    End A must be on a vessel and End B on a 6D buoy, as in A03.
+    Supply the converted A03 directory and a non-empty uniform line name.
+    End A must be on a vessel and End B on a level 6D buoy. Each connection
+    must have all eight fields through release stage, including three finite
+    real coordinates in metres, azimuth in [0, 360] degrees and declination
+    in [0, 180] degrees. The release stage itself may be null.
     """
     source_dir = Path(source_dir)
     if not isinstance(line_name, str) or not line_name:

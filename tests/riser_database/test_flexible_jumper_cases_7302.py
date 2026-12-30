@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
 from digitalmodel.riser_database.flexible_jumper_cases import (
@@ -71,14 +72,18 @@ def test_row_equals_its_example_extraction(rows, index):
         assert _same(got, value), key
 
 
-def test_missing_jumper_coordinate_cannot_shift_angles_into_position(tmp_path, rows):
+@pytest.mark.parametrize("ends", [(0,), (1,), (0, 1)], ids=["host", "can", "both"])
+@pytest.mark.parametrize("column", [1, 2, 3], ids=["x", "y", "z"])
+def test_missing_jumper_coordinate_cannot_shift_angles_into_position(tmp_path, rows, ends, column):
     source = shutil.copytree(ROOT / rows[0]["source_dir"] / "includes", tmp_path / "includes")
     lines = source / "07_lines.yml"
-    text = lines.read_text(encoding="utf-8")
-    connection = "Top Can\n      - -5\n      - 1.20031261898868"
-    assert text.count(connection) == 1
-    lines.write_text(text.replace(connection, connection.replace("      - -5\n", "")),
-                     encoding="utf-8")
+    data = yaml.safe_load(lines.read_text(encoding="utf-8"))
+    line = next(item for item in data["Lines"] if item["Name"] == "Product N In")
+    connections = next(value for key, value in line.items() if key.startswith("Connection,"))
+    for end in ends:
+        # Remove the field entirely so later fields slide into the coordinate slots.
+        connections[end].pop(column)
+    lines.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValueError, match="connection"):
         extract_row(tmp_path, "Product N In")
 
