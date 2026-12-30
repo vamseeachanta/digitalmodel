@@ -890,6 +890,7 @@ def _apply_object(obj: dict[str, Any], params: dict[str, Any], scope: ObjectScop
 def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: ObjectScope, where: str) -> None:
     """Apply a list of spec mappings to a matching table of base row lists.
 
+    Row keys must name editable or read-only columns present in the base.
     Wing coefficients and expansion factors must be finite reals in both
     inputs. Each base expansion axis must contain finite reals throughout
     or N/A throughout. Source exponent tokens are accepted in the base.
@@ -916,15 +917,19 @@ def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: Obje
             f"{where}: row count {len(old_rows)} -> {len(rows)} would leave residual "
             f"columns {residual_columns} undefined"
         )
+    mapped = table.columns | table.bound
+    allowed = {mapped[c] for c in columns if c in mapped}
     new_rows = []
     for index, row in enumerate(rows):
         old = old_rows[index] if index < len(old_rows) else []
         expected = [*table.bound.values(), *table.columns.values()]
         if table.finite_rows and (not isinstance(row, dict) or row.keys() != set(expected)):
             raise SpecApplicationError(f"{where}[{index}]: expected {expected}")
-        unknown = set(row) - {table.columns.get(c, table.bound.get(c)) for c in columns}
+        unknown = set(row) - allowed
         if unknown:
-            raise SpecApplicationError(f"{where}[{index}]: columns {sorted(unknown)} not in base table")
+            raise SpecApplicationError(
+                f"{where}[{index}]: columns {sorted(unknown, key=repr)} not in base table"
+            )
         for column, spec_column in table.bound.items():
             # The base cell was validated above: finite, an exponent token or N/A.
             base = old[columns.index(column)]
@@ -1057,7 +1062,7 @@ def _blank_sections(data: dict[str, Any]) -> None:
 
 
 def perturb(spec: dict[str, Any]) -> dict[str, Any]:
-    """Deterministically change every numeric spec value (for round-trip tests)."""
+    """Perturb editable numbers in an extracted spec while preserving grid coordinates."""
 
     def change(value: Any) -> Any:
         if isinstance(value, bool):

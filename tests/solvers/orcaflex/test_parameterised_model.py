@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.solvers.orcaflex.parameterised_model import (
     SPEC_SCHEMA,
@@ -178,6 +179,16 @@ def test_sections_can_be_resized_when_every_column_is_in_scope(model):
     )
     data = apply_spec(model, spec)
     assert data["Lines"][0]["LineType, Length, TargetSegmentLength"][-1] == ["Pipe", 50, 1]
+
+
+@pytest.mark.parametrize("edit", ["~: 0.314", "~: 0.314\nunknown: 1"])
+def test_null_section_key_refused_with_residual_columns(edit):
+    model = load_model(REPO / "docs/domains/orcaflex/examples/raw/D04/D04 J-tube pull in.yml")
+    spec = extract(model).spec
+    row = spec["lines"]["J Tube"]["sections"][0]
+    row.update(yaml.safe_load(edit))
+    with pytest.raises(SpecApplicationError, match="None.*not in base table"):
+        render(model, spec)
 
 
 def test_resize_refused_when_table_has_residual_columns():

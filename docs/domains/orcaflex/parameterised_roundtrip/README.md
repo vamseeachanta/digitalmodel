@@ -18,7 +18,7 @@ For each model, four checks are recorded:
 | --- | --- |
 | `model_to_model` | spec written back into the base equals the parsed source |
 | `text_model_to_model` | the same, after dumping to YAML text and parsing again |
-| `spec_to_spec` | every number in the spec changed, written to text, parsed and extracted again: equals the changed spec |
+| `spec_to_spec` | Change every editable number, write the model to text and extract the spec again. It must equal the edited spec. |
 | `residual_preserved` | after that edit, every value outside the spec equals the source |
 
 Round-trip checks recorded per model in `roundtrip.jsonl`.
@@ -107,9 +107,10 @@ model and are not parameterised.
 The extractor refuses, rather than repairs, input that a parsed dictionary
 cannot represent without loss: duplicate mapping keys (a later setter would
 replace an earlier one), more than one YAML document, duplicate object names,
-and two keys or table columns that map to one spec parameter. A spec that names
-an object, key or column absent from the base, or that resizes a table holding
-residual columns, is also refused. None of the 508 models was refused.
+and two keys or table columns that map to one spec parameter. A spec must name
+objects, keys and columns present in the base. A null column name is refused
+even when the table has residual columns. Such tables cannot be resized.
+None of the 508 models was refused.
 
 A blank or `~` object section (`6DBuoys:`, `3DBuoys:`, `Lines:`, `LineTypes:`,
 `Vessels:`, `WingTypes:`, `ExpansionTables:`, `MorisonElementTypes:`) is read as an empty section,
