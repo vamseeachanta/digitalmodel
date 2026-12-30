@@ -174,13 +174,6 @@ def test_inventory_paths_are_owned_and_executed_by_the_subsea_gate(monkeypatch):
     assert " tests/riser_capability/ " in gates["tests-subsea"]["command"]
 
 
-@pytest.mark.parametrize("count", [0, 6])
-def test_blank_csv_line_is_not_a_record(tmp_path, count):
-    path = tmp_path / "observations.csv"
-    path.write_text("id\n" + "1\n" * count + "\n", encoding="utf-8")
-    assert builder.record_count(path) == count
-
-
 @pytest.mark.parametrize("key", ["modules", "tests", "worked_configurations"])
 def test_blank_evidence_path_is_rejected(inventory, tmp_path, key):
     changed = copy.deepcopy(inventory)

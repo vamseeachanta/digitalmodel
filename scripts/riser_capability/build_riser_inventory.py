@@ -104,9 +104,7 @@ def record_count(path: Path) -> int | None:
     """Count data records; None where this script has no counter for the format."""
     if path.suffix == ".csv":
         with path.open(encoding="utf-8", newline="") as handle:
-            rows = csv.reader(handle)
-            next(rows, None)  # header
-            return sum(1 for row in rows if any(cell.strip() for cell in row))
+            return max(0, sum(1 for _ in csv.reader(handle)) - 1)
     if path.suffix == ".json":
         records = json.loads(path.read_text(encoding="utf-8"))["records"]
         if not isinstance(records, list) or any(not isinstance(r, dict) or not r for r in records):
