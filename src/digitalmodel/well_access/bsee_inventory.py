@@ -29,6 +29,7 @@ Run ``python -m digitalmodel.well_access.bsee_inventory <ogora.txt>
 from __future__ import annotations
 
 import csv
+import datetime
 import math
 import sys
 from typing import Iterable, Mapping, Sequence
@@ -48,14 +49,15 @@ def _count(name: str, text: object) -> int:
 def inventory_by_first_year(
     ogor_rows: Iterable[Sequence[str]],
     water_depth_ft: Mapping[str, object] | None = None,
-    areas: Sequence[str] = DEEPWATER_AREAS,
+    areas: Iterable[str] = DEEPWATER_AREAS,
     min_water_depth_ft: object = 0.0,
 ) -> dict[int, int]:
     """Return ``{first-production year: active wells}`` for wells in ``areas``.
 
     Domain: ``ogor_rows`` rows of at least 17 text fields; days and volumes are
     digits, API (field 8) and area (field 10) non-blank text, the date blank
-    or 8 digits from year 1900 on. ``areas`` text codes.
+    or a calendar date YYYYMMDD from 1900 on. ``areas`` is an iterable of
+    two-letter area codes, matched case-sensitively.
     ``min_water_depth_ft`` finite >= 0. When it is above 0, every active well
     in ``areas`` needs a finite depth >= 0 in ``water_depth_ft`` (by API); a
     well counts when its depth is >= the minimum (within rel 1e-9). An active
@@ -63,8 +65,14 @@ def inventory_by_first_year(
     values, blank API or area and malformed text are refused.
     """
     floor = non_negative("min_water_depth_ft", min_water_depth_ft)
-    if isinstance(areas, str) or not all(isinstance(a, str) for a in areas):
-        raise TypeError("areas must be a sequence of area-code text")
+    if isinstance(areas, (str, bytes)):
+        raise TypeError("areas must be an iterable of area codes")
+    area_codes = tuple(areas)  # A one-shot iterable must work for every row.
+    for code in area_codes:
+        if not isinstance(code, str):
+            raise TypeError("areas must contain text codes")
+        if len(code) != 2 or not code.isascii() or not code.isalpha():
+            raise ValueError(f"areas must contain two-letter codes, got {code!r}")
     wells: dict[str, list] = {}
     for i, row in enumerate(ogor_rows):
         if isinstance(row, str) or len(row) < 17:
@@ -75,13 +83,18 @@ def inventory_by_first_year(
         api, date = row[8].strip(), row[16]
         state = wells.setdefault(api, [False, None])
         producing = any([_count(f"OGOR row {i} field {k}", row[k]) > 0 for k in (3, 5, 6)])
-        if producing and row[10].strip()[:2] in areas:
+        if producing and row[10].strip()[:2] in area_codes:
             state[0] = True  # never cleared: one producing row in ``areas`` counts the well
         if isinstance(date, str) and not date.strip():
             continue
-        year = _count(f"OGOR row {i} first-production date", date) // 10000
-        if len(date.strip()) != 8 or year < 1900:
+        if not isinstance(date, str) or len(date.strip()) != 8 or not date.strip().isdigit():
             raise ValueError(f"OGOR row {i} first-production date must be YYYYMMDD, got {date!r}")
+        try:
+            year = datetime.date.fromisoformat(date.strip()).year
+        except ValueError as exc:
+            raise ValueError(f"OGOR row {i} invalid first-production date {date!r}") from exc
+        if year < 1900:
+            raise ValueError(f"OGOR row {i} first-production date precedes 1900, got {date!r}")
         state[1] = year if state[1] is None else min(state[1], year)
     cohorts: dict[int, int] = {}
     for api, (active_in_area, year) in wells.items():

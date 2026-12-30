@@ -117,3 +117,20 @@ def test_producing_row_in_area_counts_in_either_order(order):
     both = [_row("B", area="MC  809"), _row("B", area="WD  100")][::order]
     assert inventory_by_first_year(both, areas=("MC",)) == {2016: 1}
     assert inventory_by_first_year(both, areas=("WD",)) == {2016: 1}
+
+
+@pytest.mark.parametrize("date", ["20161399", "99999999", "20190229", "20250001", "20250100"])
+def test_impossible_first_production_date_refused(date):
+    with pytest.raises(ValueError, match="first-production date"):
+        inventory_by_first_year([_row("A", date=date)])
+
+
+def test_area_generator_selects_all_matching_wells():
+    rows = [_row("A", date="20160229"), _row("B", area="GC  100"), _row("C")]
+    assert inventory_by_first_year(rows, areas=iter(["MC", "GC"])) == {2016: 3}
+
+
+@pytest.mark.parametrize("code", ["", "  ", "M", "MC 809", "12"])
+def test_malformed_area_filter_refused(code):
+    with pytest.raises(ValueError, match="areas"):
+        inventory_by_first_year(ROWS, areas=[code])
