@@ -592,7 +592,7 @@ def test_sloping_seabed_is_drawn_sloping(straight_pipe):
 
 
 def test_seabed_slope_direction_and_origin(straight_pipe):
-    # Direction 180: up-slope towards -X, so at X = 100 m the bed is 8.7489 m deeper than at the origin.
+    # At X = 100 m the bed is (100 - 50) tan(5°) = 4.3744 m below the shifted origin.
     _rewrite(straight_pipe, "Environment: {WaterSurfaceZ: 5, SeabedOriginDepth: 20}",
              (SLOPED % 180).replace("SeabedOrigin: [0, 0]", "SeabedOrigin: [50, 0]"))
     straight_pipe.parse_model()

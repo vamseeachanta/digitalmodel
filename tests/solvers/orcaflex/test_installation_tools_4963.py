@@ -15,6 +15,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_linetypes import OrcaflexLineTypes
 from digitalmodel.solvers.orcaflex.orcaflex_model_utilities import OrcaflexModelUtilities
 from digitalmodel.solvers.orcaflex.umbilical_installation_IV_to_host import InstallationVtoHost
 from digitalmodel.solvers.orcaflex.umbilical_installation_lower_2nd_end import Lower2ndEnd
+from digitalmodel.solvers.orcaflex.utils.installation import line_length_override
 from digitalmodel.solvers.orcaflex.vessel_reference_point import rotate_to_global, vessel_origin
 
 
@@ -260,3 +261,54 @@ def test_length_correction_requires_eligible_positive_section(monkeypatch, tool,
     settings.update(value=120, keychain_target=["Lines", "U", "Length[1]"])
     result = tool().get_target_line_length(cfg, settings)
     assert result["Lines"]["U"]["Length[1]"] == 60  # 40 + (120 - 100)
+
+
+@pytest.mark.parametrize("tool", [Lower2ndEnd, InstallationVtoHost])
+def test_length_filter_requires_exact_names(monkeypatch, tool):
+    module = sys.modules[tool.__module__]
+    rows = [["Wire", 40, 1], ["Wire rope", np.int32(60), 1]]
+    source = {"Lines": {"U": {"LineType, Length, TargetSegmentLength": rows}}}
+    monkeypatch.setattr(module, "is_file_valid_func", lambda *_: (True, "source.yml"))
+    monkeypatch.setattr(module, "ymlInput", lambda *_: source)
+    cfg = {"Analysis": {"analysis_root_folder": "."}}
+    settings = {
+        "type": "line_length", "reference_file": "source.yml", "Lines": ["U"],
+        "LineType": "Wire rope", "value": np.int32(120),
+        "keychain_target": ["Lines", "U", "Length[2]"],
+    }
+    stage = tool()
+    with pytest.raises(ValueError, match="LineType"):
+        stage.get_target_line_length(cfg, settings)
+
+    # Only the second row qualifies, so 60 + (120 - 60) = 120 m.
+    settings["LineType"] = ["Wire rope"]
+    assert stage.get_target_line_length(cfg, settings) == {"Lines": {"U": {"Length[2]": 120}}}
+    with pytest.raises(ValueError, match="Lines"):
+        stage.get_target_line_length(cfg, {**settings, "Lines": "U"})
+    settings["LineType"] = ["Wire", "Wire rope"]
+    assert stage.get_target_line_length(cfg, settings) == {"Lines": {"U": {"Length[2]": 80}}}
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1j, "  ",
+])
+def test_length_override_rejects_invalid_inputs(bad):
+    rows = [["Wire", 40, 1]]
+    model = {"Lines": {"U": {"LineType, Length, TargetSegmentLength": rows}}}
+    target = {"Lines": ["U"], "LineType": ["Wire"], "value": 120,
+              "keychain_target": ["Lines", "U", "Length[1]"]}
+    for change in ({"LineType": ["Wire", bad]}, {"value": bad}):
+        with pytest.raises(ValueError):
+            line_length_override(model, {**target, **change})
+    rows[0][1] = bad
+    with pytest.raises(ValueError):
+        line_length_override(model, target)
+
+
+def test_length_override_rejects_missing_length_column():
+    model = {"Lines": {"U": {"LineType, TargetSegmentLength": [["Wire", 1]]}}}
+    target = {"Lines": ["U"], "LineType": ["Wire"], "value": 120,
+              "keychain_target": ["Lines", "U", "Length[1]"]}
+    with pytest.raises(ValueError, match="Length"):
+        line_length_override(model, target)
