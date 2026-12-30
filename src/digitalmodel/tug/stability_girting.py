@@ -20,11 +20,13 @@ References:
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
 from digitalmodel.naval_architecture.floating_platform_stability import (
     compute_area_under_gz,
     compute_gz_curve,
 )
-from digitalmodel.common.limits import within_limit
+from digitalmodel.tug._inputs import _checked
 
 
 @dataclass
@@ -109,10 +111,13 @@ def _equilibrium_heel(
     The stable equilibrium is the first heel where the righting arm rises to
     meet the heeling arm (GZ - HA crosses from negative to positive). Returns
     None if that equilibrium lies above the deck-edge / down-flooding angle, or
-    never occurs (capsize). Zero towline load gives an upright equilibrium at 0.
+    never occurs (capsize). An upright contact counts only when 0 deg is the
+    first searched sample and the arm is restoring immediately above it.
     """
-    if towline_force_t == 0:
-        return 0.0
+    if not gz_curve:
+        return None
+    if towline_force_t == 0 and gz_curve[0][0] < 0:
+        gz_curve = [(0.0, _interp(gz_curve, 0.0))] + [p for p in gz_curve if p[0] > 0]
     angles = [h for h, _ in gz_curve]
     ha = heeling_arm_curve(towline_force_t, tow_point_lever_m, displacement_t, angles)
     diff_prev = gz_curve[0][1] - ha[0][1]
@@ -120,6 +125,14 @@ def _equilibrium_heel(
         h0 = gz_curve[i - 1][0]
         h1 = gz_curve[i][0]
         diff = gz_curve[i][1] - ha[i][1]
+        # Only the first searched sample can be an upright contact; a later
+        # zero at 0 deg has an earlier signed sample that decides stability.
+        if i == 1 and h0 == 0 and diff_prev == 0 and diff > 0:
+            return 0.0
+        # An interior contact needs restoring moment on the far side.
+        if diff == 0 and i + 1 < len(gz_curve) and gz_curve[i + 1][1] <= ha[i + 1][1]:
+            diff_prev = diff
+            continue
         if diff_prev < 0 <= diff:
             t = -diff_prev / (diff - diff_prev) if diff != diff_prev else 0.0
             cross = h0 + t * (h1 - h0)
@@ -146,24 +159,27 @@ def critical_towline_force(
     found by bisection over the equilibrium search.
 
     Args:
-        gz_curve: righting-arm curve as (heel_deg, gz_m) pairs.
-        tow_point_lever_m: heeling lever, m.
-        displacement_t: displacement, tonnes.
-        deck_edge_angle_deg: heel at which the deck edge immerses / down-flooding.
+        gz_curve: finite real (heel_deg, gz_m) pairs at strictly increasing
+            heels. Signed values are allowed. An empty curve gives zero force.
+        tow_point_lever_m: positive finite real heeling lever, m.
+        displacement_t: positive finite real displacement, tonnes.
+        deck_edge_angle_deg: positive finite real immersion angle, degrees.
 
     Returns:
         Critical towline force, tonnes-force (0.0 if no stable equilibrium
         exists under any load up to the deck edge).
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(displacement_t)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"displacement_t must be finite and > 0, got {displacement_t!r}")
-    v = float(deck_edge_angle_deg)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"deck_edge_angle_deg must be finite and > 0, got {deck_edge_angle_deg!r}")
-    if tow_point_lever_m <= 0:
-        raise ValueError("tow_point_lever_m must be positive")
+    tow_point_lever_m = _checked(validate.positive, "tow_point_lever_m", tow_point_lever_m)
+    displacement_t = _checked(validate.positive, "displacement_t", displacement_t)
+    deck_edge_angle_deg = _checked(validate.positive, "deck_edge_angle_deg", deck_edge_angle_deg)
+    curve = validate.finite_values("gz_curve", gz_curve)
+    if curve.shape == (0,):
+        return 0.0
+    if curve.ndim != 2 or curve.shape[1] != 2:
+        raise ValueError("gz_curve must contain (heel_deg, gz_m) pairs")
+    if (curve[1:, 0] <= curve[:-1, 0]).any():
+        raise ValueError("gz_curve heel angles must be strictly increasing")
+    gz_curve = curve.tolist()
 
     # A force above (W/lever) * max[GZ/cos] over (0, deck_edge] cannot have any
     # crossing below the deck edge; use it as an upper bound for the bisection.
@@ -213,31 +229,31 @@ def assess_girting(
     stable equilibrium and the tug capsizes.
 
     Args:
-        gz_curve: righting-arm curve (heel_deg, gz_m).
-        towline_force_t: transverse towline load, tonnes-force.
-        tow_point_lever_m: heeling lever, m.
-        displacement_t: displacement, tonnes.
-        deck_edge_angle_deg: deck-edge immersion / down-flooding angle.
+        gz_curve: finite real (heel_deg, gz_m) pairs at strictly increasing
+            heels. Signed values are allowed. An empty curve gives no equilibrium.
+        towline_force_t: nonnegative finite real transverse load, tonnes-force.
+        tow_point_lever_m: positive finite real heeling lever, m.
+        displacement_t: positive finite real displacement, tonnes.
+        deck_edge_angle_deg: positive finite real immersion angle, degrees.
 
     Returns:
         GirtingResult with equilibrium heel, margin, critical load, and pass/fail.
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(displacement_t)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"displacement_t must be finite and > 0, got {displacement_t!r}")
-    v = float(deck_edge_angle_deg)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"deck_edge_angle_deg must be finite and > 0, got {deck_edge_angle_deg!r}")
-    equilibrium = _equilibrium_heel(
-        gz_curve,
-        towline_force_t,
+    towline_force_t = _checked(validate.non_negative, "towline_force_t", towline_force_t)
+    tow_point_lever_m = _checked(validate.positive, "tow_point_lever_m", tow_point_lever_m)
+    displacement_t = _checked(validate.positive, "displacement_t", displacement_t)
+    deck_edge_angle_deg = _checked(validate.positive, "deck_edge_angle_deg", deck_edge_angle_deg)
+    curve = validate.finite_values("gz_curve", gz_curve)
+    # Check the pair shape and heel order before looking past a contact.
+    crit = critical_towline_force(
+        curve,
         tow_point_lever_m,
         displacement_t,
         deck_edge_angle_deg,
     )
-    crit = critical_towline_force(
-        gz_curve,
+    equilibrium = _equilibrium_heel(
+        curve.tolist(),
+        towline_force_t,
         tow_point_lever_m,
         displacement_t,
         deck_edge_angle_deg,
