@@ -81,6 +81,9 @@ type leaves the others unchanged even if they share a properties dictionary
 in the base. Unchanged exponent tokens retain their spelling when the YAML
 parser reads them as text.
 Axial diameters, coefficient vectors and drawing settings stay in the residual.
+OrcaFlex reads an axial diameter of `~` as "use the normal value", and the L02
+and L03 examples set both axial diameters that way, so there an edited normal
+diameter also changes the effective axial diameter.
 
 Object types outside the spec (shapes, constraints, links,
 vessel types, winches, clump types, variable data and others) are counted
