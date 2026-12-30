@@ -846,6 +846,24 @@ def test_second_lock_preserves_recoverable_export(tmp_path, monkeypatch, extensi
         _write_pair(tmp_path, [{"utilisation": 0.6}], data.name, report.name, b"0.6")
 
 
+@pytest.mark.parametrize("extension", [".md", ".svg"])
+@pytest.mark.parametrize("taken", ["report", "csv"])
+def test_existing_directory_destination_is_refused_and_kept(tmp_path, extension, taken):
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row
+
+    folder = tmp_path / ("checks" + (extension if taken == "report" else ".csv"))
+    folder.mkdir()
+    (folder / "earlier.csv").write_text("previous results")
+    with pytest.raises(IsADirectoryError, match="checks"):
+        if extension == ".md":
+            render_table(tmp_path, "checks", [{"utilisation": 0.8}], title="Checks")
+        else:
+            render_artifact(tmp_path, "checks", [row("checks", "SCR", "static", 0, 1, "m", "-", "s")],
+                            title="Checks", x_title="x", y_title="y")
+    assert (folder / "earlier.csv").read_text() == "previous results"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [folder.name]
+
+
 def test_export_rejects_missing_or_invalid_numbers_and_accepts_int32(tmp_path):
     import numpy as np
     from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row

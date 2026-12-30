@@ -63,7 +63,8 @@ def _write_pair(output: Path, rows: list[dict[str, Any]], csv_name: str,
 
     Coordinates and measured values must be finite reals. Metadata may
     contain text, in_scope and buoyed are flags and utilisation is either
-    nonnegative or marked "not in scope".
+    nonnegative or marked "not in scope". Existing destinations must be
+    regular files; a directory or other entry is refused before any move.
 
     The report is absent while the CSV changes. A failed rollback leaves
     the previous files in the named recovery directory and blocks retries.
@@ -89,6 +90,10 @@ def _write_pair(output: Path, rows: list[dict[str, Any]], csv_name: str,
                            "analytical", "difference") or not isinstance(value, str):
                 validate.finite(field, value)
     data, report = output / csv_name, output / name
+    # Only regular files are replaced; the backup is later removed recursively.
+    for target in (data, report):
+        if target.exists() and not target.is_file():
+            raise IsADirectoryError(f"export destination {target} exists and is not a file")
     backup = output / f".{csv_name}.recovery"
     with TemporaryDirectory(dir=output) as directory:
         staged = Path(directory)
