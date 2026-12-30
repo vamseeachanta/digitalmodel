@@ -65,8 +65,8 @@ def feature_yaw_line(depth_m, yaw_deg, heading_sign, line_y_m, ping_x_m, beams_m
 
     z = depth - height*exp(-r2 / (2*radius**2)), r2 measured from the feature at
     the true position (x_k + s*w*tan(yaw), line_y + s*w). depth_m, height_m and
-    radius_m are finite and positive (a shoal as deep as the seabed is refused by
-    FeatureLine); yaw_deg lies strictly inside (-90, 90); the other scalars are
+    radius_m are finite and positive. The crest must remain submerged even
+    between pings. yaw_deg lies strictly inside (-90, 90); the other scalars are
     finite reals; ping_x_m and beams_m as FeatureLine requires.
     """
     depth = _scalar(validate.positive, "depth_m", depth_m)
@@ -77,6 +77,8 @@ def feature_yaw_line(depth_m, yaw_deg, heading_sign, line_y_m, ping_x_m, beams_m
     fx = _scalar(validate.finite, "feature_x_m", feature_x_m)
     fy = _scalar(validate.finite, "feature_y_m", feature_y_m)
     height = _scalar(validate.positive, "height_m", height_m)
+    if height >= depth:
+        raise ValueError("height_m must be less than depth_m for positive crest depth")
     radius = _scalar(validate.positive, "radius_m", radius_m)
     pings = _array(validate.finite_values, "ping_x_m", ping_x_m)
     beams = _array(validate.finite_values, "beams_m", beams_m)
@@ -95,8 +97,9 @@ def feature_x(line: FeatureLine) -> tuple[float, float]:
     anomaly-weighted centroid of its pings, summed as offsets from the peak
     ping (at a 5000 km origin this keeps yaw within rel 4e-10, against 2e-9
     for the absolute sum).
-    A line with no anomaly, or whose anomaly peaks at the first or last ping
-    (the feature not covered along track), is refused.
+    The centroid requires uniform ping spacing and a nonzero anomaly.
+    Both tails must fall to at most 0.1% of the peak anomaly at the ends
+    of the line (about 3.7 radii for a Gaussian above a flat baseline).
     """
     anomaly = line.depth_m.max(axis=0) - line.depth_m
     beam = int(np.argmax(anomaly.max(axis=0)))
@@ -104,9 +107,15 @@ def feature_x(line: FeatureLine) -> tuple[float, float]:
     if not weights.max() > 0:
         raise ValueError("no feature: the line is flat")
     peak = int(np.argmax(weights))
-    if peak in (0, weights.size - 1):
+    edge = max(weights[0], weights[-1])
+    if edge == weights[peak]:
         raise ValueError("feature peaks at the first or last ping; not covered along track")
+    if edge > 0.001 * weights[peak]:
+        raise ValueError("insufficient along-track coverage of the feature")
     x = line.ping_x_m
+    spacing = np.diff(x)
+    if not np.allclose(spacing, spacing[0], rtol=1e-6, atol=0):
+        raise ValueError("feature centroid requires uniform ping spacing")
     offset = fsum((weights * (x - x[peak])).tolist()) / fsum(weights.tolist())
     return float(x[peak] + offset), float(line.beam_m[beam])
 

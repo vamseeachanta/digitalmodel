@@ -1,0 +1,1 @@
+- Correct subsea lift loads, crane and motion limits, weather decisions and RAO imports. Reject incomplete response data and unsupported operating conditions.

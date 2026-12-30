@@ -219,3 +219,18 @@ def test_shallow_uplift_refuses_both_sides_of_eq6_pole(z, reason):
     with pytest.raises(SeabedSoilModelError, match=reason):
         _uplift(z, start_penetration_m=0.0005, start_resistance_kn_per_m=-0.353,
                 max_penetration_m=0.035, suction_start_penetration_m=0.002)
+
+
+def test_uplift_start_cannot_exceed_ultimate():
+    assert _uplift(0.35, start_resistance_kn_per_m=11.6025)["resistance_kn_per_m"] == 11.6025
+    with pytest.raises(SeabedSoilModelError, match="start_resistance"):
+        _uplift(0.35, start_resistance_kn_per_m=20)
+
+
+@pytest.mark.parametrize("start", [0.29, 1.5])
+def test_positive_repenetration_requires_possible_uplift_history(start):
+    args = dict(start_resistance_kn_per_m=3, suction_start_penetration_m=0.28)
+    # Eqs. 10-12 with Pu* = 11.6025 kN/m, delta zeta = 0.0005 * 200 / 0.35.
+    assert _repen(0.3005, **args)["resistance_kn_per_m"] == pytest.approx(5.345371)
+    with pytest.raises(SeabedSoilModelError, match="uplift_start"):
+        _repen(0.3005, uplift_start_penetration_m=start, **args)
