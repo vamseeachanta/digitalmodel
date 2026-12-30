@@ -200,6 +200,57 @@ def test_ambiguous_split_digits_stop_publication(tmp_path, monkeypatch, reverse)
     assert _scrape_depths(tmp_path, monkeypatch, rows) is None
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    "tag, middle, publish",
+    [
+        ("td", '1,500<span style="display:none">ref</span><sup>1</sup> m', True),
+        ("th", "1,500<sup>1</sup> m", True),
+        ("td", '1,50<span style="display: none">ref</span>0 m', False),
+        ("th", "1,50<b>0</b> m", False),
+    ],
+    ids=["hidden-note", "th-note", "hidden-split", "th-split"],
+)
+def test_visible_body_digits_control_csv_export(
+    tmp_path, monkeypatch, tag, middle, publish, reverse
+):
+    scraper = FPSOScraper(output_dir=tmp_path)
+    rows = [
+        "<tr><td>A</td><td>1,250 m</td></tr>",
+        f"<tr><td>B</td><{tag}>{middle}</{tag}></tr>",
+        "<tr><td>C</td><td>2,000</td></tr>",
+    ]
+    if reverse:
+        rows.reverse()
+    html = (
+        "<table><thead><tr><th>Name</th><th>Water_depth</th></tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table>"
+    )
+    monkeypatch.setattr(scraper, "fetch_page", lambda url: SimpleNamespace(text=html))
+
+    result = scraper.scrape(custom_url="https://example.org")
+
+    paths = list(tmp_path.rglob("*.csv"))
+    if not publish:
+        assert result is None
+        assert not paths
+        return
+    (path,) = paths
+    saved = pd.read_csv(path).set_index("vessel_name")
+    assert saved.water_depth_m.to_dict() == {"A": 1250.0, "B": 1500.0, "C": 2000.0}
+
+
+def test_inferred_headers_and_identifiers_keep_their_digits(tmp_path):
+    scraper = FPSOScraper(output_dir=tmp_path)
+    html = (
+        "<table><tr><th>Ref1<sup>2</sup></th><th>Water_depth</th></tr>"
+        "<tr><td>ID1<b>2</b></td><th>up to <b>1,500</b><sup>1</sup> m</th></tr></table>"
+    )
+    (table,) = scraper.extract_tables(html)
+    assert table.to_dict("records") == [{"Ref12": "ID12", "Water_depth": "up to 1500 1 m"}]
+
+
 def test_csv_preserves_identifiers_outside_measurement_columns(tmp_path, monkeypatch):
     scraper = FPSOScraper(output_dir=tmp_path)
     html = (

@@ -264,8 +264,9 @@ class BaseScraper:
         """Read tables from HTML text. Non-string inputs raise TypeError.
 
         Only declared measurement fields accept annotated numbers, finite real
-        values and missing cells for conversion. A malformed measurement or
-        conflicting decimal conventions stop extraction before CSV export.
+        values and missing cells for conversion. Malformed measurements, ambiguous
+        digit splits and conflicting decimal conventions stop extraction before
+        CSV export.
         """
         try:
             if not isinstance(html, str):
@@ -273,33 +274,41 @@ class BaseScraper:
             if not self.HTML_MEASUREMENTS:
                 return pd.read_html(StringIO(html))
 
-            # Keep adjacent digit runs in separate HTML elements distinct until
-            # pandas has resolved the headers and any row/column spans.
+            # Mark digit runs without guessing which text pandas will hide.
+            # Either td or th can supply a measurement in a body row.
             marker = uuid4().hex
             note, split = f"_note_{marker}_", f"_split_{marker}_"
+            boundary = re.compile(f"{note}|{split}")
+            unpaired = re.compile(rf"(?<!\d)(?:{boundary.pattern})")
             document = BeautifulSoup(html, "lxml")
-            for cell in document.select("td:not(thead td)"):
-                parts = list(cell.strings)
-                for left, right in zip(parts, parts[1:]):
-                    if not (left[-1:].isdecimal() and right[:1].isdecimal()):
+            for cell in document.find_all(["td", "th"]):
+                for part in list(cell.strings)[1:]:
+                    if not part[:1].isdecimal():
                         continue
                     footnote = (
-                        right.find_parent("sup")
-                        or right.find_parent("a", href=re.compile("#"))
-                        or right.find_parent(style=_SUPERSCRIPT)
+                        part.find_parent("sup")
+                        or part.find_parent("a", href=re.compile("#"))
+                        or part.find_parent(style=_SUPERSCRIPT)
                     )
-                    right.insert_before(note if footnote else split)
+                    part.insert_before(note if footnote else split)
 
             # Literal HTML must be wrapped: pandas 2.1 deprecated it (#4982).
             tables = pd.read_html(StringIO(str(document)), thousands=None)
             for table in tables:
+                # pandas can promote an all-th row to headers without a thead.
+                table.rename(
+                    columns=lambda c: boundary.sub("", c) if isinstance(c, str) else c,
+                    inplace=True,
+                )
                 for col in table:
                     if str(col).strip().lower() not in self.HTML_MEASUREMENTS:
-                        table[col] = table[col].replace([note, split], "", regex=True)
+                        table[col] = table[col].replace(boundary, "", regex=True)
                         continue
-                    if any(isinstance(v, str) and split in v for v in table[col]):
+                    # Only a preceding visible digit makes this a split number.
+                    cells = table[col].replace(unpaired, "", regex=True)
+                    if any(isinstance(v, str) and split in v for v in cells):
                         raise ValueError(f"Ambiguous split digits in {col}")
-                    cells = table[col].replace(note, " ", regex=True)
+                    cells = cells.replace(note, " ", regex=True)
                     table[col] = _parse_html_column(cells)
             self.logger.info(f"Extracted {len(tables)} tables from HTML")
             return tables
