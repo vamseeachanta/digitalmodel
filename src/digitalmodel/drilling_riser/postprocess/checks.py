@@ -23,6 +23,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from digitalmodel.drilling_riser.global_model.w5_channels import compact
 from digitalmodel.drilling_riser.postprocess.channels import (
     MissingChannel,
     contents,
@@ -81,6 +82,8 @@ class CheckValue:
 
 def envelope_min_capacity(p: float, pressures: list[float], capacities: list[float]) -> float:
     """Lowest capacity of a piecewise-linear capacity-pressure curve over [0, p] (p within the curve)."""
+    if len(pressures) == 0 or len(pressures) != len(capacities):
+        raise ValueError("capacity curve needs paired pressures and capacities")
     for i, (q, c) in enumerate(zip(pressures, capacities)):
         _v.finite(f"pressures[{i}]", q)
         _v.non_negative(f"capacities[{i}]", c)
@@ -181,7 +184,10 @@ def coupling_rating(w, row, ctx) -> CheckValue:
 
 
 def t_eff_min(w, row, ctx) -> CheckValue:
-    v, arc = range_extreme(w, "Riser", "te", "min")
+    series = range_series(w, "Riser", "te", "min")
+    if not series or any(a is None for a, _ in series):
+        raise NotEvaluated("incomplete effective tension profile")
+    arc, v = min(series, key=lambda item: item[1])
     return CheckValue(demand=v, allowable=0.0, unit="kN", u=None, location=f"Riser arc {arc:.1f} m", passed=v > 0.0)
 
 
@@ -198,8 +204,13 @@ def tj_stroke(w, row, ctx) -> CheckValue:
     """Telescopic-joint stroke: the excursion from the datum stroke against the travel available in that direction
     (demand and allowable are the excursion and the travel, so u = demand / allowable; the absolute stroke
     positions are in ``detail``)."""
-    lo, hi = (float(v) for v in row["limit"]["usable_m"])
-    s0 = float(ctx["tj_datum_m"])
+    try:
+        lo, hi = (_v.finite("usable_m", v) for v in row["limit"]["usable_m"])
+        s0 = _v.finite("tj_datum_m", ctx["tj_datum_m"])
+    except (ValueError, TypeError) as exc:
+        raise NotEvaluated(str(exc)) from exc
+    if not lo < s0 < hi:
+        raise NotEvaluated("stroke datum must lie inside the usable travel")
     smin, smax, _ = stroke_range(w)
     ext_m, col_m = max(smax, 0.0), max(-smin, 0.0)
     u_ext, u_col = ext_m / (hi - s0), col_m / (s0 - lo)
@@ -230,6 +241,8 @@ def connector_tmp(w, row, ctx) -> CheckValue:
         caps = env[f"{level}_ft_kips"]
         off = float(ctx["interface_offset_kn"][point])
         p_chart = env["bore_pressure_ksi"]
+        if len(p_chart) == 0 or len(p_chart) != len(caps):
+            raise NotEvaluated(f"{point}: incomplete capacity chart")
         for r in point_rows(w, point):
             te_below = row_value(r, point, "te")
             te_if = te_below + off
@@ -255,25 +268,50 @@ def connector_tmp(w, row, ctx) -> CheckValue:
 
 
 def conductor_bending(w, row, ctx) -> CheckValue:
-    lim = row["limit"]
-    wh_point = ctx["wellhead_point"]
-    wh_cap = float(lim["wellhead_system_ft_kips"])
-    wh_m = max(abs(point_value(w, wh_point, "m", "max")), abs(point_value(w, wh_point, "m", "min")))
-    wr = extreme_row(w, wh_point, "m", "max")
-    wh = CheckValue(demand=wh_m / FT_KIP_KNM, allowable=wh_cap, unit="ft-kips", u=wh_m / FT_KIP_KNM / wh_cap,
-                    location=wh_point, time_s=(wr or {}).get("t"))
-    # conductor: every range-graph point against the capacity of the section at its arc length
+    """Check finite wellhead and conductor moments against positive finite capacities.
+
+    Named sections span ordered, finite nonnegative arcs in metres. The
+    lowest capacity in ft-kips governs at both the original boundary and
+    its stored W5 coordinate. Times, when present, are finite seconds.
+    """
+    try:
+        wh_point = ctx["wellhead_point"]
+        if not isinstance(wh_point, str) or not wh_point.strip():
+            raise NotEvaluated("missing wellhead point name")
+        wh_m = max(abs(point_value(w, wh_point, "m", stat)) for stat in ("max", "min"))
+        wr = extreme_row(w, wh_point, "m", "max")
+        wh_cap = _v.positive("wellhead_system_ft_kips", row["limit"]["wellhead_system_ft_kips"])
+        time_s = _v.finite("t", wr["t"]) if wr and "t" in wr else None
+        sections = []
+        for sec in ctx["conductor_sections"]:
+            start = _v.non_negative("arc_from_m", sec["arc_from_m"])
+            end = _v.non_negative("arc_to_m", sec["arc_to_m"])
+            if end < start:
+                raise NotEvaluated("reversed conductor section")
+            cap = _v.positive("capacity_ft_kips", sec["capacity_ft_kips"])
+            name = sec["name"]
+            if not isinstance(name, str) or not name.strip():
+                raise NotEvaluated("missing conductor section name")
+            # Match the writer's precision without widening the tolerance for nearby stations.
+            sections.append((start, end, compact((start, end)), cap, name))
+    except MissingChannel:
+        raise
+    except (KeyError, TypeError, ValueError) as exc:
+        raise NotEvaluated(f"invalid conductor input: {exc}") from exc
+
+    wh = _ratio(wh_m / FT_KIP_KNM, wh_cap, "ft-kips", location=wh_point, time_s=time_s)
     cd = None
     for arc, m in range_series(w, "Conductor", "m", "max"):
-        sec = next((s for s in ctx["conductor_sections"]
-                    if arc is not None and s["arc_from_m"] - 1e-6 <= arc <= s["arc_to_m"] + 1e-6), None)
-        if sec is None:
+        if arc < 0:
+            raise NotEvaluated("negative conductor arc")
+        match = min(((cap, name) for start, end, stored_ends, cap, name in sections
+                     if start - 1e-6 <= arc <= end + 1e-6 or arc in stored_ends), default=None)
+        if match is None:
             raise NotEvaluated(f"conductor arc {arc} m is outside the section map")
-        cap = float(sec["capacity_ft_kips"])
-        u = abs(m) / FT_KIP_KNM / cap
-        if cd is None or u > cd.u:
-            cd = CheckValue(demand=abs(m) / FT_KIP_KNM, allowable=cap, unit="ft-kips", u=u,
-                            location=f"Conductor arc {arc:.1f} m ({sec['name']})")
+        cap, name = match
+        candidate = _ratio(abs(m) / FT_KIP_KNM, cap, "ft-kips", location=f"Conductor arc {arc:.1f} m ({name})")
+        if cd is None or candidate.u > cd.u:
+            cd = candidate
     best = cd if cd.u >= wh.u else wh
     best.detail["by_location"] = {wh_point: wh.u, "Conductor": cd.u}
     return best
@@ -447,7 +485,10 @@ def dyn_stress_range(w, row, ctx) -> CheckValue:
 
 def _pressure_rows(w, ctx):
     for p in ctx.get("pressure_points", ["riser_top", "lfj"]):
-        for r in point_rows(w, p):
+        rows = point_rows(w, p)
+        if is_dynamic(w) and not all(extreme_row(w, p, "dp", k) for k in ("max", "min")):
+            raise NotEvaluated(f"{p}: missing differential pressure extrema")
+        for r in rows:
             yield p, r
 
 
@@ -463,9 +504,17 @@ def _pressure_check(w, row, ctx, sign: float, kind: str) -> CheckValue:
     cap = float(row["limit"]["factor"]) * _pipe_capacity(ctx, kind)
     best = None
     for p, r in _pressure_rows(w, ctx):
-        d = sign * (row_value(r, p, "pi") - row_value(r, p, "po")) / 1000.0
+        for key in ("pi", "po"):
+            if key not in r:
+                row_value(r, p, key)  # report the missing variable and driver
+        try:
+            d = sign * (_v.finite("pi", r["pi"]) - _v.finite("po", r["po"])) / 1000.0
+        except (ValueError, TypeError) as exc:
+            raise NotEvaluated(str(exc)) from exc
         if best is None or d > best[0]:
             best = (d, p, r.get("t"))
+    if best is None:
+        raise NotEvaluated("no pressure samples")
     d, p, t = best
     return CheckValue(demand=d, allowable=cap, unit="MPa", u=max(d, 0.0) / cap, location=p, time_s=t,
                       detail={"capacity_basis": f"{row['limit']['factor']} x p_{kind[0]} ({PRESSURE_REFERENCE})"})
@@ -486,10 +535,16 @@ def moonpool_clearance(w, row, ctx) -> CheckValue:
     ``clearance_limit_deg``: obstruction -> angle, from :mod:`clearance`)."""
     lims = {k: float(v) for k, v in ctx["clearance_limit_deg"].items()}
     v, t = _fj_max_at(w, "ufj")
+    if not lims or not all(math.isfinite(lim) for lim in lims.values()):
+        raise NotEvaluated("missing or invalid clearance limit")
+    for k, lim in lims.items():
+        if lim <= 0:
+            return CheckValue(v, lim, "deg", None, location=f"ufj ({k})", time_s=t,
+                              passed=False, detail={"contact": True})
     by = {k: v / lim for k, lim in lims.items()}
     gov = max(by, key=by.get)
     return CheckValue(demand=v, allowable=lims[gov], unit="deg", u=by[gov], location=f"ufj ({gov})", time_s=t,
-                      detail={"by_obstruction": by, "limit_deg": lims})
+                      passed=v < lims[gov], detail={"by_obstruction": by, "limit_deg": lims})
 
 
 CHECKS: dict[str, tuple[Callable[..., CheckValue], str]] = {

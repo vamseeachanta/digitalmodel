@@ -69,9 +69,9 @@ def effective_tension_chain(sections: Sequence[LineSection], *, top_z_m: float, 
     return out
 
 
-def ring_weight_n(spec: RiserGlobalModelSpec) -> float:
+def ring_weight_n(spec: RiserGlobalModelSpec, *, z_m: float | None = None) -> float:
     ring = spec.tension_ring
-    wet = 1.0 if ring.z_static_m < 0 else 0.0
+    wet = 1.0 if (ring.z_static_m if z_m is None else z_m) < 0 else 0.0
     return (ring.mass_kg - wet * spec.environment.water_density_kg_m3 * ring.volume_m3) * G
 
 

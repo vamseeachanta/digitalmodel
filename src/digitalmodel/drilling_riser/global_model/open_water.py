@@ -261,12 +261,14 @@ def beam_model(spec: OpenWaterRiserSpec, *, max_element_m: float = 1.0) -> tuple
         for s, link in zip(sections, chain):
             n = _split(s, max_element_m)
             le = s.length_m / n
-            dt = (link["te_top_n"] - link["te_bottom_n"]) / n
+            tension = link["te_top_n"]
             bore = math.pi / 4 * s.bore_id_m ** 2
-            for k in range(n):
+            for _ in range(n):
                 wet = submerged_length_m(z, le) / le
                 m = s.mass_per_m_kg + rho_c * bore + s.ca_normal * rho_w * s.displaced_volume_per_m_m3 * wet
-                segs.append(BeamSegment(le, s.ei_nm2, link["te_top_n"] - k * dt, link["te_top_n"] - (k + 1) * dt, m))
+                weight = (s.mass_per_m_kg + rho_c * bore - rho_w * s.displaced_volume_per_m_m3 * wet) * le * G
+                segs.append(BeamSegment(le, s.ei_nm2, tension, tension - weight, m))
+                tension -= weight
                 z -= le
     return segs, rotary_node
 
@@ -283,10 +285,12 @@ def reference_periods(spec: OpenWaterRiserSpec, n_modes: int = 5, *, max_element
                                   point_springs={0: t.total_vertical_tension_n / t.anchor_height_m})
 
 
-def _waterline_section(spec: OpenWaterRiserSpec) -> LineSection:
+def _waterline_section(spec: OpenWaterRiserSpec, *, downward: bool) -> LineSection:
     z = spec.tension_frame.z_m
     for s in (*spec.upper, *spec.riser):
-        if z - s.length_m < 0.0 <= z:
+        # Downward motion wets the section above a boundary, upward dries the one below.
+        crosses = 0 < z <= s.length_m if downward else 0 <= z < s.length_m
+        if crosses:
             return s
         z -= s.length_m
     raise ValueError("no released section crosses the waterline")
@@ -311,7 +315,7 @@ def release_reference(spec: OpenWaterRiserSpec) -> dict[str, Any]:
         m += s.ca_axial * rho_w * s.displaced_volume_per_m_m3 * wet
         z -= s.length_m
     f0 = t_ar - ref["released_weight_n"]
-    k_w = rho_w * G * _waterline_section(spec).displaced_volume_per_m_m3
+    k_w = rho_w * G * _waterline_section(spec, downward=f0 < 0).displaced_volume_per_m_m3
     w = math.sqrt(k_w / m)
     amp = f0 / k_w
     return {"mass_kg": m, "released_weight_n": ref["released_weight_n"], "anti_recoil_tension_n": t_ar,

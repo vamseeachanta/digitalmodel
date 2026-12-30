@@ -34,6 +34,7 @@ are FINDINGS, never masked by loosening):
 from __future__ import annotations
 
 import pytest
+import numpy as np
 
 from digitalmodel.drilling_riser.calc_contracts import resolve_wiki_root
 from digitalmodel.drilling_riser.schedule_assembly import (
@@ -54,6 +55,13 @@ def _wiki_root():
     return root
 
 
+def _historical_net_estimate(assembly, density):
+    """Reproduce only the original net-weight diagnostic for the wiki comparisons."""
+    g = assembly.geometry
+    head = g.internal_area_m2 * (density * g.mud_column_m - 1025 * g.seawater_column_m)
+    return assembly.ttf * (assembly.model.total_submerged_weight_kn() + head * .00980665)
+
+
 def _deltas(rsu_id: str, *, variant: str = "primary") -> list[float]:
     """Relative (computed - documented) / documented per endpoint row."""
     root = _wiki_root()
@@ -61,7 +69,7 @@ def _deltas(rsu_id: str, *, variant: str = "primary") -> list[float]:
     rows = documented_endpoints(rsu_id, root, variant=variant)
     assert len(rows) >= 3
     return [
-        (assembly.minimum_top_tension_16q_kn(mud_kg_m3) - documented_kn) / documented_kn
+        (_historical_net_estimate(assembly, mud_kg_m3) - documented_kn) / documented_kn
         for mud_kg_m3, documented_kn in rows
     ]
 
@@ -81,6 +89,8 @@ def test_schedule_assembly_structure(rsu_id):
     net = assembly.model.total_submerged_weight_kn()
     assert 0.0 < net < dry
     assert assembly.buoyancy_net_lift_kn > 0.0
+    with pytest.raises(ValueError, match="uplift"):
+        assembly.minimum_top_tension_16q_kn(1200)
     geo = assembly.geometry
     assert geo.mud_column_m > geo.seawater_column_m > 0.0
     assert geo.internal_area_m2 > 0.0
@@ -107,9 +117,9 @@ def test_tension_is_mud_linear_increasing():
     """The 16Q chain is linear and increasing in mud density (fixed
     geometry) — a slope/sign regression fails loudly here."""
     assembly = load_schedule_assembly("RSU-0019", _wiki_root())
-    t1 = assembly.minimum_top_tension_16q_kn(1000.0)
-    t2 = assembly.minimum_top_tension_16q_kn(1500.0)
-    t3 = assembly.minimum_top_tension_16q_kn(2000.0)
+    t1 = _historical_net_estimate(assembly, 1000.0)
+    t2 = _historical_net_estimate(assembly, 1500.0)
+    t3 = _historical_net_estimate(assembly, 2000.0)
     assert t1 < t2 < t3
     assert (t3 - t2) == pytest.approx(t2 - t1, rel=1e-9)
 
@@ -143,7 +153,7 @@ def test_rsu0021_lmrp_inclusion_hypothesis():
     assert lmrp_kn is not None and lmrp_kn > 0.0
     factor = assembly.ttf
     for mud_kg_m3, documented_kn in documented_endpoints("RSU-0021", root):
-        adjusted = assembly.minimum_top_tension_16q_kn(mud_kg_m3) + factor * lmrp_kn
+        adjusted = _historical_net_estimate(assembly, mud_kg_m3) + factor * lmrp_kn
         assert abs(adjusted - documented_kn) / documented_kn < 0.06
 
 
@@ -179,3 +189,138 @@ def test_rsu0040_five_bare_swap_consistency():
     for (mud_15, t15), (mud_5, t5) in zip(rows_15, rows_5):
         assert mud_15 == mud_5
         assert abs((t15 - t5) - swap_kn) / swap_kn < 0.01
+
+
+def test_unverified_weight_split():
+    from types import SimpleNamespace
+    from digitalmodel.drilling_riser.assembly import RiserStackupModel, StackupItem, check_rig_capability
+    from digitalmodel.drilling_riser.schedule_assembly import ScheduleAssembly, StringGeometry
+
+    item = StackupItem(dict(submerged_weight_kn=1700, buoyancy_uplift_kn=3300), 1)
+    case = ScheduleAssembly("synthetic", RiserStackupModel((item,)),
+                            StringGeometry(1130, 1150, 0, .2), ())
+    # ABS 2017 Eq. 3.2 and project multiplier. Gross 5000, uplift 3300 kN.
+    head = .2 * (1200 * 1150 - 1025 * 1130) * .00980665
+    assert case.minimum_top_tension_16q_kn(1200) == pytest.approx(
+        1.25 * (5250 - 3168 + head))
+    rig = SimpleNamespace(tensioner_type="direct-acting", n_tensioners=1, n_tension_wires=None,
+                          tensioner_capacity_kips=650, tensioner_capacity_basis="system")
+    check = check_rig_capability(case.minimum_top_tension_16q_kn(1200), rig, n_fail=0)
+    assert check.capacity_kn == pytest.approx(2891.34, abs=.01)
+    assert check.verdict == "EXCEEDS"
+
+
+def _coverage_case(coverage, uplift_kips=None):
+    from digitalmodel.drilling_riser.adapter import normalize_riser_component_record
+    from digitalmodel.drilling_riser.assembly import RiserStackupModel, StackupItem
+    from digitalmodel.drilling_riser.schedule_assembly import ScheduleAssembly, StringGeometry
+
+    row = dict(COMPONENT_ID="J75B", COMPONENT_TYPE="riser_joint", LENGTH_FT=75,
+               WEIGHT_WATER_KIPS=7.5)
+    if uplift_kips is not None:
+        row["BUOYANCY_UPLIFT_KIPS"] = uplift_kips
+    component = normalize_riser_component_record(row)
+    component["buoyancy_coverage_pct"] = coverage
+    return ScheduleAssembly("synthetic", RiserStackupModel((StackupItem(component, 50),)),
+                            StringGeometry(1130, 1150, 0, .2), ())
+
+
+def test_covered_riser_joint_needs_uplift():
+    """A riser_joint with positive coverage is buoyed even with positive net weight."""
+    from types import SimpleNamespace
+    from digitalmodel.drilling_riser.assembly import check_rig_capability
+
+    with pytest.raises(ValueError, match="uplift not established"):
+        _coverage_case(80).minimum_top_tension_16q_kn(1200)
+    with pytest.raises(ValueError, match="uplift not established"):
+        _coverage_case(np.int32(80)).minimum_top_tension_16q_kn(1200)
+    # At 4.44822 kN/kip the net weight is 1668.0825 kN and uplift is 3336.165 kN.
+    # 1.25 x (1.05 x 5004.2475 - 0.96 x 3336.165 + 434.9249275) = 3108.333 kN.
+    demand = _coverage_case(80, uplift_kips=15).minimum_top_tension_16q_kn(1200)
+    assert demand == pytest.approx(3108.333, abs=1e-3)
+    rig = SimpleNamespace(tensioner_type="direct-acting", n_tensioners=1, n_tension_wires=None,
+                          tensioner_capacity_kips=650, tensioner_capacity_basis="system")
+    assert check_rig_capability(demand, rig, n_fail=0).verdict == "EXCEEDS"
+    # Explicit zero coverage on an ordinary joint gives the bare demand.
+    bare = _coverage_case(np.int32(0))
+    assert bare.minimum_top_tension_16q_kn(1200) == pytest.approx(2733.014440625)
+    bare.model.items[0].component["buoyancy_od_mm"] = 1244.6
+    assert bare.minimum_top_tension_16q_kn(1200) == pytest.approx(2733.014440625)
+    bare.model.items[0].component["buoyancy_od_mm"] = 0
+    with pytest.raises(ValueError, match="buoyancy_od_mm"):
+        bare.minimum_top_tension_16q_kn(1200)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), True, np.bool_(True), "80", 101, -1,
+                                 np.timedelta64(80, "s"), 80j])
+def test_covered_riser_joint_refuses_bad_coverage(bad):
+    with pytest.raises((TypeError, ValueError)):
+        _coverage_case(bad).minimum_top_tension_16q_kn(1200)
+
+
+@pytest.mark.parametrize("fields", [{}, {"BUOYANCY_COVERAGE_PCT": ""}, {"BUOYANCY_COVERAGE_PCT": np.nan}])
+def test_module_diameter_needs_uplift_when_coverage_is_unknown(fields):
+    from types import SimpleNamespace
+    from digitalmodel.drilling_riser.adapter import normalize_riser_component_record
+    from digitalmodel.drilling_riser.assembly import RiserStackupModel, StackupItem, check_rig_capability
+    from digitalmodel.drilling_riser.schedule_assembly import ScheduleAssembly, StringGeometry
+
+    row = dict(COMPONENT_ID="J75B", COMPONENT_TYPE="riser_joint", LENGTH_FT=75,
+               WEIGHT_WATER_KIPS=7.5, OD_IN=21, BUOYANCY_OD_IN=49, **fields)
+    component = normalize_riser_component_record(row)
+    assert component["buoyancy_od_mm"] == pytest.approx(1244.6)
+    assert "buoyancy_coverage_pct" not in component
+    case = ScheduleAssembly("synthetic", RiserStackupModel((StackupItem(component, np.int32(50)),)),
+                            StringGeometry(1130, 1150, 0, .2), ())
+    with pytest.raises(ValueError, match="uplift not established"):
+        case.minimum_top_tension_16q_kn(1200)
+
+    component.update(normalize_riser_component_record(dict(row, BUOYANCY_UPLIFT_KIPS=15)))
+    demand = case.minimum_top_tension_16q_kn(np.int32(1200))
+    rig = SimpleNamespace(tensioner_type="direct-acting", n_tensioners=1, n_tension_wires=None,
+                          tensioner_capacity_kips=650, tensioner_capacity_basis="system")
+    result = check_rig_capability(demand, rig, n_fail=0)
+    assert demand == pytest.approx(3108.333003125)
+    assert result.capacity_kn == pytest.approx(2891.343)
+    assert result.utilization == pytest.approx(1.07504817)
+    assert result.verdict == "EXCEEDS"
+
+
+@pytest.mark.parametrize("field", ["buoyancy_od_mm", "buoyancy_coverage_pct", "buoyancy_uplift_kn",
+                                   "submerged_weight_kn", "mud_density_kg_m3"])
+def test_buoyed_schedule_validates_supplied_numbers_before_conversion(field):
+    case = _coverage_case(np.int32(80), uplift_kips=15)
+    component = case.model.items[0].component
+    component.update(component_type="riser_joint_buoyant", buoyancy_od_mm=np.int32(1245))
+    assert case.minimum_top_tension_16q_kn(1200) == pytest.approx(3108.333003125)
+    for bad in (True, np.bool_(True), np.ma.masked, None, np.nan, np.inf,
+                np.timedelta64(1, "s"), np.datetime64("2000-01-01"), 1j, "12", "bad"):
+        density = 1200
+        if field == "mud_density_kg_m3":
+            density = bad
+        else:
+            component[field] = bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            case.minimum_top_tension_16q_kn(density)
+
+
+def test_malformed_component_type_cannot_hide_buoyancy():
+    case = _coverage_case(0)
+    component = case.model.items[0].component
+    for bad in (None, True, np.bool_(True), np.ma.masked, np.nan, 1j, np.timedelta64(1, "s"),
+                np.datetime64("2000-01-01"), "  "):
+        component["component_type"] = bad
+        with pytest.raises(ValueError, match="component_type"):
+            case.minimum_top_tension_16q_kn(1200)
+
+
+@pytest.mark.parametrize("field", ["water_depth_m", "drill_floor_above_mudline_m", "string_base_above_mudline_m"])
+def test_schedule_validates_elevations_before_subtraction(field):
+    from dataclasses import replace
+
+    case = _coverage_case(0)
+    for bad in (True, np.bool_(True), np.ma.masked, None, np.nan, np.inf,
+                np.timedelta64(1, "s"), np.datetime64("2000-01-01"), 1j, "12", "bad"):
+        geometry = replace(case.geometry, **{field: bad})
+        with pytest.raises((TypeError, ValueError), match=field):
+            replace(case, geometry=geometry).minimum_top_tension_16q_kn(1200)

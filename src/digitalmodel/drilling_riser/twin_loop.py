@@ -24,7 +24,7 @@ composed gauges into ONE conservative, fail-closed verdict per timestep:
     boolean or non-finite Hs passed to ``_roll_verdict`` gives NO_GO. Through
     ``run_twin_loop`` no verdict is returned for a bad Hs. An absent ``wave_hs_m`` raises
     ``KeyError``, and a null, boolean or string raises ``TypeError``. A NaN or infinite
-    value raises ``ValueError`` in ``EnvironmentalConditions`` before the guard is reached;
+    value raises ``ValueError`` before the guard is reached;
   * drift-off is gated on the lead-time MAGNITUDE (a negative EDS window is NO_GO), not
     the categorical status alone;
   * ``lead_time_s`` is the drift-off physics projection only (``lead_time_margin_s``) —
@@ -56,7 +56,7 @@ from digitalmodel.drilling_riser.envelope import (
     EnvelopeCriteria,
     RiserSection,
 )
-from digitalmodel.drilling_riser.operability_screening import screen_operability
+from digitalmodel.drilling_riser.operability_screening import screen_operability, screen_operability_direct
 from digitalmodel.drilling_riser.response_correction import (
     FlexjointModels,
     correct_flexjoint_response,
@@ -84,6 +84,29 @@ def _num(x):
     return round(float(x), 3)
 
 
+def _slack_point(snap: TelemetrySnapshot, off_pct: float, t0) -> dict:
+    """Allow-listed track dict for a snapshot with no positive lower-joint tension."""
+    return {
+        "t": round((snap.timestamp - t0).total_seconds(), 1),
+        "offset_m": round(snap.vessel_offset_m, 3),
+        "offset_pct": round(off_pct, 4),
+        "operability_uc": None,
+        "light": "INOPERABLE",
+        "flexjoint_uc": None,
+        "measured_angle_deg": None,
+        "predicted_angle_deg": None,
+        "corrected_angle_deg": None,
+        "decision_angle_deg": None,
+        "wh_moment_knm": None,
+        "r_watch_m": None,
+        "watch_frac": None,
+        "time_to_limit_s": None,
+        "lead_time_margin_s": None,
+        "point_of_disconnect_m": None,
+        "drift_status": "escalate",
+    }
+
+
 def evaluate_point(
     snap: TelemetrySnapshot,
     *,
@@ -104,14 +127,31 @@ def evaluate_point(
 ) -> dict:
     """Compose the five gauges for one telemetry snapshot into the allow-listed track dict.
 
-    This is twin D's per-point loop body verbatim (byte-identical serving); the only
-    parameterisation is the environmental ``condition`` / ``cur`` (fixed for the monitor
-    demo, rolling for :func:`run_twin_loop`). ``tension_n`` is the upper and
+    A change in measured tension requires a direct envelope calculation. A measured
+    top tension that leaves the lower joint at or below zero tension (top tension at
+    or below the stack-up apparent weight) returns a fail-closed INOPERABLE point with
+    no physics values, which rolls up to NO-GO.
+    ``tension_n`` is the upper and
     ``bottom_tension_n`` the lower flex-joint tension of the stack-up (#4860).
     """
     off_pct = snapshot_to_offset_pct(snap, water_depth_m=water_depth_m)
     # -- operability (twin A offset -> #1283 atlas) --
-    scr = screen_operability(token, off_pct, cur, atlas_root=atlas_root)
+    if snap.top_tension_n is not None and snap.top_tension_n != tension_n:
+        bottom_tension_n += snap.top_tension_n - tension_n
+        tension_n = snap.top_tension_n
+        if not bottom_tension_n > 0.0:
+            # Measured top tension at or below the stack-up weight leaves the lower
+            # joint slack or in compression: no envelope exists, so the snapshot
+            # fails closed (NO-GO) and the rest of the replay continues.
+            return _slack_point(snap, off_pct, t0)
+        stack, mode = token.split("__", 1)
+        scr = screen_operability_direct(
+            section=section, water_depth_m=water_depth_m, length_m=length_m,
+            tension_n=tension_n, bottom_tension_n=bottom_tension_n, criteria=criteria,
+            offset_pct=off_pct, current_speed_mps=cur, mode=mode,
+            tj_stroke_m=oa.load_config()["stackups"][stack]["tj_stroke_m"])
+    else:
+        scr = screen_operability(token, off_pct, cur, atlas_root=atlas_root)
     # -- physics prediction at the live point (for twin B + wellhead) --
     drag = CurrentProfile(surface_speed_mps=cur).drag_load_n_per_m(section.outer_diameter_m)
     pred = solve_static_response(length_m=length_m, top_offset_m=snap.vessel_offset_m,
@@ -216,6 +256,9 @@ def _roll_verdict(point: Mapping, *, wave_hs_m: float, hs_ceiling_m: float):
         states.append(DecisionState.NO_GO)
 
     # flex-joint (twin-B decision UC = max(corrected, raw); trips before the raw atlas)
+    measured = point.get("measured_angle_uc", 0.0)
+    if not _valid_gauge(measured) or measured > 1.0:
+        states.append(DecisionState.NO_GO)
     fj = point["flexjoint_uc"]
     states.append(_classify(float(fj), 0.9, 1.0) if _valid_gauge(fj) else DecisionState.NO_GO)
 
@@ -313,19 +356,41 @@ def run_twin_loop(
     allow-listed track point plus ``go_no_go`` (the DISPLAY_LABEL string) + ``lead_time_s``
     (drift-off physics lead time, rounded). No physics is re-derived downstream — a page
     just plays these back.
+
+    Heights, speeds, offset, tension, thrust and the ceiling are nonnegative
+    finite reals, period is positive, and heading and angles are finite degrees.
+    Thruster counts are nonnegative. A missing offset skips its pair.
+    A null angle means no reading. An invalid reading makes only that
+    snapshot NO-GO.
     """
     ctx = _load_context(atlas_root)
-    snaps = parse_snapshots(list(telemetry_records))
-    mets = list(metocean_records)
-    t0 = snaps[0].timestamp
+    angle_keys = ("flexjoint_angle_upper_deg", "flexjoint_angle_lower_deg")
     out = []
-    for snap, met in zip(snaps, mets):
-        hs = _v.real("wave_hs_m", met["wave_hs_m"])
-        cur = float(met["current_speed_mps"])
+    for rec, met in zip(telemetry_records, metocean_records, strict=True):
+        if rec.get("vessel_offset_m") is None:
+            continue
+        # Check raw telemetry before the parser converts values to float or int.
+        for key in ("vessel_offset_m", "top_tension_kn", "total_available_thrust_kn",
+                    "total_commanded_thrust_kn", "thrusters_online"):
+            if rec.get(key) is not None:
+                _v.non_negative(key, rec[key])
+        if rec.get("vessel_heading_deg") is not None:
+            _v.finite("vessel_heading_deg", rec["vessel_heading_deg"])
+        try:
+            angles = [abs(_v.finite(key, rec[key])) for key in angle_keys if rec.get(key) is not None]
+        except (TypeError, ValueError):
+            # Never display a partial maximum or pass a damaged value to the parser.
+            rec = {**rec, **dict.fromkeys(angle_keys)}
+            angles = None
+        (snap,) = parse_snapshots([rec])
+        if not out:
+            t0 = snap.timestamp
+        hs = _v.non_negative("wave_hs_m", met["wave_hs_m"])
+        cur = _v.non_negative("current_speed_mps", met["current_speed_mps"])
         condition = EnvironmentalConditions(
-            wave_hs=hs, wave_tp=float(met["wave_tp_s"]), wave_direction=180.0,
+            wave_hs=hs, wave_tp=_v.positive("wave_tp_s", met["wave_tp_s"]), wave_direction=180.0,
             current_speed=cur, current_direction=180.0,
-            wind_speed=float(met.get("wind_speed_mps", 8.0)), wind_direction=180.0,
+            wind_speed=_v.non_negative("wind_speed_mps", met.get("wind_speed_mps", 8.0)), wind_direction=180.0,
         )
         point = evaluate_point(
             snap, token=ctx.token, section=ctx.section, conductor=ctx.conductor,
@@ -334,6 +399,10 @@ def run_twin_loop(
             drift_cfg=ctx.drift_cfg, atlas_root=ctx.root, t0=t0,
             bottom_tension_n=ctx.bottom_tension_n,
         )
+        if angles is None:
+            point["measured_angle_uc"] = None
+        elif angles:
+            point["measured_angle_uc"] = max(angles) / ctx.criteria.flexjoint_angle_max_deg
         state, lead = _roll_verdict(point, wave_hs_m=hs, hs_ceiling_m=hs_ceiling_m)
         out.append({**point, "go_no_go": DISPLAY_LABEL[state], "lead_time_s": _num(lead)})
     return out

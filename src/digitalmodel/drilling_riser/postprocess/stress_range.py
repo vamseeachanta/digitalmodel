@@ -58,14 +58,16 @@ def range_over_theta(envs: Mapping[float, tuple[Sequence[float], Sequence[float]
     """``envs``: theta -> (minimum, maximum) along one arc-length grid. Returns (range, theta of the range) per arc."""
     items = sorted(envs.items())
     n = {len(lo) for _, (lo, hi) in items} | {len(hi) for _, (lo, hi) in items}
-    if len(n) != 1:
+    if len(n) != 1 or 0 in n:
         raise ValueError("range graphs of the theta positions are on different arc-length grids")
     rng: list[float] = []
     th: list[float] = []
     for i in range(n.pop()):
         best, at = None, None
         for theta, (lo, hi) in items:
-            r = float(hi[i]) - float(lo[i])
+            r = _v.finite("maximum", hi[i]) - _v.finite("minimum", lo[i])
+            if r < 0:
+                raise ValueError("stress maximum below minimum")
             if best is None or r > best:
                 best, at = r, float(theta)
         rng.append(best)
@@ -73,25 +75,50 @@ def range_over_theta(envs: Mapping[float, tuple[Sequence[float], Sequence[float]
     return rng, th
 
 
+def _scales(model):
+    """Model length to metres and force per area to kPa (kN/m²)."""
+    from digitalmodel.solvers.orcaflex.reporting.extractors.model_units import (
+        kilonewtons_per, metres_per, model_units,
+    )
+    units = model_units(model)
+    length = metres_per(units["length"])
+    force = kilonewtons_per(units["force"])
+    if length is None or force is None:
+        raise ValueError("model force and length units required for stress ranges")
+    return length, force / length**2
+
+
+def _angles(thetas):
+    # Preserve the CR-10 bending resolution, including the gap across zero.
+    angles = sorted({_v.finite("theta", t) % 360 for t in thetas})
+    if not angles or max(b-a for a, b in zip(angles, angles[1:] + [angles[0]+360])) > 15 + 1e-9:
+        raise ValueError("theta coverage requires gaps of at most 15 degrees")
+    return angles
+
+
 def extract(model, ofx, *, lines: Iterable[str] = LINES, thetas: Iterable[float] = THETAS_DEG,
             period=None) -> dict[str, Any]:
     """Stress range along ``lines`` of a reopened dynamic result (main stage, build-up excluded)."""
     period = period if period is not None else ofx.Period(1)
-    out: dict[str, Any] = {"schema": SCHEMA, "variable": VAR, "radial_position": "outer", "units": {KEY: "kPa"},
+    thetas = _angles(thetas)
+    length, stress = _scales(model)
+    out: dict[str, Any] = {"schema": SCHEMA, "variable": VAR, "radial_position": "outer", "units": {KEY: "kPa", "arc_m": "m"},
                            "thetas_deg": list(thetas), "lines": {}}
     for ln in lines:
         line = model[ln]
         envs, arc = {}, None
         for th in thetas:
             rg = line.RangeGraph(VAR, period, ofx.oeLine(RadialPos=ofx.rpOuter, Theta=float(th)))
-            x = [float(v) for v in rg.X]
+            x = [_v.finite("arc", v) * length for v in rg.X]
             if arc is None:
                 arc = x
-            elif len(x) != len(arc):
+            elif x != arc:
                 raise ValueError(f"{ln}: range-graph grid changed with theta")
-            envs[float(th)] = ([float(v) for v in rg.Min], [float(v) for v in rg.Max])
+            if len(rg.Min) != len(x) or len(rg.Max) != len(x):
+                raise ValueError(f"{ln}: incomplete stress graph")
+            envs[th] = (rg.Min, rg.Max)
         rng, at = range_over_theta(envs)
-        out["lines"][ln] = {"arc_m": arc, KEY: rng, "theta_deg": at}
+        out["lines"][ln] = {"arc_m": arc, KEY: [v * stress for v in rng], "theta_deg": at}
     return out
 
 
@@ -105,12 +132,20 @@ def merge_stress_range(doc: dict[str, Any], supp: dict[str, Any]) -> dict[str, A
                          f"max relative deviation {supp.get('theta_check_max_rel')}); the significant range is "
                          "not used")
     keys = [KEY] + ([KEY_SIG] if supp["schema"] == SCHEMA_SIG else [])
+    units = supp.get("units") or {}
+    if units.get("arc_m", "m") != "m" or any(units.get(k) != "kPa" for k in keys):
+        raise ValueError("stress-range supplement requires kPa and metres")
+    _angles(supp.get("thetas_deg", []))
     for ln, s in supp["lines"].items():  # validate every line before changing the document
         for k in keys:
             if k not in s:
                 raise ValueError(f"{ln}: {supp['schema']} document has no {k}")
             if len(s[k]) != len(s["arc_m"]):
                 raise ValueError(f"{ln}: {k} has {len(s[k])} values for {len(s['arc_m'])} arc lengths")
+            for value in s[k]:
+                _v.non_negative(k, value)
+        if KEY_SIG in keys and any(v > peak for v, peak in zip(s[KEY_SIG], s[KEY])):
+            raise ValueError(f"{ln}: significant range exceeds maximum")
     rgs = doc["channels"]["w5"].setdefault("range_graphs", {})
     for ln, s in supp["lines"].items():
         rg = rgs.setdefault(ln, {})
@@ -156,7 +191,7 @@ def significant_range(series=None, *, half_cycle_ranges: Sequence[float] | None 
         from digitalmodel.drilling_riser.global_model.fatigue_channels import half_cycles
 
         half_cycle_ranges = half_cycles(turning_points(series))
-    r = sorted((float(v) for v in half_cycle_ranges), reverse=True)
+    r = sorted((_v.non_negative("half_cycle_range", v) for v in half_cycle_ranges), reverse=True)
     if not r:
         return 0.0
     third = 0.5 * len(r) / 3.0  # cycles
@@ -210,6 +245,7 @@ def coupling_positions(sections_m: Sequence[float], joint_length_m: float = JOIN
     """
     lengths = section_lengths(sections_m)
     counts = joint_counts(lengths, joint_length_m, tol_m)
+    joint_length_m = float(joint_length_m)
     if max_couplings is not None:
         # NumPy registers timedelta64 as a signedinteger, so refuse time types by dtype kind before numbers.Integral.
         if (isinstance(max_couplings, bool) or not isinstance(max_couplings, numbers.Integral)
@@ -381,14 +417,13 @@ def extract_significant(model, ofx, *, lines: Iterable[str] = LINES, thetas: Ite
     reconstruction is recorded (``theta_check_max_rel``; above ``check_rtol`` the document says so)."""
     import numpy as np
 
-    thetas = [float(t) for t in thetas]
-    if not thetas:
-        raise ValueError("no theta position given")
+    thetas = _angles(thetas)
+    length, stress = _scales(model)
     period = period if period is not None else ofx.Period(1)
     out: dict[str, Any] = {"schema": SCHEMA_SIG, "variable": VAR, "radial_position": "outer",
                            "definition": SIGNIFICANT_DEFINITION,
                            "counter": "global_model.fatigue_channels.half_cycles (turning points)",
-                           "units": {KEY: "kPa", KEY_SIG: "kPa"}, "thetas_deg": thetas, "lines": {}}
+                           "units": {KEY: "kPa", KEY_SIG: "kPa", "arc_m": "m"}, "thetas_deg": thetas, "lines": {}}
     worst_dev, checked = 0.0, 0
     for ln in lines:
         line = model[ln]
@@ -402,6 +437,7 @@ def extract_significant(model, ofx, *, lines: Iterable[str] = LINES, thetas: Ite
             if h.ndim != 2 or h.shape[1] != len(want) or not np.all(np.isfinite(h)):
                 raise ValueError(f"{ln} arc {x} m: ZZ stress histories at theta {want} are malformed or not "
                                  f"finite (shape {h.shape})")
+            h = h * stress
             hs = theta_histories(h[:, 0], h[:, 1], h[:, 2], thetas=thetas)
             if len(want) == 4:
                 rec = theta_histories(h[:, 0], h[:, 1], h[:, 2], thetas=[45.0])[45.0]
@@ -413,7 +449,7 @@ def extract_significant(model, ofx, *, lines: Iterable[str] = LINES, thetas: Ite
             th_sig.append(t)
             span.append(sp)
             ratio.append(sp / s if s > 0 else None)
-        out["lines"][ln] = {"arc_m": arc, KEY_SIG: sig, "theta_sig_deg": th_sig, KEY: span,
+        out["lines"][ln] = {"arc_m": [v * length for v in arc], KEY_SIG: sig, "theta_sig_deg": th_sig, KEY: span,
                             "span_over_sig": ratio}
     out["theta_check_max_rel"] = worst_dev
     out["theta_check_points"] = checked

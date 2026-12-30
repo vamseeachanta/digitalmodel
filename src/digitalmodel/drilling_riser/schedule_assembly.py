@@ -21,8 +21,8 @@ schedules do NOT carry, encoded once here and echoed per-assembly in
 * Tensioned string = outer barrel down to and including the lower flexjoint
   (LMRP/BOP/wellhead/conductor excluded; overpull is not part of the API
   minimum).
-* Weight basis is the library's NET submerged weights (f_wt = f_bt = 1.0):
-  the sources document no gross-steel/uplift split for buoyed joints.
+* The minimum requires gross weight and uplift for buoyed joints.
+  Net-only schedules cannot establish the factored minimum.
 * Pup/termination joints without library weights take the slick-joint
   per-foot rate (their 21.63 x 1.188 in walls are heavier than the slick
   21 x 0.875 in tube but carry the same aux-line cluster).
@@ -32,11 +32,8 @@ schedules do NOT carry, encoded once here and echoed per-assembly in
   the mud-boost line from the string base (lower-flexjoint datum) to the
   drill floor; seawater backpressure acts on the same area to the
   waterline. Seawater at 1025 kg/m3.
-* Minimum top tension = 1.25 x TSRmin (2H-TNE-0050-03 §3.1 project factor,
-  ``stackup.SAFETY_FACTOR_TENSION`` — numerically identical to the 16Q
-  N/(Rf(N-n)) allowance with N=6, n=1, Rf=0.96). Validated to <=1.7 % on
-  the RSU-0019 endpoints; see ``tests/drilling_riser/test_schedule_assembly.py``
-  for the per-RSU pass/finding stance.
+* Minimum top tension = project factor 1.25 x TSRmin. Historical
+  net-weight comparisons are separate from the factored check.
 """
 
 from __future__ import annotations
@@ -47,6 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from digitalmodel.common import validate as _v
 from digitalmodel.drilling_riser.assembly import RiserStackupModel
 from digitalmodel.drilling_riser.calc_contracts import (
     MAX_PAGE_BYTES,
@@ -161,11 +159,15 @@ class StringGeometry:
 
     @property
     def mud_column_m(self) -> float:
-        return self.drill_floor_above_mudline_m - self.string_base_above_mudline_m
+        """Mud head [m] from finite drill floor and base elevations [m]."""
+        floor = _v.finite("drill_floor_above_mudline_m", self.drill_floor_above_mudline_m)
+        return floor - _v.finite("string_base_above_mudline_m", self.string_base_above_mudline_m)
 
     @property
     def seawater_column_m(self) -> float:
-        return self.water_depth_m - self.string_base_above_mudline_m
+        """Seawater head [m] from finite nonnegative depth and finite base elevation [m]."""
+        depth = _v.non_negative("water_depth_m", self.water_depth_m)
+        return depth - _v.finite("string_base_above_mudline_m", self.string_base_above_mudline_m)
 
 
 @dataclass(frozen=True)
@@ -194,20 +196,23 @@ class ScheduleAssembly:
         )
 
     def minimum_top_tension_16q_kn(self, mud_density_kg_m3: float) -> float:
-        """API RP 16Q minimum top tension [kN] at ``mud_density_kg_m3``:
-        1.25 x (net Ws + Ai(dm.Hm - dw.Hw)) — see the module header for the
-        factor provenance and the net-weight (f_wt = f_bt = 1) basis."""
+        """Minimum top tension [kN] with ABS 2017 Eq. 3.2 default tolerances.
+
+        Mud density [kg/m³], internal area [m²] and fluid columns [m] are
+        finite and nonnegative. The finite project factor is at least one.
+        The model must establish gross weight and buoyancy separately.
+        """
+        mud_density_kg_m3 = _v.non_negative("mud_density_kg_m3", mud_density_kg_m3)
+        gross, uplift = self.model.gross_submerged_weight_and_uplift()
         geometry = self.geometry
         t_srmin_kn = minimum_slip_ring_tension(
-            submerged_weight_kn=self.model.total_submerged_weight_kn(),
-            buoyancy_uplift_kn=0.0,
+            submerged_weight_kn=gross,
+            buoyancy_uplift_kn=uplift,
             internal_area_m2=geometry.internal_area_m2,
             mud_density_kn_m3=mud_density_kg_m3 * _KG_TO_KN,
             mud_column_m=geometry.mud_column_m,
             seawater_density_kn_m3=SEAWATER_DENSITY_KG_M3 * _KG_TO_KN,
             seawater_column_m=geometry.seawater_column_m,
-            f_wt=1.0,
-            f_bt=1.0,
         )
         return top_tension_required(t_srmin_kn, self.ttf)
 
@@ -257,7 +262,7 @@ def _internal_area_m2(
 
 _ASSUMPTIONS_COMMON = (
     "tensioned string = outer barrel .. lower flexjoint (LMRP/BOP excluded)",
-    "net submerged weights, f_wt = f_bt = 1.0 (no gross/uplift split documented)",
+    "net weights only, gross weight and uplift not established",
     "flexjoint/outer-barrel submerged weight = dry x (1 - rho_sw/rho_steel)",
     "mud in main bore + 2x choke/kill + mud boost, columns to drill floor",
     "seawater at 1025 kg/m3",

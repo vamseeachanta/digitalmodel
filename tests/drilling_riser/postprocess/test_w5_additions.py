@@ -58,9 +58,13 @@ def dyn_doc(ufj_max=3.0, zz=None):
                     "riser_top": {"line": "Riser", "extremes": [{**_row(t=5.0), "driver": "te", "kind": "max"}]},
                     "lfj": {"line": "Riser", "extremes": [{**_row(t=6.0), "driver": "te", "kind": "max"}]}},
          "range_graphs": {"Riser": {"arc1_m": [0.0, 10.0], "vm_max": [1.0, 2.0]}}}
+    for name in ("riser_top", "lfj"):
+        rows = w["points"][name]["extremes"]
+        rows.extend(dict(rows[0], driver="dp", kind=k) for k in ("max", "min"))
     doc = {"channels": {"w5": w}}
     if zz is not None:
-        merge_stress_range(doc, {"schema": SR_SCHEMA, "lines": {"Riser": {"arc_m": [0.0, 5.0, 10.0],
+        merge_stress_range(doc, {"schema": SR_SCHEMA, "units": {"zz_range_max": "kPa"},
+                                 "thetas_deg": list(range(0, 360, 15)), "lines": {"Riser": {"arc_m": [0.0, 5.0, 10.0],
                                                                            "zz_range_max": zz,
                                                                            "theta_deg": [0.0, 90.0, 180.0]}}})
     return doc
@@ -232,3 +236,66 @@ def test_limiting_angle_accepts_numpy_scalars():
     import numpy as np
 
     assert limiting_angle_deg(np.int32(1), np.float32(0.0), np.int64(2)) == pytest.approx(45.0)
+
+
+def test_pressure_peak():
+    from digitalmodel.drilling_riser.global_model.w5_channels import extreme_rows
+    ctx = dict(pipe=dict(od_m=.5, t_min_m=.02, smys_mpa=450, smts_mpa=550),
+               pressure_points=["riser_top"])
+    doc = dyn_doc()
+    p = doc["channels"]["w5"]["points"]["riser_top"]
+    p["extremes"] = extreme_rows([0, 1, 2], dict(te=[3000, 3300, 3600], m=[50, 60, 70],
+                                                 pi=[22000, 23000, 22000], po=[0, 0, 0]))
+    r = evaluate_case({None: doc}, ROW_BURST, ctx)
+    assert (r.status, r.time_s, r.demand) == ("FAIL", 1, 23)
+    assert r.u == pytest.approx(23/(.6*450*math.log(.5/.46)))
+    with pytest.raises(ValueError):
+        extreme_rows([0, 1, 2], dict(te=[1, 2, 3], pi=[22, 23], po=[0, 0, 0]))
+    p["extremes"] = [row for row in p["extremes"] if row["driver"] == "te"]
+    assert evaluate_case({None: doc}, ROW_BURST, ctx).status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("limit", [5, 0])
+def test_moonpool_contact(limit):
+    r = evaluate_case({None: static_doc(ufj=5)}, ROW_CLEAR, {"clearance_limit_deg": {"opening": limit}})
+    assert r.status == "FAIL"
+
+
+@pytest.mark.parametrize("high", [float("nan"), -1])
+def test_unknown_theta(high):
+    with pytest.raises(ValueError):
+        range_over_theta({0: ([0], [20000]), 90: ([0], [high])})
+
+
+def _us_range(**kwargs):
+    from types import SimpleNamespace
+    from digitalmodel.drilling_riser.postprocess.stress_range import extract
+
+    class Model(dict):
+        general = SimpleNamespace(UnitsSystem="US")
+
+    line = SimpleNamespace(RangeGraph=lambda *args: SimpleNamespace(X=[100], Min=[0], Max=[1000]))
+    api = SimpleNamespace(Period=int, oeLine=dict, rpOuter=1)
+    return extract(Model(Riser=line), api, **kwargs)
+
+
+def test_us_units():
+    r = _us_range()["lines"]["Riser"]
+    assert r["arc_m"] == pytest.approx([30.48])
+    assert r["zz_range_max"] == pytest.approx([1000*6894.757293168/144])
+
+
+def test_supplement_units():
+    supp = _us_range()
+    supp["units"]["zz_range_max"] = "MPa"
+    with pytest.raises(ValueError):
+        merge_stress_range(dyn_doc(), supp)
+
+
+def test_theta_coverage():
+    with pytest.raises(ValueError):
+        _us_range(thetas=[0, 90, 180, 270])
+    supp = _us_range()
+    supp["thetas_deg"] = [0, 90, 180, 270]
+    with pytest.raises(ValueError):
+        merge_stress_range(dyn_doc(), supp)

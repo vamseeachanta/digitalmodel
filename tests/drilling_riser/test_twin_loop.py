@@ -208,3 +208,67 @@ def test_replay_does_not_coerce_wave_height(bad):
 ])
 def test_invalid_gauge_cannot_clear_verdict(fields):
     assert _roll_verdict(_point(**fields), wave_hs_m=0, hs_ceiling_m=1)[0] is DecisionState.NO_GO
+
+
+def _replay(**values):
+    return run_twin_loop([dict(_MET[0], current_speed_mps=0, wave_hs_m=.8)],
+                         [{**_TRACK[0], **values}])[0]
+
+
+def test_live_tension():
+    # 2500 - 1.6 * 1500 = 100 kN lower tension. Direct watch sweep.
+    p = _replay(top_tension_kn=2500, vessel_offset_m=15)
+    assert (p["r_watch_m"], p["lead_time_s"], p["go_no_go"]) == (7.5, -60, "NO-GO")
+
+
+def test_measured_maximum():
+    p = _replay(vessel_offset_m=0, flexjoint_angle_upper_deg=6)
+    assert p["measured_angle_uc"] == 1.5
+    assert p["go_no_go"] == "NO-GO"
+
+
+def test_paired_streams():
+    mets = [dict(_MET[0], current_speed_mps=0, wave_hs_m=h) for h in (.8, 2)]
+    track = [dict(_TRACK[0], vessel_offset_m=x) for x in (None, 0)]
+    assert run_twin_loop(mets, track)[0]["go_no_go"] == "NO-GO"
+    with pytest.raises(ValueError):
+        run_twin_loop(mets, track[1:])
+
+
+@pytest.mark.parametrize("top_kn", [2300, 2400, np.int32(2300)])
+def test_slack_lower_joint_is_no_go(top_kn):
+    # Stack-up weighs 2400 kN: 2300 kN leaves -100 kN, 2400 kN leaves 0 kN at the
+    # lower joint. The snapshot is NO-GO and the replay continues.
+    mets = [dict(_MET[0], current_speed_mps=0, wave_hs_m=.8)] * 2
+    track = [{**_TRACK[0], "top_tension_kn": top_kn, "vessel_offset_m": 15},
+             {**_TRACK[0], "top_tension_kn": 2500, "vessel_offset_m": 15}]
+    slack, live = run_twin_loop(mets, track)
+    assert (slack["go_no_go"], slack["light"], slack["r_watch_m"]) == ("NO-GO", "INOPERABLE", None)
+    assert (live["r_watch_m"], live["lead_time_s"], live["go_no_go"]) == (7.5, -60, "NO-GO")
+
+
+@pytest.mark.parametrize("top_kn", [2300, 2500])
+def test_invalid_angle_does_not_abort_replay(top_kn):
+    met = dict(_MET[0], current_speed_mps=0, wave_hs_m=.8)
+    first = dict(_TRACK[0], top_tension_kn=top_kn, vessel_offset_m=15, flexjoint_angle_upper_deg=np.nan)
+    second = dict(_TRACK[1], top_tension_kn=np.int32(2500), vessel_offset_m=15,
+                  flexjoint_angle_upper_deg=np.int32(-4), flexjoint_angle_lower_deg=None)
+    bad, live = run_twin_loop([met, met], [first, second])
+    assert (bad["go_no_go"], bad["measured_angle_uc"], bad["measured_angle_deg"]) == ("NO-GO", None, None)
+    assert (live["t"], live["measured_angle_uc"], live["r_watch_m"], live["lead_time_s"]) == (300, 1, 7.5, -60)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), np.ma.masked, np.nan, np.inf, 1j, "bad", "1",
+                                 np.timedelta64(1, "s"), np.datetime64("2000-01-01")])
+def test_invalid_angle_overrides_otherwise_clear_gauges(bad):
+    point = _replay(vessel_offset_m=0, flexjoint_angle_lower_deg=bad)
+    assert point["go_no_go"] == "NO-GO"
+    assert point["measured_angle_uc"] is None and point["measured_angle_deg"] is None
+
+
+@pytest.mark.parametrize("field", ["wave_tp_s", "current_speed_mps", "wind_speed_mps",
+                                   "vessel_offset_m", "top_tension_kn", "vessel_heading_deg",
+                                   "total_available_thrust_kn", "total_commanded_thrust_kn", "thrusters_online"])
+def test_replay_numeric_inputs_reject_booleans(field):
+    with pytest.raises(TypeError, match=field):
+        run_twin_loop([{**_MET[0], field: True}], [{**_TRACK[0], field: True}])

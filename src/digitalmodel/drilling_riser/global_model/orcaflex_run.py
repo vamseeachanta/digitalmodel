@@ -83,17 +83,29 @@ def run_dynamics(model) -> None:
     model.RunSimulation()
 
 
-def _stressed_arc_range(model, spec) -> tuple[float, float]:
-    """Arc length on line Riser covering the sections that carry stress diameters."""
-    arc, lo, hi = 0.0, None, None
+def _stressed_arc_ranges(spec) -> list[tuple[float, float]]:
+    """Contiguous runs of sections with stress diameters."""
+    intervals = []
+    arc = 0.0
     for s in spec.riser:
         if s.stress_od_m is not None:
-            lo = arc if lo is None else lo
-            hi = arc + s.length_m
+            start = intervals.pop()[0] if intervals and intervals[-1][1] == arc else arc
+            intervals.append((start, arc + s.length_m))
         arc += s.length_m
-    if lo is None:
+    if not intervals:
         raise ValueError("no riser section carries a stress diameter")
-    return lo, hi
+    return intervals
+
+
+def _peak_stress_pa(riser, spec, period, *, static=False):
+    peaks = []
+    for lo, hi in _stressed_arc_ranges(spec):
+        graph = riser.RangeGraph("Max von Mises stress", period,
+                                 arclengthRange=_api().arSpecifiedArclengths(lo, hi))
+        samples = graph.Mean if static else graph.Max
+        _finite_all("von Mises stress", samples)
+        peaks.append(max(samples))
+    return float(max(peaks)) * KN
 
 
 def governing_responses(model, spec, period=None) -> dict[str, float]:
@@ -108,12 +120,12 @@ def governing_responses(model, spec, period=None) -> dict[str, float]:
     lfj = riser.TimeHistory("Ez-Angle", period, ofx.oeEndB)
     te_a = riser.TimeHistory("Effective tension", period, ofx.oeEndA)
     te_b = riser.TimeHistory("Effective tension", period, ofx.oeEndB)
-    lo, hi = _stressed_arc_range(model, spec)
-    vm = riser.RangeGraph("Max von Mises stress", period, arclengthRange=ofx.arSpecifiedArclengths(lo, hi))
+    _finite_all("top tension", te_a)
+    _finite_all("bottom tension", te_b)
     return {
         "ufj_angle_max_deg": float(max(abs(x) for x in ufj)),
         "lfj_angle_max_deg": float(max(abs(x) for x in lfj)),
-        "riser_von_mises_max_pa": float(max(vm.Max)) * KN,
+        "riser_von_mises_max_pa": _peak_stress_pa(riser, spec, period),
         "te_top_max_n": float(max(te_a)) * KN, "te_top_min_n": float(min(te_a)) * KN,
         "te_bottom_max_n": float(max(te_b)) * KN, "te_bottom_min_n": float(min(te_b)) * KN,
     }
@@ -125,13 +137,10 @@ def static_responses(model, spec) -> dict[str, float]:
     sections, and the effective tensions below the ring and at the lower flex joint."""
     ofx = _api()
     ib, riser = model["InnerBarrel"], model["Riser"]
-    lo, hi = _stressed_arc_range(model, spec)
-    vm = riser.RangeGraph("Max von Mises stress", ofx.Period(ofx.pnStaticState),
-                          arclengthRange=ofx.arSpecifiedArclengths(lo, hi))
     return {
         "ufj_angle_deg": abs(float(ib.StaticResult("Ez-Angle", ofx.oeEndA))),
         "lfj_angle_deg": abs(float(riser.StaticResult("Ez-Angle", ofx.oeEndB))),
-        "riser_von_mises_max_pa": float(max(vm.Mean)) * KN,
+        "riser_von_mises_max_pa": _peak_stress_pa(riser, spec, ofx.Period(ofx.pnStaticState), static=True),
         "te_top_n": float(riser.StaticResult("Effective tension", ofx.oeEndA)) * KN,
         "te_bottom_n": float(riser.StaticResult("Effective tension", ofx.oeEndB)) * KN,
     }
@@ -316,6 +325,7 @@ def open_water_physical_checks(model, spec, rel_tol: float = 1.0e-3) -> dict[str
     from .open_water import TOP_WINCH, frame_weight_n
 
     ofx = _api()
+    rel_tol = _v.non_negative("rel_tol", rel_tol)
     w = model[TOP_WINCH]
     tension = w.StaticResult("Tension") * KN
     xs, ys, zs = (w.StaticResult(c, ofx.oeWinch(1)) for c in ("X", "Y", "Z"))
@@ -334,13 +344,10 @@ def open_water_static_responses(model, spec) -> dict[str, float]:
     stressed riser sections and the tension-frame elevation."""
     ofx = _api()
     riser = model["Riser"]
-    lo, hi = _stressed_arc_range(model, spec)
-    vm = riser.RangeGraph("Max von Mises stress", ofx.Period(ofx.pnStaticState),
-                          arclengthRange=ofx.arSpecifiedArclengths(lo, hi))
     sj = ofx.oeArcLength(spec.stress_joint_base_arc_m)
     return {**open_water_end_tensions(model),
             "sj_base_bending_moment_nm": abs(float(riser.StaticResult("Bend moment", sj))) * KN,
-            "riser_von_mises_max_pa": float(max(vm.Mean)) * KN,
+            "riser_von_mises_max_pa": _peak_stress_pa(riser, spec, ofx.Period(ofx.pnStaticState), static=True),
             "frame_z_m": float(model["TensionFrame"].StaticResult("Z"))}
 
 
@@ -356,13 +363,13 @@ def open_water_governing_responses(model, spec, period=None) -> dict[str, float]
     te_b = riser.TimeHistory("Effective tension", period, ofx.oeEndB)
     bm = riser.TimeHistory("Bend moment", period, ofx.oeArcLength(spec.stress_joint_base_arc_m))
     fz = model["TensionFrame"].TimeHistory("Z", period)
-    lo, hi = _stressed_arc_range(model, spec)
-    vm = riser.RangeGraph("Max von Mises stress", period, arclengthRange=ofx.arSpecifiedArclengths(lo, hi))
+    _finite_all("top tension", te_a)
+    _finite_all("bottom tension", te_b)
     return {
         "te_top_max_n": float(max(te_a)) * KN, "te_top_min_n": float(min(te_a)) * KN,
         "te_edp_max_n": float(max(te_b)) * KN, "te_edp_min_n": float(min(te_b)) * KN,
         "sj_base_bending_moment_max_nm": float(max(abs(x) for x in bm)) * KN,
-        "riser_von_mises_max_pa": float(max(vm.Max)) * KN,
+        "riser_von_mises_max_pa": _peak_stress_pa(riser, spec, period),
         "frame_z_max_m": float(max(fz)), "frame_z_min_m": float(min(fz)),
     }
 
@@ -386,6 +393,8 @@ def edp_release_history(model) -> dict[str, list[float]]:
 
 def _finite_all(name, values) -> None:
     """Refuse a NaN or infinite sample (#5364); signed samples are valid."""
+    if not len(values):
+        raise ValueError(f"{name} has no samples")
     for i, value in enumerate(values):
         _v.finite(f"{name}[{i}]", value)
 

@@ -50,18 +50,19 @@ class SectionProperties:
     torsional_stiffness: float  # GJ [force.length^2]
 
 
-def _check_diameters(outer_diameter: float, inner_diameter: float) -> None:
+def _check_diameters(outer_diameter: float, inner_diameter: float) -> tuple[float, float]:
     """OD and ID finite and >= 0, ID not above OD (#5364).
 
     A zero diameter is a valid empty section (``hose_properties`` uses a zero
     bore for no contents).
     """
-    _v.non_negative("outer_diameter", outer_diameter)
-    _v.non_negative("inner_diameter", inner_diameter)
+    outer_diameter = _v.non_negative("outer_diameter", outer_diameter)
+    inner_diameter = _v.non_negative("inner_diameter", inner_diameter)
     if inner_diameter > outer_diameter:
         raise ValueError(
             f"inner_diameter must not exceed outer_diameter, got {inner_diameter} > {outer_diameter}"
         )
+    return outer_diameter, inner_diameter
 
 
 def _finite_result(name: str, compute) -> float:
@@ -81,7 +82,7 @@ def _finite_result(name: str, compute) -> float:
 
 def cross_sectional_area(outer_diameter: float, inner_diameter: float) -> float:
     """Steel area of a hollow circular section: A = pi/4 (OD^2 - ID^2)."""
-    _check_diameters(outer_diameter, inner_diameter)
+    outer_diameter, inner_diameter = _check_diameters(outer_diameter, inner_diameter)
     return _finite_result(
         "area", lambda: math.pi / 4.0 * (outer_diameter**2 - inner_diameter**2))
 
@@ -91,7 +92,7 @@ def moment_of_inertia(outer_diameter: float, inner_diameter: float) -> float:
 
     I = pi/64 (OD^4 - ID^4).
     """
-    _check_diameters(outer_diameter, inner_diameter)
+    outer_diameter, inner_diameter = _check_diameters(outer_diameter, inner_diameter)
     return _finite_result(
         "moment_of_inertia", lambda: math.pi / 64.0 * (outer_diameter**4 - inner_diameter**4))
 

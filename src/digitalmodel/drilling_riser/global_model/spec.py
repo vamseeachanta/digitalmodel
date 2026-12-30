@@ -128,7 +128,7 @@ class TensionRing(BaseModel):
     mass_kg: float = Field(..., ge=0)
     volume_m3: float = Field(0.0, ge=0)
     moments_of_inertia_kgm2: tuple[float, float, float]
-    z_static_m: float = Field(..., description="expected static elevation, used for the tensioner-line angle")
+    z_static_m: float = Field(..., allow_inf_nan=False, description="expected static elevation, used for the tensioner-line angle")
 
 
 class Tensioners(BaseModel):
@@ -145,11 +145,11 @@ class Tensioners(BaseModel):
 
     representation: Literal["lines", "vertical_force"] = "lines"
     count: int = Field(..., ge=1)
-    sheave_radius_m: float = Field(..., gt=0)
-    sheave_z_m: float
-    ring_attach_radius_m: float = Field(..., ge=0)
+    sheave_radius_m: float = Field(..., allow_inf_nan=False, gt=0)
+    sheave_z_m: float = Field(allow_inf_nan=False)
+    ring_attach_radius_m: float = Field(..., allow_inf_nan=False, ge=0)
     total_vertical_tension_n: float = Field(..., gt=0)
-    first_azimuth_deg: float = 0.0
+    first_azimuth_deg: float = Field(0.0, allow_inf_nan=False)
     failed_count: int = Field(0, ge=0, description="failed tensioners (API RP 16Q n): the first ``failed_count`` lines "
                                                    "from ``first_azimuth_deg`` are removed; the others keep the intact "
                                                    "line tension, so the vertical force is (count - n) / count of the total")
@@ -378,6 +378,21 @@ class Recoil(BaseModel):
     stages: list[dict[str, Any]] = Field(..., min_length=1)
     basis: str = ""
 
+    @model_validator(mode="after")
+    def _schedule(self) -> "Recoil":
+        for i, stage in enumerate(self.stages):
+            if not {"duration_s", "tension_n"} <= stage.keys():
+                raise ValueError("each recoil stage needs duration_s and tension_n")
+            try:
+                _v.non_negative("tension_n", stage["tension_n"])
+                if i < len(self.stages) - 1:
+                    _v.positive("duration_s", stage["duration_s"])
+                elif stage["duration_s"] is not None:
+                    raise ValueError("final recoil stage must be open-ended")
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
+        return self
+
 
 class RiserGlobalModelSpec(BaseModel):
     name: str = Field(..., min_length=1)
@@ -390,7 +405,7 @@ class RiserGlobalModelSpec(BaseModel):
     tensioners: Tensioners
     inner_barrel: list[LineSection] = Field(..., min_length=1)
     riser: list[LineSection] = Field(..., min_length=1)
-    stack: list[LineSection] = Field(..., min_length=1)
+    stack: list[LineSection]
     wellhead_datum_z_m: float
     vessel_name: str = "Vessel"
     slip_joint_axial_stiffness_n_per_m: float = Field(
@@ -419,6 +434,9 @@ class RiserGlobalModelSpec(BaseModel):
 
     @model_validator(mode="after")
     def _geometry_closes(self) -> "RiserGlobalModelSpec":
+        adaptor = self.hang_off is not None and not self.hang_off.with_lmrp
+        if bool(self.stack) == adaptor:
+            raise ValueError("stack needs at least 1 item except for hang-off without LMRP, which requires none")
         names = [s.name for s in (*self.inner_barrel, *self.riser, *self.stack)]
         dup = {n for n in names if names.count(n) > 1}
         if dup:
@@ -441,12 +459,15 @@ class RiserGlobalModelSpec(BaseModel):
             raise ValueError("tensioner sheaves must be above the tension ring")
         t = self.tensioners
         if t.rated_tension_each_n is not None:
+            peak = t.total_vertical_tension_n
+            if self.recoil is not None:
+                peak = max(peak, max(s["tension_n"] for s in self.recoil.stages))
             if t.representation == "vertical_force":
-                per_line = t.total_vertical_tension_n / t.count
+                per_line = peak / t.count
             else:
                 dx = t.sheave_radius_m - t.ring_attach_radius_m
                 dz = t.sheave_z_m - self.tension_ring.z_static_m
-                per_line = t.total_vertical_tension_n / (t.count * dz / math.hypot(dx, dz))
+                per_line = peak / (t.count * dz / math.hypot(dx, dz))
             if per_line > t.rated_tension_each_n:
                 raise ValueError(f"tensioner line tension {per_line:.4g} N exceeds the rated {t.rated_tension_each_n:.4g} N")
         return self

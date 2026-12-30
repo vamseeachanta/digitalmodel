@@ -136,7 +136,7 @@ def gumbel_fit(values: Iterable[float], *, kind: str = "max", confidence: float 
     z = NormalDist().inv_cdf(0.5 + confidence / 2.0)
     half = z * scale * math.sqrt(_VAR_LOC / n)
     lo, hi = loc - half, loc + half
-    p90 = gumbel_quantile(loc, scale, 0.9)
+    p90 = gumbel_quantile(loc, scale, 0.9 if kind == "max" else 0.1)
     loo = 0.0
     if 2 < n <= 100 and scale > 0.0:  # seed counts; not computed for long samples
         for i in range(n):

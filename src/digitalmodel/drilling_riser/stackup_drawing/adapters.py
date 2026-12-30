@@ -11,7 +11,10 @@ repositories that own those documents; they produce the same spec JSON.
 
 from __future__ import annotations
 
+import re
 from typing import Any
+
+from digitalmodel.common import validate as _v
 
 from digitalmodel.drilling_riser.stackup_drawing.schema import (
     NOT_FOUND,
@@ -103,9 +106,14 @@ def from_schedule_assembly(
         ctype_raw = str(rec.get("component_type", ""))
         cid_src = str(rec.get("component_id", f"item{i}"))
         if ctype_raw == "flexjoint":
+            words = set(re.findall("[a-z]+", cid_src.lower()))
+            lower = bool(words & {"lower", "lfj"})
+            upper = bool(words & {"upper", "ufj"})
+            if lower == upper:
+                raise ValueError(f"ambiguous flexjoint identity {cid_src}")
             ctype, label = (
                 (CT.LOWER_FLEX_JOINT, "Lower flex joint (LFJ)")
-                if "lower" in cid_src.lower()
+                if lower
                 else (CT.UPPER_FLEX_JOINT, "Upper flex joint (UFJ)")
             )
         else:
@@ -117,7 +125,7 @@ def from_schedule_assembly(
                 type=ctype,
                 label=label,
                 count=int(item.count),
-                joint_length_m=float(length) if length is not None else NOT_FOUND,
+                joint_length_m=_v.positive("length_m", length) if length is not None else NOT_FOUND,
                 top_el_m=NOT_FOUND,
                 bottom_el_m=NOT_FOUND,
                 od_in=NOT_FOUND,

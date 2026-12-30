@@ -160,31 +160,39 @@ class RiserStackupModel:
     def gross_submerged_weight_and_uplift(self) -> tuple[float, float]:
         """(gross submerged steel weight Ws, buoyancy uplift Bn), both kN.
 
-        The 16Q factored split (f_wt*Ws - f_bt*Bn) needs the gross/uplift
-        decomposition. A buoyed item (negative net submerged weight) WITHOUT
-        ``buoyancy_uplift_kn`` raises — silently degrading to net weight
-        under-estimates the factored demand (non-conservative), so the split
-        fails closed and the caller must supply uplift data.
+        Each item has a finite signed net weight in kN and a positive integer
+        count. A supplied type is nonblank text. Optional module OD (mm) and
+        uplift (kN) are positive finite reals. Coverage is a finite percentage
+        in [0, 100] when supplied. A negative net weight, buoyant type or
+        positive coverage requires uplift. When coverage is unknown, a module
+        OD also requires uplift.
         """
         gross = 0.0
         uplift = 0.0
         offenders: list[str] = []
         for item in self.items:
-            net = float(item.component["submerged_weight_kn"]) * item.count
-            item_uplift = item.component.get("buoyancy_uplift_kn")
-            if item_uplift is not None:
-                item_uplift_total = float(item_uplift) * item.count
-                gross += net + item_uplift_total
-                uplift += item_uplift_total
-            elif net < 0:
+            component = item.component
+            kind = component.get("component_type", "unspecified")
+            if not isinstance(kind, str) or not kind.strip():
+                raise ValueError("component_type must be nonblank text")
+            net = _v.finite("submerged_weight_kn", component["submerged_weight_kn"]) * item.count
+            has_module = "buoyancy_od_mm" in component
+            if has_module:
+                _v.positive("buoyancy_od_mm", component["buoyancy_od_mm"])
+            if "buoyancy_coverage_pct" in component:
+                coverage = _v.in_range("buoyancy_coverage_pct", component["buoyancy_coverage_pct"], 0, 100)
+                has_module = coverage > 0
+
+            lift = 0.0
+            if "buoyancy_uplift_kn" in component:
+                lift = _v.positive("buoyancy_uplift_kn", component["buoyancy_uplift_kn"]) * item.count
+            elif net < 0 or has_module or kind.strip() == "riser_joint_buoyant":
                 offenders.append(item.component_id)
-            else:
-                gross += net
+                continue
+            gross += net + lift
+            uplift += lift
         if offenders:
-            raise ValueError(
-                "buoyed components without buoyancy_uplift_kn (cannot split "
-                f"gross weight/uplift; net degrade is non-conservative): {offenders}"
-            )
+            raise ValueError(f"buoyancy uplift not established for buoyed components: {offenders}")
         return gross, uplift
 
     def total_length_m(

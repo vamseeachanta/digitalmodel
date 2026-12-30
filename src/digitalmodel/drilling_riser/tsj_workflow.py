@@ -1,7 +1,7 @@
-"""UV-workflow router for taper stress joint membrane sizing.
+"""UV-workflow router for taper stress joint bore stress sizing.
 
 This is a minimal offline API RP 2RD-style screening calculation for a tapered
-riser stress joint. It evaluates true wall tension and von Mises membrane stress
+riser stress joint. It evaluates true wall tension and von Mises stress at the bore
 at each taper station; it does not depend on OrcaFlex or dynamic analysis.
 """
 
@@ -35,6 +35,8 @@ def router(cfg: dict) -> dict:
     )
     smys_pa = _required_positive_float(settings, ("SMYS_Pa", "smys_Pa", "SMYS", "smys"))
     design_factor = _required_positive_float(settings, ("design_factor",))
+    if design_factor > 1:
+        raise ValueError("design_factor must not exceed 1")
     allowable_stress_pa = design_factor * smys_pa
     sections = _sections(settings)
 
@@ -94,10 +96,13 @@ def _section_result(
         - external_pressure_pa * outer_area_m2
     )
     axial_stress_pa = true_wall_tension_n / area_m2
-    hoop_stress_pa = (internal_pressure_pa - external_pressure_pa) * od_m / (2.0 * wt_m)
-    vm_stress_pa = math.sqrt(
-        axial_stress_pa**2 - axial_stress_pa * hoop_stress_pa + hoop_stress_pa**2
-    )
+    # Lamé stresses at the bore, where the principal stress spread is largest.
+    radial = -internal_pressure_pa
+    hoop_stress_pa = radial + 2 * (internal_pressure_pa - external_pressure_pa) * outer_area_m2 / area_m2
+    vm_stress_pa = math.sqrt(0.5 * (
+        (axial_stress_pa - hoop_stress_pa)**2 + (hoop_stress_pa - radial)**2
+        + (radial - axial_stress_pa)**2
+    ))
 
     return {
         "position_m": section["position_m"],

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from digitalmodel.common import validate
+from digitalmodel.common import validate as _v
 
 SCHEMA = "riser-w5-channels/1"
 
@@ -49,13 +49,19 @@ def _point(w: dict[str, Any], point: str) -> dict[str, Any]:
 
 
 def point_value(w: dict[str, Any], point: str, var: str, stat: str) -> float:
-    """``stat`` = ``max``, ``min`` or ``mean`` over the main stage; statics return the static value."""
+    """Read a finite real static value or main-stage max, min or mean at a named point."""
     p = _point(w, point)
     try:
-        return float(p["stats"][var][stat]) if is_dynamic(w) else float(p["static"][var])
+        value = p["stats"][var][stat] if is_dynamic(w) else p["static"][var]
     except KeyError:
         where = f"stats.{var}.{stat}" if is_dynamic(w) else f"static.{var}"
         raise MissingChannel(f"points.{point}.{where}") from None
+    try:
+        return _v.finite(var, value)
+    except TypeError as exc:
+        raise TypeError(f"{point}.{var} requires a finite float, got {type(value).__name__}") from exc
+    except ValueError as exc:
+        raise MissingChannel(f"points.{point}.{var} ({exc})") from exc
 
 
 def point_rows(w: dict[str, Any], point: str) -> list[dict[str, Any]]:
@@ -94,37 +100,50 @@ def extreme_row(w: dict[str, Any], point: str, driver: str, kind: str) -> dict[s
 
 
 def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tuple[float | None, float]]:
-    """(arc length, value) pairs of a range graph along ``line``: dynamics read ``<var>_max`` / ``<var>_min``
-    (envelope over the main stage), statics read ``<var>``."""
+    """Read finite, one-dimensional W5 samples against their arc lengths in metres.
+
+    Governing stress, moment, wall tension and minimum effective tension
+    need one sample per station. A legacy graph without axis_of must have
+    one arc grid and every column must cover that grid. Stress ranges are
+    nonnegative. Diagnostic channels may have unlocated samples.
+    """
     try:
         rg = w["range_graphs"][line]
-    except KeyError:
+    except (KeyError, TypeError):
         raise MissingChannel(f"range_graphs.{line}") from None
     key = f"{var}_{kind}" if is_dynamic(w) else var
-    if key not in rg:
-        raise MissingChannel(f"range_graphs.{line}.{key}")
-    if var in ("vm", "zz_range", "m", "tw") or (var == "te" and kind == "min"):
-        # Only legacy single-grid graphs may omit the mapping. A truncated
-        # node profile can have exactly as many values as the midpoint grid.
-        channel = f"range_graphs.{line}.{key}"
-        try:
+    channel = f"range_graphs.{line}.{key}"
+    paired = var in ("vm", "zz_range", "m", "tw") or (var == "te" and kind == "min")
+    validate = _v.non_negative_values if var == "zz_range" else _v.finite_values
+    try:
+        values = validate(key, rg[key])
+        if paired:
+            # A truncated node profile can be as long as the midpoint grid.
             if "axis_of" in rg:
                 name = rg["axis_of"][key]
             else:
                 name, = [k for k in rg if isinstance(k, str) and k.startswith("arc") and k.endswith("_m")]
+                for column, samples in rg.items():
+                    if column not in (key, name) and _v.finite_values(column, samples).shape != values.shape:
+                        raise MissingChannel(channel)
             if not isinstance(name, str) or not name:
                 raise TypeError("expected a named axis")
-            axis = validate.finite_values("arc", rg[name])
-            values = validate.finite_values(key, rg[key])
-        except ValueError as exc:
-            raise MissingChannel(f"{channel} ({exc})") from exc
-        except (KeyError, TypeError) as exc:
-            raise MissingChannel(channel) from exc
-        if not axis.size or axis.ndim != 1 or axis.shape != values.shape:
-            raise MissingChannel(channel)
-        return list(zip(axis.tolist(), values.tolist()))
-    axis = rg.get((rg.get("axis_of") or {}).get(key, "arc1_m")) or rg.get("arc1_m") or []
-    return [(float(axis[i]) if i < len(axis) else None, float(v)) for i, v in enumerate(rg[key])]
+            axis = _v.finite_values("arc", rg[name])
+            if axis.ndim != 1 or not axis.size or axis.shape != values.shape:
+                raise MissingChannel(channel)
+            return list(zip(axis.tolist(), values.tolist()))
+
+        name = rg.get("axis_of", {}).get(key, "arc1_m")
+        axis = _v.finite_values("arc", rg.get(name, []))
+        if not axis.size and name != "arc1_m":
+            axis = _v.finite_values("arc", rg.get("arc1_m", []))
+    except ValueError as exc:
+        raise MissingChannel(f"{channel} ({exc})") from exc
+    except (AttributeError, KeyError, TypeError) as exc:
+        raise MissingChannel(channel) from exc
+    if axis.ndim != 1 or values.ndim != 1:
+        raise MissingChannel(channel)
+    return [(float(axis[i]) if i < axis.size else None, float(v)) for i, v in enumerate(values)]
 
 
 def range_extreme(w: dict[str, Any], line: str, var: str, kind: str) -> tuple[float, float | None]:

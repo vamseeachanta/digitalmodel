@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.drilling_riser.postprocess.channels import MissingChannel, point_rows
@@ -316,3 +317,146 @@ def test_irregular_seed_ids_must_match_the_expected_set():
     assert extra.status == "NOT_EVALUATED" and extra.detail["unexpected_seeds"] == [11]
     named = evaluate_case({s: dyn_doc() for s in (3, 5, 7)}, ROW_FJ_MAX, CTX, seed_ids=[3, 5, 7])
     assert named.status == "PASS" and named.stats["n"] == 3
+
+
+def test_shared_boundary():
+    doc = static_doc()
+    graph = doc["channels"]["w5"]["range_graphs"]["Conductor"]
+    graph.update(arc1_m=[10], m=[4000*FT_KIP_KNM])
+    sections = [dict(name="a", arc_from_m=0, arc_to_m=10, capacity_ft_kips=5000),
+                dict(name="b", arc_from_m=10, arc_to_m=20, capacity_ft_kips=3000)]
+    for order in (sections, sections[::-1]):
+        r = evaluate_case({None: doc}, ROW_COND, dict(CTX, conductor_sections=order))
+        assert r.status == "FAIL" and r.u == pytest.approx(4/3)
+
+
+@pytest.mark.parametrize("valid_capacity", [np.int32(3000), 5000])
+def test_invalid_boundary_capacity_blocks_conductor_verdict(valid_capacity):
+    doc = static_doc()
+    graph = doc["channels"]["w5"]["range_graphs"]["Conductor"]
+    graph.update(arc1_m=[np.int32(10)], m=[4000 * FT_KIP_KNM])
+    first = dict(name="a", arc_from_m=0, arc_to_m=10, capacity_ft_kips=valid_capacity)
+    other = dict(name="b", arc_from_m=10, arc_to_m=20, capacity_ft_kips=np.int32(3000))
+    for order in ([first, other], [other, first]):
+        ctx = dict(CTX, conductor_sections=order)
+        result = evaluate_case({None: doc}, ROW_COND, ctx)
+        assert result.status == "FAIL" and result.u == pytest.approx(4000 / 3000)
+        for bad in (-3000, 0, None, float("nan"), float("inf"), True, np.bool_(True),
+                    np.timedelta64(1, "s"), np.datetime64("2000-01-01"), 1j, "bad", "3000", np.ma.masked):
+            other["capacity_ft_kips"] = bad
+            assert evaluate_case({None: doc}, ROW_COND, ctx).status == "NOT_EVALUATED"
+        other.pop("capacity_ft_kips")
+        assert evaluate_case({None: doc}, ROW_COND, ctx).status == "NOT_EVALUATED"
+        other["capacity_ft_kips"] = np.int32(3000)
+
+
+@pytest.mark.parametrize("field", ["arc_from_m", "arc_to_m", "wellhead_system_ft_kips", "m"])
+def test_conductor_refuses_invalid_inputs(field):
+    doc = static_doc()
+    row = dict(ROW_COND, limit=ROW_COND["limit"].copy())
+    section = CTX["conductor_sections"][0].copy()
+    ctx = dict(CTX, conductor_sections=[section])
+    target = section
+    if field == "m":
+        target = doc["channels"]["w5"]["points"]["stack:datum"]["static"]
+    elif field == "wellhead_system_ft_kips":
+        target = row["limit"]
+    for bad in (np.bool_(False), True, np.timedelta64(1, "s"), np.datetime64("2000-01-01"),
+                np.ma.masked, None, float("nan"), float("inf"), 1j, "bad"):
+        target[field] = bad
+        assert evaluate_case({None: doc}, row, ctx).status == "NOT_EVALUATED"
+
+
+def test_connector_endpoints():
+    env = dict(tension_kips=1000, bore_pressure_ksi=[0, 5, 10], operational_ft_kips=[5000, 5000])
+    row = dict(ROW_TMP, limit=dict(envelopes={"lmrp": env}))
+    assert evaluate_case({None: static_doc()}, row, CTX).status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("datum", [10, 11])
+def test_stroke_datum(datum):
+    row = dict(ROW_TJ, limit=dict(usable_m=[0, 10]))
+    r = evaluate_case({None: static_doc(stroke=1)}, row, dict(CTX, tj_datum_m=datum))
+    assert r.status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("samples", [[500, float("nan")], [500, True], [], [500, None]])
+def test_invalid_profile(samples):
+    doc = static_doc()
+    doc["channels"]["w5"]["range_graphs"]["Riser"].update(arc1_m=[0, 5], te=samples)
+    assert evaluate_case({None: doc}, ROW_TEFF, CTX).status == "NOT_EVALUATED"
+
+
+def test_truncated_stress_envelope_is_not_a_pass():
+    # 400 MPa / 371.85 MPa = 1.076 FAIL on the full envelope. Dropping the last
+    # stress while keeping the 3-station axis must not hide it (200 / 371.85 = 0.538).
+    from digitalmodel.drilling_riser.global_model.w5_channels import missing_channels
+    doc = static_doc()
+    doc["channels"]["w5"]["range_graphs"]["Riser"].update(
+        arc1_m=[0, 10, 20], vm=[100000, 200000, 400000])
+    r = evaluate_case({None: doc}, ROW_VM, CTX)
+    assert r.status == "FAIL" and r.u == pytest.approx(400 / 371.85)
+    doc["channels"]["w5"]["range_graphs"]["Riser"]["vm"] = [100000, 200000]
+    assert "range_graphs.Riser.vm" in missing_channels(doc["channels"]["w5"], foundation=False)
+    r = evaluate_case({None: doc}, ROW_VM, CTX)
+    assert r.status == "NOT_EVALUATED" and r.missing_channel == "range_graphs.Riser.vm"
+
+
+@pytest.mark.parametrize("make_doc,suffix", [(static_doc, ""), (dyn_doc, "_max")])
+@pytest.mark.parametrize("line,var,row,values,expected", [
+    ("Conductor", "m", ROW_COND, [100, 200, 10000], 10000 / (3000 * 1.3558179483314)),
+    ("Riser", "tw", ROW_COUP, [4000, 4000, 20000], 20000 / (3500 * 4.4482216152605)),
+])
+def test_governing_profile_needs_every_station(make_doc, suffix, line, var, row, values, expected):
+    doc = make_doc()
+    w = doc["channels"]["w5"]
+    if suffix:
+        w["points"]["stack:datum"]["stats"]["m"]["min"] = 100
+    sections = [dict(name="a", arc_from_m=0, arc_to_m=10, capacity_ft_kips=5000),
+                dict(name="b", arc_from_m=10, arc_to_m=20, capacity_ft_kips=3000)]
+    ctx = dict(CTX, conductor_sections=sections)
+    graph = w["range_graphs"][line]
+    key = var + suffix
+    if line == "Riser" and suffix:
+        # The dynamic fixture retains two stress and effective-tension
+        # stations. Give the three wall tensions their own explicit grid.
+        graph["arc_m"] = graph["arc1_m"]
+        graph["axis_of"] = {"vm_max": "arc_m", "te_min": "arc_m", key: "arc1_m"}
+    graph.update(arc1_m=[0, 10, 20], **{key: values})
+    result = evaluate_case({None: doc}, row, ctx)
+    assert result.status == "FAIL" and result.u == pytest.approx(expected)
+
+    graph[key] = values[:-1]
+    truncated = evaluate_case({None: doc}, row, ctx)
+    assert truncated.status == "NOT_EVALUATED"
+    assert truncated.missing_channel == f"range_graphs.{line}.{key}"
+    graph.pop(key)
+    assert evaluate_case({None: doc}, row, ctx).status == "NOT_EVALUATED"
+    graph["arc1_m"] = graph[key] = []
+    assert evaluate_case({None: doc}, row, ctx).status == "NOT_EVALUATED"
+    graph["arc1_m"] = np.array([0, 10, 20], dtype=np.int32)
+    graph[key] = np.array(values, dtype=np.int32)
+    assert evaluate_case({None: doc}, row, ctx).u == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("column", ["arc1_m", "vm"])
+def test_stress_grid_rejects_invalid_cells(column):
+    doc = static_doc()
+    graph = doc["channels"]["w5"]["range_graphs"]["Riser"]
+    for bad in (True, np.bool_(False), np.timedelta64(1, "s"), np.datetime64("2000-01-01"),
+                1j, None, float("nan"), "bad", np.ma.masked):
+        graph[column] = [0, bad, 20]
+        assert evaluate_case({None: doc}, ROW_VM, CTX).status == "NOT_EVALUATED"
+    graph[column] = np.ma.array([0, 10, 20], mask=[False, True, False])
+    assert evaluate_case({None: doc}, ROW_VM, CTX).status == "NOT_EVALUATED"
+    graph[column] = [[0], [10], [20]]
+    assert evaluate_case({None: doc}, ROW_VM, CTX).status == "NOT_EVALUATED"
+    graph[column] = np.int32(10)
+    assert evaluate_case({None: doc}, ROW_VM, CTX).status == "NOT_EVALUATED"
+
+
+def test_minimum_tension_cannot_use_another_channels_axis():
+    doc = dyn_doc()
+    graph = doc["channels"]["w5"]["range_graphs"]["Riser"]
+    graph["axis_of"] = {"te_min": "arc_m"}
+    assert evaluate_case({None: doc}, ROW_TEFF, CTX).status == "NOT_EVALUATED"

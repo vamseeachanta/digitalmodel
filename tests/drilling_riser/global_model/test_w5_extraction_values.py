@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from digitalmodel.drilling_riser.global_model import hang_off as ho
@@ -127,6 +128,50 @@ def test_unmapped_envelope_cannot_borrow_midpoints(spec, analysis, line, var, va
     assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
     assert f"range_graphs.{line}.{key}" in w5.missing_channels(doc, foundation=True)
 
+    # Losing the entire map and node axis leaves three elevations (and
+    # three conductor shears). The two midpoints cannot locate the peak.
+    graph.pop("axis_of")
+    graph.pop("arc_m", None)
+    assert graph["arc1_m"] == MIDS and len(graph["z_m"]) == len(NODES)
+    assert f"range_graphs.{line}.{key}" in w5.missing_channels(doc, foundation=True)
+    assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
+    if line == "Conductor":
+        graph.pop("z_m")
+        assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
+        graph.pop(key)
+        assert f"range_graphs.{line}.{key}" in w5.missing_channels(doc, foundation=True)
+        assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("var,kind", [("te", "min"), ("tw", "max"), ("zz_range", "sig")])
+def test_mapping_table_cannot_default_to_the_only_remaining_grid(spec, var, kind):
+    from digitalmodel.drilling_riser.postprocess.channels import MissingChannel, range_series
+
+    doc = w5.extract(_drilling_model(), spec, "dynamics", OFX)
+    key = f"{var}_{kind}"
+    graph = doc["range_graphs"]["Riser"]
+    graph["axis_of"][key] = "arc1_m"
+    graph.pop(key, None)
+    assert f"range_graphs.Riser.{key}" in w5.missing_channels(doc, foundation=False)
+    graph[key] = np.array([100, 200], dtype=np.int32)
+    del graph["axis_of"][key]
+    del graph["arc_m"]
+    with pytest.raises(MissingChannel, match=key):
+        range_series(doc, "Riser", var, kind)
+    assert f"range_graphs.Riser.{key}" in w5.missing_channels(doc, foundation=False)
+
+    # A legacy graph without a mapping table really does have just one grid.
+    doc["range_graphs"]["Riser"] = {"arc_m": MIDS, key: graph[key]}
+    assert range_series(doc, "Riser", var, kind) == [(5, 100), (15, 200)]
+    legacy = doc["range_graphs"]["Riser"]
+    legacy["z_m"] = np.array([-5, -15], dtype=np.int32)
+    assert range_series(doc, "Riser", var, kind) == [(5, 100), (15, 200)]
+    for bad in (True, np.bool_(False), None, float("nan"), np.ma.masked, 1j,
+                np.datetime64("2000-01-01"), np.timedelta64(1, "s"), "bad"):
+        legacy["z_m"] = [-5, bad]
+        with pytest.raises(MissingChannel, match=key):
+            range_series(doc, "Riser", var, kind)
+
 
 def test_equivalent_winch_needs_every_tension_sample(spec):
     spec.tensioners.representation = "vertical_force"
@@ -160,6 +205,64 @@ def test_equivalent_winch_requires_static_tension(spec, value):
         w5.extract(model, spec, "statics", OFX)
 
 
+@pytest.mark.parametrize("analysis", ["statics", "dynamics"])
+def test_equivalent_winch_validates_original_samples_once(spec, analysis):
+    spec.tensioners.representation = "vertical_force"
+    model = _drilling_model()
+    winch = model["Tensioner1"]
+    winch.name = "TopTensioner"
+    winch._static["Tension"] = np.int32(3000)
+    winch._history["Tension"] = np.array([3000, 3100, 3200, 3800], dtype=np.int32)
+    doc = w5.extract(model, spec, analysis, OFX)
+    result = doc["tensioners"]["TopTensioner"]
+    if analysis == "dynamics":
+        assert len(winch.periods) == 1
+        doc["time"]["samples"] = result["stats"]["n"] = np.int32(len(T))
+    assert not w5.missing_channels(doc, foundation=False)
+
+    for bad in (True, np.bool_(True), np.ma.masked, None, float("nan"), float("inf"),
+                np.timedelta64(1, "s"), np.datetime64("2000-01-01"), 1j, "3000", "bad"):
+        winch._static["Tension"] = bad
+        winch._history["Tension"] = [3000, 3100, 3200, bad]
+        with pytest.raises((ValueError, TypeError), match="TopTensioner"):
+            w5.extract(model, spec, analysis, OFX)
+        fields = result["stats"] if analysis == "dynamics" else result
+        for name, value in fields.items():
+            fields[name] = bad
+            assert "tensioners.TopTensioner" in w5.missing_channels(doc, foundation=False)
+            fields[name] = value
+
+
+def test_equivalent_winch_requires_complete_statistics_and_times(spec):
+    spec.tensioners.representation = "vertical_force"
+    model = _drilling_model()
+    winch = model["Tensioner1"]
+    winch.name = "TopTensioner"
+    doc = w5.extract(model, spec, "dynamics", OFX)
+    summary = doc["tensioners"]["TopTensioner"]["stats"]
+    for field in list(summary):
+        value = summary.pop(field)
+        assert "tensioners.TopTensioner" in w5.missing_channels(doc, foundation=False)
+        summary[field] = value
+    for field, bad in (("std", -1), ("mean", 0), ("max", 0)):
+        value = summary[field]
+        summary[field] = bad
+        assert "tensioners.TopTensioner" in w5.missing_channels(doc, foundation=False)
+        summary[field] = value
+    for bad in (0, -1, 4.5, True, np.bool_(True), np.timedelta64(4, "s"), "4", None):
+        doc["time"]["samples"] = summary["n"] = bad
+        assert "tensioners.TopTensioner" in w5.missing_channels(doc, foundation=False)
+    for history in ([], [1] * 5, [[1], [2], [3], [4]], np.ma.array(TE, mask=[0, 0, 0, 1])):
+        winch._history["Tension"] = history
+        with pytest.raises((ValueError, TypeError), match="TopTensioner"):
+            w5.extract(model, spec, "dynamics", OFX)
+    winch._history["Tension"] = TE
+    for times in ([], [10, 11, 12, True], [10, 11, 12, "13"]):
+        model._times = times
+        with pytest.raises((ValueError, TypeError), match="SampleTimes"):
+            w5.extract(model, spec, "dynamics", OFX)
+
+
 def test_dynamic_channels_hold_coincident_rows(spec):
     m = _drilling_model()
     doc = w5.extract(m, spec, "dynamics", OFX)
@@ -186,6 +289,54 @@ def test_a_foundation_adds_the_conductor_top(spec):
     assert doc["points"]["conductor:top"]["line"] == "Conductor" and doc["points"]["conductor:top"]["tm_hull"]
     del doc["range_graphs"]["Conductor"]
     assert w5.missing_channels(doc, foundation=True) == ["range_graphs.Conductor"]
+
+
+@pytest.mark.parametrize("analysis", ["statics", "dynamics"])
+@pytest.mark.parametrize("length_ft,capacities", [(33.3, (5000, 3000)), (33.2, (3000, 5000))])
+def test_extracted_conductor_boundary_uses_weaker_section(spec, analysis, length_ft, capacities):
+    """W5 stores the shared node at 10.1498 m (down) or 10.1194 m (up)."""
+    from digitalmodel.drilling_riser.postprocess.checks import FT_KIP_KNM
+    from digitalmodel.drilling_riser.postprocess.evaluate import evaluate_case
+
+    foundation = _foundation()
+    boundary = length_ft * .3048
+    foundation.sections[0].length_m = boundary
+    foundation.sections[0].segment_length_m = boundary / 5
+    nodes = [boundary * i / 5 for i in range(6)] + [boundary + 2 * i for i in range(1, 6)]
+    mids = [(a + b) / 2 for a, b in zip(nodes, nodes[1:])]
+    model = _drilling_model()
+    model["Conductor"]._ranges = {
+        "Z": (nodes, [-x for x in nodes]),
+        "Shear force": (nodes, [10] * len(nodes)),
+        "Effective tension": (mids, [50] * len(mids)),
+        "Bend moment": (nodes, [100] * 5 + [4000 * FT_KIP_KNM] + [200] * 5),
+    }
+    doc = w5.extract(model, spec.model_copy(update={"foundation": foundation}), analysis, OFX)
+    assert w5.missing_channels(doc, foundation=True) == []
+    cases = {None: {"channels": {"w5": doc}}}
+    row = dict(id="CR-20", check_key="conductor_bending", limit=dict(wellhead_system_ft_kips=5250), unit="ft-kips")
+    sections = [
+        dict(name="a", arc_from_m=0, arc_to_m=boundary, capacity_ft_kips=np.int32(capacities[0])),
+        dict(name="b", arc_from_m=boundary, arc_to_m=foundation.depth_m, capacity_ft_kips=np.int32(capacities[1])),
+    ]
+    for order in (sections, sections[::-1]):
+        ctx = dict(wellhead_point="stack:datum", conductor_sections=order)
+        result = evaluate_case(cases, row, ctx)
+        assert result.status == "FAIL", result.reason
+        assert result.allowable == 3000
+        assert result.u == pytest.approx(4000 / 3000)
+
+    # The next distinct stored station inside the stronger section belongs to it alone.
+    graph = doc["range_graphs"]["Conductor"]
+    graph["arc_m"][5] = 10.1497 if length_ft == 33.3 else 10.1195
+    result = evaluate_case(cases, row, ctx)
+    assert result.status == "PASS" and result.u == pytest.approx(4000 / 5000)
+    for bad in (-1e-7, True, np.bool_(True), np.ma.masked, None, np.nan, np.inf,
+                np.timedelta64(1, "s"), np.datetime64("2000-01-01"), 1j, "bad"):
+        graph["arc_m"][0] = bad
+        assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
+    graph.pop("arc_m")
+    assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
 
 
 def test_drift_off_series_are_sampled_once_a_second(spec):
@@ -288,7 +439,8 @@ def test_incomplete_drilling_documents_are_reported():
     doc = {"analysis": "dynamics", "points": {"ufj": {"stats": {}}, "stack:datum": {}},
            "range_graphs": {"InnerBarrel": {}, "Riser": {}, "Stack": {}}, "stroke": {}, "ring": {}, "tensioners": {}}
     assert w5.missing_channels(doc, foundation=False) == [
-        "points.riser_top", "points.lfj", "points.ufj.ez_angle_deg", "points.stack:datum.tm_hull"]
+        "points.riser_top", "points.lfj", "points.ufj.ez_angle_deg", "points.stack:datum.tm_hull",
+        "tensioners", "range_graphs.InnerBarrel.vm_max", "range_graphs.Riser.vm_max"]
 
 
 # ---------------------------------------------------------------- hang-off
@@ -335,3 +487,67 @@ def test_rounding_leaves_zero_infinity_and_flags_alone():
     assert w5.compact({"a": 0.0, "b": float("inf"), "c": True, "d": None, "e": (1.23456789, 7)}) == {
         "a": 0.0, "b": float("inf"), "c": True, "d": None, "e": [1.23457, 7]}
     assert w5.compact(object) is object
+
+
+@pytest.mark.parametrize("analysis", ["statics", "dynamics"])
+def test_equivalent_winch(spec, analysis):
+    spec.tensioners.representation = "vertical_force"
+    model = _drilling_model()
+    winch = model["Tensioner1"]
+    winch.name = "TopTensioner"
+    winch._static["Tension"] = 3273.583
+    winch._history["Tension"] = [3273.583] * 4
+    doc = w5.extract(model, spec, analysis, OFX)
+    value = doc["tensioners"]["TopTensioner"]
+    assert (value["static"] if analysis == "statics" else value["stats"]["max"]) == 3273.58
+    doc["tensioners"].clear()
+    assert w5.missing_channels(doc, foundation=False)
+
+
+def test_missing_hung_stress(spec):
+    h = ho.hang_off_spec(spec, "hard")
+    m = _hang_off_model()
+    m["Riser"]._ranges["Max von Mises stress"] = (NODES, [100000, float("nan"), 90000])
+    with pytest.raises(ValueError):
+        w5.hang_off_summary(m, h, "dynamics", OFX)
+    with pytest.raises(ValueError):
+        w5.extract_hang_off(m, h, "dynamics", OFX)
+
+
+def test_recoil_missing_elevation(spec):
+    m = FakeModel(FakeObject(LMRP_LINE, history={"Z": {"A": [-300, -297, float("nan"), -299]}}),
+                  FakeObject("Stack", history={"Z": {"B": [-300]*4}}),
+                  FakeObject("TensionRing", history={"Z": [6, 9, 5, 6]}), times=T)
+    with pytest.raises(ValueError):
+        w5.recoil_summary(m, _recoil_spec(spec), OFX)
+
+
+@pytest.mark.parametrize("analysis,key", [("statics", "vm"), ("dynamics", "vm_max")])
+@pytest.mark.parametrize("damage", ["absent", "empty", "nan", "no samples", "unmapped"])
+def test_stress_grid_cannot_be_replaced_by_midpoints(spec, analysis, key, damage):
+    from digitalmodel.drilling_riser.postprocess.evaluate import evaluate_case
+
+    row = {"id": "CR-07", "check_key": "von_mises", "limit": {"value": 371.85}, "unit": "MPa"}
+    w = w5.extract(_drilling_model(), spec, analysis, OFX)
+    graph = w["range_graphs"]["Riser"]
+    graph[key] = [100000, 200000, 400000]
+    cases = {None: {"channels": {"w5": w}}}
+    full = evaluate_case(cases, row, {})
+    assert full.status == "FAIL" and full.u == pytest.approx(400 / 371.85)
+    assert not w5.missing_channels(w, foundation=False)
+
+    if damage == "no samples":
+        graph.pop("arc1_m")
+    if damage == "nan":
+        graph["arc_m"] = [0, float("nan"), 20]
+    else:
+        graph[key] = [] if damage == "no samples" else graph[key][:-1]
+        if damage == "absent":
+            graph.pop("arc_m")
+        elif damage == "unmapped":
+            graph["axis_of"].pop(key)
+        else:
+            graph["arc_m"] = []
+    result = evaluate_case(cases, row, {})
+    assert f"range_graphs.Riser.{key}" in w5.missing_channels(w, foundation=False)
+    assert result.status == "NOT_EVALUATED"

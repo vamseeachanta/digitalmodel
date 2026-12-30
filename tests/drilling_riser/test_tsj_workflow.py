@@ -62,3 +62,23 @@ def test_tsj_sizing_workflow_writes_section_utilisation_next_to_input(tmp_path):
     assert table["utilisation"].map(math.isfinite).all()
     assert table["utilisation"].iloc[-1] == pytest.approx(summary["max_utilisation"])
     assert table["vm_stress_Pa"].iloc[-1] > table["vm_stress_Pa"].iloc[0]
+
+
+def _joint(tmp_path, factor):
+    from digitalmodel.drilling_riser.tsj_workflow import router
+    case = dict(effective_tension_N=3e6, SMYS_Pa=355e6, design_factor=factor,
+                internal_pressure_Pa=15e6, external_pressure_Pa=15e6,
+                taper=[dict(position_m=0, OD_mm=400, WT_mm=10)], output_dir=tmp_path)
+    return router(dict(tsj_sizing=case))["tsj_sizing"]
+
+
+def test_hydrostatic_invariance(tmp_path):
+    # Equal pressures cancel in principal stress differences.
+    result = _joint(tmp_path, .67)
+    assert result["max_utilisation"] == pytest.approx(3e6 / (.0039 * math.pi * 355e6 * .67))
+    assert not result["passes"]
+
+
+def test_design_factor_limit(tmp_path):
+    with pytest.raises(ValueError, match="design_factor"):
+        _joint(tmp_path, 1.5)
