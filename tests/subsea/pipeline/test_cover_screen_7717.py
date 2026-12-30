@@ -433,3 +433,14 @@ def test_pipe_inputs_within_agreement_are_checked():
 def test_pipe_weight_and_sg_refuse_non_real_values(name, bad):
     with pytest.raises((TypeError, ValueError)):
         screen(**{name: bad})
+
+
+def test_download_equal_to_rounding_passes():
+    # Available 2368.4034 + 7091.4271 = 9459.8305 N/m; a demand one part in 1e12
+    # above it is equal to rounding (common.limits, 1e-9 relative), 1e-6 is not.
+    available = screen()["download"]["available_n_per_m"]
+    assert available == pytest.approx(9459.830, abs=1e-3)
+    same = screen(required_download_n_per_m=available * (1 + 1e-12))["download"]
+    assert same["status"] == "pass"
+    more = screen(required_download_n_per_m=available * (1 + 1e-6))["download"]
+    assert more["status"] == "fail"

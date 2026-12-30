@@ -383,7 +383,7 @@ def buried_pipe_cover_screen(
                     "basis": "assumed total download including submerged pipe weight. "
                              "Do not enter soil resistance alone.",
                     "margin_n_per_m": available - req,
-                    "status": "pass" if available >= req else "fail"}
+                    "status": "pass" if within_limit(req, available) else "fail"}
         if req_from_input is not None:
             download["required_input"] = dict(required_download)
 
