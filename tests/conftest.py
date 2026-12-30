@@ -21,6 +21,25 @@ import pytest
 for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
+# One capytaine tabulation cache per pytest process (#9503). capytaine 3.1.0
+# writes its Green-function tabulation straight to a shared ``.npz`` under the
+# user cache directory, and on load catches only EOFError, FileNotFoundError,
+# KeyError and ValueError (green_functions/delhommeau.py,
+# ``_create_or_load_tabulation``). An xdist worker that finds the file while
+# another worker is still writing it reads a truncated archive, and numpy raises
+# zipfile.BadZipFile, which escapes. capytaine reads the variable when it is
+# imported (``tabulation_cache_dir=cache_directory()`` is a default argument),
+# so it is set here, before any test module imports capytaine. An explicit
+# setting in the environment wins.
+if "CAPYTAINE_CACHE_DIR" not in os.environ:
+    import atexit
+    import shutil
+    import tempfile
+
+    _capytaine_cache = tempfile.mkdtemp(prefix="capytaine-cache-")
+    os.environ["CAPYTAINE_CACHE_DIR"] = _capytaine_cache
+    atexit.register(shutil.rmtree, _capytaine_cache, ignore_errors=True)
+
 @pytest.hookimpl(wrapper=True)
 def pytest_collection(session):
     """Pause garbage collection while the items are created, then freeze them.

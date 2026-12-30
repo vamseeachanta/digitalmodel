@@ -79,6 +79,47 @@ def test_solver_thread_limit_reaches_both_frequency_kernels(monkeypatch, threads
     assert calls == [(cpt.Delhommeau, 1, expected), (cpt.FinGreen3D, 1, expected)]
 
 
+def test_capytaine_tabulation_cache_is_this_process_own_directory():
+    """tests/conftest.py points capytaine at a cache no other worker writes (#9503)."""
+    cpt = pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
+    import inspect
+    import os
+
+    cache_root = os.environ["CAPYTAINE_CACHE_DIR"]
+    default = inspect.signature(cpt.Delhommeau).parameters["tabulation_cache_dir"].default
+    assert Path(default) == Path(cache_root) / cpt.__version__
+    assert Path(default).is_dir()
+
+
+def test_half_written_tabulation_escapes_capytaine_load(monkeypatch, tmp_path):
+    """Pins the upstream defect behind #9503: a truncated cache file is not recomputed.
+
+    capytaine 3.1.0 catches EOFError, FileNotFoundError, KeyError and ValueError
+    when it loads a cached tabulation, not zipfile.BadZipFile. If this test fails
+    after a capytaine upgrade, the per-process cache in tests/conftest.py may be
+    no longer needed.
+    """
+    cpt = pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
+    import inspect
+    import zipfile
+
+    from capytaine.green_functions import delhommeau
+
+    p = {k: v.default for k, v in inspect.signature(cpt.Delhommeau).parameters.items()}
+    name = "tabulation_{}_{}_{}_{}_{}_{}_{}.npz".format(
+        p["floating_point_precision"], p["tabulation_grid_shape"], p["tabulation_nr"],
+        float(p["tabulation_rmax"]), p["tabulation_nz"], float(p["tabulation_zmin"]),
+        p["tabulation_nb_integration_points"])
+    (tmp_path / name).write_bytes(b"PK\x03\x04 half-written archive")
+
+    def no_recompute(self, *args):
+        pytest.fail("the truncated cache file was not loaded")
+
+    monkeypatch.setattr(delhommeau.Delhommeau, "_create_tabulation", no_recompute)
+    with pytest.raises(zipfile.BadZipFile):
+        cpt.Delhommeau(tabulation_cache_dir=str(tmp_path))
+
+
 @pytest.mark.parametrize("threads", [0, -1, 1.5, True, "2", None])
 def test_solver_rejects_invalid_thread_limits_before_meshing(monkeypatch, threads):
     from digitalmodel.marine_ops.fowt_quasi_static import hydrodynamics
