@@ -19,7 +19,7 @@ from typing import List, Dict, Union, Optional, Tuple
 import logging
 from datetime import date
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import finite_values, positive
 from digitalmodel.signal_processing.time_axis import elapsed_seconds as _elapsed_seconds
 from digitalmodel.signal_processing.time_axis import uniform_step
 
@@ -234,8 +234,6 @@ class GenericTimeSeriesReader:
                     logger.info(f"Using first column as time: {first_col}")
         
         # Detect data columns
-        data_patterns = self.config.get('data_patterns', ['.*'])
-        
         for col in df.columns:
             # Skip time column
             if col == mapping['time']:
@@ -257,17 +255,15 @@ class GenericTimeSeriesReader:
             if not pd.api.types.is_numeric_dtype(df[col]):
                 continue
             
-            # Check data patterns
+            # A measurement can match several categories (e.g. FX).
+            # Keep its first match in the declared pattern order.
             for pattern_type, patterns in self.DATA_PATTERNS.items():
-                for pattern in patterns:
-                    if re.match(pattern, col_str, re.IGNORECASE):
-                        mapping['data_columns'].append({
-                            'name': col,
-                            'type': pattern_type,
-                            'original_name': col
-                        })
-                        break
-        
+                if any(re.match(pattern, col_str, re.IGNORECASE) for pattern in patterns):
+                    mapping['data_columns'].append({
+                        'name': col, 'type': pattern_type, 'original_name': col
+                    })
+                    break
+
         # If no specific patterns matched, include all numeric columns
         if not mapping['data_columns']:
             for col in df.columns:
@@ -440,7 +436,10 @@ class GenericTimeSeriesReader:
     
     def validate_data(self, df: pd.DataFrame, mapping: Dict) -> Dict:
         """
-        Validate data integrity and quality
+        Validate mapped numeric measurements and an optional elapsed time axis.
+
+        Require increasing timestamps for a duration and uniform spacing
+        for a rate. Numeric gaps may be filled before signal analysis.
         
         Args:
             df: DataFrame to validate
@@ -473,7 +472,7 @@ class GenericTimeSeriesReader:
                 if gaps:
                     results['warnings'].append(f"Found {gaps} time gaps")
                 step = uniform_step(times, atol=1e-6)
-                results['statistics']['sampling_rate'] = 1.0 / (step or dt_median)
+                results['statistics']['sampling_rate'] = None if step is None else 1.0 / step
                 results['statistics']['duration'] = times[-1] - times[0]
                 # An ordinary FFT needs equal intervals; the analyser fails
                 # the file when the spectrum is requested and this is False.
@@ -491,8 +490,11 @@ class GenericTimeSeriesReader:
 
             col_data = df[col_name]
             
-            if (col_data.dtype.kind not in "iuf" or not col_data.notna().any()
-                    or np.isinf(col_data).any()):
+            try:
+                present = finite_values(str(col_name), col_data.dropna())
+                if col_data.dtype.kind not in "iuf" or not present.size:
+                    raise ValueError
+            except ValueError:
                 results['valid'] = False
                 results['errors'].append(f"Column '{col_name}' needs finite numeric measurements")
                 continue
@@ -532,36 +534,30 @@ class GenericTimeSeriesReader:
         Returns:
             Preprocessed DataFrame
 
-        Accepted domain: the time column in any form ``elapsed_seconds``
-        accepts (numeric seconds or milliseconds, datetimes, dates,
-        timedeltas); gaps are interpolated against elapsed seconds. Only
-        real-valued measurement columns named by the mapping are changed.
-        A time column that ``elapsed_seconds`` refuses (NaN, NaT, None,
-        booleans, complex, text) is not an error here, because
-        ``validate_data`` has already failed the file; interpolation then
-        uses sample position.
+        A supplied clock must increase strictly in elapsed seconds.
+        Measurements are numeric and may contain gaps for interpolation.
+        Outlier removal takes a finite positive threshold in standard
+        deviations. Each mapped measurement is processed once.
         """
         df = df.copy()
         # Only real-valued measurement columns are filled; the time column,
         # other columns (text, flags) and non-numeric measurements, which
         # validate_data has already refused, are left as read.
-        columns = [name for name in map(column_name, mapping.get('data_columns', []))
-                   if name in df.columns and df[name].dtype.kind in "iuf"]
+        names = dict.fromkeys(map(column_name, mapping.get('data_columns', [])))
+        columns = [name for name in names if name != mapping.get("time")
+                   and name in df.columns and df[name].dtype.kind in "iuf"]
 
-        # Use elapsed seconds as the coordinate for both original and
-        # outlier-created gaps, so that datetime, date and millisecond time
-        # columns interpolate like numeric seconds. A time column that does
-        # not convert (validate_data has already failed the file) falls back
-        # to sample position.
+        # Interpolate by position only when there is no clock.
         original_index = df.index
         time_col = mapping.get("time")
         interpolation = "linear"
         if time_col is not None:
-            try:
-                df.index = pd.Index(elapsed_seconds(df[time_col], str(time_col)))
-                interpolation = "index"
-            except (TypeError, ValueError):
-                pass
+            times = elapsed_seconds(df[time_col], str(time_col))
+            steps = finite_values("time intervals", np.diff(times))
+            if not steps.size or np.any(steps <= 0):
+                raise ValueError(f"{time_col} needs at least two strictly increasing timestamps")
+            df.index = pd.Index(times)
+            interpolation = "index"
 
         # Fill gaps
         if fill_gaps and columns:
@@ -575,7 +571,7 @@ class GenericTimeSeriesReader:
         
         # Remove outliers
         if remove_outliers:
-            threshold = self.config.get('outlier_threshold', 5)
+            threshold = positive("outlier_threshold", self.config.get("outlier_threshold", 5))
             for col_name in columns:
                 col_data = df[col_name].astype(float)
                 z_scores = np.abs((col_data - col_data.mean()) / col_data.std())

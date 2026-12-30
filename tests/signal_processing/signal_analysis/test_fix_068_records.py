@@ -291,7 +291,11 @@ def test_invalid_times_fail_the_file(tmp_path, fft):
                            "fft": {"enable": fft}},
               "output": {"plots": {"enable": False}}}
     result = TimeSeriesAnalyzer(config).process_file(stuck_clock(tmp_path))
-    assert result["columns"]["Tension"]["analysis_complete"]
+    column = result["columns"]["Tension"]
+    assert column["analysis_complete"] is (not fft)
+    assert column["rainflow"]["success"]
+    if fft:
+        assert column["spectral"]["success"] is False
     assert not result["validation"]["valid"]
     assert not result["analysis_complete"]
 
@@ -427,6 +431,7 @@ def test_nonuniform_times(tmp_path, fft):
     config = {"analysis": {"fft": {"enable": fft}}, "output": {"plots": {"enable": False}}}
     result = TimeSeriesAnalyzer(config).process_file(nonuniform_record(tmp_path / "n.csv"))
     assert result["validation"]["statistics"]["uniform_sampling"] is False
+    assert result["validation"]["statistics"]["sampling_rate"] is None
     # Rainflow alone does not use the time axis; the FFT does.
     assert result["analysis_complete"] is (not fft)
 
@@ -548,3 +553,126 @@ def test_uniform_step_validates_seconds_and_tolerance():
     assert uniform_step(np.ma.array(stamps, mask=[0, 1, 0])) is None
     with pytest.raises(ValueError):
         uniform_step(stamps, atol=-1)
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_pattern_reserves_summary_even_on_error(tmp_path, monkeypatch, failed):
+    source = record(tmp_path / "batch_summary.csv", 40)
+    if failed:
+        source.write_bytes(b"\xffinvalid")
+    original = source.read_bytes()
+    job = {"input": {"mode": "pattern", "directory": str(tmp_path), "pattern": "*.csv"},
+           "analysis": {"fft": {"enable": False}},
+           "output": {"directory": str(tmp_path), "organization": {"by_file": False},
+                      "plots": {"enable": False}}}
+    assert run_job(tmp_path, monkeypatch, job) == int(failed)
+    assert source.read_bytes() == original
+    if not failed:
+        assert pd.read_csv(tmp_path / "batch_summary_2.csv").file.tolist() == [source.name]
+
+
+def test_batch_reports_preserve_requested_inputs(tmp_path, config):
+    files = [record(tmp_path / name, 40) for name in
+             ("batch_summary.csv", "batch_report.html", "batch_errors.txt")]
+    originals = [path.read_bytes() for path in files]
+    bad = tmp_path / "bad.csv"
+    bad.touch()
+    batch = BatchProcessor(TimeSeriesAnalyzer(config), config)
+    batch.process_files([*files, bad], tmp_path, parallel=False)
+    assert [path.read_bytes() for path in files] == originals
+    assert len(pd.read_csv(tmp_path / "batch_summary_2.csv")) == len(files)
+    assert "75.0%" in (tmp_path / "batch_report_2.html").read_text()
+    assert bad.name in (tmp_path / "batch_errors_2.txt").read_text()
+
+
+def test_recursive_inputs_take_priority_over_previous_exports(tmp_path, config):
+    path = record(tmp_path / "load.csv", 40)
+    TimeSeriesAnalyzer(config).process_file(path, output_dir=tmp_path)
+    # Both names used to be owned by the exporter. One would be replaced,
+    # the other retired when the rerun disables FFT.
+    inputs = [record(tmp_path / "load" / name, 20) for name in
+              ("rainflow_Tension.csv", "fft_Tension.csv")]
+    originals = [p.read_bytes() for p in inputs]
+    config["analysis"] = {"fft": {"enable": False}}
+    results = TimeSeriesAnalyzer(config).process_pattern("*.csv", tmp_path, tmp_path, recursive=True)
+    assert [p.read_bytes() for p in inputs] == originals
+    assert all(results[str(p)]["analysis_complete"] for p in [path, *inputs])
+
+
+@pytest.mark.parametrize("extension", ["csv", "xlsx"])
+@pytest.mark.parametrize("auto_detect", [True, False])
+def test_bad_clock_prevents_fft_and_summary_peak(tmp_path, config, extension, auto_detect, monkeypatch):
+    path = nonuniform_record(tmp_path / "tone.csv")
+    if extension == "xlsx":
+        pytest.importorskip("openpyxl")
+        frame = pd.read_csv(path)
+        frame["Time"] = pd.Timestamp("2026-01-01") + pd.to_timedelta(frame.Time, unit="s")
+        path = path.with_suffix(".xlsx")
+        frame.to_excel(path, index=False)
+    config["analysis"] = {"sampling": {"auto_detect": auto_detect, "default_rate": 10}}
+    out = tmp_path / "out"
+    analyzer = TimeSeriesAnalyzer(config)
+    monkeypatch.setattr(analyzer.safe_analyzer, "safe_spectral_analysis",
+                        lambda *args: pytest.fail("FFT attempted on unequal intervals"))
+    result = analyzer.process_pattern(f"*.{extension}", tmp_path, out)[str(path)]
+    column = result["columns"]["Tension"]
+    assert not result["analysis_complete"] and not column["analysis_complete"]
+    assert column["spectral"]["success"] is False and column["errors"]
+    assert column["rainflow"]["success"] and (out / "tone/rainflow_Tension.csv").is_file()
+    assert not list(out.rglob("fft_*.csv"))
+    summary = pd.read_csv(out / "batch_summary.csv")
+    assert summary.analysis_complete.tolist() == [False]
+    assert "dominant_freq" not in summary or summary.dominant_freq.isna().all()
+
+
+@pytest.mark.parametrize("name", ["FX", "X Force", "X Tension", "Tension X (kN)"])
+def test_preprocess_overlapping_measurement_names(tmp_path, name):
+    path = tmp_path / "load.csv"
+    n = np.arange(256, dtype=np.int32)
+    pd.DataFrame({"Time": n / 40, name: np.cos(2 * np.pi * n / 8)}).to_csv(path, index=False)
+    analyzer = TimeSeriesAnalyzer(PREPROCESS)
+    result = analyzer.process_file(path)
+    assert result["analysis_complete"]
+    assert len(analyzer.reader.detected_mappings[str(path)]["data_columns"]) == 1
+    fft = result["columns"][name]["spectral"]["spectrum"]
+    assert fft.loc[fft.power.idxmax(), "frequency"] == pytest.approx(5)  # 40 / 8 Hz
+
+
+def test_preprocess_duplicate_resolved_names():
+    frame = pd.DataFrame({"Time": [0, 3, 4], "FX": [10, np.nan, 50]})
+    mapping = {"time": "Time", "data_columns": ["FX", {"original_name": "FX"}]}
+    out = GenericTimeSeriesReader().preprocess(frame, mapping)
+    assert out.FX.tolist() == [10, 40, 50]  # 10 + (50 - 10) * 3/4
+
+
+def test_flat_output_cannot_create_a_missing_requested_input(tmp_path, config):
+    source = record(tmp_path / "load.csv", 40)
+    missing = tmp_path / "rainflow_Tension.csv"
+    config["output"]["organization"] = {"by_file": False}
+    results = TimeSeriesAnalyzer(config).batch_process([source, missing], tmp_path, parallel=False)
+    assert not missing.exists()
+    assert list(results) == [str(source)]
+    assert (tmp_path / "rainflow_Tension_2.csv").is_file()
+
+
+def test_preprocessing_does_not_invent_time_for_bad_clocks():
+    reader = GenericTimeSeriesReader()
+    mapping = {"time": "Time", "data_columns": ["FX", {"name": "FX"}]}
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad", 0):
+        frame = pd.DataFrame({"Time": pd.Series([0, bad, 2], dtype=object),
+                              "FX": [0, np.nan, 2]})
+        with pytest.raises((TypeError, ValueError)):
+            reader.preprocess(frame, mapping)
+
+
+def test_preprocessing_requires_positive_outlier_threshold():
+    frame = pd.DataFrame({"Time": np.arange(3, dtype=np.int32), "FX": [1, 2, 3]})
+    mapping = {"time": "Time", "data_columns": ["FX"]}
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad", 0):
+        reader = GenericTimeSeriesReader({"outlier_threshold": bad})
+        with pytest.raises((TypeError, ValueError), match="outlier_threshold"):
+            reader.preprocess(frame, mapping, remove_outliers=True)
+    reader = GenericTimeSeriesReader({"outlier_threshold": np.int32(2)})
+    assert reader.preprocess(frame, mapping, remove_outliers=True).FX.tolist() == [1, 2, 3]

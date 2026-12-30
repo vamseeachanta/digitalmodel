@@ -19,7 +19,7 @@ except ImportError:
     HAS_TQDM = False
     tqdm = lambda x, **kwargs: x
 
-from .analyzer import file_analysis_complete, file_errors
+from .analyzer import file_analysis_complete, file_errors, reserve_path
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +75,7 @@ class BatchProcessor:
             Dictionary of results keyed by file path
         """
         files = [Path(f) for f in files]
+        self.inputs = frozenset(f.resolve() for f in files)
         total_files = len(files)
         
         logger.info(f"Starting batch processing of {total_files} files")
@@ -235,7 +236,7 @@ class BatchProcessor:
                 if attempt > 0:
                     logger.info(f"Retry {attempt}/{self.max_retries} for {file}")
                 
-                result = self.analyzer.process_file(file, output_dir=output_dir)
+                result = self.analyzer.process_file(file, output_dir=output_dir, inputs=self.inputs)
                 # Same success rule as a single-file run: valid file data,
                 # at least one measured column, every column complete.
                 if not file_analysis_complete(result):
@@ -301,7 +302,7 @@ class BatchProcessor:
         summary_df = pd.DataFrame(summary_data)
         
         # Save summary CSV
-        summary_csv = output_dir / 'batch_summary.csv'
+        summary_csv = reserve_path(output_dir, "batch_summary", ".csv", self.inputs)
         summary_df.to_csv(summary_csv, index=False)
         logger.info(f"Saved batch summary: {summary_csv}")
         
@@ -311,8 +312,8 @@ class BatchProcessor:
         
         # Save error log
         if self.errors:
-            error_log = output_dir / 'batch_errors.txt'
-            with open(error_log, 'w') as f:
+            error_log = reserve_path(output_dir, "batch_errors", ".txt", self.inputs)
+            with open(error_log, 'w', encoding='utf-8') as f:
                 f.write(f"Batch Processing Errors - {datetime.now().isoformat()}\n")
                 f.write("="*60 + "\n\n")
                 
@@ -407,8 +408,8 @@ class BatchProcessor:
         """
         
         # Save HTML report
-        html_report = output_dir / 'batch_report.html'
-        with open(html_report, 'w') as f:
+        html_report = reserve_path(output_dir, "batch_report", ".html", self.inputs)
+        with open(html_report, 'w', encoding='utf-8') as f:
             f.write(html_content)
         
         logger.info(f"Saved HTML report: {html_report}")

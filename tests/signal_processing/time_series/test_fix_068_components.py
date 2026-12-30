@@ -155,3 +155,31 @@ def test_int32_times(component, cfg):
     df = pd.DataFrame({"t": np.array([0, 1, 2], dtype=np.int32), "a": [2.] * 3})
     component(cfg).integration_for_df(df, {"label": "case"})
     assert df.single_integration_a.tolist() == pytest.approx([0, 2, 4])
+
+
+@pytest.mark.parametrize("component", [TimeSeriesComponents, Bop])
+@pytest.mark.parametrize("times", [[0, 1, 2, 0, 1], [0, 1, 1, 2]])
+def test_integration_rejects_non_increasing_clock_before_writing(component, cfg, times):
+    frame = pd.DataFrame({"t": np.array(times, dtype=np.int32), "a": 2})
+    obj = component(cfg)
+    with pytest.raises(ValueError, match="increasing"):
+        obj.integration_for_df(frame, {"label": "case"})
+    assert list(frame) == ["t", "a"]
+    assert not hasattr(obj, "output_integration_case")
+
+
+@pytest.mark.parametrize("component", [TimeSeriesComponents, Bop])
+def test_integration_checks_all_measurements_before_writing(component, cfg):
+    obj = component(cfg)
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        frame = pd.DataFrame({"t": [0, .5, 1.5], "a": np.int32(2),
+                              "b": pd.Series([2, bad, 2], dtype=object)})
+        with pytest.raises((TypeError, ValueError), match="b"):
+            obj.integration_for_df(frame, {"label": "case"})
+        assert list(frame) == ["t", "a", "b"]
+    frame = pd.DataFrame({"t": [0, .5, 1.5], "a": np.int32(2)})
+    obj.integration_for_df(frame, {"label": "case"})
+    # a = 2 and zero initial conditions give v = 2t and x = t².
+    assert frame.single_integration_a.tolist() == [0, 1, 3]
+    assert frame.double_integration_a.tolist() == [0, .25, 2.25]

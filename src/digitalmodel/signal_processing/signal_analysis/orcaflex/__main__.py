@@ -475,9 +475,10 @@ def main():
                 )
             else:
                 results = {}
+                inputs = frozenset(f.resolve() for f in files)
                 for file in files:
                     try:
-                        results[str(file)] = analyzer.process_file(file, output_dir=args.output)
+                        results[str(file)] = analyzer.process_file(file, output_dir=args.output, inputs=inputs)
                     except Exception as e:
                         logger.error(f"Failed to process {file}: {e}")
                         if not args.continue_on_error:
