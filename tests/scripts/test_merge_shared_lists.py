@@ -232,3 +232,31 @@ def test_stage_preserves_concurrent_resolution(repo, monkeypatch, during):
     assert git(repo, "ls-files", "-u")
     if during == "update-index":
         assert any(p.read_bytes() == original for p in path.parent.rglob("*") if p.is_file())
+
+
+def test_real_git_merge_conflict_resolves_and_commits(repo):
+    """A conflict made by `git merge` itself, not by hand-built index stages."""
+    ident = ["-c", "user.name=test", "-c", "user.email=test@example.invalid"]
+    (repo / "docs").mkdir()
+    (repo / README).write_bytes(table("a"))
+    git(repo, "add", README)
+    git(repo, *ident, "commit", "-qm", "base")
+    git(repo, "checkout", "-qb", "theirs")
+    (repo / README).write_bytes(table("a", "c"))
+    git(repo, *ident, "commit", "-qam", "theirs adds c")
+    git(repo, "checkout", "-q", "-")
+    (repo / README).write_bytes(table("a", "b"))
+    git(repo, *ident, "commit", "-qam", "ours adds b")
+    merged = subprocess.run(["git", *ident, "merge", "-q", "theirs"], cwd=repo, capture_output=True)
+    assert merged.returncode == 1
+    assert git(repo, "ls-files", "-u").count(README.encode()) == 3
+
+    assert "staged " in run(repo)
+    assert not git(repo, "ls-files", "-u")
+    git(repo, *ident, "commit", "-q", "--no-edit")
+    assert git(repo, "show", "HEAD:" + README) == table("a", "b", "c")
+    assert len(git(repo, "rev-list", "--parents", "-n1", "HEAD").split()) == 3
+    # Only the kept pre-resolution copy (gitignored in this repository) is left over.
+    (kept,) = (repo / "docs").glob(".recovery-*/README.md")
+    assert b"<<<<<<<" in kept.read_bytes()
+    assert git(repo, "status", "--porcelain") == f"?? docs/{kept.parent.name}/\n".encode()
