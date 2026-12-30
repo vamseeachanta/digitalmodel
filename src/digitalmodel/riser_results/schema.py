@@ -18,6 +18,13 @@ from digitalmodel.common.validate import finite, finite_values, in_range, non_ne
 Document = dict[str, Any]
 
 FAT80_HOST, FAT80_RECORD = "strathprints.strath.ac.uk", "52862"
+_FAT80_DOI = "10.1016/j.matdes.2015.04.046"
+_FAT80_CLASS = re.compile(r"FAT[\W_]*80(?!\d)", re.IGNORECASE)
+_FAT80_PAPER = re.compile(
+    rf"(?:{re.escape(FAT80_HOST)}/(?:id/eprint/)?{FAT80_RECORD}"
+    rf"|(?<!\d){re.escape(_FAT80_DOI)})(?!\d)",
+    re.IGNORECASE,
+)
 SN_SOURCE = f"https://{FAT80_HOST}/{FAT80_RECORD}/ section 3.2.1 / Figure 16"
 FAT80_NAME = "FAT80 single-slope screening benchmark"
 FAT80_SLOPE = 3.0
@@ -236,9 +243,9 @@ def _fatigue(doc: Document) -> None:
     Heights, arc lengths, ranges, counts and damage are nonnegative.
     Life is reciprocal damage, or null for zero damage.
     S-N curves require a nonblank name and source, finite log10(a) and
-    positive slope, intercept and thickness factor. FAT80 anywhere in the
-    name or either Strathprints address for the paper in the source fixes
-    the slope and intercept. Longer class and record numbers are distinct.
+    positive slope, intercept and thickness factor. FAT80 in the name or
+    source fixes the slope and intercept, as does the paper's DOI or
+    Strathprints record in the source. Longer numbers are distinct.
     """
     _keys(doc, ("sea_state", "hot_spots", "sn_curve", "damage_per_year", "life_years",
                 "duration_s", "annual_hours_basis"), "fatigue")
@@ -260,8 +267,9 @@ def _fatigue(doc: Document) -> None:
     slope = positive("slope", curve["m"])
     intercept = positive("S-N intercept", 10 ** finite("log_a", curve["log_a"]))
     is_fat80 = (
-        re.search(r"FAT[\W_]*80(?!\d)", curve_name, re.IGNORECASE)
-        or re.search(rf"{re.escape(FAT80_HOST)}/(?:id/eprint/)?{FAT80_RECORD}(?!\d)", source, re.IGNORECASE)
+        _FAT80_CLASS.search(curve_name)
+        or _FAT80_CLASS.search(source)
+        or _FAT80_PAPER.search(source)
     )
     if is_fat80 and (slope != FAT80_SLOPE or not math.isclose(intercept, FAT80_INTERCEPT)):
         raise ValueError("FAT80: inconsistent slope or intercept")

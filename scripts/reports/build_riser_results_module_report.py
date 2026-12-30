@@ -41,7 +41,7 @@ CHANGES = [{
 }, {
     "revision": "D", "date": "2026-12-30",
     "change": (
-        "Check the named FAT80 slope and intercept and the dynamic touchdown "
+        "Check the FAT80 slope and intercept by name or source and verify the touchdown "
         "bounds. Each fatigue document evaluates one sea state."
     ),
 }]
@@ -277,7 +277,8 @@ nav a {{ margin-right: 1em; }}
 <p>Strength: the governing equivalent stress at each station is the larger of the static value and the dynamic maximum. Utilisation u = σ<sub>eq</sub> / σ<sub>a</sub> with σ<sub>a</sub> = C<sub>f</sub> × (2/3) × SMYS, the legacy WSD form labelled in the repository strategy for API RP 2RD [S, B]. The peak station is labelled hang-off at 0 m, touchdown at any other station in the swept zone including its bounding stress stations, and span otherwise. Units are converted by SI prefix (kPa × 0.001 = MPa) [S].</p>
 <p>Fatigue: each touchdown and hang-off history at each fibre is rainflow counted with <code>structural/rainflow_cycles</code> into a range histogram. Annual damage D = Σ n<sub>i</sub> (SCF × S<sub>i</sub>)<sup>m</sup> / a × (8760 × 3600 / T) × p, with a = 2 × 10⁶ × 80<sup>m</sup>, m = 3, T the recorded duration and p the annual occurrence. The governing damage is the largest station damage; its reciprocal is reported as a benchmark life, not a service life [S, F].</p>
 <p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. It checks the recorded touchdown bounds against the grid and selects the largest utilisation in the zone, including both stations bracketing contact. In Table 4 both contact bounds are 20 m. The validator rejects a summary moved to 10 m even with the correct local utilisation of 150 / 360 [T]. The separate <code>stress_range_arc_m</code> locates the largest longitudinal range. Retry requires both contact and range fields and checks that range against the fatigue histories when available.</p>
-<p>The benchmark check applies on first validation and on export retries. It applies when the curve name contains FAT80 or the source contains either Strathprints address for the paper [F], <code>strathprints.strath.ac.uk/52862</code> or <code>strathprints.strath.ac.uk/id/eprint/52862</code>. Matching ignores case and excludes longer class and record numbers. Spaces, punctuation and underscores may separate FAT and 80. Adjacent letters are allowed, as in <code>IIWFAT80</code> and <code>FAT80MPa</code>. A different curve needs its own name and source. Reporting 30 m with zero utilisation also fails for the 20 m contact bounds [T].</p>
+<p>For the 20 m contact bounds, reporting 30 m with zero utilisation also fails [T].</p>
+<p>Validation and export retry enforce the FAT80 slope and intercept when either the curve name or its source contains FAT80. The source can also identify the paper [F] by DOI <code>10.1016/j.matdes.2015.04.046</code> or either Strathprints address, <code>strathprints.strath.ac.uk/52862</code> or <code>strathprints.strath.ac.uk/id/eprint/52862</code>. Matching ignores case and excludes longer class numbers, record numbers and DOI endings with extra digits. Spaces, punctuation and underscores may separate FAT and 80. Adjacent letters are allowed, as in <code>IIWFAT80</code> and <code>FAT80MPa</code>.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public module-level names of the package; <code>__all__</code> exports <code>read_document</code> and <code>validate_document</code>.</p>
 <h2 id="s5">5. Worked example</h2>

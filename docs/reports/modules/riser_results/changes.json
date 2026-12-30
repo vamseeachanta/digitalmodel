@@ -15,7 +15,7 @@
     "revision": "C"
   },
   {
-    "change": "Check the named FAT80 slope and intercept and the dynamic touchdown bounds. Each fatigue document evaluates one sea state.",
+    "change": "Check the FAT80 slope and intercept by name or source and verify the touchdown bounds. Each fatigue document evaluates one sea state.",
     "date": "2026-12-30",
     "revision": "D"
   }

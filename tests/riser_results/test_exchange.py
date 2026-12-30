@@ -479,11 +479,15 @@ def test_fatigue_validator_recomputes_histogram(case, settings, snapshot, run, m
 
 
 RECORD_URI = "https://strathprints.strath.ac.uk/id/eprint/52862"
+PAPER_DOI = "10.1016/j.matdes.2015.04.046"
 
 
 @pytest.mark.parametrize("source", [
     "Independent arithmetic fixture",
     pytest.param(RECORD_URI + "0", id="longer-record"),
+    pytest.param(PAPER_DOI + "0", id="longer-doi"),
+    pytest.param("IIW FAT800", id="longer-class"),
+    pytest.param("IIW FAT90", id="other-class"),
 ])
 def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run, source):
     _, fatigue = build_documents(snapshot, case, settings, run)
@@ -516,6 +520,11 @@ def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run,
     ("fatigue", None),
     pytest.param("renamed-curve", None, id="original-citation"),
     pytest.param("renamed-curve", RECORD_URI, id="record-uri"),
+    pytest.param("renamed-curve", PAPER_DOI, id="doi-only"),
+    pytest.param("renamed-curve", "Toumpis et al. 2015, https://doi.org/" + PAPER_DOI
+                 + " section 3.2.1 / Figure 16, IIW FAT80", id="doi-citation"),
+    pytest.param("renamed-curve", "IIW FAT80, 80 MPa at 2 million cycles, m=3", id="source-class"),
+    pytest.param("renamed-curve", "IIW_fat_80MPa", id="source-separators"),
     pytest.param("renamed-curve", RECORD_URI + " section 3.2.1 / Figure 16, IIW FAT80",
                  id="record-citation"),
 ])

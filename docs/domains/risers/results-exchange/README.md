@@ -235,11 +235,13 @@ cycles and damage using occurrence, SCF and the recorded S-N curve and thickness
 multiplier, then checks governing damage and reciprocal life. Incomplete or
 arithmetically inconsistent existing exports are rejected on retry.
 
-Both validation and retry enforce the FAT80 slope and intercept when the curve
-name contains FAT80 or the source contains either address for the paper,
-`strathprints.strath.ac.uk/52862` or `strathprints.strath.ac.uk/id/eprint/52862`.
-Matching ignores case and allows separators between FAT and 80. Longer class
-and record numbers remain distinct.
+Validation and export retry enforce the FAT80 slope and intercept when
+either the curve name or its source contains FAT80. The source alone also
+identifies the paper by DOI `10.1016/j.matdes.2015.04.046` or by either
+Strathprints address, `strathprints.strath.ac.uk/52862` or
+`strathprints.strath.ac.uk/id/eprint/52862`. Matching ignores case and
+allows spaces, punctuation and underscores between FAT and 80. A longer
+class number, record number or DOI ending in additional digits is distinct.
 
 JSON with nonfinite constants or duplicate keys is rejected. Additional evidence
 fields are permitted so consumers can retain provenance.
