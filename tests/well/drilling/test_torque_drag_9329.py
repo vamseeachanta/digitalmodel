@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.well.drilling import torque_drag
@@ -421,11 +422,43 @@ def test_rotating_reversal_near_element_top_is_integrated(
         assert profile.surface_torque_knm == pytest.approx(expected, rel=1e-9)
 
 
+@pytest.mark.parametrize("max_len", [30, 15, 10, 5])
+def test_rotating_reversal_for_both_buoyancy_signs(max_len):
+    # With zero bit force, reversing w_b also reverses the tension. The
+    # absolute contact load on this planar build is identical for both.
+    survey = [(0, 0, 0), (30, 3, 0)]
+    sections = [StringSection(30, 100, 0.2)]
+    normal = _planar_build_normal([(0, 0), (30, 3)], 100 / 9)
+    expected = 0.30 * 0.1 * normal / 1000
+    for mud in (1600, 2000):
+        kw = _common(
+            steel_density_kg_m3=1800, mud_density_kg_m3=np.int32(mud),
+            friction_open=0.30, max_element_length_m=max_len,
+        )
+        out = soft_string_torque_drag(survey, sections, **kw)
+        profile = soft_string_profile(survey, sections, mode="rotate", **kw)
+        assert out["surface_torque_off_bottom_knm"] == pytest.approx(expected, rel=1e-9)
+        assert profile.surface_torque_knm == pytest.approx(expected, rel=1e-9)
+
+
+@pytest.mark.parametrize("field", ["ta", "tb", "delta", "weight", "f_top", "midpoint"])
+def test_rotating_normal_checks_inputs_before_straight_return(field):
+    tangent = (0, 0, 1)
+    args = dict(ta=tangent, tb=tangent, delta=0, weight=1, f_top=0, midpoint=0)
+    for bad in (
+        True, np.bool_(False), np.ma.masked, math.nan, math.inf, None,
+        np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad",
+    ):
+        args[field] = (0, 0, bad) if field in ("ta", "tb") else bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            torque_drag._rotating_normal(**args)
+
+
 def test_rotating_torque_near_3d_reversal_does_not_depend_on_element_length():
     # Turning build with low tension: the in-plane load crosses zero near an
     # element end while the out-of-plane weight stays. A 400,000-step
     # trapezoid integration of |F dt/ds + w_b (k - (k.t) t)| along the arcs
-    # gives 0.0361869610 kN m; the element-mean rule gave 0.0357747 at 15 m.
+    # gives 0.0361869610 kN m.
     survey = [(0, 0, 0), (1000, 0, 0), (1030, 6, 40), (1060, 14, 100)]
     sections = [StringSection(1060, 290.0, 0.127)]
     kw = _common(friction_open=0.30)
@@ -474,7 +507,8 @@ def test_angle_between_identical_tangents_is_exactly_zero():
     assert math.degrees(torque_drag._angle(u, v)) == pytest.approx(178.0, rel=1e-14)
 
 
-def test_adaptive_quadrature_stops_at_the_integrand_rounding_floor(monkeypatch):
+@pytest.mark.parametrize("sign", [1, -1])
+def test_adaptive_quadrature_stops_at_the_integrand_rounding_floor(monkeypatch, sign):
     # Top element of [(0, 0.1, 30), (30, 0.2, 30)] at 10 m elements. With the
     # acos dogleg (0.0005817764174273226 rad, off by 1.6e-10 relative) the
     # in-plane load at the element top, Q(0) = f_top*delta + W*n0_z (load per
@@ -506,7 +540,7 @@ def test_adaptive_quadrature_stops_at_the_integrand_rounding_floor(monkeypatch):
     monkeypatch.setattr(torque_drag, "_adaptive", counted)
     for delta in (0.0005817764174273226, torque_drag._angle(ta, tb)):
         calls.clear()
-        value = torque_drag._rotating_normal(ta, tb, delta, weight, f_top, 0.0)
+        value = torque_drag._rotating_normal(ta, tb, delta, sign * weight, sign * f_top, 0.0)
         assert value == pytest.approx(1.429253444689, rel=1e-8)
 
 

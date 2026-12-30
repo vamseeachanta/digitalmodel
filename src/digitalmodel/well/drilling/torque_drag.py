@@ -50,8 +50,8 @@ projection exactly. When pulling out or running in, the tension term uses
 the element-mean tension, solved by fixed-point iteration (trapezoidal
 rule, second order in element length).
 In rotation the contact force of each arc element is integrated along the
-arc itself, so rotating torque does not depend on element length and a
-contact reversal (the string changing sides) is captured: the in-plane load is
+arc itself. The integral captures contact reversals (the string changing
+sides) for either sign of buoyed weight. The in-plane load is
 ``A + 2 W (n_z cos(phi) - t_z sin(phi))``, with ``A = F_top D - W n_z``,
 phi the angle turned from the element top, D the element dogleg, W the
 element's buoyed weight and t, n the top tangent and inward normal. It is
@@ -94,7 +94,13 @@ from typing import Any, Mapping, Sequence
 
 import numpy as _np
 
-from digitalmodel.common.validate import finite, positive
+from digitalmodel.common.validate import (
+    finite,
+    finite_values,
+    in_range,
+    non_negative,
+    positive,
+)
 
 __all__ = [
     "StringSection",
@@ -396,6 +402,10 @@ def _elements(path, sections, bf, shoe_md, mu_cased, mu_open, max_len):
 def _rotating_normal(ta, tb, delta, weight, f_top, midpoint):
     """Contact force on one rotating arc element, integrated along the arc.
 
+    The path supplies two finite three-component tangents and a dogleg
+    in [0, pi) radians. Buoyed weight and top tension are signed finite
+    forces in N. The midpoint contact magnitude is finite and non-negative.
+
     In rotation there is no axial friction, so the tension along the arc is
     the top tension less the buoyed weight times the TVD gained. With phi
     the angle turned from the top tangent ta and n0 the inward normal at the
@@ -409,6 +419,15 @@ def _rotating_normal(ta, tb, delta, weight, f_top, midpoint):
     A straight or weightless element keeps the element-mean ``midpoint``,
     which is exact there.
     """
+    ta = finite_values("ta", ta)
+    tb = finite_values("tb", tb)
+    if ta.shape != (3,) or tb.shape != (3,):
+        raise ValueError("ta and tb must each have three components")
+    ta, tb = ta.tolist(), tb.tolist()
+    delta = in_range("delta", delta, 0.0, math.pi, high_inclusive=False)
+    weight = finite("weight", weight)
+    f_top = finite("f_top", f_top)
+    midpoint = non_negative("midpoint", midpoint)
     if delta < 1.0e-9 or not weight:
         return midpoint
     sd = math.sin(delta)
@@ -420,7 +439,8 @@ def _rotating_normal(ta, tb, delta, weight, f_top, midpoint):
     side = abs(weight * (ta[0] * n0[1] - ta[1] * n0[0]))
 
     cuts = [0.0, delta]
-    if amp > 0.0 and abs(a) <= amp:
+    # Buoyant strings have negative amplitude. Keep its sign in the root.
+    if amp != 0.0 and abs(a) <= abs(amp):
         root = math.acos(-a / amp)
         for k in range(-2, 3):
             for phi in (root - psi + 2.0 * math.pi * k, -root - psi + 2.0 * math.pi * k):
@@ -441,10 +461,10 @@ def _rotating_normal(ta, tb, delta, weight, f_top, midpoint):
         if side == 0.0:
             total += abs(primitive(hi) - primitive(lo))
         else:
-            # Q is a difference of terms up to |a| + amp, so the integrand
+            # Q is a difference of terms up to |a| + |amp|, so the integrand
             # carries an absolute rounding error of about eps * scale; a
             # purely relative stopping test cannot be met below that floor.
-            floor = 64.0 * _EPS * (abs(a) + amp + side) * (hi - lo)
+            floor = 64.0 * _EPS * (abs(a) + abs(amp) + side) * (hi - lo)
             total += _adaptive(lambda p: math.hypot(load(p), side), lo, hi, floor)
     return total / delta
 
