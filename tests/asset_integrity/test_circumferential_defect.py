@@ -905,3 +905,44 @@ def test_mean_diameter_must_leave_a_bore():
     # Inside diameter = Dm - t = 0.
     with pytest.raises(ValueError, match="geometry"):
         api579_part5_circumferential_netsection(1, 1, 0.2, 1, 50000, s=1)
+
+
+def test_longitudinal_rsf_keeps_precision_at_acceptance_limit():
+    # Same cylinder as the golden case, Rt = 0.375/0.500 = 0.75.
+    result = api579_part5_longitudinal_rsf(39, np.float16(0.5), 6, 0.375, MAWP_psi=1000)
+    rsf = 0.75 / (1 - 0.25 / 1.5019089591652444)
+    assert result.acceptable is False
+    assert result.rsf == pytest.approx(rsf, rel=1e-12)
+    assert result.mawp_reduced_psi == pytest.approx(1000 * rsf / 0.90)
+
+
+def test_netsection_lost_fraction_preserves_remaining_wall():
+    # Full circumference, d/t = (191/256)/(192/256), leaving 1/192.
+    result = api579_part5_circumferential_netsection(
+        10, np.float16(0.75), np.float16(191 / 256), 10 * math.pi, 60000, s=16
+    )
+    assert result.allowable_axial_stress_psi == pytest.approx(60000 / 192)
+
+
+def test_netsection_flow_stress_does_not_overflow_with_half_precision_diameter():
+    result = api579_part5_circumferential_netsection(np.float16(10), 0.5, 0.25, 15, 80000, s=8)
+    # Lost fraction = (0.25/0.5) * 15/(10 pi) = 0.75/pi.
+    assert result.allowable_axial_stress_psi == pytest.approx(80000 * (1 - 0.75 / math.pi))
+
+
+def test_extent_screen_keeps_width_above_half_precision_limit():
+    # 2 * 3 * (7/8) / (3/4) = 7 in, less than the measured width.
+    result = api579_part5_circumferential_netsection(
+        10, 0.5, 0.25, 7.001, 60000, s=3, E_L=np.float16(0.875), E_C=np.float16(0.75)
+    )
+    assert result.level1_screen_ok is False
+
+
+def test_part5_rejects_duration_as_pressure():
+    with pytest.raises(ValueError, match="MAWP_psi"):
+        api579_part5_longitudinal_rsf(39, 0.5, 6, 0.47, MAWP_psi=np.timedelta64(1000, "ns"))
+
+
+def test_part5_rejects_duration_as_stress():
+    with pytest.raises(ValueError, match="sigma_flow_psi"):
+        api579_part5_circumferential_netsection(10, 0.5, 0.25, 15, np.timedelta64(80000, "ns"), s=8)

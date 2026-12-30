@@ -50,6 +50,9 @@ import statistics as st
 from dataclasses import dataclass
 from numbers import Integral
 from typing import Iterable, Mapping, Sequence
+
+import numpy as np
+
 from digitalmodel.common import validate as _v
 
 __all__ = [
@@ -92,7 +95,7 @@ def t_quantile_95(df: int) -> float:
     because a single article cannot estimate a variance and the caller must
     not be handed a finite number that conceals that.
     """
-    if isinstance(df, bool) or not isinstance(df, Integral):
+    if isinstance(df, (bool, np.timedelta64)) or not isinstance(df, Integral):
         raise ValueError("df must be an integer")
     if df < 1:
         return float("inf")
@@ -253,8 +256,8 @@ def invariance_family(
         raise ValueError("contrasts and elapsed must cover the same campaigns")
     contrasts = {k: _finite("contrasts", v) for k, v in contrasts.items()}
     elapsed = {k: _finite("elapsed", v) for k, v in elapsed.items()}
-    if not isinstance(rates, Iterable):
-        raise ValueError("rates must be an iterable")
+    if isinstance(rates, (str, bytes, bytearray)) or not isinstance(rates, Iterable):
+        raise ValueError("rates must be an iterable of numbers")
     keys = sorted(contrasts)
     rows = []
     for r in rates:
@@ -311,7 +314,7 @@ def reference_set_size(
     """
     if not isinstance(sd_is_estimated, bool):
         raise ValueError("sd_is_estimated must be boolean")
-    if isinstance(max_articles, bool) or not isinstance(max_articles, Integral):
+    if isinstance(max_articles, (bool, np.timedelta64)) or not isinstance(max_articles, Integral):
         raise ValueError("max_articles must be a positive integer")
     max_articles = int(max_articles)
     difference_sd = _finite("difference_sd", difference_sd)
@@ -324,7 +327,8 @@ def reference_set_size(
         raise ValueError("max_articles must be at least one")
 
     if not sd_is_estimated:
-        m = max(1, math.ceil((_Z95 * difference_sd / tolerance) ** 2))
+        z = st.NormalDist().inv_cdf(0.975)
+        m = max(1, math.ceil((z * difference_sd / tolerance) ** 2))
         if m > max_articles:
             raise ValueError(
                 f"a tolerance of {tolerance:g} needs {m} articles, "
