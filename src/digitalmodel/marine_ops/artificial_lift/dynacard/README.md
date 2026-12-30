@@ -233,11 +233,16 @@ workflow = DynacardWorkflow(ctx, solver_method="gibbs")
 ### Finite Difference (comparison only)
 
 For a single undamped rod, supply at least three finite position and load
-pairs at equal time intervals over one cycle. An exact closing pair is
-omitted during the calculation and restored on output. The solver subtracts
-submerged rod weight once. It fits the centered spatial differences and
-endpoint forces to each sampled harmonic so that each cell advances the
-phase by `k Δx`, where `k` is angular frequency divided by bar wave speed.
+pairs at equal time intervals over one cycle, excluding any closing pair.
+The solver treats the last pair as a repeat only when both position and load
+match their starting values exactly or within one floating-point step each.
+It omits the repeat during calculation and appends the first downhole pair
+on output. A larger difference in either reading preserves the last phase.
+
+The solver subtracts submerged rod weight once. It fits the centered
+spatial differences and endpoint forces to each sampled harmonic so that
+each cell advances the phase by `k Δx`, where `k` is angular frequency
+divided by bar wave speed.
 
 The solver requires at least two nodes and `k Δx < 2` at the highest
 frequency bin. A coarser grid raises `PhysicsError`. In the comparison
@@ -251,7 +256,8 @@ fixture gives −547.86 lbf, 47.86 lbf below the limit. The 6,000 ft
 fixtures give −517.66 lbf at 100 nodes and −516.07 lbf at 12 nodes.
 The tests compare every load sample with a continuous bar calculation
 derived from [Applied Mechanics of Solids §4.3.3](https://solidmechanics.org/Text/Chapter4_3/Chapter4_3.php)
-in `test_fd_compression_at_eighth_harmonic` and `test_fd_long_rod_compression`.
+in `test_fd_compression_at_eighth_harmonic`, `test_fd_long_rod_compression`
+and `test_fd_roundoff_closure`.
 
 Peaks between samples and aliased frequencies remain unresolved.
 Other rod configurations retain the legacy time stencil. Field accuracy

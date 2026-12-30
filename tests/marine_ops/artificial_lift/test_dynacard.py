@@ -263,6 +263,57 @@ def test_fd_compression_at_eighth_harmonic(sample_context, samples, closed, node
     assert not fd.detect_buckling()
 
 
+@pytest.mark.parametrize("samples,length,spm,mean,mode,minimum", [
+    (100, 5000, 15, 16130, 4, -536.601160),
+    (49, 7000, 14, 22120, 8, -530.250232),
+])
+def test_fd_roundoff_closure(sample_context, samples, length, spm, mean, mode, minimum):
+    """Sample both ends of the cycle and check the continuous bar (Bower §4.3.3)."""
+    ctx = sample_context
+    ctx.spm = spm
+    ctx.fluid_density = 60
+    ctx.rod_string = [RodSection(diameter=1, length=length, modulus_of_elasticity=30e6)]
+    ctx.pump.depth = length
+    theta = np.linspace(0, 2 * np.pi, samples)
+    first = 1800 * np.sin(theta)
+    higher = 1300 * np.sin(mode * theta)
+    ctx.surface_card = CardData(
+        position=60 * (1 - np.cos(theta)), load=mean + first + higher,
+    )
+    assert ctx.surface_card.load[-1] != ctx.surface_card.load[0]
+
+    area = np.pi / 4
+    weight = (490 - 60) * area * length / 144
+    k = (2 * np.pi * spm / 60) / np.sqrt(30e6 * 386.088 * 1728 / 490)
+    phase = k * length * 12
+    force = (
+        mean - weight + first * np.cos(phase) + higher * np.cos(mode * phase)
+        - 60 * 30e6 * area * k * np.sin(phase) * np.cos(theta)
+    )
+    assert min(force) == pytest.approx(minimum, rel=0, abs=1e-6)
+    result = DynacardWorkflow(ctx, solver_method="finite_difference").run_full_analysis()
+    card = result.downhole_card
+    assert min(card.load) == pytest.approx(minimum, rel=0, abs=1e-6)
+    assert result.buckling_detected
+    np.testing.assert_allclose(card.load, force, rtol=0, atol=1e-6)
+    assert card.load[-1] == card.load[0]
+    assert card.position[-1] == card.position[0]
+
+
+@pytest.mark.parametrize("column", ["position", "load"])
+def test_fd_closure_requires_adjacent_endpoints_in_both_columns(sample_context, column):
+    card = sample_context.surface_card
+    card.position = [x + 1 for x in card.position]
+    values = getattr(card, column)
+    solver = FiniteDifferenceSolver(sample_context)
+    values[-1] = np.nextafter(values[0], np.inf)
+    closed = solver.solve().downhole_card
+    assert closed.load[-1] == closed.load[0]
+    values[-1] = np.nextafter(values[-1], np.inf)
+    distinct = solver.solve().downhole_card
+    assert distinct.load[-1] != distinct.load[0]
+
+
 def test_fd_refuses_unresolved_spatial_grid(sample_context):
     solver = FiniteDifferenceSolver(sample_context)
     solver.num_nodes = 4

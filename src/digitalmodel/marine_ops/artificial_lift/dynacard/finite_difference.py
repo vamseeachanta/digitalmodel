@@ -4,6 +4,8 @@
 # ABOUTME: Finite difference solver for the sucker rod wave equation.
 # ABOUTME: Provides comparison against Gibbs analytical solver for validation.
 
+from math import nextafter
+
 import numpy as np
 from scipy.signal import savgol_filter
 from typing import Optional, Tuple
@@ -95,7 +97,9 @@ class FiniteDifferenceSolver:
     def _uniform_card(self, position, load):
         """March one undamped bar over at least three paired finite samples.
 
-        Position (in) and load (lbf) span one uniformly sampled period.
+        Position (in) and load (lbf) are equal-length, one-dimensional
+        arrays spanning one uniformly sampled period. At least three pairs
+        must remain after removing an optional closing sample.
         Stroke rate, rod properties and dry line weight must be positive,
         fluid density nonnegative and node count integral and at least two.
         A nonzero filter window and its smaller polynomial order must be
@@ -104,7 +108,12 @@ class FiniteDifferenceSolver:
         position = validate.finite_values("position", position)
         load = validate.finite_values("load", load)
         validate_stroke(position, position, load, "finite_difference")
-        closed = position[0] == position[-1] and load[0] == load[-1]
+        # Evaluating a cycle at 2π can round either measurement one float
+        # away from its value at zero. A wider tolerance can erase a real phase.
+        closed = all(
+            nextafter(values[0], values[-1]) == values[-1]
+            for values in (position, load)
+        )
         if closed:
             position, load = position[:-1], load[:-1]
             validate_stroke(position, position, load, "finite_difference")
