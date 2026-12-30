@@ -1,0 +1,1 @@
+- Reject flexible riser case IDs that share a folder on case-insensitive filesystems and preserve concurrent changelog entries when validation fails.

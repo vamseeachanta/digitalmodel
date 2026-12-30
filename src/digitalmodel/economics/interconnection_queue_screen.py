@@ -232,11 +232,11 @@ def interconnection_queue_screen(
     active_mw_any_type = _v.finite("active_mw_any_type", sum(e["mw"] for e in nearby_active))
     incomplete = any(not e["mw_complete"] for e in nearby_active)
 
-    # A state match already includes every county. For county matches, use
-    # all represented states, even when the resource filter excludes a row.
-    county_states = {e["state"] for e in nearby if e["state"] != place}
+    # Count every county match, even when the state has the same name.
+    county_states = {e["state"] for e in nearby if e["county"] == place}
+    # A statewide selection already includes requests without a county.
     missing_county = bool(county_states) and any(
-        e["iso"] == region and e["state"] in county_states
+        e["iso"] == region and e["state"] in county_states and e["state"] != place
         and e["status"] == "active" and e["county"] is None
         for e in entries
     )
