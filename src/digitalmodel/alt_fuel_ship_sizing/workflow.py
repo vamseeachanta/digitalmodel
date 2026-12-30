@@ -549,10 +549,11 @@ def _wind_inputs(wind_settings: dict[str, Any]) -> WindAssistInputs:
         isinstance(row, (list, tuple)) for row in rows
     ):
         raise ValueError(f"{_LABEL} wind_assist.thrust_matrix.thrust_kn must contain rows")
-    matrix = ThrustMatrix.from_lists(
+    matrix = ThrustMatrix(
         _float_list(matrix_settings, "tws_mps", "wind_assist.thrust_matrix.tws_mps"),
         _float_list(matrix_settings, "twa_deg", "wind_assist.thrust_matrix.twa_deg"),
         [[_number("thrust_kn", v) for v in row] for row in rows],
+        ship_speed_mps=matrix_settings.get("ship_speed_mps"),
     )
     rose_raw = wind_settings.get("wind_rose")
     if not isinstance(rose_raw, list) or not rose_raw:
