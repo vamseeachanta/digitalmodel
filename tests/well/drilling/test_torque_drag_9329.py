@@ -365,3 +365,75 @@ def test_finite_azimuth_change_uses_exact_dogleg():
     assert profile.surface_torque_knm == pytest.approx(0.30 * 0.085 * 100 * dogleg)
     assert "small-angle approximation" in torque_drag.__doc__
     assert "cos(da)" in torque_drag.__doc__
+
+
+def _planar_build_normal(stations, w_b, bit_force=0.0):
+    """Hand integral of |F/R - w_b sin(theta)| over planar build arcs, from the bit up.
+
+    On an arc of radius R from theta1 to theta2 the rotating tension is
+    F(theta) = F_bottom + w_b R (sin(theta2) - sin(theta)), so the in-plane
+    load per metre is F_bottom/R + w_b sin(theta2) - 2 w_b sin(theta).
+    """
+    force = bit_force
+    total = 0.0
+    for (md1, inc1), (md2, inc2) in reversed(list(zip(stations, stations[1:]))):
+        t1, t2 = math.radians(inc1), math.radians(inc2)
+        if t1 == t2:
+            total += w_b * math.sin(t1) * (md2 - md1)
+            continue
+        radius = (md2 - md1) / (t2 - t1)
+        const = force / radius + w_b * math.sin(t2)
+
+        def primitive(t, const=const):
+            return const * t + 2.0 * w_b * math.cos(t)
+
+        cuts = [t1, t2]
+        ratio = const / (2.0 * w_b)
+        if -1.0 <= ratio <= 1.0 and t1 < math.asin(ratio) < t2:
+            cuts.insert(1, math.asin(ratio))
+        total += radius * sum(abs(primitive(b) - primitive(a)) for a, b in zip(cuts, cuts[1:]))
+        force += w_b * radius * (math.sin(t2) - math.sin(t1))
+    return total
+
+
+@pytest.mark.parametrize(
+    "stations, length, element_lengths, reviewer_knm",
+    [
+        # The second reader's repros (#9505 round 2): 2.51 % and 1.25 % low before.
+        ([(0, 0), (1000, 0), (1040, 20), (1100, 45)], 1100, (60, 30), 0.182340899),
+        ([(0, 0), (1000, 0), (1030, 17), (1060, 37)], 1060, (30, 15), 0.079238527),
+    ],
+)
+def test_rotating_reversal_near_element_top_is_integrated(
+    stations, length, element_lengths, reviewer_knm
+):
+    survey = [(md, inc, 0.0) for md, inc in stations]
+    sections = [StringSection(length, 290.0, 0.127)]
+    kw = _common(friction_open=0.30)
+    expected = 0.30 * 0.0635 * _planar_build_normal(stations, 290.0 * BF) / 1e3
+    assert expected == pytest.approx(reviewer_knm, rel=1e-8)
+    for max_len in element_lengths:
+        out = soft_string_torque_drag(survey, sections, max_element_length_m=max_len, **kw)
+        profile = soft_string_profile(
+            survey, sections, mode="rotate", max_element_length_m=max_len, **kw
+        )
+        assert out["surface_torque_off_bottom_knm"] == pytest.approx(expected, rel=1e-9)
+        assert profile.surface_torque_knm == pytest.approx(expected, rel=1e-9)
+
+
+def test_rotating_torque_near_3d_reversal_does_not_depend_on_element_length():
+    # Turning build with low tension: the in-plane load crosses zero near an
+    # element end while the out-of-plane weight stays. A 400,000-step
+    # trapezoid integration of |F dt/ds + w_b (k - (k.t) t)| along the arcs
+    # gives 0.0361869610 kN m; the element-mean rule gave 0.0357747 at 15 m.
+    survey = [(0, 0, 0), (1000, 0, 0), (1030, 6, 40), (1060, 14, 100)]
+    sections = [StringSection(1060, 290.0, 0.127)]
+    kw = _common(friction_open=0.30)
+    values = [
+        soft_string_profile(
+            survey, sections, mode="rotate", max_element_length_m=max_len, **kw
+        ).surface_torque_knm
+        for max_len in (30, 15, 1)
+    ]
+    for value in values:
+        assert value == pytest.approx(0.0361869610, rel=1e-8)

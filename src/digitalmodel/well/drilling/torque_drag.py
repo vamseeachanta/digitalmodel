@@ -43,10 +43,17 @@ spherical interpolations of the station tangents. Each interval is split at
 section boundaries and the casing shoe, then into elements no longer than
 ``max_element_length_m``. The axial weight of an element is ``w x dTVD`` on
 the arc, so the rotating hook load equals the buoyed weight times the TVD
-projection exactly. The tension term uses the element-mean tension, solved
-by fixed-point iteration (trapezoidal rule, second order in element length).
-Where rotating contact changes sides, the in-plane load is interpolated
-linearly between the ends and its resultant magnitude integrated for torque.
+projection exactly. When pulling out or running in, the tension term uses
+the element-mean tension, solved by fixed-point iteration (trapezoidal
+rule, second order in element length).
+In rotation the contact force of each arc element is integrated along the
+arc itself, so rotating torque does not depend on element length and a
+contact reversal (the string changing sides) is captured: the in-plane load is
+``A + 2 W (n_z cos(phi) - t_z sin(phi))``, with ``A = F_top D - W n_z``,
+phi the angle turned from the element top, D the element dogleg, W the
+element's buoyed weight and t, n the top tangent and inward normal. It is
+split at its zeros and integrated exactly; a constant out-of-plane weight
+is added by adaptive Gauss-Legendre quadrature.
 
 Buoyancy is the buoyancy-factor form ``w_b = w_air (1 - rho_mud / rho_steel)``
 with the same mud inside and outside the string.
@@ -80,6 +87,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
+
+import numpy as _np
 
 from digitalmodel.common.validate import finite, positive
 
@@ -372,31 +381,76 @@ def _elements(path, sections, bf, shoe_md, mu_cased, mu_open, max_len):
     return elements
 
 
-def _rotating_normal(ta, tb, delta, weight, f_top, f_bottom, midpoint):
-    """Integrate contact magnitude if the load reverses in the arc plane."""
-    if not delta or not weight:
+def _rotating_normal(ta, tb, delta, weight, f_top, midpoint):
+    """Contact force on one rotating arc element, integrated along the arc.
+
+    In rotation there is no axial friction, so the tension along the arc is
+    the top tension less the buoyed weight times the TVD gained. With phi
+    the angle turned from the top tangent ta and n0 the inward normal at the
+    top, the in-plane load (force, per unit angle times delta) is
+    ``Q(phi) = A + 2 W (n0_z cos(phi) - ta_z sin(phi))`` with
+    ``A = f_top delta - W n0_z``; the out-of-plane load is the constant
+    ``S = W |b_z|``. The element normal force is
+    ``(1/delta) * integral_0^delta sqrt(Q^2 + S^2) dphi``. Q is split at
+    its zeros (contact reversals), so each piece is smooth: exactly by its
+    primitive when S = 0, otherwise by adaptive Gauss-Legendre quadrature.
+    A straight or weightless element keeps the element-mean ``midpoint``,
+    which is exact there.
+    """
+    if delta < 1.0e-9 or not weight:
         return midpoint
-    # In the rotating arc frame the inward normal at the top is
-    # (tb - ta cos(delta)) / sin(delta), and similarly at the bottom.
-    # Forces here are per unit length multiplied by the element length.
+    sd = math.sin(delta)
     c = math.cos(delta)
-    scale = weight / math.sin(delta)
-    top = f_top * delta + scale * (tb[2] - c * ta[2])
-    bottom = f_bottom * delta + scale * (c * tb[2] - ta[2])
-    if top * bottom >= 0:
-        return midpoint
+    n0 = tuple((tb[i] - c * ta[i]) / sd for i in range(3))
+    a = f_top * delta - weight * n0[2]
+    amp = 2.0 * weight * math.hypot(n0[2], ta[2])
+    psi = math.atan2(ta[2], n0[2])  # n0_z cos(phi) - ta_z sin(phi) = rho cos(phi + psi)
+    side = abs(weight * (ta[0] * n0[1] - ta[1] * n0[0]))
 
-    # The out-of-plane weight is constant. Integrate hypot(x, side) as
-    # the in-plane load x varies linearly through zero (two triangles
-    # for a vertical arc plane).
-    side = abs(scale * (ta[0] * tb[1] - ta[1] * tb[0]))
+    cuts = [0.0, delta]
+    if amp > 0.0 and abs(a) <= amp:
+        root = math.acos(-a / amp)
+        for k in range(-2, 3):
+            for phi in (root - psi + 2.0 * math.pi * k, -root - psi + 2.0 * math.pi * k):
+                if 0.0 < phi < delta:
+                    cuts.append(phi)
+    cuts.sort()
 
-    def area(x):
-        if not side:
-            return 0.5 * x * x
-        return 0.5 * (x * math.hypot(x, side) + side**2 * math.asinh(x / side))
+    def load(phi):
+        return a + amp * math.cos(phi + psi)
 
-    return (area(abs(top)) + area(abs(bottom))) / abs(top - bottom)
+    def primitive(phi):
+        return a * phi + amp * math.sin(phi + psi)
+
+    total = 0.0
+    for lo, hi in zip(cuts, cuts[1:]):
+        if hi <= lo:
+            continue
+        if side == 0.0:
+            total += abs(primitive(hi) - primitive(lo))
+        else:
+            total += _adaptive(lambda p: math.hypot(load(p), side), lo, hi)
+    return total / delta
+
+
+# Gauss-Legendre nodes and weights on [-1, 1] (10 and 20 points).
+_GL = {n: tuple(zip(*(arr.tolist() for arr in _np.polynomial.legendre.leggauss(n)))) for n in (10, 20)}
+
+
+def _gauss(fn, lo, hi, n):
+    h = 0.5 * (hi - lo)
+    m = 0.5 * (hi + lo)
+    return h * sum(w * fn(m + h * x) for x, w in _GL[n])
+
+
+def _adaptive(fn, lo, hi, depth=0):
+    """Integrate a smooth function to about 1e-13 relative accuracy."""
+    coarse = _gauss(fn, lo, hi, 10)
+    fine = _gauss(fn, lo, hi, 20)
+    if depth >= 30 or abs(fine - coarse) <= 1.0e-13 * max(abs(fine), 1.0e-300):
+        return fine
+    mid = 0.5 * (lo + hi)
+    return _adaptive(fn, lo, mid, depth + 1) + _adaptive(fn, mid, hi, depth + 1)
 
 
 def _balance(path, elements, mode, bit_force_n, bit_torque_nm):
@@ -443,7 +497,7 @@ def _balance(path, elements, mode, bit_force_n, bit_torque_nm):
                 "element balance did not converge; reduce max_element_length_m"
             )
         if mode == "rotate":
-            normal = _rotating_normal(ta, tb, delta, weight, f_top, f, normal)
+            normal = _rotating_normal(ta, tb, delta, weight, f_top, normal)
             m = m + el.mu * normal * el.radius
         f = f_top
         md.append(el.top_md)
