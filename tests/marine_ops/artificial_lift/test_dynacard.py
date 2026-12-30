@@ -4,7 +4,7 @@
 import pytest
 import numpy as np
 from digitalmodel.marine_ops.artificial_lift.dynacard.models import (
-    DynacardAnalysisContext, CardData, RodSection, PumpProperties, SurfaceUnit
+    CalculationParameters, DynacardAnalysisContext, CardData, RodSection, PumpProperties, SurfaceUnit
 )
 from digitalmodel.marine_ops.artificial_lift.dynacard.solver import DynacardWorkflow
 from digitalmodel.marine_ops.artificial_lift.dynacard.physics import DynacardPhysicsSolver
@@ -130,6 +130,7 @@ def test_router_with_solver_method_override(sample_context):
 
 def test_compare_solvers(sample_context):
     """Check both comparison solvers against the unchanged load envelope."""
+    sample_context.calc_params = CalculationParameters(fd_sampling="endpoint_inclusive")
     comparison = DynacardWorkflow(sample_context).compare_solvers()
     assert comparison['reference_solver'] == 'everitt_jennings'
     assert comparison['reference_results'].downhole_card is not None
@@ -231,7 +232,10 @@ def test_fd_compression_at_eighth_harmonic(sample_context, samples, closed, node
     ctx.fluid_density = 60
     ctx.rod_string = [RodSection(diameter=1, length=3000, modulus_of_elasticity=30e6)]
     ctx.pump.depth = 3000
-    ctx.calc_params.num_finite_difference_nodes = nodes
+    ctx.calc_params = CalculationParameters(
+        num_finite_difference_nodes=nodes,
+        fd_sampling="endpoint_inclusive" if closed else "endpoint_exclusive",
+    )
     ctx.surface_card = CardData(
         position=60 * (1 - np.cos(theta)),
         load=9350 + 1800 * np.sin(theta) + 1300 * np.sin(8 * theta),
@@ -265,6 +269,7 @@ def test_fd_compression_at_eighth_harmonic(sample_context, samples, closed, node
 
 @pytest.mark.parametrize("samples,length,spm,mean,mode,minimum", [
     (100, 5000, 15, 16130, 4, -536.601160),
+    (100, 5000, 15, 16800, 11, -549.202819),
     (49, 7000, 14, 22120, 8, -530.250232),
 ])
 def test_fd_roundoff_closure(sample_context, samples, length, spm, mean, mode, minimum):
@@ -274,6 +279,7 @@ def test_fd_roundoff_closure(sample_context, samples, length, spm, mean, mode, m
     ctx.fluid_density = 60
     ctx.rod_string = [RodSection(diameter=1, length=length, modulus_of_elasticity=30e6)]
     ctx.pump.depth = length
+    ctx.calc_params = CalculationParameters(fd_sampling="endpoint_inclusive")
     theta = np.linspace(0, 2 * np.pi, samples)
     first = 1800 * np.sin(theta)
     higher = 1300 * np.sin(mode * theta)
@@ -299,19 +305,73 @@ def test_fd_roundoff_closure(sample_context, samples, length, spm, mean, mode, m
     assert card.load[-1] == card.load[0]
     assert card.position[-1] == card.position[0]
 
+    # Rotate only the unique phases, then close the new cycle.
+    for values in (ctx.surface_card.position, ctx.surface_card.load):
+        values[:] = [values[-2], *values[:-1]]
+    shifted = DynacardWorkflow(ctx, solver_method="finite_difference").run_full_analysis()
+    assert shifted.buckling_detected
+    np.testing.assert_allclose(shifted.downhole_card.load, np.r_[force[-2], force[:-1]],
+                               rtol=0, atol=1e-6)
 
-@pytest.mark.parametrize("column", ["position", "load"])
-def test_fd_closure_requires_adjacent_endpoints_in_both_columns(sample_context, column):
-    card = sample_context.surface_card
-    card.position = [x + 1 for x in card.position]
-    values = getattr(card, column)
-    solver = FiniteDifferenceSolver(sample_context)
-    values[-1] = np.nextafter(values[0], np.inf)
-    closed = solver.solve().downhole_card
-    assert closed.load[-1] == closed.load[0]
-    values[-1] = np.nextafter(values[-1], np.inf)
-    distinct = solver.solve().downhole_card
-    assert distinct.load[-1] != distinct.load[0]
+
+def test_fd_rounded_cycle_retains_equal_readings_at_distinct_phases(sample_context):
+    """Direct Fourier sum of the full-length bar response (Bower §4.3.3)."""
+    ctx = sample_context
+    ctx.spm = np.int32(12)
+    ctx.fluid_density = 60
+    ctx.rod_string = [RodSection(diameter=1, length=6000, modulus_of_elasticity=30e6)]
+    ctx.pump.depth = 6000
+    theta = 2 * np.pi * (np.arange(96) + 0.5) / 96
+    position = np.round(60 * (1 - np.cos(theta)), 2)
+    load = np.rint(17745 + 1800 * np.sin(theta)**3 - 1300 * np.cos(10 * theta))
+    assert position[0] == position[-1] and load[0] == load[-1]
+
+    # Sum signed modes directly. Each bin, including Nyquist, appears once.
+    modes = np.arange(-48, 48)
+    basis = np.exp(1j * np.outer(theta, modes))
+    k = modes * (2 * np.pi / 5) / np.sqrt(30e6 * 386.088 * 1728 / 490)
+    phase = k * 72000
+    area = np.pi / 4
+    force_modes = (
+        (basis.conj().T @ load) * np.cos(phase)
+        + (basis.conj().T @ position) * 30e6 * area * k * np.sin(phase)
+    ) / len(theta)
+    force = (basis @ force_modes).real - (490 - 60) * area * 6000 / 144
+    assert np.argmin(force) == 91
+    assert min(force) == pytest.approx(-537.051592, abs=1e-6, rel=0)
+    for shift in (0, 1):
+        ctx.surface_card = CardData(position=np.roll(position, shift), load=np.roll(load, shift))
+        result = DynacardWorkflow(ctx, solver_method="finite_difference").run_full_analysis()
+        assert min(result.downhole_card.load) == pytest.approx(min(force), abs=1e-6, rel=0)
+        assert result.buckling_detected
+        np.testing.assert_allclose(result.downhole_card.load, np.roll(force, shift),
+                                   rtol=0, atol=1e-6)
+
+
+def test_fd_sampling_validates_closing_pair_and_phase_count(sample_context):
+    ctx = sample_context
+    ctx.calc_params = CalculationParameters(fd_sampling="endpoint_inclusive")
+    ctx.surface_card = CardData(position=[0, 1, 0], load=[2, 3, 4])
+    with pytest.raises(PhysicsError, match="three samples"):
+        FiniteDifferenceSolver(ctx).solve()
+    ctx.surface_card = CardData(position=[0, 1, 2, 0], load=[2, 3, 4, 2])
+    assert len(FiniteDifferenceSolver(ctx).solve().downhole_card.load) == 4
+    for column in ("position", "load"):
+        values = getattr(ctx.surface_card, column)
+        values[-1] = np.nan
+        with pytest.raises(ValueError, match=column):
+            FiniteDifferenceSolver(ctx).solve()
+        values[-1] = values[0]
+
+
+def test_fd_rejects_invalid_sampling(sample_context):
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "auto"):
+        with pytest.raises(ValueError, match="fd_sampling"):
+            CalculationParameters(fd_sampling=bad)
+        sample_context.calc_params.fd_sampling = bad
+        with pytest.raises(ValueError, match="fd_sampling"):
+            FiniteDifferenceSolver(sample_context).solve()
 
 
 def test_fd_refuses_unresolved_spatial_grid(sample_context):

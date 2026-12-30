@@ -4,8 +4,6 @@
 # ABOUTME: Finite difference solver for the sucker rod wave equation.
 # ABOUTME: Provides comparison against Gibbs analytical solver for validation.
 
-from math import nextafter
-
 import numpy as np
 from scipy.signal import savgol_filter
 from typing import Optional, Tuple
@@ -98,8 +96,10 @@ class FiniteDifferenceSolver:
         """March one undamped bar over at least three paired finite samples.
 
         Position (in) and load (lbf) are equal-length, one-dimensional
-        arrays spanning one uniformly sampled period. At least three pairs
-        must remain after removing an optional closing sample.
+        arrays spanning one uniformly sampled period. With fd_sampling set
+        to endpoint_exclusive (default), every pair is a distinct phase.
+        With endpoint_inclusive, the final pair repeats the first phase.
+        At least three pairs must remain after excluding that endpoint.
         Stroke rate, rod properties and dry line weight must be positive,
         fluid density nonnegative and node count integral and at least two.
         A nonzero filter window and its smaller polynomial order must be
@@ -108,12 +108,14 @@ class FiniteDifferenceSolver:
         position = validate.finite_values("position", position)
         load = validate.finite_values("load", load)
         validate_stroke(position, position, load, "finite_difference")
-        # Evaluating a cycle at 2π can round either measurement one float
-        # away from its value at zero. A wider tolerance can erase a real phase.
-        closed = all(
-            nextafter(values[0], values[-1]) == values[-1]
-            for values in (position, load)
-        )
+        # Equal measurements can occur at distinct phases. Only the
+        # acquisition convention tells us whether the final phase repeats.
+        sampling = self.ctx.calc_params.fd_sampling
+        if not isinstance(sampling, str) or sampling not in (
+            "endpoint_exclusive", "endpoint_inclusive"
+        ):
+            raise ValueError("fd_sampling must be endpoint_exclusive or endpoint_inclusive")
+        closed = sampling == "endpoint_inclusive"
         if closed:
             position, load = position[:-1], load[:-1]
             validate_stroke(position, position, load, "finite_difference")

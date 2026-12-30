@@ -232,12 +232,18 @@ workflow = DynacardWorkflow(ctx, solver_method="gibbs")
 
 ### Finite Difference (comparison only)
 
-For a single undamped rod, supply at least three finite position and load
-pairs at equal time intervals over one cycle, excluding any closing pair.
-The solver treats the last pair as a repeat only when both position and load
-match their starting values exactly or within one floating-point step each.
-It omits the repeat during calculation and appends the first downhole pair
-on output. A larger difference in either reading preserves the last phase.
+For a single undamped rod, supply equal-length arrays of finite position
+(in) and load (lbf) at equal time intervals over one cycle. Include at
+least three distinct phases. Set `ctx.calc_params.fd_sampling` from the
+acquisition timing. Matching readings alone cannot identify a repeated phase.
+
+- `"endpoint_exclusive"` (default) keeps every pair, even when rounding
+  makes the first and last readings identical.
+- `"endpoint_inclusive"` applies when the last pair is taken one full period
+  after the first, as with `np.linspace(0, 2 * np.pi, 100)`. The solver
+  validates the final pair, omits it from the calculation and appends the
+  first downhole pair on output. Select this explicitly for existing cards
+  that include both ends, even if their readings match exactly.
 
 The solver subtracts submerged rod weight once. It fits the centered
 spatial differences and endpoint forces to each sampled harmonic so that
@@ -258,6 +264,12 @@ The tests compare every load sample with a continuous bar calculation
 derived from [Applied Mechanics of Solids §4.3.3](https://solidmechanics.org/Text/Chapter4_3/Chapter4_3.php)
 in `test_fd_compression_at_eighth_harmonic`, `test_fd_long_rod_compression`
 and `test_fd_roundoff_closure`.
+
+With 96 rounded readings at distinct phases, the minimum is −537.05 lbf.
+The 100-reading endpoint-inclusive case with an eleventh harmonic gives
+−549.20 lbf. Both still warn after shifting the start by one sample.
+`test_fd_rounded_cycle_retains_equal_readings_at_distinct_phases` checks
+the rounded card by direct Fourier summation.
 
 Peaks between samples and aliased frequencies remain unresolved.
 Other rod configurations retain the legacy time stencil. Field accuracy
