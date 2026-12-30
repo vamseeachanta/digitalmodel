@@ -263,7 +263,8 @@ def test_bad_includes_do_not_hide_other_examples(tmp_path):
     (models / "escape.yml").write_text("IncludeFile: ../outside.yml\n")
     (models / "missing.yml").write_text("IncludeFile: absent.yml\n")
     analyses = FeatureAnalyzer().analyze_directory(models)
-    assert [row["metadata"]["name"] for row in analyses] == ["valid"]
+    # Orcina resolves an include from the file that names it, so ../ is valid.
+    assert sorted(row["metadata"]["name"] for row in analyses) == ["escape", "valid"]
 
 
 def test_stage_total_must_fit_in_finite_seconds(tmp_path):
@@ -329,7 +330,7 @@ def test_general_includes_apply_in_place(tmp_path):
     assert analyzer.analyze_file(path)["analysis"]["time_domain_duration"] == 8 + 16
 
 
-@pytest.mark.parametrize("target", ["missing.yml", "model.yml", "../external.yml", "bad.yml"])
+@pytest.mark.parametrize("target", ["missing.yml", "model.yml", "bad.yml", "../absent.yml"])
 def test_unresolved_general_include_is_refused(tmp_path, target):
     models = tmp_path / "models"
     models.mkdir()
@@ -501,6 +502,7 @@ def test_replacement_buoy_sequence_is_counted(tmp_path):
 def test_marked_settings_are_applied(tmp_path, edit, seconds, dynamic):
     from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
 
+    (tmp_path / "parent.yml").write_text("General: {StageDuration: [1, 2, 3]}\n")
     path = tmp_path / "child.yml"
     path.write_text(f"BaseFile: parent.yml\nGeneral:\n  StageDuration: [10, 100]\n  {edit}\n")
     assert YamlConverter(use_mock=True).validate_yaml(path)
@@ -570,3 +572,126 @@ def test_saved_short_form_solution_method_is_time_domain(tmp_path, method, secon
     result = FeatureAnalyzer().analyze_file(path)["analysis"]
     assert result["time_domain_duration"] == seconds and result["dynamic_analysis"] is True
     assert [r["metadata"]["name"] for r in FeatureAnalyzer().analyze_directory(tmp_path)] == ["model"]
+
+
+# --- round 6: parent-directory, base-file and section includes ----------------
+
+
+def test_parent_directory_and_absolute_includes_resolve_from_their_file(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    for folder in ("base", "variations", "cases"):
+        (tmp_path / folder).mkdir()
+    (tmp_path / "base" / "b.yml").write_text("General: {StageDuration: [10, 100]}\n")
+    (tmp_path / "variations" / "v.yml").write_text("General: {IncludeFile: t.yml}\n")
+    (tmp_path / "variations" / "t.yml").write_text("StageDuration[2]: 50\n")
+    path = tmp_path / "cases" / "case.yml"
+    path.write_text("BaseFile: ../base/b.yml\nIncludeFile: ../variations/v.yml\n")
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    assert FeatureAnalyzer().analyze_file(path)["analysis"]["time_domain_duration"] == 10 + 50
+    path.write_text(f"IncludeFile: {(tmp_path / 'base' / 'b.yml').as_posix()}\n")
+    assert FeatureAnalyzer().analyze_file(path)["analysis"]["time_domain_duration"] == 10 + 100
+
+
+@pytest.mark.parametrize("parent, child, lines, vessels", [
+    ("Lines: [{Name: A}]\n", "Lines: {New: B, B: {IncludeTorsion: Yes}}\n", 2, 0),
+    ("Lines: {A: {}}\n", "Lines: {New: B}\n", 2, 0),
+    ("Vessels: [{Name: FPSO}]\nLines: [{Name: A}]\n", "Vessels: {Deleted: FPSO}\n", 1, 0),
+    ("Vessels: [{Name: FPSO}]\n", "Delete: FPSO\n", 0, 0),
+    # A base file clears the model before its own contents load.
+    ("Vessels: [{Name: FPSO}]\n", "", 0, 1),
+])
+def test_base_file_objects_are_inherited(tmp_path, parent, child, lines, vessels):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    (tmp_path / "parent.yml").write_text(parent)
+    path = tmp_path / "child.yml"
+    prior = "Lines: [{Name: X}, {Name: Y}]\n---\n"
+    path.write_text(prior + "BaseFile: parent.yml\n" + child)
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    components = FeatureAnalyzer().analyze_file(path)["components"]
+    assert components["lines"]["count"] == lines
+    assert components["vessels"]["count"] == (vessels if child else 1)
+
+
+@pytest.mark.parametrize("text", [
+    "BaseFile: parent.dat\nLines: {New: B}\n",
+    "BaseFile: absent.yml\n",
+    "BaseFile: child.yml\n",
+    "BaseFile: null\n",
+    "Delete: Ghost\n",
+    "Vessels: [{Name: FPSO}]\nDelete: [FPSO]\n",
+    "Vessels: [{Name: FPSO}]\nDelete: .nan\n",
+    "Vessels: [{Name: FPSO}]\nDelete: null\n",
+    "Vessels: [{Name: FPSO}]\nDelete: 5\n",
+    "Lines: {New: A, IncludeFile: lines.dat}\n",
+])
+def test_unresolved_base_file_or_deletion_is_refused(tmp_path, text):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    (tmp_path / "parent.dat").write_bytes(b"\x00binary")
+    path = tmp_path / "child.yml"
+    path.write_text(text)
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises((ValueError, OSError)):
+        FeatureAnalyzer().analyze_file(path)
+
+
+@pytest.mark.parametrize("text, count", [
+    ("Lines:\n  New: A\n  A: {IncludeTorsion: Yes}\n  New: B\n", 2),
+    ("Lines:\n  New: A\n  Deleted: A\n  New: A\n", 1),
+    ("Lines:\n  New: A\n  New: B\n  Delete: A\n  New: C\n", 2),
+])
+def test_repeated_object_directives_apply_in_order(tmp_path, text, count):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text(text)
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    assert FeatureAnalyzer().analyze_file(path)["components"]["lines"]["count"] == count
+    names = [row["metadata"]["name"] for row in FeatureAnalyzer().analyze_directory(tmp_path)]
+    assert names == ["model"]
+
+
+def test_repeated_new_of_one_name_is_still_refused(tmp_path):
+    path = tmp_path / "model.yml"
+    path.write_text("Lines:\n  New: A\n  New: A\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+
+
+def test_general_include_list_applies_in_order(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text("General:\n  - includefile: time.yml\n  - includefile: edit.yml\n")
+    (tmp_path / "time.yml").write_text("StageDuration: [10, 100]\n")
+    (tmp_path / "edit.yml").write_text("StageDuration[2]: 50\n")
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    assert FeatureAnalyzer().analyze_file(path)["analysis"]["time_domain_duration"] == 10 + 50
+
+
+@pytest.mark.parametrize("master, included, count", [
+    ("Lines: {IncludeFile: lines.yml}\n", "New: B\nB: {}\n", 1),
+    ("Lines: [{Name: A}]\n---\nLines: {IncludeFile: lines.yml}\n", "New: B\nB: {}\n", 2),
+    ("Lines: {New: A, IncludeFile: lines.yml}\n", "Deleted: A\n", 0),
+])
+def test_object_section_include_applies_in_its_section(tmp_path, master, included, count):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text(master)
+    (tmp_path / "lines.yml").write_text(included)
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    assert FeatureAnalyzer().analyze_file(path)["components"]["lines"]["count"] == count
+
+
+@pytest.mark.parametrize("general", [
+    "General: []\n", "General: [{includefile: absent.yml}]\n",
+    "General: [{StageDuration: [10]}]\n", "General: [null]\n",
+    "General: [{includefile: time.yml, StageCount: 1}]\n",
+])
+def test_malformed_general_include_list_is_refused(tmp_path, general):
+    path = tmp_path / "model.yml"
+    path.write_text(general)
+    (tmp_path / "time.yml").write_text("StageDuration: [10, 100]\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)

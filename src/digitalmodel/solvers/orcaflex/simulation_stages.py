@@ -27,7 +27,7 @@ from digitalmodel.common import validate
 _DATA_NAMES = {
     name.casefold(): name
     for name in (
-        "General", "RestartingFrom", "IncludeFile", "StartTime", "RampStartTime",
+        "General", "RestartingFrom", "IncludeFile", "BaseFile", "Delete", "Deleted", "StartTime", "RampStartTime",
         "RampFinishTime", "StageDuration", "StageCount", "DynamicsEnabled",
         "DynamicsSolutionMethod", "Vessels", "Lines", "Buoys", "Environment",
     )
@@ -69,50 +69,82 @@ def stage_durations(general: Any) -> List[float]:
     return stages.tolist()
 
 
+_OBJECT_SECTIONS = {"Vessels", "Lines", "Buoys"}
+_YAML_SUFFIXES = (".yml", ".yaml")
+
+
 def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[str, Any]]:
-    """Read a local YAML path in order, retaining repeated General assignments.
+    """Read a local YAML path in order, retaining repeated assignments.
 
     A trailing '*' (a setting marked as changed) is dropped from the name.
-    Includes must resolve below the model directory. A General include supplies
-    properties directly, whereas a top-level include supplies model sections.
-    The restart guard need not construct unrelated object tables.
+    IncludeFile and BaseFile paths resolve from the file that names them, as
+    Orcina's relative-path rules state; absolute and parent-directory paths are
+    accepted and cycles are refused. ``BaseFile`` is yielded with its resolved
+    path before the parent's entries (none for a binary parent), because a base
+    file clears the model first. A General include supplies properties, an
+    object-section include supplies that section's entries, and a top-level
+    include supplies model sections. General yields a list of (name, value)
+    pairs; a Vessels, Lines or Buoys mapping yields a tuple of ordered
+    (name, value) actions, so repeated New keys survive; a sequence of rows
+    stays a list. The restart guard need not construct object tables.
     """
-    path = path.resolve()
-    root = path.parent
 
-    def documents(source: Path, parents: tuple[Path, ...], in_general: bool):
-        if source in parents or not source.is_relative_to(root):
-            raise ValueError("Cyclic or external IncludeFile")
+    def documents(source: Path, parents: tuple[Path, ...], context: str):
+        if source in parents:
+            raise ValueError("Cyclic IncludeFile")
         reader = model_yaml_reader()
 
-        def entries(mapping: MappingNode, general: bool, sequence: bool = False):
+        def target_path(node) -> Path:
+            target = reader.constructor.construct_object(node, deep=True)
+            if not isinstance(target, str) or not target.strip():
+                raise ValueError("IncludeFile requires a YAML path")
+            return (source.parent / Path(target.replace("\\", "/"))).resolve()
+
+        def section(node, context: str):
+            if isinstance(node, SequenceNode) and context == "General":
+                if not node.value:
+                    raise ValueError("Expected a non-empty include sequence")
+                for item in node.value:
+                    yield from entries(item, context, sequence=True)
+            else:
+                yield from entries(node, context)
+
+        def entries(mapping: MappingNode, context: str, sequence: bool = False):
             if not isinstance(mapping, MappingNode):
                 raise ValueError("Expected an OrcaFlex mapping")
             reader.constructor.flatten_mapping(mapping)
             if sequence and len(mapping.value) != 1:
                 raise ValueError("Expected one IncludeFile per sequence entry")
             for key, node in mapping.value:
-                name = key.value
-                if not isinstance(name, str):
+                raw = key.value
+                if not isinstance(raw, str):
                     raise ValueError("Expected an OrcaFlex property name")
                 # Orcina marks settings changed by hand with a trailing '*'.
-                base, bracket, index = name.removesuffix("*").partition("[")
+                base, bracket, index = raw.removesuffix("*").partition("[")
                 base = base.removesuffix("*")
                 name = _DATA_NAMES.get(base.casefold(), base) + bracket + index
-                if name == "IncludeFile":
-                    target = reader.constructor.construct_object(node, deep=True)
-                    if not isinstance(target, str) or not target.strip():
-                        raise ValueError("IncludeFile requires a relative YAML path")
-                    relative = Path(target.replace("\\", "/"))
-                    if relative.is_absolute() or relative.suffix.lower() not in (".yml", ".yaml"):
-                        raise ValueError("IncludeFile requires a relative YAML path")
-                    child = (source.parent / relative).resolve()
-                    yield from documents(child, (*parents, source), general)
+                if name == "IncludeFile" or (name == "BaseFile" and context == "top"):
+                    child = target_path(node)
+                    binary = child.suffix.lower() not in _YAML_SUFFIXES
+                    if name == "BaseFile":
+                        yield name, child
+                    elif binary:
+                        raise ValueError("IncludeFile requires a YAML path")
+                    if not binary:
+                        yield from documents(child, (*parents, source), context)
                 elif sequence:
                     raise ValueError("Expected an IncludeFile sequence")
-                elif not general and name == "General":
-                    yield name, list(entries(node, True))
-                elif general or not restart_only or name == "RestartingFrom":
+                elif context == "objects":
+                    # Object names are user text: keep them as written.
+                    yield raw, reader.constructor.construct_object(node, deep=True)
+                elif context == "top" and name == "General":
+                    yield name, list(section(node, "General"))
+                elif context == "top" and name in _OBJECT_SECTIONS and not restart_only:
+                    if isinstance(node, MappingNode):
+                        yield name, tuple(section(node, "objects"))
+                    else:
+                        yield name, reader.constructor.construct_object(node, deep=True)
+                elif context != "top" or not restart_only or name == "RestartingFrom":
                     yield name, reader.constructor.construct_object(node, deep=True)
 
         with source.open(encoding="utf-8-sig") as stream:
@@ -123,13 +155,13 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
                     if not document.value:
                         raise ValueError("Expected a non-empty include sequence")
                     for item in document.value:
-                        yield from entries(item, in_general, sequence=True)
+                        yield from entries(item, context, sequence=True)
                 else:
-                    yield from entries(document, in_general)
+                    yield from entries(document, context)
             if not found:
                 raise ValueError("Expected an OrcaFlex document")
 
-    yield from documents(path, (), False)
+    yield from documents(path.resolve(), (), "top")
 
 
 def _check_restart(path: Path | None, first_stage: float) -> None:
@@ -141,10 +173,14 @@ def _check_restart(path: Path | None, first_stage: float) -> None:
     general = {}
     try:
         for section, value in model_entries(path, restart_only=True):
-            if section == "RestartingFrom":
+            if section == "BaseFile":
+                # A base file clears the model before its contents load.
+                restart, general = False, {}
+            elif section == "RestartingFrom":
                 restart = True
             elif section == "General":
                 general.update(value)
+        # A binary base is not read, as a binary model path is not checked.
         if not restart:
             return
         start, ramp_start, ramp_end = (

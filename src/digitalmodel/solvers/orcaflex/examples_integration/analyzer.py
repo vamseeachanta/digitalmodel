@@ -18,6 +18,8 @@ from digitalmodel.solvers.orcaflex.simulation_stages import model_entries
 
 logger = logging.getLogger(__name__)
 
+_COUNTED = ("Vessels", "Lines", "Buoys")
+
 
 def _object_name(value: Any) -> str:
     if not isinstance(value, str) or not value.strip():
@@ -25,18 +27,18 @@ def _object_name(value: Any) -> str:
     return value
 
 
-def _apply_objects(objects: list | dict, edits: dict) -> None:
-    """Apply named edits and the New and Deleted directives to a collection.
+def _apply_objects(objects: list | dict, edits: tuple) -> None:
+    """Apply ordered (name, value) actions: named edits, New and Deleted.
 
     A mapping collection gains unknown names; a sequence refuses them.
     """
-    if not isinstance(objects, (dict, list)) or not isinstance(edits, dict):
+    if not isinstance(objects, (dict, list)):
         raise ValueError("Expected named object edits")
     if isinstance(objects, list):
         named = {obj["Name"]: obj for obj in objects if "Name" in obj}
     else:
         named = objects
-    for name, properties in edits.items():
+    for name, properties in edits:
         if name == "New":
             name = _object_name(properties)
             if name in named:
@@ -46,12 +48,7 @@ def _apply_objects(objects: list | dict, edits: dict) -> None:
                 objects.append(named[name])
             continue
         if name in ("Deleted", "Delete"):
-            name = _object_name(properties)
-            if name not in named:
-                raise ValueError(f"Unknown object: {name}")
-            removed = named.pop(name)
-            if isinstance(objects, list):
-                objects.remove(removed)
+            _delete(objects, named, _object_name(properties))
             continue
         if name not in named and isinstance(objects, list):
             raise ValueError(f"Unknown object: {name}")
@@ -59,6 +56,30 @@ def _apply_objects(objects: list | dict, edits: dict) -> None:
         if not isinstance(properties, dict) or not isinstance(current, dict):
             raise ValueError(f"Expected properties for {name}")
         current.update(properties)
+
+
+def _delete(objects: list | dict, named: dict, name: str) -> None:
+    if name not in named:
+        raise ValueError(f"Unknown object: {name}")
+    removed = named.pop(name)
+    if isinstance(objects, list):
+        objects.remove(removed)
+
+
+def _delete_anywhere(data: dict, name: str) -> None:
+    """Apply a legacy top-level Delete to the one counted object of that name."""
+    for section in _COUNTED:
+        objects = data.get(section)
+        if isinstance(objects, list):
+            named = {obj["Name"]: obj for obj in objects if "Name" in obj}
+        elif isinstance(objects, dict):
+            named = objects
+        else:
+            continue
+        if name in named:
+            return _delete(objects, named, name)
+    # Other object types are not read, so the deletion cannot be resolved.
+    raise ValueError(f"Unresolved Delete: {name}")
 
 
 def load_example(path: Path) -> Dict:
@@ -69,23 +90,34 @@ def load_example(path: Path) -> Dict:
     DynamicsEnabled is a yes/no switch. DynamicsSolutionMethod selects implicit
     or explicit time domain (also written Implicit or Explicit), or frequency
     domain. Vessels, Lines and Buoys rows are mappings; New and Deleted take
-    one object name.
+    one object name and apply in order. A text BaseFile clears the model and
+    loads the parent; a binary one is refused. A top-level Delete removes the
+    counted object of that name and is refused when none matches.
     """
     data = {}
     # Keep only assigned rows. A large count alone must not allocate a table.
     rows: dict[int, float] = {}
     count = 0
     for section, value in model_entries(path):
+        if section == "BaseFile":
+            # Orcina: a base file clears the model, then its contents load.
+            if value.suffix.lower() not in (".yml", ".yaml"):
+                raise ValueError("A binary BaseFile cannot be read as text")
+            data, rows, count = {}, {}, 0
+            continue
+        if section in ("Delete", "Deleted"):
+            _delete_anywhere(data, _object_name(value))
+            continue
         if section != "General":
             # A sequence replaces the entire collection. Only named edits merge.
-            if section not in {"Vessels", "Lines", "Buoys"}:
+            if section not in _COUNTED:
                 data[section] = value
-            elif isinstance(value, list):
-                if not all(isinstance(row, dict) for row in value):
-                    raise ValueError(f"{section} rows must be object mappings")
+            elif isinstance(value, tuple):
+                _apply_objects(data.setdefault(section, {}), value)
+            elif isinstance(value, list) and all(isinstance(row, dict) for row in value):
                 data[section] = value
             else:
-                _apply_objects(data.setdefault(section, {}), value)
+                raise ValueError(f"{section} rows must be object mappings")
             continue
         general = data.setdefault("General", {})
         for name, setting in value:

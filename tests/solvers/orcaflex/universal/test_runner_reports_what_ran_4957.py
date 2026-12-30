@@ -373,3 +373,68 @@ def test_last_included_finish_can_complete_the_restart_ramp(api, tmp_path):
     (tmp_path / "timing.yml").write_text("RampFinishTime: 910\n")
     result = solve_model(path, tmp_path, "dynamic", simulation_time=50)
     assert result["success"] and result["stage_durations"] == [10, 50]
+
+
+# --- round 6: includes resolve from the file that names them ----------------
+
+
+def _layout(tmp_path, base_text):
+    for folder in ("base", "variations", "cases"):
+        (tmp_path / folder).mkdir(exist_ok=True)
+    (tmp_path / "base" / "b.yml").write_text(base_text)
+    (tmp_path / "variations" / "v.yml").write_text("Environment: {WaterDepth: 200}\n")
+    path = tmp_path / "cases" / "case.yml"
+    path.write_text("BaseFile: ../base/b.yml\nIncludeFile: ../variations/v.yml\n")
+    return path
+
+
+def _run(route, path, out):
+    if route == "wrapper":
+        wrapper = OrcaFlexModelWrapper()
+        wrapper.load_file(path)
+        try:
+            wrapper.run_dynamic_simulation(duration=50)
+        except ModelError as exc:
+            return False, str(exc)
+        return True, ""
+    result = solve_model(path, out, "dynamic", simulation_time=50)
+    return result["success"], result["error"] or ""
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_parent_directory_includes_keep_the_duration_override(api, tmp_path, route):
+    path = _layout(tmp_path, MODEL_TEXT)
+    ok, error = _run(route, path, tmp_path)
+    assert ok, error
+    assert api.made[-1].general.StageDuration == [10, 50]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+@pytest.mark.parametrize("finish, allowed", [(910, True), (1000, False)])
+def test_restart_in_a_parent_directory_base_is_checked(api, tmp_path, route, finish, allowed):
+    path = _layout(tmp_path, (
+        "RestartingFrom: earlier.yml\nGeneral:\n  StageDuration: [10, 100]\n"
+        f"  StartTime: 900\n  RampStartTime: 900\n  RampFinishTime: {finish}\n"))
+    ok, error = _run(route, path, tmp_path)
+    assert ok is allowed and (allowed or "restart" in error)
+    assert api.made[-1].general.StageDuration == [10, 50 if allowed else 100]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_base_file_clears_an_earlier_restart(api, tmp_path, route):
+    (tmp_path / "plain.yml").write_text(MODEL_TEXT)
+    path = tmp_path / "case.yml"
+    path.write_text("RestartingFrom: earlier.yml\n---\nBaseFile: plain.yml\n")
+    ok, error = _run(route, path, tmp_path)
+    assert ok, error
+    assert api.made[-1].general.StageDuration == [10, 50]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_restart_after_a_general_include_list_is_checked(api, tmp_path, route):
+    (tmp_path / "t.yml").write_text("StartTime: 900\nRampStartTime: 900\nRampFinishTime: 1000\n")
+    path = tmp_path / "case.yml"
+    path.write_text("RestartingFrom: earlier.yml\nGeneral:\n  - IncludeFile: t.yml\n")
+    ok, error = _run(route, path, tmp_path)
+    assert not ok and "restart" in error
+    assert api.made[-1].general.StageDuration == [10, 100]
