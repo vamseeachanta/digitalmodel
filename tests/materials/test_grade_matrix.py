@@ -242,3 +242,17 @@ def test_non_string_grade_names_raise_instead_of_returning_a_value(name):
     for query in (smts_mpa, smys_mpa):
         with pytest.raises((AttributeError, KeyError, TypeError)):
             query(name)
+
+
+def test_materials_package_does_not_export_superseded_grade_tables():
+    import digitalmodel.materials as materials
+
+    retired = {
+        "legacy_smys_table_mpa",
+        "legacy_pipe_db_grades_mpa",
+        "legacy_pipe_db_grades_pa",
+        "legacy_riser_pipe_grades_mpa",
+        "legacy_pipeline_material_library_mpa",
+    }
+    assert retired.isdisjoint(vars(materials))
+    assert retired.isdisjoint(materials.__all__)

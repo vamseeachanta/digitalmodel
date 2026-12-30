@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "29be33346ea05daa8709fbae63d41871470ff1ef9e8dea1b1b321e045dfb69ff",
-    "changes.json": "ffef679d299b7cc679ff8150b4d4a1a2012e5be51114b4e8b039416950b7c711",
-    "index.html": "665c275b15e9897b579b077458ee0baa7224379466e5369c473e1761a780f1f3",
+    "changes.json": "425c5e5185f823ca944a889675906590c7b64dcadd4ae59b92f7d1ca76318755",
+    "index.html": "8c604aecff6e0c9a9b8343210a4927097fd65a1ca5b1c75e06c37651d48dc28e",
     "results.json": "9908fe8c2948282b5a2414b2d0ef6147be22f2dd2269c6cb325908669a55fb5a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -11,11 +11,11 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/domains/materials/line-pipe-validation-2026-06-28.md": "38efa94641ff7304ad6f3a1c90092409274452d54c0abae858f821deaacdf8f2",
-    "scripts/reports/build_materials_module_report.py": "3a2f9059ff70eb44f6d536a5337b738c956a08e841fb48d21b19f02d4f2464c1",
-    "src/digitalmodel/materials/__init__.py": "ca80bcf757efc758483423ae6489834fb70c7c75244caa7e272a55eeae81b1c1",
+    "scripts/reports/build_materials_module_report.py": "49b8848b11537b806fae998abd94526820224498d64abc32bb0eea420f40f0f8",
+    "src/digitalmodel/materials/__init__.py": "23b73922cc327ab65d38363a370a657a764a6ee45de9bcbb4e5b8e6a98124d22",
     "src/digitalmodel/materials/grades.py": "be616ff1ac2f01702c4d5504735c50b3f0c72b293608b9edf43158e87db66fd2",
     "src/digitalmodel/materials/line_pipe.py": "4fe5ac6d5895cee16c45a3855c5091c17d31d6ce821fe9359954b4dd02316f09",
-    "tests/materials/test_grade_matrix.py": "7b884396c66cc62609bd1c592782043b95a3e3bd3e6d350836c1590090ec7c36",
+    "tests/materials/test_grade_matrix.py": "6f0495dc3f8b08144270f08e66b696fec5f8497b3dfce20f9c8f575162e4315a",
     "tests/materials/test_line_pipe.py": "bccaaa8b762b3330879340cb70d3f6bedbb21a70495b7328972c50b14983c81b",
     "tests/materials/test_review_findings_7119.py": "db613c1e901137c45cf5596f0fcf5cbe53b83fd4972ea0e1a989e7f6d40371aa",
     "tests/reporting/test_materials_module_report.py": "e7ce8234b09b49c5286f00b0121b6e47261237812f0c413bb15e60af45b4207a"

@@ -5,7 +5,7 @@
 One reconciled record per grade (see :class:`MaterialGrade`) replaces the eight-
 plus scattered strength dicts that previously disagreed on X52 SMYS (358 / 359 /
 360 MPa) and mixed psi / MPa / Pa units.  Strengths are stored in **MPa**; psi
-helpers and back-compat adapters are provided for existing consumers.
+helpers preserve the two fitness-for-service dictionary conventions.
 
 Standards covered:
   * API 5L / ISO 3183 line pipe — A25..X120 (PSL1 and PSL2).
@@ -28,11 +28,6 @@ from .grades import (
     smts_pa,
     legacy_smys_psi_dict,
     legacy_smts_psi_dict,
-    legacy_smys_table_mpa,
-    legacy_pipe_db_grades_mpa,
-    legacy_pipe_db_grades_pa,
-    legacy_riser_pipe_grades_mpa,
-    legacy_pipeline_material_library_mpa,
     MPA_PER_PSI,
     PSI_PER_MPA,
 )
@@ -65,11 +60,6 @@ __all__ = [
     "smts_pa",
     "legacy_smys_psi_dict",
     "legacy_smts_psi_dict",
-    "legacy_smys_table_mpa",
-    "legacy_pipe_db_grades_mpa",
-    "legacy_pipe_db_grades_pa",
-    "legacy_riser_pipe_grades_mpa",
-    "legacy_pipeline_material_library_mpa",
     "MPA_PER_PSI",
     "PSI_PER_MPA",
     # line pipe
