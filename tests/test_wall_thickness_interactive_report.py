@@ -20,6 +20,7 @@ from digitalmodel.structural.analysis.wall_thickness_phases import (
     PhaseAnalysisRunner,
     PhaseComparisonResult,
     PipeDefinition,
+    PipelinePhase,
     create_standard_phases,
 )
 from digitalmodel.structural.analysis.wall_thickness_interactive_report import (
@@ -306,3 +307,49 @@ def test_explicit_bounds_at_half_diameter_still_refused():
 def test_wall_chart_refuses_non_integer_step_counts(value):
     with pytest.raises((TypeError, ValueError), match="wt_steps"):
         _wall_chart(wt_steps=value)
+
+
+def test_wall_chart_rechecks_changed_strength():
+    material = PipeMaterial("synthetic", 400e6, 500e6)
+    material.smys = 800e6
+    with pytest.raises(ValueError, match="SMTS"):
+        _wall_chart(material=material, internal_pressure=30e6)
+
+
+def _two_phases(code):
+    pipe = PipeDefinition(0.4, 0.01, "synthetic", 400e6, 500e6)
+    phases = [PipelinePhase("Test", 17e6, 0, 0, 0), PipelinePhase("Operation", 10e6, 0, 0, 0)]
+    return PhaseAnalysisRunner(pipe, phases, [code]).run()
+
+
+def test_phase_chart_cannot_drop_overloaded_phase():
+    comparison = _two_phases(DesignCode.ASME_B31_8)
+    # Barlow limit = 2 * 400 * 10 * 0.72 / 400 = 14.4 MPa.
+    assert comparison.results[0].wt_result.checks["burst"] == pytest.approx(17 / 14.4)
+    comparison.phases.pop(0)
+    with pytest.raises(ValueError, match="phase"):
+        InteractiveReportBuilder().add_phase_comparison_chart(comparison)
+
+
+@pytest.mark.parametrize("value", [True, "0.2", None, float("nan")])
+def test_phase_chart_refuses_invalid_check(value):
+    comparison = _two_phases(DesignCode.ASME_B31_8)
+    comparison.results[0].wt_result.checks["burst"] = value
+    with pytest.raises((TypeError, ValueError), match="utilisation"):
+        InteractiveReportBuilder().add_phase_comparison_chart(comparison)
+
+
+def test_interactive_report_identifies_unbounded_failures(tmp_path):
+    # API STD 2RD strategy pressure limit = 0.8 * 0.45 * 900 * ln(400/380)
+    # = 16.619 MPa. At 17 MPa the interaction is outside its domain.
+    code = DesignCode.API_STD_2RD
+    builder = InteractiveReportBuilder()
+    builder.add_utilisation_vs_wt_chart(PipeGeometry(0.4, 0.02), PipeMaterial("synthetic", 400e6, 500e6),
+                                        17e6, 0, [code], wt_min=0.01, wt_max=0.02, wt_steps=3)
+    comparison = _two_phases(code)
+    assert comparison.results[0].wt_result.checks["combined"] == float("inf")
+    builder.add_phase_comparison_chart(comparison)
+    html = builder.build(tmp_path / "report.html")
+    assert "FAIL — API-STD-2RD — combined at 10.000 mm" in html
+    assert "FAIL — API-STD-2RD — combined at Test" in html
+    assert "FAIL — API-STD-2RD — combined at Operation" not in html

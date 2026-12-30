@@ -882,3 +882,9 @@ def test_report_f36_and_f42_state_boolean_outcomes_by_input():
     assert "made a 1,501 m string" in _item(text, "<b>F42, fixed (revision Q).</b>")
     changes = (REPORT / "changes.json").read_text(encoding="utf-8")
     assert "True and 1,500 m, a 1,501 m string" in changes
+
+
+def test_closed_end_buoyancy_sign():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    displacement = -math.pi / 4 * 1.75 ** 2 * 1000 * 64
+    assert f"&minus;2,405.3 ft&sup3; &times; 64 &asymp; {displacement:,.0f} lb" in page

@@ -45,8 +45,10 @@ def _nonnegative(value):
 
 
 def _ordered_values(name, values):
-    # Map keys or set iteration order cannot assign pressures or sound/flaw roles.
-    if isinstance(values, (Mapping, Set, str, bytes)):
+    # Map keys, set order and byte codes cannot assign pressures or FCA roles.
+    if isinstance(values, (Mapping, Set, str, bytes, bytearray)) or (
+        isinstance(values, memoryview) and values.itemsize == 1
+    ):
         raise ValueError(f"{name} requires ordered values")
     try:
         return list(values)
@@ -168,6 +170,14 @@ def prepare_study(*, pressures_psi, fca_pairs_in=FCA_PAIRS_IN):
     return result
 
 
+def _unique_fields(pairs):
+    """Refuse repeated fields before JSON decoding discards an input."""
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate study configuration field")
+    return fields
+
+
 def main(argv=None):
     """Write strict deterministic JSON; reuse identical files, refuse replacement."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -175,7 +185,9 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        config = json.loads(args.config.read_text(encoding="utf-8"))
+        config = json.loads(
+            args.config.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields
+        )
         result = prepare_study(**config)
         payload = (json.dumps(result, indent=2, allow_nan=False) + "\n").encode("utf-8")
         if args.output.exists():
