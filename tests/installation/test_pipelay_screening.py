@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import asdict
+from pathlib import Path
 
 import pytest
 
@@ -171,6 +172,18 @@ def test_pressure_rejects_invalid_domain(key, bad):
     args[key] = bad
     with pytest.raises(ValueError):
         pressure_screen(**args)
+
+
+GUIDE = Path(__file__).resolve().parents[2] / "docs/domains/installation/pipelay-screening.md"
+
+
+def test_guide_distinguishes_measured_and_applied_ovality():
+    for measured in (0.002, 0.004):
+        result = pressure_screen(**{**pressure_inputs(), "ovality": measured})
+        assert result.applied_ovality == 0.005
+        assert result.collapse_pa == pytest.approx(22.943424742e6)
+    text = GUIDE.read_text(encoding="utf-8").split("## Ovality carry-over")[1].split("##")[0]
+    assert "applied ovality" in text and "0.005" in text
 
 
 def test_ovality_floor_and_increase_are_reported():
@@ -399,6 +412,30 @@ def test_citation_unconfigured_wiki_stops_calculation(citation_wiki, monkeypatch
     assert error.value.code_id == "DNVGL-ST-F101"
 
 
+@pytest.mark.parametrize("conflict", [
+    "source_project: sample\nsource_project: null",
+    "revision: 2021",
+    "section: unexpected",
+])
+def test_duplicate_provenance_stops_calculation(citation_wiki, conflict):
+    path = citation_wiki / CITATION_RECORDS[0]["wiki_path"]
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("---\n", f"---\n{conflict}\n", 1), encoding="utf-8")
+    with pytest.raises(CitationResolutionError, match="invalid_frontmatter"):
+        pressure_screen(**pressure_inputs())
+
+
+def test_legacy_locators_are_assumptions():
+    pressure = pressure_screen(**pressure_inputs())
+    strain = displacement_controlled_check(**dcc_inputs())
+    assert "assumed" in pressure.citations[0].note.lower()
+    assert "assumed" in strain.citations[0].note.lower()
+    assert "equation (41)" in strain.citations[0].note
+    guide = " ".join(GUIDE.read_text(encoding="utf-8").split())
+    assert "DNV section numbers in Table 1 are assumed" in guide
+    assert "Page 57 and equation (41) are assumed" in guide
+
+
 def test_citation_malformed_frontmatter_stops_calculation(citation_wiki):
     path = citation_wiki / CITATION_RECORDS[0]["wiki_path"]
     text = path.read_text(encoding="utf-8")
@@ -431,7 +468,6 @@ def test_citation_nested_metadata_cannot_mask_top_level(citation_wiki, record_in
 def test_example_uses_validated_sidecars_with_synthetic_metadata():
     import json
     import runpy
-    from pathlib import Path
 
     example = Path(__file__).resolve().parents[2] / "examples/workflows/pipelay-screening/example.py"
     payload = runpy.run_path(example.as_posix())["worked_example"]()
