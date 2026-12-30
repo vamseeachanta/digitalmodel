@@ -55,9 +55,16 @@ git diff --cached --stat
 Use this command when the branch still has the old YAML and main has
 the module files. The helper compares the branch with the merge base in
 Git's index. It accepts CRLF checkouts and refuses local edits or file
-names that differ only in case. It checks the planned YAML, writes the
-changed files and joins them again from disk. It stages the resolution
-and removes the old map only if the two joined documents match.
+names that differ only in case.
+
+Every family must retain a nonempty list of implementations with a
+`module` on each row. If main and the branch together remove the last
+implementation, both migration commands name the family and stop before
+writing or staging anything. Resolve the removals by hand.
+
+After checking the joined YAML, a live migration writes the changed files
+and joins them again from disk. It stages the resolution and removes the
+old map only if the two joined documents match.
 
 Migration transfers literal YAML blocks. If main replaced an alias with
 a literal, changing its former anchor on the branch leaves that literal

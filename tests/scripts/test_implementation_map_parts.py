@@ -187,6 +187,47 @@ def test_migrate_refuses_competing_or_unsafe_edits(tmp_path, branch):
     assert run(tmp_path, "join") == main.encode()
 
 
+@pytest.mark.parametrize("dry", [True, False])
+def test_migrate_refuses_removals_that_together_empty_a_family(tmp_path, dry):
+    from scripts.reusable import implementation_map as registry
+
+    doc = yaml.safe_load(SAMPLE.replace("what: *note", "what: Load"))
+    family = doc["families"][0]
+    load, force, other = family["implementations"]
+    base = yaml.safe_dump(doc, sort_keys=False)
+    family["implementations"] = [force]
+    main = yaml.safe_dump(doc, sort_keys=False)
+    family["implementations"] = [load, other]
+    branch = yaml.safe_dump(doc, sort_keys=False)
+    merge_index(tmp_path, main, branch, base)
+    index = git(tmp_path, "ls-files", "-s")
+    before = registry.read_parts(tmp_path)
+
+    with pytest.raises(ValueError, match="scour.*implementations"):
+        registry.migrate(tmp_path, dry)
+
+    assert git(tmp_path, "ls-files", "-s") == index
+    assert (tmp_path / OLD).read_text() == branch
+    assert registry.read_parts(tmp_path) == before
+
+
+@pytest.mark.parametrize(
+    "body",
+    [None, "", "[]", "null", ".nan", "{}", "# comment", "- null", "- path: a.py"],
+)
+def test_join_rejects_missing_or_invalid_implementation_lists(body):
+    from scripts.reusable import implementation_map as registry
+
+    template = "families:\n- id: scour\n  implementations:\n# include scour\n"
+    if body is None:
+        template = template.replace("  implementations:\n", "")
+    parts = {registry.TEMPLATE: template}
+    if body:
+        parts["pile.yaml"] = f"scour: |2\n    {body}\n"
+    with pytest.raises(ValueError, match="scour.*implementations"):
+        registry.join_parts(parts)
+
+
 def test_inventory_excludes_all_registry_parts(tmp_path):
     from scripts.generate_implementation_map import inventory
 
@@ -368,8 +409,6 @@ def test_join_refuses_unrecognised_part(tmp_path):
 
 
 def test_split_requires_a_family_and_module_column():
-    import numpy as np
-
     from scripts.reusable import implementation_map as registry
 
     for invalid in (
@@ -381,6 +420,16 @@ def test_split_requires_a_family_and_module_column():
     ):
         with pytest.raises(ValueError):
             registry.split_map(invalid)
+
+
+def test_registry_inputs_require_text_and_migration_requires_a_path(tmp_path):
+    import numpy as np
+
+    from scripts.reusable import implementation_map as registry
+
+    parts = registry.split_map(SAMPLE)
+    with pytest.raises(TypeError):
+        registry.join_parts(parts | {np.int32(1): "{}\n"})
     for invalid in (
         True,
         np.bool_(True),
@@ -394,3 +443,16 @@ def test_split_requires_a_family_and_module_column():
     ):
         with pytest.raises(TypeError):
             registry.split_map(invalid)
+        with pytest.raises(TypeError):
+            registry.load(invalid)
+        with pytest.raises(TypeError):
+            registry.join_parts(invalid)
+        with pytest.raises(TypeError):
+            registry.join_parts(parts | {"extra.yaml": invalid})
+        with pytest.raises(TypeError):
+            registry.join_parts(parts | {registry.TEMPLATE: invalid})
+        with pytest.raises(TypeError):
+            registry.migrate(invalid, dry=True)
+        if not isinstance(invalid, bool):
+            with pytest.raises(TypeError):
+                registry.migrate(tmp_path, dry=invalid)

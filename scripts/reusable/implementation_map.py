@@ -63,8 +63,25 @@ class InventorySafeLoader(SafeLoader):
         return super().construct_mapping(node, deep=deep)
 
 
-def load(text: str):
-    return yaml.load(text, Loader=InventorySafeLoader)
+def load(text: str) -> dict:
+    """Read inventory YAML text with nonempty families of module-labelled rows."""
+    if not isinstance(text, str):
+        raise TypeError("expected YAML text")
+    doc = yaml.load(text, Loader=InventorySafeLoader)
+    families = doc.get("families") if isinstance(doc, dict) else None
+    if not isinstance(families, list) or not families:
+        raise ValueError("expected a nonempty families list")
+    for family in families:
+        if not isinstance(family, dict) or not isinstance(family.get("id"), str):
+            raise ValueError("expected a family with a text id")
+        rows = family.get("implementations")
+        if not isinstance(rows, list) or not rows:
+            raise ValueError(f"{family['id']} needs a nonempty implementations list")
+        for row in rows:
+            if not isinstance(row, dict) or "module" not in row:
+                raise ValueError(f"{family['id']} needs implementations with a module")
+            _filename(row["module"])
+    return doc
 
 
 def _filename(module: str) -> str:
@@ -83,7 +100,10 @@ def _encode(blocks: dict[str, str]) -> str:
 
 
 def _blocks(text: str) -> dict[str, str]:
-    blocks = load(text)
+    """Read a module's YAML text before its blocks have been joined."""
+    if not isinstance(text, str):
+        raise TypeError("expected YAML text")
+    blocks = yaml.load(text, Loader=InventorySafeLoader)
     if not isinstance(blocks, dict):
         raise ValueError("expected a mapping of section names to YAML blocks")
     for key, body in blocks.items():
@@ -95,7 +115,17 @@ def _blocks(text: str) -> dict[str, str]:
 
 
 def join_parts(parts: dict[str, str]) -> str:
-    """Numbered runs retain snapshot order. New modules sort by path after them."""
+    """Join a dictionary of text paths to YAML text, including the manifest.
+
+    Numbered runs retain snapshot order. New modules sort by path after them.
+    """
+    if not isinstance(parts, dict) or not all(
+        isinstance(path, str) and isinstance(content, str)
+        for path, content in parts.items()
+    ):
+        raise TypeError("expected a dictionary of text part names and YAML text")
+    if TEMPLATE not in parts:
+        raise ValueError("missing map manifest")
     template = parts[TEMPLATE]
     slots = SLOT.findall(template)
     if not slots or len(slots) != len(set(slots)):
@@ -121,7 +151,10 @@ def join_parts(parts: dict[str, str]) -> str:
         body = "".join(text for _, _, text in sorted(sections[section]))
         return body if section == "rejected_candidates" else indent(body, "  ")
 
-    return SLOT.sub(insert, template)
+    # Independent removals can leave valid YAML with a null implementations list.
+    joined = SLOT.sub(insert, template)
+    load(joined)
+    return joined
 
 
 def read_parts(root: Path) -> dict[str, str]:
@@ -152,15 +185,7 @@ def read_map(root: Path = ROOT) -> dict:
 
 def split_map(text: str) -> dict[str, str]:
     """Split YAML text with nonempty families and module-labelled rows."""
-    if not isinstance(text, str):
-        raise TypeError("expected YAML text")
     doc = load(text)
-    if (
-        not isinstance(doc, dict)
-        or not isinstance(doc.get("families"), list)
-        or not doc["families"]
-    ):
-        raise ValueError("expected a nonempty families list")
     tree = yaml.compose(text, Loader=SafeLoader)
     nodes = {key.value: value for key, value in tree.value}
     lines = text.splitlines(keepends=True)
@@ -190,18 +215,11 @@ def split_map(text: str) -> dict[str, str]:
         packs = nodes["agent_packs"]
         extract("agent_packs", packs, doc["agent_packs"])
     for family, node in zip(doc["families"], nodes["families"].value, strict=True):
-        if not isinstance(family, dict) or not isinstance(family.get("id"), str):
-            raise ValueError("expected a family with a text id")
-        rows = family.get("implementations")
-        if not isinstance(rows, list) or not all(
-            isinstance(row, dict) and "module" in row for row in rows
-        ):
-            raise ValueError(f"{family['id']} needs implementations with a module")
         entries = {key.value: value for key, value in node.value}["implementations"]
         extract(
             family["id"],
             entries,
-            (entry["module"] for entry in rows),
+            (entry["module"] for entry in family["implementations"]),
         )
     if doc.get("rejected_candidates"):
         rejected = nodes["rejected_candidates"]
@@ -273,7 +291,9 @@ def _by_section(blocks):
 
 
 def migrate(root: Path, dry: bool) -> None:
-    """Migrate a resolved checkout with a legacy modify/delete conflict, or preview it."""
+    """Resolve a legacy modify/delete conflict at a checkout Path, previewing if dry is True."""
+    if not isinstance(root, Path):
+        raise TypeError("root must be a checkout Path")
     if not isinstance(dry, bool):
         raise TypeError("dry must be a boolean")
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -336,7 +356,6 @@ def migrate(root: Path, dry: bool) -> None:
         if blocks != original_blocks:
             changes[path] = _encode(blocks)
     expected = join_parts(current | changes)
-    load(expected)
     write_parts(root, changes, dry=dry)
     for path in sorted(changes):
         print(f"{PARTS}/{path}")
@@ -376,9 +395,7 @@ def main():
             count = sum(len(family["implementations"]) for family in families)
             print(f"{len(families)} families and {count:,} entries")
         else:
-            text = joined_text(root)
-            load(text)
-            sys.stdout.buffer.write(text.encode())
+            sys.stdout.buffer.write(joined_text(root).encode())
     except (
         OSError,
         ValueError,
