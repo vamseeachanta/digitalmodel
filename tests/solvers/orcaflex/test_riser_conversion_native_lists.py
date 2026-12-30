@@ -160,6 +160,7 @@ def test_time_form_axial_drag_rejected_at_load(tmp_path, token, encoding):
 @pytest.mark.parametrize("token", ["12:30:00", "1:02.5", "!!int 1:02"])
 def test_generated_riser_rejects_time_form_axial_drag(tmp_path, token):
     spec = _spec("a01_catenary_riser")
+    spec["generic"]["general_properties"].update(RestartStateRecordingTest="", StartTime=None)
     spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial=0.04)
     model = tmp_path / "generic"
     _generated(spec, model)
@@ -167,6 +168,7 @@ def test_generated_riser_rejects_time_form_axial_drag(tmp_path, token):
     text = objects.read_text(encoding="utf-8").replace(
         "RestartStateRecordingTest: ''", "RestartStateRecordingTest:"
     )
+    assert "RestartStateRecordingTest:\n" in text
     objects.write_text(text, encoding="utf-8")
     master = model / "master.yml"
     extracted = GeneratedModelExtractor(master).extract()
