@@ -45,11 +45,8 @@ logger = logging.getLogger(__name__)
 _FORCE_UNIT = re.compile(
     r"\b(?:(?:da|[a-zA-Zµμ])?N"
     r"|(?i:kpf|k?lb[fs]?|kip[fs]?|kgf|tef|tf|ozf|dyn|dyne|poundal|kp|kilopond"
-    r"|(?:pound|ton|tonne|kilogram)s?[ -]force|(?:kilo|mega)?newtons?))\b"
+    r"|tonnes?|(?:pound|ton|kilogram)s?[ -]force|(?:kilo|mega)?newtons?))\b"
     r"(?:\s*[/·*^]\s*\w+)?"
-)
-_LOCATION_WORD = re.compile(
-    r"\b(?:vessel|end|fst|fairlead|port|starboard|bow|stern|fore|aft)\b", re.I
 )
 
 
@@ -189,8 +186,9 @@ class ProductionDataHandler:
 
         Supply nonblank directory names without NUL characters and a Boolean
         sampling flag. Time and tension samples must be finite real numbers.
-        Vessel and end descriptions may accompany a kN declaration.
-        Unitless legacy tension headers assume kN.
+        Location and component descriptions may accompany kN. Reject other
+        force declarations, including bare tonne and tonnes. Legacy headers
+        assume kN unless a bracketed single token leaves the unit ambiguous.
         """
         for name, value in (("config_name", config_name), ("ref_dir", ref_dir)):
             if not isinstance(value, str) or not value.strip() or "\0" in value:
@@ -237,11 +235,10 @@ class ProductionDataHandler:
         # the header cannot override a conflicting force declaration.
         header = tension_col.replace("_", " ")
         units = _FORCE_UNIT.findall(header)
-        # A bracketed label with no location is an explicit unit, even if
-        # the symbol is unfamiliar.
-        labels = re.findall(r"[(\[]([^()\[\]]*)[)\]]", header)
-        units.extend(label.strip() for label in labels if not _LOCATION_WORD.search(label))
-        if any(unit != "kN" for unit in units):
+        # Without a force declaration, a lone symbol such as (unknown)
+        # could be an unsupported unit. With kN, other labels describe the load.
+        ambiguous = not units and re.search(r"[(\[]\s*[^()\[\]\s]+\s*[)\]]", header)
+        if ambiguous or any(unit != "kN" for unit in units):
             raise ValueError(f"Expected tension in kN, got {tension_col!r}")
         return finite_values("time", time_data), finite_values("tension", tension_data)
 
