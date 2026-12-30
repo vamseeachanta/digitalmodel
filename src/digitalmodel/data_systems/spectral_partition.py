@@ -47,8 +47,11 @@ range and is returned in ``excluded_centres_hz``, not summed.
 from __future__ import annotations
 
 import math
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Sequence
+
+from digitalmodel.common import validate
 
 _ROOT = Path(__file__).resolve().parents[3]
 
@@ -89,19 +92,45 @@ NDBC_SEP_FREQ_MISSING = 9.999
 NDBC_LOWEST_SUMMED_HZ = 0.0325
 """Lowest band centre in NDBC's WVHT summation (wavecalc page above)."""
 
+NDBC_HIGHEST_SUMMED_HZ = 0.485
+"""Highest band centre in NDBC's WVHT summation (wavecalc page above)."""
+
 NDBC_FIRST_LOWER_EDGE_HZ = 0.030
 """Lower edge of the 0.0325 Hz band: 0.0325 - 0.005 / 2 (0.005 Hz low-frequency bandwidth)."""
 
 _MISSING = 999.0
 
 
+def _numbers(name: str, values: Sequence[float]) -> list[float]:
+    try:
+        return [validate.real(name, value) for value in values]
+    except TypeError as exc:
+        raise ValueError(f"{name} must contain real numbers") from exc
+
+
+def _lines(path: str | Path) -> list[str]:
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    if not lines:
+        raise ValueError(f"{path}: empty NDBC file")
+    return lines
+
+
+def _density(values: list[float]) -> list[float] | None:
+    if any(not math.isfinite(v) or v < 0 for v in values):
+        raise ValueError("spectral density must be finite and non-negative")
+    return None if any(v >= _MISSING for v in values) else values
+
+
 def ndbc_band_edges(centres_hz: Sequence[float],
                     first_lower_edge_hz: float = NDBC_FIRST_LOWER_EDGE_HZ) -> list[float]:
     """Contiguous band edges with each centre in the middle of its band."""
-    edges = [float(first_lower_edge_hz)]
-    for centre in centres_hz:
-        upper = 2.0 * float(centre) - edges[-1]
-        if not upper > float(centre) > edges[-1]:
+    try:
+        edges = [validate.non_negative("first_lower_edge_hz", first_lower_edge_hz)]
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    for centre in _numbers("centres_hz", centres_hz):
+        upper = 2.0 * centre - edges[-1]
+        if not upper > centre > edges[-1]:
             raise ValueError(
                 f"band centre {centre} Hz cannot lie in the middle of a band starting at "
                 f"{edges[-1]:.6g} Hz")
@@ -115,12 +144,13 @@ def read_ndbc_swden(path: str | Path,
 
     A record with any 999.00 density is kept with ``density_m2_per_hz`` None.
     """
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    lines = _lines(path)
     header = lines[0].split()
     if header[:5] != ["#YY", "MM", "DD", "hh", "mm"]:
         raise ValueError(f"{path}: not an NDBC spectral density header")
     all_centres = [float(x) for x in header[5:]]
     keep = [i for i, c in enumerate(all_centres) if c >= NDBC_LOWEST_SUMMED_HZ]
+    keep = [i for i in keep if all_centres[i] <= NDBC_HIGHEST_SUMMED_HZ]
     centres = [all_centres[i] for i in keep]
     records = []
     for line in lines[1:]:
@@ -131,13 +161,13 @@ def read_ndbc_swden(path: str | Path,
             raise ValueError(f"{path}: row has {len(parts)} fields, header {5 + len(all_centres)}")
         yy, mo, dd, hh, mm = parts[:5]
         values = [float(parts[5 + i]) for i in keep]
-        density = None if any(v >= _MISSING for v in values) else values
+        density = _density(values)
         records.append({"time_utc": f"{yy}-{mo}-{dd}T{hh}:{mm}:00Z",
                         "density_m2_per_hz": density})
     return {
         "centres_hz": centres,
         "edges_hz": ndbc_band_edges(centres, first_lower_edge_hz),
-        "excluded_centres_hz": [c for c in all_centres if c < NDBC_LOWEST_SUMMED_HZ],
+        "excluded_centres_hz": [c for i, c in enumerate(all_centres) if i not in keep],
         "records": records,
     }
 
@@ -151,8 +181,8 @@ def read_ndbc_data_spec(path: str | Path, *, centres_hz: Sequence[float],
     0.0005 Hz of the frequency the file prints for that band. A Sep_Freq of 9.999
     is returned as None; a record with any 999 density has ``density_m2_per_hz`` None.
     """
-    centres = [float(c) for c in centres_hz]
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    centres = _numbers("centres_hz", centres_hz)
+    lines = _lines(path)
     if lines[0].split()[:6] != ["#YY", "MM", "DD", "hh", "mm", "Sep_Freq"]:
         raise ValueError(f"{path}: not an NDBC realtime spectral (data_spec) header")
     records = []
@@ -170,11 +200,11 @@ def read_ndbc_data_spec(path: str | Path, *, centres_hz: Sequence[float],
                 raise ValueError(
                     f"{path}: printed frequency {freq} Hz does not match band centre {centre} Hz")
         yy, mo, dd, hh, mm = parts[:5]
-        sep = float(parts[5])
+        sep = validate.positive("separation_frequency_hz", float(parts[5]))
         records.append({
             "time_utc": f"{yy}-{mo}-{dd}T{hh}:{mm}:00Z",
             "separation_frequency_hz": None if sep >= NDBC_SEP_FREQ_MISSING else sep,
-            "density_m2_per_hz": None if any(v >= _MISSING for v in values) else values,
+            "density_m2_per_hz": _density(values),
         })
     return {"centres_hz": centres,
             "edges_hz": ndbc_band_edges(centres, first_lower_edge_hz),
@@ -182,7 +212,7 @@ def read_ndbc_data_spec(path: str | Path, *, centres_hz: Sequence[float],
 
 
 def _read_ndbc_spec_summary(path: str | Path) -> dict[str, dict[str, float | None]]:
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    lines = _lines(path)
     names = lines[0].lstrip("#").split()
     if names[:5] != ["YY", "MM", "DD", "hh", "mm"] or not {"WVHT", "SwH", "WWH"} <= set(names):
         raise ValueError(f"{path}: not an NDBC realtime wave summary (spec) header")
@@ -191,22 +221,31 @@ def _read_ndbc_spec_summary(path: str | Path) -> dict[str, dict[str, float | Non
         parts = line.split()
         if not parts or parts[0].startswith("#"):
             continue
+        if len(parts) != len(names):
+            raise ValueError(f"{path}: row has {len(parts)} fields, header {len(names)}")
         row = dict(zip(names, parts))
         key = "{}-{}-{}T{}:{}:00Z".format(*parts[:5])
-        out[key] = {k: (None if row[k] == "MM" else float(row[k]))
-                    for k in ("WVHT", "SwH", "WWH")}
+        heights = {k: (None if row[k] == "MM" else validate.non_negative(k, float(row[k])))
+                   for k in ("WVHT", "SwH", "WWH")}
+        if key in out and out[key] != heights:
+            raise ValueError(f"{path}: conflicting heights at {key}")
+        out[key] = heights
     return out
 
 
 def _minus_minutes(time_utc: str, minutes: int) -> str:
     from datetime import datetime, timedelta
-    t = datetime.strptime(time_utc, "%Y-%m-%dT%H:%M:%SZ") - timedelta(minutes=minutes)
+    try:
+        t = datetime.strptime(time_utc, "%Y-%m-%dT%H:%M:%SZ") - timedelta(minutes=minutes)
+    except OverflowError as exc:
+        raise ValueError("spec_lag_minutes moves the record outside the date range") from exc
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _print_step(value: float) -> float:
     # NDBC prints heights to 0.1 m; half-up rounding of the computed value
-    return math.floor(value * 10.0 + 0.5) / 10.0
+    # Remove sub-picometre band-edge roundoff before deciding a half step.
+    return math.floor(round(value * 10.0, 12) + 0.5) / 10.0
 
 
 def compare_reported_split(spectra: dict[str, Any], spec_path: str | Path, *,
@@ -218,6 +257,10 @@ def compare_reported_split(spectra: dict[str, Any], spec_path: str | Path, *,
     summary row at :10 and :40). A record without Sep_Freq, densities or a
     summary row is listed in ``unpaired_times_utc``.
     """
+    if (isinstance(spec_lag_minutes, bool) or not isinstance(spec_lag_minutes, Integral)
+            or spec_lag_minutes < 0):
+        raise ValueError("spec_lag_minutes must be a non-negative integer")
+    spec_lag_minutes = int(spec_lag_minutes)
     summary = _read_ndbc_spec_summary(spec_path)
     matched = {"WVHT": 0, "SwH": 0, "WWH": 0}
     rows, unpaired = [], []
@@ -266,6 +309,15 @@ def partition_heights(centres_hz: Sequence[float], density_m2_per_hz: Sequence[f
                       separation_frequency_hz: float,
                       edges_hz: Sequence[float]) -> dict[str, Any]:
     """Total, swell and wind-sea Hs (4 sqrt(m0)) and peak periods of one spectrum."""
+    centres_hz = _numbers("centres_hz", centres_hz)
+    density_m2_per_hz = _numbers("density_m2_per_hz", density_m2_per_hz)
+    edges_hz = _numbers("edges_hz", edges_hz)
+    if edges_hz and edges_hz[0] < 0:
+        raise ValueError("edges_hz must start at a non-negative frequency")
+    try:
+        separation_frequency_hz = validate.finite("separation_frequency_hz", separation_frequency_hz)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if len(edges_hz) != len(centres_hz) + 1:
         raise ValueError("edges_hz must hold one more value than centres_hz")
     if len(density_m2_per_hz) != len(centres_hz):
