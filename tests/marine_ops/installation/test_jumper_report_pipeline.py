@@ -3,9 +3,13 @@ import inspect
 from pathlib import Path
 
 import pytest
+import yaml
 from bs4 import BeautifulSoup
 
 from digitalmodel.marine_ops.installation.jumper_installation import PipelineConfig, run_pipeline
+from digitalmodel.marine_ops.installation.jumper_report import build_installation_report
+from digitalmodel.solvers.orcaflex.reporting import OrcaFlexAnalysisReport
+from digitalmodel.solvers.orcaflex.reporting.section_builders import _build_header_html
 
 SPECS = Path(__file__).resolve().parents[3] / "docs/domains/orcaflex/subsea/jumper/installation"
 NAMES = ["gom_tieback_mf_plet", "gom_tieback_plet_plem"]
@@ -66,6 +70,39 @@ def test_real_splash_zone_failure(tmp_path):
     assert output.go_no_go.overall_state.value in soup.select_one("#executive-summary").get_text()
     assert "NO_GO" in soup.select_one("#header").get_text()
     assert "NO CHECKS" not in soup.select_one("#header").get_text()
+
+
+def test_failed_design_check_overrides_installation_go(tmp_path):
+    spec = yaml.safe_load((SPECS / NAMES[0] / "spec.yml").read_text(encoding="utf-8"))
+    spec["environment"]["metocean"]["wave"]["significant"] = 0.5
+    # Clear the bend-radius warning and supply the most loaded sling tension.
+    spec["pipe"]["bend_radius"] = 1.5
+    for crane in spec["crane_configuration"].values():
+        crane["ddf"] = 1.4
+    path = tmp_path / "spec.yml"
+    path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    output = run_pipeline(str(path), str(tmp_path), go_no_go_criteria={"sling_static_load_te": 47.2})
+    installation = build_installation_report(output)
+    assert installation.jumper_installation["decision"] == "GO"
+    assert 'badge-pass">GO<' in _build_header_html(installation)
+    report = OrcaFlexAnalysisReport(
+        **installation.model_dump(exclude={"design_checks"}),
+        design_checks={"code": "design", "checks": [{"name": "Stress", "uc": 1.2}]},
+    )
+    assert report.overall_pass is False
+    header = BeautifulSoup(_build_header_html(report), "html.parser")
+    assert [badge.text for badge in header.select(".badge-fail")] == ["FAIL"]
+    assert not header.select(".badge-pass")
+
+
+@pytest.mark.parametrize("decision", [None, float("nan"), True, "", "unknown"])
+def test_header_rejects_invalid_installation_decision(decision):
+    report = OrcaFlexAnalysisReport(
+        project_name="Lift", structure_id="J", structure_type="jumper",
+        jumper_installation={"decision": decision},
+    )
+    with pytest.raises((TypeError, ValueError)):
+        _build_header_html(report)
 
 
 def test_report_write_failure_surfaces(tmp_path, monkeypatch):

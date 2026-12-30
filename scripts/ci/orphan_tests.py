@@ -200,6 +200,18 @@ def under_roots(files, roots):
 
 
 def selected_paths(command, files, ignored, root):
+    """Select candidate files for a literal pytest command under a Path root.
+
+    Files and collect_ignore entries are collections of relative POSIX path strings.
+    """
+    if not isinstance(command, str) or not isinstance(root, Path):
+        raise TypeError("expected a pytest command string and a Path root")
+    for paths in (files, ignored):
+        if not isinstance(paths, (set, frozenset, list, tuple)) or not all(
+            isinstance(path, str) and path and not path.startswith("/") and "\0" not in path
+            for path in paths
+        ):
+            raise TypeError("expected a collection of relative path strings")
     tokens = shlex.split(command, comments=True)
     if not tokens or "pytest" not in tokens:
         raise ValueError("expected pytest invocation")
@@ -211,8 +223,9 @@ def selected_paths(command, files, ignored, root):
         prefix = prefix[:-2]
     if prefix and prefix[:2] != ["uv", "run"] or any(t in {"&&", "||", ";", "|"} for t in prefix):
         raise ValueError("unresolved pytest launcher")
+    root = Path(os.path.abspath(root))
     args = iter(tokens[start:])
-    includes, excludes = [], []
+    includes, excludes = set(), set(ignored)
     for arg in args:
         if arg in {"-p", "-m", "-k"}:
             next(args)
@@ -222,7 +235,7 @@ def selected_paths(command, files, ignored, root):
                 raise ValueError(f"unresolved pytest exclusion {operand!r}")
             # Match pytest's lexical absolute path, including parent segments.
             excluded = Path(os.path.abspath(root / operand))
-            excludes.append(excluded.relative_to(root.absolute()).as_posix())
+            excludes.add(excluded.relative_to(root).as_posix())
         elif re.fullmatch(r"-(?:[qvx]+|r\w+)|--no-header|--(?:tb|basetemp|cov(?:-[\w-]+)?)=.+", arg):
             continue
         elif arg.startswith("-") or re.search(r"[$;&|`<>]", arg):
@@ -235,11 +248,20 @@ def selected_paths(command, files, ignored, root):
             matches = [root] if operand == "." else list(root.glob(operand))
             if not matches:
                 raise ValueError(f"missing pytest operand {operand!r}")
-            includes.extend(path.relative_to(root).as_posix() for path in matches)
+            includes.update(Path(os.path.abspath(path)).relative_to(root).as_posix() for path in matches)
     selected = under_roots(files, includes or ["."])
-    # Explicit files override collect_ignore, but never the command's --ignore.
-    selected.difference_update(under_roots(selected, excludes))
-    return selected - (under_roots(selected, ignored) - set(includes))
+    # Pytest starts at each initial path. Only ignores encountered while
+    # descending from there can prune a file, including nested exclusions.
+    for name in under_roots(selected, excludes):
+        path = Path(name)
+        for entry in (path, *path.parents):
+            prefix = entry.as_posix()
+            if prefix in includes:
+                break
+            if prefix in excludes:
+                selected.remove(name)
+                break
+    return selected
 
 
 def domain_commands(root, text):

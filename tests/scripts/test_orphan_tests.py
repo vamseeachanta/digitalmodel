@@ -59,7 +59,22 @@ def test_selector_matches_directory_boundaries_and_explicit_ignored_files(tmp_pa
     assert audit.selected_paths("pytest tests/a/test_x.py tests/ab --ignore=tests/ab/test_y.py",
                                 files, {"tests/a"}, tmp_path) == {"tests/a/test_x.py", "tests/ab/test_x.py"}
     assert audit.selected_paths("pytest", files, set(), tmp_path) == files
-    assert audit.selected_paths("pytest . --ignore=.", files, set(), tmp_path) == set()
+    assert audit.selected_paths("pytest . --ignore=.", files, set(), tmp_path) == files
+
+
+@pytest.mark.parametrize(("operand", "expected"), [
+    ("tests/a --ignore=tests/a/b/..", {"tests/a/test_one.py", "tests/a/b/test_nested.py"}),
+    ("tests/a/test_one.py --ignore=tests/a/b/../test_one.py", {"tests/a/test_one.py"}),
+    ("tests/a --ignore=tests --ignore=tests/a/b", {"tests/a/test_one.py"}),
+    ("tests/a/b/.. --ignore=tests/a/b", {"tests/a/test_one.py"}),
+])
+def test_ignore_skips_discovery_but_not_initial_paths(tmp_path, operand, expected):
+    files = {"tests/test_root.py", "tests/a/test_one.py", "tests/a/b/test_nested.py"}
+    for name in files:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    assert audit.selected_paths(f"pytest {operand}", files, set(), tmp_path) == expected
 
 
 @pytest.mark.parametrize("operand", ["tests/**/test_*.py", "tests/ --ignore=tests/a/b/../test_one.py"])
@@ -78,6 +93,17 @@ def test_automatic_coverage_respects_shell_and_pytest_paths(selection_tree, oper
     else:
         assert not data["unknown"]
         assert data["automatic_orphans"] == ["tests/a/test_one.py"]
+
+
+def test_invalid_selector_inputs_are_refused(tmp_path):
+    with pytest.raises(TypeError):
+        audit.selected_paths(None, set(), set(), tmp_path)
+    with pytest.raises(TypeError):
+        audit.selected_paths("pytest", {float("nan")}, set(), tmp_path)
+    with pytest.raises(TypeError):
+        audit.selected_paths("pytest", set(), {False}, tmp_path)
+    with pytest.raises(TypeError):
+        audit.selected_paths("pytest", set(), set(), None)
 
 
 def test_file_selection_across_triggers(selection_tree):

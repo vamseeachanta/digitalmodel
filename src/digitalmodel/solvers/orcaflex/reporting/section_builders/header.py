@@ -4,18 +4,32 @@ Report header and navigation builder.
 from ..models import OrcaFlexAnalysisReport
 from .utils import _escape
 
+_INSTALLATION_BADGES = {
+    "GO": "badge-pass",
+    "NO_GO": "badge-fail",
+    "MARGINAL": "badge-warning",
+    "not evaluated": "badge-warning",
+}
+
 
 def _build_header_html(report: OrcaFlexAnalysisReport) -> str:
-    """Builds the report header and sticky navigation bar."""
-    status = report.overall_pass
+    """Render a validated report with an optional installation adapter decision."""
+    if not isinstance(report, OrcaFlexAnalysisReport):
+        raise TypeError("expected an OrcaFlexAnalysisReport")
+    decision = None
     if report.jumper_installation is not None:
-        decision = report.jumper_installation["decision"]
-        pass_badge = {"GO": "badge-pass", "NO_GO": "badge-fail"}.get(decision, "badge-warning")
+        decision = report.jumper_installation.get("decision")
+        if not isinstance(decision, str) or decision not in _INSTALLATION_BADGES:
+            raise ValueError("invalid jumper installation decision")
+
+    status = report.overall_pass
+    if status is False:
+        pass_badge, pass_text = "badge-fail", "FAIL"
+    elif decision is not None:
+        pass_badge = _INSTALLATION_BADGES[decision]
         pass_text = _escape(decision)
     elif status is True:
         pass_badge, pass_text = "badge-pass", "ALL PASS"
-    elif status is False:
-        pass_badge, pass_text = "badge-fail", "FAIL"
     else:
         pass_badge, pass_text = "badge-warning", "NO CHECKS"
     
