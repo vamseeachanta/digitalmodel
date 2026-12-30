@@ -185,6 +185,71 @@ def test_solid_fin_cannot_mask_a_flat_component(tmp_path: Path) -> None:
     assert _region(data, "fin")["wetted_area_external_m2"] == pytest.approx(8 + 6)
 
 
+@pytest.mark.parametrize("flat_first", [False, True])
+def test_float32_flat_component_cannot_inflate_fin_area(tmp_path: Path, flat_first: bool) -> None:
+    # In tenths of a metre d = b + c - a. Rounding the four heights to
+    # float32 leaves one ULP of apparent thickness over a unit square.
+    a, b = (-1, 1, 1.1), (0, 1, 1.2)
+    c, d = (-1, 2, 1.2), (0, 2, 1.3)
+    flat = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    fin = np.asarray(flat + FIN if flat_first else FIN + flat, dtype=np.float32)
+    za, zb, zc, zd = (float(np.float32(p[2])) for p in (a, b, c, d))
+    assert abs(za + zd - zb - zc) == 2**-23
+
+    with pytest.raises(ValueError, match="volume"):
+        ingest(tmp_path, appendages={"fin": fin})
+    assert not list(tmp_path.iterdir())
+
+    # Only the aft face and half of each side, top and bottom are exposed.
+    data = ingest(tmp_path, appendages={"fin": np.asarray(FIN, dtype=np.float32)}).to_dict()
+    assert _region(data, "fin")["wetted_area_external_m2"] == pytest.approx(2 + 2 * 2 + 2 * 1)
+
+
+def test_source_precision_survives_scaling_and_mixed_triangles(tmp_path: Path) -> None:
+    # The heights form an arithmetic progression in mm before storage.
+    a, b = (-1000, 1000, 1100.1), (0, 1000, 1100.2)
+    c, d = (-1000, 2000, 1100.2), (0, 2000, 1100.3)
+    flat = np.asarray([(a, b, c), (a, d, b), (a, c, d), (b, d, c)], dtype=np.float32)
+    hull = np.asarray(HULL) * 1000
+    fin = (np.asarray(FIN) * 1000).tolist() + list(flat)
+    with pytest.raises(ValueError, match="volume"):
+        ingest_triangles(hull, tmp_path, units_in="mm", forward="+x",
+                         draft_m=DRAFT, appendages={"fin": fin})
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("boxed", [False, True])
+def test_volume_gate_uses_the_source_precision_of_each_shell(boxed: bool) -> None:
+    from digitalmodel.naval_architecture.kcs_geometry import orient_consistently
+
+    # At z = 1 the float32 spacing is 2**-23. The same thickness is
+    # well resolved in float64 even beside a separate float32 fin.
+    thin = closed_box((0, 1), (1, 2), (1, 1 + 2**-23))
+    wide = np.asarray(FIN, dtype=np.float32)
+    assert len(orient_consistently(list(wide) + thin, require_volume=True)) == 24
+    narrow = np.asarray(thin, dtype=np.float32)
+    if boxed:
+        narrow = [[[np.asarray(x) for x in p] for p in face] for face in narrow]
+    with pytest.raises(ValueError, match="volume"):
+        orient_consistently(narrow, require_volume=True)
+
+
+def test_storage_roundoff_requires_one_complete_finite_face() -> None:
+    from digitalmodel.naval_architecture.kcs_geometry import _storage_roundoff
+
+    # Four float32 steps at 1 m, including a coordinate stored as a 0-d array.
+    face = [[0, 0, 0], [1, 0, 0], [0, 1, np.array(1, dtype=np.float32)]]
+    assert _storage_roundoff(face) == 4 * 2**-23
+    assert _storage_roundoff(np.ones((3, 3), dtype=np.int32)) == 0
+    for bad in (True, np.bool_(True), np.ma.masked, None, np.nan, np.inf, 1j,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "bad"):
+        face[-1][-1] = bad
+        with pytest.raises(ValueError):
+            _storage_roundoff(face)
+    with pytest.raises(ValueError):
+        _storage_roundoff(np.zeros((3, 2)))
+
+
 def test_inclined_flat_strip_is_refused_beside_a_solid_fin_in_mm(
     tmp_path: Path,
 ) -> None:

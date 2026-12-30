@@ -50,6 +50,8 @@ from typing import (
 from digitalmodel.common import validate
 from digitalmodel.naval_architecture.kcs_geometry import (
     SurfaceCheck,
+    _storage_roundoff,
+    _triangle_area,
     check_surface,
     orient_consistently,
     write_stl,
@@ -123,7 +125,9 @@ def prepare_appendage(
     ``weld_tolerance``; a finite three-component ``offset``. Booleans,
     masked entries, NaN, infinities, None, complex, time values and text are
     refused by ``digitalmodel.common.validate``. A closed body must also
-    enclose volume distinguishable from roundoff and welding movement.
+    enclose volume distinguishable from source rounding, arithmetic
+    roundoff and welding movement. Supply coordinates in their original
+    precision so that the rounding allowance can be scaled into metres.
     Supply a single file stem as the region name and a signed x or y axis.
 
     ``force`` mirrors the hull gate: an appendage that is not closed is
@@ -156,19 +160,16 @@ def prepare_appendage(
     if shift.shape != (3,):
         raise ValueError(f"offset: expected (x, y, z), got shape {shift.shape}")
     offset = (float(shift[0]), float(shift[1]), float(shift[2]))
-    tris = [tuple(tuple(p) for p in tri) for tri in coords.tolist()]  # type: ignore[misc]
-    if scale_to_m != 1.0:
-        tris = [
-            tuple(tuple(c * scale_to_m for c in p) for p in tri) for tri in tris
-        ]  # type: ignore[misc]
+    tris = [tuple(map(tuple, face)) for face in (coords * scale_to_m).tolist()]
     welded = hull_ingest.weld_vertices(tris, weld_tolerance)
     # Keep movement aligned with surviving faces. Rotation preserves distances.
     kept = []
     movements = []
-    for original, face in zip(tris, welded):
-        if _area(*face) > 0.0:
+    for source, original, face in zip(triangles, tris, welded):
+        if _triangle_area(*face) > 0.0:
             kept.append(face)
-            movements.append(max(math.dist(p, q) for p, q in zip(original, face)))
+            weld = max(math.dist(p, q) for p, q in zip(original, face))
+            movements.append(_storage_roundoff(source) * scale_to_m + weld)
     tris = hull_ingest._rotate_to_ship_axes(kept, forward)
     if not tris:
         raise hull_ingest.HullIngestError(
@@ -307,10 +308,3 @@ def _bounds(tris: Sequence[Tri]) -> Tuple[Vec3, Vec3]:
     ys = [p[1] for t in tris for p in t]
     zs = [p[2] for t in tris for p in t]
     return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
-
-
-def _area(a: Vec3, b: Vec3, c: Vec3) -> float:
-    ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
-    vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
-    nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
-    return 0.5 * (nx * nx + ny * ny + nz * nz) ** 0.5

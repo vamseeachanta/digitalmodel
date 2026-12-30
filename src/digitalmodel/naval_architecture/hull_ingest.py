@@ -59,6 +59,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+import numpy as np
+
 from digitalmodel.common import validate
 from digitalmodel.naval_architecture.kcs_geometry import (
     check_surface,
@@ -911,12 +913,27 @@ def _meshes_and_face_count(geometry, rhino3dm) -> Tuple[List[object], int]:
 
 
 def _triangles_of_mesh(mesh) -> List[Tri]:
-    verts = [(v.X, v.Y, v.Z) for v in mesh.Vertices]
+    """Read finite Rhino Point3f vertices and four integral indices per face.
+
+    The binding widens Point3f to Python floats. Retain the mesh's storage
+    precision for the volume check. Kernel tessellations bypass this reader.
+    Indices are zero-based and must refer to an existing vertex. A triangle
+    repeats the third index in the fourth position.
+    """
+    xyz = validate.finite_values(
+        "mesh coordinates", [(v.X, v.Y, v.Z) for v in mesh.Vertices]
+    )
+    if xyz.size and (xyz.shape[1:] != (3,) or np.abs(xyz).max() > np.finfo(np.float32).max):
+        raise ValueError("mesh coordinates must be finite float32 triples")
+    verts = list(map(tuple, xyz.astype(np.float32)))
+    faces = validate.non_negative_values("mesh face indices", list(mesh.Faces))
+    if faces.size and (
+        faces.shape[1:] != (4,) or (faces >= len(verts)).any()
+        or (faces != np.floor(faces)).any()
+    ):
+        raise ValueError("mesh face indices must be four integers in the vertex list")
     tris: List[Tri] = []
-    faces = mesh.Faces
-    for i in range(len(faces)):
-        face = faces[i]
-        a, b, c, d = face[0], face[1], face[2], face[3]
+    for a, b, c, d in faces.astype(int):
         tris.append((verts[a], verts[b], verts[c]))
         if d != c:                       # a quad; Rhino repeats c for triangles
             tris.append((verts[a], verts[c], verts[d]))

@@ -61,6 +61,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Tuple
 
+import numpy as np
+
 from digitalmodel.common import validate
 
 # --------------------------------------------------------------------------- #
@@ -293,6 +295,30 @@ def _dot(a: Vec3, b: Vec3) -> float:
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
+def _storage_roundoff(face: Tuple[Vec3, Vec3, Vec3]) -> float:
+    """Extra displacement for three finite real (x, y, z) vertices in source units.
+
+    The volume calculation already accounts for binary64 arithmetic. Apply
+    its four-ULP allowance to narrower coordinates before unit conversion.
+    Inspect the scalars because mixing a Python float into a mesh can widen
+    the inferred dtype of every face.
+    """
+    coords = validate.finite_values("triangle coordinates", face)
+    if coords.shape != (3, 3):
+        raise ValueError("expected three (x, y, z) vertices")
+    spacing = 0.0
+    for i, point in enumerate(face):
+        for j, x in enumerate(point):
+            dtype = getattr(x, "dtype", None)
+            if dtype is not None and dtype.kind == "f" and dtype.itemsize < 8:
+                # Use the source exponent even at the largest finite value,
+                # where np.spacing would step to infinity.
+                info = np.finfo(dtype)
+                _, exponent = math.frexp(max(abs(coords[i, j]), info.tiny))
+                spacing = max(spacing, math.ldexp(1.0, exponent - 1 - info.nmant))
+    return 4.0 * spacing
+
+
 def _require_volume(
     component: Sequence[Tuple[Vec3, Vec3, Vec3]], weld_bound: float,
 ) -> None:
@@ -347,10 +373,11 @@ def orient_consistently(
     """Give every triangle of a closed surface the same outward orientation.
 
     Accept finite real triangles of shape (N, 3, 3) and a non-negative
-    integer precision in decimal places. With ``require_volume``, each shell must
-    enclose volume above roundoff and the effect of welding. If supplied,
-    ``weld_displacements`` gives a finite non-negative maximum vertex
-    movement per triangle in the coordinate units.
+    integer precision in decimal places. The boolean ``require_volume`` checks
+    each shell against source rounding, arithmetic roundoff and welding.
+    If supplied, ``weld_displacements`` gives a finite non-negative maximum
+    vertex movement per triangle, including any rounding before placement,
+    in the coordinate units.
 
     Per-patch orientation is not sufficient and assuming it is was a real
     defect here. The four source blocks do not share an index convention, so
@@ -382,6 +409,7 @@ def orient_consistently(
         return []
     if coords.shape[1:] != (3, 3):
         raise ValueError("expected triangles of three (x, y, z) vertices")
+    source = tris
     tris = [tuple(map(tuple, face)) for face in coords.tolist()]
 
     verts: Dict[Tuple[float, ...], int] = {}
@@ -406,13 +434,16 @@ def orient_consistently(
         seen[seed] = True
         stack = [seed]
         component = []
-        weld_terms = []
+        movement_terms = []
         while stack:
             n = stack.pop()
             if require_volume:
                 component.append(tris[n][::-1] if flipped[n] else tris[n])
-                if shifts is not None and shifts[n]:
-                    weld_terms.append(float(shifts[n]) * _triangle_area(*tris[n]))
+                movement = _storage_roundoff(source[n])
+                if shifts is not None:
+                    movement += float(shifts[n])
+                if movement:
+                    movement_terms.append(movement * _triangle_area(*tris[n]))
             f = faces[n]
             if flipped[n]:
                 f = (f[2], f[1], f[0])
@@ -430,7 +461,7 @@ def orient_consistently(
                     stack.append(m)
 
         if require_volume:
-            _require_volume(component, math.fsum(weld_terms))
+            _require_volume(component, math.fsum(movement_terms))
 
     oriented = [
         (tri[2], tri[1], tri[0]) if flipped[n] else tri
