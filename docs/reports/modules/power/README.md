@@ -98,6 +98,11 @@ derated 0.8 at and over its limit, and the capacity-outage table of three
 500 kW units at q 0.02 (LOLP 0.001184 at 900 kW), both worked by hand. No
 defect found.
 
+Revision V reviews `npv`, `irr` and `payback_year` of `datacenter/campus_economics`: the
+flows -100, 60 and 60 USD million give a mid-year NPV of 3.939928 at 10 %,
+an IRR of 0.130662 and a payback of 2.667 years, all worked by hand. F26 is
+open: a cash history that is never negative gets no payback instead of 0.
+
 Rebuild from the repository root:
 
 ```sh

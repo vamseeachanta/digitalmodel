@@ -12,6 +12,7 @@ import pandas as pd
 
 from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
 
 logger = logging.getLogger(__name__)
@@ -58,12 +59,16 @@ def lift_factor(
 
     ``config`` carries ``daf_liftoff`` or ``lift_location``; without either the
     calculation refuses. The static hook load is the jumper plus the rigging.
+    Length and linear mass must be finite and positive. Rigging mass may
+    be zero. A supplied dynamic factor must be finite and at least one.
     """
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
-    mass_total = common["mass_per_meter"]["total_air_kg_per_m"] * jumper["length_m"] + rigging_kg
+    rigging_kg = non_negative("rigging_mass_kg", _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG))
+    mass = positive("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    mass_total = mass * positive("length_m", jumper["length_m"]) + rigging_kg
+    daf = getattr(config, "daf_liftoff", None)
     factor, basis = lift_dynamic_factor(
         mass_total / 1000.0,
-        getattr(config, "daf_liftoff", None),
+        positive("daf_liftoff", daf) if daf is not None else None,
         getattr(config, "lift_location", None),
     )
     return factor, basis, mass_total
@@ -181,23 +186,27 @@ def calc_phase_2_inair_bending(
     common: Dict[str, Any],
     config: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    w_air = common["weight_per_meter"]["air_n_per_m"]
-    od = common["od_m"]
-    i_steel = common["i_steel_m4"]
-    smys = common["smys_pa"]
+    """Screen bending with finite positive mass, gravity, geometry and strength.
+
+    Lift inputs follow lift_factor. A positive span override replaces the
+    fraction of the horizontal span when supplied.
+    """
+    mass = positive("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    gravity = positive("gravity_m_s2", _cfg(config, "gravity_m_s2", GRAVITY))
+    w_air = positive("air weight per metre", mass * gravity)
+    od = positive("od_m", common["od_m"])
+    i_steel = positive("i_steel_m4", common["i_steel_m4"])
+    smys = positive("smys_pa", common["smys_pa"])
 
     daf_lift, daf_basis, _ = lift_factor(jumper, common, config)
-    bending_allow = _cfg(config, "bending_allowable", BENDING_ALLOWABLE)
-    span_fraction = _cfg(config, "lift_span_fraction", LIFT_SPAN_FRACTION)
+    bending_allow = positive("bending_allowable", _cfg(config, "bending_allowable", BENDING_ALLOWABLE))
+    moment_coeff = positive("lift_moment_coeff", _cfg(config, "lift_moment_coeff", LIFT_MOMENT_COEFF))
     span_override = _cfg(config, "lift_span_m", LIFT_SPAN_M)
-    moment_coeff = _cfg(config, "lift_moment_coeff", LIFT_MOMENT_COEFF)
-
-    horizontal_span = jumper["configuration"]["horizontal_span_m"]
-    lift_span = (
-        float(span_override)
-        if span_override is not None and span_override > 0
-        else span_fraction * horizontal_span
-    )
+    if span_override is None:
+        fraction = positive("lift_span_fraction", _cfg(config, "lift_span_fraction", LIFT_SPAN_FRACTION))
+        lift_span = fraction * positive("horizontal_span_m", jumper["configuration"]["horizontal_span_m"])
+    else:
+        lift_span = positive("lift_span_m", span_override)
     w_eff = w_air * daf_lift
     m_max = w_eff * lift_span**2 / moment_coeff
     sigma = m_max * (od / 2.0) / i_steel
@@ -226,21 +235,28 @@ def calc_phase_3_splash(
     hs: float,
     config: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    g = _cfg(config, "gravity_m_s2", GRAVITY)
-    rho = _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY)
-    cs = _cfg(config, "cs_slamming", CS_PIPE)
-    cd = _cfg(config, "cd_cylinder", CD_CYLINDER)
-    v_low = _cfg(config, "v_lowering", V_LOWERING)
-    daf_splash = _checked_real(
-        _cfg(config, "daf_splash", DAF_SPLASH), "daf_splash", positive=True
+    """Screen splash loads using finite real inputs.
+
+    Gravity, density, length, diameter, mass per metre, wave height, period
+    coefficient, splash factor and crane capacity must be positive. Lowering
+    speed, rigging mass, submerged length and force coefficients may be zero.
+    """
+    g = positive("gravity_m_s2", _cfg(config, "gravity_m_s2", GRAVITY))
+    rho = positive("seawater_density_kg_m3", _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY))
+    cs = non_negative("cs_slamming", _cfg(config, "cs_slamming", CS_PIPE))
+    cd = non_negative("cd_cylinder", _cfg(config, "cd_cylinder", CD_CYLINDER))
+    v_low = non_negative("v_lowering", _cfg(config, "v_lowering", V_LOWERING))
+    daf_splash = positive("daf_splash", _cfg(config, "daf_splash", DAF_SPLASH))
+    rigging_kg = non_negative("rigging_mass_kg", _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG))
+    splash_sub = non_negative(
+        "splash_submerged_length_m", _cfg(config, "splash_submerged_length_m", SPLASH_SUBMERGED_LENGTH)
     )
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
-    splash_sub = _cfg(config, "splash_submerged_length_m", SPLASH_SUBMERGED_LENGTH)
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
 
-    od = common["od_m"]
-    length = jumper["length_m"]
-    mass_total = common["mass_per_meter"]["total_air_kg_per_m"] * length + rigging_kg
+    od = positive("od_m", common["od_m"])
+    length = positive("length_m", jumper["length_m"])
+    mass = positive("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    mass_total = mass * length + rigging_kg
     w_air = mass_total * g
     submerged_len = min(length, splash_sub)
     projected_area = od * submerged_len
