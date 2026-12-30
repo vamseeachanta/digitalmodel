@@ -1,0 +1,1 @@
+- Asset integrity reports preserve small damage increments and replace survey sheets regardless of title case. ASCII searches return file line numbers, and integer gains no longer wrap counts. Missing tables, ambiguous JSON keys and invalid grid conversions fail before reporting readings.

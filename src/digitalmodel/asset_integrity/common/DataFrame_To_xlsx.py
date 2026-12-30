@@ -5,13 +5,25 @@ import os
 import pandas as pd
 from openpyxl.styles.borders import BORDER_THIN, Border, Side
 
+
+def _single_sheet(df, data):
+    # Validate before an ExcelWriter can truncate an existing survey.
+    if not isinstance(df, (pd.DataFrame, pd.Series)):
+        raise ValueError("df must contain a table")
+    name = data.get('SheetName')
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("SheetName must be a nonempty string")
+    return name
+
+
 """
 https://xlsxwriter.readthedocs.io/working_with_pandas.html
 """
 def DataFrame_To_xlsx_xlsxwriter(df, data):
     """Write ``df`` to a new workbook ``data['FileName']``, sheet ``data['SheetName']``."""
+    name = _single_sheet(df, data)
     writer = pd.ExcelWriter(data['FileName'], engine='xlsxwriter')
-    df.to_excel(writer, sheet_name=data['SheetName'])
+    df.to_excel(writer, sheet_name=name)
     writer.close()  # public close(); private _save() left the handle open
 
 """
@@ -25,13 +37,16 @@ def DataFrame_To_xlsx_openpyxl(df, data):
     A new file is created. An existing workbook keeps its other sheets; a
     sheet of the same name is replaced (#4349).
     """
+    name = _single_sheet(df, data)
     if os.path.exists(data['FileName']):
         writer = pd.ExcelWriter(
             data['FileName'], engine='openpyxl', mode='a', if_sheet_exists='replace'
         )
     else:
         writer = pd.ExcelWriter(data['FileName'], engine='openpyxl')
-    df.to_excel(writer, sheet_name=data['SheetName'])
+    # pandas looks up the title exactly, while Excel ignores case.
+    name = next((key for key in writer.sheets if key.lower() == name.lower()), name)
+    df.to_excel(writer, sheet_name=name)
     writer.close()  # public close(); private _save() left the handle open
 """
 References:

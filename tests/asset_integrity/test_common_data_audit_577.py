@@ -1,0 +1,146 @@
+"""Hand checks for synthetic load, damage and survey records."""
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from digitalmodel.asset_integrity.common import DataFrame_To_xlsx as writers
+from digitalmodel.asset_integrity.common.data import ReadData, SaveData, Transform, TransformData
+
+
+@pytest.mark.parametrize("api", [writers, SaveData()])
+def test_sheet_case_change_replaces_the_reading(tmp_path, api):
+    path = tmp_path / "survey.xlsx"
+    pd.DataFrame({"kN": [10]}).to_excel(path, sheet_name="UT")
+    api.DataFrame_To_xlsx_openpyxl(
+        pd.DataFrame({"kN": [20]}), dict(FileName=path, SheetName="ut")
+    )
+    sheets = pd.read_excel(path, sheet_name=None)
+    assert list(sheets) == ["UT"]
+    assert sheets["UT"]["kN"].tolist() == [20]
+
+
+@pytest.mark.parametrize("api", [writers, SaveData()])
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+@pytest.mark.parametrize("missing, name", [(True, "UT"), (False, None), (False, "")])
+def test_invalid_single_sheet_preserves_prior_survey(tmp_path, api, engine, missing, name):
+    path = tmp_path / "survey.xlsx"
+    frame = pd.DataFrame({"kN": [10]})
+    frame.to_excel(path, sheet_name="UT")
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="df|SheetName"):
+        getattr(api, "DataFrame_To_xlsx_" + engine)(
+            None if missing else frame, dict(FileName=path, SheetName=name)
+        )
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "selection",
+    [{}, {"start_line": 2}, {"lines_from_end": 0}, {"start_line": 2, "end_line": None}],
+)
+def test_peak_line_selects_the_peak_in_the_original_file(tmp_path, selection):
+    path = tmp_path / "load.out"
+    path.write_text("mean 10\npeak 20\n")
+    reader = ReadData()
+    line = reader.from_ascii_file_get_line_number_containing_keywords(
+        dict(io=path, line=dict(key_words=["peak"] if selection else "peak"), **selection)
+    )
+    assert line == 2
+    field = dict(column=2, delimiter=" ", data_type="float")
+    assert reader.from_ascii_file_get_value(
+        dict(io=path, start_line=line, end_line=None, filter=field)
+    ) == 20
+
+
+@pytest.mark.parametrize("keys", [[""], [None], None])
+def test_empty_search_cannot_match_a_measurement(keys):
+    with pytest.raises(ValueError, match="key_words"):
+        ReadData().get_array_rows_containing_keywords(["mean 10", "peak 20"], keys)
+
+
+@pytest.mark.parametrize(
+    "scale, shift", [(False, 1), (1, False), (1, -2), (1, 1), (1, None), (np.nan, 0)]
+)
+def test_transformed_line_must_be_a_valid_position(tmp_path, scale, shift):
+    path = tmp_path / "load.out"
+    path.write_text("mean 10\npeak 20\n")
+    line = dict(key_words=["peak"], transform=dict(scale=scale, shift=shift))
+    with pytest.raises(ValueError, match="line|scale|shift"):
+        ReadData().from_ascii_file_get_line_number_containing_keywords(dict(io=path, line=line))
+
+
+def test_zero_dimensional_gain_does_not_wrap_the_count():
+    cfg = dict(data=2**62, scale=np.array(2), shift=0)
+    assert TransformData().linear(cfg)["data"] == 2**63
+
+
+@pytest.mark.parametrize("export", ["dataframe_to_json", "dataframe_to_dict"])
+@pytest.mark.parametrize("orient", ["split", "table", "values", "index", "columns", None])
+def test_damage_survives_each_layout(export, orient):
+    # D = n/N = 12 / 10**16. A second row and column check alignment.
+    frame = pd.DataFrame({"cycles": [12, 24], "damage": [1.2e-15, 2.4e-15]})
+    result = getattr(Transform(), export)(frame, dict(orient=orient, index=False))
+    if isinstance(result, str):
+        result = json.loads(result)
+    if orient in ("columns", None):
+        damage = list(result["damage"].values())
+    elif orient == "index":
+        damage = [row["damage"] for row in result.values()]
+    elif orient == "table":
+        damage = [row["damage"] for row in result["data"]]
+        assert [row["index"] for row in result["data"]] == [0, 1]
+    else:
+        damage = [row[1] for row in (result["data"] if orient == "split" else result)]
+    assert damage == [1.2e-15, 2.4e-15]
+
+
+@pytest.mark.parametrize("export", ["dataframe_to_json", "dataframe_to_dict"])
+def test_two_load_columns_cannot_share_one_json_key(export):
+    frame = pd.DataFrame([[20, 10]], columns=[1, "1"])
+    with pytest.raises(ValueError, match="key"):
+        getattr(Transform(), export)(frame, dict(index=False))
+
+
+def test_absent_table_cannot_generate_sample_results():
+    with pytest.raises(ValueError, match="df"):
+        Transform().dataframe_to_html(None)
+
+
+def _project(lon, xy):
+    gis = dict(
+        zone=31,
+        long_lat_to_northing_easting=dict(flag=not xy, Longitude="lon", Latitude="lat"),
+        long_lat_to_x_y=dict(flag=xy, Longitude="lon", Latitude="lat"),
+    )
+    frame = pd.DataFrame(dict(lon=[lon], lat=[0]))
+    return Transform().get_gis_converted_df_superseded(dict(gis=gis), frame)
+
+
+def test_extended_grid_matches_proj():
+    # PROJ 9.3.0, WGS84 transverse Mercator, central meridian 3 E, k0=0.9996,
+    # false easting 500000 m. This extrapolation tests grid arithmetic only.
+    frame = _project(63, True)
+    assert frame.loc[0, ["x", "y"]].tolist() == pytest.approx([8919730.234, 0], abs=0.001)
+
+
+@pytest.mark.parametrize("xy", [True, False])
+def test_projection_singularity_has_no_finite_grid_reading(xy):
+    # 93 E is 90 degrees from the zone 31 central meridian at the equator.
+    with pytest.raises(ValueError, match="zone"):
+        _project(93, xy)
+
+
+def test_inverse_cannot_return_a_polar_utm_latitude():
+    gis = dict(
+        zone=31,
+        long_lat_to_northing_easting=dict(flag=False),
+        long_lat_to_x_y=dict(flag=False),
+        northing_easting_to_long_lat=dict(flag=True, Easting="E", Northing="N"),
+    )
+    # EPSG:32631 ends at 84 N, northing 9328093.831 m on the central meridian.
+    frame = pd.DataFrame(dict(E=[500000], N=[10000000]))
+    with pytest.raises(ValueError, match="Latitude"):
+        Transform().get_gis_converted_df_superseded(dict(gis=gis), frame)
