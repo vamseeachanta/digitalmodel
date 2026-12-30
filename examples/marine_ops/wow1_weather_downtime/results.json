@@ -154,7 +154,25 @@
       1,
       5
     ],
-    "window_sensitivity": "Vary one continuous activity duration at a time; round up to whole hours"
+    "window_sensitivity": "Vary one continuous activity duration at a time; round up to whole hours",
+    "met_basis": "ASSUMED",
+    "met_limits": {
+      "transit": {
+        "wind_limit_m_s": 15.0
+      },
+      "lift": {
+        "tp_limit_s": 10.0,
+        "wind_limit_m_s": 10.0
+      },
+      "set down": {
+        "tp_limit_s": 10.0,
+        "wind_limit_m_s": 10.0
+      },
+      "hook up": {
+        "wind_limit_m_s": 15.0
+      }
+    },
+    "hourly_met": "Maximum of valid DPD and WSPD reports within each UTC clock hour, as for WVHT; WSPD at the buoy anemometer height, not corrected to 10 m; a missing DPD or WSPD hour is unavailable only for an activity that limits that quantity"
   },
   "productive_hours": 60,
   "start_month": {
@@ -2554,5 +2572,330 @@
         }
       }
     }
-  ]
+  ],
+  "with_period_and_wind": {
+    "assumptions": {
+      "basis": "ASSUMED",
+      "met_limits": {
+        "transit": {
+          "wind_limit_m_s": 15.0
+        },
+        "lift": {
+          "tp_limit_s": 10.0,
+          "wind_limit_m_s": 10.0
+        },
+        "set down": {
+          "tp_limit_s": 10.0,
+          "wind_limit_m_s": 10.0
+        },
+        "hook up": {
+          "wind_limit_m_s": 15.0
+        }
+      },
+      "hourly_met": "Maximum of valid DPD and WSPD reports within each UTC clock hour, as for WVHT; WSPD at the buoy anemometer height, not corrected to 10 m; a missing DPD or WSPD hour is unavailable only for an activity that limits that quantity"
+    },
+    "valid_hours_by_year": {
+      "DPD": {
+        "2010": 5137,
+        "2011": 8356,
+        "2012": 8346,
+        "2013": 7309,
+        "2014": 8271,
+        "2015": 8635,
+        "2016": 8691,
+        "2017": 8673,
+        "2018": 8684,
+        "2019": 8632,
+        "2020": 8525,
+        "2021": 8567,
+        "2022": 8638,
+        "2023": 8590,
+        "2024": 8751,
+        "2025": 8576
+      },
+      "WSPD": {
+        "2010": 5192,
+        "2011": 8465,
+        "2012": 8696,
+        "2013": 8667,
+        "2014": 8725,
+        "2015": 8739,
+        "2016": 8746,
+        "2017": 8691,
+        "2018": 8731,
+        "2019": 7322,
+        "2020": 6526,
+        "2021": 8604,
+        "2022": 8759,
+        "2023": 7121,
+        "2024": 5552,
+        "2025": 8760
+      }
+    },
+    "start_month": {
+      "1": {
+        "attempted": 496,
+        "completed": 496,
+        "p50_days": 4.875,
+        "p80_days": 22.208333333333332,
+        "p90_days": 116.16666666666667,
+        "mean_days": 25.17800739247312,
+        "p80_minus_hs_only_days": 11.124999999999998,
+        "mean_minus_hs_only_days": 12.09685819892473
+      },
+      "2": {
+        "attempted": 452,
+        "completed": 452,
+        "p50_days": 5.125,
+        "p80_days": 40.300000000000004,
+        "p90_days": 86.5666666666667,
+        "mean_days": 20.9230272861357,
+        "p80_minus_hs_only_days": 29.15,
+        "mean_minus_hs_only_days": 8.378687315634226
+      },
+      "3": {
+        "attempted": 496,
+        "completed": 496,
+        "p50_days": 6.416666666666667,
+        "p80_days": 22.375,
+        "p90_days": 56.166666666666664,
+        "mean_days": 15.44917674731183,
+        "p80_minus_hs_only_days": 8.333333333333334,
+        "mean_minus_hs_only_days": 4.6169354838709715
+      },
+      "4": {
+        "attempted": 480,
+        "completed": 480,
+        "p50_days": 3.8125,
+        "p80_days": 12.48333333333334,
+        "p90_days": 25.76666666666669,
+        "mean_days": 8.543055555555556,
+        "p80_minus_hs_only_days": 0.7333333333333396,
+        "mean_minus_hs_only_days": 0.57282986111111
+      },
+      "5": {
+        "attempted": 496,
+        "completed": 496,
+        "p50_days": 2.6666666666666665,
+        "p80_days": 8.125,
+        "p90_days": 12.6875,
+        "mean_days": 4.672463037634408,
+        "p80_minus_hs_only_days": 0.25,
+        "mean_minus_hs_only_days": 0.13146841397849407
+      },
+      "6": {
+        "attempted": 480,
+        "completed": 480,
+        "p50_days": 1.1666666666666667,
+        "p80_days": 5.0083333333333355,
+        "p90_days": 7.7125,
+        "mean_days": 2.7957465277777778,
+        "p80_minus_hs_only_days": 0.11666666666666536,
+        "mean_minus_hs_only_days": 0.06223958333333357
+      },
+      "7": {
+        "attempted": 496,
+        "completed": 496,
+        "p50_days": 0.16666666666666666,
+        "p80_days": 1.625,
+        "p90_days": 2.729166666666667,
+        "mean_days": 0.9327956989247314,
+        "p80_minus_hs_only_days": 0.0,
+        "mean_minus_hs_only_days": 0.0056283602150539735
+      },
+      "8": {
+        "attempted": 496,
+        "completed": 496,
+        "p50_days": 0.20833333333333334,
+        "p80_days": 1.7916666666666667,
+        "p90_days": 3.145833333333333,
+        "mean_days": 1.0456989247311828,
+        "p80_minus_hs_only_days": 0.16666666666666674,
+        "mean_minus_hs_only_days": 0.13667674731182788
+      },
+      "9": {
+        "attempted": 480,
+        "completed": 480,
+        "p50_days": 0.16666666666666666,
+        "p80_days": 2.233333333333339,
+        "p90_days": 4.0500000000000025,
+        "mean_days": 1.321875,
+        "p80_minus_hs_only_days": 0.10833333333333917,
+        "mean_minus_hs_only_days": 0.05928819444444411
+      },
+      "10": {
+        "attempted": 496,
+        "completed": 496,
+        "p50_days": 1.3333333333333333,
+        "p80_days": 5.083333333333333,
+        "p90_days": 7.770833333333334,
+        "mean_days": 6.854670698924731,
+        "p80_minus_hs_only_days": 0.20833333333333304,
+        "mean_minus_hs_only_days": 4.26520497311828
+      },
+      "11": {
+        "attempted": 480,
+        "completed": 480,
+        "p50_days": 2.875,
+        "p80_days": 9.258333333333335,
+        "p90_days": 137.47500000000002,
+        "mean_days": 23.09913194444444,
+        "p80_minus_hs_only_days": 3.7583333333333346,
+        "mean_minus_hs_only_days": 19.85338541666666
+      },
+      "12": {
+        "attempted": 496,
+        "completed": 491,
+        "p50_days": 2.7083333333333335,
+        "p80_days": 19.0,
+        "p90_days": 107.375,
+        "mean_days": 20.693143245078073,
+        "p80_minus_hs_only_days": 13.583333333333332,
+        "mean_minus_hs_only_days": 16.326289884589272
+      }
+    },
+    "best_p80_months": [
+      7
+    ],
+    "worst_p80_months": [
+      2
+    ],
+    "pooled": {
+      "attempted": 5844,
+      "completed": 5839,
+      "mean_wait_days": 10.897777872923447,
+      "p80_days": 8.166666666666666
+    },
+    "pareto": [
+      {
+        "activity": "transit",
+        "wait_hours": 1129040,
+        "share_pct": 73.93016237212467
+      },
+      {
+        "activity": "set down",
+        "wait_hours": 252501,
+        "share_pct": 16.53390484759074
+      },
+      {
+        "activity": "lift",
+        "wait_hours": 129653,
+        "share_pct": 8.489750001800715
+      },
+      {
+        "activity": "hook up",
+        "wait_hours": 15977,
+        "share_pct": 1.0461827784838764
+      }
+    ],
+    "wait_hours_by_limit": {
+      "missing": 1133750.5,
+      "hs": 357071.3333333334,
+      "wind": 25714.333333333332,
+      "tp": 10634.833333333332,
+      "current": 0.0
+    },
+    "missing_met_as_workable": {
+      "start_month": {
+        "1": {
+          "completed": 496,
+          "p50_days": 3.5833333333333335,
+          "p80_days": 11.208333333333334,
+          "p90_days": 17.895833333333332,
+          "mean_days": 13.16507056451613
+        },
+        "2": {
+          "completed": 452,
+          "p50_days": 4.0,
+          "p80_days": 11.366666666666667,
+          "p90_days": 33.900000000000034,
+          "mean_days": 12.591445427728614
+        },
+        "3": {
+          "completed": 496,
+          "p50_days": 4.3125,
+          "p80_days": 14.041666666666666,
+          "p90_days": 24.208333333333336,
+          "mean_days": 10.836189516129032
+        },
+        "4": {
+          "completed": 480,
+          "p50_days": 3.6875,
+          "p80_days": 11.75,
+          "p90_days": 20.39583333333334,
+          "mean_days": 7.9795138888888895
+        },
+        "5": {
+          "completed": 496,
+          "p50_days": 2.5416666666666665,
+          "p80_days": 7.916666666666667,
+          "p90_days": 12.604166666666666,
+          "mean_days": 4.56392809139785
+        },
+        "6": {
+          "completed": 480,
+          "p50_days": 1.0,
+          "p80_days": 4.89166666666667,
+          "p90_days": 7.7125,
+          "mean_days": 2.7498263888888888
+        },
+        "7": {
+          "completed": 496,
+          "p50_days": 0.125,
+          "p80_days": 1.625,
+          "p90_days": 2.729166666666667,
+          "mean_days": 0.9276713709677419
+        },
+        "8": {
+          "completed": 496,
+          "p50_days": 0.0625,
+          "p80_days": 1.6666666666666667,
+          "p90_days": 3.104166666666667,
+          "mean_days": 0.9737063172043011
+        },
+        "9": {
+          "completed": 480,
+          "p50_days": 0.125,
+          "p80_days": 2.233333333333339,
+          "p90_days": 4.0500000000000025,
+          "mean_days": 1.3140625
+        },
+        "10": {
+          "completed": 496,
+          "p50_days": 1.3333333333333333,
+          "p80_days": 5.041666666666667,
+          "p90_days": 7.229166666666666,
+          "mean_days": 2.6276881720430105
+        },
+        "11": {
+          "completed": 480,
+          "p50_days": 2.0833333333333335,
+          "p80_days": 5.5,
+          "p90_days": 8.462500000000002,
+          "mean_days": 3.250607638888889
+        },
+        "12": {
+          "completed": 491,
+          "p50_days": 2.0833333333333335,
+          "p80_days": 5.875,
+          "p90_days": 11.833333333333334,
+          "mean_days": 4.506958587915817
+        }
+      },
+      "pooled": {
+        "completed": 5839,
+        "mean_wait_days": 5.422182736769995,
+        "p80_days": 6.291666666666667
+      },
+      "wait_hours_by_limit": {
+        "missing": 375039.0,
+        "hs": 348350.3333333334,
+        "wind": 25638.833333333332,
+        "tp": 10814.833333333334,
+        "current": 0.0
+      }
+    },
+    "attribution": "Completed starts only. Split each blocked hour equally among failed limits and one missing-data share if needed. Charge a run too short for continuous work to the failures that end it.",
+    "notice": "A hindcast models past weather. It is not a forecast. Statistics and rankings exclude unfinished starts and may understate delays. The P80 cutoff treats unfinished waits as unbounded. Screening result. Verify with a qualified engineer before use."
+  }
 }
