@@ -295,8 +295,11 @@ def _component(events: Mapping[str, Any], name: str, level: str) -> dict[str, fl
             or not isinstance(events[name].get(level), Mapping)):
         raise ValueError(f"events: missing {name} {level} values")
     data = events[name][level]
-    return {key: _magnitude(data.get(key), f"{name}.{level}.{key}")
-            for key in MAGNITUDES[name]}
+    values = {key: _magnitude(data.get(key), f"{name}.{level}.{key}")
+              for key in MAGNITUDES[name]}
+    if values.get("tp_s") == 0:
+        raise ValueError(f"{name}.{level}.tp_s must be positive")
+    return values
 
 
 # Load-case magnitude <- regional_metocean extreme key, per component.
@@ -350,6 +353,13 @@ def regional_events(
             raise ValueError(
                 f"{NOT_ESTABLISHED}: {name} values of {region['locator']} for water depth "
                 f"{depth:g} m; depth limit >= {minimum:g} m, {status}")
+    maximum = region["applicability"].get("max_water_depth_m")
+    if maximum is not None and depth > maximum:
+        raise ValueError(f"{NOT_ESTABLISHED}: water depth {depth:g} m exceeds {maximum:g} m")
+    missing = [key for keys in _REGIONAL_KEYS.values() for key in keys.values()
+               if values.get(key, {}).get("value") in (None, NOT_ESTABLISHED)]
+    if missing:
+        raise ValueError(f"{NOT_ESTABLISHED}: missing regional extremes {', '.join(missing)}")
     if not isinstance(associated, Mapping):
         raise ValueError("associated: expected a mapping of wave, wind and current")
     events = {}
@@ -393,6 +403,7 @@ def _check_metocean(metocean: Any, return_period_years: int,
     for key in ("region", "citation", "locator"):
         if not isinstance(metocean.get(key), str) or not metocean[key].strip():
             raise ValueError(f"metocean.{key}: expected nonempty text")
+    _magnitude(metocean.get("water_depth_m"), "metocean.water_depth_m")
     blocks = metocean.get("extremes")
     for name in COMPONENTS:
         try:
@@ -430,6 +441,9 @@ def _alignment_offsets(alignments: Mapping[str, Mapping[str, float]], *,
 
 def _load_case(basis_id: str, load_case: dict, environment: dict, provenance: dict) -> dict:
     identity = [basis_id, load_case, environment]
+    if "metocean" in provenance:
+        regional = provenance["metocean"]
+        identity.extend([regional["region"], regional["water_depth_m"]])
     if "wave_relative_to_bow_deg" in provenance:
         identity.append(provenance["wave_relative_to_bow_deg"])
     payload = json.dumps(identity, sort_keys=True, separators=(",", ":"))
@@ -481,7 +495,7 @@ def generate_cases(
 
     Accepted domain: ``rule_id`` and ``basis_id`` are text;
     ``return_period_years`` is a whole positive real (``validate.positive``);
-    event magnitudes are finite non-negative reals
+    event magnitudes are finite non-negative reals with positive tp_s
     (``validate.non_negative``); headings and offsets are finite reals
     (``validate.finite_values`` and ``validate.finite``), wrapped to
     [0, 360). Booleans, NumPy booleans, masked values, NaN, infinity, None,
@@ -567,16 +581,20 @@ def generate_cases(
 
 
 def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) -> list[Path]:
-    """Write new YAML files by case id. Duplicate or existing paths raise FileExistsError."""
+    """Write new YAML files by case id.
+
+    Duplicate paths in the batch raise ValueError before any writes.
+    Existing files raise FileExistsError and are never overwritten.
+    """
     root = Path(directory)
+    paths = [root / f"{case['case_id']}.yml" for case in cases]
+    if len(set(paths)) != len(paths):
+        raise ValueError("duplicate case output path")
     root.mkdir(parents=True, exist_ok=True)
-    paths = []
-    for case in cases:
-        path = root / f"{case['case_id']}.yml"
+    for path, case in zip(paths, cases):
         content = yaml.safe_dump(json.loads(json.dumps(case)), sort_keys=False)
         with path.open("x", encoding="utf-8") as stream:
             stream.write(content)
-        paths.append(path)
     return paths
 
 
@@ -724,9 +742,15 @@ def to_case_specs(
         if clash or "provenance" in base["load_case"]:
             key = clash[0] if clash else "provenance"
             raise CaseSpecError(f"load_case.{key}: set by the load case; remove it from the base")
+        provenance = case["provenance"]
+        if isinstance(provenance, Mapping) and "metocean" in provenance:
+            regional = provenance["metocean"]
+            if (not isinstance(regional, Mapping)
+                    or regional.get("water_depth_m") != environment.get("water_depth_m")):
+                raise CaseSpecError(f"{where}: regional water_depth_m differs from base")
         spec = copy.deepcopy(dict(base))
         for name in _SPEC_KEYS:
-            spec["environment"].setdefault(name, {}).update(values[name])
+            spec["environment"][name] = {**spec["environment"].get(name, {}), **values[name]}
         spec["load_case"].update(copy.deepcopy(dict(case["load_case"])))
         spec["load_case"]["provenance"] = copy.deepcopy(case["provenance"])
         spec["case_id"] = f"{base['case_id']}-{case['case_id']}"

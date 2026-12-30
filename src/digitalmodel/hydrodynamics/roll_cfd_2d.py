@@ -36,7 +36,7 @@ therefore the default. ``"kOmegaSST"`` writes k, omega and nut with wall
 functions for a full-scale or rounded-bilge check, where the separation
 point moves with Reynolds number and laminar flow over-predicts it.
 Skin friction is not resolved at model scale either way (no prism layers);
-it is under 1 % of the viscous damping on these hulls.
+its share of viscous damping depends on the section and scale.
 
 Damping is reported per unit length and as the Froude-invariant
 ``B44_hat = B44' / (rho B**4 sqrt(g / B))`` (``B44'`` per unit length), so
@@ -64,12 +64,14 @@ import json
 import math
 import shutil
 import stat
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal, Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics import roll_damping_hull_library as lib
 from digitalmodel.hydrodynamics.forced_roll_damping import (
     ForcedRollCase,
@@ -158,6 +160,8 @@ class RollSectionCase:
     n_between_levels: int = 3
 
     def __post_init__(self) -> None:
+        if not isinstance(self.keels, bool):
+            raise ValueError("keels must be a boolean")
         if self.shape not in ("box", "rounded"):
             raise ValueError(f"shape must be 'box' or 'rounded', not {self.shape!r}")
         if self.mesh not in ("coarse", "medium"):
@@ -1298,10 +1302,10 @@ def write_case(case: RollSectionCase, root: Path | str, overwrite: bool = False)
     with ``overwrite=True``; otherwise ``FileExistsError`` is raised.
     """
     d = Path(root) / case.name
-    if d.exists():
-        if not overwrite:
-            raise FileExistsError(f"{d} exists; pass overwrite=True to delete and rewrite it")
-        shutil.rmtree(d)
+    if not isinstance(overwrite, bool):
+        raise ValueError("overwrite must be a boolean")
+    if d.exists() and not overwrite:
+        raise FileExistsError(f"{d} exists; pass overwrite=True to delete and rewrite it")
     files = {
         "mesh3d/system/controlDict": _control_dict(case, mesh_only=True),
         "mesh3d/system/fvSchemes": _fv_schemes(case, mesh_only=True),
@@ -1327,12 +1331,30 @@ def write_case(case: RollSectionCase, root: Path | str, overwrite: bool = False)
     }
     for name, text in _fields(case).items():
         files[f"0.orig/{name}"] = text
-    for rel, text in files.items():
-        p = d / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text, encoding="utf-8", newline="\n")
-    allrun = d / "Allrun"
-    allrun.chmod(allrun.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP)
+    # Stage on the same filesystem so generation and write failures leave
+    # finished runs intact. Keep the old path recoverable until publication.
+    d.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=d.parent) as staging:
+        new = Path(staging) / "new"
+        for rel, text in files.items():
+            p = new / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8", newline="\n")
+        allrun = new / "Allrun"
+        allrun.chmod(allrun.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP)
+        if d.exists():
+            if not overwrite or d.is_symlink() or not d.is_dir():
+                raise FileExistsError(f"cannot replace {d}")
+            # Keep the backup outside automatic cleanup if rollback fails.
+            previous = d.rename(Path(staging + ".previous"))
+            try:
+                new.rename(d)
+            except OSError:
+                previous.rename(d)
+                raise
+            shutil.rmtree(previous)
+        else:
+            new.rename(d)
     return d
 
 
@@ -1343,7 +1365,8 @@ def read_moment_dat(path: Path | str) -> dict[str, np.ndarray]:
 
     v2312 writes ``# Time total_x total_y total_z pressure_x ... viscous_z``
     (``#`` comment header, whitespace-separated values, optional porous
-    columns). Older files with parenthesised vectors are accepted too.
+    columns). Single groups of parenthesised vectors are accepted.
+    Combined legacy force and moment groups are not moment-only data.
     Duplicate times from a restart keep the last value. A data row that does not
     parse, has fewer than 10 columns or holds a nonfinite value raises
     ForcedRollDataError with its line number, because dropping it would leave a
@@ -1354,6 +1377,8 @@ def read_moment_dat(path: Path | str) -> dict[str, np.ndarray]:
         s = line.strip()
         if not s or s.startswith("#"):
             continue
+        if "".join(s.split()).count("((") > 1:
+            raise ForcedRollDataError(f"{path}, line {number}: combined force/moment groups")
         vals = s.replace("(", " ").replace(")", " ").split()
         try:
             row = [float(v) for v in vals]
@@ -1398,6 +1423,10 @@ def section_damping(
     when given, the pressure and viscous parts of ``B44_hat``.
     """
     thick = slab_thickness if slab_thickness is not None else case.background_cell
+    try:
+        thick = validate.positive("slab_thickness", thick)
+    except (TypeError, ValueError) as exc:
+        raise ForcedRollDataError(str(exc)) from exc
     roll = imposed_roll(case, t)
     co = forced_roll_coefficients(t, roll, np.asarray(moment_x) / thick, case.omega, case.skip_cycles)
     b, g = case.m(case.beam), case.gravity
