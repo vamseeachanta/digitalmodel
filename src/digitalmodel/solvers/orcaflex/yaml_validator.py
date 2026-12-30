@@ -218,6 +218,38 @@ def _known_names(data, section, result, filename):
     return names
 
 
+def _source_unit_selectors(raw_text):
+    """General UnitsSystem values in YAML assignment order, or None.
+
+    Reads the composed node graph, before dict construction moves a replaced
+    key back to its first position. Merge keys (``<<``) are expanded first,
+    so explicit assignments follow the values they override.
+    """
+    loader = yaml.SafeLoader(raw_text)
+    try:
+        root = loader.get_single_node()
+        if not isinstance(root, yaml.MappingNode):
+            return None
+
+        def pairs(node):
+            loader.flatten_mapping(node)
+            for key_node, value_node in node.value:
+                key = loader.construct_object(key_node, deep=True)
+                yield key, value_node
+
+        selectors = []
+        for section, general in pairs(root):
+            if not (isinstance(section, str) and section.casefold() == "general"
+                    and isinstance(general, yaml.MappingNode)):
+                continue
+            for key, value in pairs(general):
+                if isinstance(key, str) and key.casefold() == "unitssystem":
+                    selectors.append(loader.construct_object(value, deep=True))
+        return selectors
+    finally:
+        loader.dispose()
+
+
 def _add_source_issues(result, source_issues, filename):
     """Prefer source locations to legacy diagnostics without losing occurrences."""
     for severity, message, prop, line in source_issues:
@@ -313,7 +345,12 @@ class OrcaFlexYAMLValidator:
             if issue is not None:
                 result.add(Severity(issue[0]), issue[1], file=filename, prop="Turbines")
 
+        units_selectors = None
         if isinstance(data, dict):
+            units_selectors = _source_unit_selectors(raw_text)
+            # Judge singular sections against the keys as written, before
+            # mixed-case plural sections are merged under the canonical name.
+            self._check_singular_section_keys(data, result, filename)
             data = _collect_objects(data, result, filename)
             _check_water_depth(data, result, filename)
             for prop in WAVE_TRAIN_ONLY_PROPERTIES:
@@ -329,7 +366,7 @@ class OrcaFlexYAMLValidator:
         result.format_detected = fmt
 
         if fmt == "flat":
-            self._validate_flat_format(data, result, filename)
+            self._validate_flat_format(data, result, filename, units_selectors=units_selectors)
         elif fmt == "include-based":
             self._validate_include_format(data, result, filename, base_dir=path.parent)
         elif fmt == "hybrid":
@@ -416,7 +453,10 @@ class OrcaFlexYAMLValidator:
     # Flat format validation
     # ------------------------------------------------------------------
 
-    def _validate_flat_format(self, data: dict, result: ValidationResult, filename: str) -> None:
+    def _validate_flat_format(
+        self, data: dict, result: ValidationResult, filename: str, *,
+        units_selectors: list | None = None,
+    ) -> None:
         """Validate flat YAML format (top-level dict with named sections)."""
         for key in data:
             if key in UNCONFIRMED_SECTIONS:
@@ -459,7 +499,7 @@ class OrcaFlexYAMLValidator:
         if "Lines" in data:
             self._validate_lines(data, result, filename)
 
-        for finding in validate_starting_shapes(data):
+        for finding in validate_starting_shapes(data, units_selectors=units_selectors):
             result.starting_shapes.append(finding)
             if finding.status != "PASS":
                 result.add(
@@ -468,9 +508,6 @@ class OrcaFlexYAMLValidator:
                     f"{finding.status}: {finding.message}",
                     file=filename, prop="StartingShape",
                 )
-
-        # Check for common singular-key mistakes
-        self._check_singular_section_keys(data, result, filename)
 
     # ------------------------------------------------------------------
     # Include-based format validation
@@ -532,9 +569,6 @@ class OrcaFlexYAMLValidator:
     def _validate_fragment(self, data: dict, result: ValidationResult, filename: str) -> None:
         """Validate a fragment file (bare properties, not wrapped in a section)."""
         self._check_invalid_properties_recursive(data, result, filename)
-
-        # Check for common singular-key mistakes (same as flat format checks)
-        self._check_singular_section_keys(data, result, filename)
 
         # Flag property names not in the known-good whitelists — these are
         # frequently typos (e.g. 'StageDurations' for 'StageDuration') or

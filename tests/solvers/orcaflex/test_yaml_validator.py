@@ -40,30 +40,100 @@ def tmp_yaml(tmp_path):
 # -----------------------------------------------------------------------
 
 
+# Inputs that repeat a key with identical spelling. The strict profile
+# refuses them before parsing; the default profile reads the last value.
+_EXACT_REPEATS = {
+    "General: {UnitsSystem: SI, unitsSystem: US, UnitsSystem: SI}",
+    "General: {UnitsSystem: US}\ngeneral: {UnitsSystem: US}\nGeneral: {UnitsSystem: SI}",
+    "General: {UnitsSystem: SI, UnitsSystem: User}",
+}
+
+
+def _exact_repeat(text):
+    return text in _EXACT_REPEATS
+
+
 @pytest.mark.parametrize("strict", [False, True])
 class TestMixedCaseSections:
     @pytest.mark.parametrize("general", [
         "General: {UnitsSystem: SI}\ngeneral: {StageDuration: [10]}",
         "general: {UnitsSystem: SI}\nGeneral: {StageDuration: [10]}",
         "General: {UnitsSystem: US, unitsSystem: SI}",
+        # A replaced key keeps its first dict position; the source order wins.
+        "General: {<<: {UnitsSystem: US}, unitsSystem: US, UnitsSystem: SI}",
+        "General: {UnitsSystem: SI, unitsSystem: US, UnitsSystem: SI}",
+        "General: {UnitsSystem: US}\ngeneral: {UnitsSystem: US}\nGeneral: {UnitsSystem: SI}",
+        # OrcaFlex compares names case-insensitively.
+        "General: {UnitsSystem: SI, unitsSystem: si}",
+        "General: {UnitsSystem: sI}",
     ])
     def test_effective_units_for_geometry(self, tmp_yaml, strict, general):
         # G0.6: (110 - 100) / 100 = 10%, exceeding the 0.1% limit.
-        path = tmp_yaml(general + "\n" + textwrap.dedent("""\
-            Lines:
-            - Name: L
-              StaticsStep1: User specified
-              StartingShapeX, StartingShapeY, StartingShapeZ:
-              - [0, 0, 0]
-              - [110, 0, 0]
-              LineType, Length, NumberOfSegments:
-              - [Chain, 100, 1]
-        """))
+        path = tmp_yaml(general + "\n" + self.LINE)
         result = validate_orcaflex_yaml(path, strict_profile=strict)
+        if strict and _exact_repeat(general):
+            # The strict profile refuses a repeated exact key before parsing.
+            assert not result.valid and not result.starting_shapes
+            return
         arc, = (f for f in result.starting_shapes if f.check == "arc_length")
         assert not result.valid and arc.status == "FAIL"
         assert arc.actual == pytest.approx(0.10)
         assert arc.limit == pytest.approx(0.001)
+
+    LINE = textwrap.dedent("""\
+        Lines:
+        - Name: L
+          StaticsStep1: User specified
+          StartingShapeX, StartingShapeY, StartingShapeZ:
+          - [0, 0, 0]
+          - [110, 0, 0]
+          LineType, Length, NumberOfSegments:
+          - [Chain, 100, 1]
+    """)
+
+    @pytest.mark.parametrize("value", [
+        "Metric", "S I", "'SI '", "~", "1", "true", ".nan", "[SI]", "{SI: 1}", "2026-12-30",
+    ])
+    def test_unsupported_units_rejected(self, tmp_yaml, strict, value):
+        path = tmp_yaml(f"General: {{UnitsSystem: SI, unitsSystem: {value}}}\n" + self.LINE)
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        units, = (f for f in result.starting_shapes if f.check == "units")
+        arc, = (f for f in result.starting_shapes if f.check == "arc_length")
+        assert not result.valid and units.status == "FAIL"
+        assert arc.status == "NOT_EVALUATED"
+
+    @pytest.mark.parametrize("general", [
+        "General: {UnitsSystem: SI, unitsSystem: us}",
+        "General: {UnitsSystem: SI, UnitsSystem: User}",
+        "General: {StageDuration: [10]}",
+    ])
+    def test_non_si_units_not_evaluated(self, tmp_yaml, strict, general):
+        path = tmp_yaml(general + "\n" + self.LINE)
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        if strict and _exact_repeat(general):
+            assert not result.valid and not result.starting_shapes
+            return
+        checks = {f.check: f.status for f in result.starting_shapes}
+        assert "units" not in checks
+        assert checks["arc_length"] == "NOT_EVALUATED"
+
+    @pytest.mark.parametrize(("singular", "plural", "bad"), [
+        ("Line", "lines", "StaticsStep1: User specified"),
+        ("VesselType", "vesseltypes", "ReferenceOrigin: [0, 0, 0]"),
+        ("LineType", "linetypes", "OD: 0.1"),
+        ("Vessel", "vessels", "VesselType: T"),
+    ])
+    def test_singular_section_kept_beside_lowercase_plural(
+            self, tmp_yaml, strict, singular, plural, bad):
+        path = tmp_yaml(f"{singular}: [{{Name: A, {bad}}}]\n{plural}: [{{Name: B}}]")
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        assert not result.valid
+        assert any(i.property == singular for i in result.errors)
+
+    def test_singular_with_exact_plural_unchanged(self, tmp_yaml, strict):
+        path = tmp_yaml("Line: [{Name: A}]\nLines: [{Name: B}]")
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        assert not any(i.property == "Line" for i in result.errors)
 
     @pytest.mark.parametrize(("section", "bad", "prop"), [
         ("Lines", "StaticsStep1: User specified", "StartingShape"),
