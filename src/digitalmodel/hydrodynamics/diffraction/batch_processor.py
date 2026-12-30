@@ -264,7 +264,9 @@ class BatchProcessor:
         print(f"Max workers: {self.max_workers if parallel else 1}")
         print()
 
-        destinations = [(Path(c.output_dir).resolve(), c.vessel_name.casefold())
+        # OrcaFlexExporter names files from vessel_name with spaces replaced
+        # by underscores; compare the names it will actually write.
+        destinations = [(Path(c.output_dir).resolve(), c.vessel_name.replace(" ", "_").casefold())
                         for c in self.configurations]
         if len(set(destinations)) != len(destinations):
             raise ValueError("Duplicate vessel export destination")

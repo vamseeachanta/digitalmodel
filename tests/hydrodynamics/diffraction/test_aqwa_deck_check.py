@@ -446,9 +446,10 @@ def test_local_run_file_wins(tmp_path, monkeypatch, name):
     assert result.lis_file == folder / "RUN.LIS"
 
 
-def test_overlapping_exports(tmp_path):
-    configs = [BatchConfiguration("RUN", "aqwa", tmp_path, depth, tmp_path / "out", ["summary"])
-               for depth in (30, 75)]
+@pytest.mark.parametrize("names", [("RUN", "RUN"), ("Test Ship", "Test_Ship"), ("Test Ship", "test_ship")])
+def test_overlapping_exports(tmp_path, names):
+    configs = [BatchConfiguration(name, "aqwa", tmp_path, depth, tmp_path / "out", ["summary"])
+               for name, depth in zip(names, (30, 75))]
     with pytest.raises(ValueError, match="Duplicate"):
         BatchProcessor(configs).run(parallel=False)
     assert not (tmp_path / "out").exists()
