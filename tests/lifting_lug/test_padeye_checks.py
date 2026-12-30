@@ -326,3 +326,39 @@ def test_out_of_plane_lever_refuses_bad_inputs(bad):
 def test_hole_height_must_be_positive(bad):
     with pytest.raises(ValueError, match=r"\bhole_height must"):
         P.padeye_base_moments(**{**_BASE_ARGS, "hole_height": bad})
+
+
+@pytest.mark.parametrize("points,over", [(3, {"g": 0}), (3, {"multi_point_factor": 0}),
+                                         (1, {"single_point_factor": False}), (3.5, {}), (True, {})])
+def test_design_load_needs_physical_factors_and_point_count(points, over):
+    with pytest.raises((ValueError, TypeError)):
+        P.api17d_padeye_design_load(10000, points, 0, 1, **over)
+    assert P.api17d_padeye_design_load(10000, 3, 0, 1) == pytest.approx(147099.75)
+
+
+def test_boolean_cannot_suppress_weld_side_load():
+    with pytest.raises((ValueError, TypeError)):
+        P.api17d_weld_stresses(200000, 0, 6, 220, 12, 180, static_sling_load_n=False)
+    weld = P.api17d_weld_stresses(200000, 0, 6, 220, 12, 180, static_sling_load_n=100000)
+    assert not P.api17d_checks(250, 150, weld)["max_shear"]
+
+
+def test_von_mises_promotes_before_squaring():
+    import numpy as np
+
+    assert P.combined_stress(np.int16(250), 0, 100) == pytest.approx((250**2 + 3 * 100**2)**.5)
+
+
+def test_inertia_promotes_before_cubing():
+    import numpy as np
+
+    section = P.built_up_section([P.Rectangle(np.int32(500), np.int32(40), 0)])
+    assert type(section.iyy) is float
+    assert section.iyy == pytest.approx(40 * 500**3 / 12)
+
+
+@pytest.mark.parametrize("load,threshold", [(float("nan"), 57827), (100000, float("nan"))])
+def test_clearance_needs_load_and_threshold(load, threshold):
+    with pytest.raises(ValueError):
+        P.api17d_clearance(load, threshold)
+    assert P.api17d_clearance(100000) == 25.4

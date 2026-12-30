@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from datetime import datetime
 
+from digitalmodel.common import validate
+
 
 @dataclass
 class ValidationReport:
@@ -139,14 +141,18 @@ class LongPeriodExpectation:
 # Orcina vessel theory, RAO quality checks. Wave direction is measured
 # from +x. Rotations use wave slope and phases are lags unless specified.
 def _expectation(dof, heading, convention):
-    angle = np.deg2rad(heading)
+    """Long-wave limit for a finite heading in degrees, assuming a slender hull for yaw."""
+    heading = validate.finite("heading", heading)
+    angle = np.deg2rad(heading % 360)
     projection = {
         'surge': np.cos(angle), 'sway': np.sin(angle), 'heave': 1.0,
-        'roll': np.sin(angle), 'pitch': -np.cos(angle), 'yaw': 0.0,
+        'roll': np.sin(angle), 'pitch': -np.cos(angle), 'yaw': np.sin(2 * angle) / 2,
     }[dof]
     amplitude = abs(projection) if abs(projection) > 1e-14 else 0.0
     phase = 0.0
-    if amplitude and dof != 'heave':
+    if amplitude and dof == 'yaw':
+        phase = 180.0 if projection > 0 else 0.0
+    elif amplitude and dof != 'heave':
         phase = 90.0 if projection > 0 else -90.0
         if convention == PhaseConvention.ISO_6954:
             phase = -phase
@@ -663,11 +669,11 @@ class RAODataValidators:
 
         source_lower = source_file.lower()
 
-        # AQWA .lis files use ISO 6954 convention
+        # AQWA .lis files use phase lead
         if source_lower.endswith('.lis'):
             return PhaseConvention.ISO_6954
 
-        # WAMIT output files use ISO 6954 convention
+        # WAMIT output files use phase lead
         if source_lower.endswith(('.out', '.1', '.2', '.3', '.4')):
             return PhaseConvention.ISO_6954
 
@@ -730,6 +736,11 @@ class RAODataValidators:
     ) -> Optional[Tuple[Dict[float, np.ndarray], np.ndarray, Dict[str, Dict[float, Tuple[np.ndarray, np.ndarray]]]]]:
         """Extract RAO arrays from OrcaFlex YAML structure.
 
+        Headings and phases are finite real angles. Amplitudes are finite
+        and nonnegative. Periods are positive seconds, or the declared
+        frequencies are nonnegative Hz or rad/s (zero means infinite period).
+        Rotation checks assume amplitudes normalized by maximum wave slope.
+
         Supports two OrcaFlex formats:
         1. Standard format: RAODirection, RAOPeriodOrFrequency, RAOSurgeAmp, RAOSurgePhase, ...
            where data rows are: [period, surge_amp, surge_phase, sway_amp, ...]
@@ -762,31 +773,48 @@ class RAODataValidators:
                 dof: {} for dof in dof_names
             }
 
+            conventions = {**rao_data, **vessel_types[0], **draughts[0], **disp_raos}
+            axis = conventions.get("WavesReferredToBy", "period (s)")
+            angles = conventions.get("RAOPhaseUnitsConvention", "degrees")
+            if angles not in ("degrees", "radians"):
+                raise ValueError(f"Unknown RAOPhaseUnitsConvention {angles!r}")
+
             periods = {}
             for entry in raos_list:
+                heading = validate.finite("direction", entry.get("RAODirection", entry.get("Direction", 0)))
                 key = next((k for k in entry if "RAOPeriodOrFreq" in k), None)
-                direction = float(entry.get("RAODirection", entry.get("Direction", 0)))
                 if key:
-                    rows = np.asarray(entry[key], dtype=float)
+                    rows = validate.finite_values("displacement RAOs", entry[key])
                     if rows.ndim != 2 or rows.shape[1] < 13:
                         raise ValueError("Incomplete displacement RAO row")
                     grid = rows[:, 0]
-                    amps, phases = rows[:, 1:13:2].T, rows[:, 2:13:2].T
+                    amps = validate.non_negative_values("amplitudes", rows[:, 1:13:2].T)
+                    phases = rows[:, 2:13:2].T
                     names = dof_names
                 else:
-                    grid = np.asarray(entry["Period"], dtype=float)
-                    amps = np.asarray(entry["Amplitude"], dtype=float)
-                    phases = np.asarray(entry["Phase"], dtype=float)
+                    grid = validate.finite_values("wave coordinates", entry["Period"])
+                    amps = validate.non_negative_values("amplitudes", entry["Amplitude"])
+                    phases = validate.finite_values("phases", entry["Phase"])
                     names = ["heave"] if amps.ndim == 1 else dof_names
                     amps, phases = np.atleast_2d(amps), np.atleast_2d(phases)
-                if (grid.ndim != 1 or not grid.size or np.isnan(grid).any()
-                        or amps.shape != phases.shape or amps.shape[1:] != grid.shape
-                        or not np.isfinite(phases).all() or (amps < 0).any()):
-                    raise ValueError("Expected matching periods, amplitudes and finite phases")
+                if (grid.ndim != 1 or not grid.size or amps.shape != phases.shape
+                        or amps.shape != (len(names), grid.size)):
+                    raise ValueError("Expected matching coordinates, amplitudes and phases")
+                if angles == "radians":
+                    phases = validate.finite_values("phases in degrees", np.rad2deg(phases))
+                if axis in ("frequency (Hz)", "frequency (rad/s)"):
+                    grid = validate.non_negative_values("wave frequencies", grid)
+                    scale = 1 if axis == "frequency (Hz)" else 2 * np.pi
+                    grid = np.divide(scale, grid, out=np.full_like(grid, np.inf), where=grid != 0)
+                elif axis != "period (s)":
+                    raise ValueError(f"Unknown WavesReferredToBy {axis!r}")
+                if not (grid > 0).all():
+                    raise ValueError("Expected positive wave periods")
+
                 order = np.argsort(grid)
-                periods[direction] = grid[order]
+                periods[heading] = grid[order]
                 for dof, amp, phase in zip(names, amps, phases):
-                    rao_arrays[dof][direction] = amp[order], phase[order]
+                    rao_arrays[dof][heading] = amp[order], phase[order]
 
             return periods, np.array(sorted(periods)), rao_arrays
 
@@ -878,6 +906,10 @@ class RAODataValidators:
 
         for dof, dof_data in rao_arrays.items():
             for heading, (amp_array, phase_array) in dof_data.items():
+                # Orcina's oblique yaw limit assumes a slender vessel.
+                if (dof == "yaw" and heading % 90
+                        and characteristics.vessel_type not in (VesselType.SHIP, VesselType.FPSO)):
+                    continue
                 expectation = _expectation(dof, heading, phase_convention)
                 idx = -1  # Each heading is sorted by increasing period.
                 actual_amplitude = amp_array[idx]
@@ -899,7 +931,7 @@ class RAODataValidators:
                     if amplitude_error <= amplitude_tolerance * 100 and phase_error <= phase_tolerance:
                         status = 'PASS'
                         message = f"Long period {dof} at {heading}° within tolerance"
-                    elif amplitude_error <= amplitude_tolerance * 200 or phase_error <= phase_tolerance * 2:
+                    elif amplitude_error <= amplitude_tolerance * 200 and phase_error <= phase_tolerance * 2:
                         status = 'WARNING'
                         message = f"Long period {dof} at {heading}° marginal (amp err: {amplitude_error:.1f}%, phase err: {phase_error:.1f}°)"
                     else:

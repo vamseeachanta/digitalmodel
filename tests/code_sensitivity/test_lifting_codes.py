@@ -87,3 +87,15 @@ def test_dynamic_factor_heavy_lift_and_inshore():
     assert row(res, N001)["value"] == pytest.approx(1.12)
     assert row(res, D273)["value"] == pytest.approx(2.2)
     assert row(res, API)["value"] == 1.5
+
+
+@pytest.mark.parametrize("mass,share,angle,skew,t,pin,hole,load,uc", [
+    (40, .5, 30, 1.1, 45, 80, 82, 587.64, .60945),
+    (50, .75, 60, 1.25, 70, 70, 75, 2103.79, 1.3241)])
+def test_n001_per_leg_load(mass, share, angle, skew, t, pin, hole, load, uc):
+    case = dict(PADEYE, gross_mass_t=mass, num_slings=2, most_loaded_share=share, sling_angle_deg=angle,
+                skew_load_factor=skew, plate_thickness_mm=t, pin_diameter_mm=pin, hole_diameter_mm=hole)
+    n001 = code_sensitivity("lifting_padeye", case, N001)["codes"][0]
+    assert n001["steps"]["design load"]["value"] == pytest.approx(load, abs=.01)
+    assert n001["value"] == pytest.approx(uc, abs=.00005)
+    assert n001["verdict"] is (uc <= 1)

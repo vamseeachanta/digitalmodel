@@ -1,0 +1,1 @@
+- The A01 catenary comparison uses the water surface to locate the seabed and both horizontal coordinates to calculate the span. It rejects hang-offs above water because the model assumes uniform submerged weight. It also rejects unsupported seabed contact, incomplete geometry, invalid hose diameters, zero percentage references and negative touchdown distances.

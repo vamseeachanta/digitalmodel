@@ -1,0 +1,1 @@
+- Lookup surrogates honour table safety checks at the clamped point and reject invalid grids, flags and refinement controls. S-lay grids and surrogate coordinates reject encoded text and mapping keys.

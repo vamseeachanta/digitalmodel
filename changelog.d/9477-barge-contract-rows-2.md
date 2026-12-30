@@ -1,0 +1,1 @@
+- Contract rows pin the remaining five functions that the Deckhand tool `barge_longitudinal_strength` ports (`check_barge_strength`, `section_properties`, `still_water_from_strips`, `bending_stress_mpa`, `weld_strength_aisc.utilization`) at its Barrass and Derrett Fig. 51.3 case, each checked by hand (#9477).

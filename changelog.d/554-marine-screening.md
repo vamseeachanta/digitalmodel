@@ -1,0 +1,1 @@
+- Reject masked phase and position data before calculating wave limits, report invalid fixed-bottom exports and samples without a traceback, and mark F109 acceptance and resistance references as assumed.

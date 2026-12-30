@@ -69,3 +69,10 @@ def test_ranked_gaps_name_a_priority_and_target(audit):
     assert len(entries) >= 3
     for rank, entry in enumerate(entries, 1):
         assert re.match(rf"{rank}\. \*\*P[0-2]\*\*", entry), entry
+
+
+def test_free_span_directional_damage(audit):
+    review = audit.split("- **Free span**", 1)[1].split("- **Buckling**", 1)[0]
+    text = " ".join(review.split())
+    assert "`SpanFatigueDamage` calculates annual damage for one direction" in text
+    assert "`FreespanVIVFatigue.assess` sums the in-line and cross-flow results" in text

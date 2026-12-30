@@ -92,8 +92,11 @@ def midbody_section_check(
     ``length_m`` the lengthened rule length in [90, 500] m (the UR S11
     range); ``beam_m`` > 0; ``block_coefficient`` in (0, 1] of the lengthened
     hull; both still-water moments as magnitudes >= 0 (kN·m); ``yield_mpa``
-    at least 235 MPa. Booleans, NaN, infinity, None, complex and text are
-    refused for each.
+    one of 235, 315, 355 or 390 MPa (UR S11 and UR S4 Rev.4). Booleans,
+    NaN, infinity, None, complex and text are refused for each.
+
+    Above-deck structure is outside this screen. The lumped elements lack
+    the top height and transverse location needed for the UR S5 distance.
 
     The total moment per condition is the still-water magnitude plus the UR
     S11 wave magnitude at ``length_m``. A stress equal to ``175 / k`` passes
@@ -101,6 +104,8 @@ def midbody_section_check(
     """
     elems = _elements(elements)
     depth_m = positive("depth_m", depth_m)
+    if any(e.z_m > depth_m for e in elems):
+        raise ValueError("element centroid above the deck requires a UR S5 distance")
     length_m = in_range("length_m", length_m, 90.0, 500.0)
     beam_m = positive("beam_m", beam_m)
     block_coefficient = in_range("block_coefficient", block_coefficient,
@@ -110,6 +115,8 @@ def midbody_section_check(
         "sagging": non_negative("still_water_sagging_kn_m", still_water_sagging_kn_m),
     }
     yield_mpa = positive("yield_mpa", yield_mpa)
+    if yield_mpa not in (235, 315, 355, 390):
+        raise ValueError("yield_mpa must be 235, 315, 355 or 390 for this UR S11 check")
 
     props = section_properties(elems, depth_m=depth_m)
     wave = wave_bending_moment(length_m, beam_m, block_coefficient,

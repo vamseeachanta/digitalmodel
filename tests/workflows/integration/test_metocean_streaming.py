@@ -339,17 +339,13 @@ class TestMetoceanClientIntegration:
         print(f"✓ Generated {len(yaml_blocks)} OrcaFlex YAML blocks (in-memory)")
 
     @pytest.mark.network
-    def test_zero_storage_architecture(self, client):
+    def test_zero_storage_architecture(self, client, tmp_path, monkeypatch):
         """
         Critical test: Verify zero storage footprint.
 
         This test ensures NO data files are saved during streaming.
         """
-        # Clean any existing cache/data directories
-        for dir_path in [Path('./cache'), Path('./data'), Path('./metocean_data')]:
-            if dir_path.exists():
-                import shutil
-                shutil.rmtree(dir_path)
+        monkeypatch.chdir(tmp_path)
 
         # Query significant amount of data
         start_date = datetime.now() - timedelta(days=30)
