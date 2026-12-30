@@ -52,6 +52,7 @@ from ..structural.structural_analysis.plate_metal_loss_ffs import (
     assess_plate_uniform_loss,
 )
 from digitalmodel.common import validate as _v
+from digitalmodel.common.limits import within_limit
 
 # Barlow MAOP design factor (ASME B31.8 location class 1, hoop-controlled).
 _DESIGN_FACTOR = 0.72
@@ -116,7 +117,7 @@ def _record(domain, inputs, metric, metric_name, acceptable, governing,
     rec = {
         "domain": domain,
         "inputs": inputs,
-        "metric": round(float(metric), 4),
+        "metric": float(metric),
         "metric_name": metric_name,
         "acceptable": (None if acceptable is None else bool(acceptable)),
         "verdict": (
@@ -210,7 +211,7 @@ def evaluate_pipe_corroded(
         {"method": m, "grade": grade, "D_in": D_in, "t_in": t_in,
          "d_in": d_in, "L_in": L_in, "maop_psi": float(maop_psi),
          "safety_factor": safety_factor},
-        metric, mname, accept, governing=m,
+        round(float(metric), 4), mname, accept, governing=m,
         extra={"maop_psi": round(float(maop_psi), 2), **factor_extra},
         code_reference=r.code_reference,
         applicability=r.applicability,
@@ -229,6 +230,9 @@ def evaluate_plate_metal_loss(
     thickness_mm = _v.positive("thickness_mm", thickness_mm)
     metal_loss_mm = _v.non_negative("metal_loss_mm", metal_loss_mm)
     fca_mm = _v.non_negative("fca_mm", fca_mm)
+    # Sequential subtraction can leave a spurious ligament at full loss.
+    if within_limit(thickness_mm, metal_loss_mm + fca_mm):
+        raise ValueError("remaining thickness must be positive after metal loss and FCA")
     material = MARINE_GRADES[grade]
     geometry = PlateGeometry(length_mm, width_mm, thickness_mm)
     r = assess_plate_uniform_loss(
@@ -240,8 +244,8 @@ def evaluate_plate_metal_loss(
          "thickness_mm": thickness_mm, "sigma_x_mpa": sigma_x_mpa,
          "metal_loss_mm": metal_loss_mm, "fca_mm": fca_mm, "gamma_m": gamma_m},
         r.utilization, "utilization", bool(r.passes), governing="plate_buckling",
-        extra={"capacity_retained_frac": round(r.capacity_retained_frac, 4),
-               "remaining_thickness_mm": round(r.remaining_thickness_mm, 3)},
+        extra={"capacity_retained_frac": r.capacity_retained_frac,
+               "remaining_thickness_mm": r.remaining_thickness_mm},
         code_reference=r.code_reference,
     )
 

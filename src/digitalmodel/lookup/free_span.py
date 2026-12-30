@@ -58,6 +58,8 @@ import math
 from numbers import Integral, Real
 from typing import Optional, Sequence
 
+import numpy as np
+
 from digitalmodel.common.limits import within_limit
 from digitalmodel.lookup.invariants import Monotone, NoNaN, RowRule
 from digitalmodel.lookup.table import Table, sweep
@@ -115,8 +117,7 @@ FLAGS = tuple(f"{name}_{k}" for k in BCS for name in ("pass", "il_onset", "cf_on
 
 def _scalar(name, value):
     """Validate before float coercion, including on custom grid axes."""
-    if (isinstance(value, bool) or not isinstance(value, Real)
-            or getattr(getattr(value, "dtype", None), "kind", None) == "m"):
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number")
     try:
         x = float(value)
@@ -219,7 +220,6 @@ def _euler_factor(key: str) -> float:
 _C1 = {"pp": 9.87, "fp": 15.42, "ff": 22.4}
 
 
-@functools.lru_cache(maxsize=524288, typed=True)
 def independent_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
     """In-line and cross-flow span limits found here, not by the module's search.
 
@@ -230,10 +230,11 @@ def independent_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
     located from the peak demand/capacity ratio and bisection. Both are capped by the
     Euler length when there is compression.
     """
-    if key not in BCS:
+    if not isinstance(key, str) or key not in BCS:
         raise ValueError("key must be pp, fp or ff")
     inp = span_input(10.0, od_m, S_kN, e_D, Uc, Uw, BCS[key])
-    EI, m_e = _section(float(od_m), float(e_D))
+    e_D = float(e_D)  # keep the proximity factor and root out of half precision
+    EI, m_e = _section(inp.od_m, e_D)
     D, U, S = inp.od_m, inp.current_velocity_ms + inp.wave_velocity_ms, inp.effective_axial_force_N
     k = _euler_factor(key)
     a = _C1[key] / (2.0 * math.pi) * math.sqrt(EI / m_e)
@@ -304,6 +305,10 @@ def independent_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
     return {"L_IL_check": L_il, "L_CF_check": L_cf}
 
 
+# Cache only validated scalar coordinates from the two cell builders.
+_cached_limits = functools.lru_cache(maxsize=524288, typed=True)(independent_limits)
+
+
 def _stable(nf, length, force_kN, EI, key):
     # Dividing by L² can move exact equality one ulp onto the stable side.
     if force_kN >= 0:
@@ -322,7 +327,9 @@ def free_span_cell(L_m, od_m, S_kN, e_D, Uc, Uw) -> dict:
     EI, m_e = _section(od_m, e_D)
     U = Uc + Uw
     Ks, v_il, v_cf = _onset_constants(od_m, e_D)
-    row = {"L_over_D": L_m / od_m, "beyond_L_D_140": L_m >= LD_FREQUENCY_LIMIT * od_m,
+    # The product can round one ulp above an exact decimal boundary span.
+    boundary = math.nextafter(LD_FREQUENCY_LIMIT * od_m, -math.inf)
+    row = {"L_over_D": L_m / od_m, "beyond_L_D_140": L_m >= boundary,
            "EI_Nm2": EI, "m_e_kgm": m_e, "U": U,
            "wave_check_required": U > 0.0 and Uc <= 2 * Uw,
            "Ks": Ks, "Vr_onset_IL": v_il, "Vr_onset_CF": v_cf}
@@ -337,7 +344,7 @@ def free_span_cell(L_m, od_m, S_kN, e_D, Uc, Uw) -> dict:
         else:
             fn, Ur, il_on, cf_on = math.nan, math.nan, True, True
         lim = _module_limits(od_m, S_kN, e_D, Uc, Uw, key)
-        chk = independent_limits(od_m, S_kN, e_D, Uc, Uw, key)
+        chk = _cached_limits(od_m, S_kN, e_D, Uc, Uw, key)
         if not stable:
             il_screen = cf_screen = False  # a buckled span passes no screen, at any flow
         else:
@@ -383,17 +390,27 @@ def base_grid() -> dict:
     }
 
 
+def _axis(name, values):
+    # Iterating bytes would turn text into integer character codes.
+    if isinstance(values, (str, bytes, bytearray)):
+        raise ValueError(f"{name} must be a numeric sequence")
+    try:
+        return [_scalar(name, x) for x in values]
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a numeric sequence") from exc
+
+
 def _grid(grid, default, refine, max_cells, max_passes):
     if not isinstance(refine, bool):
         raise ValueError("refine must be boolean")
     for name, n, minimum in (("max_cells", max_cells, 1), ("max_passes", max_passes, 0)):
-        if isinstance(n, bool) or not isinstance(n, Integral) or n < minimum:
+        if isinstance(n, (bool, np.timedelta64)) or not isinstance(n, Integral) or n < minimum:
             raise ValueError(f"{name} must be an integer >= {minimum}")
     if grid is None:
         return default
     if not isinstance(grid, dict) or grid.keys() != default.keys():
         raise ValueError(f"grid must have axes {list(default)}")
-    return {k: [_scalar(k, x) for x in values] for k, values in grid.items()}
+    return {k: _axis(k, values) for k, values in grid.items()}
 
 
 def build_table(
@@ -449,7 +466,7 @@ _LIMIT_COLUMNS = _limit_columns()
 
 def _as_length(value, unit: str, od_m: float) -> float:
     """The span length in metres of a column value, NaN if it is not a number."""
-    if isinstance(value, bool) or not isinstance(value, Real):
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
         return math.nan
     try:
         v = float(value)
@@ -519,7 +536,7 @@ def lookup_check(point: dict, values: dict) -> list:
         if not screens:
             continue
         if key not in direct:
-            direct[key] = independent_limits.__wrapped__(od, S, e, Uc, Uw, key)
+            direct[key] = independent_limits(od, S, e, Uc, Uw, key)
         for scr in screens:
             lim = direct[key][f"L_{scr}_check"]
             if L > lim * (1.0 + LIMIT_REL_TOL):
@@ -545,7 +562,7 @@ def allowable_cell(od_m, S_kN, e_D, Uc, Uw) -> dict:
            "wave_check_required": U > 0.0 and Uc <= 2 * Uw}
     for key in BCS:
         lim = _module_limits(od_m, S_kN, e_D, Uc, Uw, key)
-        chk = independent_limits(od_m, S_kN, e_D, Uc, Uw, key)
+        chk = _cached_limits(od_m, S_kN, e_D, Uc, Uw, key)
         la = lim["L_allow"]
         row.update({
             f"L_IL_{key}": lim["L_IL"],
@@ -738,6 +755,8 @@ def il_tangency_speed(od_m: float, e_D: float, key: str) -> float:
     ``u = 2/3``. Just above that speed (alpha just below 4/27) the failing
     window is narrow; below it there is none.
     """
+    if not isinstance(key, str) or key not in BCS:
+        raise ValueError("key must be pp, fp or ff")
     inp = span_input(10.0, od_m, 0.0, e_D, 0.0, 0.0, BCS[key])
     EI, m_e = _section(float(od_m), float(e_D))
     a = _C1[key] / (2.0 * math.pi) * math.sqrt(EI / m_e)
@@ -751,10 +770,10 @@ def tangency_probes(od_values, e_values, n: int = 401, rel: float = 2e-6) -> lis
     ``n`` speeds per case from ``(1 - rel (n-1)/2)`` to ``(1 + rel (n-1)/2)``
     times the tangency speed.
     """
-    od_values, e_values = tuple(od_values), tuple(e_values)
+    od_values, e_values = _axis("od_m", od_values), _axis("e_D", e_values)
     if not od_values or not e_values:
         raise ValueError("probe axes cannot be empty")
-    if isinstance(n, bool) or not isinstance(n, Integral) or n < 1:
+    if isinstance(n, (bool, np.timedelta64)) or not isinstance(n, Integral) or n < 1:
         raise ValueError("n must be a positive integer")
     rel = _scalar("rel", rel)
     if rel <= 0 or rel * (n - 1) >= 2:
@@ -767,7 +786,7 @@ def tangency_probes(od_values, e_values, n: int = 401, rel: float = 2e-6) -> lis
                 for i in range(n):
                     U = u0 * (1.0 + (i - (n - 1) / 2) * rel)
                     lim = _module_limits.__wrapped__(od, 0.0, e, U, 0.0, key)
-                    chk = independent_limits.__wrapped__(od, 0.0, e, U, 0.0, key)
+                    chk = independent_limits(od, 0.0, e, U, 0.0, key)
                     rows.append({"bc": key, "od_m": od, "e_D": e, "Uc": U,
                                  "U_over_tangency": U / u0, **lim, **chk})
     return rows

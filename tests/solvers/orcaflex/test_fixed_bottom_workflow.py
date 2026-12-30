@@ -438,6 +438,19 @@ def test_cli_rejects_json_report_path(tmp_path):
 
 def test_cli_rejects_null_mode_without_traceback(exports, tmp_path):
     exports[0]["modes"] = [None]
+    _assert_cli_rejects_exports(exports, tmp_path)
+
+
+@pytest.mark.parametrize("record", ["export", "sample"])
+def test_cli_rejects_null_record_without_traceback(exports, tmp_path, record):
+    if record == "export":
+        exports[0] = None
+    else:
+        exports[0]["samples"][1] = None
+    _assert_cli_rejects_exports(exports, tmp_path)
+
+
+def _assert_cli_rejects_exports(exports, tmp_path):
     source = tmp_path / "exports.json"
     source.write_text(json.dumps(exports), encoding="utf-8")
     output = tmp_path / "report.html"
@@ -463,6 +476,7 @@ def test_cli_rejects_null_mode_without_traceback(exports, tmp_path):
     assert "Cannot build report:" in result.stderr
     assert "Traceback" not in result.stderr
     assert not output.exists()
+    assert not output.with_suffix(".json").exists()
 
 
 def test_inclusive_decimal_window(workflow, exports):

@@ -520,5 +520,63 @@
     "zero_components_refusal": "n_components must be an integer >= 1, got 0"
   },
   "wavenumber_deep_per_m": 0.040256782493876535,
-  "wavenumber_finite_depth_per_m": 0.0518372526334133
+  "wavenumber_finite_depth_per_m": 0.0518372526334133,
+  "workflow": {
+    "f26_empty_config": {
+      "horizon": 90.0,
+      "n_components": 48,
+      "n_samples": 451
+    },
+    "f27_roll_head_over_beam": 1.0,
+    "generic_rao_at_resonance": {
+      "heave": {
+        "amplitude": 1.979656020474,
+        "phase_deg": -90.0
+      },
+      "pitch": {
+        "amplitude": 3.126409070864,
+        "phase_deg": -90.0
+      },
+      "roll": {
+        "amplitude": 11.910290678662,
+        "phase_deg": -90.0
+      }
+    },
+    "heave_at_0_01_rad_s": 1.0002330731340494,
+    "inputs": {
+      "asset": {
+        "dt": 0.5
+      },
+      "rao": {
+        "source": "analytic"
+      },
+      "resonance_periods_s": {
+        "heave": 10.0,
+        "pitch": 12.0,
+        "roll": 13.0
+      },
+      "sea": {
+        "horizon": 60.0,
+        "hs": 2.0,
+        "n_components": 16,
+        "seed": 1,
+        "tp": 10.0
+      }
+    },
+    "router_run": {
+      "horizon": 60.0,
+      "n_components": 16,
+      "n_samples": 121,
+      "significant": {
+        "heave": 1.585050632771,
+        "pitch": 1.734454611245,
+        "roll": 3.659884509969,
+        "surge": 0.0,
+        "sway": 0.0,
+        "yaw": 0.0
+      },
+      "t_first": 0.0,
+      "t_last": 60.0
+    }
+  }
 }

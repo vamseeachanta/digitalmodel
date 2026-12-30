@@ -10,7 +10,7 @@ scenarios over the combined trawl load and lateral resistance matrix
 - scenario 2: best estimate trawl load FT_BE with fL_LB;
 - scenario 3: FT_UB with best estimate resistance fL_BE.
 
-The outcome is No Buckling when scenario 1 does not buckle, or when neither
+For consistent FE results, No Buckling applies when scenario 1 is stable or neither
 scenario 2 nor 3 buckles; Maybe Buckling (SLS/ALS) when either 2 or 3 buckles,
 with a single post-global buckling check (Sec. 6.4.3); Buckling (ULS) when both
 buckle, with a post-global buckling check over the full soil matrix (Sec. 6.4.4
@@ -64,27 +64,25 @@ def figure_6_5_outcome(
     and 3 are then required, and also when scenario 1 buckles. Returns the
     outcome (``no_buckling``, ``maybe_buckling`` or ``buckling``, the Step 1b
     entries), the follow-up check it calls for, the basis, the scenarios,
-    warnings and the source.
+    warnings and the source. Without intentional imperfections, the screen
+    raises ValueError if scenario 1 is stable but scenario 2 or 3 buckles.
     """
     intentional = _flag("intentional_imperfections", intentional_imperfections, optional=False)
     s1 = _flag("scenario_1_buckles", scenario_1_buckles, optional=True)
     s2 = _flag("scenario_2_buckles", scenario_2_buckles, optional=True)
     s3 = _flag("scenario_3_buckles", scenario_3_buckles, optional=True)
-    warnings: list[str] = []
 
     if intentional:
         outcome = "buckling"
         basis = ("intentional imperfections: Figure 6-5 leads to Buckling; a purpose-made "
                  "imperfection shall make the pipeline buckle (Sec. 6.3.1)")
     elif s1 is False:
+        if s2 or s3:
+            raise ValueError(
+                "scenario 1 is stable but scenario 2 or 3 buckles. FE review required"
+            )
         outcome = "no_buckling"
         basis = "scenario 1 (FT_UB, fL_LB) does not buckle (Sec. 6.3.2, first bullet)"
-        if s2 or s3:
-            warnings.append(
-                "scenario 2 or 3 buckles while scenario 1 does not; scenario 1 combines "
-                "the upper bound trawl load with the lower bound resistance, so the FE "
-                "results should be checked"
-            )
     else:
         for name, value in (("scenario_2_buckles", s2), ("scenario_3_buckles", s3)):
             if value is None:
@@ -107,6 +105,6 @@ def figure_6_5_outcome(
         "intentional_imperfections": intentional,
         "scenario_buckles": {1: s1, 2: s2, 3: s3},
         "scenarios": {k: dict(v) for k, v in SCENARIOS.items()},
-        "warnings": warnings,
+        "warnings": [],
         "source": SOURCE,
     }

@@ -43,5 +43,10 @@
     "change": "Adds interconnection_queue_screen: public API inventory and a synthetic queue of eight records checked by hand (five solar matches, withdrawal share 2 / 3 of exited entries, median study duration 365 days from 365, 365 and 547, remaining headroom 500 - 370 = 130 MW). Fixes F10: a county name found in two states of the ISO was screened as one place, so active requests of both states were taken off one headroom with no warning. The screen now warns and leaves headroom not established; every other result is unchanged.",
     "date": "2026-12-27",
     "revision": "I"
+  },
+  {
+    "change": "The county ambiguity check now includes a county with the same name as its state. Two active requests of 10 and 20 MW in different states previously left 70 MW against 100 MW. Headroom is now not established. The method explains why a missing county still permits statewide totals.",
+    "date": "2026-12-29",
+    "revision": "J"
   }
 ]

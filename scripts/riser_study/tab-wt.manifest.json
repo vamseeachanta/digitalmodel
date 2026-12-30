@@ -140,9 +140,9 @@
   "checks_table": {
     "file": "tab-wt-checks.csv",
     "rows": 324,
-    "sha256": "31757f585ea026421791076290f7c390c9f296b6b549dc70e3d9025ae8e8e743"
+    "sha256": "28b529c6de93ae1dc4c20097885b14e88640870e27bafbc79248c69c30a9f051"
   },
-  "commit": "7dc02431385772efb83361e617172aeef7f46aa4",
+  "commit": "c62b14c1385b4eb7f9332f5c178b4e212ca58a92",
   "commit_scope": "HEAD source revision; sources digests bind the actual calculation bytes",
   "limits": [
     "Pressure-only module screens; not standard certification, procurement or dynamic resistance.",
@@ -418,7 +418,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 14.07731958762887,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -478,7 +478,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 14.07731958762887,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -960,7 +960,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 11.238683127572015,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -1020,7 +1020,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 11.238683127572015,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -1504,7 +1504,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 14.090266449157149,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -1564,7 +1564,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 14.090266449157149,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -2046,7 +2046,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 11.261190786614515,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -2106,7 +2106,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 11.261190786614515,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -2590,7 +2590,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 14.090032154340834,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -2650,7 +2650,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 14.090032154340834,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -3132,7 +3132,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 11.243104554201409,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -3192,7 +3192,7 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "corrosion_allowance": 0,
+              "corrosion_allowance": 0.0,
               "d_over_t": 11.243104554201409,
               "design_to_test": 0.8,
               "f_d": 0.7200000000000001,
@@ -3596,7 +3596,7 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness.py",
-      "sha256": "da08fe882116fa60701aa3386abb168c6551387b387b82361977210b72362ca2"
+      "sha256": "edeb4011562164b691bc088759c224a32249b2ef369e6b5d1d635c51436321fa"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
@@ -3608,7 +3608,7 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-      "sha256": "1180a01d602631778b93b2af1db8d321133fd9630926c3d0edc9ed88c86e6261"
+      "sha256": "95a1469a4a3c903677c6ab170a3637eae5730914fa7da922b16eb0b9548f1d3a"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
