@@ -26,11 +26,21 @@ CHANGES = [{
         "now use the same concept labels. Open finding F2: a metric with no data reports count 0 "
         "with min, max and mean 0."
     ),
+}, {
+    "revision": "B", "date": "2026-12-30",
+    "change": (
+        "Fixes F2 in the shared benchmarks._describe: a metric with no data reported count 0 with "
+        "min, max and mean 0.0, so the Semi concept read as zero trees per project although no tree "
+        "count was given. min, max and mean are now None (not established) when the count is 0; "
+        "this applies to subsea_architecture_stats, tieback_stats_segmented, "
+        "equipment_stats_by_concept and flowline_trends_by_depth. Metrics with data are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     "src/digitalmodel/field_development/benchmarks.py",
     "tests/field_development/test_architecture_regions.py",
     "tests/field_development/test_architecture_patterns_concept_labels_7104.py",
+    "tests/field_development/test_empty_metric_stats_7104.py",
     "scripts/reports/build_field_development_architecture_patterns_module_report.py",
     "tests/reporting/test_field_development_architecture_patterns_module_report.py",
     "docs/api/_assets/brand.css",
@@ -117,7 +127,9 @@ def inventory_rows():
 
 
 def stats(d):
-    """One stats dict as count; min; max; mean."""
+    """One stats dict as count; min; max; mean; None (no data) is not established."""
+    if d["count"] == 0:
+        return "0; not established"
     return f"{d['count']}; {d['min']:g}; {d['max']:g}; {d['mean']:g}"
 
 
@@ -166,7 +178,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For four synthetic project records, the FPSO pair (labelled "FPSO" and "fpso") has a mean tieback of {tb['by_depth_band']['800-1500m']['mean']:g} km in the 800-1500 m band. It has {eq['FPSO']['trees_per_project']['mean']:g} trees and {eq['FPSO']['manifolds_per_project']['mean']:g} manifolds per project, and both flowline depth bands have a mean diameter of 11 in. Every value equals the hand count or mean in section 5 [H, S, T].</p>
-<p>Fix F1: <code>layout_distribution</code> and <code>equipment_stats_by_concept</code> grouped the raw concept text, so "FPSO" and "fpso" were two rows while <code>benchmarks.concept_probability_matrix</code> counts them as one concept. Both functions now use the same concept labels. F2 stays open: a metric with no data reports count 0 with a min, max and mean of 0 [S, T].</p>
+<p>Fix F1: <code>layout_distribution</code> and <code>equipment_stats_by_concept</code> grouped the raw concept text, so "FPSO" and "fpso" were two rows while <code>benchmarks.concept_probability_matrix</code> counts them as one concept. Both functions now use the same concept labels. Revision B fixes F2: a metric with no data reports count 0 with min, max and mean not established (None) instead of 0 [S, T].</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -189,12 +201,12 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>layout_distribution</code> and <code>equipment_stats_by_concept</code> keyed rows on the raw <code>concept_type</code>. "FPSO" and "fpso" were two concepts, and a blank label was a concept of its own, while <code>concept_probability_matrix</code> merges spellings and treats blank text as missing. Both functions now call the same <code>_concept_label</code> [S, T].</li>
-<li><b>F2, open.</b> <code>_describe</code> of an empty list returns count 0 with min, max and mean 0.0, so "Semi trees per project" reads as zero trees, although no tree count was given. The count shows the gap; changing the shared helper of <code>benchmarks.py</code> is left to its own review [S].</li>
+<li><b>F2, fixed (revision B).</b> <code>_describe</code> of an empty list returned count 0 with min, max and mean 0.0, so "Semi trees per project" read as zero trees, although no tree count was given. The shared helper of <code>benchmarks.py</code> now returns min, max and mean None when the count is 0, for every caller: <code>subsea_architecture_stats</code> and the three statistics functions of this module. Metrics with data are unchanged [S, T].</li>
 <li>Layout, fluid, region and material labels are used verbatim, so spelling variants of these split rows [S].</li>
 <li>NOT_EVALUATED: any SubseaIQ or field record set, sample-size adequacy, and any trend fit. The outputs are descriptive counts and means of the records supplied.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 should be settled together with the review of <code>benchmarks.py</code>. The remaining #7104 groups include <code>subsea_bridge.py</code>, the layout and schematic modules, <code>benchmarks.py</code> and <code>fdp_summary</code>.</p>
+<p>The remaining #7104 groups include <code>subsea_bridge.py</code>, the layout and schematic modules, <code>benchmarks.py</code> and <code>fdp_summary</code>.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -216,8 +228,8 @@ The [module report](index.html) reviews
 equipment and flowline statistics over project records the caller supplies. It
 works four synthetic records by hand and through the public API, and fixes F1:
 concept labels are now merged as in `benchmarks.concept_probability_matrix`
-("FPSO" and "fpso" are one concept). F2 (zero statistics for a metric with no
-data) stays open.
+("FPSO" and "fpso" are one concept). Revision B fixes F2: a metric with no
+data has min, max and mean None (not established), not zero.
 
 Rebuild from the repository root:
 
