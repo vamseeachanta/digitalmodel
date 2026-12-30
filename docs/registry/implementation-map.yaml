@@ -7041,23 +7041,23 @@ families:
     body_sha256: 08eb304292cea31487c79b2eef44c31f8c818beb8d262dd19510b5e4f2c77a99
   - path: &ae5f697091d src/digitalmodel/solvers/orcaflex/examples_integration/analyzer.py
     symbol: FeatureAnalyzer.analyze_file
-    line: 207
+    line: 239
     kind: writer
     what: *ae08252f3a6
     signals: *a2663f1a1f2
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 482b68a7eb2aa8823fdcbedfdd6315878e66afbcf01de3c056e8369af8f933e3
+    file_sha256: 67e06dc9236ecfd7d8f9daabbf01a5cdeef25cf45286c66bf5a658a032888887
     body_sha256: 4fc5d53bb4d33bc6ee2c7dd106831030b78e33afb3b413157304e72de8c856bc
   - path: *ae5f697091d
     symbol: FeatureAnalyzer.generate_summary
-    line: 298
+    line: 330
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 482b68a7eb2aa8823fdcbedfdd6315878e66afbcf01de3c056e8369af8f933e3
+    file_sha256: 67e06dc9236ecfd7d8f9daabbf01a5cdeef25cf45286c66bf5a658a032888887
     body_sha256: 70acfd80d2068e4dd15d3c6df8455be634025883f147787b666fa92c37fda0da
   - path: src/digitalmodel/solvers/orcaflex/examples_integration/converter.py
     symbol: YamlConverter.convert_batch
