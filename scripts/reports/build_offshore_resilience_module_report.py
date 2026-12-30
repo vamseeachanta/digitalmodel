@@ -51,6 +51,9 @@ CHANGES = [{
 }, {
     "revision": "D", "date": "2026-12-22",
     "change": "Rebuilt on the current main branch so the source and artifact digests match the inspected implementation; computed example values are unchanged.",
+}, {
+    "revision": "E", "date": "2026-12-27",
+    "change": "Crane capacity must be finite and positive. The jacket checklist requires damage below the assumed 0.05 budget. Invalid readings or bounds fail the check. The synthetic measurement interval retains both inclusive endpoints.",
 }]
 
 # S1 consists of locally selected illustrative controls defined here, pending
@@ -131,7 +134,7 @@ def method_assessment(module: str, name: str) -> tuple[str, str]:
     if name in hand_checked.get(module, set()):
         return "HAND_CHECKED_SYNTHETIC", "S1 illustrative controls and S6 independent arithmetic only; engineering applicability is NOT_EVALUATED."
     limitations = {
-        "minimum_facility": "Regulatory category criteria, cost basis and lifecycle scoring calibration are missing. Weight, capacity and control-field domain validation is incomplete; invalid and non-finite inputs are unqualified.",
+        "minimum_facility": "Regulatory category criteria, cost basis and lifecycle scoring calibration are missing. Weight and control-field domain validation is incomplete. Invalid and non-finite inputs are unqualified.",
         "installation_checklist": "Factory intervals lack an approved installation basis. Direct items do not validate interval ordering or finiteness; empty-checklist semantics and manual status mutation are unqualified.",
         "lifecycle_planning": "Decommissioning criteria, score weights, score boundaries and tieback calibration require an approved basis. Removal-strategy validation is not enforced.",
         "structural_health": "Sensor locations, sampling and alert criteria require calibration and an approved fatigue basis. Timezone awareness, finite values and positive design life are not fully enforced. Delegated sensor helpers are outside this review.",
@@ -351,6 +354,8 @@ textarea {{ width:100%; box-sizing:border-box; }} button {{ padding:.6rem; }}
 <p>t: metric tonne; ft: foot; m: metre; BSEE: Bureau of Safety and Environmental Enforcement; SHA-256: content digest algorithm. PASS and FAIL are software predicate outcomes. NOT_EVALUATED identifies a missing qualification basis.</p>
 <label for="notes">Review notes</label><textarea id="notes" rows="5" placeholder="Enter engineering review comments"></textarea>
 <button id="save-notes" type="button">Download review notes</button><p id="save-status" aria-live="polite">Notes remain in this page until a download is requested.</p>
+<h3>Continual improvement</h3>
+<p>Validate the illustrative construction fatigue budget against project-specific fatigue assessments.</p>
 </main><script>
 document.getElementById('save-notes').addEventListener('click', () => {{
   const blob = new Blob([document.getElementById('notes').value], {{type:'text/plain'}});
@@ -404,6 +409,10 @@ The independent hand checks are in
 The rebuild, payload, display and digest checks are in
 `tests/reporting/test_offshore_resilience_module_report.py`.
 Passing arithmetic cases do not establish operational approval.
+
+## Continual improvement
+
+Validate the illustrative construction fatigue budget against project-specific fatigue assessments.
 """
 
 
