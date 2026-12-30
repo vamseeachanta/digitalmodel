@@ -11,12 +11,18 @@ Comparators are closed-form geometry and Archimedes, worked by hand below:
 import inspect
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.pipeline import cover_screen as cs
 
 G = 9.80665
 RHO_W = 1025.0
+# Buoyancy of the 0.5 m pipe, rho_w g pi D^2 / 4 = 10051.81625 x 0.19635
+# = 1973.6695 N/m. SG 2.2 gives w_s = (2.2 - 1) b = 2368.4034 N/m (#7785 read:
+# the fixture used to pair SG 2.2 with 1500 N/m, which is SG 1.76).
+BUOYANCY = RHO_W * G * math.pi * 0.25**2
+W_SUB = 1.2 * BUOYANCY
 LAYERS = [
     {"name": "sand backfill", "material": "sand", "thickness_m": 0.8,
      "submerged_unit_weight_n_per_m3": 9000.0},
@@ -25,7 +31,7 @@ LAYERS = [
 ]
 CASE = {
     "pipe_outer_diameter_m": 0.5,
-    "pipe_submerged_weight_n_per_m": 1500.0,
+    "pipe_submerged_weight_n_per_m": W_SUB,
     "pipe_specific_gravity": 2.2,
     "trench_depth_m": 2.0,
     "trench_bottom_width_m": 1.0,
@@ -102,11 +108,12 @@ def test_sinking_is_reported_not_excluded_for_heavy_pipe():
 def test_download_margin_against_required_value():
     result = screen(required_download_n_per_m=8000.0)
     d = result["download"]
-    available = 1500.0 + result["overburden_block_n_per_m"]
+    available = W_SUB + result["overburden_block_n_per_m"]
     assert d["available_n_per_m"] == pytest.approx(available, rel=1e-12)
     assert d["margin_n_per_m"] == pytest.approx(available - 8000.0, rel=1e-12)
     assert d["status"] == "pass"
-    assert screen(required_download_n_per_m=9000.0)["download"]["status"] == "fail"
+    assert available == pytest.approx(9459.830, abs=1e-3)
+    assert screen(required_download_n_per_m=9500.0)["download"]["status"] == "fail"
 
 
 def test_uplift_shear_term_is_named_not_established():
@@ -262,8 +269,10 @@ def test_invalid_required_download_is_refused(overrides):
         screen(**overrides)
 
 
-# DNV-RP-F109 (October 2010), free DNV edition read 25 Dec 2026; values and clause
-# numbers only. Sec. 3.2, Eq. (3.1): gamma_W b / (w_s + b) = gamma_W / s_g <= 1.00,
+# DNV-RP-F109 (October 2010), DNV's free PDF read 25 and 30 Dec 2026 (Page 9,
+# https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2010-10/RP-F109.pdf); values and
+# clause numbers only. Taking the springline layer as "the soil" of Sec. 3.3 is the
+# screen's modelling assumption, not an F109 statement. Sec. 3.2, Eq. (3.1): gamma_W b / (w_s + b) = gamma_W / s_g <= 1.00,
 # gamma_W = 1.1 when a low probability of negative buoyancy is not documented.
 # Sec. 3.3: a pipe lighter than the soil needs no further sinking analysis; in soil
 # that is or may be liquefied the pipe should not be lighter than the soil.
@@ -276,7 +285,8 @@ def test_f109_flotation_in_water_eq_3_1():
     assert water["utilisation"] == pytest.approx(1.1 / 2.2, rel=1e-12)
     assert water["status"] == "pass"
     assert water["basis"] == f"{F109} Sec. 3.2, Eq. (3.1)"
-    light = screen(pipe_specific_gravity=1.05)["vertical_stability_in_water"]
+    light = screen(pipe_specific_gravity=1.05,
+                   pipe_submerged_weight_n_per_m=0.05 * BUOYANCY)["vertical_stability_in_water"]
     assert light["utilisation"] == pytest.approx(1.1 / 1.05, rel=1e-12)
     assert light["status"] == "fail"
 
@@ -302,9 +312,124 @@ def test_f109_liquefied_backfill_minimum_ratio():
 
 def test_total_download_includes_pipe_weight():
     # Synthetic soil requirement of 8000 N/m plus the submerged pipe.
-    result = screen(required_download={"value": 8000 + 1500, "unit": "N/m"})
+    result = screen(required_download={"value": 8000 + W_SUB, "unit": "N/m"})
     download = result["download"]
     assert download["status"] == "fail"
     assert download["margin_n_per_m"] == pytest.approx(7091.427 - 8000, abs=0.001)
     assert "assumed total download" in download["basis"]
     assert "soil resistance" in download["basis"]
+
+
+# After-merge read of #7785. Hand arithmetic, rho_w g = 1025 x 9.80665 = 10051.81625 N/m3.
+def _one_sand(gamma):
+    return [{"name": "sand", "material": "sand", "thickness_m": 1.0,
+             "submerged_unit_weight_n_per_m3": gamma}]
+
+
+@pytest.mark.parametrize("soil_sg, f109, sinking", [
+    (1.9, "pass", "not established"),  # equal: not lighter, and not lighter for sinking
+    (1.89, "pass", "not established"),  # pipe heavier than the soil
+    (1.91, "fail", "pass"),  # pipe lighter than the soil
+])
+def test_equal_pipe_and_soil_density_is_a_tie(soil_sg, f109, sinking):
+    # Pipe SG 1.9: w_s = 0.9 b = 1776.302554850691 N/m. Soil SG 1.9 is gamma' = 0.9 x
+    # 10051.81625 = 9046.634625 N/m3, which computes as SG 1.9000000000000004.
+    gamma = (soil_sg - 1.0) * RHO_W * G
+    result = screen(pipe_specific_gravity=1.9, pipe_submerged_weight_n_per_m=0.9 * BUOYANCY,
+                    layers=_one_sand(gamma), flotation_safety_factor=1.0)
+    flot = result["liquefied_backfill"]
+    assert flot["ratio"] == pytest.approx(1.9 / soil_sg, rel=1e-12)
+    assert flot["f109_status"] == f109
+    assert flot["status"] == f109  # the caller's factor 1.0 is the same comparison
+    assert result["sinking"]["status"] == sinking
+
+
+def test_equal_density_tie_from_the_review_value():
+    result = screen(pipe_specific_gravity=1.9, pipe_submerged_weight_n_per_m=1776.302554850691,
+                    layers=_one_sand(9046.634625))
+    assert result["liquefied_backfill"]["f109_status"] == "pass"
+    assert result["sinking"]["status"] == "not established"
+
+
+SPLIT_CASE = {"pipe_outer_diameter_m": 0.6, "bedding_thickness_m": 0.0,
+              "pipe_specific_gravity": 2.0, "trench_bottom_width_m": 1.0,
+              # b = 10051.81625 x pi x 0.09 = 2842.0840877611054 N/m; SG 2 gives w_s = b.
+              "pipe_submerged_weight_n_per_m": 2842.0840877611054}
+UPPER = {"name": "upper", "material": "sand", "thickness_m": 1.0,
+         "submerged_unit_weight_n_per_m3": 11000.0}
+
+
+def _sand(name, t):
+    return {"name": name, "material": "sand", "thickness_m": t,
+            "submerged_unit_weight_n_per_m3": 9000.0}
+
+
+@pytest.mark.parametrize("lower", [
+    [_sand("lower", 0.3)],
+    [_sand("lower a", 0.1), _sand("lower b", 0.2)],  # sums to 0.30000000000000004
+    [_sand("lower a", 0.2), _sand("lower b", 0.1)],
+    [_sand("lower a", 0.1), _sand("lower b", 0.1), _sand("lower c", 0.1)],
+])
+def test_equivalent_stacks_give_the_same_springline_layer(lower):
+    # Springline at 0.3 m, the start of the upper layer. Upper soil SG
+    # 21051.81625 / 10051.81625 = 2.094330; ratio 2 / 2.094330 = 0.954960.
+    result = screen(**SPLIT_CASE, layers=lower + [UPPER])
+    flot = result["liquefied_backfill"]
+    assert flot["layer"] == "upper"
+    assert flot["ratio"] == pytest.approx(0.954960, abs=1e-6)
+    assert flot["f109_status"] == "fail"
+    assert result["sinking"]["status"] == "pass"
+
+
+def test_springline_inside_a_layer_is_unchanged():
+    # Interface 0.05 m below the springline: the upper layer holds it.
+    below = screen(**SPLIT_CASE, layers=[_sand("lower", 0.25), UPPER])
+    assert below["liquefied_backfill"]["layer"] == "upper"
+    # Interface 0.05 m above it: the lower sand holds it, SG 19051.81625 / 10051.81625
+    # = 1.895361, ratio 2 / 1.895361 = 1.055208.
+    above = screen(**SPLIT_CASE, layers=[_sand("lower", 0.35), UPPER])
+    assert above["liquefied_backfill"]["layer"] == "lower"
+    assert above["liquefied_backfill"]["ratio"] == pytest.approx(1.055208, abs=1e-6)
+
+
+def test_water_flotation_by_weight_and_by_sg_agree():
+    water = screen()["vertical_stability_in_water"]
+    assert water["buoyancy_n_per_m"] == pytest.approx(1973.669505, abs=1e-6)
+    assert water["specific_gravity_from_weight"] == pytest.approx(2.2, rel=1e-12)
+    assert water["utilisation_by_weight"] == pytest.approx(0.5, rel=1e-12)
+    assert water["status"] == "pass"
+    # SG 1.1 with w_s = 0.1 b: utilisation 1.0 either way, a pass.
+    edge = screen(pipe_specific_gravity=1.1, pipe_submerged_weight_n_per_m=0.1 * BUOYANCY)
+    assert edge["vertical_stability_in_water"]["status"] == "pass"
+    light = screen(pipe_specific_gravity=1.05, pipe_submerged_weight_n_per_m=0.05 * BUOYANCY)
+    assert light["vertical_stability_in_water"]["status"] == "fail"
+
+
+@pytest.mark.parametrize("sg, w_sub", [
+    (1.1, 0.0),  # by weight SG 1.0, utilisation 1.1 > 1
+    (2.2, 1500.0),  # by weight SG 1 + 1500 / 1973.6695 = 1.760006
+    (np.float32(1.1), np.int64(0)),
+])
+def test_conflicting_pipe_inputs_withhold_the_water_pass(sg, w_sub):
+    result = screen(pipe_specific_gravity=sg, pipe_submerged_weight_n_per_m=w_sub)
+    water = result["vertical_stability_in_water"]
+    assert water["status"] == "not established"
+    assert "same content case" in water["reason"]
+    assert any("differs from" in w for w in result["warnings"])
+
+
+def test_pipe_inputs_within_agreement_are_checked():
+    # 0.05 % above SG 2.2 by weight, inside the 0.1 % agreement.
+    result = screen(pipe_submerged_weight_n_per_m=(1.2 + 0.0011) * BUOYANCY)
+    assert result["vertical_stability_in_water"]["status"] == "pass"
+    assert not result["warnings"]
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.True_, float("nan"), None, np.timedelta64(1, "s"), np.datetime64("2020-01-01"),
+    1 + 0j, "2.2", np.ma.masked,
+])
+@pytest.mark.parametrize("name", ["pipe_specific_gravity", "pipe_submerged_weight_n_per_m"])
+def test_pipe_weight_and_sg_refuse_non_real_values(name, bad):
+    with pytest.raises((TypeError, ValueError)):
+        screen(**{name: bad})
