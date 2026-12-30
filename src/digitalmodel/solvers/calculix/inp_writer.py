@@ -14,7 +14,7 @@ from typing import Optional
 
 import numpy as np
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import finite_values, non_negative_values
 
 from .beam_connectivity import beam_connectivity, validate_beam_node_order
 from .beam_validation import validate_beam_sections
@@ -278,11 +278,11 @@ class INPWriter:
             elset: Beam element set identifier (letters, digits and underscores,
                 starting with a letter).
             material: Identifier in the same format or a registered user material.
-            section_type: RECT, CIRC, PIPE, BOX or GENERAL in ASCII letters.
+            section_type: RECT, CIRC, PIPE or BOX in ASCII letters.
                 Whitespace is removed and case is ignored.
-            dimensions: Nonempty vector of finite real section parameters.
-                Physical dimensions must be positive. GENERAL allows signed I12.
+            dimensions: Nonempty vector of positive finite real parameters.
                 RECT: (width, height), CIRC: (diameter,), PIPE: (outer_r, thickness).
+                BOX: (a, b, t1, t2, t3, t4). One wall may be zero for a U or C.
             direction: Three finite real components of a nonzero direction vector.
 
         CIRC takes a diameter, not a radius; values are serialized unchanged.
@@ -292,24 +292,24 @@ class INPWriter:
         compatibility policy. PIPE requires B32R: construct the writer with
         quadratic_beam_type="B32R" and quadratic beam elements.
 
-        Shape names follow CalculiX 2.24, §7.3, pp. 411–412. The caller supplies
-        the parameters for that shape and a compatible element type (U1 for
-        GENERAL). Only CIRC and PIPE have element checks at write time.
+        CalculiX 2.24 §§6.3.2, 6.3.3 and 7.3 define BOX and GENERAL. GENERAL
+        requires U1 with I12 = 0, so this B31/B32/B32R writer rejects it.
         """
         name = "".join(section_type.split()) if isinstance(section_type, str) else ""
         shape = name.upper()
-        if not name.isascii() or shape not in {"RECT", "CIRC", "PIPE", "BOX", "GENERAL"}:
+        if shape == "GENERAL":
+            raise ValueError("GENERAL requires U1 with I12 = 0. This writer cannot export U1.")
+        if not name.isascii() or shape not in {"RECT", "CIRC", "PIPE", "BOX"}:
             raise ValueError(
-                f"Unknown beam section shape {section_type!r}. Expected RECT, CIRC, PIPE, BOX or GENERAL"
+                f"Unknown beam section shape {section_type!r}. Expected RECT, CIRC, PIPE or BOX"
             )
-        values = finite_values("dimensions", dimensions)
+        values = non_negative_values("dimensions", dimensions)
         if values.ndim != 1 or not values.size:
             raise ValueError("dimensions must be a nonempty vector")
-        # The third GENERAL parameter is the signed product of inertia I12.
-        nonpositive = values <= 0
-        if shape == "GENERAL" and values.size >= 3:
-            nonpositive[2] = False
-        if nonpositive.any():
+        if shape == "BOX":
+            if values.size != 6 or not values[:2].all() or (values[2:] == 0).sum() > 1:
+                raise ValueError("BOX requires positive a, b and four walls with at most one zero")
+        elif not values.all():
             raise ValueError("Section dimensions must be positive")
         vector = finite_values("direction", direction)
         if vector.shape != (3,) or not vector.any():

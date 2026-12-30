@@ -19,7 +19,7 @@
     <tr><td>2</td><td>2026-11-13</td><td>Require integer point counts, normalize oversized-number errors and cite the modulus definitions.</td></tr>
     <tr><td>3</td><td>2026-12-18</td><td>Add the catalogue lookup, tee sections and custom polygons.</td></tr>
     <tr><td>4</td><td>2026-12-18</td><td>Accept Pint quantities.</td></tr>
-    <tr><td>5</td><td>2026-12-30</td><td>Reject coarse fillets before meshing and check scalar types before unit conversion.</td></tr>
+    <tr><td>5</td><td>2026-12-30</td><td>Require 16 points per rounded corner after a coarse fillet reversed a bending stress comparison. Check scalar types before unit conversion.</td></tr>
   </table>
   <p>Table 1. API guide revision history.</p>
 
@@ -33,7 +33,8 @@
   Python and NumPy integers are accepted. Booleans, missing or masked values,
   time values, complex numbers and numeric strings are invalid numeric inputs.
   For I-sections, RHS, angles, channels and tees, any nonzero radius requires
-  <code>n_r</code> of at least 8 points per quarter circle, including the endpoints.
+  <code>n_r</code> of at least 16 points per quarter circle, including the endpoints.
+  All five wrappers default to 16 points.
   A smaller count raises <code>ValueError</code> before geometry construction.
   With all radii zero, any nonnegative count is allowed.</p>
   <table>
@@ -88,14 +89,26 @@ properties = compute_catalog_section("W14x90", catalog_path="data/aisc_shapes.ya
   internal helper with the integration suite's 1.0 % numerical allowance; the rectangle
   is not a public dispatch selector. This allowance is not a design acceptance limit.</p>
 
-  <p>For a synthetic 200 × 100 mm I-section with 10.000 mm flanges, a 6.000 mm
-  web and 20 mm fillets, integrating four squares less quarter disks with the
-  flanges and web gives Sx = 234,994.81 mm³. With a 25 mm² mesh target, four
-  points per fillet gave 238,880.60 mm³ (+1.654%). Eight points give
-  235,718.42 mm³ (+0.308%). Under 55.8 kN·m, the corresponding bending stresses
-  are 237.45 MPa for exact arcs, 233.59 MPa for four points and 236.72 MPa
-  for eight. Only the four-point approximation falls below an illustrative
-  235 MPa limit. The API computes properties without structural capacity checks.</p>
+  <h2>Fillet resolution and bending stress</h2>
+  <p>For a synthetic 200 × 100 mm
+  <a href="https://sectionproperties.readthedocs.io/en/v3.10.2/gen/sectionproperties.pre.library.steel_sections.i_section.html">I-section</a>
+  with 6.000 mm flanges, a 4.000 mm web and 40 mm fillets, eight points put
+  the bending stress below an illustrative 235 MPa limit. The 16-point minimum
+  puts it 1.60 MPa above the limit. Exact circular arcs give a 2.19 MPa excess.</p>
+  <table>
+    <tr><th>Fillet geometry</th><th>Sx (mm³)</th><th>Sy (mm³)</th><th>Bending stress (MPa)</th></tr>
+    <tr><td>Circular arcs</td><td>235,249.90</td><td>24,849.71</td><td>237.19</td></tr>
+    <tr><td>8 points (rejected)</td><td>237,967.20</td><td>25,206.99</td><td>234.49</td></tr>
+    <tr><td>16 points</td><td>235,843.45</td><td>24,927.73</td><td>236.60</td></tr>
+  </table>
+  <p>Table 3. Strong-axis bending at 55.8 kN·m with a 25 mm² mesh target for
+  the polygonal sections. The circular reference integrates the flanges, web
+  and four squares less quarter disks. Divide Ixx by 100 mm and Iyy by 50 mm
+  for Sx and Sy. Stress is 55,800,000 N·mm divided by Sx.</p>
+  <p>With 10.000 mm flanges, a 6.000 mm web and 20 mm fillets instead, the
+  circular reference gives Sx = 234,994.81 mm³ and 237.45 MPa. Four points
+  gave 238,880.60 mm³ and 233.59 MPa. Sixteen give 235,152.78 mm³ and
+  237.29 MPa. The API computes properties without structural capacity checks.</p>
   <p>Consumers that relied on the earlier Z/S labels should review their results
   against the modulus definitions above and the populated <code>sy</code> field.</p>
 

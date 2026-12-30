@@ -63,8 +63,8 @@ def test_rectangle_moduli_match_area_integrals(rectangle, name, expected):
 SHAPES = [
     ("i_section", dict(d=40, b=20, t_f=3, t_w=2, r=0, n_r=4)),
     ("chs", dict(d=20, t=2, n=32)),
-    ("rhs", dict(d=40, b=20, t=2, r_out=3, n_r=8)),
-    ("angle", dict(d=40, b=20, t=2, r_r=2, r_t=1, n_r=8)),
+    ("rhs", dict(d=40, b=20, t=2, r_out=3, n_r=16)),
+    ("angle", dict(d=40, b=20, t=2, r_r=2, r_t=1, n_r=16)),
     ("channel", dict(d=40, b=20, t_f=3, t_w=2, r=0, n_r=4)),
     ("tee", dict(d=40, b=20, t_f=3, t_w=2, r=0, n_r=4)),
 ]
@@ -272,9 +272,10 @@ def test_pint_quantities_with_the_wrong_dimension_are_rejected(no_analysis, key,
     no_analysis.assert_not_called()
 
 
-@pytest.mark.parametrize("count", [0, 1, 2, 3, np.int32(4), 5, 6, 7])
+@pytest.mark.parametrize("count", range(16))
 def test_coarse_fillet_rejected_before_analysis(no_analysis, count):
-    dims = dict(d=200, b=100, t_f=10, t_w=6, r=20, n_r=count, mesh_size=25)
+    # At eight points the 40 mm fillet gives 234.49 MPa instead of 237.19.
+    dims = dict(d=200, b=100, t_f=6, t_w=4, r=40, n_r=count, mesh_size=25)
     with pytest.raises(ValueError, match="n_r"):
         sections.compute_section_properties("i_section", dims)
 
@@ -287,29 +288,35 @@ def test_coarse_fillet_rejected_before_analysis(no_analysis, count):
 ])
 def test_other_rounded_sections_reject_coarse_fillet(no_analysis, shape, dims):
     with pytest.raises(ValueError, match="n_r"):
-        sections.compute_section_properties(shape, dict(dims, n_r=7))
+        sections.compute_section_properties(shape, dict(dims, n_r=np.int32(15)))
 
 
-@pytest.mark.parametrize("key", ["n_r", "r_r", "r_t"])
+@pytest.mark.parametrize("key", ["d", "b", "t", "mesh_size", "n_r", "r_r", "r_t"])
 @pytest.mark.parametrize("value", [
-    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(8, "s"),
-    np.datetime64("2026-01-01"), 1+2j, "8", -1,
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(16, "s"),
+    np.datetime64("2026-01-01"), 1+2j, "16", -1,
 ])
 def test_direct_fillet_inputs_checked_before_geometry(monkeypatch, key, value):
     def unexpected_geometry():
         pytest.fail("invalid fillet input reached the geometry library")
 
     monkeypatch.setattr(sections, "_preprocessor", unexpected_geometry)
-    dims = dict(d=40, b=20, t=2, r_r=2, r_t=1, n_r=8)
+    dims = dict(d=40, b=20, t=2, r_r=2, r_t=1, n_r=16)
     dims[key] = value
     with pytest.raises((TypeError, ValueError)):
         sections.compute_angle(**dims)
 
 
+@pytest.mark.parametrize("label", [None, np.nan, True, np.ma.masked, "  "])
+def test_direct_rounded_section_requires_nonblank_label(no_analysis, label):
+    with pytest.raises(TypeError, match="label"):
+        sections.compute_channel(d=40, b=20, t_f=3, t_w=2, r=2, label=label)
+
+
 @pytest.mark.parametrize("key", ["d", "b", "t_f", "t_w", "mesh_size", "r", "n_r"])
 def test_time_ticks_are_not_section_dimensions_or_counts(no_analysis, key):
-    dims = dict(d=200, b=100, t_f=10, t_w=6, r=20, n_r=8, mesh_size=25)
-    dims[key] = np.timedelta64(8, "ns")
+    dims = dict(d=200, b=100, t_f=10, t_w=6, r=20, n_r=16, mesh_size=25)
+    dims[key] = np.timedelta64(16, "ns")
     with pytest.raises(TypeError, match=key):
         sections.compute_section_properties("i_section", dims)
 
@@ -324,9 +331,9 @@ def test_pint_conversion_cannot_hide_boolean_radius(no_analysis):
 
 @pytest.mark.parametrize("radius,count,area,sx,sy", [
     (0, 0, 3080, 209826.67, 33398.13),
-    (10, 8, 3080 + (4 - math.pi) * 100, 216441.93, 33451.20),
-    (20, np.int32(8), 3080 + (4 - math.pi) * 400, 234994.81, 33877.64),
-    (25, 8, 3080 + (4 - math.pi) * 625, 248176.02, 34424.60),
+    (10, 16, 3080 + (4 - math.pi) * 100, 216441.93, 33451.20),
+    (20, np.int32(16), 3080 + (4 - math.pi) * 400, 234994.81, 33877.64),
+    (25, 16, 3080 + (4 - math.pi) * 625, 248176.02, 34424.60),
 ])
 def test_i_section_fillet_boundary(radius, count, area, sx, sy):
     """Integrate two flanges, web and four squares less quarter disks.
@@ -342,3 +349,16 @@ def test_i_section_fillet_boundary(radius, count, area, sx, sy):
     if radius == 20:
         # Illustrative 55.8 kN m moment and 235 MPa limit, stress in N/mm².
         assert 55.8e6 / result.sx > 235
+
+
+def test_large_fillet_stress_exceeds_illustrative_limit():
+    """Use the same square-minus-quadrant integrals with 54 and -42 mm shifts."""
+    dims = dict(d=200, b=100, t_f=6, t_w=4, r=40, n_r=np.int32(16), mesh_size=25)
+    result = sections.compute_section_properties("i_section", dims)
+    # Exact arcs. The 0.5% comparison is specific to this section.
+    assert (result.area, result.sx, result.sy) == pytest.approx(
+        (1952 + (4 - math.pi) * 40**2, 235249.90, 24849.71), rel=0.005
+    )
+    stress = 55.8e6 / result.sx
+    assert stress > 235
+    assert stress == pytest.approx(236.60, abs=0.005)

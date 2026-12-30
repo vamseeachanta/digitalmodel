@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.solvers.calculix.inp_writer import INPWriter
+from tests.solvers.calculix.beam_b32_helpers import build_cantilever
 
 
 def writer_for(elements):
@@ -264,7 +265,6 @@ def test_bad_beam_field_leaves_writer_unchanged(field, value):
 
 @pytest.mark.parametrize("invalid", [
     {"dimensions": ()}, {"dimensions": (-1,)}, {"dimensions": (0,)},
-    {"section_type": "GENERAL", "dimensions": (-1, 2, -1, 3, .8)},
     {"dimensions": np.ma.masked_all((2, 1))},
     {"direction": (0, 0)}, {"direction": (0, 0, 0)},
     {"direction": np.ma.masked_all(3)},
@@ -286,16 +286,49 @@ def test_normalized_beam_uses_validated_values(tmp_path):
     assert "SECTION=CIRC\n2.0\n0.0, -1.0, 0.0\n" in text
 
 
-@pytest.mark.parametrize("shape,dimensions", [
-    ("box", (1, 2, .1, .1, .1, .1)),
-    ("general", (1, 2, -1, 3, .8)),
-])
-def test_recognized_section_names_keep_registered_user_material(shape, dimensions):
-    # Check storage only. GENERAL requires U1 at the solver.
+def test_open_box_keeps_registered_user_material():
     writer = mixed_writer()
     writer.add_user_material("@LIB_MAT", (1,))
-    writer.add_beam_section("GROUP", "@LIB_MAT", shape, dimensions)
+    dimensions = (1, 2, .1, .1, .1, np.int32(0))
+    writer.add_beam_section("GROUP", "@LIB_MAT", "box", dimensions)
     section = writer._beam_sections[-1]
-    assert section["section_type"] == shape.upper()
+    assert section["section_type"] == "BOX"
     assert section["material"] == "@LIB_MAT"
     assert section["dimensions"] == dimensions
+
+
+@pytest.mark.parametrize("open_wall", [None, 0, 1, 2, 3])
+def test_box_serializes_closed_or_one_open_wall(tmp_path, open_wall):
+    # CalculiX 2.24 §6.3.2 permits a U or C profile.
+    walls = [.005] * 4
+    if open_wall is not None:
+        walls[open_wall] = 0.
+    dimensions = (.1, .2, *walls)
+    deck, _ = build_cantilever(tmp_path, "B32R", 1, section="BOX", dimensions=dimensions)
+    line = ", ".join(map(str, dimensions))
+    assert f"SECTION=BOX\n{line}\n" in deck.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("dimensions", [
+    (0, 2, .1, .1, .1, .1), (1, 0, .1, .1, .1, .1),
+    (1, 2, 0, .1, .1, 0), (1, 2, .1, .1, .1, -.1),
+    (1, 2, .1, .1, .1), (1, 2, .1, .1, .1, .1, .1),
+    (1, 2, .1, .1, .1, np.nan), (1, 2, .1, .1, .1, np.timedelta64(0, "s")),
+    (1, 2, .1, .1, .1, np.bool_(False)), np.ma.masked_all((6, 1)),
+])
+def test_invalid_box_rejected_before_storage(dimensions):
+    writer = mixed_writer()
+    with pytest.raises(ValueError):
+        writer.add_beam_section("EBEAM_B32", "MAT", "BOX", dimensions)
+    assert not writer._beam_sections
+
+
+@pytest.mark.parametrize("i12", [-1, 0, 1])
+@pytest.mark.parametrize("kind", ["B31", "B32", "B32R"])
+def test_general_requires_unsupported_u1(tmp_path, kind, i12):
+    # Even I12 = 0 requires U1, which this writer cannot emit (§§6.3.3, 7.3).
+    destination = tmp_path / f"cantilever_{kind}_GENERAL_1.inp"
+    destination.write_bytes(b"original deck")
+    with pytest.raises(ValueError, match="GENERAL.*U1.*I12"):
+        build_cantilever(tmp_path, kind, 1, section="GENERAL", dimensions=(1, 2, i12, 3, .8))
+    assert destination.read_bytes() == b"original deck"

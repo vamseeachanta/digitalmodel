@@ -19,6 +19,9 @@ from typing import Optional
 
 from digitalmodel.common.validate import finite, non_negative, positive
 
+_MIN_FILLET_POINTS = 16
+_OMITTED = object()
+
 
 @cache
 def _preprocessor():
@@ -78,7 +81,7 @@ def compute_section_properties(
     Supply a mapping with the selected wrapper's dimensions and options.
     Lengths and mesh area (mm^2) are positive, radii are nonnegative and
     polygon coordinates may have either sign. All must be finite real scalars.
-    Point counts are integers. Rounded corners require at least eight points
+    Point counts are integers. Rounded corners require at least 16 points
     per quarter circle. Sharp corners allow zero. Omit label or use nonblank
     text. The input mapping is copied.
     Pint lengths and areas are converted. Elastic sx/sy use positive fibres,
@@ -125,17 +128,28 @@ def compute_section_properties(
     return wrapper(**arguments)
 
 
-def _check_fillet_points(n_r: int, *radii: float) -> None:
-    """Require a nonnegative integer count and finite nonnegative radii in mm."""
+def _check_fillet_points(
+    n_r: int, *radii: float, label: object, **dimensions: float
+) -> None:
+    """Check direct calls before geometry construction.
+
+    Lengths and mesh area are positive finite reals, radii are nonnegative.
+    Counts are nonnegative integers, at least 16 for any rounded corner.
+    A supplied label must be nonblank text.
+    """
+    if label is not _OMITTED and (not isinstance(label, str) or not label.strip()):
+        raise TypeError("label must be a nonblank string")
+    for name, value in dimensions.items():
+        positive(name, value)
     if not isinstance(n_r, Integral):
         raise TypeError("n_r must be an integer point count")
     count = non_negative("n_r", n_r)
     # Check every radius, even when the first one is already nonzero.
     largest = max(non_negative("radius", radius) for radius in radii)
-    # Use the lowest rounded-section default. Four points overstate Sx by
-    # 1.65% for the 20 mm I-section fillets in test_sections_dispatch.
-    if largest > 0 and count < 8:
-        raise ValueError("n_r must be at least 8 for a nonzero radius")
+    # Eight points reverse the stress comparison for the 40 mm fillet
+    # in test_sections_dispatch. This floor is not a convergence guarantee.
+    if largest > 0 and count < _MIN_FILLET_POINTS:
+        raise ValueError(f"n_r must be at least {_MIN_FILLET_POINTS} for a nonzero radius")
 
 
 def _analyze_section(geom, label: str, section_type: str, mesh_size: float) -> SectionProperties:
@@ -197,11 +211,15 @@ def compute_i_section(
     t_f: float,
     t_w: float,
     r: float,
-    n_r: int = 16,
+    n_r: int = _MIN_FILLET_POINTS,
     mesh_size: float = 10,
-    label: Optional[str] = None,
+    label: str | object = _OMITTED,
 ) -> SectionProperties:
     """Compute properties for an I-section (wide-flange / H-section).
+
+    Dimensions and mesh area must be positive finite reals. Radii must be
+    finite and nonnegative. Use an integer n_r of at least 16 for rounded
+    corners or any nonnegative integer for sharp corners.
 
     Args:
         d: Overall depth (mm).
@@ -211,14 +229,16 @@ def compute_i_section(
         r: Fillet radius (mm).
         n_r: Number of points discretising the fillet radius.
         mesh_size: Target finite-element mesh area (mm^2).
-        label: Optional display label.
+        label: Omit or supply nonblank text.
 
     Returns:
         SectionProperties dataclass with computed values.
     """
-    _check_fillet_points(n_r, r)
+    _check_fillet_points(n_r, r, label=label, d=d, b=b, t_f=t_f, t_w=t_w, mesh_size=mesh_size)
     geom = _preprocessor().library.i_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
-    return _analyze_section(geom, label or f"I {d:.0f}x{b:.0f}x{t_f:.1f}", "i_section", mesh_size)
+    if label is _OMITTED:
+        label = f"I {d:.0f}x{b:.0f}x{t_f:.1f}"
+    return _analyze_section(geom, label, "i_section", mesh_size)
 
 
 def compute_chs(
@@ -249,11 +269,15 @@ def compute_rhs(
     b: float,
     t: float,
     r_out: float,
-    n_r: int = 8,
+    n_r: int = _MIN_FILLET_POINTS,
     mesh_size: float = 10,
-    label: Optional[str] = None,
+    label: str | object = _OMITTED,
 ) -> SectionProperties:
     """Compute properties for a rectangular hollow section (RHS).
+
+    Dimensions and mesh area must be positive finite reals. Radii must be
+    finite and nonnegative. Use an integer n_r of at least 16 for rounded
+    corners or any nonnegative integer for sharp corners.
 
     Args:
         d: Depth (mm).
@@ -262,14 +286,16 @@ def compute_rhs(
         r_out: Outside corner radius (mm).
         n_r: Number of points discretising the corner radius.
         mesh_size: Target finite-element mesh area (mm^2).
-        label: Optional display label.
+        label: Omit or supply nonblank text.
 
     Returns:
         SectionProperties dataclass with computed values.
     """
-    _check_fillet_points(n_r, r_out)
+    _check_fillet_points(n_r, r_out, label=label, d=d, b=b, t=t, mesh_size=mesh_size)
     geom = _preprocessor().library.rectangular_hollow_section(d=d, b=b, t=t, r_out=r_out, n_r=n_r)
-    return _analyze_section(geom, label or f"RHS {d:.0f}x{b:.0f}x{t:.0f}", "rhs", mesh_size)
+    if label is _OMITTED:
+        label = f"RHS {d:.0f}x{b:.0f}x{t:.0f}"
+    return _analyze_section(geom, label, "rhs", mesh_size)
 
 
 def compute_angle(
@@ -278,11 +304,15 @@ def compute_angle(
     t: float,
     r_r: float,
     r_t: float,
-    n_r: int = 8,
+    n_r: int = _MIN_FILLET_POINTS,
     mesh_size: float = 5,
-    label: Optional[str] = None,
+    label: str | object = _OMITTED,
 ) -> SectionProperties:
     """Compute properties for an angle section (L-section).
+
+    Dimensions and mesh area must be positive finite reals. Radii must be
+    finite and nonnegative. Use an integer n_r of at least 16 for rounded
+    corners or any nonnegative integer for sharp corners.
 
     Args:
         d: Depth (mm).
@@ -292,14 +322,16 @@ def compute_angle(
         r_t: Toe fillet radius (mm).
         n_r: Number of points discretising the fillet radii.
         mesh_size: Target finite-element mesh area (mm^2).
-        label: Optional display label.
+        label: Omit or supply nonblank text.
 
     Returns:
         SectionProperties dataclass with computed values.
     """
-    _check_fillet_points(n_r, r_r, r_t)
+    _check_fillet_points(n_r, r_r, r_t, label=label, d=d, b=b, t=t, mesh_size=mesh_size)
     geom = _preprocessor().library.angle_section(d=d, b=b, t=t, r_r=r_r, r_t=r_t, n_r=n_r)
-    return _analyze_section(geom, label or f"L {d:.0f}x{b:.0f}x{t:.0f}", "angle", mesh_size)
+    if label is _OMITTED:
+        label = f"L {d:.0f}x{b:.0f}x{t:.0f}"
+    return _analyze_section(geom, label, "angle", mesh_size)
 
 
 def compute_channel(
@@ -308,11 +340,15 @@ def compute_channel(
     t_f: float,
     t_w: float,
     r: float,
-    n_r: int = 8,
+    n_r: int = _MIN_FILLET_POINTS,
     mesh_size: float = 10,
-    label: Optional[str] = None,
+    label: str | object = _OMITTED,
 ) -> SectionProperties:
     """Compute properties for a channel section (C-section).
+
+    Dimensions and mesh area must be positive finite reals. Radii must be
+    finite and nonnegative. Use an integer n_r of at least 16 for rounded
+    corners or any nonnegative integer for sharp corners.
 
     Args:
         d: Overall depth (mm).
@@ -322,14 +358,16 @@ def compute_channel(
         r: Fillet radius (mm).
         n_r: Number of points discretising the fillet radius.
         mesh_size: Target finite-element mesh area (mm^2).
-        label: Optional display label.
+        label: Omit or supply nonblank text.
 
     Returns:
         SectionProperties dataclass with computed values.
     """
-    _check_fillet_points(n_r, r)
+    _check_fillet_points(n_r, r, label=label, d=d, b=b, t_f=t_f, t_w=t_w, mesh_size=mesh_size)
     geom = _preprocessor().library.channel_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
-    return _analyze_section(geom, label or f"C {d:.0f}x{b:.0f}", "channel", mesh_size)
+    if label is _OMITTED:
+        label = f"C {d:.0f}x{b:.0f}"
+    return _analyze_section(geom, label, "channel", mesh_size)
 
 
 def compute_tee(
@@ -338,11 +376,15 @@ def compute_tee(
     t_f: float,
     t_w: float,
     r: float,
-    n_r: int = 16,
+    n_r: int = _MIN_FILLET_POINTS,
     mesh_size: float = 10,
-    label: Optional[str] = None,
+    label: str | object = _OMITTED,
 ) -> SectionProperties:
     """Compute properties for a tee section with the flange at the top.
+
+    Dimensions and mesh area must be positive finite reals. Radii must be
+    finite and nonnegative. Use an integer n_r of at least 16 for rounded
+    corners or any nonnegative integer for sharp corners.
 
     Args:
         d: Overall depth including the flange (mm).
@@ -352,15 +394,17 @@ def compute_tee(
         r: Fillet radius (mm).
         n_r: Number of points discretising the fillet radius.
         mesh_size: Target finite-element mesh area (mm^2).
-        label: Optional display label.
+        label: Omit or supply nonblank text.
 
     Returns:
         SectionProperties dataclass. ``sx`` is the flange-side elastic modulus,
         which is larger than the stem-tip value for a common tee.
     """
-    _check_fillet_points(n_r, r)
+    _check_fillet_points(n_r, r, label=label, d=d, b=b, t_f=t_f, t_w=t_w, mesh_size=mesh_size)
     geom = _preprocessor().library.tee_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
-    return _analyze_section(geom, label or f"T {d:.0f}x{b:.0f}x{t_f:.1f}", "tee", mesh_size)
+    if label is _OMITTED:
+        label = f"T {d:.0f}x{b:.0f}x{t_f:.1f}"
+    return _analyze_section(geom, label, "tee", mesh_size)
 
 
 def _in_mm(value: object, name: str, unit: str) -> object:
