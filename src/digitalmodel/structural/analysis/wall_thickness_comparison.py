@@ -17,9 +17,12 @@ DNV-ST-F101, etc.).
 
 import logging
 import math
-from dataclasses import dataclass, field
+from collections.abc import Collection
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional
+
+import numpy as np
 
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
@@ -29,7 +32,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeMaterial,
     WallThicknessAnalyzer,
 )
-from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
+from digitalmodel.structural.analysis.wall_thickness_lookup import _validated_pipe
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import real
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio
@@ -71,8 +74,14 @@ def compare_codes(
     Returns:
         List of CodeComparisonResult, one per code.
     """
-    if factors is None:
-        factors = DesignFactors()
+    geometry, material = _validated_pipe(geometry, material)
+    if not isinstance(loads, DesignLoads):
+        raise ValueError("loads must be DesignLoads")
+    if not isinstance(codes, Collection) or not len(codes):
+        raise ValueError("codes must contain at least one design code")
+    if factors is not None and not isinstance(factors, DesignFactors):
+        raise ValueError("factors must be DesignFactors")
+    factors = DesignFactors() if factors is None else replace(factors)
 
     results = []
     for code in codes:
@@ -137,13 +146,16 @@ def _utilisation(value) -> Optional[float]:
     """One utilisation as a float, or ``None`` when it is missing.
 
     Accepted: ``None`` or NaN (missing), or any other real scalar, Python or
-    NumPy (int32, float32 ...), infinity included. Booleans, NumPy booleans,
+    NumPy (int32, float32 ...), including positive infinity for unbounded
+    demand. Negative infinity is invalid. Booleans, NumPy booleans,
     masked entries, timedelta, datetime, complex values and text are refused
     with ``TypeError`` by :func:`digitalmodel.common.validate.real`.
     """
     if value is None:
         return None
     number = real("utilisation", value)
+    if number == -math.inf:
+        raise ValueError("utilisation cannot be negative infinity")
     return None if math.isnan(number) else number
 
 
@@ -173,6 +185,8 @@ def _verdict(r: CodeComparisonResult) -> tuple:
     A code with no checks, or with a check that has no utilisation, reads
     NOT EVALUATED unless it already fails; it is never shown as a PASS.
     """
+    if not isinstance(r.is_safe, (bool, np.bool_)):
+        raise ValueError("is_safe must be boolean")
     utilisation, _ = governing(r)
     # Caller-built rows may still carry the default is_safe=True.
     if not r.is_safe or (utilisation is not None and not within_limit(utilisation, 1.0)):
@@ -189,6 +203,13 @@ def _verdict(r: CodeComparisonResult) -> tuple:
 def _shown(r: CodeComparisonResult) -> Optional[float]:
     """Governing utilisation shown for a row, or ``None`` for NOT EVALUATED."""
     return None if _verdict(r)[1] == "na" else governing(r)[0]
+
+
+def _ratio_text(value, digits=3):
+    """Keep three significant digits for small ratios and precision near unity."""
+    if value is not None and 0 < abs(value) < 10 ** (2 - digits):
+        return f"{value:.3g}"
+    return format_ratio(value, digits)
 
 
 def _build_comparison_html(
@@ -217,7 +238,7 @@ def _build_comparison_html(
         summary_rows += f"""
         <tr>
             <td><strong>{r.code_label}</strong></td>
-            <td>{format_ratio(_shown(r), 3)}</td>
+            <td>{_ratio_text(_shown(r))}</td>
             <td>{check or NOT_EVALUATED}</td>
             <td class="{verdict_class}">{verdict}</td>
         </tr>"""
@@ -234,7 +255,7 @@ def _build_comparison_html(
             util = _utilisation(r.checks.get(check))
             if util is not None:
                 cell_class = "pass" if within_limit(util, 1.0) else "fail"
-                detail_rows += f'<td class="{cell_class}">{format_ratio(util, 4)}</td>'
+                detail_rows += f'<td class="{cell_class}">{_ratio_text(util, 4)}</td>'
             else:
                 detail_rows += f'<td class="na">{NOT_EVALUATED}</td>'
         detail_rows += "</tr>"
@@ -321,9 +342,9 @@ def _build_comparison_html(
         <h3>Geometry</h3>
         <table>
             <tr><td>Outer Diameter</td><td>{od_mm:.1f} mm ({geometry.outer_diameter:.4f} m)</td></tr>
-            <tr><td>Wall Thickness</td><td>{wt_mm:.1f} mm ({geometry.wall_thickness:.4f} m)</td></tr>
+            <tr><td>Wall Thickness</td><td>{wt_mm:.3f} mm ({geometry.wall_thickness:.6f} m)</td></tr>
             <tr><td>D/t Ratio</td><td>{geometry.d_over_t:.1f}</td></tr>
-            <tr><td>Corrosion Allowance</td><td>{ca_mm:.1f} mm</td></tr>
+            <tr><td>Corrosion Allowance</td><td>{ca_mm:.3f} mm</td></tr>
         </table>
     </div>
     <div class="input-card">
@@ -337,9 +358,9 @@ def _build_comparison_html(
     <div class="input-card">
         <h3>Design Loads</h3>
         <table>
-            <tr><td>Internal Pressure</td><td>{pi_mpa:.1f} MPa</td></tr>
-            <tr><td>External Pressure</td><td>{pe_mpa:.1f} MPa</td></tr>
-            <tr><td>Net Pressure</td><td>{pi_mpa - pe_mpa:.1f} MPa</td></tr>
+            <tr><td>Internal Pressure</td><td>{pi_mpa:.9g} MPa</td></tr>
+            <tr><td>External Pressure</td><td>{pe_mpa:.9g} MPa</td></tr>
+            <tr><td>Net Pressure</td><td>{(loads.internal_pressure - loads.external_pressure) / 1e6:.9g} MPa</td></tr>
         </table>
     </div>
 </div>
@@ -387,7 +408,7 @@ def _build_bar_chart_svg(results: List[CodeComparisonResult]) -> str:
         bar_h = 0.0 if shown is None else min(max(shown, 0.0) / y_max, 1.0) * plot_height
         y = margin_top + plot_height - bar_h
         color = verdict_colors[verdict_class]
-        value_text = format_ratio(shown, 3)
+        value_text = _ratio_text(shown)
 
         bars += f'<rect x="{x}" y="{y}" width="{bar_width}" height="{bar_h}" fill="{color}" rx="3"/>\n'
         labels += f'<text x="{x + bar_width / 2}" y="{margin_top + plot_height + 18}" text-anchor="middle" font-size="11" fill="#333">{r.code_label}</text>\n'
