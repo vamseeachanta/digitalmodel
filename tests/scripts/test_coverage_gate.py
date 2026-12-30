@@ -641,11 +641,60 @@ def deny_listing(monkeypatch, blocked):
 
 def verdict(args, monkeypatch, extra):
     monkeypatch.setattr(sys, "argv", [*args, *extra])
-    if not extra:
+    try:
         return gate.main()
-    with pytest.raises(SystemExit) as exc:
-        gate.main()
-    return exc.value.code
+    except SystemExit as exc:
+        return exc.code
+
+
+@pytest.mark.parametrize("kind", ["selection", "consolidation", "removal"])
+@pytest.mark.parametrize("fault", ["stat", "loop"])
+@pytest.mark.parametrize("extra", [[], ["--mapping"]])
+def test_uninspectable_input_replaces_pass(tmp_path, monkeypatch, kind, fault, extra):
+    if kind == "selection":
+        folder = FIXTURES / "saving"
+        args = [str(GATE), "compare", "--kind", kind, "--before", str(folder / "before.json"),
+                "--after", str(folder / "after.json"), "--closure", str(folder / "closure.json"),
+                "--commit", SHA]
+    else:
+        args = comparison(tmp_path, kind)
+    report = tmp_path / "result.md"
+    args += ["--report", str(report)]
+    assert verdict(args, monkeypatch, []) == 0
+    assert report.read_text().splitlines()[0].endswith(": PASS")
+
+    blocked = tmp_path / fault
+    if fault == "loop":
+        blocked.symlink_to(blocked.name, target_is_directory=True)
+    else:
+        stat = Path.stat
+
+        def deny_stat(path, *args, **kwargs):
+            if path == blocked:
+                raise PermissionError(path)
+            return stat(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "stat", deny_stat)
+        deny_listing(monkeypatch, blocked)
+    args[args.index("--before") + 1] = str(blocked)
+    assert verdict(args, monkeypatch, extra) == 2
+    reason = "invalid usage" if extra else "invalid input"
+    assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: FAIL ({reason})"
+
+
+@pytest.mark.parametrize("extra", [[], ["--mapping"]])
+@pytest.mark.parametrize("report", ["before/py/junit.xml", "after/../before/py/junit.xml"])
+def test_unlisted_directory_protects_symlinked_environment(tmp_path, monkeypatch, extra, report):
+    args = comparison(tmp_path, "consolidation")
+    blocked = tmp_path / "before"
+    external = (blocked / "py").rename(tmp_path / "external")
+    (blocked / "py").symlink_to(external, target_is_directory=True)
+    evidence = external / "junit.xml"
+    original = evidence.read_bytes()
+    deny_listing(monkeypatch, blocked)
+    monkeypatch.chdir(tmp_path)
+    assert verdict(args + ["--report", report], monkeypatch, extra) == 2
+    assert evidence.read_bytes() == original
 
 
 @pytest.mark.parametrize("kind", ["consolidation", "removal"])

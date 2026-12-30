@@ -423,38 +423,45 @@ def locate(argv):
 
 
 def write_report(args, text):
-    """Write a string to args.report (Path), protecting string or Path inputs.
+    """Write UTF-8 text (str) to the compare namespace's report (Path).
 
-    Optional paths may be absent. Selection directories supply only a shard list.
-
-    Besides each current value, every value recorded in args.supplied (from
-    locate) is protected, so a later repeated input cannot hide an earlier one.
-    An input that cannot be listed or compared (no permission, invalid name) is
-    separate only when the report lies outside it and has no other hard link.
+    Protect current and repeated input paths (str or Path) from args and
+    args.supplied. Optional paths may be absent or None. An uninspectable
+    directory may contain evidence under either spelling of the report path
+    or under another hard link.
     """
-    inputs, unlisted = [], []
+    inputs, unlisted = set(), set()
     supplied = getattr(args, "supplied", None) or {}
     for name in COMPARE_INPUTS:
         values = [*supplied.get(name, []), getattr(args, name.replace("-", "_"), None)]
-        for path in {Path(value) for value in values if value is not None}:
-            inputs.append(path)
-            if name in ("before", "after") and path.is_dir():
-                inputs.append(path / "selected-shards.json")
-                if getattr(args, "kind", None) == "selection":
+        paths = {Path(value) for value in values if value is not None}
+        inputs.update(paths)
+        if name not in ("before", "after"):
+            continue
+        for path in paths:
+            try:
+                if not path.is_dir():
                     continue
-                try:
-                    inputs.extend(env / filename for env in path.iterdir() if env.is_dir()
+                inputs.add(path / "selected-shards.json")
+                if getattr(args, "kind", None) != "selection":
+                    inputs.update(env / filename for env in path.iterdir() if env.is_dir()
                                   for filename in EVIDENCE_FILES)
-                except OSError:
-                    unlisted.append(path)
-    report = args.report.resolve()
+            except OSError:
+                unlisted.add(path)
+
+    # abspath preserves the named directory even if a child links outside it.
+    # Non-strict realpath keeps the unresolved suffix of a link loop.
+    named_report = Path(os.path.abspath(args.report))
+    report = Path(os.path.realpath(args.report))
     exists = report.exists()
     linked = exists and report.stat().st_nlink != 1
-    for path in unlisted:
-        if linked or report.is_relative_to(path.resolve()):
-            raise ValueError(f"--report may overlap unlisted input {path}")
     for path in inputs:
-        conflict = path.resolve() == report
+        target = Path(os.path.realpath(path))
+        if path in unlisted and (
+            linked or named_report.is_relative_to(os.path.abspath(path)) or report.is_relative_to(target)
+        ):
+            raise ValueError(f"--report may overlap unlisted input {path}")
+        conflict = target == report
         if exists and not conflict:
             try:
                 conflict = report.samefile(path)
