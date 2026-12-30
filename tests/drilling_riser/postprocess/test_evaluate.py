@@ -417,6 +417,11 @@ def test_governing_profile_needs_every_station(make_doc, suffix, line, var, row,
     ctx = dict(CTX, conductor_sections=sections)
     graph = w["range_graphs"][line]
     key = var + suffix
+    if line == "Riser" and suffix:
+        # The dynamic fixture retains two stress and effective-tension
+        # stations. Give the three wall tensions their own explicit grid.
+        graph["arc_m"] = graph["arc1_m"]
+        graph["axis_of"] = {"vm_max": "arc_m", "te_min": "arc_m", key: "arc1_m"}
     graph.update(arc1_m=[0, 10, 20], **{key: values})
     result = evaluate_case({None: doc}, row, ctx)
     assert result.status == "FAIL" and result.u == pytest.approx(expected)

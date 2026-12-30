@@ -128,6 +128,20 @@ def test_unmapped_envelope_cannot_borrow_midpoints(spec, analysis, line, var, va
     assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
     assert f"range_graphs.{line}.{key}" in w5.missing_channels(doc, foundation=True)
 
+    # Losing the entire map and node axis leaves three elevations (and
+    # three conductor shears). The two midpoints cannot locate the peak.
+    graph.pop("axis_of")
+    graph.pop("arc_m", None)
+    assert graph["arc1_m"] == MIDS and len(graph["z_m"]) == len(NODES)
+    assert f"range_graphs.{line}.{key}" in w5.missing_channels(doc, foundation=True)
+    assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
+    if line == "Conductor":
+        graph.pop("z_m")
+        assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
+        graph.pop(key)
+        assert f"range_graphs.{line}.{key}" in w5.missing_channels(doc, foundation=True)
+        assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
+
 
 @pytest.mark.parametrize("var,kind", [("te", "min"), ("tw", "max"), ("zz_range", "sig")])
 def test_mapping_table_cannot_default_to_the_only_remaining_grid(spec, var, kind):
@@ -149,6 +163,14 @@ def test_mapping_table_cannot_default_to_the_only_remaining_grid(spec, var, kind
     # A legacy graph without a mapping table really does have just one grid.
     doc["range_graphs"]["Riser"] = {"arc_m": MIDS, key: graph[key]}
     assert range_series(doc, "Riser", var, kind) == [(5, 100), (15, 200)]
+    legacy = doc["range_graphs"]["Riser"]
+    legacy["z_m"] = np.array([-5, -15], dtype=np.int32)
+    assert range_series(doc, "Riser", var, kind) == [(5, 100), (15, 200)]
+    for bad in (True, np.bool_(False), None, float("nan"), np.ma.masked, 1j,
+                np.datetime64("2000-01-01"), np.timedelta64(1, "s"), "bad"):
+        legacy["z_m"] = [-5, bad]
+        with pytest.raises(MissingChannel, match=key):
+            range_series(doc, "Riser", var, kind)
 
 
 def test_equivalent_winch_needs_every_tension_sample(spec):

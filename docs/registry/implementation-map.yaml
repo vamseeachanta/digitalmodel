@@ -3316,20 +3316,20 @@ families:
     signals: *ab91de4efe6
     relation: caller
     module: &a7067f19883 drilling_riser/workflow.py
-    file_sha256: 955bba69c2e36c150a5a558a9c55d476ea9f0e09aca4647e91671f7add9f3627
+    file_sha256: 489fb49b8aec61ba814699641f4a99ddc00e249c6391310d70de0232a61a63aa
     delegates_to:
     - {path: *ac49bbe02c0, symbol: effective_tension}
     - {path: *a5b2999ef64, symbol: _write_profile_csv}
-    body_sha256: 668972071985a04817b0dd3d92f2a845d297995e07ba7419d3730a29a4d7d48f
+    body_sha256: 34b9afda878f81e067eafea63df4aa8d107c6ec4df87a57a894fd0911c7decbb
   - path: *a5b2999ef64
     symbol: _write_profile_csv
-    line: 159
+    line: 171
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *a7067f19883
-    file_sha256: 955bba69c2e36c150a5a558a9c55d476ea9f0e09aca4647e91671f7add9f3627
+    file_sha256: 489fb49b8aec61ba814699641f4a99ddc00e249c6391310d70de0232a61a63aa
     body_sha256: 33d2bf656b05109abc1c0a7f42fe4ecc34b5b39b7f6a6c7ba82697a06598930d
   - path: &a7352b16f04 src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py
     symbol: FatigueAnalysisComponents.add_riser_length_to_shear7_result
@@ -34151,7 +34151,7 @@ rejected_candidates:
   families: *a29609fbd38
 - path: *a128a96ab8a
   symbol: test_riser_stackup_workflow_writes_profile_next_to_input
-  line: 10
+  line: 11
   reason: *a0957e52299
   families: [api-5ct-5l-grade-tables, *a07dc977c19, *ad7fa84c98c, *a4a6997f7bf]
 - path: &a52ccc753f9 tests/drilling_riser/test_stackup_doc_verified.py

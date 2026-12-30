@@ -103,9 +103,9 @@ def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tupl
     """Read finite, one-dimensional W5 samples against their arc lengths in metres.
 
     Governing stress, moment, wall tension and minimum effective tension
-    need one sample per station. Only graphs without axis_of may infer a
-    unique arc grid. Stress ranges are nonnegative. Diagnostic channels
-    may have unlocated samples.
+    need one sample per station. A legacy graph without axis_of must have
+    one arc grid and every column must cover that grid. Stress ranges are
+    nonnegative. Diagnostic channels may have unlocated samples.
     """
     try:
         rg = w["range_graphs"][line]
@@ -123,6 +123,9 @@ def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tupl
                 name = rg["axis_of"][key]
             else:
                 name, = [k for k in rg if isinstance(k, str) and k.startswith("arc") and k.endswith("_m")]
+                for column, samples in rg.items():
+                    if column not in (key, name) and _v.finite_values(column, samples).shape != values.shape:
+                        raise MissingChannel(channel)
             if not isinstance(name, str) or not name:
                 raise TypeError("expected a named axis")
             axis = _v.finite_values("arc", rg[name])
