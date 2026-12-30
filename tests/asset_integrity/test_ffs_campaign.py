@@ -324,3 +324,15 @@ def test_campaign_rejects_malformed_repair_record(campaign):
     campaign["components"][0]["repair_context"] = False
     with pytest.raises(ValueError, match="repair_context"):
         run_campaign(campaign)
+
+
+@pytest.mark.parametrize("as_rows", [False, True])
+def test_masked_grid_cannot_grant_clearance(campaign, as_rows):
+    # The first synthetic spool normally gets 8 years. Masking 16 of 16
+    # readings leaves zero measurements, regardless of the backing values.
+    campaign["components"] = campaign["components"][:1]
+    row = campaign["components"][0]
+    grid = np.ma.array(row["grid"], mask=True)
+    row["grid"] = list(grid) if as_rows else grid
+    with pytest.raises(ValueError, match="grid"):
+        run_campaign(campaign)
