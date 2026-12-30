@@ -262,6 +262,7 @@ def test_numeric_run_name_retains_its_digits(manager, batch_dir, name):
     True, np.bool_(False), np.nan, np.inf, np.ma.masked, np.ma.array(7, mask=True),
     np.timedelta64(5, "D"), np.datetime64("2026-01-01"), datetime.timedelta(days=1),
     datetime.datetime(2026, 1, 1), 1j, ["case"], "../case", r"a\b", "a\0b", "a\nb",
+    "12:30", "2026-01-01 12:30", "a<b", "a>b", 'a"b', "a|b", "a?b", "a*b",
 ])
 def test_invalid_run_name_is_rejected_before_output(manager, batch_dir, name):
     with pytest.raises(ValueError, match="RunName"):

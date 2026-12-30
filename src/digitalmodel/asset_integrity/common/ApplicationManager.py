@@ -292,10 +292,11 @@ class ConfigureApplicationInputs():
         return update_deep_dictionary(cfg, custom)
 
     def get_application_configuration_parameters(self, run_dict=None):
-        """Build output paths for a CLI case or a batch mapping.
+        """Build output paths for a case mapping, a batch mapping or None (CLI).
 
-        RunName accepts printable labels without path separators and finite
-        real numbers. Missing, null and blank names get a unique output stem.
+        Batch RunName accepts finite real numbers or printable text without
+        Windows-reserved filename characters. Missing, null and blank names
+        get a unique output stem.
         """
 
         application_start_time = datetime.datetime.now()
@@ -314,9 +315,13 @@ class ConfigureApplicationInputs():
                     raise ValueError(str(exc)) from exc
             # Converting the validator's float back to text can round large IDs.
             custom_file_name = str(name)
-            if (not custom_file_name.isprintable()
-                    or "/" in custom_file_name or "\\" in custom_file_name):
-                raise ValueError("RunName must be a printable label without path separators")
+            # A colon can redirect output to a named NTFS stream.
+            if not custom_file_name.isprintable() or any(
+                char in custom_file_name for char in r'<>:"/\|?*'
+            ):
+                raise ValueError(
+                    "RunName must be printable and contain no Windows-reserved filename characters"
+                )
             AnalysisRootFolder = os.path.join(os.getcwd(), r'tests\cfg',
                                               self.basename)
         else:
