@@ -292,7 +292,7 @@ class INPWriter:
         self._beam_sections.append({
             "elset": elset,
             "material": material,
-            "section_type": section_type.upper(),
+            "section_type": "".join(section_type.split()).upper(),
             "dimensions": dimensions,
             "direction": direction,
         })

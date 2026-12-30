@@ -96,3 +96,35 @@ def test_provider_data_record_negative_value_raises(source_fields, parameters_pa
                 record.validate()
     record.specifications["mwp_psi"] = SpecValue(value=0.0, unit="psi")
     record.validate()
+
+
+@pytest.mark.parametrize("key,invalid", [
+    ("mwd_m", SpecValue(10000, "ft")),
+    ("mwp_psi", SpecValue("TBD", "categorical")),
+    ("bore_production_id_m", SpecValue(6.375, "in")),
+    ("design_temp_min_degF", SpecValue("310", "categorical")),
+    ("design_temp_max_degF", SpecValue(300, "degC")),
+    ("subsea_package_weight_kg", SpecValue(242000, "lb")),
+])
+def test_required_rating_units(source_fields, parameters_payload, key, invalid):
+    record = _record(source_fields, parameters_payload)
+    valid = record.specifications[key]
+    for spec in (invalid, [valid, invalid]):
+        record.specifications[key] = spec
+        with pytest.raises(ValueError, match=key):
+            record.validate()
+
+
+def test_temperature_limits_per_variant(source_fields, parameters_payload):
+    record = _record(source_fields, parameters_payload)
+    cold, hot = SpecValue(35, "degF"), SpecValue(310, "degF")
+    for minimum in (hot, [cold, hot]):
+        record.specifications["design_temp_min_degF"] = minimum
+        with pytest.raises(ValueError, match="design_temp"):
+            record.validate()
+    maxima = [SpecValue(300, "degF"), SpecValue(320, "degF")]
+    record.specifications["design_temp_max_degF"] = maxima
+    record.validate()
+    maxima.append(SpecValue(350, "degF"))
+    with pytest.raises(ValueError, match="design_temp"):
+        record.validate()

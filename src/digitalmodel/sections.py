@@ -76,6 +76,7 @@ def compute_section_properties(
 
     Dimensions and options match the selected compute_* wrapper. Mesh size is
     an area in mm^2; n/n_r must be integers, excluding booleans.
+    Rounded corners require at least four points per quarter circle.
     The input mapping is copied.
     Pint lengths and areas are converted. Elastic sx/sy use positive fibres,
     which need not govern for asymmetric sections. See the sections API guide.
@@ -119,6 +120,12 @@ def compute_section_properties(
                     "or a Pint quantity"
                 )
     return wrapper(**arguments)
+
+
+def _check_fillet_points(n_r: int, *radii: float) -> None:
+    # Fewer than three segments can distort even the gross area and moduli.
+    if n_r < 4 and any(radii):
+        raise ValueError("n_r must be at least 4 for a nonzero radius")
 
 
 def _analyze_section(geom, label: str, section_type: str, mesh_size: float) -> SectionProperties:
@@ -199,6 +206,7 @@ def compute_i_section(
     Returns:
         SectionProperties dataclass with computed values.
     """
+    _check_fillet_points(n_r, r)
     geom = _preprocessor().library.i_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
     return _analyze_section(geom, label or f"I {d:.0f}x{b:.0f}x{t_f:.1f}", "i_section", mesh_size)
 
@@ -249,6 +257,7 @@ def compute_rhs(
     Returns:
         SectionProperties dataclass with computed values.
     """
+    _check_fillet_points(n_r, r_out)
     geom = _preprocessor().library.rectangular_hollow_section(d=d, b=b, t=t, r_out=r_out, n_r=n_r)
     return _analyze_section(geom, label or f"RHS {d:.0f}x{b:.0f}x{t:.0f}", "rhs", mesh_size)
 
@@ -278,6 +287,7 @@ def compute_angle(
     Returns:
         SectionProperties dataclass with computed values.
     """
+    _check_fillet_points(n_r, r_r, r_t)
     geom = _preprocessor().library.angle_section(d=d, b=b, t=t, r_r=r_r, r_t=r_t, n_r=n_r)
     return _analyze_section(geom, label or f"L {d:.0f}x{b:.0f}x{t:.0f}", "angle", mesh_size)
 
@@ -307,6 +317,7 @@ def compute_channel(
     Returns:
         SectionProperties dataclass with computed values.
     """
+    _check_fillet_points(n_r, r)
     geom = _preprocessor().library.channel_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
     return _analyze_section(geom, label or f"C {d:.0f}x{b:.0f}", "channel", mesh_size)
 
@@ -337,6 +348,7 @@ def compute_tee(
         SectionProperties dataclass. ``sx`` is the flange-side elastic modulus,
         which is larger than the stem-tip value for a common tee.
     """
+    _check_fillet_points(n_r, r)
     geom = _preprocessor().library.tee_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
     return _analyze_section(geom, label or f"T {d:.0f}x{b:.0f}x{t_f:.1f}", "tee", mesh_size)
 

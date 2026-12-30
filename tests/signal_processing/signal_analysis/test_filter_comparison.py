@@ -193,3 +193,16 @@ def test_standalone_html_preserves_both_panels_and_four_traces(tmp_path):
         np.testing.assert_allclose(saved["y"], trace.y, rtol=0, atol=1e-12)
     assert layout["xaxis"]["title"]["text"] == "Time (s)"
     assert layout["xaxis2"]["title"]["text"] == "Frequency (Hz)"
+
+
+@pytest.mark.parametrize("mask", [True, [False, True, False, False]])
+def test_masked_samples_rejected(mask):
+    signal = np.ma.array([7., -999., 7., 4.], mask=mask)
+    with pytest.raises(ValueError, match="masked"):
+        plot_filter_comparison(signal, 4, high_cutoff=1)
+
+
+def test_unmasked_samples_keep_spectrum():
+    signal = np.ma.array([7., 10., 7., 4.], mask=False)
+    figure = plot_filter_comparison(signal, 4, high_cutoff=1)
+    np.testing.assert_allclose(figure.data[2].y, [7, 3, 0])

@@ -39140,7 +39140,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/provider_data/schema.py
   symbol: _validate_orcaflex_mapping
-  line: 132
+  line: 168
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -46434,14 +46434,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/provider_data/schema.py
   symbol: ProviderDataRecord.validate
-  line: 101
+  line: 120
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/provider_data/schema.py
   symbol: _validate_orcaflex_mapping
-  line: 132
+  line: 168
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -56570,7 +56570,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/provider_data/schema.py
   symbol: _validate_orcaflex_mapping
-  line: 132
+  line: 168
   families:
   - *ada1ca9f368
   disposition: needs_review

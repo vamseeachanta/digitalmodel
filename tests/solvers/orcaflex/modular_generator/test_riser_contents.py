@@ -1,9 +1,19 @@
 """Riser contents pressure reaches the emitted line; non-zero flow rate is refused (#3983).
 
 ``RiserContents.pressure`` and ``flow_rate`` were validated and then dropped:
-only ``ContentsDensity`` was emitted, so a pressurised riser was generated at
-zero internal pressure.  The native data names are those of the public example
-"A01 Lazy wave riser" (``ContentsPressure``, ``ContentsFlowRate``).
+only ``ContentsDensity`` was emitted. The solver default for an omitted
+``ContentsPressure`` is not established. Assuming zero reference gauge
+pressure, contents of density 0.8 te/m3 at 100 m below the reference level
+give 784.53 kPa gauge under gravity of 9.80665 m/s2 (Orcina, Line data, Contents).
+
+For a 15000 kPa internal pressure increase at fixed strain and external
+pressure, the wall tension change is 2 nu times the pressure change times
+the internal area. Subtract the pressure-area product for the effective
+tension change (Orcina, Line theory, Calculation stage 1, Tension forces).
+The template and SCR examples use the bore and stress bore respectively.
+
+* nu=0.5, ID=0.254 m: wall +760.06 kN, effective +0.00 kN
+* nu=0.3, ID=0.2223 m: wall +349.31 kN, effective -232.87 kN
 
 All pressures, densities and flow rates below are synthetic sentinel inputs,
 not design values.  The tests establish scalar transfer from the schema to the
@@ -16,6 +26,7 @@ needs a licensed load (#3983).
 from __future__ import annotations
 
 import copy
+import math
 from pathlib import Path
 
 import pytest
@@ -80,3 +91,28 @@ def test_pressure_reference_height_is_not_emitted():
 def test_zero_flow_rate_is_accepted_and_not_emitted():
     line = _line(pressure=100.0, flow_rate=0.0)
     assert "ContentsFlowRate" not in line
+
+
+@pytest.mark.parametrize("path", [
+    TEMPLATE,
+    REPO / "docs/domains/orcaflex/library/campaigns/generic-scr-slwr/scr/spec.yml",
+])
+def test_documented_fixed_strain_comparators(path):
+    """Orcina line theory, calculation stage 1, tension forces."""
+    line_type = yaml.safe_load(path.read_text(encoding="utf-8"))["riser"]["line_types"][0]
+    diameter = line_type.get("stress_id", line_type["inner_diameter"])
+    nu = line_type["poisson_ratio"]
+    force = _line(15000)["ContentsPressure"] * math.pi * diameter**2 / 4
+    wall = 2 * nu * force
+    comparison = (
+        f"nu={nu}, ID={diameter} m: wall {wall:+.2f} kN, "
+        f"effective {wall - force:+.2f} kN"
+    )
+    assert comparison in __doc__
+
+
+def test_documented_head_for_assumed_zero_reference():
+    """Orcina line data, contents. SI density in te/m3 and head in m."""
+    line = _line(0)
+    pressure = line["ContentsPressure"] + line["ContentsDensity"] * 9.80665 * 100
+    assert f"{pressure:.2f} kPa gauge" in __doc__

@@ -266,3 +266,34 @@ def test_pint_quantities_with_the_wrong_dimension_are_rejected(no_analysis, key,
     with pytest.raises(TypeError, match=f"^{key} must be"):
         sections.compute_section_properties("chs", {"d": 20, "t": 2, key: Q_(20, unit)})
     no_analysis.assert_not_called()
+
+
+@pytest.mark.parametrize("count", [0, 1, 2, 3])
+def test_coarse_fillet_rejected_before_analysis(no_analysis, count):
+    dims = dict(d=200, b=100, t_f=10, t_w=6, r=10, n_r=count, mesh_size=25)
+    with pytest.raises(ValueError, match="n_r"):
+        sections.compute_section_properties("i_section", dims)
+
+
+@pytest.mark.parametrize("shape,dims", [
+    ("rhs", dict(d=40, b=20, t=2, r_out=3)),
+    ("angle", dict(d=40, b=20, t=2, r_r=0, r_t=1)),
+    ("channel", dict(d=40, b=20, t_f=3, t_w=2, r=2)),
+    ("tee", dict(d=40, b=20, t_f=3, t_w=2, r=2)),
+])
+def test_other_rounded_sections_reject_coarse_fillet(no_analysis, shape, dims):
+    with pytest.raises(ValueError, match="n_r"):
+        sections.compute_section_properties(shape, dict(dims, n_r=2))
+
+
+@pytest.mark.parametrize("radius,count,area,sx,sy", [
+    (0, 0, 3080, 209826.67, 33398.13),
+    (10, 4, 3080 + (4 - math.pi) * 100, 216441.93, 33451.20),
+])
+def test_i_section_fillet_boundary(radius, count, area, sx, sy):
+    """Integrate two flanges, web and four squares less quarter disks.
+    Elastic moduli divide the second moments by 100 and 50 mm respectively.
+    """
+    dims = dict(d=200, b=100, t_f=10, t_w=6, r=radius, n_r=count, mesh_size=25)
+    result = sections.compute_section_properties("i_section", dims)
+    assert (result.area, result.sx, result.sy) == pytest.approx((area, sx, sy), rel=0.01)

@@ -372,3 +372,17 @@ class TestBrowserRender:
                 print(f"Browser: {channel} {browser.version}; pinned digests verified; network requests: 0")
             finally:
                 browser.close()
+
+
+@pytest.mark.parametrize("radius", [3.5, math.sqrt(66) / 2])
+def test_bend_label_tracks_rendered_arc(radius):
+    data = frame_to_json(build_gt1r_frame_3d(bend_clr=radius))
+    members = {m["id"]: m for m in data["members"]}
+    for member_id in (13, 15):
+        member = members[member_id]
+        if radius == 3.5:
+            assert "arc_points" not in member
+            assert member["dim_text"] == "8.124 in"
+        else:
+            assert len(member["arc_points"]) == 17
+            assert member["dim_text"] == "chord 8.124 in, R 4.062 in"

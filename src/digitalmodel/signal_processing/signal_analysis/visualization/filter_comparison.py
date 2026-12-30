@@ -66,6 +66,8 @@ def plot_filter_comparison(
         detrending. Nonperiodic endpoints can cause spectral leakage; sharp
         masks can cause ringing and circular edge effects.
     """
+    if np.ma.is_masked(signal):
+        raise ValueError("signal must not contain masked samples")
     filtered = FrequencyFilter().fft_filter(
         signal, sampling_rate, low_cutoff, high_cutoff
     )

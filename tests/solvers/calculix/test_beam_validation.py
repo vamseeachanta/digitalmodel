@@ -215,3 +215,13 @@ def test_circ_b32_accepts_case_variant_references_without_changing_output(
     assert "*ELEMENT, TYPE=B32, ELSET=EBEAM_B32\n2, 2, 6, 4\n3, 4, 7, 8\n" in text
     if set_name is not None:
         assert f"*ELSET, ELSET={set_name}\n2, 3\n" in text
+
+
+@pytest.mark.parametrize("shape,target,dims", [
+    ("circ ", "EBEAM_B31", (.05,)),
+    ("pi\tpe ", "EBEAM_B32", (.08, .01)),
+])
+def test_section_blanks_preserve_existing_deck(tmp_path, shape, target, dims):
+    writer = mixed_writer()
+    writer.add_beam_section(target, "MAT", shape, dims)
+    assert_rejected(writer, tmp_path, f"{target}.*requires B32")
