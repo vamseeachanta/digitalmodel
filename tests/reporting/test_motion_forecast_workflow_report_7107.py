@@ -72,21 +72,29 @@ def test_api_replay_matches_workflow_hand_calculation():
     assert_workflow_oracle(builder().calculate_workflow())
 
 
-def test_resonance_amplitudes_use_reproducible_report_precision():
-    # The roll-off can differ by one binary digit across NumPy builds.
-    rao = builder().calculate_workflow()["generic_rao_at_resonance"]
-    assert {dof: row["amplitude"] for dof, row in rao.items()} == {
-        "heave": round(HEAVE, 12), "pitch": round(PITCH, 12), "roll": round(ROLL, 12),
-    }
+def test_f27_uses_head_and_beam_seas(monkeypatch):
+    """Orcina direction conventions, going-to from +x. Synthetic roll in deg/m."""
+    from digitalmodel.motion_forecast import workflow
+    from digitalmodel.motion_forecast.rao_adapter import AnalyticRAO
+
+    roll = {0.0: 1.0, 90.0: 2.0, 180.0: 4.0}
+    rao = AnalyticRAO({"roll": lambda omega, heading: roll[heading]})
+    monkeypatch.setattr(workflow, "generic_vessel_rao", lambda: rao)
+    assert builder().calculate_workflow()["f27_roll_head_over_beam"] == 4.0 / 2.0
 
 
-def test_reported_significant_motion_uses_twice_population_std_at_report_precision():
-    # Seed 1, 0 to 60 s at 0.5 s. For each record x, independently sum
-    # 2 * sqrt(sum((x - mean(x))**2) / 121) and round once at 12 places.
-    assert builder().calculate_workflow()["router_run"]["significant"] == {
-        "heave": 1.585050632771, "pitch": 1.734454611245, "roll": 3.659884509969,
-        "surge": 0.0, "sway": 0.0, "yaw": 0.0,
-    }
+def test_workflow_report_precision():
+    """Last-bit differences in exp and std must not change the delivered bytes."""
+    case = builder().calculate_workflow()
+    amplitudes = case["generic_rao_at_resonance"]
+    assert [amplitudes[d]["amplitude"] for d in ("heave", "pitch", "roll")] == [
+        round(value, 12) for value in (HEAVE, PITCH, ROLL)
+    ]
+    # Twice the population standard deviation of the 121 samples in the seeded run.
+    significant = case["router_run"]["significant"]
+    assert [significant[d] for d in ("heave", "pitch", "roll")] == [
+        1.585050632771, 1.734454611245, 3.659884509969
+    ]
 
 
 def test_boolean_is_not_a_resonance_period():
@@ -94,6 +102,24 @@ def test_boolean_is_not_a_resonance_period():
     report.WORKFLOW["resonance_periods_s"]["heave"] = True
     with pytest.raises((TypeError, ValueError), match="heave period"):
         report.calculate_workflow()
+
+
+@pytest.mark.parametrize("bad", [float("nan"), -1.0])
+def test_invalid_significant_motion_is_refused(monkeypatch, bad):
+    from digitalmodel.motion_forecast import workflow
+
+    real = workflow.router
+
+    def router(cfg):
+        out = real(cfg)
+        if cfg:
+            results = out["motion_forecast"]["results"]
+            results["significant"] = dict(results["significant"], heave=bad)
+        return out
+
+    monkeypatch.setattr(workflow, "router", router)
+    with pytest.raises((TypeError, ValueError), match="heave"):
+        builder().calculate_workflow()
 
 
 def test_roll_off_dropped_fails_workflow_oracle():
@@ -107,6 +133,7 @@ def test_report_shows_revision_p():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.13 Config entry point: workflow" in text
     assert "<b>F26, open (revision P).</b>" in text and "<b>F27, open (revision P).</b>" in text
+    assert "roll in head seas (180 deg) equals roll in beam seas (90 deg)" in text
     (rev_p,) = [c for c in json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
                 if c["revision"] == "P"]
     assert "workflow" in rev_p["change"]

@@ -299,3 +299,12 @@ def test_wrong_workflow_cost_fails_oracle():
     wf["summary"]["fuel_cost"] *= 1.001
     with pytest.raises(AssertionError):
         assert_workflow_oracle(wf)
+
+
+def test_f5_side_force_is_signed_to_windward():
+    """Revision I: CL -1.0, CD 0.1, q A = 6125 N at 60 deg gives Y < 0 (F5)."""
+    f5 = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["f5_side_sign"]
+    y = -6125.0 * 0.5 + 612.5 * math.sqrt(3.0) / 2.0
+    close(f5["side_force_n"], y)
+    close(f5["heeling_moment_nm"], 30.0 * y)
+    close(f5["thrust_n"], -6125.0 * math.sqrt(3.0) / 2.0 - 612.5 * 0.5)
