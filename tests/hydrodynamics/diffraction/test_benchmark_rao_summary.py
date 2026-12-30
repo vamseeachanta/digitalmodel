@@ -542,3 +542,30 @@ def test_insufficient_sampling_metrics_unavailable():
     surge = _dof_html(build_dof_report_sections(report, results, list(results), "period", False), "surge")
     assert "<td>Magnitude RMS error</td><td>Unavailable</td>" in surge
     assert "0.0000" not in surge
+
+
+@pytest.mark.parametrize("case", ["nan", "missing_column", "int32"])
+def test_report_metrics_unusual_inputs(case):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import MultiSolverComparator
+
+    results = _grid_results()
+    report = MultiSolverComparator(results).generate_report()
+    _strip_pair_refusals(report)
+    surge = results["B"].raos.surge
+    if case == "nan":
+        surge.magnitude[2, 0] = np.nan
+    elif case == "missing_column":
+        surge.magnitude = surge.magnitude.astype(object)
+        surge.magnitude[:, 1] = None
+    else:
+        for result in results.values():
+            result.raos.surge.headings.values = np.array([0, 90], dtype=np.int32)
+        surge.magnitude[:, :] *= 2
+    html = _dof_html(build_dof_report_sections(report, results, list(results), "period", False), "surge")
+    if case == "int32":
+        # Differences 1..5 at both headings: RMS sqrt(55/5) = sqrt(11) = 3.3166.
+        assert "<td>Magnitude RMS error</td><td>3.3166</td>" in html and "5.0000 m/m" in html
+    else:
+        assert "<td>Magnitude RMS error</td><td>Unavailable</td>" in html
+        assert "unavailable" in html and ">nan<" not in html
