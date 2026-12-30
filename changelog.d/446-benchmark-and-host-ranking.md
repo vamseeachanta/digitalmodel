@@ -1,0 +1,1 @@
+- Report invalid OpenFOAM residual limits without interrupting later checks. Correct the host ranking example source and show why Spar gains no points at 10 km.

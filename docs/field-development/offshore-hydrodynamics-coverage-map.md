@@ -114,7 +114,7 @@ Each concept cites its R2 primary source. Chapter numbers for printed books rema
 - [ ] Strip theory for seakeeping — H21
 - [ ] Encounter frequency and natural periods — H4, H12
 - [ ] Mean drift (far-field) — H35
-- [ ] Slow drift and the Newman approximation — H36, H35
+- [ ] Slow drift — H36
 - [ ] Impulse-response (retardation) formulation — H22
 - [ ] Short-term extremes — H16, H28
 

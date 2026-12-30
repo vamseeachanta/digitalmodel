@@ -63,6 +63,10 @@ It keeps a separate beam-based barge roll radius of gyration (H13) and marks
 the 1.0 m GM screening default as assumed.
 Revision AH checks boolean inputs and named modal bands and limits the
 reported motion result to the H10 spar.
+Revision AI adds the ITI barge and MIT/NREL TLP builders: their member drag
+worked by hand (H32); no defect was found.
+Revision AJ adds the OC4-DeepCwind builder: its whole-system mass, centre of
+mass and inertia aggregated by hand from four components (H33); no defect was found.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

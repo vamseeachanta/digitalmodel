@@ -222,11 +222,11 @@ def resolve_rig(spec: dict[str, Any]) -> dict[str, Any]:
     for record in (spec.get("ht_track_record"), overrides.get("ht_track_record")):
         if record is not None and not (math.isfinite(float(record)) and float(record) >= 0):
             raise ValueError(f"ht_track_record must be finite and >= 0, got {record!r}")
-    source_key = spec.get("source")
     base: dict[str, Any] = {}
-    if source_key:
+    if "source" in spec:
+        source_key = spec["source"]
         # #7104 F4: an unknown key gave a rig with no values that failed every gate at 0.
-        if source_key not in RIG_CLASS_DEFAULTS:
+        if not isinstance(source_key, str) or source_key not in RIG_CLASS_DEFAULTS:
             raise ValueError(
                 f"unknown rig class source {source_key!r}; known: "
                 + ", ".join(sorted(RIG_CLASS_DEFAULTS))
