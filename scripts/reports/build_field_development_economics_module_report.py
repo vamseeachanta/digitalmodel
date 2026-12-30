@@ -30,6 +30,9 @@ CHANGES = [{
         "and zero shape for exponential and linear decline. Use the Norwegian tax total "
         "once and require an annual USD participation schedule for the Brazil tax screen."
     ),
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": "Distinguish capital paid through shutdown from capital passed to the fiscal calculator.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     f"{PACKAGE}/production_profile.py",
@@ -229,7 +232,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Life [y]</th><th>Flows [USD MM]</th><th>NPV margin [USD MM]</th><th>Annual IRR</th><th>NPV vs zero</th><th>Source</th></tr></thead><tbody>{cases}</tbody></table>
 <p class="caption">Table 4. Pre-tax results at 10% [H, S]. Calculations use full precision. The record rounds IRR to 12 decimals [T].</p>
 <h2 id="s8">8. Code review findings and limits</h2>
-<ul><li>Fixed [S, T]. The evaluator, tax basis and USD schedule now charge all capital through shutdown. An invalid fiscal charge or missing NPV stops evaluation. Missing fiscal modules leave the result explicitly pre-tax.</li>
+<ul><li>Capital [S, T]. The cash flows and USD schedule include all capital through shutdown. The fiscal calculator skips years without revenue and excludes the initial 3 million USD in both cases. Including abandonment, it receives 8 million USD in the one-year case and 5 then 3 million USD in the two-year case. An invalid fiscal charge or missing NPV stops evaluation. Missing fiscal modules leave the result explicitly pre-tax.</li>
 <li>Fixed [S, T]. The one-year case closes with a cumulative loss of 1 million USD. Payback is absent. NPV and IRR remain defined. A stream without both positive and negative flows has no modified IRR.</li>
 <li>Fiscal screens [S, T]. Norway uses the provider’s total tax once. Brazil remains pre-tax without an explicit annual USD participation schedule. The illustrative concession screen does not establish quarterly liability.</li>
 <li>Fixed [S, T]. Numeric inputs reject booleans, text and nonfinite values. None is reserved for omitted optional inputs. The assumed index interface range is 1970 to 2040 even when the provider is absent. An actual adjustment needs a positive finite factor and covered years. An unavailable index cannot relabel benchmark costs in a schedule.</li>

@@ -258,12 +258,20 @@ def test_invalid_workdir_is_refused_before_starting(workdir, monkeypatch):
 def saved_case(tmp_path, monkeypatch):
     monkeypatch.setattr(coaxial, "elmer_available", lambda: True)
     monkeypatch.setattr(coaxial, "_mesh_annulus", Mock())
-    monkeypatch.setattr(coaxial.subprocess, "run", Mock())
-    (tmp_path / "line.dat.names").write_text(
+    saved = tmp_path / "saved"
+    saved.mkdir()
+
+    def run(command, *, cwd, **kwargs):
+        if command[0] == "ElmerSolver":
+            for path in saved.iterdir():
+                (cwd / path.name).write_bytes(path.read_bytes())
+
+    monkeypatch.setattr(coaxial.subprocess, "run", run)
+    (saved / "line.dat.names").write_text(
         "1: coordinate 1\n2: potential\n3: volume current 1\n")
-    (tmp_path / "line.dat").write_text("1 0 1.737\n0.1 1 17.37\n")
-    (tmp_path / "scalars.dat.names").write_text("1: boundary sum: potential loads over bc inner\n")
-    (tmp_path / "scalars.dat").write_text("10.91503\n")
+    (saved / "line.dat").write_text("1 0 1.737\n0.1 1 17.37\n")
+    (saved / "scalars.dat.names").write_text("1: boundary sum: potential loads over bc inner\n")
+    (saved / "scalars.dat").write_text("10.91503\n")
     return tmp_path
 
 
@@ -278,16 +286,31 @@ def test_saved_case_is_ordered_by_radius(saved_case):
 @pytest.mark.parametrize("name, contents", [
     ("scalars.dat", "0.0\n10.91503\n"),
     ("line.dat.names", "1: coordinate 1\n0: potential\n3: volume current 1\n"),
+    ("line.dat.names", "1: coordinate 1\n2: potential\n3: volume current 1\n3: potential\n"),
+    ("line.dat.names", "1: coordinate 1\n3: potential\n3: volume current 1\n"),
+    ("line.dat.names", ""),
+    ("scalars.dat.names", ""),
+    # One division must span both electrodes, 0.1 and 1 m.
+    ("line.dat", "0.1 1 17.37\n0.1 1 17.37\n"),
+    ("line.dat", "0.1 1 17.37\n2 0 1.737\n"),
 ])
 def test_solver_refuses_ambiguous_saved_results(saved_case, name, contents):
-    (saved_case / name).write_text(contents)
+    (saved_case / "saved" / name).write_text(contents)
     with pytest.raises(ValueError, match=name):
         solve_coaxial(*CASE, SIGMA, saved_case, mesh_size=0.1, divisions=1)
 
 
+@pytest.mark.parametrize("missing", ["line.dat", "scalars.dat"])
+def test_solver_refuses_stale_output(saved_case, missing):
+    # At 8 S/m, I' = 16 pi / ln(10) = 21.83002 A/m, twice the old result.
+    (saved_case / "saved" / missing).rename(saved_case / missing)
+    with pytest.raises(ValueError, match=missing):
+        solve_coaxial(*CASE, 2 * SIGMA, saved_case, mesh_size=0.1, divisions=1)
+
+
 @pytest.mark.parametrize("divisions", [1, 10_000])
 def test_solver_refuses_a_partial_line_at_division_limits(saved_case, divisions):
-    (saved_case / "line.dat").write_text("0.1 1 17.37\n")
+    (saved_case / "saved" / "line.dat").write_text("0.1 1 17.37\n")
     with pytest.raises(ValueError, match="line.dat"):
         solve_coaxial(*CASE, SIGMA, saved_case, mesh_size=0.1, divisions=divisions)
 

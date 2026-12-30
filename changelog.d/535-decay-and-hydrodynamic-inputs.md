@@ -1,0 +1,1 @@
+- Protect comma-delimited OpenFAST mooring and WAMIT inputs from decay writes, reject time-valued RAO frequencies and report missing coefficients even on short causality grids.
