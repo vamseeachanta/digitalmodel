@@ -441,20 +441,39 @@ def test_hazen_williams_tree_preserves_cancellation_and_small_demands():
     pipes = [Pipe(a, b, 100, .2, hazen_williams_c=140) for a, b in ("AB", "BC", "BD", "BE", "AF")]
     demands = dict(A=-.04, B=-.04, C=.04, D=.02, E=-.02, F=.04)
     # Continuity at the B subtree gives zero regardless of the reference.
-    assert math.fsum(demands[n] for n in "BCDE") == 0
+    # Flows within the accepted demand imbalance, 1e-12 x 0.04 = 4e-14 m3/s,
+    # are numerical zero.
     for root in ("A", "B"):
         result = solve_network(pipes, demands, reference_node=root)
-        assert result.flows_m3_s == (0, .04, .02, -.02, .04)
+        assert result.flows_m3_s == pytest.approx((0, .04, .02, -.02, .04), abs=4e-14)
 
-    # One representable increment is real demand, even at the same
-    # magnitude as the original rounding error.
-    delta = math.ulp(demands["C"])
-    demands["C"] += delta
-    demands["F"] -= delta
-    assert math.fsum(demands.values()) == 0
+    # A prescribed increment above that resolution is real laminar duty.
+    demands["C"] += 1e-13
+    demands["F"] -= 1e-13
     for root in ("A", "B"):
         with pytest.raises(ValueError, match="A->B: laminar"):
             solve_network(pipes, demands, reference_node=root)
+
+
+@pytest.mark.parametrize("reference_node", ["A", "B"])
+def test_idle_hazen_williams_pipe_with_decimal_demands(reference_node):
+    pipes = [Pipe(a, b, 100, .2, hazen_williams_c=140) for a, b in ("AB", "BC", "BD")]
+    demands = dict(A=0, B=-.03, C=.02, D=.01)
+    # A has no demand and one pipe, so A-B is idle. The binary error of
+    # -0.03 + 0.02 + 0.01 is 1.7e-18 m3/s, inside 1e-12 x 0.03 = 3e-14 m3/s.
+    result = solve_network(pipes, demands, reference_node=reference_node)
+    assert result.flows_m3_s == pytest.approx((0, .02, .01), abs=3e-14)
+
+
+@pytest.mark.parametrize("root", ["A", "B"])
+def test_six_node_tree_with_exact_float_balance(root):
+    pipes = [Pipe(a, b, 100, .2, hazen_williams_c=140) for a, b in ("AB", "BC", "BD", "AE", "AF")]
+    demands = dict(A=-.04, B=-.03, C=.01, D=.02, E=.01, F=.03)
+    # Each branch balances in decimal, so A-B is idle. Their binary errors
+    # are +1.7e-18 and -1.7e-18 m3/s and cancel exactly in the total.
+    assert math.fsum(demands.values()) == 0
+    result = solve_network(pipes, demands, reference_node=root)
+    assert result.flows_m3_s == pytest.approx((0, .01, .02, .01, .03), abs=4e-14)
 
 
 @pytest.mark.parametrize("reference_node", ["A", "D"])
@@ -471,7 +490,7 @@ def test_hazen_williams_bridge_with_shorter_downstream_legs(reference_node, brid
     result = solve_network(pipes, {"A": -supply, "D": supply}, reference_node=reference_node)
     # Identical outer paths share the supply equally and leave the bridge idle.
     half = supply / 2
-    assert result.flows_m3_s == pytest.approx((half, half, 0, half, half), abs=half * 1e-12)
+    assert result.flows_m3_s == pytest.approx((half, half, 0, half, half), abs=supply * 1e-12)
     assert result.max_loop_residual_m <= 1e-9
     assert result.max_continuity_error_m3_s <= supply * 1e-12
 
@@ -534,3 +553,17 @@ def test_hazen_williams_reynolds_boundary():
     below = 2299 * NU * math.pi * pipe.diameter_m / 4
     with pytest.raises(ValueError, match="laminar"):
         solve_network([pipe], {"A": -below, "B": below})
+
+
+def test_symmetric_network_with_two_idle_paths_between_equal_heads():
+    pipes = [
+        Pipe(a, b, 100, d, hazen_williams_c=140)
+        for a, b, d in [("A", "B", .2), ("A", "C", .2), ("B", "C", .15), ("B", "D", .2),
+                        ("C", "D", .2), ("B", "E", .15), ("E", "C", .15)]
+    ]
+    # Symmetry splits 0.1 m3/s into two 0.05 m3/s paths; B and C share a
+    # head, so B-C, B-E and E-C are idle. The zero scale is the demand
+    # resolution, 1e-12 x 0.1 = 1e-13 m3/s, whatever the idle loop's own flow.
+    result = solve_network(pipes, {"A": -.1, "D": .1}, reference_node="B")
+    assert result.flows_m3_s == pytest.approx((.05, .05, 0, .05, .05, 0, 0), abs=1e-13)
+    assert result.max_loop_residual_m <= 1e-9

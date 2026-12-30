@@ -46,7 +46,6 @@ import math
 import sys
 from collections import deque
 from dataclasses import dataclass, field
-from fractions import Fraction
 from numbers import Integral, Real
 from typing import Any, Literal, Mapping, Sequence
 
@@ -387,9 +386,9 @@ def solve_network(
     values, text, dates, times, durations and complex numbers are refused.
 
     Each loop must balance within tolerance_m. Nonzero Hazen-Williams
-    flows require Re >= 2300. Tree-only flows use exact demand sums. For
-    loops, refine low-Re flows along the combined sweep correction. Only
-    flows within 1e-12 of the local loop peak count as numerical zero.
+    flows require Re >= 2300. A flow within 1e-12 of the largest demand,
+    the accepted demand imbalance, is numerical zero in every pipe. For
+    loops, refine low-Re flows along the combined sweep correction.
     Keep the residual for continuity.
     Raises RuntimeError when ``max_iterations`` sweeps do not converge.
     """
@@ -438,12 +437,10 @@ def solve_network(
 
     # Initial flows: chords zero, tree flows carry each subtree's demand.
     flows = [0.0] * len(pipes)
-    # Sum the validated binary floats exactly, including across nested
-    # branches. Rounding a child subtotal can create or erase a tiny flow.
-    subtree = {n: Fraction(q) for n, q in demand.items()}
+    subtree = dict(demand)
     for n in reversed(order[1:]):
         up, k = parent[n]
-        flows[k] = float(subtree[n] if pipes[k].start == up else -subtree[n])
+        flows[k] = subtree[n] if pipes[k].start == up else -subtree[n]
         subtree[up] += subtree[n]
 
     def state(i: int) -> PipeFlow:
@@ -451,6 +448,8 @@ def solve_network(
 
     # Trees and networks without demand need only the final flow check.
     active_loops = loops if scale else []
+    loop_pipes = {i for loop in active_loops for i, _ in loop}
+    zero_flow = relative_tol * scale
     sweeps = range(1, int(max_iterations) + 1) if active_loops else (0,)
     for iterations in sweeps:
         settled = True
@@ -477,16 +476,13 @@ def solve_network(
         if residual > tol:
             continue
 
-        flow_resolution: dict[int, float] = {}
-        for loop in active_loops:
-            zero = relative_tol * max(abs(flows[i]) for i, _ in loop)
-            for i, _ in loop:
-                flow_resolution[i] = min(flow_resolution.get(i, zero), zero)
+        # Flows within the demand-balance tolerance are numerical zero:
+        # the accepted demands cannot distinguish them from no flow.
         for i, (pipe, result) in enumerate(zip(pipes, results)):
             if (pipe.hazen_williams_c is not None
                     and not within_limit(LAMINAR_LIMIT_RE, result.reynolds)
-                    and abs(flows[i]) > flow_resolution.get(i, 0.0)):
-                if i not in flow_resolution or settled:
+                    and abs(flows[i]) > zero_flow):
+                if i not in loop_pipes or settled:
                     raise ValueError(f"{pipe.label}: laminar flow outside Hazen-Williams range")
                 break
         else:

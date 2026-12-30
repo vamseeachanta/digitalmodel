@@ -231,9 +231,10 @@ SPEC = kit.ReportSpec(
               "H11 now solves isothermal momentum. The drop rises from 149.642 to 152.009 kPa. "
               "The screen checks choking at all flows. Updates wall, flange, flexibility, "
               "network and membrane input checks. Both cycle curves retain a minimum of 0.15. "
-              "The default is 2022. Exact subtree sums preserve idle pipes and small prescribed flows. "
-              "A combined loop correction resolves uncertain low flows before the laminar check. "
-              "The Net1 relative flow difference and loop residual change only in rounding."}],
+              "The default is 2022. A pipe flow within 1e-12 of the largest demand, the accepted "
+              "demand imbalance, counts as zero before the laminar check. A combined loop "
+              "correction resolves uncertain low flows. The Net1 relative flow difference and "
+              "loop residual change only in rounding."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
