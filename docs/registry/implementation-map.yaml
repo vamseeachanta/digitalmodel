@@ -3227,7 +3227,7 @@ families:
     body_sha256: 0a5c79f8af66b3e0b87791251054cb939eda2e3eb742fc9222c8c429e19a59a6
   - path: &ade8fbd954c src/digitalmodel/drilling_riser/schedule_assembly.py
     symbol: ScheduleAssembly.minimum_top_tension_16q_kn
-    line: 193
+    line: 208
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
@@ -3237,7 +3237,7 @@ families:
     body_sha256: cf8d6763d55a134a22e124c3b757c27279f4454905bf9a326f87ce1418ba2398
   - path: *ade8fbd954c
     symbol: _load_oc_assembly
-    line: 529
+    line: 544
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
@@ -3323,7 +3323,7 @@ families:
     body_sha256: 34b9afda878f81e067eafea63df4aa8d107c6ec4df87a57a894fd0911c7decbb
   - path: *a5b2999ef64
     symbol: _write_profile_csv
-    line: 171
+    line: 172
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
