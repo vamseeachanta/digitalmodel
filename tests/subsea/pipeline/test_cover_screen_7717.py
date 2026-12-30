@@ -244,6 +244,13 @@ def test_required_download_with_unit_matches_n_per_m_value():
     assert d["status"] == same["status"]
 
 
+def test_numpy_integer_download_matches_scalar_demand():
+    demand = {"value": np.int32(8000), "unit": "N/m"}
+    mapped = screen(required_download=demand)["download"]
+    direct = screen(required_download_n_per_m=8000)["download"]
+    assert mapped["margin_n_per_m"] == direct["margin_n_per_m"]
+
+
 def test_required_download_is_read_as_upheaval_buckling_reads_it():
     from digitalmodel.subsea.pipeline.upheaval_buckling import UpheavalBuckling
 
@@ -269,13 +276,8 @@ def test_invalid_required_download_is_refused(overrides):
         screen(**overrides)
 
 
-# DNV-RP-F109 (October 2010), DNV's free PDF read 25 and 30 Dec 2026 (Page 9,
-# https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2010-10/RP-F109.pdf); values and
-# clause numbers only. Taking the springline layer as "the soil" of Sec. 3.3 is the
-# screen's modelling assumption, not an F109 statement. Sec. 3.2, Eq. (3.1): gamma_W b / (w_s + b) = gamma_W / s_g <= 1.00,
-# gamma_W = 1.1 when a low probability of negative buoyancy is not documented.
-# Sec. 3.3: a pipe lighter than the soil needs no further sinking analysis; in soil
-# that is or may be liquefied the pipe should not be lighter than the soil.
+# The October 2010 F109 clause attributions are assumed pending a direct
+# check of page 9. The comparisons below test the screen's interpretation.
 F109 = "DNV-RP-F109 (October 2010)"
 
 
@@ -284,7 +286,7 @@ def test_f109_flotation_in_water_eq_3_1():
     assert water["safety_factor"] == 1.1
     assert water["utilisation"] == pytest.approx(1.1 / 2.2, rel=1e-12)
     assert water["status"] == "pass"
-    assert water["basis"] == f"{F109} Sec. 3.2, Eq. (3.1)"
+    assert water["basis"] == f"{F109} Sec. 3.2, Eq. (3.1) (assumed)"
     light = screen(pipe_specific_gravity=1.05,
                    pipe_submerged_weight_n_per_m=0.05 * BUOYANCY)["vertical_stability_in_water"]
     assert light["utilisation"] == pytest.approx(1.1 / 1.05, rel=1e-12)
@@ -296,17 +298,17 @@ def test_f109_sinking_light_pipe_needs_no_further_analysis():
     sink = screen(pipe_specific_gravity=1.5)["sinking"]
     assert sink["status"] == "pass"
     assert sink["soil_specific_gravity"] == pytest.approx(sg_soil, rel=1e-12)
-    assert sink["basis"] == f"{F109} Sec. 3.3"
+    assert sink["basis"] == f"{F109} Sec. 3.3 (assumed)"
     heavy = screen()["sinking"]  # 2.2 > 1.8954: depth of sinking not established
     assert heavy["status"] == "not established"
-    assert heavy["basis"] == f"{F109} Sec. 3.3"
+    assert heavy["basis"] == f"{F109} Sec. 3.3 (assumed)"
 
 
 def test_f109_liquefied_backfill_minimum_ratio():
     flot = screen()["liquefied_backfill"]
     assert flot["f109_minimum_ratio"] == 1.0
     assert flot["f109_status"] == "pass"
-    assert flot["basis"] == f"{F109} Sec. 3.3"
+    assert flot["basis"] == f"{F109} Sec. 3.3 (assumed)"
     assert screen(pipe_specific_gravity=1.5)["liquefied_backfill"]["f109_status"] == "fail"
 
 
@@ -371,25 +373,68 @@ def _sand(name, t):
     [_sand("lower a", 0.1), _sand("lower b", 0.1), _sand("lower c", 0.1)],
 ])
 def test_equivalent_stacks_give_the_same_springline_layer(lower):
-    # Springline at 0.3 m, the start of the upper layer. Upper soil SG
-    # 21051.81625 / 10051.81625 = 2.094330; ratio 2 / 2.094330 = 0.954960.
+    # The interface bisects the pipe. Both halves displace the same volume
+    # however the lower sand is subdivided. "layer" labels the springline.
     result = screen(**SPLIT_CASE, layers=lower + [UPPER])
     flot = result["liquefied_backfill"]
     assert flot["layer"] == "upper"
-    assert flot["ratio"] == pytest.approx(0.954960, abs=1e-6)
-    assert flot["f109_status"] == "fail"
+    soil_sg = 1 + (9000 + 11000) / (2 * RHO_W * G)
+    assert flot["soil_specific_gravity"] == pytest.approx(soil_sg, rel=1e-12)
+    assert flot["ratio"] == pytest.approx(2 / soil_sg, rel=1e-12)
+    assert flot["f109_status"] == "pass"
+    assert result["sinking"]["status"] == "not established"
+
+
+def test_layer_above_crown_displaces_no_soil_on_raised_bedding():
+    # The pipe lies entirely in the lower sand. Subtracting the centre
+    # height from the bedding elevation can round just inside the circle.
+    case = dict(SPLIT_CASE, bedding_thickness_m=0.35)
+    result = screen(**case, layers=[_sand("lower", 0.6), UPPER])
+    soil_sg = result["liquefied_backfill"]["soil_specific_gravity"]
+    assert soil_sg == pytest.approx(1 + 9000 / (RHO_W * G), rel=1e-12)
+
+
+def test_denser_lower_sand_prevents_false_flotation_pass():
+    # Archimedes in two fluids, Fluid Mechanics FE Review, p. 12:
+    # https://inside.mines.edu/UserFiles/File/FEexam/FE%20Fluids%20Review_notes%20and%20problems113pdf.pdf#page=12
+    # Half of pi r² in each sand gives 10000 pi r² - w_s net upward.
+    layers = [dict(UPPER, name="base", thickness_m=0.1),
+              dict(UPPER, name="middle", thickness_m=0.2),
+              _sand("top", np.int32(1))]
+    case = dict(SPLIT_CASE, pipe_specific_gravity=1.92,
+                pipe_submerged_weight_n_per_m=2614.717361)
+    result = screen(**case, layers=layers, flotation_safety_factor=np.int32(1))
+    flot = result["liquefied_backfill"]
+    assert flot["status"] == flot["f109_status"] == "fail"
+    assert flot["soil_specific_gravity"] == pytest.approx(1.994845085832125, rel=1e-12)
+    assert flot["ratio"] == pytest.approx(0.962480752834547, rel=1e-12)
+    assert result["sinking"]["soil_specific_gravity"] == flot["soil_specific_gravity"]
     assert result["sinking"]["status"] == "pass"
+    force = ((flot["soil_specific_gravity"] - 1) * RHO_W * G * math.pi * 0.3**2
+             - case["pipe_submerged_weight_n_per_m"])
+    assert force == pytest.approx(212.716027, abs=1e-6)
 
 
-def test_springline_inside_a_layer_is_unchanged():
-    # Interface 0.05 m below the springline: the upper layer holds it.
-    below = screen(**SPLIT_CASE, layers=[_sand("lower", 0.25), UPPER])
-    assert below["liquefied_backfill"]["layer"] == "upper"
-    # Interface 0.05 m above it: the lower sand holds it, SG 19051.81625 / 10051.81625
-    # = 1.895361, ratio 2 / 1.895361 = 1.055208.
-    above = screen(**SPLIT_CASE, layers=[_sand("lower", 0.35), UPPER])
-    assert above["liquefied_backfill"]["layer"] == "lower"
-    assert above["liquefied_backfill"]["ratio"] == pytest.approx(1.055208, abs=1e-6)
+@pytest.mark.parametrize("height, layer, status", [(0.25, "upper", "fail"), (0.35, "lower", "pass")])
+def test_off_centre_interface_weights_each_circular_segment(height, layer, status):
+    # Circular cap as sector minus triangle. The two interfaces are mirror images.
+    theta = math.acos(0.05 / 0.3)
+    cap_fraction = (theta - math.sin(theta) * math.cos(theta)) / math.pi
+    lower_fraction = cap_fraction if height < 0.3 else 1 - cap_fraction
+    soil_sg = 1 + (11000 - 2000 * lower_fraction) / (RHO_W * G)
+    result = screen(**SPLIT_CASE, layers=[_sand("lower", height), UPPER])
+    flot = result["liquefied_backfill"]
+    assert flot["layer"] == layer
+    assert flot["ratio"] == pytest.approx(2 / soil_sg, rel=1e-12)
+    assert flot["f109_status"] == status
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), None, np.nan, np.ma.masked,
+                                 np.datetime64("2026-01-01"), np.timedelta64(1, "s"),
+                                 1j, "", "   "])
+def test_layer_name_must_be_nonblank_text(bad):
+    with pytest.raises(ValueError, match="name"):
+        screen(layers=[dict(LAYERS[0], name=bad)])
 
 
 def test_water_flotation_by_weight_and_by_sg_agree():
