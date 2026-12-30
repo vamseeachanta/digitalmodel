@@ -282,3 +282,38 @@ def test_file_extraction_passes_half_counts_and_refuses_bad_paths(tmp_path):
     for paths in ([], str(deck), [tmp_path / 'absent.yml'], [bad], [b'half.yml'], None):
         with pytest.raises(ValueError):
             orcaflex_line_domain_from_files(paths, 'L1')
+
+
+@pytest.mark.parametrize('address', ['catenary_c1', 'CATENARY_C1', 'Catenary_C1'])
+def test_refuses_top_level_edit_addressed_to_the_line(address):
+    # The edit sets a 2 m target, so the line would mesh as 600 / 2 = 300 segments.
+    deck = C1.read_text(encoding='utf-8').replace(
+        'LineType, Length, TargetSegmentLength', 'linetype, length, targetsegmentlength')
+    edit = f'{address}:\n  TargetSegmentLength[1]: 2\n'
+    for texts in ([deck + edit], [deck, edit]):
+        with pytest.raises(ValueError, match='top-level'):
+            orcaflex_line_domain(texts, 'catenary_c1')
+
+
+def test_refuses_repeated_object_sequences_across_texts():
+    # A new Lines sequence replaces the collection, so catenary_c1 is no longer in it.
+    first = C1.read_text(encoding='utf-8').replace('Lines:', 'lines:')
+    second = ('Lines:\n- Name: NewLine\n  Representation: Finite element\n'
+              '  LineType, Length, TargetSegmentLength: [[catenary_c1_type, 100, 1]]\n')
+    with pytest.raises(ValueError, match='Lines'):
+        orcaflex_line_domain([first, second], 'catenary_c1')
+    types = 'LineTypes:\n- Name: catenary_c1_type\n'
+    with pytest.raises(ValueError, match='LineTypes'):
+        orcaflex_line_domain([first, types], 'catenary_c1')
+
+
+def test_line_names_match_without_case_but_only_once():
+    deck = _yml().replace('- Name: L1', '- Name: l1')
+    assert orcaflex_line_domain([deck], 'L1')['line'] == 'l1'
+    two = _yml() + (
+        '- Name: l1\n  Representation: Finite element\n'
+        '  LineType, Length, TargetSegmentLength: [[pipe, 10, 2]]\n')
+    with pytest.raises(ValueError, match='exactly one line'):
+        orcaflex_line_domain([two], 'L1')
+    with pytest.raises(ValueError, match='line type'):
+        orcaflex_line_domain([_yml(types='[{Name: pipe}, {Name: PIPE}]')], 'L1')
