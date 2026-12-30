@@ -248,3 +248,36 @@ def test_iea15_refuses_diagnostic_only_radiation(sources):
     data["hydrodynamics"].pop("screened_radiation_nondimensional", None)
     with pytest.raises(ValueError, match="screened"):
         build_spec(basis, data)
+
+
+@pytest.mark.parametrize("label", ["delete", None, "complete", ""])
+@pytest.mark.parametrize("drop_screened", [False, True])
+def test_iea15_requires_screened_radiation_whatever_the_coverage_label(sources, label, drop_screened):
+    """The IEA design needs the screened table even when the coverage label is gone.
+
+    Without it the reduced table gives 100 finite periods plus infinite frequency
+    (101 entries) and negative yaw damping at 1.444411 s.
+    """
+    basis, data = copy.deepcopy(sources)
+    table = data["hydrodynamics"]["radiation_by_period_nondimensional"]
+    if label == "delete":
+        del table["coverage"]
+    else:
+        table["coverage"] = label
+    if drop_screened:
+        del data["hydrodynamics"]["screened_radiation_nondimensional"]
+        with pytest.raises(ValueError, match="screened"):
+            build_spec(basis, data)
+        return
+    entries = build_spec(basis, data)["fowt"]["hull"]["radiation"]
+    assert len(entries) == 44
+    assert 1.444411 not in {e["period"] for e in entries}
+
+
+@pytest.mark.parametrize("bad", [None, [], "rows", [[1.0, [], []], "row"], [[1.0, []]]])
+def test_iea15_refuses_malformed_screened_radiation(sources, bad):
+    basis, data = copy.deepcopy(sources)
+    del data["hydrodynamics"]["radiation_by_period_nondimensional"]["coverage"]
+    data["hydrodynamics"]["screened_radiation_nondimensional"]["value"] = bad
+    with pytest.raises(ValueError, match="screened"):
+        build_spec(basis, data)

@@ -20,7 +20,10 @@ collection, cannot be deselected and is reported on its own, marker or not.
 
 Limits: reaches through ``src`` helpers are not traced, so tests that reach the
 solver only through a ``src`` helper are marked by hand; fixtures are matched by literal names,
-autouse and usefixtures, and helpers by name.  ``scripts/ci/orcfxapi_reach_audit.py``
+autouse and usefixtures, and helpers by name.  A fixture decorator is ``fixture`` or
+``yield_fixture`` under any name imported or assigned from pytest.  A subscripted mark
+list counts only when its literal list and integer index resolve to a solver mark.
+A class body's own ``def``s count as helpers for the calls that body makes.  ``scripts/ci/orcfxapi_reach_audit.py``
 finds the ``src``-helper reaches at run time with a recording stand-in for
 OrcFxAPI (#5278).
 """
@@ -50,14 +53,45 @@ def _is_api_call(node: ast.AST) -> bool:
     return name in DYNAMIC_IMPORTS and isinstance(first, ast.Constant) and first.value == API
 
 
-def _is_solver_mark(node: ast.AST, solver_names: set[str]) -> bool:
+def _subscripted(node: ast.Subscript, mark_lists: dict[str, list[ast.expr]]) -> ast.AST | None:
+    """The element ``marks[i]`` selects, or ``None`` when it cannot be resolved.
+
+    Only a literal list or tuple, or a name bound to one, indexed by an integer
+    constant within range, resolves; anything else is not credited as a mark.
+    """
+    target = node.value
+    if isinstance(target, (ast.List, ast.Tuple)):
+        elts = target.elts
+    elif isinstance(target, ast.Name) and target.id in mark_lists:
+        elts = mark_lists[target.id]
+    else:
+        return None
+    index = node.slice
+    if isinstance(index, ast.UnaryOp) and isinstance(index.op, ast.USub) \
+            and isinstance(index.operand, ast.Constant):
+        value = index.operand.value
+        value = -value if type(value) is int else None
+    elif isinstance(index, ast.Constant):
+        value = index.value
+    else:
+        return None
+    if type(value) is not int or not -len(elts) <= value < len(elts):
+        return None
+    element = elts[value]
+    return None if isinstance(element, ast.Starred) else element
+
+
+def _is_solver_mark(node: ast.AST, solver_names: set[str],
+                    mark_lists: dict[str, list[ast.expr]] | None = None) -> bool:
     """Only a mark applied at this scope counts, never a decorator argument."""
+    mark_lists = mark_lists or {}
     if isinstance(node, (ast.List, ast.Tuple)):
-        return any(_is_solver_mark(mark, solver_names) for mark in node.elts)
+        return any(_is_solver_mark(mark, solver_names, mark_lists) for mark in node.elts)
     if isinstance(node, ast.Call):
         node = node.func
     if isinstance(node, ast.Subscript):
-        node = node.value
+        element = _subscripted(node, mark_lists)
+        return element is not None and _is_solver_mark(element, solver_names, mark_lists)
     return (isinstance(node, ast.Name) and node.id in solver_names) or (
         isinstance(node, ast.Attribute) and node.attr == "solver"
         and isinstance(node.value, ast.Attribute) and node.value.attr == "mark"
@@ -110,11 +144,36 @@ def _params(fn: ast.AST) -> set[str]:
 _AUTOUSE = "<autouse>"
 
 
-def _fixture(fn: ast.AST) -> tuple[str, bool] | None:
+# pytest's fixture decorators; ``yield_fixture`` is the deprecated alias.
+FIXTURE_DECORATORS = frozenset({"fixture", "yield_fixture"})
+
+
+def _fixture_names(tree: ast.Module) -> set[str]:
+    """Names that bind a pytest fixture decorator in this module.
+
+    ``fixture`` and ``yield_fixture`` themselves, ``from pytest import fixture as x``
+    and ``x = pytest.fixture`` (or a name already bound so).
+    """
+    names = set(FIXTURE_DECORATORS)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] in {"pytest", "_pytest"}:
+            names.update(alias.asname or alias.name for alias in node.names
+                         if alias.name in FIXTURE_DECORATORS)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            value = node.value
+            bound = (isinstance(value, ast.Attribute) and value.attr in FIXTURE_DECORATORS) or (
+                isinstance(value, ast.Name) and value.id in names)
+            if bound:
+                names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+    return names
+
+
+def _fixture(fn: ast.AST, fixture_names: set[str] = FIXTURE_DECORATORS) -> tuple[str, bool] | None:
     for decorator in fn.decorator_list:
         call = decorator if isinstance(decorator, ast.Call) else None
         target = call.func if call else decorator
-        if getattr(target, "attr", getattr(target, "id", "")) == "fixture":
+        if getattr(target, "attr", getattr(target, "id", "")) in fixture_names:
             opts = {kw.arg: kw.value.value for kw in call.keywords
                     if isinstance(kw.value, ast.Constant)} if call else {}
             return opts.get("name") or fn.name, bool(opts.get("autouse"))
@@ -135,7 +194,8 @@ def _scope_fixtures(body) -> set[str]:
                         and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in n.targets))
 
 
-def _close(defs: dict[str, ast.AST], api: set[str], helpers: set[str], fixtures: set[str]):
+def _close(defs: dict[str, ast.AST], api: set[str], helpers: set[str], fixtures: set[str],
+           fixture_names: set[str] = FIXTURE_DECORATORS):
     """Follow helpers and fixture dependencies to a fixed point by public name."""
     helpers, fixtures = set(helpers), set(fixtures)
     pending = dict(defs)
@@ -143,7 +203,7 @@ def _close(defs: dict[str, ast.AST], api: set[str], helpers: set[str], fixtures:
         previous = len(pending)
         for name, fn in list(pending.items()):
             if _direct_reach(fn, api) or _names(fn) & helpers or _params(fn) & fixtures:
-                fixture = _fixture(fn)
+                fixture = _fixture(fn, fixture_names)
                 if fixture is None:
                     helpers.add(name)
                 else:
@@ -186,7 +246,7 @@ def _definition_time(fn: ast.AST):
     yield from (d for d in fn.args.kw_defaults if d is not None)
 
 
-def _import_time(body: list[ast.stmt]):
+def _import_time(body: list[ast.stmt], scope: ast.ClassDef | None = None):
     """Expressions and simple statements executed when pytest imports the module.
 
     That is module-level code and every class body (at any nesting), plus the
@@ -195,50 +255,51 @@ def _import_time(body: list[ast.stmt]):
     test's ``parametrize`` arguments.  Function bodies and the body of an
     exact ``__name__ == "__main__"`` guard are not executed on import; the
     guard's test and its ``else``/``elif`` branches are.
+
+    Each expression comes with the innermost class whose body evaluates it
+    (``None`` at module level), so the caller can resolve that class's helpers.
     """
     for node in body:
         if _is_main_guard(node):
-            yield node.test
-            yield from _import_time(node.orelse)
+            yield node.test, scope
+            yield from _import_time(node.orelse, scope)
             continue
         if isinstance(node, FUNCS):
-            yield from _definition_time(node)
+            yield from ((part, scope) for part in _definition_time(node))
         elif isinstance(node, ast.ClassDef):
-            yield from node.decorator_list
-            yield from node.bases
-            yield from node.keywords
-            yield from _import_time(node.body)
+            yield from ((part, scope) for part in (*node.decorator_list, *node.bases, *node.keywords))
+            yield from _import_time(node.body, node)
         else:
-            yield from _statement_parts(node)
+            yield from _statement_parts(node, scope)
 
 
 _BLOCK_ITEMS = (ast.stmt, ast.excepthandler, ast.match_case)
 
 
-def _statement_parts(node: ast.stmt):
+def _statement_parts(node: ast.stmt, scope: ast.ClassDef | None = None):
     """A simple statement whole; a compound one as its own expressions and blocks."""
     fields = [value for _, value in ast.iter_fields(node)]
     blocks = [v for v in fields if isinstance(v, list) and v and isinstance(v[0], _BLOCK_ITEMS)]
     if not blocks:
-        yield node
+        yield node, scope
         return
     for value in fields:
         if isinstance(value, ast.AST):
-            yield value
+            yield value, scope
         elif isinstance(value, list) and value and isinstance(value[0], ast.withitem):
-            yield from value
+            yield from ((item, scope) for item in value)
     for block in blocks:
         for item in block:
             if isinstance(item, ast.excepthandler):
                 if item.type is not None:
-                    yield item.type
-                yield from _import_time(item.body)
+                    yield item.type, scope
+                yield from _import_time(item.body, scope)
             elif isinstance(item, ast.match_case):
                 if item.guard is not None:
-                    yield item.guard
-                yield from _import_time(item.body)
+                    yield item.guard, scope
+                yield from _import_time(item.body, scope)
             else:
-                yield from _import_time([item])
+                yield from _import_time([item], scope)
 
 
 def _executed(node: ast.AST):
@@ -256,21 +317,39 @@ class Module:
     tree: ast.Module
     api: set[str]
     solver_names: set[str] = field(default_factory=set)
+    mark_lists: dict[str, list[ast.expr]] = field(default_factory=dict)
+    fixture_names: set[str] = field(default_factory=lambda: set(FIXTURE_DECORATORS))
 
     @classmethod
     def parse(cls, path: Path) -> "Module":
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        mod = cls(path, tree, _api_names(tree))
+        mod = cls(path, tree, _api_names(tree), fixture_names=_fixture_names(tree))
         for node in tree.body:
-            if isinstance(node, ast.Assign) and _is_solver_mark(node.value, set()):
-                mod.solver_names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+            if not isinstance(node, ast.Assign):
+                continue
+            targets = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            if _is_solver_mark(node.value, mod.solver_names, mod.mark_lists):
+                mod.solver_names.update(targets)
+            else:
+                mod.solver_names.difference_update(targets)
+            for target in targets:
+                if isinstance(node.value, (ast.List, ast.Tuple)):
+                    mod.mark_lists[target] = node.value.elts
+                else:
+                    mod.mark_lists.pop(target, None)
         return mod
+
+    def _is_mark(self, node: ast.AST) -> bool:
+        return _is_solver_mark(node, self.solver_names, self.mark_lists)
+
+    def _close(self, defs, helpers, fixtures):
+        return _close(defs, self.api, helpers, fixtures, self.fixture_names)
 
     def _defs(self, body: list[ast.stmt]) -> dict[str, ast.AST]:
         return {n.name: n for n in body if isinstance(n, FUNCS) and not n.name.startswith("test")}
 
     def reaching_fixtures(self, outer: set[str]) -> set[str]:
-        return _close(self._defs(self.tree.body), self.api, set(), outer)[1]
+        return self._close(self._defs(self.tree.body), set(), outer)[1]
 
     def violations(self, outer: set[str], base: Path) -> list[str]:
         """Unmarked tests that reach OrcFxAPI, and import-time OrcFxAPI calls.
@@ -280,14 +359,23 @@ class Module:
         deselection can act, so it is reported whatever the markers say.
         """
         rel = self.path.relative_to(base).as_posix()
-        helpers, fixtures = _close(self._defs(self.tree.body), self.api, set(), outer)
+        helpers, fixtures = self._close(self._defs(self.tree.body), set(), outer)
+        # A class body sees its own defs (any name) as well as the module's.
+        scope_helpers: dict[ast.ClassDef | None, set[str]] = {None: helpers}
+
+        def callable_helpers(scope):
+            if scope not in scope_helpers:
+                local = {n.name: n for n in scope.body if isinstance(n, FUNCS)}
+                scope_helpers[scope] = self._close(local, helpers, fixtures)[0]
+            return scope_helpers[scope]
+
         lines = {
             sub.lineno
-            for node in _import_time(self.tree.body)
+            for node, scope in _import_time(self.tree.body)
             for sub in _executed(node)
             if isinstance(sub, ast.Call) and (
                 _direct_reach(sub.func, self.api)
-                or isinstance(sub.func, ast.Name) and sub.func.id in helpers
+                or isinstance(sub.func, ast.Name) and sub.func.id in callable_helpers(scope)
             )
         }
         found = [f"{rel}:{line} calls OrcFxAPI at import time" for line in sorted(lines)]
@@ -306,12 +394,12 @@ class Module:
         if self._marked(cls_node) or any(
             isinstance(n, ast.Assign)
             and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in n.targets)
-            and _is_solver_mark(n.value, self.solver_names)
+            and self._is_mark(n.value)
             for n in cls_node.body
         ):
             return []
         requested = requested | _usefixtures(cls_node.decorator_list) | _scope_fixtures(cls_node.body)
-        helpers, fixtures = _close(self._defs(cls_node.body), self.api, helpers, fixtures)
+        helpers, fixtures = self._close(self._defs(cls_node.body), helpers, fixtures)
         return [
             f"{rel}::{cls_node.name}::{n.name}"
             for n in cls_node.body
@@ -326,7 +414,7 @@ class Module:
         return _direct_reach(fn, self.api) or bool(_names(fn) & helpers) or bool(active & fixtures)
 
     def _marked(self, node) -> bool:
-        return any(_is_solver_mark(d, self.solver_names) for d in node.decorator_list)
+        return any(self._is_mark(d) for d in node.decorator_list)
 
 
 def _collected(path: Path) -> bool:
@@ -602,3 +690,88 @@ def test_fixture_activation(tmp_path, options, decorator, argument):
         "tests/conftest.py": GATED + definition,
         "tests/test_m.py": "import pytest\n" + tests,
     }) == ["test_free"]
+
+
+@pytest.mark.parametrize("header, decorator", [
+    ("from pytest import fixture as solver_fixture\n", "@solver_fixture\n"),
+    ("from pytest import fixture as solver_fixture\n", "@solver_fixture()\n"),
+    ("from pytest import fixture\n", "@fixture\n"),
+    ("", "@pytest.yield_fixture\n"),
+    ("from pytest import yield_fixture as yf\n", "@yf\n"),
+    ("solver_fixture = pytest.fixture\n", "@solver_fixture\n"),
+])
+def test_fixture_decorator_aliases_are_fixtures(tmp_path, header, decorator):
+    """A conftest fixture under an aliased or legacy decorator still reaches the API."""
+    definition = f"{header}{decorator}def factory():\n    return OrcFxAPI.Model()\n"
+    assert _scan_text(tmp_path, {
+        "tests/conftest.py": GATED + definition,
+        "tests/test_m.py": "def test_free(factory):\n    pass\n",
+    }) == ["test_free"]
+
+
+def test_aliased_autouse_fixture_reaches_every_test(tmp_path):
+    definition = ("from pytest import fixture as fx\n@fx(autouse=True)\n"
+                  "def factory():\n    return OrcFxAPI.Model()\n")
+    assert _scan_text(tmp_path, {
+        "tests/conftest.py": GATED + definition,
+        "tests/test_m.py": "def test_free():\n    pass\n",
+    }) == ["test_free"]
+
+
+@pytest.mark.parametrize("decorator, expected", [
+    # The selected element decides; a list that holds solver elsewhere does not count.
+    ("@marks[1]", ["test_a"]),
+    ("@marks[-1]", ["test_a"]),
+    ("@marks[0]", []),
+    ("@marks[-2]", []),
+    # Indices that cannot be resolved statically are not credited.
+    ("@marks[i]", ["test_a"]),
+    ("@marks[5]", ["test_a"]),
+    ("@marks[True]", ["test_a"]),
+    ("@other[0]", ["test_a"]),
+    ("@[pytest.mark.slow, pytest.mark.solver][1]", []),
+    ("@[pytest.mark.solver, pytest.mark.slow][1]", ["test_a"]),
+])
+def test_indexed_mark_list_credits_only_the_selected_mark(tmp_path, decorator, expected):
+    body = (
+        "i = 0\nmarks = [pytest.mark.solver, pytest.mark.slow]\nother = (pytest.mark.slow,)\n"
+        f"{decorator}\ndef test_a():\n    OrcFxAPI.Model()\n"
+    )
+    assert _scan_text(tmp_path, {"tests/test_m.py": GATED + body}) == expected
+
+
+def test_rebinding_a_mark_name_drops_its_credit(tmp_path):
+    body = (
+        "lic = pytest.mark.solver\nlic = pytest.mark.slow\n"
+        "@lic\ndef test_a():\n    OrcFxAPI.Model()\n"
+    )
+    assert _scan_text(tmp_path, {"tests/test_m.py": GATED + body}) == ["test_a"]
+
+
+@pytest.mark.parametrize("helper, line", [
+    ("    def make():\n        return OrcFxAPI.Model()\n", 11),
+    # A helper named like a test is still a callable in the class body.
+    ("    def test_make():\n        return OrcFxAPI.Model()\n", 11),
+    # A class-local helper reaching through a module helper.
+    ("    def make():\n        return _module_make()\n", 11),
+])
+def test_class_local_helper_called_at_collection_is_reported(tmp_path, helper, line):
+    name = "test_make" if "test_make" in helper else "make"
+    body = (
+        "def _module_make():\n    return OrcFxAPI.Model()\n"
+        f"class TestGroup:\n{helper}"
+        f"    @pytest.mark.solver\n    @pytest.mark.parametrize('m', [{name}()])\n"
+        "    def test_x(self, m):\n        pass\n"
+    )
+    found = _scan_text(tmp_path, {"tests/test_m.py": GATED + body})
+    # An unmarked ``test_make`` is also reported as a reaching test in its own right.
+    assert f"tests/test_m.py:{line + 2} calls OrcFxAPI at import time" in found
+
+
+def test_class_local_helper_not_called_at_collection_is_not_reported(tmp_path):
+    body = (
+        "class TestGroup:\n    def make():\n        return OrcFxAPI.Model()\n"
+        "    @pytest.mark.solver\n    @pytest.mark.parametrize('m', [make])\n"
+        "    def test_x(self, m):\n        pass\n"
+    )
+    assert _scan_text(tmp_path, {"tests/test_m.py": GATED + body}) == []

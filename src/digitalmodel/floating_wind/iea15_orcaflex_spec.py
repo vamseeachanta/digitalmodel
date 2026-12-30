@@ -58,11 +58,20 @@ def _v(node: dict) -> Any:
     return node["value"]
 
 
-def _radiation_rows(hydro: dict) -> list:
+def _radiation_rows(hydro: dict, *, require_screened: bool = False) -> list:
+    """Radiation rows by period: the screened full matrices or the reduced table.
+
+    The screened table is required when ``require_screened`` is set (the IEA
+    15 MW design sets it, so it does not depend on the data's labels), when the
+    reduced table is labelled a diagnostic subset, or when the data carries a
+    screened table at all. Otherwise the reduced, axisymmetric table is used.
+    """
     table = hydro["radiation_by_period_nondimensional"]
-    if table.get("coverage") == "diagnostic subset":
-        screened = hydro.get("screened_radiation_nondimensional", {}).get("value")
-        if not screened or any(len(row) != 3 for row in screened):
+    if (require_screened or table.get("coverage") == "diagnostic subset"
+            or "screened_radiation_nondimensional" in hydro):
+        screened = (hydro.get("screened_radiation_nondimensional") or {}).get("value")
+        if not isinstance(screened, list) or not screened or any(
+                not isinstance(row, list) or len(row) != 3 for row in screened):
             raise ValueError("IEA 15 MW radiation requires screened source matrices")
         return screened
     return table["value"]
@@ -92,7 +101,7 @@ def _dimensional(matrix: list[list[float]], rho: float, factor: float = 1.0) -> 
     return [[rho * factor * value for value in row] for row in matrix]
 
 
-def radiation_entries(data: dict, rho: float) -> list[dict]:
+def radiation_entries(data: dict, rho: float, *, require_screened: bool = False) -> list[dict]:
     hydro = data["hydrodynamics"]
     if _v(hydro["wamit_length_scale"]) != 1.0:
         raise ValueError("conversion assumes WAMITULEN = 1 m")
@@ -101,7 +110,7 @@ def radiation_entries(data: dict, rho: float) -> list[dict]:
         "added_mass": _dimensional(_v(hydro["added_mass_infinite_frequency_nondimensional"]), rho),
         "damping": [[0.0] * 6 for _ in range(6)],
     }]
-    for row in _radiation_rows(hydro):
+    for row in _radiation_rows(hydro, require_screened=require_screened):
         period = row[0]
         omega = 2.0 * math.pi / period
         a, b = _expand(row)
@@ -124,6 +133,9 @@ IEA15_DESIGN: dict[str, Any] = {
     # MoorDyn input LINE TYPES at the pinned revision: Cd, CdAx, Ca, CaAx.
     "mooring_coefficients": {"normal_drag": 2.0, "axial_drag": 0.4,
                              "normal_added_mass": 0.82, "axial_added_mass": 0.27},
+    # The reduced 11-column table omits sway, roll and coupling entries, so this
+    # design always uses the screened full matrices, whatever the data's labels say.
+    "screened_radiation": True,
     "description": "IEA 15 MW reference turbine on the UMaine VolturnUS-S "
                    "semi-submersible; rigid floating wind model",
     "source_note": (
@@ -172,7 +184,7 @@ def build_spec(basis: dict, data: dict, *, thrust_kN: float | None = None,
     g = ORCAFLEX_GRAVITY
     hst = _v(hydro["hydrostatic_stiffness_nondimensional"])
     block = [[rho * g * hst[i][j] for j in (2, 3, 4)] for i in (2, 3, 4)]
-    radiation = radiation_entries(data, rho)
+    radiation = radiation_entries(data, rho, require_screened=bool(design.get("screened_radiation")))
     matrices = [block] + [entry[key] for entry in radiation for key in ("added_mass", "damping")]
     if not all(math.isfinite(x) for matrix in matrices for row in matrix for x in row):
         raise ValueError("water_density and hydrodynamic inputs must give finite dimensional matrices")
