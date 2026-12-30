@@ -567,3 +567,36 @@ def test_symmetric_network_with_two_idle_paths_between_equal_heads():
     result = solve_network(pipes, {"A": -.1, "D": .1}, reference_node="B")
     assert result.flows_m3_s == pytest.approx((.05, .05, 0, .05, .05, 0, 0), abs=1e-13)
     assert result.max_loop_residual_m <= 1e-9
+
+
+@pytest.mark.parametrize(("nodes", "upstream", "length", "diameter"), [
+    ("BC", 131, 10, .2),
+    ("BCEFGH", 49, 5, .1),
+])
+def test_idle_cross_connections_at_default_sweep_limit(nodes, upstream, length, diameter):
+    pipes = (
+        [Pipe("A", x, upstream, .2, hazen_williams_c=140) for x in nodes]
+        + [Pipe(x, y, length, diameter, hazen_williams_c=140) for x, y in zip(nodes, nodes[1:])]
+        + [Pipe(x, "D", 5, .2, hazen_williams_c=140) for x in nodes]
+    )
+    supply = .1
+    result = solve_network(pipes, {"A": -supply, "D": supply})
+    # Equal paths split the supply equally. Every intermediate head is
+    # identical, so no cross-connection can carry flow.
+    n = len(nodes)
+    branch = [supply / n] * n
+    expected = branch + [0.0] * (n - 1) + branch
+    assert result.iterations <= 500
+    assert result.flows_m3_s == pytest.approx(expected, rel=0, abs=1e-13)
+    assert result.max_continuity_error_m3_s <= 1e-13
+    residual = max(abs(math.fsum(s * result.head_losses_m[i] for i, s in loop))
+                   for loop in result.loops)
+    assert result.max_loop_residual_m == residual <= 1e-9
+    for pipe, flow, loss in zip(pipes, result.flows_m3_s, result.head_losses_m):
+        assert loss == pipe_head_loss(pipe, flow).head_loss_m
+
+    # One millimetre of extra length breaks the head symmetry. The
+    # resulting small cross-flow is real and outside the model's range.
+    pipes[0] = replace(pipes[0], length_m=upstream + .001)
+    with pytest.raises(ValueError, match="laminar"):
+        solve_network(pipes, {"A": -supply, "D": supply})

@@ -388,8 +388,8 @@ def solve_network(
     Each loop must balance within tolerance_m. Nonzero Hazen-Williams
     flows require Re >= 2300. A flow within 1e-12 of the largest demand,
     the accepted demand imbalance, is numerical zero in every pipe. For
-    loops, refine low-Re flows along the combined sweep correction.
-    Keep the residual for continuity.
+    loops, refine low-Re flows before testing the corrected state at
+    the end of each sweep. Keep idle residuals for continuity.
     Raises RuntimeError when ``max_iterations`` sweeps do not converge.
     """
     pipes = tuple(pipes)
@@ -465,9 +465,29 @@ def solve_network(
                 changes[i] += s * dq
                 flows[i] += s * dq
 
-        # A later loop can move a shared pipe again. Test the actual flows
-        # after the whole sweep, using the tightest incident loop.
-        results = [state(i) for i in range(len(pipes))]
+        # Resolve uncertain flows while the heads are still converging.
+        # The combined loop correction is a circulation, so a further
+        # Hardy Cross step along it preserves each node's balance.
+        for refine in (True, False):
+            results = [state(i) for i in range(len(pipes))]
+            laminar = next((
+                i for i, (pipe, result) in enumerate(zip(pipes, results))
+                if pipe.hazen_williams_c is not None
+                and abs(result.flow_m3_s) > zero_flow
+                and not within_limit(LAMINAR_LIMIT_RE, result.reynolds)
+            ), None)
+            if not refine or settled or laminar not in loop_pipes:
+                break
+            peak = max(map(abs, changes))
+            direction = [dq / peak for dq in changes]
+            num = math.fsum(d * r.head_loss_m for d, r in zip(direction, results))
+            den = math.fsum(d * d * r.slope_s_m2 for d, r in zip(direction, results))
+            step = -num / den
+            for i, d in enumerate(direction):
+                flows[i] += d * step
+
+        # Heads and Reynolds numbers now describe the same final flows,
+        # even when this was the last permitted sweep.
         errors = (
             abs(math.fsum(s * results[i].head_loss_m for i, s in loop))
             for loop in active_loops
@@ -476,28 +496,10 @@ def solve_network(
         if residual > tol:
             continue
 
-        # Flows within the demand-balance tolerance are numerical zero:
-        # the accepted demands cannot distinguish them from no flow.
-        for i, (pipe, result) in enumerate(zip(pipes, results)):
-            if (pipe.hazen_williams_c is not None
-                    and not within_limit(LAMINAR_LIMIT_RE, result.reynolds)
-                    and abs(flows[i]) > zero_flow):
-                if i not in loop_pipes or settled:
-                    raise ValueError(f"{pipe.label}: laminar flow outside Hazen-Williams range")
-                break
-        else:
+        if laminar is None:
             break
-
-        # Shared pipes can make successive loop corrections nearly cancel.
-        # Their sum is itself a circulation. Apply the same Hardy Cross
-        # step along it, then recheck the full network on the next sweep.
-        peak = max(map(abs, changes))  # each loop has a unique chord
-        direction = [dq / peak for dq in changes]
-        num = math.fsum(d * r.head_loss_m for d, r in zip(direction, results))
-        den = math.fsum(d * d * r.slope_s_m2 for d, r in zip(direction, results))
-        step = -num / den
-        for i, d in enumerate(direction):
-            flows[i] += d * step
+        if settled or laminar not in loop_pipes:
+            raise ValueError(f"{pipes[laminar].label}: laminar flow outside Hazen-Williams range")
     else:
         raise RuntimeError(
             f"Hardy Cross did not converge in {max_iterations} sweeps; "
