@@ -99,11 +99,11 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
 <nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic case (λ_DU = 2e-06 per hour per valve, proof test every 8760 h, β = 0.05), a single HIPPS valve (1oo1) gives PFDavg 0.00876, which is in the SIL 2 band and does not meet the SIL 3 target. Two valves voted 1oo2 give PFDavg 0.000530341, SIL 3, which meets it. With a bounding rise of 1.000 MPa/s from 10.000 MPa, a 3.000 s stroke closes at 14.000 MPa against a 15.000 MPa design pressure (utilisation 0.933); the longest stroke that stays at design pressure is 4.000 s. For a 5 km liquid line, every closure faster than the wave round trip 2L/a = 8.147 s reaches the full Joukowsky rise of 1.476 MPa, so faster valve closure does not reduce the surge peak below that value. The public functions reproduce independent hand values for every number in this report [H1 to H5]. Two input-validation defects were corrected (F1, F2); four findings remain open (F3 to F6). API 17O, IEC 61508 and IEC 61511 qualification is NOT_EVALUATED.</p>
-<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-21</td><td>Initial module report for #3340: public API inventory, synthetic SIL, closure-envelope, surge and valve-sizing values against hand calculations, review findings F1 and F2 corrected, F3 to F6 open.</td></tr><tr><td>B</td><td>2026-12-26</td><td>Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged.</td></tr></tbody></table>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-21</td><td>Initial module report for #3340: public API inventory, synthetic SIL, closure-envelope, surge and valve-sizing values against hand calculations, review findings F1 and F2 corrected, F3 to F6 open.</td></tr><tr><td>B</td><td>2026-12-26</td><td>Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged.</td></tr><tr><td>C</td><td>2026-12-26</td><td>Adds SIL crossings and the wave round trip to the curves, evaluates valve closure and includes equality at choking.</td></tr></tbody></table>
 <p class="caption">Table 1. Report revisions; the same rows are in <a href="changes.json">changes.json</a>.</p>
 <h2 id="s2">2. Context and scope</h2>
 <p>Reviewed source revision: <code>3bf22882c8eca0153300680b09f1d3da557e6412</code> with the corrections of this report; the manifest binds the exact source bytes. A HIPPS closes fast-acting valves to keep a downstream segment rated below the source pressure from exceeding its design pressure. The package supplies low-demand PFD arithmetic and SIL-band classification [S], a linear closure-pressure screen [P], a frictionless single-reach liquid characteristics solver [W] and caller-factor valve sizing with idealized closure laws [V]. FMEDA roll-up, architectural constraints, multiphase or gas transients, friction, cavitation and standards qualification are outside its scope (knowledge pack [A], section 1).</p>
-<table><thead><tr><th>Source</th><th>Public functions and classes (parameter names)</th><th>Input → output and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/sil_analysis.py">sil_analysis</a></td><td><code>SIL [line 49]<br>SILResult [line 70]<br>risk_reduction_factor(pfd_avg) [line 94]<br>pfd_avg_1oo1(lambda_du, ti) [line 107]<br>pfd_avg_1oo2(lambda_du, ti, beta) [line 126]<br>classify_sil(pfd_avg, target_sil) [line 152]</code></td><td>λ_DU 1/h, proof-test interval h, β dimensionless → PFDavg, RRF dimensionless; SIL band</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/overpressure.py">overpressure</a></td><td><code>OverpressureResult [line 49]<br>overpressure_envelope(p_initial, p_design, dpdt, t_close, t_detect, t_logic) [line 73]</code></td><td>pressures and pressure/time in one caller unit set, times s → response time, closure pressure, margin, utilisation, verdict</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/pressure_surge.py">pressure_surge</a></td><td><code>SurgeResult [line 38]<br>wave_speed(density, bulk_modulus, diameter, wall_thickness, elastic_modulus, restraint_factor) [line 49]<br>joukowsky_rise(density, acoustic_speed, velocity_change) [line 75]<br>simulate_surge(length, diameter, density, acoustic_speed, initial_flow, reservoir_pressure, downstream_pressure, closure_time, duration, cells, characteristic, rangeability) [line 101]</code></td><td>SI: Pa absolute, m, kg/m³, m³/s, s → wave speed m/s, rise Pa, valve history, peak Pa, sampled dp/dt Pa/s</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/valve_sizing.py">valve_sizing</a></td><td><code>ValveCapacity [line 47]<br>liquid_capacity(coefficient, p_upstream, p_downstream, specific_gravity, unit_constant, piping_factor, recovery_factor, critical_pressure_ratio, vapor_pressure) [line 69]<br>required_liquid_coefficient(rate) [line 134]<br>gas_mass_capacity(coefficient, p_upstream, p_downstream, density, unit_constant, piping_factor, choked_ratio) [line 161]<br>stroke_time(stroke_length, actuator_speed) [line 196]<br>closure_fraction(elapsed, closure_time, characteristic, rangeability) [line 210]</code></td><td>units set by caller N1/N6 constants; absolute pressures → liquid volume rate or gas mass rate, effective drop, choking flag; stroke s; conductance fraction</td></tr></tbody></table>
+<table><thead><tr><th>Source</th><th>Public functions and classes (parameter names)</th><th>Input → output and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/sil_analysis.py">sil_analysis</a></td><td><code>SIL [line 49]<br>SILResult [line 70]<br>risk_reduction_factor(pfd_avg) [line 94]<br>pfd_avg_1oo1(lambda_du, ti) [line 107]<br>pfd_avg_1oo2(lambda_du, ti, beta) [line 126]<br>classify_sil(pfd_avg, target_sil) [line 152]</code></td><td>λ_DU 1/h, proof-test interval h, β dimensionless → PFDavg, RRF dimensionless; SIL band</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/overpressure.py">overpressure</a></td><td><code>OverpressureResult [line 49]<br>overpressure_envelope(p_initial, p_design, dpdt, t_close, t_detect, t_logic) [line 73]</code></td><td>pressures and pressure/time in one caller unit set, times s → response time, closure pressure, margin, utilisation, verdict</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/pressure_surge.py">pressure_surge</a></td><td><code>SurgeResult [line 38]<br>wave_speed(density, bulk_modulus, diameter, wall_thickness, elastic_modulus, restraint_factor) [line 49]<br>joukowsky_rise(density, acoustic_speed, velocity_change) [line 75]<br>simulate_surge(length, diameter, density, acoustic_speed, initial_flow, reservoir_pressure, downstream_pressure, closure_time, duration, cells, characteristic, rangeability) [line 101]</code></td><td>SI: Pa absolute, m, kg/m³, m³/s, s → wave speed m/s, rise Pa, valve history, peak Pa, sampled dp/dt Pa/s</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/valve_sizing.py">valve_sizing</a></td><td><code>ValveCapacity [line 47]<br>liquid_capacity(coefficient, p_upstream, p_downstream, specific_gravity, unit_constant, piping_factor, recovery_factor, critical_pressure_ratio, vapor_pressure) [line 74]<br>required_liquid_coefficient(rate) [line 139]<br>gas_mass_capacity(coefficient, p_upstream, p_downstream, density, unit_constant, piping_factor, choked_ratio) [line 166]<br>stroke_time(stroke_length, actuator_speed) [line 201]<br>closure_fraction(elapsed, closure_time, characteristic, rangeability) [line 215]</code></td><td>units set by caller N1/N6 constants; absolute pressures → liquid volume rate or gas mass rate, effective drop, choking flag; stroke s; conductance fraction</td></tr></tbody></table>
 <p class="caption">Table 2. Public API of <code>subsea/hipps</code>, read from source.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for this report. None is a vendor failure rate, a project design pressure or a qualified fluid property; each would need a project basis before use.</p>
@@ -213,16 +213,16 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
 <p>Every cell and figure is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p>
 <table><thead><tr><th>Reliability quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>1oo1 PFDavg</td><td>0.00876</td><td>dimensionless</td><td>[S, H1]</td></tr><tr><td>1oo1 RRF</td><td>114.155</td><td>dimensionless</td><td>[S, H1]</td></tr><tr><td>1oo1 SIL band</td><td>2</td><td>level</td><td>[S, H1]</td></tr><tr><td>1oo2 PFDavg</td><td>0.000530341</td><td>dimensionless</td><td>[S, H2]</td></tr><tr><td>1oo2 RRF</td><td>1885.580</td><td>dimensionless</td><td>[S, H2]</td></tr><tr><td>1oo2 SIL band</td><td>3</td><td>level</td><td>[S, H2]</td></tr></tbody></table>
 <p class="caption">Table 4. PFDavg, RRF and SIL band for 1oo1 and 1oo2 (target SIL 3: 1oo1 does not meet, 1oo2 meets).</p>
-<figure><svg id="fig1" role="img" aria-labelledby="fig1-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig1-t">PFDavg against proof-test interval</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="186.40" y1="270" x2="186.40" y2="275" stroke="#555"/><text x="186.40" y="288" font-size="11" text-anchor="middle">1</text><line x1="294.80" y1="270" x2="294.80" y2="275" stroke="#555"/><text x="294.80" y="288" font-size="11" text-anchor="middle">2</text><line x1="403.20" y1="270" x2="403.20" y2="275" stroke="#555"/><text x="403.20" y="288" font-size="11" text-anchor="middle">3</text><line x1="511.60" y1="270" x2="511.60" y2="275" stroke="#555"/><text x="511.60" y="288" font-size="11" text-anchor="middle">4</text><line x1="620.00" y1="270" x2="620.00" y2="275" stroke="#555"/><text x="620.00" y="288" font-size="11" text-anchor="middle">5</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">1e-5</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">1e-4</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">1e-3</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">1e-2</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">1e-1</text><line x1="78" y1="82.50" x2="620" y2="82.50" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="78.50" font-size="10" text-anchor="end" fill="#444">SIL 1 / SIL 2</text><line x1="78" y1="145.00" x2="620" y2="145.00" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="141.00" font-size="10" text-anchor="end" fill="#444">SIL 2 / SIL 3</text><line x1="78" y1="207.50" x2="620" y2="207.50" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="203.50" font-size="10" text-anchor="end" fill="#444">SIL 3 / SIL 4</text><polyline points="87.03,153.54 105.10,123.72 132.20,104.91 186.40,86.09 294.80,67.28 403.20,56.27 620.00,42.41" fill="none" stroke="#1f5f8b" stroke-width="2"/><circle cx="87.03" cy="153.54" r="3" fill="#1f5f8b"/><circle cx="105.10" cy="123.72" r="3" fill="#1f5f8b"/><circle cx="132.20" cy="104.91" r="3" fill="#1f5f8b"/><circle cx="186.40" cy="86.09" r="3" fill="#1f5f8b"/><circle cx="294.80" cy="67.28" r="3" fill="#1f5f8b"/><circle cx="403.20" cy="56.27" r="3" fill="#1f5f8b"/><circle cx="620.00" cy="42.41" r="3" fill="#1f5f8b"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">1oo1</text><polyline points="87.03,234.38 105.10,203.64 132.20,183.50 186.40,162.22 294.80,139.04 403.20,124.28 620.00,104.18" fill="none" stroke="#c4612b" stroke-width="2" stroke-dasharray="6 4"/><circle cx="87.03" cy="234.38" r="3" fill="#c4612b"/><circle cx="105.10" cy="203.64" r="3" fill="#c4612b"/><circle cx="132.20" cy="183.50" r="3" fill="#c4612b"/><circle cx="186.40" cy="162.22" r="3" fill="#c4612b"/><circle cx="294.80" cy="139.04" r="3" fill="#c4612b"/><circle cx="403.20" cy="124.28" r="3" fill="#c4612b"/><circle cx="620.00" cy="104.18" r="3" fill="#c4612b"/><line x1="278" y1="326" x2="302" y2="326" stroke="#c4612b" stroke-width="2" stroke-dasharray="6 4"/><text x="308" y="330" font-size="11">1oo2, β = 0.05</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Proof-test interval (years)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">PFDavg (dimensionless)</text></svg><figcaption>Figure 1. PFDavg against proof-test interval for the synthetic λ_DU; dotted lines are the SIL band boundaries encoded in [S]. 1oo1 leaves the SIL 2 band beyond 10,000 h (1.14 years); 1oo2 leaves the SIL 3 band between the 1-year and 2-year intervals.</figcaption></figure>
+<figure><svg id="fig1" role="img" aria-labelledby="fig1-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig1-t">PFDavg against proof-test interval</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="186.40" y1="270" x2="186.40" y2="275" stroke="#555"/><text x="186.40" y="288" font-size="11" text-anchor="middle">1</text><line x1="294.80" y1="270" x2="294.80" y2="275" stroke="#555"/><text x="294.80" y="288" font-size="11" text-anchor="middle">2</text><line x1="403.20" y1="270" x2="403.20" y2="275" stroke="#555"/><text x="403.20" y="288" font-size="11" text-anchor="middle">3</text><line x1="511.60" y1="270" x2="511.60" y2="275" stroke="#555"/><text x="511.60" y="288" font-size="11" text-anchor="middle">4</text><line x1="620.00" y1="270" x2="620.00" y2="275" stroke="#555"/><text x="620.00" y="288" font-size="11" text-anchor="middle">5</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">1e-5</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">1e-4</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">1e-3</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">1e-2</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">1e-1</text><line x1="78" y1="82.50" x2="620" y2="82.50" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="78.50" font-size="10" text-anchor="end" fill="#444">SIL 1 / SIL 2</text><line x1="78" y1="145.00" x2="620" y2="145.00" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="141.00" font-size="10" text-anchor="end" fill="#444">SIL 2 / SIL 3</text><line x1="78" y1="207.50" x2="620" y2="207.50" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="203.50" font-size="10" text-anchor="end" fill="#444">SIL 3 / SIL 4</text><polyline points="87.03,153.54 87.48,152.22 87.96,150.89 88.46,149.57 88.98,148.24 89.53,146.92 90.11,145.60 90.37,145.00 90.71,144.27 91.35,142.95 92.01,141.62 92.71,140.30 93.45,138.97 94.22,137.65 95.03,136.33 95.89,135.00 96.78,133.68 97.72,132.35 98.70,131.03 99.74,129.70 100.83,128.38 101.66,127.41 101.97,127.06 103.17,125.73 104.42,124.41 105.10,123.72 105.75,123.08 107.13,121.76 108.59,120.43 110.12,119.11 111.73,117.79 113.41,116.46 115.18,115.14 117.04,113.81 118.99,112.49 121.04,111.16 123.20,109.84 125.46,108.52 127.83,107.19 130.32,105.87 132.20,104.91 132.94,104.54 135.68,103.22 138.57,101.89 141.59,100.57 144.77,99.24 148.11,97.92 151.62,96.60 155.30,95.27 159.16,93.95 163.22,92.62 167.48,91.30 171.96,89.97 176.66,88.65 181.59,87.33 186.40,86.09 186.77,86.00 192.21,84.68 197.92,83.35 201.74,82.50 203.91,82.03 210.21,80.70 216.82,79.38 223.76,78.06 231.05,76.73 238.70,75.41 246.74,74.08 255.17,72.76 260.62,71.94 264.03,71.43 273.33,70.11 283.10,68.79 293.35,67.46 294.80,67.28 304.12,66.14 315.43,64.81 327.30,63.49 339.76,62.16 352.85,60.84 366.59,59.51 381.02,58.19 396.18,56.87 403.20,56.27 412.08,55.54 428.79,54.22 446.33,52.89 464.74,51.57 484.08,50.24 504.39,48.92 525.71,47.60 548.09,46.27 571.59,44.95 596.27,43.62 620.00,42.41" fill="none" stroke="#1f5f8b" stroke-width="2"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">1oo1</text><polyline points="87.03,234.38 87.48,233.04 87.96,231.69 88.46,230.34 88.98,228.99 89.53,227.63 90.11,226.28 90.37,225.67 90.71,224.92 91.35,223.57 92.01,222.21 92.71,220.85 93.45,219.49 94.22,218.12 95.03,216.76 95.89,215.39 96.78,214.02 97.72,212.65 98.70,211.27 99.74,209.89 100.83,208.52 101.66,207.50 101.97,207.13 103.17,205.75 104.42,204.36 105.10,203.64 105.75,202.97 107.13,201.58 108.59,200.18 110.12,198.78 111.73,197.38 113.41,195.97 115.18,194.56 117.04,193.14 118.99,191.72 121.04,190.30 123.20,188.87 125.46,187.43 127.83,185.99 130.32,184.55 132.20,183.50 132.94,183.10 135.68,181.65 138.57,180.19 141.59,178.72 144.77,177.24 148.11,175.77 151.62,174.28 155.30,172.78 159.16,171.28 163.22,169.77 167.48,168.26 171.96,166.73 176.66,165.20 181.59,163.66 186.40,162.22 186.77,162.11 192.21,160.55 197.92,158.98 201.74,157.96 203.91,157.40 210.21,155.81 216.82,154.21 223.76,152.60 231.05,150.97 238.70,149.34 246.74,147.69 255.17,146.04 260.62,145.00 264.03,144.37 273.33,142.68 283.10,140.99 293.35,139.28 294.80,139.04 304.12,137.56 315.43,135.82 327.30,134.07 339.76,132.31 352.85,130.53 366.59,128.74 381.02,126.93 396.18,125.11 403.20,124.28 412.08,123.27 428.79,121.41 446.33,119.54 464.74,117.66 484.08,115.76 504.39,113.84 525.71,111.91 548.09,109.96 571.59,108.00 596.27,106.01 620.00,104.18" fill="none" stroke="#c4612b" stroke-width="2" stroke-dasharray="6 4"/><line x1="278" y1="326" x2="302" y2="326" stroke="#c4612b" stroke-width="2" stroke-dasharray="6 4"/><text x="308" y="330" font-size="11">1oo2, β = 0.05</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Proof-test interval (years)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">PFDavg (dimensionless)</text></svg><figcaption>Figure 1. PFDavg against proof-test interval for the synthetic λ_DU; dotted lines are the SIL band boundaries encoded in [S]. 1oo1 leaves the SIL 2 band at 10,000 h (1.14 years); 1oo2 leaves the SIL 3 band between the 1-year and 2-year intervals.</figcaption></figure>
 <table><thead><tr><th>Envelope quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Valve stroke time</td><td>3.000</td><td>s</td><td>[V, H3]</td></tr><tr><td>Response time</td><td>4.000</td><td>s</td><td>[P, H3]</td></tr><tr><td>Pressure at full closure</td><td>14.000</td><td>MPa</td><td>[P, H3]</td></tr><tr><td>Margin to design pressure</td><td>1.000</td><td>MPa</td><td>[P, H3]</td></tr><tr><td>Utilisation</td><td>0.933</td><td>dimensionless</td><td>[P, H3]</td></tr></tbody></table>
 <p class="caption">Table 5. Closure envelope for the 3.000 s stroke (PASS against p_close ≤ p_design).</p>
 <figure><svg id="fig2" role="img" aria-labelledby="fig2-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig2-t">Closure pressure against valve stroke time</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="258.67" y1="270" x2="258.67" y2="275" stroke="#555"/><text x="258.67" y="288" font-size="11" text-anchor="middle">2</text><line x1="439.33" y1="270" x2="439.33" y2="275" stroke="#555"/><text x="439.33" y="288" font-size="11" text-anchor="middle">4</text><line x1="620.00" y1="270" x2="620.00" y2="275" stroke="#555"/><text x="620.00" y="288" font-size="11" text-anchor="middle">6</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">10</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">12</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">14</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">16</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">18</text><line x1="78" y1="113.75" x2="620" y2="113.75" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="109.75" font-size="10" text-anchor="end" fill="#444">design pressure 15 MPa</text><polyline points="78.00,238.75 168.33,207.50 258.67,176.25 349.00,145.00 439.33,113.75 529.67,82.50 620.00,51.25" fill="none" stroke="#1f5f8b" stroke-width="2"/><circle cx="78.00" cy="238.75" r="3" fill="#1f5f8b"/><circle cx="168.33" cy="207.50" r="3" fill="#1f5f8b"/><circle cx="258.67" cy="176.25" r="3" fill="#1f5f8b"/><circle cx="349.00" cy="145.00" r="3" fill="#1f5f8b"/><circle cx="439.33" cy="113.75" r="3" fill="#1f5f8b"/><circle cx="529.67" cy="82.50" r="3" fill="#1f5f8b"/><circle cx="620.00" cy="51.25" r="3" fill="#1f5f8b"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">p_initial + dp/dt × (detect + logic + stroke)</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Valve stroke time (s)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">Pressure at full closure (MPa)</text></svg><figcaption>Figure 2. Pressure at full closure against stroke time with 1 s of detection and logic delay; the line crosses the design pressure at 4.000 s.</figcaption></figure>
 <table><thead><tr><th>Surge quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Acoustic wave speed a</td><td>1227.511</td><td>m/s</td><td>[W, H4]</td></tr><tr><td>Wave round trip 2L/a</td><td>8.147</td><td>s</td><td>[W, H4]</td></tr><tr><td>Initial velocity v0</td><td>1.415</td><td>m/s</td><td>[W, H4]</td></tr><tr><td>Joukowsky rise ρ a v0</td><td>1.476</td><td>MPa</td><td>[W, H4]</td></tr><tr><td>Peak pressure, 2 s closure</td><td>11.476</td><td>MPa absolute</td><td>[W, H4]</td></tr><tr><td>Valve flow at end of run</td><td>0.000</td><td>m³/s</td><td>[W, H4]</td></tr><tr><td>Sampled valve dp/dt, 2 s closure</td><td>2.394</td><td>MPa/s</td><td>[W]</td></tr><tr><td>Characteristic time step</td><td>0.204</td><td>s</td><td>[W]</td></tr></tbody></table>
 <p class="caption">Table 6. Liquid surge for the synthetic 5 km line and a 2 s linear closure.</p>
 <figure><svg id="fig3" role="img" aria-labelledby="fig3-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig3-t">Valve pressure history, 2 s linear closure</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="258.67" y1="270" x2="258.67" y2="275" stroke="#555"/><text x="258.67" y="288" font-size="11" text-anchor="middle">10</text><line x1="439.33" y1="270" x2="439.33" y2="275" stroke="#555"/><text x="439.33" y="288" font-size="11" text-anchor="middle">20</text><line x1="620.00" y1="270" x2="620.00" y2="275" stroke="#555"/><text x="620.00" y="288" font-size="11" text-anchor="middle">30</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">8</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">9</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">10</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">11</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">12</text><line x1="78" y1="52.74" x2="620" y2="52.74" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="48.74" font-size="10" text-anchor="end" fill="#444">p0 + ρ a v0</text><line x1="78" y1="237.26" x2="620" y2="237.26" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="233.26" font-size="10" text-anchor="end" fill="#444">p0 − ρ a v0</text><line x1="225.18" y1="20" x2="225.18" y2="270" stroke="#999" stroke-dasharray="2 3"/><text x="229.18" y="32" font-size="10" fill="#444">2L/a</text><polyline points="78.00,145.00 81.68,140.89 85.36,136.06 89.04,130.37 92.72,123.67 96.40,115.75 100.08,106.40 103.76,95.37 107.44,82.38 111.12,67.14 114.80,52.74 118.47,52.74 122.15,52.74 125.83,52.74 129.51,52.74 133.19,52.74 136.87,52.74 140.55,52.74 144.23,52.74 147.91,52.74 151.59,52.74 155.27,52.74 158.95,52.74 162.63,52.74 166.31,52.74 169.99,52.74 173.67,52.74 177.35,52.74 181.03,52.74 184.71,52.74 188.39,52.74 192.07,52.74 195.75,52.74 199.42,52.74 203.10,52.74 206.78,52.74 210.46,52.74 214.14,52.74 217.82,52.74 221.50,52.74 225.18,52.74 228.86,60.97 232.54,70.63 236.22,82.00 239.90,95.41 243.58,111.24 247.26,129.95 250.94,152.01 254.62,177.99 258.30,208.46 261.98,237.26 265.66,237.26 269.34,237.26 273.02,237.26 276.69,237.26 280.37,237.26 284.05,237.26 287.73,237.26 291.41,237.26 295.09,237.26 298.77,237.26 302.45,237.26 306.13,237.26 309.81,237.26 313.49,237.26 317.17,237.26 320.85,237.26 324.53,237.26 328.21,237.26 331.89,237.26 335.57,237.26 339.25,237.26 342.93,237.26 346.61,237.26 350.29,237.26 353.96,237.26 357.64,237.26 361.32,237.26 365.00,237.26 368.68,237.26 372.36,237.26 376.04,229.03 379.72,219.37 383.40,208.00 387.08,194.59 390.76,178.76 394.44,160.05 398.12,137.99 401.80,112.01 405.48,81.54 409.16,52.74 412.84,52.74 416.52,52.74 420.20,52.74 423.88,52.74 427.56,52.74 431.24,52.74 434.91,52.74 438.59,52.74 442.27,52.74 445.95,52.74 449.63,52.74 453.31,52.74 456.99,52.74 460.67,52.74 464.35,52.74 468.03,52.74 471.71,52.74 475.39,52.74 479.07,52.74 482.75,52.74 486.43,52.74 490.11,52.74 493.79,52.74 497.47,52.74 501.15,52.74 504.83,52.74 508.51,52.74 512.18,52.74 515.86,52.74 519.54,52.74 523.22,60.97 526.90,70.63 530.58,82.00 534.26,95.41 537.94,111.24 541.62,129.95 545.30,152.01 548.98,177.99 552.66,208.46 556.34,237.26" fill="none" stroke="#1f5f8b" stroke-width="2"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">valve pressure</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Time (s)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">Valve pressure (MPa, absolute)</text></svg><figcaption>Figure 3. Valve pressure history for the 2 s linear closure. The valve reaches p0 + ρ a v0 at closure and the reservoir reflection returns at 2L/a; without friction the oscillation does not decay.</figcaption></figure>
-<table><thead><tr><th>Closure time (s)</th><th>Peak rise (MPa)</th><th>Peak / Joukowsky</th><th>Sampled dp/dt (MPa/s)</th></tr></thead><tbody><tr><td>0.000</td><td>1.476</td><td>1.000</td><td>14.495</td></tr><tr><td>1.000</td><td>1.476</td><td>1.000</td><td>4.656</td></tr><tr><td>2.000</td><td>1.476</td><td>1.000</td><td>2.394</td></tr><tr><td>4.000</td><td>1.476</td><td>1.000</td><td>1.345</td></tr><tr><td>6.000</td><td>1.476</td><td>1.000</td><td>0.932</td></tr><tr><td>8.000</td><td>1.476</td><td>1.000</td><td>0.712</td></tr><tr><td>12.000</td><td>0.975</td><td>0.660</td><td>0.293</td></tr><tr><td>16.000</td><td>0.611</td><td>0.414</td><td>0.167</td></tr><tr><td>24.000</td><td>0.332</td><td>0.225</td><td>0.079</td></tr><tr><td>32.000</td><td>0.229</td><td>0.155</td><td>0.056</td></tr></tbody></table>
-<p class="caption">Table 7. Peak rise against closure time. 6 of 10 closure times are at or below 2L/a and reach the Joukowsky rise; the sampled dp/dt of the 0 s step closure equals 2Δp_J/Δt, the one-step jump from p0 − Δp_J to p0 + Δp_J when the reflection returns, and so changes with the grid.</p>
-<figure><svg id="fig4" role="img" aria-labelledby="fig4-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig4-t">Peak pressure rise against closure time</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="247.38" y1="270" x2="247.38" y2="275" stroke="#555"/><text x="247.38" y="288" font-size="11" text-anchor="middle">10</text><line x1="416.75" y1="270" x2="416.75" y2="275" stroke="#555"/><text x="416.75" y="288" font-size="11" text-anchor="middle">20</text><line x1="586.12" y1="270" x2="586.12" y2="275" stroke="#555"/><text x="586.12" y="288" font-size="11" text-anchor="middle">30</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">0</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">0.5</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">1</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">1.5</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">2</text><line x1="78" y1="85.49" x2="620" y2="85.49" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="81.49" font-size="10" text-anchor="end" fill="#444">Joukowsky ρ a v0</text><line x1="215.98" y1="20" x2="215.98" y2="270" stroke="#999" stroke-dasharray="2 3"/><text x="219.98" y="32" font-size="10" fill="#444">2L/a</text><polyline points="78.00,85.49 94.94,85.49 111.88,85.49 145.75,85.49 179.62,85.49 213.50,85.49 281.25,148.16 349.00,193.65 484.50,228.48 620.00,241.38" fill="none" stroke="#1f5f8b" stroke-width="2"/><circle cx="78.00" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="94.94" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="111.88" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="145.75" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="179.62" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="213.50" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="281.25" cy="148.16" r="3" fill="#1f5f8b"/><circle cx="349.00" cy="193.65" r="3" fill="#1f5f8b"/><circle cx="484.50" cy="228.48" r="3" fill="#1f5f8b"/><circle cx="620.00" cy="241.38" r="3" fill="#1f5f8b"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">characteristics solver</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Valve closure time (s)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">Peak pressure rise (MPa)</text></svg><figcaption>Figure 4. Peak pressure rise against closure time. The plateau up to 2L/a is the Joukowsky rise; only closures slower than the wave round trip reduce the peak.</figcaption></figure>
+<table><thead><tr><th>Closure time (s)</th><th>Peak rise (MPa)</th><th>Peak / Joukowsky</th><th>Sampled dp/dt (MPa/s)</th></tr></thead><tbody><tr><td>0.000</td><td>1.476</td><td>1.000</td><td>14.495</td></tr><tr><td>1.000</td><td>1.476</td><td>1.000</td><td>4.656</td></tr><tr><td>2.000</td><td>1.476</td><td>1.000</td><td>2.394</td></tr><tr><td>4.000</td><td>1.476</td><td>1.000</td><td>1.345</td></tr><tr><td>6.000</td><td>1.476</td><td>1.000</td><td>0.932</td></tr><tr><td>8.000</td><td>1.476</td><td>1.000</td><td>0.712</td></tr><tr><td>12.000</td><td>0.977</td><td>0.662</td><td>0.293</td></tr><tr><td>16.000</td><td>0.611</td><td>0.414</td><td>0.167</td></tr><tr><td>24.000</td><td>0.332</td><td>0.225</td><td>0.079</td></tr><tr><td>32.000</td><td>0.229</td><td>0.155</td><td>0.056</td></tr></tbody></table>
+<p class="caption">Table 7. The peak includes all grid samples and the exact valve closure event. 6 of 10 closure times are at or below 2L/a and reach the Joukowsky rise; the sampled dp/dt of the 0 s step closure equals 2Δp_J/Δt, the one-step jump from p0 − Δp_J to p0 + Δp_J when the reflection returns, and so changes with the grid.</p>
+<figure><svg id="fig4" role="img" aria-labelledby="fig4-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig4-t">Peak pressure rise against closure time</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="247.38" y1="270" x2="247.38" y2="275" stroke="#555"/><text x="247.38" y="288" font-size="11" text-anchor="middle">10</text><line x1="416.75" y1="270" x2="416.75" y2="275" stroke="#555"/><text x="416.75" y="288" font-size="11" text-anchor="middle">20</text><line x1="586.12" y1="270" x2="586.12" y2="275" stroke="#555"/><text x="586.12" y="288" font-size="11" text-anchor="middle">30</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">0</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">0.5</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">1</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">1.5</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">2</text><line x1="78" y1="85.49" x2="620" y2="85.49" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="81.49" font-size="10" text-anchor="end" fill="#444">Joukowsky ρ a v0</text><line x1="215.98" y1="20" x2="215.98" y2="270" stroke="#999" stroke-dasharray="2 3"/><text x="219.98" y="32" font-size="10" fill="#444">2L/a</text><polyline points="78.00,85.49 82.23,85.49 86.47,85.49 90.70,85.49 94.94,85.49 99.17,85.49 103.41,85.49 107.64,85.49 111.88,85.49 116.11,85.49 120.34,85.49 124.58,85.49 128.81,85.49 133.05,85.49 137.28,85.49 141.52,85.49 145.75,85.49 149.98,85.49 154.22,85.49 158.45,85.49 162.69,85.49 166.92,85.49 171.16,85.49 175.39,85.49 179.62,85.49 183.86,85.49 188.09,85.49 192.33,85.49 196.56,85.49 200.80,85.49 205.03,85.49 209.27,85.49 213.50,85.49 215.98,85.49 217.73,87.38 221.97,91.89 226.20,96.34 230.44,100.72 234.67,105.03 238.91,109.27 243.14,113.44 247.38,117.54 251.61,121.57 255.84,125.53 260.08,129.42 264.31,133.23 268.55,136.98 272.78,140.66 277.02,144.28 281.25,147.82 285.48,151.30 289.72,154.72 293.95,158.07 298.19,161.36 302.42,164.59 306.66,167.76 310.89,170.87 315.12,173.92 319.36,176.90 323.59,179.71 327.83,182.37 332.06,184.87 336.30,187.24 340.53,189.49 344.77,191.62 349.00,193.65 353.23,195.58 357.47,197.42 361.70,199.18 365.94,200.84 370.17,202.44 374.41,203.96 378.64,205.42 382.88,206.82 387.11,208.16 391.34,209.45 395.58,210.68 399.81,211.86 404.05,213.00 408.28,214.10 412.52,215.15 416.75,216.17 420.98,217.15 425.22,218.09 429.45,219.00 433.69,219.88 437.92,220.73 442.16,221.56 446.39,222.35 450.62,223.12 454.86,223.87 459.09,224.59 463.33,225.29 467.56,225.97 471.80,226.62 476.03,227.26 480.27,227.88 484.50,228.48 488.73,229.07 492.97,229.64 497.20,230.19 501.44,230.73 505.67,231.25 509.91,231.76 514.14,232.26 518.38,232.74 522.61,233.21 526.84,233.67 531.08,234.12 535.31,234.55 539.55,234.98 543.78,235.39 548.02,235.80 552.25,236.20 556.48,236.58 560.72,236.96 564.95,237.32 569.19,237.68 573.42,238.02 577.66,238.36 581.89,238.69 586.12,239.02 590.36,239.33 594.59,239.64 598.83,239.95 603.06,240.25 607.30,240.54 611.53,240.83 615.77,241.11 620.00,241.38" fill="none" stroke="#1f5f8b" stroke-width="2"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">characteristics solver</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Valve closure time (s)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">Peak pressure rise (MPa)</text></svg><figcaption>Figure 4. Peak pressure rise at 0.25 s intervals and the exact wave round trip. The plateau up to 2L/a is the Joukowsky rise; only closures slower than the wave round trip reduce the peak.</figcaption></figure>
 <table><thead><tr><th>Valve quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Liquid sizing drop min(Δp, (F_LP/F_p)²(p1 − F_F p_v))</td><td>25.000</td><td>caller pressure unit</td><td>[V, H5]</td></tr><tr><td>Liquid rate</td><td>10.000</td><td>unit set by N1</td><td>[V, H5]</td></tr><tr><td>Coefficient recovered by inversion</td><td>2.000</td><td>unit set by N1</td><td>[V, H5]</td></tr><tr><td>Gas sizing drop x p1</td><td>50.000</td><td>caller pressure unit</td><td>[V, H5]</td></tr><tr><td>Gas mass rate</td><td>10.774960</td><td>unit set by N6</td><td>[V, H5]</td></tr><tr><td>Linear conductance at half stroke</td><td>0.500</td><td>dimensionless</td><td>[V, H5]</td></tr><tr><td>Equal-percentage conductance at half stroke, R = 100</td><td>0.100</td><td>dimensionless</td><td>[V, H5]</td></tr></tbody></table>
 <p class="caption">Table 8. Liquid and gas valve sizing and closure-law values in the dimensionless unit set.</p>
 <details><summary>Canonical calculation data</summary><pre>{
@@ -389,6 +389,478 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
       &quot;rrf&quot;: 1885.579591114,
       &quot;sil&quot;: 3
     },
+    &quot;curve&quot;: [
+      {
+        &quot;pfd_1oo1&quot;: 0.00073,
+        &quot;pfd_1oo2&quot;: 3.714125633333e-05,
+        &quot;proof_test_interval_h&quot;: 730.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0007665,
+        &quot;pfd_1oo2&quot;: 3.90319851075e-05,
+        &quot;proof_test_interval_h&quot;: 766.5
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.000804825,
+        &quot;pfd_1oo2&quot;: 4.102070108102e-05,
+        &quot;proof_test_interval_h&quot;: 804.825
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00084506625,
+        &quot;pfd_1oo2&quot;: 4.311265731682e-05,
+        &quot;proof_test_interval_h&quot;: 845.06625
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0008873195625,
+        &quot;pfd_1oo2&quot;: 4.531340578555e-05,
+        &quot;proof_test_interval_h&quot;: 887.3195625
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.000931685540625,
+        &quot;pfd_1oo2&quot;: 4.7628816027e-05,
+        &quot;proof_test_interval_h&quot;: 931.685540625
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0009782698176563,
+        &quot;pfd_1oo2&quot;: 5.006509512563e-05,
+        &quot;proof_test_interval_h&quot;: 978.2698176563
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001,
+        &quot;pfd_1oo2&quot;: 5.120333333333e-05,
+        &quot;proof_test_interval_h&quot;: 1000.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001027183308539,
+        &quot;pfd_1oo2&quot;: 5.262880910466e-05,
+        &quot;proof_test_interval_h&quot;: 1027.183308539
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001078542473966,
+        &quot;pfd_1oo2&quot;: 5.532690585297e-05,
+        &quot;proof_test_interval_h&quot;: 1078.542473966
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001132469597664,
+        &quot;pfd_1oo2&quot;: 5.816673970874e-05,
+        &quot;proof_test_interval_h&quot;: 1132.469597664
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001189093077548,
+        &quot;pfd_1oo2&quot;: 6.115609783502e-05,
+        &quot;proof_test_interval_h&quot;: 1189.093077548
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001248547731425,
+        &quot;pfd_1oo2&quot;: 6.430322853455e-05,
+        &quot;proof_test_interval_h&quot;: 1248.547731425
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001310975117996,
+        &quot;pfd_1oo2&quot;: 6.761687166435e-05,
+        &quot;proof_test_interval_h&quot;: 1310.975117996
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001376523873896,
+        &quot;pfd_1oo2&quot;: 7.11062913252e-05,
+        &quot;proof_test_interval_h&quot;: 1376.523873896
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001445350067591,
+        &quot;pfd_1oo2&quot;: 7.478131101706e-05,
+        &quot;proof_test_interval_h&quot;: 1445.350067591
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00151761757097,
+        &quot;pfd_1oo2&quot;: 7.865235146888e-05,
+        &quot;proof_test_interval_h&quot;: 1517.61757097
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001593498449519,
+        &quot;pfd_1oo2&quot;: 8.273047137065e-05,
+        &quot;proof_test_interval_h&quot;: 1593.498449519
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001673173371995,
+        &quot;pfd_1oo2&quot;: 8.702741125615e-05,
+        &quot;proof_test_interval_h&quot;: 1673.173371995
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001756832040594,
+        &quot;pfd_1oo2&quot;: 9.155564080842e-05,
+        &quot;proof_test_interval_h&quot;: 1756.832040594
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001844673642624,
+        &quot;pfd_1oo2&quot;: 9.632840988472e-05,
+        &quot;proof_test_interval_h&quot;: 1844.673642624
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001912016874729,
+        &quot;pfd_1oo2&quot;: 0.0001,
+        &quot;proof_test_interval_h&quot;: 1912.016874729
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.001936907324755,
+        &quot;pfd_1oo2&quot;: 0.000101359803586,
+        &quot;proof_test_interval_h&quot;: 1936.907324755
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.002033752690993,
+        &quot;pfd_1oo2&quot;: 0.0001066648017261,
+        &quot;proof_test_interval_h&quot;: 2033.752690993
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.002135440325543,
+        &quot;pfd_1oo2&quot;: 0.0001122593430892,
+        &quot;proof_test_interval_h&quot;: 2135.440325543
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00219,
+        &quot;pfd_1oo2&quot;: 0.000115271307,
+        &quot;proof_test_interval_h&quot;: 2190.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00224221234182,
+        &quot;pfd_1oo2&quot;: 0.0001181603949013,
+        &quot;proof_test_interval_h&quot;: 2242.21234182
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.002354322958911,
+        &quot;pfd_1oo2&quot;: 0.0001243860279814,
+        &quot;proof_test_interval_h&quot;: 2354.322958911
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.002472039106857,
+        &quot;pfd_1oo2&quot;: 0.0001309554980823,
+        &quot;proof_test_interval_h&quot;: 2472.039106857
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.002595641062199,
+        &quot;pfd_1oo2&quot;: 0.0001378893339802,
+        &quot;proof_test_interval_h&quot;: 2595.641062199
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.002725423115309,
+        &quot;pfd_1oo2&quot;: 0.0001452094329249,
+        &quot;proof_test_interval_h&quot;: 2725.423115309
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.002861694271075,
+        &quot;pfd_1oo2&quot;: 0.0001529391641221,
+        &quot;proof_test_interval_h&quot;: 2861.694271075
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.003004778984629,
+        &quot;pfd_1oo2&quot;: 0.000161103480983,
+        &quot;proof_test_interval_h&quot;: 3004.778984629
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00315501793386,
+        &quot;pfd_1oo2&quot;: 0.0001697290429491,
+        &quot;proof_test_interval_h&quot;: 3155.01793386
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.003312768830553,
+        &quot;pfd_1oo2&quot;: 0.000178844347775,
+        &quot;proof_test_interval_h&quot;: 3312.768830553
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.003478407272081,
+        &quot;pfd_1oo2&quot;: 0.0001884798752418,
+        &quot;proof_test_interval_h&quot;: 3478.407272081
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.003652327635685,
+        &quot;pfd_1oo2&quot;: 0.0001986682433648,
+        &quot;proof_test_interval_h&quot;: 3652.327635685
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.003834944017469,
+        &quot;pfd_1oo2&quot;: 0.000209444378266,
+        &quot;proof_test_interval_h&quot;: 3834.944017469
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.004026691218342,
+        &quot;pfd_1oo2&quot;: 0.0002208456989925,
+        &quot;proof_test_interval_h&quot;: 4026.691218342
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.004228025779259,
+        &quot;pfd_1oo2&quot;: 0.000232912318691,
+        &quot;proof_test_interval_h&quot;: 4228.025779259
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00438,
+        &quot;pfd_1oo2&quot;: 0.000242085228,
+        &quot;proof_test_interval_h&quot;: 4380.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.004439427068222,
+        &quot;pfd_1oo2&quot;: 0.0002456872636863,
+        &quot;proof_test_interval_h&quot;: 4439.427068222
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.004661398421634,
+        &quot;pfd_1oo2&quot;: 0.0002592167121601,
+        &quot;proof_test_interval_h&quot;: 4661.398421634
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.004894468342715,
+        &quot;pfd_1oo2&quot;: 0.0002735502542997,
+        &quot;proof_test_interval_h&quot;: 4894.468342715
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.005139191759851,
+        &quot;pfd_1oo2&quot;: 0.0002887411759658,
+        &quot;proof_test_interval_h&quot;: 5139.191759851
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.005396151347844,
+        &quot;pfd_1oo2&quot;: 0.0003048467681327,
+        &quot;proof_test_interval_h&quot;: 5396.151347844
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.005665958915236,
+        &quot;pfd_1oo2&quot;: 0.0003219286645782,
+        &quot;proof_test_interval_h&quot;: 5665.958915236
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.005949256860998,
+        &quot;pfd_1oo2&quot;: 0.000340053210545,
+        &quot;proof_test_interval_h&quot;: 5949.256860998
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.006246719704047,
+        &quot;pfd_1oo2&quot;: 0.0003592918653657,
+        &quot;proof_test_interval_h&quot;: 6246.719704047
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00655905568925,
+        &quot;pfd_1oo2&quot;: 0.0003797216423426,
+        &quot;proof_test_interval_h&quot;: 6559.05568925
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.006887008473712,
+        &quot;pfd_1oo2&quot;: 0.0004014255894984,
+        &quot;proof_test_interval_h&quot;: 6887.008473712
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.007231358897398,
+        &quot;pfd_1oo2&quot;: 0.0004244933151785,
+        &quot;proof_test_interval_h&quot;: 7231.358897398
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.007592926842268,
+        &quot;pfd_1oo2&quot;: 0.0004490215628786,
+        &quot;proof_test_interval_h&quot;: 7592.926842268
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.007972573184381,
+        &quot;pfd_1oo2&quot;: 0.0004751148401127,
+        &quot;proof_test_interval_h&quot;: 7972.573184381
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0083712018436,
+        &quot;pfd_1oo2&quot;: 0.0005028861066153,
+        &quot;proof_test_interval_h&quot;: 8371.2018436
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00876,
+        &quot;pfd_1oo2&quot;: 0.000530340912,
+        &quot;proof_test_interval_h&quot;: 8760.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00878976193578,
+        &quot;pfd_1oo2&quot;: 0.0005324575277039,
+        &quot;proof_test_interval_h&quot;: 8789.76193578
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.009229250032569,
+        &quot;pfd_1oo2&quot;: 0.0005639612992121,
+        &quot;proof_test_interval_h&quot;: 9229.250032569
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.009690712534198,
+        &quot;pfd_1oo2&quot;: 0.0005975405510458,
+        &quot;proof_test_interval_h&quot;: 9690.712534198
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01,
+        &quot;pfd_1oo2&quot;: 0.0006203333333333,
+        &quot;proof_test_interval_h&quot;: 10000.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01017524816091,
+        &quot;pfd_1oo2&quot;: 0.0006333503371258,
+        &quot;proof_test_interval_h&quot;: 10175.24816091
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01068401056895,
+        &quot;pfd_1oo2&quot;: 0.0006715587202588,
+        &quot;proof_test_interval_h&quot;: 10684.01056895
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0112182110974,
+        &quot;pfd_1oo2&quot;: 0.0007123479613418,
+        &quot;proof_test_interval_h&quot;: 11218.2110974
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01177912165227,
+        &quot;pfd_1oo2&quot;: 0.0007559158232486,
+        &quot;proof_test_interval_h&quot;: 11779.12165227
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01236807773488,
+        &quot;pfd_1oo2&quot;: 0.0008024770007944,
+        &quot;proof_test_interval_h&quot;: 12368.07773488
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01298648162163,
+        &quot;pfd_1oo2&quot;: 0.0008522646893218,
+        &quot;proof_test_interval_h&quot;: 12986.48162163
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01363580570271,
+        &quot;pfd_1oo2&quot;: 0.0009055323057205,
+        &quot;proof_test_interval_h&quot;: 13635.80570271
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01431759598785,
+        &quot;pfd_1oo2&quot;: 0.0009625553770872,
+        &quot;proof_test_interval_h&quot;: 14317.59598785
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01475818391475,
+        &quot;pfd_1oo2&quot;: 0.001,
+        &quot;proof_test_interval_h&quot;: 14758.18391475
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01503347578724,
+        &quot;pfd_1oo2&quot;: 0.001023633613771,
+        &quot;proof_test_interval_h&quot;: 15033.47578724
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0157851495766,
+        &quot;pfd_1oo2&quot;: 0.001089093185241,
+        &quot;proof_test_interval_h&quot;: 15785.1495766
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01657440705543,
+        &quot;pfd_1oo2&quot;: 0.001159289219089,
+        &quot;proof_test_interval_h&quot;: 16574.40705543
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0174031274082,
+        &quot;pfd_1oo2&quot;: 0.001234608545525,
+        &quot;proof_test_interval_h&quot;: 17403.1274082
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01752,
+        &quot;pfd_1oo2&quot;: 0.001245363648,
+        &quot;proof_test_interval_h&quot;: 17520.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01827328377861,
+        &quot;pfd_1oo2&quot;: 0.001315472711995,
+        &quot;proof_test_interval_h&quot;: 18273.28377861
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01918694796754,
+        &quot;pfd_1oo2&quot;: 0.001402341295056,
+        &quot;proof_test_interval_h&quot;: 19186.94796754
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.02014629536592,
+        &quot;pfd_1oo2&quot;: 0.001495715539384,
+        &quot;proof_test_interval_h&quot;: 20146.29536592
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.02115361013421,
+        &quot;pfd_1oo2&quot;: 0.001596142356835,
+        &quot;proof_test_interval_h&quot;: 21153.61013421
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.02221129064093,
+        &quot;pfd_1oo2&quot;: 0.001704218721809,
+        &quot;proof_test_interval_h&quot;: 22211.29064093
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.02332185517297,
+        &quot;pfd_1oo2&quot;: 0.001820596502862,
+        &quot;proof_test_interval_h&quot;: 23321.85517297
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.02448794793162,
+        &quot;pfd_1oo2&quot;: 0.001945987774576,
+        &quot;proof_test_interval_h&quot;: 24487.94793162
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0257123453282,
+        &quot;pfd_1oo2&quot;: 0.00208117065815,
+        &quot;proof_test_interval_h&quot;: 25712.3453282
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.02628,
+        &quot;pfd_1oo2&quot;: 0.002145068208,
+        &quot;proof_test_interval_h&quot;: 26280.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.02699796259461,
+        &quot;pfd_1oo2&quot;: 0.002226995744123,
+        &quot;proof_test_interval_h&quot;: 26997.96259461
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.02834786072434,
+        &quot;pfd_1oo2&quot;: 0.002384393156085,
+        &quot;proof_test_interval_h&quot;: 28347.86072434
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.02976525376056,
+        &quot;pfd_1oo2&quot;: 0.002554380320183,
+        &quot;proof_test_interval_h&quot;: 29765.25376056
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.03125351644859,
+        &quot;pfd_1oo2&quot;: 0.00273807051188,
+        &quot;proof_test_interval_h&quot;: 31253.51644859
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.03281619227102,
+        &quot;pfd_1oo2&quot;: 0.00293668225867,
+        &quot;proof_test_interval_h&quot;: 32816.19227102
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.03445700188457,
+        &quot;pfd_1oo2&quot;: 0.003151549685472,
+        &quot;proof_test_interval_h&quot;: 34457.00188457
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0361798519788,
+        &quot;pfd_1oo2&quot;: 0.003384133898286,
+        &quot;proof_test_interval_h&quot;: 36179.8519788
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.03798884457773,
+        &quot;pfd_1oo2&quot;: 0.003636035511416,
+        &quot;proof_test_interval_h&quot;: 37988.84457773
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.03988828680662,
+        &quot;pfd_1oo2&quot;: 0.00390900843432,
+        &quot;proof_test_interval_h&quot;: 39888.28680662
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.04188270114695,
+        &quot;pfd_1oo2&quot;: 0.00420497504597,
+        &quot;proof_test_interval_h&quot;: 41882.70114695
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0438,
+        &quot;pfd_1oo2&quot;: 0.0044985228,
+        &quot;proof_test_interval_h&quot;: 43800.0
+      }
+    ],
     &quot;sweep&quot;: [
       {
         &quot;pfd_1oo1&quot;: 0.00073,
@@ -701,6 +1173,528 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
         8523913.042204
       ]
     },
+    &quot;curve&quot;: [
+      {
+        &quot;closure_time_s&quot;: 0.0,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 0.25,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 0.5,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 0.75,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 1.0,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 1.25,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 1.5,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 1.75,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 2.0,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 2.25,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 2.5,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 2.75,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 3.0,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 3.25,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 3.5,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 3.75,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 4.0,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 4.25,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 4.5,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 4.75,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 5.0,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 5.25,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 5.5,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 5.75,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 6.0,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 6.25,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 6.5,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 6.75,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 7.0,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 7.25,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 7.5,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 7.75,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 8.0,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 8.14656621767,
+        &quot;peak_rise_pa&quot;: 1476086.957796
+      },
+      {
+        &quot;closure_time_s&quot;: 8.25,
+        &quot;peak_rise_pa&quot;: 1460992.816595
+      },
+      {
+        &quot;closure_time_s&quot;: 8.5,
+        &quot;peak_rise_pa&quot;: 1424877.013695
+      },
+      {
+        &quot;closure_time_s&quot;: 8.75,
+        &quot;peak_rise_pa&quot;: 1389292.619538
+      },
+      {
+        &quot;closure_time_s&quot;: 9.0,
+        &quot;peak_rise_pa&quot;: 1354252.162718
+      },
+      {
+        &quot;closure_time_s&quot;: 9.25,
+        &quot;peak_rise_pa&quot;: 1319765.036939
+      },
+      {
+        &quot;closure_time_s&quot;: 9.5,
+        &quot;peak_rise_pa&quot;: 1285837.869607
+      },
+      {
+        &quot;closure_time_s&quot;: 9.75,
+        &quot;peak_rise_pa&quot;: 1252474.855363
+      },
+      {
+        &quot;closure_time_s&quot;: 10.0,
+        &quot;peak_rise_pa&quot;: 1219678.056914
+      },
+      {
+        &quot;closure_time_s&quot;: 10.25,
+        &quot;peak_rise_pa&quot;: 1187447.675565
+      },
+      {
+        &quot;closure_time_s&quot;: 10.5,
+        &quot;peak_rise_pa&quot;: 1155782.293865
+      },
+      {
+        &quot;closure_time_s&quot;: 10.75,
+        &quot;peak_rise_pa&quot;: 1124679.092718
+      },
+      {
+        &quot;closure_time_s&quot;: 11.0,
+        &quot;peak_rise_pa&quot;: 1094134.045215
+      },
+      {
+        &quot;closure_time_s&quot;: 11.25,
+        &quot;peak_rise_pa&quot;: 1064142.089319
+      },
+      {
+        &quot;closure_time_s&quot;: 11.5,
+        &quot;peak_rise_pa&quot;: 1034697.281422
+      },
+      {
+        &quot;closure_time_s&quot;: 11.75,
+        &quot;peak_rise_pa&quot;: 1005792.932619
+      },
+      {
+        &quot;closure_time_s&quot;: 12.0,
+        &quot;peak_rise_pa&quot;: 977421.7294408
+      },
+      {
+        &quot;closure_time_s&quot;: 12.25,
+        &quot;peak_rise_pa&quot;: 949575.8406091
+      },
+      {
+        &quot;closure_time_s&quot;: 12.5,
+        &quot;peak_rise_pa&quot;: 922247.0112649
+      },
+      {
+        &quot;closure_time_s&quot;: 12.75,
+        &quot;peak_rise_pa&quot;: 895426.6459865
+      },
+      {
+        &quot;closure_time_s&quot;: 13.0,
+        &quot;peak_rise_pa&quot;: 869105.8817841
+      },
+      {
+        &quot;closure_time_s&quot;: 13.25,
+        &quot;peak_rise_pa&quot;: 843275.6521511
+      },
+      {
+        &quot;closure_time_s&quot;: 13.5,
+        &quot;peak_rise_pa&quot;: 817926.7431429
+      },
+      {
+        &quot;closure_time_s&quot;: 13.75,
+        &quot;peak_rise_pa&quot;: 793049.8423588
+      },
+      {
+        &quot;closure_time_s&quot;: 14.0,
+        &quot;peak_rise_pa&quot;: 768635.5816114
+      },
+      {
+        &quot;closure_time_s&quot;: 14.25,
+        &quot;peak_rise_pa&quot;: 744828.4621897
+      },
+      {
+        &quot;closure_time_s&quot;: 14.5,
+        &quot;peak_rise_pa&quot;: 722318.9915231
+      },
+      {
+        &quot;closure_time_s&quot;: 14.75,
+        &quot;peak_rise_pa&quot;: 701070.9102146
+      },
+      {
+        &quot;closure_time_s&quot;: 15.0,
+        &quot;peak_rise_pa&quot;: 681045.0238977
+      },
+      {
+        &quot;closure_time_s&quot;: 15.25,
+        &quot;peak_rise_pa&quot;: 662078.1212463
+      },
+      {
+        &quot;closure_time_s&quot;: 15.5,
+        &quot;peak_rise_pa&quot;: 644091.5109961
+      },
+      {
+        &quot;closure_time_s&quot;: 15.75,
+        &quot;peak_rise_pa&quot;: 627013.8592524
+      },
+      {
+        &quot;closure_time_s&quot;: 16.0,
+        &quot;peak_rise_pa&quot;: 610780.374227
+      },
+      {
+        &quot;closure_time_s&quot;: 16.25,
+        &quot;peak_rise_pa&quot;: 595332.0940792
+      },
+      {
+        &quot;closure_time_s&quot;: 16.5,
+        &quot;peak_rise_pa&quot;: 580615.2633626
+      },
+      {
+        &quot;closure_time_s&quot;: 16.75,
+        &quot;peak_rise_pa&quot;: 566591.3927842
+      },
+      {
+        &quot;closure_time_s&quot;: 17.0,
+        &quot;peak_rise_pa&quot;: 553251.1466603
+      },
+      {
+        &quot;closure_time_s&quot;: 17.25,
+        &quot;peak_rise_pa&quot;: 540502.2303068
+      },
+      {
+        &quot;closure_time_s&quot;: 17.5,
+        &quot;peak_rise_pa&quot;: 528307.3108712
+      },
+      {
+        &quot;closure_time_s&quot;: 17.75,
+        &quot;peak_rise_pa&quot;: 516632.0559759
+      },
+      {
+        &quot;closure_time_s&quot;: 18.0,
+        &quot;peak_rise_pa&quot;: 505444.8448465
+      },
+      {
+        &quot;closure_time_s&quot;: 18.25,
+        &quot;peak_rise_pa&quot;: 494716.511505
+      },
+      {
+        &quot;closure_time_s&quot;: 18.5,
+        &quot;peak_rise_pa&quot;: 484420.1160293
+      },
+      {
+        &quot;closure_time_s&quot;: 18.75,
+        &quot;peak_rise_pa&quot;: 474568.3876912
+      },
+      {
+        &quot;closure_time_s&quot;: 19.0,
+        &quot;peak_rise_pa&quot;: 465104.6567229
+      },
+      {
+        &quot;closure_time_s&quot;: 19.25,
+        &quot;peak_rise_pa&quot;: 456000.229049
+      },
+      {
+        &quot;closure_time_s&quot;: 19.5,
+        &quot;peak_rise_pa&quot;: 447235.497284
+      },
+      {
+        &quot;closure_time_s&quot;: 19.75,
+        &quot;peak_rise_pa&quot;: 438792.2270739
+      },
+      {
+        &quot;closure_time_s&quot;: 20.0,
+        &quot;peak_rise_pa&quot;: 430653.4410773
+      },
+      {
+        &quot;closure_time_s&quot;: 20.25,
+        &quot;peak_rise_pa&quot;: 422803.3143277
+      },
+      {
+        &quot;closure_time_s&quot;: 20.5,
+        &quot;peak_rise_pa&quot;: 415257.880814
+      },
+      {
+        &quot;closure_time_s&quot;: 20.75,
+        &quot;peak_rise_pa&quot;: 407975.2556131
+      },
+      {
+        &quot;closure_time_s&quot;: 21.0,
+        &quot;peak_rise_pa&quot;: 400937.4725407
+      },
+      {
+        &quot;closure_time_s&quot;: 21.25,
+        &quot;peak_rise_pa&quot;: 394132.6326198
+      },
+      {
+        &quot;closure_time_s&quot;: 21.5,
+        &quot;peak_rise_pa&quot;: 387549.5826359
+      },
+      {
+        &quot;closure_time_s&quot;: 21.75,
+        &quot;peak_rise_pa&quot;: 381177.8584781
+      },
+      {
+        &quot;closure_time_s&quot;: 22.0,
+        &quot;peak_rise_pa&quot;: 375011.2106395
+      },
+      {
+        &quot;closure_time_s&quot;: 22.25,
+        &quot;peak_rise_pa&quot;: 369062.2719643
+      },
+      {
+        &quot;closure_time_s&quot;: 22.5,
+        &quot;peak_rise_pa&quot;: 363295.033923
+      },
+      {
+        &quot;closure_time_s&quot;: 22.75,
+        &quot;peak_rise_pa&quot;: 357701.4452892
+      },
+      {
+        &quot;closure_time_s&quot;: 23.0,
+        &quot;peak_rise_pa&quot;: 352273.9163727
+      },
+      {
+        &quot;closure_time_s&quot;: 23.25,
+        &quot;peak_rise_pa&quot;: 347005.2868546
+      },
+      {
+        &quot;closure_time_s&quot;: 23.5,
+        &quot;peak_rise_pa&quot;: 341888.796244
+      },
+      {
+        &quot;closure_time_s&quot;: 23.75,
+        &quot;peak_rise_pa&quot;: 336931.6668359
+      },
+      {
+        &quot;closure_time_s&quot;: 24.0,
+        &quot;peak_rise_pa&quot;: 332124.2847187
+      },
+      {
+        &quot;closure_time_s&quot;: 24.25,
+        &quot;peak_rise_pa&quot;: 327449.494136
+      },
+      {
+        &quot;closure_time_s&quot;: 24.5,
+        &quot;peak_rise_pa&quot;: 322901.9725838
+      },
+      {
+        &quot;closure_time_s&quot;: 24.75,
+        &quot;peak_rise_pa&quot;: 318476.6747412
+      },
+      {
+        &quot;closure_time_s&quot;: 25.0,
+        &quot;peak_rise_pa&quot;: 314168.8148776
+      },
+      {
+        &quot;closure_time_s&quot;: 25.25,
+        &quot;peak_rise_pa&quot;: 309976.0990937
+      },
+      {
+        &quot;closure_time_s&quot;: 25.5,
+        &quot;peak_rise_pa&quot;: 305910.3663176
+      },
+      {
+        &quot;closure_time_s&quot;: 25.75,
+        &quot;peak_rise_pa&quot;: 301947.9748747
+      },
+      {
+        &quot;closure_time_s&quot;: 26.0,
+        &quot;peak_rise_pa&quot;: 298085.0941309
+      },
+      {
+        &quot;closure_time_s&quot;: 26.25,
+        &quot;peak_rise_pa&quot;: 294318.0779732
+      },
+      {
+        &quot;closure_time_s&quot;: 26.5,
+        &quot;peak_rise_pa&quot;: 290643.453962
+      },
+      {
+        &quot;closure_time_s&quot;: 26.75,
+        &quot;peak_rise_pa&quot;: 287057.9132297
+      },
+      {
+        &quot;closure_time_s&quot;: 27.0,
+        &quot;peak_rise_pa&quot;: 283571.9690543
+      },
+      {
+        &quot;closure_time_s&quot;: 27.25,
+        &quot;peak_rise_pa&quot;: 280172.4513937
+      },
+      {
+        &quot;closure_time_s&quot;: 27.5,
+        &quot;peak_rise_pa&quot;: 276852.0989258
+      },
+      {
+        &quot;closure_time_s&quot;: 27.75,
+        &quot;peak_rise_pa&quot;: 273608.2180723
+      },
+      {
+        &quot;closure_time_s&quot;: 28.0,
+        &quot;peak_rise_pa&quot;: 270438.2345355
+      },
+      {
+        &quot;closure_time_s&quot;: 28.25,
+        &quot;peak_rise_pa&quot;: 267339.6868428
+      },
+      {
+        &quot;closure_time_s&quot;: 28.5,
+        &quot;peak_rise_pa&quot;: 264317.9527738
+      },
+      {
+        &quot;closure_time_s&quot;: 28.75,
+        &quot;peak_rise_pa&quot;: 261401.4648629
+      },
+      {
+        &quot;closure_time_s&quot;: 29.0,
+        &quot;peak_rise_pa&quot;: 258577.9907529
+      },
+      {
+        &quot;closure_time_s&quot;: 29.25,
+        &quot;peak_rise_pa&quot;: 255815.795575
+      },
+      {
+        &quot;closure_time_s&quot;: 29.5,
+        &quot;peak_rise_pa&quot;: 253113.7167547
+      },
+      {
+        &quot;closure_time_s&quot;: 29.75,
+        &quot;peak_rise_pa&quot;: 250466.5961661
+      },
+      {
+        &quot;closure_time_s&quot;: 30.0,
+        &quot;peak_rise_pa&quot;: 247873.2021788
+      },
+      {
+        &quot;closure_time_s&quot;: 30.25,
+        &quot;peak_rise_pa&quot;: 245336.4178686
+      },
+      {
+        &quot;closure_time_s&quot;: 30.5,
+        &quot;peak_rise_pa&quot;: 242849.6414772
+      },
+      {
+        &quot;closure_time_s&quot;: 30.75,
+        &quot;peak_rise_pa&quot;: 240411.4490599
+      },
+      {
+        &quot;closure_time_s&quot;: 31.0,
+        &quot;peak_rise_pa&quot;: 238023.9089802
+      },
+      {
+        &quot;closure_time_s&quot;: 31.25,
+        &quot;peak_rise_pa&quot;: 235683.3419136
+      },
+      {
+        &quot;closure_time_s&quot;: 31.5,
+        &quot;peak_rise_pa&quot;: 233387.1503132
+      },
+      {
+        &quot;closure_time_s&quot;: 31.75,
+        &quot;peak_rise_pa&quot;: 231135.7969067
+      },
+      {
+        &quot;closure_time_s&quot;: 32.0,
+        &quot;peak_rise_pa&quot;: 228928.9135489
+      }
+    ],
     &quot;joukowsky_rise_pa&quot;: 1476086.957796,
     &quot;round_trip_s&quot;: 8.14656621767,
     &quot;sweep&quot;: [
@@ -748,8 +1742,8 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
       },
       {
         &quot;closure_time_s&quot;: 12.0,
-        &quot;peak_pressure_pa&quot;: 10974738.37866,
-        &quot;peak_rise_pa&quot;: 974738.378663,
+        &quot;peak_pressure_pa&quot;: 10977421.72944,
+        &quot;peak_rise_pa&quot;: 977421.7294408,
         &quot;sampled_dpdt_pa_s&quot;: 292587.9895006,
         &quot;time_step_s&quot;: 0.2036641554417
       },
@@ -813,7 +1807,7 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
 <li>[T] <a href="../../../../tests/subsea/hipps/test_agent_pack_examples.py">tests/subsea/hipps/test_agent_pack_examples.py</a> and <a href="../../../../tests/subsea/hipps/test_flow_hydraulics.py">tests/subsea/hipps/test_flow_hydraulics.py</a>: existing hand-calculation and surge tests.</li>
 <li>[Q] <a href="../../../../tests/reporting/test_hipps_module_report.py">tests/reporting/test_hipps_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li>
 <li>[H1] to [H5]: hand calculations in section 5.</li></ul>
-<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/subsea/hipps/__init__.py">src/digitalmodel/subsea/hipps/__init__.py</a>; SHA-256: <code>c7ac4c8f037c70ff3763ec9dd1ee0fdf071c909cf112ed2991b19c7b6784b5b9</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/sil_analysis.py">src/digitalmodel/subsea/hipps/sil_analysis.py</a>; SHA-256: <code>ab385e7887a5174a86f447f08b23974100ccaede87882fa72b0f9e40cdeff731</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/overpressure.py">src/digitalmodel/subsea/hipps/overpressure.py</a>; SHA-256: <code>fa95c5032454439072c04fff5a4d202c74b9b0b87ed05bb89bf38cd055caf861</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/pressure_surge.py">src/digitalmodel/subsea/hipps/pressure_surge.py</a>; SHA-256: <code>e5a9c708ff5dc5dff92ff5108c2ca65718b9ed6edcca38b959c0a682ff1cde6a</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/valve_sizing.py">src/digitalmodel/subsea/hipps/valve_sizing.py</a>; SHA-256: <code>26b188df45c920691974c5252efa21cc6b2faaacf6d1489cf801a24727def15b</code></li><li><a href="../../../../src/digitalmodel/common/limits.py">src/digitalmodel/common/limits.py</a>; SHA-256: <code>2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/docs/agent-pack.md">src/digitalmodel/subsea/hipps/docs/agent-pack.md</a>; SHA-256: <code>f3d25f935f0aab7a577af8fe39654a9670896ff1f06a34eb90864513bae99e82</code></li><li><a href="../../../../tests/subsea/hipps/test_agent_pack_examples.py">tests/subsea/hipps/test_agent_pack_examples.py</a>; SHA-256: <code>788da1fb991465a40b1c7578a1e0aefd2ff00882c5c602a6d565a652decfd258</code></li><li><a href="../../../../tests/subsea/hipps/test_review_fixes_3340.py">tests/subsea/hipps/test_review_fixes_3340.py</a>; SHA-256: <code>3d48e696af2fbf7bfa8c4d4239d03d020cbe8cb11216ad148b4ff2282f9c3c6b</code></li><li><a href="../../../../tests/subsea/hipps/test_flow_hydraulics.py">tests/subsea/hipps/test_flow_hydraulics.py</a>; SHA-256: <code>6f88bdebe1bba85ac36d64b0cbd3c1663d76edaca332469e7bace7461b0f3464</code></li><li><a href="../../../../tests/reporting/test_hipps_module_report.py">tests/reporting/test_hipps_module_report.py</a>; SHA-256: <code>8371d162c6c8768f565a2c73175ec774c19df82cf6f1ebba19e0cb0ed274498d</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/subsea/hipps/__init__.py">src/digitalmodel/subsea/hipps/__init__.py</a>; SHA-256: <code>c7ac4c8f037c70ff3763ec9dd1ee0fdf071c909cf112ed2991b19c7b6784b5b9</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/sil_analysis.py">src/digitalmodel/subsea/hipps/sil_analysis.py</a>; SHA-256: <code>ab385e7887a5174a86f447f08b23974100ccaede87882fa72b0f9e40cdeff731</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/overpressure.py">src/digitalmodel/subsea/hipps/overpressure.py</a>; SHA-256: <code>fa95c5032454439072c04fff5a4d202c74b9b0b87ed05bb89bf38cd055caf861</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/pressure_surge.py">src/digitalmodel/subsea/hipps/pressure_surge.py</a>; SHA-256: <code>d5cf86fbe7bf231cdda41e68ec17089c0804f719d1b7f68fff3b813f8a9768e5</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/valve_sizing.py">src/digitalmodel/subsea/hipps/valve_sizing.py</a>; SHA-256: <code>214459647959e510986a1a1a5081ee98a9f172c5abdd43fd77514ca1b8f1e0bd</code></li><li><a href="../../../../src/digitalmodel/common/limits.py">src/digitalmodel/common/limits.py</a>; SHA-256: <code>2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/docs/agent-pack.md">src/digitalmodel/subsea/hipps/docs/agent-pack.md</a>; SHA-256: <code>f3d25f935f0aab7a577af8fe39654a9670896ff1f06a34eb90864513bae99e82</code></li><li><a href="../../../../tests/subsea/hipps/test_agent_pack_examples.py">tests/subsea/hipps/test_agent_pack_examples.py</a>; SHA-256: <code>788da1fb991465a40b1c7578a1e0aefd2ff00882c5c602a6d565a652decfd258</code></li><li><a href="../../../../tests/subsea/hipps/test_review_fixes_3340.py">tests/subsea/hipps/test_review_fixes_3340.py</a>; SHA-256: <code>3d48e696af2fbf7bfa8c4d4239d03d020cbe8cb11216ad148b4ff2282f9c3c6b</code></li><li><a href="../../../../tests/subsea/hipps/test_flow_hydraulics.py">tests/subsea/hipps/test_flow_hydraulics.py</a>; SHA-256: <code>6f88bdebe1bba85ac36d64b0cbd3c1663d76edaca332469e7bace7461b0f3464</code></li><li><a href="../../../../tests/reporting/test_hipps_module_report.py">tests/reporting/test_hipps_module_report.py</a>; SHA-256: <code>386e94241f5e0ebb3cec4856feebd46faf1af8c7b7e071ce92d2da5613368754</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
 <details id="changes-panel"><summary>Change history</summary><pre>[
   {
     &quot;change&quot;: &quot;Initial module report for #3340: public API inventory, synthetic SIL, closure-envelope, surge and valve-sizing values against hand calculations, review findings F1 and F2 corrected, F3 to F6 open.&quot;,
@@ -824,6 +1818,11 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
     &quot;change&quot;: &quot;Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged.&quot;,
     &quot;date&quot;: &quot;2026-12-26&quot;,
     &quot;revision&quot;: &quot;B&quot;
+  },
+  {
+    &quot;change&quot;: &quot;Adds SIL crossings and the wave round trip to the curves, evaluates valve closure and includes equality at choking.&quot;,
+    &quot;date&quot;: &quot;2026-12-26&quot;,
+    &quot;revision&quot;: &quot;C&quot;
   }
 ]
 </pre><a href="changes.json">Machine-readable change history</a></details>
@@ -991,6 +1990,478 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
       "rrf": 1885.579591114,
       "sil": 3
     },
+    "curve": [
+      {
+        "pfd_1oo1": 0.00073,
+        "pfd_1oo2": 3.714125633333e-05,
+        "proof_test_interval_h": 730.0
+      },
+      {
+        "pfd_1oo1": 0.0007665,
+        "pfd_1oo2": 3.90319851075e-05,
+        "proof_test_interval_h": 766.5
+      },
+      {
+        "pfd_1oo1": 0.000804825,
+        "pfd_1oo2": 4.102070108102e-05,
+        "proof_test_interval_h": 804.825
+      },
+      {
+        "pfd_1oo1": 0.00084506625,
+        "pfd_1oo2": 4.311265731682e-05,
+        "proof_test_interval_h": 845.06625
+      },
+      {
+        "pfd_1oo1": 0.0008873195625,
+        "pfd_1oo2": 4.531340578555e-05,
+        "proof_test_interval_h": 887.3195625
+      },
+      {
+        "pfd_1oo1": 0.000931685540625,
+        "pfd_1oo2": 4.7628816027e-05,
+        "proof_test_interval_h": 931.685540625
+      },
+      {
+        "pfd_1oo1": 0.0009782698176563,
+        "pfd_1oo2": 5.006509512563e-05,
+        "proof_test_interval_h": 978.2698176563
+      },
+      {
+        "pfd_1oo1": 0.001,
+        "pfd_1oo2": 5.120333333333e-05,
+        "proof_test_interval_h": 1000.0
+      },
+      {
+        "pfd_1oo1": 0.001027183308539,
+        "pfd_1oo2": 5.262880910466e-05,
+        "proof_test_interval_h": 1027.183308539
+      },
+      {
+        "pfd_1oo1": 0.001078542473966,
+        "pfd_1oo2": 5.532690585297e-05,
+        "proof_test_interval_h": 1078.542473966
+      },
+      {
+        "pfd_1oo1": 0.001132469597664,
+        "pfd_1oo2": 5.816673970874e-05,
+        "proof_test_interval_h": 1132.469597664
+      },
+      {
+        "pfd_1oo1": 0.001189093077548,
+        "pfd_1oo2": 6.115609783502e-05,
+        "proof_test_interval_h": 1189.093077548
+      },
+      {
+        "pfd_1oo1": 0.001248547731425,
+        "pfd_1oo2": 6.430322853455e-05,
+        "proof_test_interval_h": 1248.547731425
+      },
+      {
+        "pfd_1oo1": 0.001310975117996,
+        "pfd_1oo2": 6.761687166435e-05,
+        "proof_test_interval_h": 1310.975117996
+      },
+      {
+        "pfd_1oo1": 0.001376523873896,
+        "pfd_1oo2": 7.11062913252e-05,
+        "proof_test_interval_h": 1376.523873896
+      },
+      {
+        "pfd_1oo1": 0.001445350067591,
+        "pfd_1oo2": 7.478131101706e-05,
+        "proof_test_interval_h": 1445.350067591
+      },
+      {
+        "pfd_1oo1": 0.00151761757097,
+        "pfd_1oo2": 7.865235146888e-05,
+        "proof_test_interval_h": 1517.61757097
+      },
+      {
+        "pfd_1oo1": 0.001593498449519,
+        "pfd_1oo2": 8.273047137065e-05,
+        "proof_test_interval_h": 1593.498449519
+      },
+      {
+        "pfd_1oo1": 0.001673173371995,
+        "pfd_1oo2": 8.702741125615e-05,
+        "proof_test_interval_h": 1673.173371995
+      },
+      {
+        "pfd_1oo1": 0.001756832040594,
+        "pfd_1oo2": 9.155564080842e-05,
+        "proof_test_interval_h": 1756.832040594
+      },
+      {
+        "pfd_1oo1": 0.001844673642624,
+        "pfd_1oo2": 9.632840988472e-05,
+        "proof_test_interval_h": 1844.673642624
+      },
+      {
+        "pfd_1oo1": 0.001912016874729,
+        "pfd_1oo2": 0.0001,
+        "proof_test_interval_h": 1912.016874729
+      },
+      {
+        "pfd_1oo1": 0.001936907324755,
+        "pfd_1oo2": 0.000101359803586,
+        "proof_test_interval_h": 1936.907324755
+      },
+      {
+        "pfd_1oo1": 0.002033752690993,
+        "pfd_1oo2": 0.0001066648017261,
+        "proof_test_interval_h": 2033.752690993
+      },
+      {
+        "pfd_1oo1": 0.002135440325543,
+        "pfd_1oo2": 0.0001122593430892,
+        "proof_test_interval_h": 2135.440325543
+      },
+      {
+        "pfd_1oo1": 0.00219,
+        "pfd_1oo2": 0.000115271307,
+        "proof_test_interval_h": 2190.0
+      },
+      {
+        "pfd_1oo1": 0.00224221234182,
+        "pfd_1oo2": 0.0001181603949013,
+        "proof_test_interval_h": 2242.21234182
+      },
+      {
+        "pfd_1oo1": 0.002354322958911,
+        "pfd_1oo2": 0.0001243860279814,
+        "proof_test_interval_h": 2354.322958911
+      },
+      {
+        "pfd_1oo1": 0.002472039106857,
+        "pfd_1oo2": 0.0001309554980823,
+        "proof_test_interval_h": 2472.039106857
+      },
+      {
+        "pfd_1oo1": 0.002595641062199,
+        "pfd_1oo2": 0.0001378893339802,
+        "proof_test_interval_h": 2595.641062199
+      },
+      {
+        "pfd_1oo1": 0.002725423115309,
+        "pfd_1oo2": 0.0001452094329249,
+        "proof_test_interval_h": 2725.423115309
+      },
+      {
+        "pfd_1oo1": 0.002861694271075,
+        "pfd_1oo2": 0.0001529391641221,
+        "proof_test_interval_h": 2861.694271075
+      },
+      {
+        "pfd_1oo1": 0.003004778984629,
+        "pfd_1oo2": 0.000161103480983,
+        "proof_test_interval_h": 3004.778984629
+      },
+      {
+        "pfd_1oo1": 0.00315501793386,
+        "pfd_1oo2": 0.0001697290429491,
+        "proof_test_interval_h": 3155.01793386
+      },
+      {
+        "pfd_1oo1": 0.003312768830553,
+        "pfd_1oo2": 0.000178844347775,
+        "proof_test_interval_h": 3312.768830553
+      },
+      {
+        "pfd_1oo1": 0.003478407272081,
+        "pfd_1oo2": 0.0001884798752418,
+        "proof_test_interval_h": 3478.407272081
+      },
+      {
+        "pfd_1oo1": 0.003652327635685,
+        "pfd_1oo2": 0.0001986682433648,
+        "proof_test_interval_h": 3652.327635685
+      },
+      {
+        "pfd_1oo1": 0.003834944017469,
+        "pfd_1oo2": 0.000209444378266,
+        "proof_test_interval_h": 3834.944017469
+      },
+      {
+        "pfd_1oo1": 0.004026691218342,
+        "pfd_1oo2": 0.0002208456989925,
+        "proof_test_interval_h": 4026.691218342
+      },
+      {
+        "pfd_1oo1": 0.004228025779259,
+        "pfd_1oo2": 0.000232912318691,
+        "proof_test_interval_h": 4228.025779259
+      },
+      {
+        "pfd_1oo1": 0.00438,
+        "pfd_1oo2": 0.000242085228,
+        "proof_test_interval_h": 4380.0
+      },
+      {
+        "pfd_1oo1": 0.004439427068222,
+        "pfd_1oo2": 0.0002456872636863,
+        "proof_test_interval_h": 4439.427068222
+      },
+      {
+        "pfd_1oo1": 0.004661398421634,
+        "pfd_1oo2": 0.0002592167121601,
+        "proof_test_interval_h": 4661.398421634
+      },
+      {
+        "pfd_1oo1": 0.004894468342715,
+        "pfd_1oo2": 0.0002735502542997,
+        "proof_test_interval_h": 4894.468342715
+      },
+      {
+        "pfd_1oo1": 0.005139191759851,
+        "pfd_1oo2": 0.0002887411759658,
+        "proof_test_interval_h": 5139.191759851
+      },
+      {
+        "pfd_1oo1": 0.005396151347844,
+        "pfd_1oo2": 0.0003048467681327,
+        "proof_test_interval_h": 5396.151347844
+      },
+      {
+        "pfd_1oo1": 0.005665958915236,
+        "pfd_1oo2": 0.0003219286645782,
+        "proof_test_interval_h": 5665.958915236
+      },
+      {
+        "pfd_1oo1": 0.005949256860998,
+        "pfd_1oo2": 0.000340053210545,
+        "proof_test_interval_h": 5949.256860998
+      },
+      {
+        "pfd_1oo1": 0.006246719704047,
+        "pfd_1oo2": 0.0003592918653657,
+        "proof_test_interval_h": 6246.719704047
+      },
+      {
+        "pfd_1oo1": 0.00655905568925,
+        "pfd_1oo2": 0.0003797216423426,
+        "proof_test_interval_h": 6559.05568925
+      },
+      {
+        "pfd_1oo1": 0.006887008473712,
+        "pfd_1oo2": 0.0004014255894984,
+        "proof_test_interval_h": 6887.008473712
+      },
+      {
+        "pfd_1oo1": 0.007231358897398,
+        "pfd_1oo2": 0.0004244933151785,
+        "proof_test_interval_h": 7231.358897398
+      },
+      {
+        "pfd_1oo1": 0.007592926842268,
+        "pfd_1oo2": 0.0004490215628786,
+        "proof_test_interval_h": 7592.926842268
+      },
+      {
+        "pfd_1oo1": 0.007972573184381,
+        "pfd_1oo2": 0.0004751148401127,
+        "proof_test_interval_h": 7972.573184381
+      },
+      {
+        "pfd_1oo1": 0.0083712018436,
+        "pfd_1oo2": 0.0005028861066153,
+        "proof_test_interval_h": 8371.2018436
+      },
+      {
+        "pfd_1oo1": 0.00876,
+        "pfd_1oo2": 0.000530340912,
+        "proof_test_interval_h": 8760.0
+      },
+      {
+        "pfd_1oo1": 0.00878976193578,
+        "pfd_1oo2": 0.0005324575277039,
+        "proof_test_interval_h": 8789.76193578
+      },
+      {
+        "pfd_1oo1": 0.009229250032569,
+        "pfd_1oo2": 0.0005639612992121,
+        "proof_test_interval_h": 9229.250032569
+      },
+      {
+        "pfd_1oo1": 0.009690712534198,
+        "pfd_1oo2": 0.0005975405510458,
+        "proof_test_interval_h": 9690.712534198
+      },
+      {
+        "pfd_1oo1": 0.01,
+        "pfd_1oo2": 0.0006203333333333,
+        "proof_test_interval_h": 10000.0
+      },
+      {
+        "pfd_1oo1": 0.01017524816091,
+        "pfd_1oo2": 0.0006333503371258,
+        "proof_test_interval_h": 10175.24816091
+      },
+      {
+        "pfd_1oo1": 0.01068401056895,
+        "pfd_1oo2": 0.0006715587202588,
+        "proof_test_interval_h": 10684.01056895
+      },
+      {
+        "pfd_1oo1": 0.0112182110974,
+        "pfd_1oo2": 0.0007123479613418,
+        "proof_test_interval_h": 11218.2110974
+      },
+      {
+        "pfd_1oo1": 0.01177912165227,
+        "pfd_1oo2": 0.0007559158232486,
+        "proof_test_interval_h": 11779.12165227
+      },
+      {
+        "pfd_1oo1": 0.01236807773488,
+        "pfd_1oo2": 0.0008024770007944,
+        "proof_test_interval_h": 12368.07773488
+      },
+      {
+        "pfd_1oo1": 0.01298648162163,
+        "pfd_1oo2": 0.0008522646893218,
+        "proof_test_interval_h": 12986.48162163
+      },
+      {
+        "pfd_1oo1": 0.01363580570271,
+        "pfd_1oo2": 0.0009055323057205,
+        "proof_test_interval_h": 13635.80570271
+      },
+      {
+        "pfd_1oo1": 0.01431759598785,
+        "pfd_1oo2": 0.0009625553770872,
+        "proof_test_interval_h": 14317.59598785
+      },
+      {
+        "pfd_1oo1": 0.01475818391475,
+        "pfd_1oo2": 0.001,
+        "proof_test_interval_h": 14758.18391475
+      },
+      {
+        "pfd_1oo1": 0.01503347578724,
+        "pfd_1oo2": 0.001023633613771,
+        "proof_test_interval_h": 15033.47578724
+      },
+      {
+        "pfd_1oo1": 0.0157851495766,
+        "pfd_1oo2": 0.001089093185241,
+        "proof_test_interval_h": 15785.1495766
+      },
+      {
+        "pfd_1oo1": 0.01657440705543,
+        "pfd_1oo2": 0.001159289219089,
+        "proof_test_interval_h": 16574.40705543
+      },
+      {
+        "pfd_1oo1": 0.0174031274082,
+        "pfd_1oo2": 0.001234608545525,
+        "proof_test_interval_h": 17403.1274082
+      },
+      {
+        "pfd_1oo1": 0.01752,
+        "pfd_1oo2": 0.001245363648,
+        "proof_test_interval_h": 17520.0
+      },
+      {
+        "pfd_1oo1": 0.01827328377861,
+        "pfd_1oo2": 0.001315472711995,
+        "proof_test_interval_h": 18273.28377861
+      },
+      {
+        "pfd_1oo1": 0.01918694796754,
+        "pfd_1oo2": 0.001402341295056,
+        "proof_test_interval_h": 19186.94796754
+      },
+      {
+        "pfd_1oo1": 0.02014629536592,
+        "pfd_1oo2": 0.001495715539384,
+        "proof_test_interval_h": 20146.29536592
+      },
+      {
+        "pfd_1oo1": 0.02115361013421,
+        "pfd_1oo2": 0.001596142356835,
+        "proof_test_interval_h": 21153.61013421
+      },
+      {
+        "pfd_1oo1": 0.02221129064093,
+        "pfd_1oo2": 0.001704218721809,
+        "proof_test_interval_h": 22211.29064093
+      },
+      {
+        "pfd_1oo1": 0.02332185517297,
+        "pfd_1oo2": 0.001820596502862,
+        "proof_test_interval_h": 23321.85517297
+      },
+      {
+        "pfd_1oo1": 0.02448794793162,
+        "pfd_1oo2": 0.001945987774576,
+        "proof_test_interval_h": 24487.94793162
+      },
+      {
+        "pfd_1oo1": 0.0257123453282,
+        "pfd_1oo2": 0.00208117065815,
+        "proof_test_interval_h": 25712.3453282
+      },
+      {
+        "pfd_1oo1": 0.02628,
+        "pfd_1oo2": 0.002145068208,
+        "proof_test_interval_h": 26280.0
+      },
+      {
+        "pfd_1oo1": 0.02699796259461,
+        "pfd_1oo2": 0.002226995744123,
+        "proof_test_interval_h": 26997.96259461
+      },
+      {
+        "pfd_1oo1": 0.02834786072434,
+        "pfd_1oo2": 0.002384393156085,
+        "proof_test_interval_h": 28347.86072434
+      },
+      {
+        "pfd_1oo1": 0.02976525376056,
+        "pfd_1oo2": 0.002554380320183,
+        "proof_test_interval_h": 29765.25376056
+      },
+      {
+        "pfd_1oo1": 0.03125351644859,
+        "pfd_1oo2": 0.00273807051188,
+        "proof_test_interval_h": 31253.51644859
+      },
+      {
+        "pfd_1oo1": 0.03281619227102,
+        "pfd_1oo2": 0.00293668225867,
+        "proof_test_interval_h": 32816.19227102
+      },
+      {
+        "pfd_1oo1": 0.03445700188457,
+        "pfd_1oo2": 0.003151549685472,
+        "proof_test_interval_h": 34457.00188457
+      },
+      {
+        "pfd_1oo1": 0.0361798519788,
+        "pfd_1oo2": 0.003384133898286,
+        "proof_test_interval_h": 36179.8519788
+      },
+      {
+        "pfd_1oo1": 0.03798884457773,
+        "pfd_1oo2": 0.003636035511416,
+        "proof_test_interval_h": 37988.84457773
+      },
+      {
+        "pfd_1oo1": 0.03988828680662,
+        "pfd_1oo2": 0.00390900843432,
+        "proof_test_interval_h": 39888.28680662
+      },
+      {
+        "pfd_1oo1": 0.04188270114695,
+        "pfd_1oo2": 0.00420497504597,
+        "proof_test_interval_h": 41882.70114695
+      },
+      {
+        "pfd_1oo1": 0.0438,
+        "pfd_1oo2": 0.0044985228,
+        "proof_test_interval_h": 43800.0
+      }
+    ],
     "sweep": [
       {
         "pfd_1oo1": 0.00073,
@@ -1303,6 +2774,528 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
         8523913.042204
       ]
     },
+    "curve": [
+      {
+        "closure_time_s": 0.0,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 0.25,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 0.5,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 0.75,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 1.0,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 1.25,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 1.5,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 1.75,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 2.0,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 2.25,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 2.5,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 2.75,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 3.0,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 3.25,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 3.5,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 3.75,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 4.0,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 4.25,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 4.5,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 4.75,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 5.0,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 5.25,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 5.5,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 5.75,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 6.0,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 6.25,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 6.5,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 6.75,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 7.0,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 7.25,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 7.5,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 7.75,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 8.0,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 8.14656621767,
+        "peak_rise_pa": 1476086.957796
+      },
+      {
+        "closure_time_s": 8.25,
+        "peak_rise_pa": 1460992.816595
+      },
+      {
+        "closure_time_s": 8.5,
+        "peak_rise_pa": 1424877.013695
+      },
+      {
+        "closure_time_s": 8.75,
+        "peak_rise_pa": 1389292.619538
+      },
+      {
+        "closure_time_s": 9.0,
+        "peak_rise_pa": 1354252.162718
+      },
+      {
+        "closure_time_s": 9.25,
+        "peak_rise_pa": 1319765.036939
+      },
+      {
+        "closure_time_s": 9.5,
+        "peak_rise_pa": 1285837.869607
+      },
+      {
+        "closure_time_s": 9.75,
+        "peak_rise_pa": 1252474.855363
+      },
+      {
+        "closure_time_s": 10.0,
+        "peak_rise_pa": 1219678.056914
+      },
+      {
+        "closure_time_s": 10.25,
+        "peak_rise_pa": 1187447.675565
+      },
+      {
+        "closure_time_s": 10.5,
+        "peak_rise_pa": 1155782.293865
+      },
+      {
+        "closure_time_s": 10.75,
+        "peak_rise_pa": 1124679.092718
+      },
+      {
+        "closure_time_s": 11.0,
+        "peak_rise_pa": 1094134.045215
+      },
+      {
+        "closure_time_s": 11.25,
+        "peak_rise_pa": 1064142.089319
+      },
+      {
+        "closure_time_s": 11.5,
+        "peak_rise_pa": 1034697.281422
+      },
+      {
+        "closure_time_s": 11.75,
+        "peak_rise_pa": 1005792.932619
+      },
+      {
+        "closure_time_s": 12.0,
+        "peak_rise_pa": 977421.7294408
+      },
+      {
+        "closure_time_s": 12.25,
+        "peak_rise_pa": 949575.8406091
+      },
+      {
+        "closure_time_s": 12.5,
+        "peak_rise_pa": 922247.0112649
+      },
+      {
+        "closure_time_s": 12.75,
+        "peak_rise_pa": 895426.6459865
+      },
+      {
+        "closure_time_s": 13.0,
+        "peak_rise_pa": 869105.8817841
+      },
+      {
+        "closure_time_s": 13.25,
+        "peak_rise_pa": 843275.6521511
+      },
+      {
+        "closure_time_s": 13.5,
+        "peak_rise_pa": 817926.7431429
+      },
+      {
+        "closure_time_s": 13.75,
+        "peak_rise_pa": 793049.8423588
+      },
+      {
+        "closure_time_s": 14.0,
+        "peak_rise_pa": 768635.5816114
+      },
+      {
+        "closure_time_s": 14.25,
+        "peak_rise_pa": 744828.4621897
+      },
+      {
+        "closure_time_s": 14.5,
+        "peak_rise_pa": 722318.9915231
+      },
+      {
+        "closure_time_s": 14.75,
+        "peak_rise_pa": 701070.9102146
+      },
+      {
+        "closure_time_s": 15.0,
+        "peak_rise_pa": 681045.0238977
+      },
+      {
+        "closure_time_s": 15.25,
+        "peak_rise_pa": 662078.1212463
+      },
+      {
+        "closure_time_s": 15.5,
+        "peak_rise_pa": 644091.5109961
+      },
+      {
+        "closure_time_s": 15.75,
+        "peak_rise_pa": 627013.8592524
+      },
+      {
+        "closure_time_s": 16.0,
+        "peak_rise_pa": 610780.374227
+      },
+      {
+        "closure_time_s": 16.25,
+        "peak_rise_pa": 595332.0940792
+      },
+      {
+        "closure_time_s": 16.5,
+        "peak_rise_pa": 580615.2633626
+      },
+      {
+        "closure_time_s": 16.75,
+        "peak_rise_pa": 566591.3927842
+      },
+      {
+        "closure_time_s": 17.0,
+        "peak_rise_pa": 553251.1466603
+      },
+      {
+        "closure_time_s": 17.25,
+        "peak_rise_pa": 540502.2303068
+      },
+      {
+        "closure_time_s": 17.5,
+        "peak_rise_pa": 528307.3108712
+      },
+      {
+        "closure_time_s": 17.75,
+        "peak_rise_pa": 516632.0559759
+      },
+      {
+        "closure_time_s": 18.0,
+        "peak_rise_pa": 505444.8448465
+      },
+      {
+        "closure_time_s": 18.25,
+        "peak_rise_pa": 494716.511505
+      },
+      {
+        "closure_time_s": 18.5,
+        "peak_rise_pa": 484420.1160293
+      },
+      {
+        "closure_time_s": 18.75,
+        "peak_rise_pa": 474568.3876912
+      },
+      {
+        "closure_time_s": 19.0,
+        "peak_rise_pa": 465104.6567229
+      },
+      {
+        "closure_time_s": 19.25,
+        "peak_rise_pa": 456000.229049
+      },
+      {
+        "closure_time_s": 19.5,
+        "peak_rise_pa": 447235.497284
+      },
+      {
+        "closure_time_s": 19.75,
+        "peak_rise_pa": 438792.2270739
+      },
+      {
+        "closure_time_s": 20.0,
+        "peak_rise_pa": 430653.4410773
+      },
+      {
+        "closure_time_s": 20.25,
+        "peak_rise_pa": 422803.3143277
+      },
+      {
+        "closure_time_s": 20.5,
+        "peak_rise_pa": 415257.880814
+      },
+      {
+        "closure_time_s": 20.75,
+        "peak_rise_pa": 407975.2556131
+      },
+      {
+        "closure_time_s": 21.0,
+        "peak_rise_pa": 400937.4725407
+      },
+      {
+        "closure_time_s": 21.25,
+        "peak_rise_pa": 394132.6326198
+      },
+      {
+        "closure_time_s": 21.5,
+        "peak_rise_pa": 387549.5826359
+      },
+      {
+        "closure_time_s": 21.75,
+        "peak_rise_pa": 381177.8584781
+      },
+      {
+        "closure_time_s": 22.0,
+        "peak_rise_pa": 375011.2106395
+      },
+      {
+        "closure_time_s": 22.25,
+        "peak_rise_pa": 369062.2719643
+      },
+      {
+        "closure_time_s": 22.5,
+        "peak_rise_pa": 363295.033923
+      },
+      {
+        "closure_time_s": 22.75,
+        "peak_rise_pa": 357701.4452892
+      },
+      {
+        "closure_time_s": 23.0,
+        "peak_rise_pa": 352273.9163727
+      },
+      {
+        "closure_time_s": 23.25,
+        "peak_rise_pa": 347005.2868546
+      },
+      {
+        "closure_time_s": 23.5,
+        "peak_rise_pa": 341888.796244
+      },
+      {
+        "closure_time_s": 23.75,
+        "peak_rise_pa": 336931.6668359
+      },
+      {
+        "closure_time_s": 24.0,
+        "peak_rise_pa": 332124.2847187
+      },
+      {
+        "closure_time_s": 24.25,
+        "peak_rise_pa": 327449.494136
+      },
+      {
+        "closure_time_s": 24.5,
+        "peak_rise_pa": 322901.9725838
+      },
+      {
+        "closure_time_s": 24.75,
+        "peak_rise_pa": 318476.6747412
+      },
+      {
+        "closure_time_s": 25.0,
+        "peak_rise_pa": 314168.8148776
+      },
+      {
+        "closure_time_s": 25.25,
+        "peak_rise_pa": 309976.0990937
+      },
+      {
+        "closure_time_s": 25.5,
+        "peak_rise_pa": 305910.3663176
+      },
+      {
+        "closure_time_s": 25.75,
+        "peak_rise_pa": 301947.9748747
+      },
+      {
+        "closure_time_s": 26.0,
+        "peak_rise_pa": 298085.0941309
+      },
+      {
+        "closure_time_s": 26.25,
+        "peak_rise_pa": 294318.0779732
+      },
+      {
+        "closure_time_s": 26.5,
+        "peak_rise_pa": 290643.453962
+      },
+      {
+        "closure_time_s": 26.75,
+        "peak_rise_pa": 287057.9132297
+      },
+      {
+        "closure_time_s": 27.0,
+        "peak_rise_pa": 283571.9690543
+      },
+      {
+        "closure_time_s": 27.25,
+        "peak_rise_pa": 280172.4513937
+      },
+      {
+        "closure_time_s": 27.5,
+        "peak_rise_pa": 276852.0989258
+      },
+      {
+        "closure_time_s": 27.75,
+        "peak_rise_pa": 273608.2180723
+      },
+      {
+        "closure_time_s": 28.0,
+        "peak_rise_pa": 270438.2345355
+      },
+      {
+        "closure_time_s": 28.25,
+        "peak_rise_pa": 267339.6868428
+      },
+      {
+        "closure_time_s": 28.5,
+        "peak_rise_pa": 264317.9527738
+      },
+      {
+        "closure_time_s": 28.75,
+        "peak_rise_pa": 261401.4648629
+      },
+      {
+        "closure_time_s": 29.0,
+        "peak_rise_pa": 258577.9907529
+      },
+      {
+        "closure_time_s": 29.25,
+        "peak_rise_pa": 255815.795575
+      },
+      {
+        "closure_time_s": 29.5,
+        "peak_rise_pa": 253113.7167547
+      },
+      {
+        "closure_time_s": 29.75,
+        "peak_rise_pa": 250466.5961661
+      },
+      {
+        "closure_time_s": 30.0,
+        "peak_rise_pa": 247873.2021788
+      },
+      {
+        "closure_time_s": 30.25,
+        "peak_rise_pa": 245336.4178686
+      },
+      {
+        "closure_time_s": 30.5,
+        "peak_rise_pa": 242849.6414772
+      },
+      {
+        "closure_time_s": 30.75,
+        "peak_rise_pa": 240411.4490599
+      },
+      {
+        "closure_time_s": 31.0,
+        "peak_rise_pa": 238023.9089802
+      },
+      {
+        "closure_time_s": 31.25,
+        "peak_rise_pa": 235683.3419136
+      },
+      {
+        "closure_time_s": 31.5,
+        "peak_rise_pa": 233387.1503132
+      },
+      {
+        "closure_time_s": 31.75,
+        "peak_rise_pa": 231135.7969067
+      },
+      {
+        "closure_time_s": 32.0,
+        "peak_rise_pa": 228928.9135489
+      }
+    ],
     "joukowsky_rise_pa": 1476086.957796,
     "round_trip_s": 8.14656621767,
     "sweep": [
@@ -1350,8 +3343,8 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
       },
       {
         "closure_time_s": 12.0,
-        "peak_pressure_pa": 10974738.37866,
-        "peak_rise_pa": 974738.378663,
+        "peak_pressure_pa": 10977421.72944,
+        "peak_rise_pa": 977421.7294408,
         "sampled_dpdt_pa_s": 292587.9895006,
         "time_step_s": 0.2036641554417
       },

@@ -67,6 +67,10 @@ Revision AI adds the ITI barge and MIT/NREL TLP builders: their member drag
 worked by hand (H32); no defect was found.
 Revision AJ adds the OC4-DeepCwind builder: its whole-system mass, centre of
 mass and inertia aggregated by hand from four components (H33); no defect was found.
+Revision AK identifies the synthetic model masses in F45 and rejects
+unknown cost inputs. The workflow accepts project fields directly or in
+a `project` block, which takes precedence. In both forms the router handles
+`reliability` and `sensitivities` separately and replaces `result` on rerun.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

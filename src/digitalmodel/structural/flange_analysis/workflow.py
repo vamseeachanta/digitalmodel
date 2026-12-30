@@ -27,7 +27,13 @@ def router(cfg):
              "checks_csv": "flange_analysis_checks.csv",
              "report_html": "flange_analysis_report.html"}
     paths = {key: directory / options.get(key, name) for key, name in names.items()}
+    overwrite = options.get("overwrite", False)
+    if not isinstance(overwrite, bool):
+        raise ValueError("outputs.overwrite must be a boolean")
+    mode = "w" if overwrite else "x"
     for key, path in paths.items():
+        if not overwrite and (path.exists() or path.is_symlink()):
+            raise FileExistsError(path)
         result[key] = _display_path(path, config_dir)
     canonical_input = json.dumps(settings, sort_keys=True, allow_nan=False)
     source = DataSource(
@@ -38,15 +44,17 @@ def router(cfg):
     # Render and validate provenance before writing any result files.
     document = render_report(result, inputs=settings, data_source=source)
     directory.mkdir(parents=True, exist_ok=True)
-    paths["report_html"].write_text(document, encoding="utf-8")
+    with paths["report_html"].open(mode, encoding="utf-8") as stream:
+        stream.write(document)
     fields = ["name", "demand", "allowable", "units", "utilization", "status", "clause"]
-    with paths["checks_csv"].open("w", encoding="utf-8", newline="") as stream:
+    with paths["checks_csv"].open(mode, encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         for row in result["checks"]:
             writer.writerow({**{key: row[key] for key in fields if key != "status"},
                              "status": "pass" if row["passes"] else "fail"})
-    paths["summary_json"].write_text(json.dumps(result, indent=2, allow_nan=False), encoding="utf-8")
+    with paths["summary_json"].open(mode, encoding="utf-8") as stream:
+        json.dump(result, stream, indent=2, allow_nan=False)
     cfg["flange_analysis"] = result
     cfg["screening_status"] = result["screening_status"]
     cfg.setdefault("outputs", {}).update({key: result[key] for key in names})

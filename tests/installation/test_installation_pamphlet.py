@@ -1098,3 +1098,54 @@ async function fetch(url){
     assert expected in lift
     assert "NO-GO" in lift or "UNAVAILABLE" in lift
     assert "No heavy-lift window" in elements["win"]["innerHTML"]
+
+
+def test_partial_splashzone_renders_reason_279(vessel_info):
+    rows = _lifts_with_records()
+    del rows[1]["catalog_record"]["mass_properties"]["submerged_weight_kn"]
+    result = _assemble(vessel_info, rows, "drillship", runs=[DRILLSHIP_RUN])
+    page = render_pamphlet_html(result, "LBL")
+    assert "NOT_EVALUATED. Missing mass_properties.submerged_weight_kn" in page
+    assert "Governing lowering Hs" in page
+
+
+def _run_widget(data, peak=8, height=0.2):
+    import json
+    import os
+    import subprocess
+
+    widget = render_pamphlet_html(data).split("<script>")[-1].split("refresh(); setInterval")[0]
+    script = f"const peak={json.dumps(peak)}, height={height};" + """
+const elements={}, document={getElementById(id){return elements[id] ||= {value:1}}};
+Date.now=()=>Date.parse("2026-12-26T12:00Z");
+async function fetch(url){
+  const unix=url.includes("timeformat=unixtime");
+  const time=unix?[Date.now()/1000-21600, Date.now()/1000]:["2026-12-26T06:00","2026-12-26T12:00"];
+  const hourly={time,wind_speed_10m:[5,5],wave_height:[height,height],wave_period:[8,8]};
+  if(url.includes("wave_peak_period") && peak!==null) hourly.wave_peak_period=[peak,peak];
+  return {json:async()=>({hourly})};
+}
+""" + widget + "refresh().then(()=>console.log(JSON.stringify(elements)));"
+    return json.loads(subprocess.check_output(
+        ["node", "-e", script], env={**os.environ, "TZ": "Etc/GMT+6"}, text=True))
+
+
+@pytest.mark.parametrize("keep", ["mixed", "incomplete_only"])
+def test_incomplete_lift_blocks_monitor_go_279(vessel_info, keep):
+    """A NOT_EVALUATED structure has no splash limit, so the lift verdict is UNAVAILABLE."""
+    rows = _lifts_with_records()
+    del rows[1]["catalog_record"]["mass_properties"]["submerged_weight_kn"]
+    if keep == "incomplete_only":
+        rows = rows[1:]
+    result = _assemble(vessel_info, rows, "drillship", runs=[DRILLSHIP_RUN])
+    assert result["splashzone"][-1]["status"] == "NOT_EVALUATED"
+    elements = _run_widget(result)
+    lift = elements["golist"]["innerHTML"].split("DP station-keep")[0]
+    assert "UNAVAILABLE" in lift and ">GO<" not in lift
+    assert "No heavy-lift window" in elements["win"]["innerHTML"]
+
+
+def test_complete_lifts_keep_monitor_go_279(vessel_info):
+    result = _assemble(vessel_info, _lifts_with_records(), "drillship", runs=[DRILLSHIP_RUN])
+    lift = _run_widget(result)["golist"]["innerHTML"].split("DP station-keep")[0]
+    assert "UNAVAILABLE" not in lift

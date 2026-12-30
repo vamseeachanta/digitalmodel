@@ -1209,8 +1209,11 @@ def assert_revision_ai(data):
 def test_committed_revision_ai_barge_tlp_member_drag():
     assert_revision_ai(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    ai = changes[[c["revision"] for c in changes].index("AI")]
-    assert ai["change"].startswith("Adds the ITI barge and MIT/NREL TLP builders")
+    revisions = [row["revision"] for row in changes]
+    ai = revisions.index("AI")
+    assert revisions[ai:ai + 3] == ["AI", "AJ", "AK"]
+    assert changes[ai]["change"].startswith("Adds the ITI barge and MIT/NREL TLP builders")
+    assert changes[ai + 2]["change"].startswith("Identifies synthetic model masses")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AI</td>" in text and "[H32]" in text
     assert "1,480.4346 kN&middot;m/(rad/s)<sup>2</sup>" in text
@@ -1267,8 +1270,8 @@ def assert_revision_aj(data):
 def test_committed_revision_aj_oc4_mass():
     assert_revision_aj(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AJ"
-    assert changes[-1]["change"].startswith("Adds the OC4-DeepCwind builder")
+    aj = changes[[c["revision"] for c in changes].index("AJ")]
+    assert aj["change"].startswith("Adds the OC4-DeepCwind builder")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AJ</td>" in text and "[H33]" in text
     assert "14,072.324493 t" in text
@@ -1396,3 +1399,12 @@ def test_render_refuses_mismatched_tradespace_record():
     data["tradespace"]["load_case"]["tp_s"] = 14.0
     with pytest.raises(ValueError, match="operational"):
         mod.render(data)
+
+
+def test_synthetic_mass_comparison_279():
+    data = json.loads((REPORT / "results.json").read_text())["mass_basis_disposition"]
+    for key, row in data.items():
+        assert row["published_system_mass"] == 20_093_000  # Allen Table 1, kg
+        if key != "packaged":
+            assert "synthetic" in row["disposition"].lower()
+    assert "synthetic model masses" in (REPORT / "index.html").read_text()

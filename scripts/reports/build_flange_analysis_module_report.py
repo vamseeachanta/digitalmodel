@@ -33,11 +33,14 @@ SPEC = kit.ReportSpec(
               "by hand (gasket width, bolt loads, moments) and against the published stresses, the "
               "bolt-spacing correction, a pressure sweep and the tapered-to-uniform hub limit; fix F1 "
               "(boolean temperature, oversized integers and non-mapping input refused with ValueError) "
-              "and open findings F2 to F4."}],
+              "and open findings F2 to F4."}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Corrects the operating load comparison and protects existing workflow outputs (F3).",
+}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/structural/flange_analysis`, works the PVEng (2008) integral\n"
-                  "flange by hand and against its published values, and records fix F1 and open\n"
-                  "findings F2 to F4. Material qualification, leakage and physical validation are\n"
+                  "flange by hand and against its published values, and records fixes F1 and F3 and open\n"
+                  "findings F2 and F4. Material qualification, leakage and physical validation are\n"
                   "`NOT_EVALUATED`."),
 )
 CASE = {  # PVEng, Loads on Flanges - The ASME Way (2008), pp. 12-14 (as pinned in the package tests).
@@ -140,7 +143,31 @@ def _pct(ours, published):
 
 
 def sections(data):
-    """The ten section bodies."""
+    """Render the canonical PVEng case with finite, positive numerical results."""
+    from digitalmodel.common import validate
+
+    # These fields are required even if a whole column is absent from the results.
+    for group, fields in (
+        ("bolt_loads", ("H", "Hp", "Wm1", "Wm2", "Am", "Ab", "W_seating")),
+        ("component_loads", ("HD", "HT", "HG")),
+        ("moments", ("operating", "seating")),
+        ("moment_arms", ("hG", "hT")),
+        ("gasket", ("b", "G")),
+        ("factors", ("T", "U", "Y", "Z", "Bsc")),
+        ("governing", ("utilization", "n_checks")),
+        ("bolt_spacing", ("seating_S_H", "governing_utilization")),
+    ):
+        for field in fields:
+            validate.positive(f"{group}.{field}", data[group].get(field))
+    for condition in ("operating", "seating"):
+        for field in ("S_H", "S_R", "S_T", "J"):
+            validate.positive(f"{condition}.{field}", data["conditions"][condition].get(field))
+    for pressure, row in data["sweep"].items():
+        validate.positive(f"sweep[{pressure}].utilization", row.get("utilization"))
+    for ratio, row in data["taper_limit"].items():
+        for field in ("F", "V", "f"):
+            validate.positive(f"taper_limit[{ratio}].{field}", row.get(field))
+
     bl, m, fa, gk = data["bolt_loads"], data["moments"], data["factors"], data["gasket"]
     arms, comp, cond, gov = data["moment_arms"], data["component_loads"], data["conditions"], data["governing"]
     pub = PUBLISHED
@@ -192,7 +219,10 @@ def sections(data):
         ("workflow", "cfg mapping → summary JSON, checks CSV and HTML report on disk"),
     ])
     return [
-        f"<p>The <code>structural/flange_analysis</code> rating reproduces the PVEng (2008) integral flange [P]: required bolt area {bl['Am']:.4f} in² against {bl['Ab']:.3f} in² supplied, seating moment {m['seating']:.0f} lbf·in against 269196 published, and every published stress within 0.1 %. The governing check is seating hub stress at utilisation {gov['utilization']:.6f} against min(1.5 S<sub>f</sub>, 1.5 S<sub>n</sub>) = 30000 psi (App 2-8(a)(1)). The reported pass on all {gov['n_checks']} checks applies only with the assumed neck allowables and multiplier in Table 3.1. Operating loads lie 0.05 % above the published values, consistent with using π in place of rounded factors (desk decision PRO-139, #5467). Fix F1 refuses a boolean temperature, oversized integers and a non-mapping input with ValueError. Findings F2 to F4 are open. Material qualification, leakage, external loads and physical validation are NOT_EVALUATED.</p>",
+        f"<p>The <code>structural/flange_analysis</code> rating reproduces the PVEng (2008) integral flange [P]: required bolt area {bl['Am']:.4f} in² against {bl['Ab']:.3f} in² supplied, seating moment {m['seating']:.0f} lbf·in against 269196 published, and every published stress within 0.1 %. The governing check is seating hub stress at utilisation {gov['utilization']:.6f} against min(1.5 S<sub>f</sub>, 1.5 S<sub>n</sub>) = 30000 psi (App 2-8(a)(1)). The reported pass on all {gov['n_checks']} checks applies only with the assumed neck allowables and multiplier in Table 3.1. "
+        "Using π/4 and π in place of the worksheet’s 0.785 and 3.14 [P, p. 13] increases "
+        "H, H<sub>p</sub> and their sum W<sub>m1</sub> by about 0.05 %. "
+        "Both calculations give H<sub>D</sub> = 20,106.193 lbf. H<sub>T</sub> increases from 2,949.122 to 2,960.816 lbf (0.397 %). Fix F1 refuses a boolean temperature, oversized integers and a non-mapping input with ValueError. Findings F2 and F4 are open. Material qualification, leakage, external loads and physical validation are NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The package rates integral non-cast flanges, including straight hubs, by ASME VIII-1 (2019) Appendix 2 in US customary units, from geometry net of corrosion and caller-supplied allowables. Loose and lap-joint flanges, external pressure, weld and neck qualification and material selection are outside it.</p>"
         + inventory,
         "<p>Table 3.1 separates the PVEng (2008) inputs pinned in [T1] from the assumptions in the <a href='../../../../examples/workflows/flange-analysis/input.yml'>workflow example</a>.</p>"
@@ -225,10 +255,10 @@ def sections(data):
                     f"Table 7.2. Pressure sweep on the same flange. While the gasket seating load W<sub>m2</sub>, independent of P, sets A<sub>m</sub>, seating S<sub>H</sub> utilisation stays at {gov_seat:.6f}. Operating S<sub>H</sub> utilisation rises in proportion to P, so it governs above P = {p_cross:.2f} psi and reaches 1.5 S<sub>f</sub> = 30000 psi at P = {p_limit:.2f} psi [H7]. At 500 psi W<sub>m2</sub> still sets A<sub>m</sub> while operating S<sub>H</sub> governs."),
         "<p>F1 (corrected). <code>temperature_F</code> was checked with <code>float()</code>, so <code>true</code> passed as a reported 1 °F and was echoed into the report; a numeric string also passed. An integer too large for a float raised <code>OverflowError</code>, and a list or <code>None</code> in place of the settings raised <code>AttributeError</code>, where the module documents <code>ValueError</code>. A temperature must now be a finite real number or null, oversized numbers raise <code>ValueError</code> naming the field, and a non-mapping input raises <code>ValueError</code>. Tests [T2] fail on the reviewed revision.</p>"
         "<p>F2 (open). <code>bolts.count</code> is accepted only when <code>type(count) is int</code>, so a numpy integer from a table is refused, while other inputs accept numpy numbers. The rule is strict rather than wrong; it is left as is.</p>"
-        "<p>F3 (open). The workflow writes the summary JSON, checks CSV and HTML report in place and replaces earlier results without notice.</p>"
+        "<p>F3 (fixed). An existing summary JSON, checks CSV or HTML report blocks the run before writing unless <code>outputs.overwrite</code> is true.</p>"
         "<p>F4 (open). Whether the Appendix 2 text prints π or the rounded 0.785 and 3.14 is not established, because the standard text is not held; the package follows desk decision PRO-139 (#5467), which gives the higher required bolt load.</p>"
         "<p>NOT_EVALUATED: material allowables at temperature, neck and weld qualification, external loads and external pressure, fatigue, leakage tightness, loose and lap-joint flanges, and physical validation. Engineer sign-off on the golden values is required before use.</p>",
-        "<p>F4 should be closed against the licensed ASME VIII-1 edition by an engineer who holds it. A second published example with a tapered hub would test Table 2-7.1 beyond the straight-hub constants. The workflow should refuse to replace earlier results unless asked (F3).</p>",
+        "<p>F4 should be closed against the licensed ASME VIII-1 edition by an engineer who holds it. A second published example with a tapered hub would test Table 2-7.1 beyond the straight-hub constants.</p>",
         f"<ul><li>[C] {kit.source_link(PACKAGE + '/calculations.py')}: loads, moments, stresses, checks; ASME VIII-1 (2019) Appendix 2 clause numbers only.</li>"
         f"<li>[F] {kit.source_link(PACKAGE + '/factors.py')}: Fig 2-7.1 and Table 2-7.1 factors.</li>"
         "<li>[P] PVEng, <em>Loads on Flanges – The ASME Way</em> (2008), pp. 12 to 14: inputs and published values, as pinned in [T1].</li>"

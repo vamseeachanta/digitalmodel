@@ -230,3 +230,24 @@ def test_ten_sections_figures_and_local_links_resolve():
 
 def test_index_entry_points_to_report():
     assert (ROOT / "docs/reports/modules/jacket_topside/index.html").is_file()
+
+
+def test_length_crossing_279():
+    page = (REPORT / "index.html").read_text()
+    crossing = json.loads((REPORT / "results.json").read_text())["member"]["crossing_ft"]
+    assert _combined(crossing * 12) == pytest.approx(1.0, abs=1e-11)
+    assert "81.5485 ft" in page and "first failing sample is 90 ft" in page
+
+
+def test_lrfd_units_279():
+    assert "LRFD hoop check uses mm and MPa" in builder().inventory()
+
+
+def test_governing_compression_denominator_279():
+    from digitalmodel.structural.jacket_topside import MemberLoads, TubularSection, member_checks
+
+    # Eq. 3.3.1-2 governs for the H1 tube at kL = 20 ft.
+    result = member_checks(TubularSection(36, 1, 50, 29000, 240),
+                           MemberLoads(fa=10, fb=12, Cm=0.85))["combined"]
+    assert result.unity_check == pytest.approx(10 / 30 + 12 / 36.6)
+    assert result.allowable_stress == 0.6 * 50

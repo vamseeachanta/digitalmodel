@@ -19,7 +19,7 @@ All units are SI (Pa absolute, m, kg/m3, m3/s, s). This is a single-phase,
 frictionless, constant-property model, without cavitation or column separation.
 A computed non-positive absolute pressure fails closed. Positive pressure alone
 does not establish absence of cavitation; a qualified vapor-pressure margin is
-still required. Peak pressure covers all grid nodes; dpdt is the maximum sampled
+still required. Peak pressure covers sampled grid nodes and the exact valve closure event; dpdt is the maximum sampled
 positive valve-pressure slope for overpressure_envelope in Pa/s. A step closure
 has unbounded physical slope: its reported finite slope depends on dt and is
 not a grid-independent safety bound or a qualified HIPPS response-time basis.
@@ -36,7 +36,7 @@ from .valve_sizing import _nonnegative, _positive, closure_fraction
 
 @dataclass(frozen=True)
 class SurgeResult:
-    """Computed SI valve history, all-node peak and sampled rise rate."""
+    """Computed SI valve history, sampled and closure peak and sampled rise rate."""
 
     time_s: tuple[float, ...]
     valve_pressure_pa: tuple[float, ...]
@@ -179,4 +179,19 @@ def _march(
         times.append(step * dt)
         valve_p.append(pressure[-1])
         valve_q.append(flow[-1])
+    if 0 < closure_time <= times[-1]:
+        # Follow the incoming characteristic at seating back in round trips.
+        # The reservoir reflects C- as 2*p_res - C-. At seating q = 0,
+        # so the last incoming C+ is the valve pressure itself.
+        round_trip = 2 * cells * dt
+        trips, first = divmod(closure_time, round_trip)
+        incoming = reservoir + impedance * initial_flow
+        for i in range(int(trips)):
+            opening = closure_fraction(first + i * round_trip, closure_time, law,
+                                       rangeability=rangeability)
+            p, q = _valve_boundary(incoming, impedance, downstream, conductance * opening)
+            incoming = 2 * reservoir - (p - impedance * q)
+        if not math.isfinite(incoming) or incoming <= 0:
+            raise ValueError("single-phase model invalid at valve closure")
+        peak = max(peak, incoming)
     return SurgeResult(tuple(times), tuple(valve_p), tuple(valve_q), peak, slope, dt)

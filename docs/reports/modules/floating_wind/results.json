@@ -744,15 +744,17 @@
   "mass_basis_disposition": {
     "f45_published_equal_to_model": {
       "deviation": 0.0,
-      "disposition": "The model's system mass is 0.00 % above Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model sinks 0.004 m, inside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.004 m, also inside it. The sinkage is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "disposition": "Synthetic model mass 20,093.000 t. The model's system mass is 0.00 % above Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model sinks 0.004 m, inside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.004 m, also inside it. The sinkage is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
       "draft_at_published_mass_within_tolerance": true,
-      "published_system_mass": 20093000.0
+      "published_system_mass": 20093000.0,
+      "system_mass": 20093000.0
     },
     "f45_published_one_percent_above_model": {
       "deviation": -0.00990099009901002,
-      "disposition": "The model's system mass is 0.99 % below Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model rises 0.428 m, outside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.004 m, inside it. The rise is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "disposition": "Synthetic model mass 19,894.059 t. The model's system mass is 0.99 % below Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model rises 0.428 m, outside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.004 m, inside it. The rise is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
       "draft_at_published_mass_within_tolerance": true,
-      "published_system_mass": 20093000.0
+      "published_system_mass": 20093000.0,
+      "system_mass": 19894059.405940592
     },
     "packaged": {
       "deviation": 0.008652378004657235,

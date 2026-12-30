@@ -207,3 +207,56 @@ def test_ten_sections_figures_and_local_links_resolve():
 
 def test_index_entry_points_to_report():
     assert (ROOT / "docs/reports/modules/hipps/index.html").is_file()
+
+
+def test_closure_event_279():
+    from digitalmodel.subsea.hipps.pressure_surge import simulate_surge
+
+    # H4. First reflection at closure subtracts twice the early valve rise.
+    speed = (850 * (1 / 1.5e9 + 0.3 / (207e9 * 0.0127))) ** -0.5
+    for n in (20, 80):
+        r = simulate_surge(length=5000, diameter=0.3, density=850, acoustic_speed=speed,
+                           initial_flow=0.1, reservoir_pressure=10e6, downstream_pressure=9.5e6,
+                           closure_time=8.25, duration=34, cells=n)
+        assert r.peak_pressure_pa - 10e6 == pytest.approx(1_460_993, abs=1)
+
+
+@pytest.mark.parametrize("fluid", ["liquid", "gas"])
+def test_choking_at_equality_279(fluid):
+    from digitalmodel.subsea.hipps.valve_sizing import gas_mass_capacity, liquid_capacity
+
+    args = builder().INPUTS[fluid].copy()
+    if fluid == "liquid":
+        capacity = liquid_capacity
+        args.update(p_upstream=1.4, p_downstream=1.05, critical_pressure_ratio=0.9)
+    else:
+        capacity = gas_mass_capacity
+        args.update(p_upstream=6.7, p_downstream=2.68, choked_ratio=0.6)
+    assert capacity(**args).choked
+    args["p_downstream"] += 1e-9
+    assert not capacity(**args).choked
+
+
+def test_sil_plot_279():
+    data = json.loads((REPORT / "results.json").read_text())
+    curve = data["sil"]["curve"]
+    times = [r["proof_test_interval_h"] for r in curve]
+    assert max(b / a for a, b in zip(times, times[1:])) < 1.1
+    assert any(r["proof_test_interval_h"] == 10000 and
+               r["pfd_1oo1"] == pytest.approx(0.01) for r in curve)
+    assert any(r["pfd_1oo2"] == pytest.approx(0.001) for r in curve)
+    # The rendered curves include the calculated knots, including 10,000 h.
+    svg = builder().figures(data)[0]
+    assert f"{78 + 542 * 10000 / 43800:.2f},82.50" in svg
+    assert svg.count(",") >= 2 * len(curve)
+
+
+def test_surge_plot_279():
+    data = json.loads((REPORT / "results.json").read_text())
+    surge = data["surge"]
+    curve = {r["closure_time_s"]: r["peak_rise_pa"] for r in surge["curve"]}
+    assert curve[surge["round_trip_s"]] == pytest.approx(surge["joukowsky_rise_pa"])
+    assert curve[20] == pytest.approx(430653, rel=0.003)
+    svg = builder().figures(data)[3]
+    assert f"{78 + 542 * 20 / 32:.2f},{270 - 125 * 0.430653:.2f}" in svg
+    assert svg.count(",") >= len(curve) >= 129

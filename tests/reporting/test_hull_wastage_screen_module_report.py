@@ -491,6 +491,16 @@ def test_report_records_revision_h_and_finding_f9():
     assert "the check is RENEW (Section contains a fully consumed member: bottom, deck, web)" in page
 
 
+@pytest.mark.parametrize("statement", [
+    "Column buckling governs at 74.761 MPa",
+    "defaults of 0.90 and 0.20",
+    "lower bound above nominal",
+    "special survey and age over 10 years",
+])
+def test_panel_and_survey_basis_279(statement):
+    assert statement in (REPORT / "index.html").read_text()
+
+
 def test_column_reaches_unity_before_tripping():
     check = assess(builder().stiffened_case(74.76140619307833))["checks"]["buckling"]
     assert check["column_utilization"] == pytest.approx(1.0)

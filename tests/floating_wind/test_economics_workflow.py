@@ -8,6 +8,7 @@ written.
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -78,6 +79,39 @@ def test_router_sensitivities_block(tmp_path):
     # every listed sensitivity lowers LCOE vs the $184 base
     for s in sens.values():
         assert s["delta_vs_base"] < 0.0
+
+
+@pytest.mark.parametrize("options", [
+    {},
+    {"reliability": {"failure_rate_reduction": 0.5}},
+    {"sensitivities": []},
+    {"sensitivities": [{
+        "name": "longer_life",
+        "changes": [{"path": "financial.design_life_years", "value": 30}],
+    }]},
+], ids=["base", "reliability", "empty-sweep", "sweep"])
+def test_flat_and_wrapped_projects_give_the_same_result_on_rerun(options):
+    project = base_case().model_dump()
+    project["turbine_count"] = np.int32(33)
+    workflow = FloatingWindEconomicsWorkflow()
+    results = []
+    for fields in ({"project": project}, project):
+        cfg = {"floating_wind_economics": {**fields, **options}}
+        first = workflow.router(cfg)["floating_wind_economics"]["result"]
+        second = workflow.router(cfg)["floating_wind_economics"]["result"]
+        assert second == first
+        results.append(first)
+
+    wrapped, flat = results
+    assert flat == wrapped
+    # Closed-form discounted annuities for the packaged case, in $/MWh.
+    assert flat["lcoe"]["lcoe_usd_per_mwh"] == 183.999
+    if "reliability" in options:
+        assert flat["reliability"]["lcoe"]["lcoe_usd_per_mwh"] == 161.396
+    if options.get("sensitivities"):
+        assert flat["sensitivities"][0]["lcoe_usd_per_mwh"] == 175.684
+    else:
+        assert "sensitivities" not in flat
 
 
 def test_router_writes_outputs(tmp_path):

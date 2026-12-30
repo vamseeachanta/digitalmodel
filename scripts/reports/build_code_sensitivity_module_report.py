@@ -586,8 +586,9 @@ def calculate_berth():
 
 
 def calculate_morison():
-    """Call the public API on the synthetic cylinder."""
+    """Report the fixed synthetic cylinder case with positive inertia peaks in N."""
     from digitalmodel.code_sensitivity import code_sensitivity
+    from digitalmodel.common import validate
 
     module, chosen, t = "morison_member", MORISON["chosen_code"], MORISON
     r = code_sensitivity(module, t["inputs"], chosen)
@@ -597,6 +598,10 @@ def calculate_morison():
              "inertia_only_n": "inertia-only base shear"}
     rows = [{k: c[k] for k in ("code", "value", "ratio_to_chosen", "main_cause", "basis")}
             | {k: c["steps"][step]["value"] for k, step in names.items()} for c in r["codes"]]
+    # Quadrature can differ by one float step across platforms. Keep the
+    # report bytes stable without rounding the solver or the combined load.
+    for row in rows:
+        row["inertia_only_n"] = round(validate.positive("inertia_only_n", row["inertia_only_n"]), 9)
     refusals = {}
     for key, probe in (("kinematics_factor", {"kinematics_factor": 1.2}), ("surface", {"surface": "smooth"})):
         try:
@@ -1195,7 +1200,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 16. Fender rated energy needed for a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, quarter-point contact, PIANC WG33 (2002) chosen.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Keel clearance over draught [-]</th>{"".join(f"<th>{esc(c)} [kNm]</th>" for c in berth_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{berth_sweep}</tbody></table>
 <p class="caption">Table 17. Fender rated energy needed over water depth, draught 11 m, {bi['fender_rated_energy_knm']:.0f} kNm fender. The keel-clearance Cm of PIANC 2002, WG211, EAU and ROM falls from 1.8 to 1.5 between 0.1 and 0.5; BS 6349-4 does not depend on depth; the UFC Cm falls with (T/d)^3.5.</p>
-<p>The <a href="results.json">result file</a> records Morison shears and their ratios to 13 significant digits to keep numerical integration roundoff out of the report. The calculation retains full precision.</p>
+<p>The <a href="results.json">result file</a> records Morison shears and their ratios to 13 significant digits, with the inertia-only shear first rounded to nine decimal places in N, to keep numerical integration roundoff out of the report. The calculation retains full precision.</p>
 <table><thead><tr><th>Code</th><th>u<sub>m</sub> [m/s]</th><th>F<sub>k</sub> [-]</th><th>Blockage [-]</th><th>KC [-]</th><th>Re [-]</th><th>C<sub>d</sub> [-]</th><th>C<sub>m</sub> [-]</th><th>Drag only [N]</th><th>Inertia only [N]</th><th>Maximum base shear [N]</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{morison_rows}</tbody></table>
 <p class="caption">Table 18. Morison maximum base shear on a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s with 0.6 m/s current, DNV-RP-C205 chosen (revision G).</p>
 <table><thead><tr><th>Edition</th><th>i<sub>cm</sub> [A/m²]</th><th>f<sub>cm</sub> linepipe [-]</th><th>f<sub>cm</sub> field joint [-]</th><th>ε [Ah/kg]</th><th>u [-]</th><th>I<sub>cm</sub> [A]</th><th>I<sub>cf</sub> [A]</th><th>Net mass [kg]</th><th>180 kg</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{bracelet_rows}</tbody></table>

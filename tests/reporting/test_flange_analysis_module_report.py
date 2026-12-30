@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -170,3 +171,40 @@ def test_rounding_basis_is_limited_to_operating_values():
     assert "seating load and moment agree" in checks
     assert round(data["bolt_loads"]["Wm2"]) == 164849
     assert round(data["moments"]["seating"]) == 269196
+
+
+def test_operating_comparison_279():
+    # PVEng p. 13 uses 0.785 and 3.14 for H and Hp, but π/4 for HD.
+    b = math.sqrt(0.375) / 2
+    G = 17.75 - 2 * b
+    H = 0.785 * G**2 * 100
+    Hp = 2 * b * 3.14 * G * 3 * 100
+    HD = math.pi / 4 * 16**2 * 100
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    increase = 100 * (math.pi / 3.14 - 1)
+    for key, worksheet in (("H", H), ("Hp", Hp), ("Wm1", H + Hp)):
+        assert 100 * (data["bolt_loads"][key] / worksheet - 1) == pytest.approx(increase)
+    loads = data["component_loads"]
+    assert loads["HD"] == pytest.approx(HD, **EXACT)
+    assert loads["HG"] == pytest.approx(data["bolt_loads"]["Hp"], **EXACT)
+    HT = H - HD
+    change = 100 * (loads["HT"] / HT - 1)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"H, H<sub>p</sub> and their sum W<sub>m1</sub> by about {increase:.2f} %" in page
+    assert f"Both calculations give H<sub>D</sub> = {HD:,.3f} lbf" in page
+    assert f"H<sub>T</sub> increases from {HT:,.3f} to {loads['HT']:,.3f} lbf ({change:.3f} %)" in page
+
+
+def test_operating_comparison_requires_numeric_results():
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["governing"]["n_checks"] = np.int32(13)
+    assert "all 13 checks" in module.sections(data)[0]
+    for invalid in (True, np.bool_(True), np.ma.masked, math.nan, None, np.timedelta64(1, "D"),
+                    np.datetime64("2026-01-01"), 1j, "bad"):
+        data["bolt_loads"]["Hp"] = invalid
+        with pytest.raises((TypeError, ValueError), match="Hp"):
+            module.sections(data)
+    data["bolt_loads"].pop("Hp")
+    with pytest.raises((TypeError, ValueError), match="Hp"):
+        module.sections(data)

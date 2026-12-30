@@ -38,6 +38,9 @@ CHANGES = [{
     "change": "Use UTC peak-period forecasts and combined structure limits in the live "
               "monitor. Reject ambiguous vessels and boolean masses, handle single points "
               "and correct the DP references.",
+}, {
+    "revision": "D", "date": "2026-12-26",
+    "change": "Rejects off-grid periods and identifies incomplete hydro records.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -258,7 +261,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p><code>tests/installation/test_splashzone_closed_form.py</code> asserts the hand root, the force balance at the root (rel 1e-12), the linear root and the refusals. <code>tests/reporting/test_installation_pamphlet_module_report.py</code> recomputes the committed <a href="results.json">results.json</a> and a fresh API call from the closed form, shows that a 0.1 % error fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. The existing <code>tests/installation/test_installation_pamphlet.py</code> splash-zone goldens on the catalogue structures are unchanged [T]. The comparison is with closed-form hand calculation only. No dynamic lowering analysis or measurement is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Tp [s]</th><th>Splash-zone Hs [m]</th><th>Governs</th><th>Vessel heavy-lift Hs [m] (synthetic)</th><th>Combined Hs [m]</th></tr></thead><tbody>{tp_rows}</tbody></table>
-<p class="caption">Table 4. Splash-zone limit against Tp from the public API and the combined lowering limit from <code>compute_splashzone_set</code>, the minimum of the two. A lift with no hydrodynamic data is skipped ({len(data['combined_set'])} of 2 items returned).</p>
+<p class="caption">Table 4. Splash-zone limit against Tp from the public API and the combined lowering limit from <code>compute_splashzone_set</code>, the minimum of the two. Periods must lie on the 0.1 s grid. A partial hydro record gives NOT_EVALUATED. A lift with no hydrodynamic data is skipped ({len(data['combined_set'])} of 2 items returned).</p>
 <figure>{figure}<figcaption>Figure 1. Splash-zone Hs limit against Tp for the synthetic structure [H, S].</figcaption></figure>
 <table><thead><tr><th>Submerged weight [kN]</th><th>Hs at Tp 8 s [m]</th><th>Governs</th></tr></thead><tbody>{w_rows}</tbody></table>
 <p class="caption">Table 5. Submerged-weight sweep at Tp 8 s, other inputs as the worked example.</p>

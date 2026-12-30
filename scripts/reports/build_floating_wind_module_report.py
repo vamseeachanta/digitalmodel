@@ -418,6 +418,10 @@ CHANGES = [{
         "centre of mass and inertia tensor aggregated by hand from the four held "
         "components (H33). No defect was found."
     ),
+}, {
+    "revision": "AK", "date": "2026-12-29",
+    "change": "Identifies synthetic model masses in F45 and rejects unknown project cost keys. "
+              "Preserves flat workflow options and repeated runs.",
 }]
 SOURCES = [
     "tests/floating_wind/test_screening.py",
@@ -1342,10 +1346,11 @@ def calculate_mass_basis_disposition():
         moved = copy.deepcopy(spec)
         moved["fowt"]["hull"]["mass"] = mass / 1000
         r = mass_basis(moved, basis)
-        return {"published_system_mass": r["published_system_mass"], "deviation": r["deviation"],
+        return {"system_mass": r["system_mass"], "published_system_mass": r["published_system_mass"],
+                "deviation": r["deviation"],
                 "draft_at_published_mass_within_tolerance":
                     r["draft_at_published_mass_within_tolerance"],
-                "disposition": r["disposition"]}
+                "disposition": f"Synthetic model mass {mass / 1000:,.3f} t. " + r["disposition"]}
     kept = {k: packaged[k] for k in (
         "system_mass", "published_system_mass", "deviation", "still_water_heave",
         "still_water_heave_at_published_mass", "draft_tolerance",
@@ -2079,7 +2084,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F41, fixed (revision X).</b> <code>natural_periods</code> reports an uncoupled yaw period from M<sub>66</sub> and K<sub>66</sub>. With the centre of mass off the yaw axis, m c<sub>x</sub> couples sway and yaw, and the coupled sway-roll-yaw mode on the H29 hull is {nfq['yaw_coupling_gap_pct']:.3f} % longer ({nfq['yaw_coupled_s']:.6f} s against {nfq['periods_s']['yaw']:.6f} s). Until revision X the docstring stated that the yaw is uncoupled and the result did not. The result now carries <code>yaw_coupling</code>: the yaw column of M + A(&omega;) and of K at the yaw frequency, the terms that couple ({esc(', '.join(nfq['yaw_coupled_terms']))} on this hull) and the note <q>{esc(nfq['yaw_coupling_note'])}</q> [S, T]. Revision Y solves the coupled modes in the module: <code>yaw_coupling["coupled_periods"]</code> gives sway {nfq['coupled_periods_s']['sway']:.6f} s, roll {nfq['coupled_periods_s']['roll']:.6f} s and yaw {nfq['coupled_periods_s']['yaw']:.6f} s, each within 1e-6 relative of an independent determinant root [H29, T]. The reported <code>periods["yaw"]</code> stays the uncoupled value. Revision Z adds <code>coupled_periods_6dof</code>, the full 6x6 coupling of surge-heave-pitch with sway-roll-yaw. On this hull its basis is <q>{esc(nfq['coupled_6dof_basis'])}</q>: no term of K or of M + A(&omega;) joins the two blocks, so the six periods are the block periods [H29, T].</li>
 <li><b>F42, fixed (revision AA).</b> <code>combine_mass_properties</code> took each part without a check. For parts at the origin with zero inertia, an infinite mass returned infinite total mass. Two masses of 1 kg and −1 kg returned zero total mass. Both cases gave NaN centre and inertia. A NaN part mass gave NaN total mass. The function read <code>True</code> as 1 kg and accepted negative masses. An infinite centre gave NaN inertia. No parts raised ZeroDivisionError. Each part mass is now a finite real &ge; 0, each centre a finite 3-vector and each inertia a finite 3&times;3 matrix, with a positive total; a zero-mass part is kept. Now: <code>{esc(fbd['f42_nan_mass'][:120])}</code>; <code>{esc(fbd['f42_no_parts'][:120])}</code> [S, T].</li>
 <li><b>F43, fixed (revision AA).</b> <code>tower_top_deflection</code> took the step count and the hull rotation without a check. A negative <code>steps_per_section</code> built no elements and returned zero deflection, zero raised ZeroDivisionError, and <code>True</code> was read as one step; a NaN rotation returned NaN and a boolean rotation was read as 1 rad. The step count is now a whole number &ge; 1 and the rotation three finite angles. Now: <code>{esc(fbd['f43_negative_steps'][:120])}</code>; <code>{esc(fbd['f43_boolean_rotation'][:120])}</code> [S, T].</li>
-<li><b>F45, fixed (revision AC).</b> <code>iea15_mass_basis.mass_basis</code> wrote "outside the draft tolerance", "inside it", "above" and "sinks" whatever the computed flags and signs were. With the published mass set equal to the model mass both heaves lie outside the tolerance, and the sentence said "inside it"; with the published mass 1 % above the model mass it said "-0.99 % above". Now: <code>{esc(mbd['f45_published_one_percent_above_model']['disposition'][:120])}</code> [S, T].</li>
+<li><b>F45, fixed (revision AC).</b> <code>iea15_mass_basis.mass_basis</code> wrote "outside the draft tolerance", "inside it", "above" and "sinks" whatever the computed flags and signs were. The two synthetic model masses keep Allen Table 1 fixed at 20,093 t. At equal mass both heaves lie inside the tolerance. Dividing that mass by 1.01 gives {mbd['f45_published_one_percent_above_model']['system_mass']/1000:,.3f} t, 0.99 % below Table 1. [S, T].</li>
 <li><b>F44, fixed (revision AB).</b> <code>platform_cases.to_modular_spec</code> sent any builder name other than "iea15" to the OC4 builder: "orcaflex" on an OC4 case built an OC4 model without a word, and "IEA15" on the IEA case failed with a bare KeyError. Conversion requires a builder named {' or '.join(pbd['builders'])}. Now: <code>{esc(pbd['f44_orcaflex_on_oc4'][:120])}</code> [S, T].</li>
 <li><b>F46, fixed (revision AF).</b> <code>oc3_orcaflex_spec.member_quadratic_damping</code> multiplied its inputs without a check. A NaN or infinite water density, <code>SimplCd</code>, member diameter or joint elevation gave NaN or infinite damping; a negative density, coefficient or diameter could give negative damping, which adds energy; a zero density gave zero damping; and <code>True</code> was read as a density of 1 t/m<sup>3</sup> or a C<sub>d</sub> of 1. The density is now a finite number &gt; 0, <code>SimplCd</code> a finite number &ge; 0, each diameter a finite number &gt; 0 and each joint coordinate finite. The check precedes density conversion and rejects empty member tables, invalid references, zero spans and unrepresentable damping. Examples include <code>{esc(o3['f46_nan_density'][:120])}</code>; <code>{esc(o3['f46_zero_diameter'][:120])}</code> [S, T].</li>
 <li><b>F47, fixed (revision AF).</b> <code>oc3_orcaflex_spec._linear_terms</code>, which the OC3, ITI barge and MIT/NREL TLP builders share, checked only that AddBLin is diagonal and AddCLin holds yaw alone. A negative or NaN diagonal damping entry went into the hull spec, and a NaN yaw spring into its source note. Each diagonal entry is now a finite number &ge; 0 and the yaw spring a finite number. Both matrices require six rows and six numeric entries per row. The check rejects loss of positive damping in unit conversion. One example is <code>{esc(o3['f47_negative_damping'][:120])}</code> [S, T].</li>
@@ -2175,6 +2180,10 @@ Revision AI adds the ITI barge and MIT/NREL TLP builders: their member drag
 worked by hand (H32); no defect was found.
 Revision AJ adds the OC4-DeepCwind builder: its whole-system mass, centre of
 mass and inertia aggregated by hand from four components (H33); no defect was found.
+Revision AK identifies the synthetic model masses in F45 and rejects
+unknown cost inputs. The workflow accepts project fields directly or in
+a `project` block, which takes precedence. In both forms the router handles
+`reliability` and `sensitivities` separately and replaces `result` on rerun.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

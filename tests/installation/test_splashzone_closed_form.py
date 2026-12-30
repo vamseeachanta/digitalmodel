@@ -93,3 +93,26 @@ def test_boolean_period_is_refused():
 def test_structure_without_any_load_term_is_refused():
     with pytest.raises(ValueError):
         calc.compute_splashzone_envelope(structure(area=0.0, volume=0.0), [8.0])
+
+
+def test_off_grid_period_279():
+    assert hand_hs(3, w_sub_kn=40) == pytest.approx(0.490960, abs=1e-6)
+    with pytest.raises(ValueError, match="tp_grid_s"):
+        calc.compute_splashzone_envelope(structure(w_sub_kn=40), [3.04])
+
+
+@pytest.mark.parametrize("block, field", [
+    ("mass_properties", "submerged_weight_kn"),
+    ("projected_areas", "bottom_m2"),
+    ("hydrodynamic_coefficients", "added_mass_coefficient_Ca"),
+])
+def test_incomplete_lift_279(block, field):
+    partial = structure()
+    del partial[block][field]
+    lifts = [{"item": "valid", "catalog_record": structure()},
+             {"item": "partial", "catalog_record": partial}]
+    good, missing = calc.compute_splashzone_set(lifts, [8], {"hs_by_tp": {"8.0": 2.5}})
+    assert good["combined_hs_by_tp"]["8.0"] == 2.5
+    assert missing["item"] == "partial" and missing["status"] == "NOT_EVALUATED"
+    assert field in missing["reason"]
+    assert missing["combined_hs_by_tp"] == {"8.0": None}

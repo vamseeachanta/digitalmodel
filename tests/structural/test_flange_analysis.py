@@ -259,6 +259,7 @@ def test_workflow_emits_consistent_csv_json_and_deterministic_html(
                 assert not attrs.get("src") and not attrs.get("href")
 
     case["design"]["Sn_seating"] = neck_allowable
+    case["outputs"] = {"overwrite": True}
     case["source"] = {"title": "Published vendor example", "pages": "12-14"}
     cfg = {"basename": "flange_analysis", "_config_dir_path": str(tmp_path),
            "_config_file_path": str(tmp_path / "input.yml"),
@@ -390,3 +391,25 @@ def test_tapered_hub_rating_against_published_stress_response(case):
             assert result["conditions"][condition][name] == pytest.approx(stress * ratio, rel=0.001)
     assert result["screening_status"] == "pass"
     assert result["governing_check"] == "seating.average_HT"
+
+
+def test_protect_flange_outputs_279(case, tmp_path):
+    from digitalmodel.structural.flange_analysis.workflow import router
+
+    def run(pressure, overwrite=False):
+        inputs = deepcopy(case)
+        inputs["design"]["P"] = pressure
+        if overwrite:
+            inputs["outputs"] = {"overwrite": overwrite}
+        return router({"flange_analysis": inputs, "_config_dir_path": tmp_path})
+
+    failed = run(600)
+    folder = tmp_path / "results/flange_analysis"
+    saved = {p: p.read_bytes() for p in folder.iterdir()}
+    assert len(saved) == 3
+    for flag in (False, "false"):
+        with pytest.raises((FileExistsError, ValueError)):
+            run(100, flag)
+        assert all(p.read_bytes() == data for p, data in saved.items())
+    assert failed["screening_status"] == "fail"
+    assert run(100, True)["screening_status"] == "pass"

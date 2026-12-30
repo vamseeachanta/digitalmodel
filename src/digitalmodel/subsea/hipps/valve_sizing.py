@@ -66,6 +66,11 @@ def _nonnegative(**values: float) -> None:
             raise ValueError(f"{name} must be finite and nonnegative")
 
 
+def _choked(drop: float, limit: float) -> bool:
+    """Include equality within roundoff of the pressure-drop calculation."""
+    return drop >= limit or math.isclose(drop, limit, rel_tol=4 * math.ulp(1.0))
+
+
 def liquid_capacity(
     *, coefficient: float, p_upstream: float, p_downstream: float,
     specific_gravity: float, unit_constant: float, piping_factor: float,
@@ -120,7 +125,7 @@ def liquid_capacity(
     drop = p_upstream - p_downstream
     effective = min(drop, limit)
     if coefficient == 0 or effective == 0:
-        return ValveCapacity(0.0, effective, drop >= limit)
+        return ValveCapacity(0.0, effective, _choked(drop, limit))
     rate = unit_constant * piping_factor * coefficient * math.sqrt(
         effective / specific_gravity
     )
@@ -128,7 +133,7 @@ def liquid_capacity(
     # Positive factors imply positive q (Handbook, 6th ed., 2023, §5.8.3).
     if rate == 0:
         raise ValueError("liquid capacity underflow; rescale the input units")
-    return ValveCapacity(rate, effective, drop >= limit)
+    return ValveCapacity(rate, effective, _choked(drop, limit))
 
 
 def required_liquid_coefficient(*, rate: float, **inputs: float) -> float:
@@ -190,7 +195,7 @@ def gas_mass_capacity(
     rate = unit_constant * piping_factor * coefficient * expansion * math.sqrt(
         effective * p_upstream * density
     )
-    return ValveCapacity(rate, effective * p_upstream, ratio >= choked_ratio)
+    return ValveCapacity(rate, effective * p_upstream, _choked(ratio, choked_ratio))
 
 
 def stroke_time(*, stroke_length: float, actuator_speed: float) -> float:

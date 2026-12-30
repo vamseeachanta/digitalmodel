@@ -87,7 +87,7 @@ _BASE_CASE_YML = (
 
 # #7105: an infinite rating gave a NaN LCOE and an infinite cost an infinite one;
 # NaN was already refused by the range constraints.
-_FINITE = ConfigDict(allow_inf_nan=False)
+_FINITE = ConfigDict(allow_inf_nan=False, extra="forbid")
 
 
 def _checked_number(value: Any, info: Any) -> Any:

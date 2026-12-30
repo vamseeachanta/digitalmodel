@@ -101,6 +101,15 @@ def test_api_replay_matches_morison_hand_calculation():
     assert_morison_oracle(builder().calculate()["morison"])
 
 
+def test_inertia_only_shear_has_reproducible_report_precision():
+    # The inertia term peaks at sin(theta) = 1. Last-bit differences in the
+    # numerical integral must not change the report bytes across platforms.
+    for row in builder().calculate_morison()["codes"]:
+        cm, fk = (CM_DNV, 1.0) if row["code"] == DNV else (1.2, 0.95)
+        force = RHO * cm * math.pi * D**2 / 4 * fk * SI
+        assert row["inertia_only_n"] == round(force, 9)
+
+
 def test_morison_report_ignores_last_bit_roundoff(tmp_path, monkeypatch):
     report = builder()
     raw = report.calculate()
