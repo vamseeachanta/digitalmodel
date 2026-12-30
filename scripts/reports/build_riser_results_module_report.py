@@ -367,13 +367,17 @@ def _check_destination(directory, names):
 
 
 def build(output_dir):
-    # samefile compares the directory itself, not its spelling: on Windows Path.cwd() keeps a
-    # junction or 8.3 short name that resolve() expands, so a path comparison misses (#8801).
-    target = Path(output_dir)
-    if not str(output_dir).strip() or (target.exists() and target.samefile(".")):
+    """Write to a nonblank text path naming a directory other than the working directory."""
+    # Resolve missing/.. before mkdir can make it reachable. Compare directory
+    # identities because the working directory can have a junction or short name.
+    path = Path(output_dir)
+    output_dir = path.resolve()
+    if not str(path).strip() or (output_dir.exists() and output_dir.samefile(".")):
         raise ValueError("--output-dir must name a nonblank directory other than the working directory")
+    # Resolve only the parent for this check so the final link stays visible.
+    if (path.parent.resolve() / path.name).is_symlink():
+        raise ValueError("--output-dir cannot use symlinks for the report or its files")
     data = calculate()
-    output_dir = Path(output_dir)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
     _check_destination(output_dir, outputs)

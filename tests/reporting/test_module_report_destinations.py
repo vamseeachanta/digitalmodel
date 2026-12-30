@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.parametrize("module", ["control_systems", "foam_system", "riser_study", "riser_results"])
-@pytest.mark.parametrize("destination", ["", "  ", "."])
+@pytest.mark.parametrize("destination", ["", "  ", ".", "missing/.."])
 def test_bad_destination_preserves_readme(tmp_path, module, destination):
     work = tmp_path / "work"
     work.mkdir()
@@ -33,13 +33,15 @@ def test_bad_destination_preserves_readme(tmp_path, module, destination):
     assert result.returncode != 0 and "output-dir" in result.stderr
 
 
-@pytest.mark.parametrize("collision", ["unrelated", "edited", "foreign", "symlink", "manifest-link"])
+@pytest.mark.parametrize("collision", [
+    "unrelated", "missing-parent", "edited", "foreign", "symlink", "manifest-link",
+])
 def test_riser_destination_checked_before_any_write(tmp_path, collision):
     from scripts.reports import build_riser_results_module_report as report
     from scripts.reports import build_riser_study_module_report as other
 
     out = tmp_path / "report"
-    if collision == "unrelated":
+    if collision in {"unrelated", "missing-parent"}:
         out.mkdir()
         (out / "README.md").write_bytes(b"local notes")
     elif collision == "foreign":
@@ -57,8 +59,20 @@ def test_riser_destination_checked_before_any_write(tmp_path, collision):
 
     before = {p.name: p.read_bytes() for p in out.iterdir()}
     with pytest.raises(ValueError, match="output-dir"):
-        report.build(out)
+        report.build(out / "missing" / ".." if collision == "missing-parent" else out)
     assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+def test_riser_destination_cannot_hide_a_directory_link(tmp_path):
+    from scripts.reports import build_riser_results_module_report as report
+
+    out = tmp_path / "report"
+    out.mkdir()
+    (tmp_path / "link").symlink_to(out, target_is_directory=True)
+    with pytest.raises(ValueError, match="output-dir"):
+        report.build(tmp_path / "missing" / ".." / "link")
+    assert not (tmp_path / "missing").exists()
+    assert list(out.iterdir()) == []
 
 
 BUILDERS = ["control_systems", "foam_system", "riser_study", "riser_results"]
@@ -119,9 +133,12 @@ ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifes
 
 # Accepted domain of output_dir: a nonblank str or os.PathLike naming a directory other than
 # the working directory. Non-path values are refused by Path() before any write.
-NOT_PATHS = [None, True, np.bool_(True), np.int64(1), np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
-             datetime.datetime(2026, 1, 1), datetime.timedelta(seconds=1), 1 + 2j, float("nan"),
-             np.ma.masked, b".", "a\x00b", "\t\n"]
+NOT_PATHS = [
+    None, True, np.bool_(True), np.int32(1), np.int64(1), np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), datetime.date(2026, 1, 1), datetime.time(),
+    datetime.datetime(2026, 1, 1), datetime.timedelta(seconds=1), 1 + 2j, float("nan"),
+    np.ma.masked, np.ma.masked_all((2, 1)), b".", "a\x00b", "\t\n",
+]
 
 
 @pytest.mark.parametrize("module", BUILDERS)
@@ -133,3 +150,13 @@ def test_non_path_destination_is_refused_before_any_write(tmp_path, monkeypatch,
     with pytest.raises((TypeError, ValueError)):
         _build(module, tmp_path, value)
     assert list(work.iterdir()) == []
+
+
+@pytest.mark.parametrize("value", [*NOT_PATHS, ""], ids=repr)
+def test_non_path_foam_scratch_is_refused_before_any_write(tmp_path, monkeypatch, value):
+    from scripts.reports import build_foam_system_module_report as report
+
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises((TypeError, ValueError)):
+        report.build(value, tmp_path / "report")
+    assert list(tmp_path.iterdir()) == []

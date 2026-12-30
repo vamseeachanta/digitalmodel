@@ -134,6 +134,11 @@ def test_reviewed_baseline_survives_squash(report):
     else:
         changed = "src/digitalmodel/common/limits.py"
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
+    if report == "pipelay":
+        # The weld-repair examples changed after review (#9512). Verify both versions.
+        path = "src/digitalmodel/installation/pipelay/docs/agent-pack.md"
+        assert sources[path] == hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+        sources[path] = "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d"
     # Pin the reviewed dependencies independently of the rebuilt manifests.
     # Process diagrams was reviewed again after the validator correction (#9383).
     sources[changed] = {

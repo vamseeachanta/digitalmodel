@@ -256,14 +256,14 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 """
 
 def build(output_dir):
-    """Write deterministic artifacts and bind their bytes in a manifest."""
-    # samefile compares the directory itself, not its spelling: on Windows Path.cwd() keeps a
-    # junction or 8.3 short name that resolve() expands, so a path comparison misses (#8801).
-    target = Path(output_dir)
-    if not str(output_dir).strip() or (target.exists() and target.samefile(".")):
+    """Write to a nonblank text path naming a directory other than the working directory."""
+    # Resolve missing/.. before mkdir can make it reachable. Compare directory
+    # identities because the working directory can have a junction or short name.
+    path = Path(output_dir)
+    output_dir = path.resolve()
+    if not str(path).strip() or (output_dir.exists() and output_dir.samefile(".")):
         raise ValueError("--output-dir must name a nonblank directory other than the working directory")
     data = calculate()
-    output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}

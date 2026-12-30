@@ -7,6 +7,7 @@ Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; every rate is synthetic, none is taken
 from a standard.
 """
+from os import fspath
 from pathlib import Path
 import sys
 
@@ -19,7 +20,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="500e789be6c7e7b3e87af312947fa8967c471b71",
+    reviewed_revision="490a90528f5e1ad65b1ad747a1e99f600d37ebcd",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -378,11 +379,14 @@ def sections(data):
 
 
 def build(scratch, output_dir):
-    """Write the five deliverables."""
-    # samefile compares the directory itself, not its spelling: on Windows Path.cwd() keeps a
-    # junction or 8.3 short name that resolve() expands, so a path comparison misses (#8801).
-    target = Path(output_dir)
-    if not str(output_dir).strip() or (target.exists() and target.samefile(".")):
+    """Use nonblank text paths for scratch outside the checkout and output distinct from cwd."""
+    if not fspath(scratch).strip():
+        raise ValueError("--scratch must name a nonblank directory outside the checkout")
+    # Resolve missing/.. before mkdir can make it reachable. Compare directory
+    # identities because the working directory can have a junction or short name.
+    path = Path(output_dir)
+    output_dir = path.resolve()
+    if not str(path).strip() or (output_dir.exists() and output_dir.samefile(".")):
         raise ValueError("--output-dir must name a nonblank directory other than the working directory")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
