@@ -1,6 +1,7 @@
 """Single span on seabed natural frequency with Leff, DNV-RP-F105 (2006) (#7298).
 
-Assumed F105 (February 2006) Sec. 6.7.2 and Table 6-1 coefficient convention:
+F105 (February 2006) Sec. 6.7.2 (p. 32) with Table 6-1 (p. 33), column "single span
+on seabed" (https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2006-02/RP-F105.pdf):
     f1 = C1 sqrt(1 + CSF) sqrt(EI / (me Leff^4)) sqrt(1 + Seff / Pcr + C3 (delta/D)^2)
     Pcr = (1 + CSF) C2 pi^2 EI / Leff^2,  C1 = 3.56, C2 = 4.0
 with Leff from Sec. 6.7.9 (test_free_span_effective_span_7298.py).
@@ -58,7 +59,14 @@ def test_hand_frequencies_with_leff():
     assert out["fn_IL_hz"] == out["in_line"]["fn_hz"]
     assert out["status"] == "incomplete"
     assert "Table 6-1" in out["source"] and "Sec. 6.7.9" in out["source"]
-    assert "Table 6-1 assumed" in out["source"]
+    assert "Table 6-1 (p. 33), February 2006 edition" in out["source"]
+
+
+def test_coefficients_are_the_printed_table_6_1_seabed_column():
+    # Table 6-1, p. 33, single span on seabed: C1 3.56, C2 4.0 (C3 0.4 unused, no sag).
+    from digitalmodel.subsea.pipeline.free_span import span_cases
+    assert (span_cases.SEABED_SPAN_C1, span_cases.SEABED_SPAN_C2) == (3.56, 4.0)
+    assert "Pcr = (1 + CSF) C2 pi^2 EI / Leff^2" in span_cases.SEABED_SPAN_SOURCE
 
 
 @pytest.mark.parametrize("force", [math.nan, math.inf, -math.inf, None])

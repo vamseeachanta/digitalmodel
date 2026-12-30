@@ -1,1 +1,1 @@
-- Free-span cases: `seabed_span_onset_for_case` screens VIV onset with Leff frequencies and Uc + Uw in both directions. The simplified model assumes the DNV-RP-F105 (2006) Sec. 4.3.5 and 4.4.6 mappings (#7298).
+- Free-span cases: `seabed_span_onset_for_case` screens VIV onset with Leff frequencies and Uc + Uw in both directions. Onset follows DNV-RP-F105 (February 2006) Sec. 4.3.5 (in-line) and Sec. 4.4.4 with the Sec. 4.4.6 proximity factor (cross-flow); the trench factor is assumed 1 (#7298).
