@@ -145,3 +145,94 @@ def test_valid_tension_demand(demand):
     expected = int(demand) * 1.67 / 6978
     assert chain["utilisation_with_sf"] == round(expected, 4)
     assert chain["passes"] is (expected <= 1)
+
+
+_REPO = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize(("workflow_id", "block", "keys"), [
+    ("tubular-design-envelope", ("tubular_design", "outputs"),
+     ["envelope_csv", "summary_json", "directory"]),
+    ("jacket-member-joint-checks", ("jacket_checks", "output"),
+     ["members_csv", "joints_csv", "summary_json"]),
+    ("wall-thickness-quickcheck", ("wall_thickness", "quickcheck"),
+     ["output_json", "output_html", "output_csv"]),
+    ("api579-dent-screen", ("dent_assessment",), ["output_dir"]),
+])
+def test_every_output_field_is_confined(tmp_path, workflow_id, block, keys):
+    for key in keys:
+        saved = tmp_path / f"{key}.saved"
+        saved.write_bytes(b"four")
+        cfg = _example(workflow_id)
+        if workflow_id == "wall-thickness-quickcheck":
+            cache = _REPO / "examples/workflows/wall-thickness-quickcheck/data/quickcheck_cache.json"
+            cfg["wall_thickness"]["quickcheck"]["cache"] = str(cache)
+        override = {key: str(saved)}
+        for name in reversed(block):
+            override = {name: override}
+        env = run_workflow(workflow_id, cfg=cfg, params=override, verify_reproducible=True)
+        assert saved.read_bytes() == b"four", key
+        assert env.status == "error" and key in env.warnings[0], (key, env.warnings)
+        assert env.determinism == {"result_hash": None, "reproducible": None}
+
+
+@pytest.mark.parametrize("destination", ["/abs/x.csv", r"C:\x.csv", "../x.csv", " "])
+def test_list_output_destination_is_confined(destination):
+    from digitalmodel.workflow_api.runner import _confine_outputs
+
+    with pytest.raises(ValueError, match="files"):
+        _confine_outputs({"outputs": {"files": ["ok.csv", destination]}}, _REPO)
+
+
+def test_non_path_output_settings_are_kept():
+    from digitalmodel.workflow_api.runner import _confine_outputs
+
+    cfg = {"overwrite": {"output": True},
+           "outputs": {"charts": {"enabled": False}, "tables": ["csv", "json"],
+                       "directory": "results/x", "note_md": "note.md"},
+           "render": {"output_pattern": "case_{index}"}}
+    _confine_outputs(cfg, _REPO)
+    assert cfg["outputs"]["tables"] == ["csv", "json"]
+
+
+def _riser_cfg():
+    cfg = _example("api-rp-2rd-riser")
+    inputs = cfg["code_check"]["inputs"]
+    inputs["pressure_diff_MPa"] = [0.0, 0.0, 0.0]
+    inputs["effective_tension_kN"] = [900.0, 1200.0, 6500.0]
+    return cfg
+
+
+def _riser_check(tmp_path, tension=None):
+    cfg = _riser_cfg()
+    if tension is not None:
+        cfg["code_check"]["inputs"]["effective_tension_kN"] = tension
+    out = engine(cfg=cfg, embed=True, root_folder=str(tmp_path), log_to_file=False)
+    return out["code_check"]
+
+
+@pytest.mark.parametrize("tension", [
+    None, np.array([900, 1200, 6500], dtype=np.int32), [900, 1200, np.int32(6500)],
+])
+def test_riser_6500_kn_fails(tmp_path, tension):
+    # sqrt((T/Ty)^2 + (M/Mp)^2) / 0.67, Ty = 448 MPa x A = 8,854.981 kN,
+    # Mp = 448 MPa x (D^3 - d^3) / 6 = 700.621 kN.m, T = 6,500 kN, M = 220 kN.m.
+    check = _riser_check(tmp_path, tension)
+    assert check["governing_utilisation"] == pytest.approx(1.1916, abs=5e-5)
+    assert check["pass"] is False
+    assert run_workflow("api-rp-2rd-riser", cfg=_riser_cfg()).status == "ok"
+
+
+@pytest.mark.parametrize("tension", [
+    [900, 1200, False], [900, 1200, np.bool_(False)], True, False,
+    [900, 1200, None], [900, 1200, np.nan], [900, 1200, np.inf],
+    [900, 1200, "6500"], [900, 1200, 6500j], [900, 1200, np.timedelta64(6500, "s")],
+    [900, 1200, np.datetime64("2026-01-01")], np.ma.array([900, 1200, 6500], mask=[0, 0, 1]),
+    np.array([True, True, False]),
+])
+def test_riser_invalid_tension_cannot_pass(tension):
+    env = run_workflow("api-rp-2rd-riser", cfg=_riser_cfg(), verify_reproducible=True,
+                       params={"code_check": {"inputs": {"effective_tension_kN": tension}}})
+    assert env.status == "error", env.result
+    assert "effective_tension_kN" in env.warnings[0]
+    assert env.determinism == {"result_hash": None, "reproducible": None}

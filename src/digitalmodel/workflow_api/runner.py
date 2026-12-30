@@ -178,38 +178,77 @@ def _retain_failure(
         exc.add_note(f"Failure metadata could not be recorded ({type(error).__name__})")
 
 
-def _confine_outputs(value, root: Path, parent: str | None = None) -> None:
-    """Walk a copied configuration under the resolved embed root.
+# Routers resolve these against the working folder, so they are rebased onto the root.
+_REBASED_OUTPUTS = frozenset({"output_dir", "output_path", "output_file", "result_folder"})
+# These must be present as text whenever their key is given.
+_REQUIRED_TEXT_OUTPUTS = frozenset(
+    {"summary_json", "line_tensions_csv", "output_directory"}
+)
 
-    Summary and tension files, output_directory and outputs.directory require
-    nonblank relative text without parent traversal. Their routers resolve
-    them under the embed root or its results folder. Other output path keys
-    accept text or Path objects confined to the root.
+
+def _is_destination(parent: str | None, key: str) -> bool:
+    """Name every output field of the registered examples by one rule.
+
+    Any text under an ``output`` or ``outputs`` block (summary, CSV, HTML,
+    Markdown, JSON and directory fields), any key starting with ``output``
+    and a parametric ``manifest`` is a destination.
+    """
+    return (
+        parent in {"output", "outputs"}
+        or key.startswith("output")
+        or key in {"summary_json", "line_tensions_csv", "manifest"}
+    )
+
+
+def _relative_destination(key: str, child: object) -> None:
+    """Refuse anything but nonblank relative text without parent traversal."""
+    if isinstance(child, Path):
+        child = str(child)
+    if not isinstance(child, str) or not child.strip() or "\x00" in child:
+        raise ValueError(f"{key} requires a relative path")
+    path = PureWindowsPath(child)
+    if path.anchor or ".." in path.parts:
+        raise ValueError(f"{key} must stay inside the workflow directory")
+
+
+def _confine_outputs(value, root: Path, parent: str | None = None) -> None:
+    """Walk a copied configuration and keep every destination under the root.
+
+    Destinations (see ``_is_destination``) with text values, or lists of
+    text, require nonblank relative text without parent traversal; the
+    routers resolve them under the embed root. Summary, tension and
+    output-directory fields also refuse a non-text value. ``output_dir``,
+    ``output_path``, ``output_file`` and ``result_folder`` accept text or
+    Path objects and are rewritten as absolute paths inside the root.
+    Booleans such as ``overwrite.output`` and nested mappings are not paths.
     """
     if isinstance(value, dict):
         for key, child in value.items():
-            file_output = key in {"summary_json", "line_tensions_csv"}
-            directory_output = key == "output_directory" or (
-                parent == "outputs" and key == "directory"
-            )
-            if file_output or directory_output:
-                if not isinstance(child, str) or not child.strip() or "\x00" in child:
-                    raise ValueError(f"{key} requires a relative path")
-                path = PureWindowsPath(child)
-                if path.anchor or ".." in path.parts or (file_output and not path.name.strip()):
-                    raise ValueError(f"{key} must stay inside the workflow directory")
-            elif key in {"output_dir", "output_path", "output_file", "result_folder"}:
+            key = str(key)
+            if key in _REBASED_OUTPUTS:
                 if not isinstance(child, (str, Path)) or not str(child).strip():
                     raise ValueError(f"{key} requires a nonempty path")
                 destination = (root / child).resolve()
                 if not destination.is_relative_to(root):
                     raise ValueError(f"{key} must stay inside the workflow directory")
                 value[key] = str(destination)
+            elif key in _REQUIRED_TEXT_OUTPUTS or (parent == "outputs" and key == "directory") or (
+                _is_destination(parent, key) and isinstance(child, (str, Path))
+            ):
+                _relative_destination(key, child)
+                if key in {"summary_json", "line_tensions_csv"} and not PureWindowsPath(child).name.strip():
+                    raise ValueError(f"{key} must name a file")
+            elif _is_destination(parent, key) and isinstance(child, (list, tuple)):
+                for item in child:
+                    if isinstance(item, (str, Path)):
+                        _relative_destination(key, item)
+                    else:
+                        _confine_outputs(item, root, key)
             else:
                 _confine_outputs(child, root, key)
     elif isinstance(value, (list, tuple)):
         for item in value:
-            _confine_outputs(item, root)
+            _confine_outputs(item, root, parent)
 
 
 def _run_once(

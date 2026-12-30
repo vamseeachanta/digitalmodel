@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.orcaflex.code_check_engine import (
     APIRP2RDInput,
@@ -302,17 +303,18 @@ def _array_like(value: Any, size: int, display_name: str) -> np.ndarray:
 
 
 def _float_array(value: Any, display_name: str) -> np.ndarray:
-    if isinstance(value, np.ndarray):
-        values = value
-    elif isinstance(value, (list, tuple)):
-        values = np.array(value, dtype=float)
-    else:
-        values = np.array([value], dtype=float)
-    values = values.astype(float)
+    """Return a one-dimensional array of finite real numbers.
+
+    Accepts a real scalar, a list or tuple of real numbers or a numeric array.
+    ``finite_values`` refuses booleans, NumPy booleans, masked entries, NaN,
+    infinity, None, time values, complex values and text before the float cast,
+    so ``False`` cannot become a 0 kN demand.
+    """
+    if not isinstance(value, (np.ndarray, list, tuple)):
+        value = [value]
+    values = finite_values(f"code_check inputs.{display_name}", value)
     if values.ndim != 1:
         raise ValueError(f"code_check inputs.{display_name} must be one-dimensional")
-    if not np.isfinite(values).all():
-        raise ValueError(f"code_check inputs.{display_name} must be finite")
     return values
 
 

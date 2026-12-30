@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import Field, StrictFloat, model_validator
 
+from digitalmodel.common.validate import positive
 from digitalmodel.reporting import ReportDataModel
 
 DOF_NAMES = ["surge", "sway", "heave", "roll", "pitch", "yaw"]
@@ -70,10 +71,20 @@ class RollDampingData(ReportDataModel):
 
     @property
     def peak_index(self) -> Optional[int]:
-        if self.peak_roll_rao_period is not None:
-            for index, period in enumerate(self.periods_s):
-                if math.isclose(period, self.peak_roll_rao_period):
-                    return index
+        """Index of the sample at the peak roll RAO period, or None.
+
+        The peak period must be a finite positive real number in seconds
+        (``digitalmodel.common.validate.positive``). Zero, negative, infinite
+        (the zero-frequency limit), NaN, boolean and missing periods match
+        no sample, so no resonance damping is inferred from them.
+        """
+        try:
+            peak = positive("peak_roll_rao_period", self.peak_roll_rao_period)
+        except (TypeError, ValueError):
+            return None
+        for index, period in enumerate(self.periods_s):
+            if math.isclose(period, peak):
+                return index
         return None
 
     @property

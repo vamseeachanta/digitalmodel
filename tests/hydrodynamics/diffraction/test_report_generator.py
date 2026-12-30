@@ -623,3 +623,20 @@ def test_optional_peak_damping(peak, expected):
     assert expected in _build_roll_damping_html(rd, "cdn")
     warnings = generate_executive_warnings(DiffractionReportData(vessel_name="Box", roll_damping=rd))
     assert any("damping" in warning.lower() for warning in warnings)
+
+
+@pytest.mark.parametrize("peak", [math.inf, 0.0, -8.0, math.nan, True])
+def test_invalid_peak_period_infers_no_resonance_damping(tmp_path, peak):
+    # Periods [inf, 8] s: the zero-frequency sample would match an infinite peak.
+    periods = [peak if isinstance(peak, float) and not math.isnan(peak) else math.inf, 8.0]
+    rd = RollDampingData(frequencies_rad_s=[0.0, math.pi / 4], periods_s=periods,
+                         roll_damping_percent_critical=[3.0, 1.0], B_44=[0.0, 200.0],
+                         A_44=[1000.0, 1000.0], C_44=10000.0, I_44=9000.0,
+                         peak_roll_rao_period=peak)
+    assert rd.peak_index is None and rd.peak_damping is None
+    html = generate_diffraction_report(
+        DiffractionReportData(vessel_name="Box", roll_damping=rd), tmp_path / "r.html"
+    ).read_text(encoding="utf-8")
+    row = html.split("Roll Damping at Resonance")[1].split("</tr>")[0]
+    assert "3.00% critical" not in row and ">OK<" not in row
+    assert "NOT EVALUATED" in row
