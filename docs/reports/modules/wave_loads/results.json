@@ -59,6 +59,7 @@
         "period_s": 13.198348,
         "theory": "stream_function"
       },
+      "combined_chart_region": "stokes_5th",
       "current_profile": "power_1_7",
       "inline_current_m_s": 0.96071196,
       "kc": 57.134816,
@@ -88,6 +89,7 @@
         "period_s": 13.198348,
         "theory": "stream_function"
       },
+      "combined_chart_region": "stokes_5th",
       "current_profile": "power_1_7",
       "inline_current_m_s": 0.96071196,
       "kc": 57.134816,
@@ -117,6 +119,7 @@
         "period_s": 13.221883,
         "theory": "stream_function"
       },
+      "combined_chart_region": "stokes_5th",
       "current_profile": "slab",
       "inline_current_m_s": 1.0,
       "kc": 57.134816,
@@ -146,6 +149,7 @@
         "period_s": 13.221883,
         "theory": "stream_function"
       },
+      "combined_chart_region": "stokes_5th",
       "current_profile": "slab",
       "inline_current_m_s": 1.0,
       "kc": 57.134816,
@@ -175,6 +179,7 @@
         "period_s": 13.221883,
         "theory": "stream_function"
       },
+      "combined_chart_region": "stokes_5th",
       "current_profile": "slab",
       "inline_current_m_s": 1.0,
       "kc": 48.564594,
@@ -204,6 +209,7 @@
         "period_s": 13.221883,
         "theory": "stream_function"
       },
+      "combined_chart_region": "stokes_5th",
       "current_profile": "slab",
       "inline_current_m_s": 1.0,
       "kc": 48.564594,
@@ -233,6 +239,7 @@
         "period_s": 13.221883,
         "theory": "airy"
       },
+      "combined_chart_region": "stokes_5th",
       "current_profile": "slab",
       "inline_current_m_s": 1.0,
       "kc": 47.683998,
@@ -262,6 +269,7 @@
         "period_s": 12.6,
         "theory": "stream_function"
       },
+      "combined_chart_region": "stream_function",
       "current_profile": "slab",
       "inline_current_m_s": 0.0,
       "kc": 57.134816,
@@ -291,6 +299,7 @@
         "period_s": 13.198348,
         "theory": "stream_function"
       },
+      "combined_chart_region": "stokes_5th",
       "current_profile": "power_1_7",
       "inline_current_m_s": 0.96071196,
       "kc": 57.134816,
@@ -354,6 +363,8 @@
       "period_s": 8.0,
       "theory": "airy"
     },
+    "nu_m2_s": 1.19e-06,
+    "reynolds": 686557.2433,
     "theory_reference_case": "stream_function",
     "u_max_m_s": 0.8170031195,
     "wavelength_m": 96.02558194

@@ -129,12 +129,10 @@ def escort_force(
         steering force exceeds the tug's direct bollard pull.
     """
     # #5364: refuse NaN and values with no physical meaning.
-    v = float(drag_coefficient)
-    if not (math.isfinite(v) and v >= 0):
-        raise ValueError(f"drag_coefficient must be finite and >= 0, got {drag_coefficient!r}")
-    v = float(lift_coefficient)
-    if not (math.isfinite(v) and True):
-        raise ValueError(f"lift_coefficient must be finite, got {lift_coefficient!r}")
+    drag_coefficient = _finite("drag_coefficient", drag_coefficient)
+    lift_coefficient = _finite("lift_coefficient", lift_coefficient)
+    if drag_coefficient < 0:
+        raise ValueError(f"drag_coefficient must be >= 0, got {drag_coefficient!r}")
     # #7113 F1: NaN or inf speed, area or bollard pull gave a NaN or inf force
     # and a True exceeds flag.
     speed_kn = _finite("speed_kn", speed_kn)

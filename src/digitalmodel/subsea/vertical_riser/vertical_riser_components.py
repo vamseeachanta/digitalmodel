@@ -15,6 +15,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_model_components import (
 )
 from digitalmodel.infrastructure.base_solvers.viv.shear7_model_components import Shear7ModelComponents
 from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
+from digitalmodel.common import validate
 from digitalmodel.common.units import KPA_PER_PSI
 
 
@@ -106,6 +107,24 @@ class VerticalRiser:
             self.riser_name = "vertical"
 
     def calculate_joint_properties(self):
+        """Build the stack components after checking all measured rows.
+
+        Length (ft) and dry weight (kip) must be positive finite real numbers.
+        Wet weight (kip) must be finite and may be negative for a buoyant line.
+        Calculated rows do not require these measurements.
+        """
+        # Check the original cells before unit conversion can turn flags into
+        # numbers or leave a partially populated list on a failed stack build.
+        for _, joint in self.riser_joints.iterrows():
+            if joint.get("Weight Method") == "measured":
+                name = joint["Component"]
+                try:
+                    validate.positive(f"{name} Length", joint.get("Length"))
+                    validate.positive(f"{name} Dry wt.", joint.get("Dry wt."))
+                    validate.finite(f"{name} Wet wt.", joint.get("Wet wt."))
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+
         for row_index in range(0, len(self.riser_joints)):
             self.get_fea_properties(row_index)
 

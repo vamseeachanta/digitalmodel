@@ -13,5 +13,10 @@
     "change": "Resolve the surface wave load in deep water. Check peak shear and moment with eight points per panel.",
     "date": "2026-12-27",
     "revision": "C"
+  },
+  {
+    "change": "Separate chart selections from solver methods, apply design wave ratios to sea state inputs and add a regression test for peak shear and moment with the tabulated current integration from #9079.",
+    "date": "2026-12-28",
+    "revision": "D"
   }
 ]

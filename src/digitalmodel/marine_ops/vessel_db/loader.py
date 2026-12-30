@@ -28,7 +28,8 @@ from typing import Any, Iterable, Optional
 # Canonical dimension key -> set of accepted source aliases (exact, lowercased).
 _ALIASES: dict[str, set[str]] = {
     "loa": {"loa", "loa_m", "length_overall_m", "length_oa_m", "length_m", "loa_length_m"},
-    "lbp": {"lbp", "lbp_m", "length_bp_m", "lpp_m", "lpp", "length_between_perpendiculars_m", "lwl_m"},
+    "lbp": {"lbp", "lbp_m", "length_bp_m", "lpp_m", "lpp", "length_between_perpendiculars_m"},
+    "lwl": {"lwl", "lwl_m", "length_waterline_m"},
     "beam": {"beam", "beam_m", "breadth_m", "beam_moulded_m", "beam_wl_m", "breadth"},
     "depth": {"depth", "depth_m", "hull_depth_m", "depth_moulded_m", "moulded_depth_m"},
     "draft": {"draft", "draft_m", "draft_operating_m", "draft_design_m", "operating_draft_m",

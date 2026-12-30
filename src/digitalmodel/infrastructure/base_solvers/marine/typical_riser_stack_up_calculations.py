@@ -1,3 +1,6 @@
+from numbers import Integral
+
+from digitalmodel.common import validate
 from digitalmodel.units import Q_
 
 
@@ -177,6 +180,48 @@ class TypicalRiserStackUpCalculations:
         self.evaluate_effective_tension()
         self.evaluate_stretch_in_riser()
 
+    def _assembly_masses(self, stack_index, joint_index):
+        """Return dry and submerged kg/m at zero-based integer row positions.
+
+        The auxiliary flag is numeric 0 or 1. A precomputed stack without
+        the flag column has no attached lines. Each included component needs
+        finite real masses, positive dry and signed submerged. Measured
+        carriers already include their lines.
+        """
+        model = self.riser_model
+        try:
+            for name, index, table in (
+                ("stack_index", stack_index, model.stack_up_table),
+                ("joint_index", joint_index, model.riser_joints),
+            ):
+                validate.in_range(name, index, 0, len(table) - 1)
+                if not isinstance(index, Integral):
+                    raise ValueError(f"{name} must be an integer")
+
+            row = model.stack_up_table.iloc[stack_index]
+            flag = validate.in_range("Aux Lines Present", row.get("Aux Lines Present", 0), 0, 1)
+            if flag not in (0, 1):
+                raise ValueError("Aux Lines Present must be 0 or 1")
+
+            joint = model.riser_joints.iloc[joint_index]
+            indices = [joint_index]
+            if (flag == 1 and joint.get("Weight Method") == "calculated"
+                    and joint["Joint Type"] != "auxiliary_line"):
+                indices.extend(i for i, kind in enumerate(model.riser_joints["Joint Type"])
+                               if kind == "auxiliary_line")
+
+            dry = wet = 0.0
+            for i in indices:
+                pipe = model.pipe_properties[i]["section_properties"]["pipe"]
+                name = pipe["Name"]
+                dry += validate.positive(f"{name} MassPerUnitLength", pipe.get("MassPerUnitLength"))
+                wet += validate.finite(
+                    f"{name} wet_weight_per_unit_length", pipe.get("wet_weight_per_unit_length")
+                )
+            return validate.positive("assembly dry mass", dry), validate.finite("assembly wet mass", wet)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
     def assign_key_properties_to_df(self):
         import math
 
@@ -190,24 +235,13 @@ class TypicalRiserStackUpCalculations:
                         "Component"
                     ]
                 ):
+                    dry, wet = self._assembly_masses(stack_item_index, joint_index)
                     self.stack_up_properties_df.loc[
                         stack_item_index, "dry_weight_per_unit_length"
-                    ] = (
-                        self.riser_model.pipe_properties[joint_index][
-                            "section_properties"
-                        ]["pipe"]["MassPerUnitLength"]
-                        / 1000
-                        * 9.81
-                    )
+                    ] = dry * 9.81 / 1000
                     self.stack_up_properties_df.loc[
                         stack_item_index, "wet_weight_per_unit_length"
-                    ] = (
-                        self.riser_model.pipe_properties[joint_index][
-                            "section_properties"
-                        ]["pipe"]["wet_weight_per_unit_length"]
-                        / 1000
-                        * 9.81
-                    )
+                    ] = wet * 9.81 / 1000
                     self.stack_up_properties_df.loc[
                         stack_item_index, "StressOD"
                     ] = self.riser_model.pipe_properties[joint_index][

@@ -121,3 +121,15 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_chart_selections_and_solver_overrides():
+    data = builder().calculate()
+    assert data["worked"]["reynolds"] == pytest.approx(686557, abs=1)
+    rows = data["spread"]
+    shifted = [r for r in rows if r["period_used_s"] != 12.6]
+    assert len({r["period_used_s"] for r in shifted}) == 2
+    assert {r["chart_region"] for r in rows} == {"stream_function"}
+    assert {r["combined_chart_region"] for r in shifted} == {"stokes_5th"}
+    assert {r["combined"]["theory"] for r in rows} == {"airy", "stream_function"}
+    assert "stokes_5th" in (REPORT / "index.html").read_text(encoding="utf-8")

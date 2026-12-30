@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 
 from digitalmodel.marine_ops.vessel_db.loader import iter_records
 from digitalmodel.marine_ops.vessel_db.mass_properties import from_record
@@ -32,9 +33,15 @@ from digitalmodel.marine_ops.vessel_db.mass_properties import from_record
 def setups_for_scope(scope: str, limit: int | None = None) -> list:
     out = []
     for rec in iter_records(scope, "particulars"):
-        mp = from_record(rec)
-        if mp is not None:
-            out.append(mp)
+        try:
+            mp = from_record(rec)
+            if mp is None:
+                continue
+            mp.orcawave_body_block()
+        except ValueError as exc:
+            print(f"Skipping {rec.name} ({exc})", file=sys.stderr)
+            continue
+        out.append(mp)
         if limit and len(out) >= limit:
             break
     return out

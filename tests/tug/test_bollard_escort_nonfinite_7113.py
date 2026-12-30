@@ -46,3 +46,46 @@ def test_valid_inputs_unchanged():
     e = escort_force(10, 100, 50)
     assert e.steering_force_t == pytest.approx(q * 160 / 9806.65, rel=1e-12)
     assert e.exceeds_bollard_pull is True
+
+
+@pytest.mark.parametrize("field", ["lift_coefficient", "drag_coefficient"])
+@pytest.mark.parametrize("value", [False, "1.6"])
+def test_escort_coefficient_type(field, value):
+    with pytest.raises(ValueError, match=field):
+        escort_force(10, 100, 43.5, **{field: value})
+
+
+@pytest.mark.parametrize("index", range(4))
+def test_line_inputs_reject_flags(index):
+    from digitalmodel.tug.towline import bridle_forces, snapback_recoil_energy
+
+    for function, args in [(bridle_forces, [50, 10, 20, 0]),
+                           (snapback_recoil_energy, [50, 100, 100, 0.2])]:
+        args[index] = bool(index)
+        with pytest.raises(ValueError, match="boolean"):
+            function(*args)
+
+
+def test_recoil_uses_float_precision():
+    import numpy as np
+    from digitalmodel.tug.towline import snapback_recoil_energy
+
+    # The same 50 t load must give the same spring energy in kJ.
+    energy = snapback_recoil_energy(50.0, 100, 100, 0.2)
+    assert math.isfinite(energy)
+    half = snapback_recoil_energy(np.float16(50), 100, 100, 0.2)
+    assert type(half) is float
+    assert half == pytest.approx(energy)
+
+
+@pytest.mark.parametrize("low,high,step", [
+    (1, 2, 0), (1, 2, -0.05), (1, 2, math.inf), (2, 1, 0.05),
+    (1, 1, 0.05), (1, math.inf, 0.05),
+])
+def test_fender_search_domain(low, high, step):
+    from digitalmodel.tug.fendering import AssistedVessel, optimize_fender_height
+
+    best = optimize_fender_height([AssistedVessel("A", 1, 2)], 1)
+    assert (best.fender_height_m, best.mean_overlap_fraction) == (1.5, 1.0)
+    with pytest.raises(ValueError):
+        optimize_fender_height([AssistedVessel("A", low, high)], 1, step)

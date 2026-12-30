@@ -3,5 +3,15 @@
     "change": "Initial module report: code review, hand-calculated worked example of the joint properties. The auxiliary-line bore area is now summed from the auxiliary-line rows; it had always been zero, so the effective internal diameter left out the auxiliary-line contents. A joint whose Weight Method is neither measured nor calculated is now refused with its name; it had failed later on an unbound variable.",
     "date": "2026-12-21",
     "revision": "A"
+  },
+  {
+    "change": "Include auxiliary steel once in calculated stack masses and distinguish component and assembly results.",
+    "date": "2026-12-27",
+    "revision": "B"
+  },
+  {
+    "change": "Reject missing joint measurements and invalid component masses before they enter a carrier load.",
+    "date": "2026-12-28",
+    "revision": "C"
   }
 ]

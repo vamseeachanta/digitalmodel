@@ -26,7 +26,7 @@ from digitalmodel.wave_loads.coefficients import (
 )
 from digitalmodel.wave_loads.loads import WaveLoad, morison_member_load
 from digitalmodel.wave_loads.sources import load_register
-from digitalmodel.wave_loads.theory import TheoryChoice, apparent_period, make_wave, select_theory
+from digitalmodel.wave_loads.theory import TheoryChoice, _positive, apparent_period, make_wave, select_theory
 
 REFERENCE_CASE = {
     "diameter": 1.0, "hs": 10.0, "tp": 14.0, "height": 18.6, "period": 12.6, "depth": 100.0,
@@ -134,7 +134,13 @@ def evaluate(basis: WaveBasis, height: float, period: float, depth: float, diame
 
 
 def reference_spread(psi_high_kc: float = 1.0, **case: float) -> list[SpreadRow]:
+    """Derive H and T from overridden Hs and Tp unless given explicitly."""
     p = {**REFERENCE_CASE, **case}
+    for source, target, ratio in (("hs", "height", "hmax_over_hs"),
+                                  ("tp", "period", "thmax_over_tp")):
+        if source in case and target not in case:
+            factor = load_register()[f"dnv.design_wave.{ratio}"].require()
+            p[target] = _positive(case[source], source) * factor
     return [evaluate(b, p["height"], p["period"], p["depth"], p["diameter"], p["current_surface"])
             for b in reference_bases(psi_high_kc)]
 

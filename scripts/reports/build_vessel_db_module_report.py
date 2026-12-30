@@ -25,6 +25,9 @@ CHANGES = [{
         "gave an infinite radius and NaN was dropped silently; both now raise "
         "ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Reject impossible tensors at export, preserve independent input changes and non-ship warnings, and correct the inertia rounding bound.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "gyradii.py", "mass_properties.py", "loader.py")
@@ -46,7 +49,7 @@ INVENTORY = {
     ),
     "MassProperties": (
         "Mass [te], centre of mass [m], radii [m], inertia [te·m²], provenance, gaps.",
-        "Record; orcawave_body_block() gives a diagonal inertia block about the centre of mass.",
+        "The diagonal inertia block requires complete moments satisfying the triangle inequalities.",
     ),
     "from_record": (
         "A vessel_db particulars Record.",
@@ -93,7 +96,13 @@ def record(**fields):
 
 def summary(mp):
     """Unrounded API outputs for one record."""
+    try:
+        mp.orcawave_body_block()
+        refusal = None
+    except ValueError as exc:
+        refusal = str(exc)
     return {
+        "body_refusal": refusal,
         "mass_te": mp.mass_te, "cog_m": list(mp.cog_m), "gyradii_m": dict(mp.gyradii_m),
         "inertia_te_m2": dict(mp.inertia_te_m2), "provenance": dict(mp.provenance),
         "gaps": list(mp.gaps),
@@ -108,24 +117,21 @@ def calculate():
     base = {k: i[k] for k in ("displacement_t", "beam_m", "lbp_m", "vcg_m", "lcg_m")}
     worked = from_record(record(**base))
     cited = from_record(record(**base, **i["cited"]))
-    loa_only = from_record(record(displacement_t=i["displacement_t"], beam_m=i["beam_m"],
-                                  loa_m=i["loa_m"], vcg_m=i["vcg_m"]))
+    fallback = {**base, "loa_m": i["loa_m"]}
+    del fallback["lbp_m"]
+    loa_only = from_record(record(**fallback))
     semi = estimate_gyradii(i["beam_m"], i["lbp_m"], "semisubmersible")
-    no_beam = from_record(record(displacement_t=i["displacement_t"], lbp_m=i["lbp_m"]))
-    try:
-        no_beam.orcawave_body_block()
-        refusal = None
-    except ValueError as exc:
-        refusal = str(exc)
+    no_beam = from_record(record(**{k: v for k, v in base.items() if k != "beam_m"}))
+    result = summary(worked)
     return {
         "inputs": i,
-        "worked": summary(worked),
-        "worked_body_block": worked.orcawave_body_block(),
+        "worked": result,
+        "worked_body_block": None if result["body_refusal"] else worked.orcawave_body_block(),
         "cited": summary(cited),
         "loa_fallback": summary(loa_only),
         "semisubmersible_caveat": semi["kxx_roll"].caveat,
         "no_beam_gaps": list(no_beam.gaps),
-        "no_beam_body_block_refusal": refusal,
+        "no_beam_body_block_refusal": summary(no_beam)["body_refusal"],
         "beam_sweep": [summary(from_record(record(**{**base, "beam_m": b})))
                        for b in i["sweep_beam_m"]],
     }
@@ -171,7 +177,8 @@ def render(data):
                  "<th>Provenance</th></tr></thead>")
     sweep_rows = "".join(
         f"<tr><td>{b:.1f}</td><td>{s['gyradii_m']['kxx']:.3f}</td><td>{s['inertia_te_m2']['Ixx']:.1f}</td>"
-        f"<td>{s['inertia_te_m2']['Ixx'] / inr['Ixx']:.4f}</td></tr>"
+        f"<td>{s['inertia_te_m2']['Ixx'] / inr['Ixx']:.4f}</td>"
+        f"<td>{'Refused' if s['body_refusal'] else 'Available'}</td></tr>"
         for b, s in zip(i["sweep_beam_m"], data["beam_sweep"]))
     # Figure: Ixx against beam, with the quadratic I = m (0.35 B)^2 drawn through the points.
     bs = i["sweep_beam_m"]
@@ -191,7 +198,6 @@ def render(data):
               f'<line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/>'
               f'<text x="60" y="195">B = {bs[0]:.0f} m</text><text x="580" y="195">B = {bs[-1]:.0f} m</text>'
               f'<text x="75" y="25">Ixx = {imax / 1e6:.2f} × 10⁶ te·m²</text></svg>')
-    block = data["worked_body_block"]
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -204,7 +210,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the synthetic monohull record of displacement {i['displacement_t']:.0f} te, beam {i['beam_m']:.1f} m and LBP {i['lbp_m']:.1f} m with no cited radii, the public API estimates kxx = {g['kxx']:.3f} m, kyy = {g['kyy']:.3f} m and kzz = {g['kzz']:.3f} m, and gives Ixx = {inr['Ixx']:.1f} te·m², Iyy = {inr['Iyy']:.1f} te·m² and Izz = {inr['Izz']:.1f} te·m² about the centre of mass [H, S]. The values agree with the closed forms in section 5 to a relative tolerance of 1e-12. Cited radii replace the estimates and are tagged <code>cited</code> [S].</p>
+<p>For the synthetic monohull record of displacement {i['displacement_t']:.0f} te, beam {i['beam_m']:.1f} m and LBP {i['lbp_m']:.1f} m with no cited radii, the public API estimates kxx = {g['kxx']:.3f} m, kyy = {g['kyy']:.3f} m and kzz = {g['kzz']:.3f} m, and gives Ixx = {inr['Ixx']:.1f} te·m², Iyy = {inr['Iyy']:.1f} te·m² and Izz = {inr['Izz']:.1f} te·m² about the centre of mass [H, S]. <b>Export refused.</b> Izz exceeds Ixx + Iyy by {inr['Izz'] - inr['Ixx'] - inr['Iyy']:.0f} te·m². For any physical mass distribution Ixx + Iyy − Izz = 2∫z² dm ≥ 0, and likewise for the other axes [H]. Cited radii replace the estimates and are tagged <code>cited</code> [S].</p>
 <p>The review found three defects, now fixed: a record with no LBP used LOA but recorded <code>length_bp</code> in the provenance (F1); the OrcaWave body block raised KeyError when a radius was missing (F2); an infinite beam or length produced an infinite radius and NaN was dropped silently (F3). Four findings stay open in section 8. The source of the three default coefficients is not established: the module names DNV-RP-H103 and Lloyd's guidance without an edition or clause (F4). This report covers <code>gyradii.py</code> and <code>mass_properties.py</code> only; the rest of the package is listed as follow-up in section 9.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
@@ -230,18 +236,18 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>kxx = 0.35 × 32 = 11.200 m; kyy = 0.25 × 160 = 40.000 m; kzz = 0.26 × 160 = 41.600 m. Ixx = 20000 × 11.2² = 20000 × 125.44 = 2 508 800 te·m². Iyy = 20000 × 40² = 32 000 000 te·m². Izz = 20000 × 41.6² = 20000 × 1730.56 = 34 611 200 te·m². Centre of mass (−2.0, 0.0, 10.0) m from the cited LCG and VCG; TCG defaults to the centreline [H].</p>
 <p>Cited case: Ixx = 20000 × 12² = 2 880 000, Iyy = 20000 × 42² = 35 280 000 and Izz = 20000 × 43² = 36 980 000 te·m² [H]. LOA fallback: kyy = 0.25 × 170 = 42.500 m and kzz = 0.26 × 170 = 44.200 m, recorded as <code>{esc(lf['provenance']['Iyy'])}</code> [H, S].</p>
 <table>{axis_head}<tbody>{axis_rows(w)}</tbody></table>
-<p class="caption">Table 4. Worked example from the public API, estimated radii.</p>
+<p class="caption">Table 4. Estimated radii. Export refused. {esc(w['body_refusal'])}.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_vessel_db_module_report.py</code> repeats the hand arithmetic on the committed <a href="results.json">results.json</a> and on a fresh API call, shows that a 0.1 % error in one inertia fails the oracle, rebuilds the report byte for byte and checks the manifest digests. <code>tests/marine_ops/vessel_db/test_vessel_db_review.py</code> pins fixes F1 to F3; <code>test_gyradii.py</code> and <code>test_mass_properties.py</code> pin the existing behaviour [T]. The comparator is closed-form hand arithmetic of the same relations. No measured radius of gyration or inclining-test result is compared, so the accuracy of the 0.35 / 0.25 / 0.26 estimates for any real hull is not established.</p>
 <h2 id="s7">7. Results</h2>
 <table>{axis_head}<tbody>{axis_rows(c)}</tbody></table>
 <p class="caption">Table 5. Cited-radii case: each axis tagged <code>cited</code>.</p>
 <table>{axis_head}<tbody>{axis_rows(lf)}</tbody></table>
-<p class="caption">Table 6. LOA fallback case (no LBP in the record).</p>
-<table><thead><tr><th>Beam [m]</th><th>kxx [m]</th><th>Ixx [te·m²]</th><th>Ixx / Ixx(32 m) [-]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
+<p class="caption">Table 6. LOA fallback with centre of mass {lf['cog_m']} m. Export refused. {esc(lf['body_refusal'])}.</p>
+<table><thead><tr><th>Beam [m]</th><th>kxx [m]</th><th>Ixx [te·m²]</th><th>Ixx / Ixx(32 m) [-]</th><th>Body export</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 7. Beam sweep at {i['displacement_t']:.0f} te and L = {i['lbp_m']:.1f} m; Ixx scales with B².</p>
 <figure>{figure}<figcaption>Figure 1. Roll inertia Ixx against beam from the public API (points) and m (0.35 B)² (dashed) [H, S].</figcaption></figure>
-<p>OrcaWave body block of the worked example: BodyMass {block['BodyMass']}, BodyCentreOfMass {block['BodyCentreOfMass']}, diagonal {block['BodyInertiaTensorRx'][0]}, {block['BodyInertiaTensorRy'][1]}, {block['BodyInertiaTensorRz'][2]} [S]. A record with no beam has the gaps {esc(', '.join(data['no_beam_gaps']))}; its block is refused: <code>{esc(data['no_beam_body_block_refusal'] or 'not refused')}</code> [S, T]. Semisubmersible caveat: <q>{esc(data['semisubmersible_caveat'])}</q> [S].</p>
+<p>The cited radii allow export. A record with no beam has the gap {esc(', '.join(data['no_beam_gaps']))}; its block is refused: <code>{esc(data['no_beam_body_block_refusal'] or 'not refused')}</code> [S, T]. Semisubmersible caveat: <q>{esc(data['semisubmersible_caveat'])}</q> [S].</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -250,7 +256,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F3, fixed.</b> An infinite beam or length gave an infinite radius and inertia; NaN was dropped without notice. Both now raise ValueError. Zero and negative values still count as not available, as the existing tests pin [S, T].</li>
 <li><b>F4, open.</b> The coefficients 0.35 B, 0.25 L and 0.26 L and their quoted ranges cite "DNV-RP-H103 / Lloyd's guidance" with no edition, clause or table. The source is not established; a locator is needed before the defaults can be called sourced.</li>
 <li><b>F5, open.</b> When VCG is absent the body block carries z = 0.0 (keel datum) as a number. The gap is in <code>gaps</code> and the provenance, and <code>vessel_deck_builder</code> adds a note, but the block itself does not refuse [S].</li>
-<li><b>F6, open.</b> Radii are rounded to 3 decimals before I = m k². The relative error in I is at most 2 × 0.0005 / k, at most 1e-4 for k ≥ 10 m [H].</li>
+<li><b>F6, open.</b> Radii are rounded to 3 decimals before I = m k². For unrounded radius k and rounding limit δ = 0.0005 m, the relative error in I is bounded by 2δ/k + (δ/k)², at most 0.0001000025 for k ≥ 10 m [H].</li>
 <li><b>F7, open.</b> The block assumes OrcaWave mass in te and inertia in te·m² about the centre of mass. These units against the current OrcaWave documentation are not established here; no licensed run was made.</li>
 <li>NOT_EVALUATED: products of inertia, radii for semisubmersible and spar forms, added mass, free-surface and liquid-cargo effects, loading conditions other than the record's displacement, and accuracy against measured radii.</li>
 </ul>

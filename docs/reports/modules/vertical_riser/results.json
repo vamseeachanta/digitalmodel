@@ -1,5 +1,9 @@
 {
   "auxiliary_bore_area_m2": 0.012414333237888693,
+  "bare_assembly_kg_m": {
+    "dry": 341.6342900328005,
+    "wet": 296.7407991151983
+  },
   "inputs": {
     "aux_lines_present": 1,
     "fea_type": "Fatigue",

@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/tug"
-REVIEWED_REVISION = "eee3303b5df22070a0ffaf14a3811e2c7f11628f"
+REVIEWED_REVISION = "f76226fcef61c185a57d78c8ee60a8d66eb2569f"
 MODULES = ("__init__", "_inputs", "constants", "bollard_pull", "towline", "fendering")
 SPEC = kit.ReportSpec(
     slug="tug",
@@ -45,10 +45,13 @@ SPEC = kit.ReportSpec(
              {"revision": "E", "date": "2026-12-27", "change":
               "Rebinds the reviewed source revision to main commit eee3303b (the squash merge "
               "of #8831), which holds the bound source bytes. The earlier revision b36466aa is "
-              "not a commit of main (#8950). No reported value changes."}],
+              "not a commit of main (#8950). No reported value changes."},
+             {"revision": "F", "date": "2026-12-27", "change":
+              "Validate both escort coefficients, convert towline inputs to finite floats "
+              "and check the fender search interval and bands before scanning."}],
     readme_intro=("inventories the bollard pull, towline and fendering API of\n"
                   "`src/digitalmodel/tug`, works one synthetic example against independent\n"
-                  "hand calculations and records fix F1 and open findings F2 and F3. All\n"
+                  "hand calculations and records fixes F1 and F3 and open finding F2. All\n"
                   "inputs are synthetic; class-rule values against the publisher copies and\n"
                   "physical validation are `NOT_EVALUATED`."),
 )
@@ -142,7 +145,7 @@ def sections(data):
         ("fendering", "fleet contact bands m → fender height m; displacement t, speed m/s → energy kJ"),
     ])
     return [
-        f"<p>The bollard pull, towline and fendering functions of <code>tug</code> reproduce independent hand values for every number in this report: a 3000 kW ASD tug gives {bp['ahead_t']:.3f} t ahead [H1], the DNV 2020 utility factor at that pull is {tl['dnv_factor']:.3f} and the required towline MBL {tl['dnv_required_mbl_t']:.3f} t [H4], and a 10 000 t vessel at 0.2 m/s needs {berth['energy_kj']:.3f} kJ of fender energy [H6]. The code review found one defect class, fixed here (F1, section 8): <code>bollard_pull</code> and <code>escort_force</code> accepted NaN, inf and booleans, so a NaN power returned a NaN pull and a NaN speed an escort force flagged as exceeding the bollard pull. Open findings F2 and F3 change no value.</p>",
+        f"<p>The bollard pull, towline and fendering functions of <code>tug</code> reproduce independent hand values for every number in this report: a 3000 kW ASD tug gives {bp['ahead_t']:.3f} t ahead [H1], the DNV 2020 utility factor at that pull is {tl['dnv_factor']:.3f} and the required towline MBL {tl['dnv_required_mbl_t']:.3f} t [H4], and a 10 000 t vessel at 0.2 m/s needs {berth['energy_kj']:.3f} kJ of fender energy [H6]. The initial review found that <code>bollard_pull</code> and <code>escort_force</code> accepted NaN, inf and booleans, so a NaN power returned a NaN pull and a NaN speed an escort force flagged as exceeding the bollard pull. Section 8 records the input checks and the remaining source gap.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package supports tug selection and towing safety: bollard pull from installed power, escort forces, the pull to hold a tow, towline MBL by class rule, snap-back energy, fender height and berthing energy. Report scope is the core in the table below; <code>stability_girting</code>, <code>jackup_wet_tow</code> and <code>emissions</code> are not exercised here and are listed in the module knowledge pack.</p>{inventory}",
         "<p>All inputs are synthetic and chosen so every result is a short closed form.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -165,9 +168,9 @@ def sections(data):
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (fixed). <code>bollard_pull</code> checked only <code>installed_power_kw &lt;= 0</code>, which is False for NaN, and never checked <code>factor_t_per_kw</code>: NaN power returned a NaN pull, inf an inf pull, <code>True</code> a pull of 0.0145 t and a factor of −0.01 a pull of −30 t. <code>escort_force</code> accepted NaN or inf speed and area and any bollard pull, and returned a NaN or inf force with <code>exceeds_bollard_pull = True</code>. Both now pass every numeric input through the shared <code>_finite</code> check and refuse a non-positive factor and a negative bollard pull.</p>"
         "<p>F2 (open, not changed). The bollard-pull factors, astern and transverse fractions in <code>constants.py</code> are described as typical industry values with no source edition or table; the bollard pull of H1 is therefore an estimate whose basis is not established. A cited source or a measured bollard-pull certificate should replace them before a design use.</p>"
-        "<p>F3 (open, not changed). <code>snapback_recoil_energy</code> tests <code>math.isfinite</code> only, so <code>True</code> is read as 1 t; the rest of the package refuses booleans through <code>_number</code>.</p>"
+        "<p>F3 (fixed). Both <code>snapback_recoil_energy</code> and <code>bridle_forces</code> reject Boolean inputs and use finite Python floats. This prevents overflow of the force conversion for a half-precision 50 t load. The fender search requires a finite positive step and ordered finite bands.</p>"
         "<p>NOT_EVALUATED: the class-rule factors against the publisher copies (the module's rule register cites rule, edition and clause); escort lift and drag coefficients against model tests; the girting, wet-tow and emissions modules; physical validation against measured tug performance.</p>",
-        "<p>F2 should be resolved by citing a source for each factor. F3 should be fixed with the shared <code>_number</code> check and a regression test.</p>",
+        "<p>F2 should be resolved by citing a source for each factor.</p>",
         f"<ul><li>[B] {kit.source_link(PACKAGE + '/bollard_pull.py')} and {kit.source_link(PACKAGE + '/constants.py')}: DNV-OS-C301 (April 2011) Ch. 2 Sec. 1 B101; DNV-RP-H103 (April 2011) 3.2.4.1, 7.2.6.3–7.2.6.4, Table 7-1.</li>"
         f"<li>[T] {kit.source_link(PACKAGE + '/towline.py')}: DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3] (July 2020); DNV ship rules Pt.5 Ch.7 Sec.2 D104 Table D1 (January 2010); ABS Rules for Steel Vessels Under 90 m (2014) 5-11-1/9.3.</li>"
         f"<li>[F] {kit.source_link(PACKAGE + '/fendering.py')}: berthing energy and fender height.</li>"

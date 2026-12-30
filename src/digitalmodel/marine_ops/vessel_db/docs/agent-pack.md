@@ -11,7 +11,7 @@
 | Quality role | EC engineering Python calculations quality manager |
 | Status | DRAFT |
 
-Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; rows marked `@<sha>` use that revision. Other citations keep the code pin above.
 
 ## 1. Purpose and scope
 
@@ -35,7 +35,7 @@ The worldenergydata adapter reads CSV files; the RAO adapter reads separately co
 | --- | --- | --- | --- |
 | Curated records, scope/layer | JSON; numeric fields accept aliases, without physical range enforcement | Missing record arrays become empty; absent fields get empty collections or strings | [src/digitalmodel/marine_ops/vessel_db/loader.py:L162-L200] |
 | LOA/LBP, beam, draft, depth | m by schema; estimates require positive beam/length | LBP falls back to LOA for inertia estimation | [data/vessels/SCHEMA.yaml:L16-L39] [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L82-L84] [src/digitalmodel/marine_ops/vessel_db/gyradii.py:L106-L122] |
-| Displacement | tonnes; mass must be positive | `from_record` returns None otherwise | [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L76-L80] |
+| Displacement | tonnes; mass must be finite and positive | Missing or nonpositive mass returns None. Nonfinite mass raises ValueError | `@f778f2637f` [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L93-L105] |
 | LCG/TCG/VCG, gyradii | m; input datum must be checked | CoG components default to zero; VCG enters gaps | [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L28-L32] [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L100-L113] |
 | record collection CSVs | dimensional aliases follow the curated schema; text units are not converted | Environment precedence then local discovery; missing datasets return empty lists | [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L58-L102] [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L110-L158] [src/digitalmodel/marine_ops/vessel_db/loader.py:L75-L106] |
 | RAO heading-block workbook | period s; six amplitude and six phase columns | First recognised sheet; unrecognised layouts return None | [src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L52-L72] [src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L92-L152] |
@@ -44,7 +44,7 @@ The worldenergydata adapter reads CSV files; the RAO adapter reads separately co
 | --- | --- | --- | --- |
 | `Record.canonical_dimensions()` | schema m, tonnes, dimensionless block coefficient | Only numeric markers survive; first matching alias wins | [src/digitalmodel/marine_ops/vessel_db/loader.py:L143-L161] |
 | `MassProperties` | mass te; CoG m; inertia te·m²; x forward, y port, z up | Datum must be supplied; principal axes assumed | [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L25-L55] |
-| `orcawave_body_block()` | mass and CoG rounded to three decimals; tensor to one decimal | No provenance or gap fields in emitted dictionary | [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L37-L55] |
+| `orcawave_body_block()` | mass and CoG rounded to three decimals; tensor to one decimal | Refuses incomplete tensors and checks the inertia triangle inequalities before and after rounding | `@f778f2637f` [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L38-L76] |
 | Crane curves | radius m; capacity te | No reach yields a flat headline point | [src/digitalmodel/marine_ops/vessel_db/loader.py:L333-L357] [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L187-L205] |
 | `RAOData` | omega rad/s; sorted heading values; array shape frequency × heading × six DOFs | Longest period block is the reference grid; numeric phases copied/interpolated | [src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L127-L152] |
 | Processed tables / provenance report | particulars, crane summary, RAO index, metocean CSV plus Markdown | Empty table writes are suppressed; metadata is summarised separately | [src/digitalmodel/marine_ops/vessel_db/promote.py:L167-L205] |
@@ -162,7 +162,7 @@ sweep: 101 found
 | [src/digitalmodel/marine_ops/vessel_db/loader.py:L428-L429] | Any record collection adapter exception is swallowed; curated-only output appears successful | no detection check exists; issue pending (5) |
 | [src/digitalmodel/marine_ops/vessel_db/gyradii.py:L33-L35] | Empirical coefficient defaults lack an edition/clause-qualified reference | no detection check exists; issue pending (1) |
 | [src/digitalmodel/marine_ops/vessel_db/gyradii.py:L63-L64] | Absent hull type defaults to ship-form applicability | no detection check exists; issue pending (1) |
-| [src/digitalmodel/marine_ops/vessel_db/gyradii.py:L95-L104] | Non-ship caveat is attached but calculation proceeds | no detection check exists; issue pending (4) |
+| `@f778f2637f` [src/digitalmodel/marine_ops/vessel_db/gyradii.py:L104-L119] [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L86-L90] [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L122-L129] | Non-ship estimates carry a placeholder warning in inertia provenance | `test_semi_placeholder_survives_record` |
 | [src/digitalmodel/marine_ops/vessel_db/gyradii.py:L105-L110] | Absent/nonpositive beam omits roll estimate | C17; issue pending (4) |
 | [src/digitalmodel/marine_ops/vessel_db/gyradii.py:L111-L122] | Absent/nonpositive length omits pitch/yaw; no dimensions leaves empty estimates | C17; issue pending (4) |
 | [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L60-L67] | Numeric radius is called cited without provenance validation; otherwise estimate or None/gap | no detection check exists; issue pending (4) |
@@ -716,3 +716,7 @@ Extended path set: `tests/marine_ops/vessel_db`, `tests/marine_ops/installation/
 
 All 295 mapped implementation paths were checked for existence at the code pin; none was absent. [docs/registry/implementation-map.md:L20-L20]
 The only strict registry parse finding is the pre-existing repeated `submodules` key under `solvers`; ordinary YAML parsing succeeds and parsed content outside the new `marine_ops.submodules.vessel_db` entry is unchanged. [docs/registry/module-routing.yaml:L303-L316]
+
+## Continual improvement
+
+Check estimated radii against measured principal moments across hull forms before extending the ship-form relations.
