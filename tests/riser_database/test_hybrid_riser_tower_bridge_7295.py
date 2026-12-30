@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import math
+import numpy as np
 
 import pytest
 import yaml
@@ -66,6 +67,30 @@ def test_can_is_one_lumped_buoy_with_the_stacked_cylinder_totals(case):
     assert buoy["drag_area"] == pytest.approx([240.0, 240.0, 28.0])
     assert buoy["drag_coefficient"] == pytest.approx([0.8, 0.8, 0.85])
     assert buoy["added_mass_coefficient"] == pytest.approx([1.0, 1.0, 0.06])
+
+
+@pytest.mark.parametrize("index, centre_z", [(0, 16.0), (2, 0.0), (-1, -16.0)])
+def test_can_centre_weights_each_cylinder_by_displaced_volume(case, index, centre_z):
+    # OrcaFlex numbers spar cylinders backwards along the stack axis (help page
+    # "6D buoys: Spar buoy and towed fish properties"): the first listed is at
+    # the top, the last listed at the stack base. Synthetic A03 variant: five
+    # equal 8 m cylinders from the base at -20, centres -16, -8, 0, 8, 16 m in
+    # base-up order, so listed cylinder 1 is at +16 and cylinder 5 at -16.
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"]["cylinders"][index]["outer_diameter_m"] = 8.0
+    spec = ProjectInputSpec(**hrt.to_modular_spec(changed, bridge=BRIDGE))
+    # The common pi L / 4 cancels: z = centre (64 - 100) / (4 x 100 + 64).
+    z = centre_z * (64 - 100) / (400 + 64)
+    assert spec.riser.buoys[0].centre_of_volume == pytest.approx([0, 0, z], abs=1e-12)
+
+
+def test_segment_length_limit_matches_riser_section(case):
+    bridge = dict(BRIDGE, segment_length_m=50)
+    spec = ProjectInputSpec(**hrt.to_modular_spec(case, bridge=bridge))
+    assert all(line.sections[0].segment_length == 50 for line in spec.riser.lines)
+    for length in (50.01, 60):
+        with pytest.raises(ValueError, match="segment_length_m"):
+            hrt.to_modular_spec(case, bridge=dict(BRIDGE, segment_length_m=length))
 
 
 def test_lines_hang_from_the_can_to_their_cited_anchors(case):
@@ -138,3 +163,43 @@ def test_bridge_gaps_are_named():
     gaps = " ".join(hrt.MODULAR_BRIDGE_GAPS)
     for word in ("lumped", "jumpers", "vessel", "drag table", "stream function", "static equilibrium"):
         assert word in gaps
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(False), np.timedelta64(8), float("nan"),
+                                   float("inf"), None, 8 + 0j, "8", np.ma.masked, -8.0, 0.0])
+@pytest.mark.parametrize("field", ["length_m", "outer_diameter_m"])
+def test_can_cylinder_dimensions_refuse_non_positive_or_non_real(case, field, value):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"]["cylinders"][-1][field] = value
+    with pytest.raises((TypeError, ValueError), match=field):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+@pytest.mark.parametrize("value", [True, float("nan"), None, -1.0, "0"])
+def test_can_cylinder_inner_diameter_refuses_negative_or_non_real(case, value):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"]["cylinders"][0]["inner_diameter_m"] = value
+    with pytest.raises((TypeError, ValueError), match="inner_diameter_m"):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("stack_base_centre_m", [0.0, float("nan"), -20.0]),
+    ("stack_base_centre_m", [0.0, True, -20.0]),
+    ("stack_base_centre_m", [0.0, 0.0]),
+    ("cylinders", []),
+])
+def test_can_stack_refuses_malformed_base_or_empty_stack(case, field, value):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"][field] = value
+    with pytest.raises((TypeError, ValueError), match=field):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+def test_can_cylinder_accepts_numpy_integer_dimensions(case):
+    changed = copy.deepcopy(case)
+    for cylinder in changed["geometry"]["buoyancy_can"]["cylinders"]:
+        cylinder["length_m"] = np.int32(8)
+        cylinder["outer_diameter_m"] = np.int64(10)
+    buoy = hrt.to_modular_spec(changed, bridge=BRIDGE)["riser"]["buoys"][0]
+    assert buoy["volume"] == pytest.approx(5 * math.pi * 100 * 8 / 4, rel=1e-12)

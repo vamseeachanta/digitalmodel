@@ -150,3 +150,14 @@ def test_three_cited_designs_in_generated_register():
             if r["path"] == "data/dynamic_cables/data.json"]
     assert row["count"] == 3
     assert row["provenance"] == "citation_ids per row resolved in sources.yml"
+
+
+def test_below_limit_decimal_cannot_be_exported_as_equality():
+    from decimal import Decimal
+
+    # Task 49 fe881630, dyn_cab_300. A 1e-16 m shortfall rounds to zero
+    # in the float case format. Refuse the unrepresentable load case.
+    limit = Decimal("2.4099228634059946")
+    with pytest.raises(ValueError, match="bend_radii_m"):
+        expand_cases(bend_radii_m=[limit - Decimal("1e-16")])
+    assert expand_cases(bend_radii_m=[limit])[0]["analysis"]["radius_margin_m"] == 0

@@ -12,6 +12,7 @@ This test file provides extensive coverage for the engine.py module including:
 Tests are designed to achieve maximum coverage of the 144 lines in engine.py.
 """
 
+import ast
 import os
 import sys
 import tempfile
@@ -27,6 +28,41 @@ from tests.engine_test_support import mocked_engine as mocked_engine
 
 # Keep dependency doubles out of collection and restore them after each test.
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("mocked_engine")]
+
+
+def routed_basenames():
+    """Return the basenames ``engine()`` dispatches on, read from engine.py.
+
+    Source: the ``basename == "x"`` and ``basename in [...]`` comparisons give
+    exact routes; ``"x" in basename`` gives substring routes. A property test of
+    the unknown-basename path excludes both, so it never enters a real route
+    whose lazy import is slow on first use (#9333).
+    """
+    import digitalmodel
+
+    source = Path(digitalmodel.__file__).with_name("engine.py")
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    exact, substrings = set(), set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Compare) and len(node.ops) == 1):
+            continue
+        left, op, right = node.left, node.ops[0], node.comparators[0]
+        if isinstance(left, ast.Name) and left.id == "basename":
+            if isinstance(op, ast.Eq) and isinstance(right, ast.Constant):
+                exact.add(right.value)
+            elif isinstance(op, ast.In) and isinstance(right, (ast.List, ast.Tuple, ast.Set)):
+                exact.update(e.value for e in right.elts if isinstance(e, ast.Constant))
+        elif (
+            isinstance(op, ast.In)
+            and isinstance(left, ast.Constant)
+            and isinstance(right, ast.Name)
+            and right.id == "basename"
+        ):
+            substrings.add(left.value)
+    return frozenset(exact), frozenset(substrings)
+
+
+ROUTED_EXACT, ROUTED_SUBSTRINGS = routed_basenames()
 
 
 class TestEngineConfiguration:
@@ -757,6 +793,22 @@ def temp_config_file():
         os.unlink(temp_file)
 
 
+class TestRoutedBasenames:
+    """The route reader used to exclude real routes from the unknown-basename test."""
+
+    def test_reads_exact_list_and_substring_routes(self):
+        # engine.py: basename == "pipelay", basename in ["orcaflex", ...],
+        # and "catenary" in basename (#9333).
+        assert {"pipelay", "mooring", "orcaflex_post_process"} <= ROUTED_EXACT
+        assert "catenary" in ROUTED_SUBSTRINGS
+
+    def test_unknown_basename_raises_not_found(self):
+        assert "pipelayx" not in ROUTED_EXACT
+        with patch('digitalmodel.engine.logger'):
+            with pytest.raises(Exception, match="basename: pipelayx not found"):
+                engine(cfg={'basename': 'pipelayx'}, config_flag=False)
+
+
 class TestEnginePropertyBased:
     """Property-based tests using Hypothesis for the engine module."""
 
@@ -765,15 +817,12 @@ class TestEnginePropertyBased:
     def test_engine_handles_various_basename_strings(self, basename):
         """Property-based test for various basename string inputs."""
         assume(basename.strip())  # Ensure basename is not just whitespace
-        assume(basename not in [
-            'catenary', 'vertical_riser', 'orcaflex', 'orcaflex_analysis',
-            'orcaflex_post_process', 'aqwa', 'modal_analysis', 'copy_and_paste',
-            'umbilical_analysis', 'orcaflex_file_management', 'orcaflex_file_preparation',
-            'rigging', 'code_dnvrph103', 'rao_analysis', 'installation', 'ship_design',
-            'ship_design_aqwa', 'fatigue_analysis', 'cathodic_protection', 'transformation',
-            'pipeline', 'pipe_capacity', 'viv_analysis', 'time_series', 'gis',
-            'plate_buckling', 'mooring'
-        ])  # Exclude valid basenames to test error handling
+        # Exclude every route engine.py dispatches on, read from its source:
+        # Hypothesis samples string constants of the code under test, and a
+        # real route (for example 'pipelay') imports its module on first use,
+        # which overran the deadline (#9333).
+        assume(basename not in ROUTED_EXACT)
+        assume(not any(s in basename for s in ROUTED_SUBSTRINGS))
 
         cfg = {'basename': basename}
 
@@ -781,7 +830,7 @@ class TestEnginePropertyBased:
             mock_app_manager.save_cfg = MagicMock()
 
             with patch('digitalmodel.engine.logger'):
-                with pytest.raises(Exception):  # Should raise exception for unknown basename
+                with pytest.raises(Exception, match="not found"):
                     engine(cfg=cfg, config_flag=False)
 
     @given(st.dictionaries(

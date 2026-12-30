@@ -237,6 +237,30 @@ def test_pressure_inventory_requires_ordered_values(pressures):
         prepare_study(pressures_psi=pressures)
 
 
+@pytest.mark.parametrize("buffer", [bytearray, memoryview])
+def test_pressure_text_bytes_are_not_four_pressures(buffer):
+    """ASCII '1000' encodes one token, not 49, 48, 48 and 48 psi for four pipes."""
+    with pytest.raises(ValueError, match="pressures_psi"):
+        prepare_study(pressures_psi=buffer(b"1000"))
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        '"pressures_psi":[0,200,300,400],"pressures_psi":[100,200,300,400]',
+        '"pressures_psi":[100,200,300,400],"fca_pairs_in":[[0,0.075]],"fca_pairs_in":[[0,0]]',
+    ],
+)
+def test_cli_rejects_duplicate_fields_before_writing(tmp_path, fields):
+    """A second field cannot erase 0 psi or a 0.375/5 - 0.075 = 0 in wall."""
+    config, output = tmp_path / "inputs.json", tmp_path / "requests.json"
+    config.write_text("{" + fields + "}")
+    with pytest.raises(SystemExit) as error:
+        main(["--config", str(config), "--output", str(output)])
+    assert error.value.code == 2
+    assert not output.exists()
+
+
 @pytest.mark.parametrize("pairs", [None, [None], [{0: 0.04, 0.05: 0.06}]])
 def test_allowances_require_ordered_pairs(pairs):
     with pytest.raises(ValueError, match="fca_pairs_in"):

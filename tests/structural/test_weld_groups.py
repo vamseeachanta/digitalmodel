@@ -1,5 +1,6 @@
 """Hand-worked checks of the fillet weld group (weld-as-a-line) functions."""
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -114,3 +115,39 @@ def test_weld_integer_products():
     assert W.l_shape(b, d).x_bar == 40000 / 600
     assert W.weld_throat_area(np.int16(10), np.int16(5000)) == 50000
     assert W.max_shear_stress(np.int16(300), 0) == 150
+
+
+@pytest.mark.parametrize("field", [
+    "length", "x_bar", "y_bar", "unit_polar", "unit_modulus_top", "unit_modulus_bottom",
+])
+@pytest.mark.parametrize("value", [True, None, math.nan, "10"])
+def test_custom_line_properties_require_real_values(field, value):
+    with pytest.raises(ValueError, match=field):
+        replace(W.single_line(60), **{field: value})
+
+
+@pytest.mark.parametrize("field", ["length", "unit_polar", "unit_modulus_top", "unit_modulus_bottom"])
+@pytest.mark.parametrize("value", [0, -1])
+def test_custom_line_properties_require_positive_sizes(field, value):
+    # Single line, 60 mm long. A = tL, J = tL³/12 and Z = tL²/6.
+    line = W.WeldLineProperties(60, 0, 30, 18000, 600, 600)
+    assert (line.area(4), line.polar_moment(4), line.section_modulus(4)) == (240, 72000, 2400)
+    with pytest.raises(ValueError, match=field):
+        replace(line, **{field: value})
+
+
+def test_opposing_shears_cancel():
+    # Collinear vectors give |a - b|, including for a reversed signed component.
+    assert W.resultant_shear(141.73, 141.73, -1) == 0
+    assert W.resultant_shear(100, -99.999999, 1) == pytest.approx(1e-6, abs=1e-13)
+
+
+def test_principal_stress_under_compression_with_small_shear():
+    # Mohr's circle gives principal stresses with product -tau².
+    # The compressive principal stress is -100 MPa to working precision.
+    assert W.max_normal_stress(-100, 1e-6) == pytest.approx(1e-14, rel=1e-12, abs=0)
+
+
+def test_reversed_shear_has_same_safety_factor():
+    # Reversing a 25 kN shear on 250 mm² still gives |tau| = 100 MPa.
+    assert W.factor_of_safety(400, W.direct_stress(-25000, 250)) == 4

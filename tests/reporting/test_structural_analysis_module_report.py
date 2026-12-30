@@ -296,6 +296,7 @@ def test_report_links_and_required_sections():
     assert changes[-1]["revision"] == "H" and "F201" in changes[-1]["change"]
     scope = page.split('<h2 id="s2">')[1].split('<h2 id="s3">')[0]
     assert "F201 edition selector" in scope
+    assert "#9537" in scope
     # #8730: the reviewed revision no longer claims the bytes hashed today.
     assert "a commit of main that holds the package files hashed" not in page
     assert "Calculation baseline: <code>" + REVISION in page
@@ -304,7 +305,7 @@ def test_report_links_and_required_sections():
     manifest = json.loads((REPORT / "manifest.json").read_text())
     differs = manifest["sources_differing_from_baseline"]
     wall = differs["src/digitalmodel/structural/analysis/wall_thickness.py"]
-    assert all(reason in wall for reason in ("#8970", "#8730", "F201 edition selector"))
+    assert all(reason in wall for reason in ("#8970", "#8730", "#9537", "F201 edition selector"))
     for name, reviewed in manifest["reviewed_sources"].items():
         current = manifest["sources"][name]
         if current == reviewed:

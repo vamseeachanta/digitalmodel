@@ -29,14 +29,14 @@ Hand checks (closed form, no solver):
 - ``submerged_weight_n``: (M - rho V) g, fully submerged.
 - ``submerged_weight_at_immersion_n``: (M - rho V(h)) g for a spar-stack row
   immersed h along a vertical axis from the end the caller names (#7305).
-- ``added_mass_kg``: Ca rho V on each local axis, as for an OrcaFlex lumped
-  buoy with diagonal added-mass coefficients.
+- ``added_mass_kg``: Ca times the local reference mass on each axis of a
+  lumped buoy. An unspecified mass defaults to rho V.
 - ``drag_force_n``: 0.5 rho Cd A v_i |v| on each local axis of a lumped row,
   and the cross-flow form (|v_n| on x and y, |v_z| on z) for a spar row.
 - ``lumped_proportion_wet`` and ``lumped_loads_at_depth``: the OrcaFlex
   lumped-buoy proportion wet PW = h_wet / h from the depth of the centre of
-  volume, and the buoyancy, weight in water, added mass and drag of a lumped
-  row scaled by it (#7305).
+  volume. PW scales buoyancy, added mass and drag. Weight in water is
+  dry weight minus scaled buoyancy (#7305).
 - ``assembly_totals``: mass, displaced volume, submerged weight, centre
   of mass and inertia over a parent buoy, its attached buoys and the lines
   with both ends on it (F01 Manifold block: 60 buoys and 30 framework tubes).
@@ -171,8 +171,13 @@ def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
     raise ValueError(f"no buoy named {name!r} in the example")
 
 
-def _floats(values: Iterable[Any]) -> list[float]:
-    return [float(v) for v in values]
+def _floats(buoy: dict[str, Any], key: str, *, nonnegative: bool = False) -> list[float]:
+    """Three finite buoy components, non-negative for areas, inertia and coefficients."""
+    check = validate.non_negative_values if nonnegative else validate.finite_values
+    values = check(key, _yaml_numbers(buoy[key]))
+    if values.shape != (3,):
+        raise ValueError(f"{key} must hold three values")
+    return values.tolist()
 
 
 # PyYAML (YAML 1.1) reads a number in exponent form without a decimal point
@@ -198,24 +203,32 @@ def _yaml_numbers(values: Any) -> Any:
 
 
 def _sea_state(wave: dict[str, Any]) -> dict[str, Any]:
+    """Read one train with a finite direction and positive periods.
+
+    Dean height and component amplitudes are non-negative. JONSWAP Hs, Tz
+    and gamma are positive. Component rows include a finite phase lag.
+    """
     kind = wave["WaveType"]
+    direction = validate.finite("WaveDirection", _yaml_number(wave["WaveDirection"]))
     if kind == "Dean stream":
-        return {"type": "dean_stream", "height_m": float(wave["WaveHeight"]),
-                "period_s": float(wave["WavePeriod"]),
-                "direction_deg": float(wave["WaveDirection"])}
+        return {"type": "dean_stream", "direction_deg": direction,
+                "height_m": validate.non_negative("WaveHeight", _yaml_number(wave["WaveHeight"])),
+                "period_s": validate.positive("WavePeriod", _yaml_number(wave["WavePeriod"]))}
     if kind == "JONSWAP" and wave.get("WaveJONSWAPParameters") == "Partially specified":
-        return {"type": "jonswap", "hs_m": float(wave["WaveHs"]), "tz_s": float(wave["WaveTz"]),
-                "gamma": float(wave["WaveGamma"]), "direction_deg": float(wave["WaveDirection"])}
-    raise ValueError(f"wave type {kind!r} is not supported")
-
-
-def _sea_state_or_components(wave: dict[str, Any]) -> dict[str, Any]:
-    if wave["WaveType"] == "User specified components":
-        components = wave["WaveUserSpecifiedComponentPeriod, WaveUserSpecifiedComponentAmplitude, "
-                          "WaveUserSpecifiedComponentPhaseLag"]
+        return {"type": "jonswap", "direction_deg": direction,
+                "hs_m": validate.positive("WaveHs", _yaml_number(wave["WaveHs"])),
+                "tz_s": validate.positive("WaveTz", _yaml_number(wave["WaveTz"])),
+                "gamma": validate.positive("WaveGamma", _yaml_number(wave["WaveGamma"]))}
+    if kind == "User specified components":
+        rows = wave["WaveUserSpecifiedComponentPeriod, WaveUserSpecifiedComponentAmplitude, "
+                    "WaveUserSpecifiedComponentPhaseLag"]
+        components = validate.finite_values("wave components", [_yaml_numbers(row) for row in rows])
+        if (components.ndim != 2 or not len(components) or components.shape[1] != 3
+                or (components[:, 0] <= 0).any() or (components[:, 1] < 0).any()):
+            raise ValueError("wave components need a positive period, non-negative amplitude and finite phase lag")
         return {"type": "user_specified_components", "component_count": len(components),
-                "direction_deg": float(wave["WaveDirection"])}
-    return _sea_state(wave)
+                "direction_deg": direction}
+    raise ValueError(f"wave type {kind!r} is not supported")
 
 
 def _water_depth(env: dict[str, Any]) -> float:
@@ -353,9 +366,15 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     are returned in ``child_buoys`` (F07: trapped water, top-cap axial added
     mass), te converted to kg; the key is absent when there are none.
 
-    The source directory must hold an SI example with a flat seabed, one
-    supported wave train and a uniform interpolated current. See
-    ``_uniform_current`` for the accepted current fields and units.
+    The source directory must contain a flat-seabed SI model with one
+    supported wave train. Water density and buoy height must be positive.
+    Mass, volume, inertias, drag areas, drag and added mass coefficients
+    must be non-negative. All numeric fields read are finite real values.
+    Positions, attitudes, inertias and diagonal coefficients have three axes.
+    Optional HydrodynamicMass has three non-negative finite values in tonnes.
+    Each default (~) uses displaced mass, as does an omitted vector.
+
+    See ``_uniform_current`` for the uniform interpolated current fields and units.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -369,12 +388,12 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     if buoy["BuoyType"] == "Spar buoy":
         shape = _spar_fields(buoy)
     elif buoy["BuoyType"] == "Lumped buoy" and buoy["LumpedBuoyAddedMassMethod"] == "Diagonal values":
-        shape = {"displaced_volume_m3": float(buoy["Volume"]),
-                 "height_m": float(buoy["Height"]),
-                 "centre_of_volume_m": _floats(buoy["CentreOfVolume"]),
-                 "drag_area_m2": _floats(buoy["DragArea"]),
-                 "drag_coefficient": _floats(buoy["DragForceCoefficient"]),
-                 "added_mass_coefficient": _floats(buoy["AddedMassCoefficient"])}
+        shape = {"displaced_volume_m3": validate.non_negative("Volume", _yaml_number(buoy["Volume"])),
+                 "height_m": validate.positive("Height", _yaml_number(buoy["Height"])),
+                 "centre_of_volume_m": _floats(buoy, "CentreOfVolume"),
+                 "drag_area_m2": _floats(buoy, "DragArea", nonnegative=True),
+                 "drag_coefficient": _floats(buoy, "DragForceCoefficient", nonnegative=True),
+                 "added_mass_coefficient": _floats(buoy, "AddedMassCoefficient", nonnegative=True)}
     else:
         raise ValueError("extract_row reads spar buoys and lumped buoys with diagonal added mass only")
     slam_area = slam_entry = slam_exit = None
@@ -390,13 +409,13 @@ def extract_row(source_dir: str | Path, buoy_name: str,
         raise ValueError("extract_row reads one wave train only")
     row = {
         "water_depth_m": _water_depth(env),
-        "mass_kg": float(buoy["Mass"]) * 1000.0,
+        "mass_kg": validate.non_negative("Mass", _yaml_number(buoy["Mass"])) * 1000.0,
         "displaced_volume_m3": shape["displaced_volume_m3"],
         "height_m": shape["height_m"],
-        "centre_of_mass_m": _floats(buoy["CentreOfMass"]),
+        "centre_of_mass_m": _floats(buoy, "CentreOfMass"),
         "centre_of_volume_m": shape["centre_of_volume_m"],
-        "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in buoy["MomentsOfInertia"]],
-        "initial_attitude_deg": _floats(buoy["InitialAttitude"]),
+        "moments_of_inertia_kg_m2": [v * 1000.0 for v in _floats(buoy, "MomentsOfInertia", nonnegative=True)],
+        "initial_attitude_deg": _floats(buoy, "InitialAttitude"),
         "drag_area_m2": shape["drag_area_m2"],
         "drag_coefficient": shape["drag_coefficient"],
         "added_mass_coefficient": shape["added_mass_coefficient"],
@@ -404,14 +423,18 @@ def extract_row(source_dir: str | Path, buoy_name: str,
         "slam_coefficient_entry": slam_entry,
         "slam_coefficient_exit": slam_exit,
         "source_environment": {
-            "water_density_kg_m3": float(env["Density"]) * 1000.0,
-            "sea_state": _sea_state_or_components(env["WaveTrains"][0]),
+            "water_density_kg_m3": validate.positive("Density", _yaml_number(env["Density"])) * 1000.0,
+            "sea_state": _sea_state(env["WaveTrains"][0]),
             "current": _uniform_current(env),
         },
     }
     if "cylinders" in shape:
         row["cylinders"] = shape["cylinders"]
-    children = [_child_buoy(b) for b in buoys
+    else:
+        masses = _hydro_axes(buoy, "HydrodynamicMass", default=None, nonnegative=True)
+        if any(m is not None for m in masses):
+            row["hydrodynamic_mass_kg"] = [None if m is None else m * 1000.0 for m in masses]
+    children = [_child_buoy(b, _rho(row)) for b in buoys
                 if b["Connection"] == buoy_name and b["Name"] != slam_buoy_name]
     if children:
         row["child_buoys"] = children
@@ -455,28 +478,38 @@ def _uniform_current(env: dict[str, Any]) -> dict[str, Any]:
     return {"profile": "uniform", "speed_m_s": magnitude, "direction_deg": direction}
 
 
-def _child_buoy(buoy: dict[str, Any]) -> dict[str, Any]:
+def _child_buoy(buoy: dict[str, Any], rho: float) -> dict[str, Any]:
     """A lumped child buoy on the structure (F07: trapped water, top-cap added mass).
 
     The fields are the example's own inputs, te converted to kg: position on
     the parent, height, mass, volume, diagonal hydrodynamic mass, added mass
     and fluid acceleration force coefficients, drag and slam area. How
     OrcaFlex scales them with the child's immersion is not restated here.
+    Density and height are positive. Mass, volume, areas, drag and added mass
+    are non-negative. Vectors have three finite components. Only hydrodynamic
+    mass and fluid acceleration coefficients allow per-axis YAML defaults.
     """
     if buoy["BuoyType"] != "Lumped buoy" or buoy["LumpedBuoyAddedMassMethod"] != "Diagonal values":
         raise ValueError("extract_row reads lumped child buoys with diagonal added mass only")
+    rho = validate.positive("rho", rho)
+    masses = _hydro_axes(buoy, "HydrodynamicMass", default=None, nonnegative=True)
+    ca = _floats(buoy, "AddedMassCoefficient", nonnegative=True)
+    cm = _hydro_axes(buoy, "FluidAccelerationForceCoefficient", default=None)
+    volume = validate.non_negative("Volume", _yaml_number(buoy["Volume"]))
     return {
         "name": buoy["Name"],
-        "position_on_parent_m": _floats(buoy["InitialPosition"]),
-        "height_m": float(buoy["Height"]),
-        "mass_kg": float(buoy["Mass"]) * 1000.0,
-        "volume_m3": float(buoy["Volume"]),
-        "hydrodynamic_mass_kg": [float(v) * 1000.0 for v in buoy["HydrodynamicMass"]],
-        "added_mass_coefficient": _floats(buoy["AddedMassCoefficient"]),
-        "fluid_acceleration_force_coefficient": _floats(buoy["FluidAccelerationForceCoefficient"]),
-        "drag_area_m2": _floats(buoy["DragArea"]),
-        "drag_coefficient": _floats(buoy["DragForceCoefficient"]),
-        "slam_area_m2": float(buoy["LumpedBuoySlamArea"]),
+        "position_on_parent_m": _floats(buoy, "InitialPosition"),
+        "height_m": validate.positive("Height", _yaml_number(buoy["Height"])),
+        "mass_kg": validate.non_negative("Mass", _yaml_number(buoy["Mass"])) * 1000.0,
+        "volume_m3": volume,
+        "hydrodynamic_mass_kg": [rho * volume if v is None else v * 1000.0 for v in masses],
+        "added_mass_coefficient": ca,
+        "fluid_acceleration_force_coefficient": [
+            1.0 + c if v is None else v for c, v in zip(ca, cm)
+        ],
+        "drag_area_m2": _floats(buoy, "DragArea", nonnegative=True),
+        "drag_coefficient": _floats(buoy, "DragForceCoefficient", nonnegative=True),
+        "slam_area_m2": validate.non_negative("LumpedBuoySlamArea", _yaml_number(buoy["LumpedBuoySlamArea"])),
     }
 
 
@@ -991,7 +1024,10 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     """Added mass, drag and slam sums over the lumped parts of an assembly (#7305).
 
     With ``parent_depth_m`` omitted every part is fully submerged (proportion
-    wet 1). With ``parent_depth_m``, the depth of the parent buoy origin below
+    wet 1) and Height is unused. Otherwise each Height is finite and
+    nonnegative. Depth, surface elevation and both components of the slope
+    must be finite real numbers when supplied.
+    With ``parent_depth_m``, the depth of the parent buoy origin below
     a flat water surface (m, negative above it; parent at attitude (0, 0, 0),
     z up), each lumped part's added mass and drag are scaled by its own
     proportion wet, as :func:`lumped_proportion_wet` gives it: PW = h_wet / h,
@@ -1105,10 +1141,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         raise ValueError("buoy names must be unique")
     if parent_name not in names:
         raise ValueError(f"no buoy named {parent_name!r}")
-    if parent_depth_m is not None and (
-            isinstance(parent_depth_m, bool) or not isinstance(parent_depth_m, (int, float))
-            or not math.isfinite(parent_depth_m)):
-        raise ValueError(f"parent_depth_m must be a finite number, got {parent_depth_m!r}")
+    if parent_depth_m is not None:
+        try:
+            parent_depth_m = validate.finite("parent_depth_m", parent_depth_m)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
     if surface_elevation_m is not None:
         if parent_depth_m is None:
             raise ValueError("surface_elevation_m needs parent_depth_m")
@@ -1194,29 +1231,30 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             part_added, part_drag, part_cm = local, local_drag, local_cm
             part_rot = local_rot
             part_moment_drag = local_moment_drag
-        height = validate.non_negative("Height", _yaml_number(b["Height"]))
         wet = 1.0
         own_centre = _hydro_axes(b, "CentreOfVolume")
         centre = own_centre if b is parent else _turned_offset(
             _hydro_axes(b, "InitialPosition"), attitude, own_centre)
-        normal = (0.0, 0.0, 1.0)  # upward unit normal of the surface plane
+        load_point = centre
         if wet_by_part is not None:
+            normal = (0.0, 0.0, 1.0)  # upward unit normal of the surface plane
+            height = validate.non_negative("Height", _yaml_number(b["Height"]))
             eta = 0.0
             cosine = 1.0
             if surface_elevation_m is not None:
                 eta = surface_elevation_m(centre[0], centre[1])
-                if isinstance(eta, bool) or not isinstance(eta, (int, float)) or not math.isfinite(eta):
-                    raise ValueError(f"surface_elevation_m at {b['Name']!r} must return a finite "
-                                     f"number, got {eta!r}")
-                eta_by_part[b["Name"]] = float(eta)
+                try:
+                    eta = validate.finite(f"surface_elevation_m at {b['Name']!r}", eta)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+                eta_by_part[b["Name"]] = eta
             if surface_slope is not None:
                 slope = surface_slope(centre[0], centre[1])
-                if (not isinstance(slope, (tuple, list)) or len(slope) != 2 or any(
-                        isinstance(v, bool) or not isinstance(v, (int, float))
-                        or not math.isfinite(v) for v in slope)):
+                gradient = validate.finite_values(f"surface_slope at {b['Name']!r}", slope)
+                if not isinstance(slope, (tuple, list)) or gradient.shape != (2,):
                     raise ValueError(f"surface_slope at {b['Name']!r} must return two finite "
                                      f"numbers (d eta/dx, d eta/dy), got {slope!r}")
-                sx, sy = float(slope[0]), float(slope[1])
+                sx, sy = gradient.tolist()
                 slope_by_part[b["Name"]] = [sx, sy]
                 norm = math.sqrt(1.0 + sx * sx + sy * sy)
                 cosine = 1.0 / norm
@@ -1226,10 +1264,9 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             depth = (float(parent_depth_m) - centre[2] + float(eta)) * cosine
             wet = lumped_proportion_wet({"id": b["Name"], "height_m": height}, depth)
             wet_by_part[b["Name"]] = wet
-        # Centre of wetted volume: (1 - PW) h/2 from the centre of volume along
-        # the downward normal of the surface plane (vertically down when flat).
-        offset = (1.0 - wet) * height / 2.0
-        load_point = [centre[i] - offset * normal[i] for i in range(3)]
+            # Move from the centre of volume along the downward surface normal.
+            offset = (1.0 - wet) * height / 2.0
+            load_point = [centre[i] - offset * normal[i] for i in range(3)]
         drag_parts.append({"name": b["Name"], "proportion_wet": wet,
                            "load_point_m": load_point,
                            # where the surface snapshot was read (the centre of volume)
@@ -1524,7 +1561,8 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
     ``parent_depth_m`` and ``surface_elevation_m`` given by
     :func:`airy_surface_elevation` for the same ``wave``, ``heading_deg`` and
     ``time_s``; the surface elevation at each part is checked against the
-    wave (1e-9 m), and the wave depth against the example's water depth.
+    wave (1e-9 m), as are both surface slope components when supplied
+    (absolute tolerance 1e-9). The wave depth must match the example's water depth.
 
     Kinematics are taken at each part's load point, the centre of wetted
     volume of ``lumped_drag_parts``, in still-water coordinates (z up, parent
@@ -1552,6 +1590,9 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
     time_s = _finite_number(time_s, "time_s")
     parent_depth = hydro.get("parent_depth_m")
     eta_by_part = hydro.get("surface_elevation_by_part")
+    slope_by_part = hydro.get("surface_slope_by_part")
+    if slope_by_part is not None:
+        slope = airy_surface_slope(wave, heading_deg=heading_deg, time_s=time_s)
     if parent_depth is None or eta_by_part is None:
         raise ValueError("hydro needs parent_depth_m and the surface_elevation_m of this wave "
                          "(airy_surface_elevation)")
@@ -1580,6 +1621,14 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
         if not abs(snapshot - surface) <= 1e-9:
             raise ValueError(f"surface elevation at {name!r} ({eta_by_part[name]} m) is not this "
                              f"wave's ({snapshot} m) at heading {heading_deg} deg, time {time_s} s")
+        if slope_by_part is not None:
+            gradient = validate.finite_values(f"{name} surface slope", slope_by_part.get(name))
+            expected = slope(x_s, y_s)
+            if gradient.shape != (2,) or any(
+                abs(actual - target) > 1e-9 for actual, target in zip(gradient, expected)
+            ):
+                raise ValueError(f"surface slope at {name!r} differs from this wave's "
+                                 f"at heading {heading_deg} deg, time {time_s} s")
         theta = _airy_phase(wave, x, y, heading_deg, time_s)
         eta = float(wave.surface(theta))
         wet = _finite_number(part["proportion_wet"], f"{name} proportion_wet")
@@ -2157,7 +2206,8 @@ def _rho(row: dict[str, Any]) -> float:
 
 def submerged_weight_n(row: dict[str, Any]) -> float:
     """Weight in water when fully submerged, (M - rho V) g, N."""
-    return (row["mass_kg"] - _rho(row) * row["displaced_volume_m3"]) * STANDARD_GRAVITY
+    mass = validate.non_negative("mass_kg", row["mass_kg"])
+    return (mass - _rho(row) * row["displaced_volume_m3"]) * STANDARD_GRAVITY
 
 
 #: Ends of a spar stack that can enter the water first (#7305), by the
@@ -2240,14 +2290,16 @@ def submerged_weight_at_immersion_n(row: dict[str, Any], immersion_m: float, *,
 
 
 def added_mass_kg(row: dict[str, Any]) -> list[float] | None:
-    """Added mass Ca rho V on each local axis (x, y, z), kg.
+    """Added mass Ca times reference mass (default rho V) on each local axis, kg.
 
     ``None`` for a row without lumped coefficients (a spar buoy).
     """
     if row["added_mass_coefficient"] is None:
         return None
     displaced = _rho(row) * row["displaced_volume_m3"]
-    return [ca * displaced for ca in row["added_mass_coefficient"]]
+    references = row.get("hydrodynamic_mass_kg", (None, None, None))
+    return [ca * (displaced if mass is None else mass)
+            for ca, mass in zip(row["added_mass_coefficient"], references, strict=True)]
 
 
 def drag_force_n(row: dict[str, Any], velocity_m_s: Iterable[float]) -> list[float]:
@@ -2319,7 +2371,7 @@ def lumped_loads_at_depth(row: dict[str, Any], centre_of_volume_depth_m: float,
     - wetted volume PW V and buoyancy rho g PW V ("6D buoy theory: Overview",
       "Proportion wet" and "Buoyancy");
     - weight in water (M - rho PW V) g;
-    - added mass PW Ca rho V on each local axis: the instantaneous reference
+    - added mass PW Ca M_ref on each local axis: the instantaneous reference
       mass is PW M_ref ("6D buoy theory: Lumped buoy added mass, damping and
       drag", "Added mass");
     - drag PW x :func:`drag_force_n`: the factor p is PW for hydrodynamics
