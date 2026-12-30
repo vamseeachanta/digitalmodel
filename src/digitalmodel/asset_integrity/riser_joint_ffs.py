@@ -242,7 +242,7 @@ def level1_flaw_envelope(
         if weld_k_mat is None and weld_cvn_joules is None:
             assumed.append("weld_toughness")
         sigma_m = (weld_sigma_m_mpa if weld_sigma_m_mpa is not None
-                   else design_pressure_psi * od_in / (2.0 * wt_in) / PSI_PER_MPA)
+                   else float(design_pressure_psi) * od_in / (2.0 * wt_in) / PSI_PER_MPA)
         sigma_y = SMYS_PSI[grade] / PSI_PER_MPA
         sigma_u = SMTS_PSI[grade] / PSI_PER_MPA
         cvn = weld_cvn_joules
@@ -262,7 +262,11 @@ def level1_flaw_envelope(
         frac = _v.in_range("depth_fracs", frac, 0, 1, low_inclusive=False, high_inclusive=False)
         d = frac * wt_in
         d_end = d + growth_in
-        if frac > cap or d_end > cap * wt_in:
+        # Multiplying and adding growth can put exact equality just above the cap.
+        cap_in = cap * wt_in
+        if cap_in < d_end <= cap_in + 2 * math.ulp(cap_in):
+            d_end = cap_in
+        if frac > cap or d_end > cap_in:
             length = 0.0
         elif region == "weld":
             length = _max_acceptable_crack_length_in(
@@ -582,7 +586,7 @@ class RiserJointFFSWorkflow:
             }
         elif mode == "rollup":
             spec = dict(block["rollup"])
-            register = pd.read_csv(spec.pop("register_csv"))
+            register = pd.read_csv(spec.pop("register_csv"), dtype={"joint_id": str})
             result = fleet_rollup(register, **spec)
         elif mode == "report":
             from .riser_joint_report import run_report

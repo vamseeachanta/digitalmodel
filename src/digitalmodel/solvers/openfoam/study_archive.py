@@ -38,6 +38,8 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, field
+from decimal import Decimal
+from fractions import Fraction
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -47,6 +49,18 @@ from pathlib import Path
 import re
 import sys
 from typing import Any, Iterable
+
+try:
+    from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
+except ImportError:  # run as a file from an uninstalled checkout (scripts/cfd/restore_case.sh)
+    import importlib.util
+
+    _CRITERIA = Path(__file__).resolve().parents[2] / "infrastructure" / "analysis_criteria.py"
+    _SPEC = importlib.util.spec_from_file_location("_analysis_criteria", _CRITERIA)
+    _MODULE = importlib.util.module_from_spec(_SPEC)
+    sys.modules[_SPEC.name] = _MODULE
+    _SPEC.loader.exec_module(_MODULE)
+    Criterion, Quantity = _MODULE.Criterion, _MODULE.Quantity
 
 __all__ = [
     "ARCHIVE_FILES",
@@ -362,6 +376,11 @@ class RestoreComparison:
         return head + "".join(f"\n  - {r}" for r in self.reasons)
 
 
+def _exact(value: float) -> Decimal:
+    """The shortest decimal text of a float, as the caller wrote it (10.3, not 10.30000000000000071...)."""
+    return Decimal(repr(float(value)))
+
+
 def compare_restore(
     row: dict,
     restored_run: Path,
@@ -396,7 +415,20 @@ def compare_restore(
     restored_value = resolve_quantity(summary, quantity)
     if archived_value == 0:
         raise ArchiveError(f"archived {quantity} is zero; a relative difference is undefined")
-    rel_pct = abs(restored_value - archived_value) / abs(archived_value) * 100.0
+    # Shared relative_error on the written decimals: |restored - archived| / |archived|,
+    # inclusive against the caller's spread as a fraction (spread_pct / 100).
+    unit = f"unit of {quantity} in the result summary"
+    criterion = Criterion(
+        "relative_error",
+        "<=",
+        unit,
+        Quantity(Fraction(_exact(spread_pct)) / 100, "1"),
+        spread_source.strip(),
+    )
+    result = criterion.evaluate(
+        Quantity(_exact(restored_value), unit), Quantity(_exact(archived_value), unit)
+    )
+    rel_pct = float(result.metric * 100)
     of = manifest.get("openfoam", {}) or {}
     dec = manifest.get("decomposition", {}) or {}
     checks = {
@@ -413,6 +445,7 @@ def compare_restore(
         "difference_pct": rel_pct,
         "spread_pct": float(spread_pct),
         "spread_source": spread_source,
+        "criterion": result.to_record(),
     }
     rec = restored_run / "decomposition-record.json"
     if rec.is_file():
@@ -426,7 +459,7 @@ def compare_restore(
             reasons.append(f"{key}: archived {a!r}, restored {b!r}")
     if require_other_class and machine_class == row["machine_class"]:
         reasons.append(f"restored on the archived machine class {machine_class}; another class is required")
-    if rel_pct > spread_pct:
+    if result.status != "PASS":
         reasons.append(f"{quantity}: {restored_value:.6g} against {archived_value:.6g}, "
                        f"{rel_pct:.3f} % > spread {spread_pct:g} % ({spread_source})")
     agrees = not reasons

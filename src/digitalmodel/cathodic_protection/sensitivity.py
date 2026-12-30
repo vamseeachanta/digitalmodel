@@ -44,14 +44,20 @@ def _read_mapping(path: Path) -> dict[str, Any]:
     return data
 
 
-def load_sweep(config: str | Path) -> tuple[dict[str, Any], dict[str, Any]]:
+def _sweep_files(config: str | Path) -> tuple[dict[str, Any], Path]:
     """Load a config and resolve its base input relative to the config file."""
     path = Path(config)
     spec = _read_mapping(path)
     base_name = spec.get("base_input")
     if not isinstance(base_name, str) or not base_name.strip():
         raise ValueError("base_input is required")
-    return spec, _read_mapping(path.parent / base_name)
+    return spec, path.parent / base_name
+
+
+def load_sweep(config: str | Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Read the sweep configuration and its base case."""
+    spec, base = _sweep_files(config)
+    return spec, _read_mapping(base)
 
 
 def _mode(spec: Mapping[str, Any], mode: str | None) -> str:
@@ -116,8 +122,8 @@ def prepare_base(
     if type(count) is not int or count < 1:
         raise ValueError("installed anode count is required as a positive integer")
     for zone in inputs.get("structure", {}).get("zones", []):
-        if "effective_current_density_A_m2" in zone:
-            densities = zone["effective_current_density_A_m2"]
+        if mode == "published" or "effective_current_density_A_m2" in zone:
+            densities = zone.get("effective_current_density_A_m2")
             if not isinstance(densities, Mapping) or set(densities) != {"initial", "mean", "final"}:
                 raise ValueError("published density requires initial, mean and final values")
             for value in densities.values():

@@ -142,3 +142,32 @@ def test_bad_inputs_are_refused(bad):
     kwargs.update(bad)
     with pytest.raises(ValueError):
         expand_cases(**kwargs)
+
+
+@pytest.mark.parametrize("prepend", [True, False])
+def test_duplicate_mode_coefficient(tmp_path, prepend):
+    import json
+    import shutil
+
+    directory = shutil.copytree(CATALOGUE, tmp_path / "catalogue")
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rows = data["records"]
+    rows.insert(0 if prepend else len(rows), dict(rows[0], id="conflict", value=40.38))
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate.*1.*k1"):
+        constants_from_catalogue(directory)
+
+
+@pytest.mark.parametrize("value", [28.2, math.nan, None])
+def test_inconsistent_or_missing_case_coefficients(value):
+    case, other = expand_cases(pipes=PIPES[1:], temperature_rises_K=[25, 40],
+                               internal_pressures_pa=[0], lateral_frictions=[1.2], **COMMON)
+    assert evaluate_case(case)["critical_force_N"] == pytest.approx(960003.67, abs=0.01)
+    if value is None:
+        del case["criteria"]["modes"]
+    else:
+        case["criteria"]["modes"]["3"]["k1"]["value"] = value
+    with pytest.raises(ValueError, match="mode"):
+        evaluate_case(case)
+    assert other["criteria"]["modes"]["3"]["k1"]["value"] == 34.06

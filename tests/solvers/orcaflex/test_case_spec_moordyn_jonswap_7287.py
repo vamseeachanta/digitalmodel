@@ -15,9 +15,8 @@ Comparators (they do not import the writer):
   Environment / Waves / JONSWAP Spectra, section 1: beta = 5/4,
   sigma = 0.07 / 0.09), scaled so the full spectrum holds Hs^2/16. The scale
   is computed here by adaptive quadrature, not by ``digitalmodel._jonswap``.
-* Equal-band discretisation: omega_i at the band midpoints, amplitude
-  ``sqrt(2 S(omega_i) d_omega)``, so the variance sum_i a_i^2 / 2 is the
-  midpoint rule of the band integral of S.
+* Each midpoint component represents the integrated variance of its band.
+
 * Linear (Airy) superposition with the finite-depth dispersion relation and
   Wheeler stretching on the summed surface, as in the regular-wave test.
 
@@ -110,8 +109,9 @@ def test_components_follow_the_equal_band_jonswap_discretisation():
     phases = np.random.default_rng(SEED).uniform(0.0, 2.0 * math.pi, N)
     for i, (omega, re, im, beta) in enumerate(rows[1:]):
         assert omega == pytest.approx(W_MIN + (i + 0.5) * dw, rel=1e-12)
-        assert math.hypot(re, im) == pytest.approx(math.sqrt(2.0 * spectrum(omega) * dw),
-                                                   rel=1e-9)
+        energy = quad(spectrum, omega - dw / 2, omega + dw / 2,
+                      points=[2 * math.pi / TP], epsabs=0)[0]
+        assert math.hypot(re, im) == pytest.approx(math.sqrt(2 * energy), rel=1e-9)
         assert math.atan2(im, re) % (2.0 * math.pi) == pytest.approx(phases[i], abs=1e-12)
         assert beta == pytest.approx(math.radians(HEADING), rel=1e-12)
 
@@ -120,7 +120,6 @@ def test_component_variance_is_the_band_energy_of_the_spectrum():
     rows = rows_of(to_moordyn_wave_frequencies(sea_case(SEA)))[1:]
     variance = sum((re * re + im * im) / 2.0 for _w, re, im, _b in rows)
     band = quad(spectrum, W_MIN, W_MAX, points=[2.0 * math.pi / TP], limit=200)[0]
-    # Midpoint rule on 60 bands of 0.03 rad/s against the band integral.
     assert variance == pytest.approx(band, rel=5e-3)
     # The 0.2-2.0 rad/s band holds nearly all of Hs^2/16 = 1.0 m^2 for Tp 10 s.
     assert band == pytest.approx(HS**2 / 16.0, rel=1e-2)
@@ -219,3 +218,11 @@ def test_incomplete_or_invalid_seas_are_refused(change, message):
 def test_static_solve_refuses_a_sea_case():
     with pytest.raises(CaseSpecError, match="static"):
         static_fairlead_loads(sea_case(SEA))
+
+
+def test_coarse_band_retains_energy():
+    wave = dict(SEA, hs_m=6, components=20, seed=42, omega_max_rad_s=3)
+    rows = rows_of(to_moordyn_wave_frequencies(sea_case(wave)))[1:]
+    # Independent Simpson integrals of the SIMA shape over band and full spectrum.
+    hs = 4 * math.sqrt(sum((re**2 + im**2) / 2 for _, re, im, _ in rows))
+    assert hs == pytest.approx(6 * math.sqrt(1.52254634 / 1.52494861), rel=1e-7)

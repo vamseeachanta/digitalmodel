@@ -1,0 +1,1 @@
+- The long-riser VIV screen rejects unequal depth and speed counts in `power_in` so a missing sample cannot silently shorten the integrated profile.
