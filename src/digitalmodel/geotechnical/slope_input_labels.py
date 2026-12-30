@@ -50,6 +50,14 @@ def material_name(
     return ""
 
 
+def _selector(value: str | None) -> str:
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError("selector must be text or None")
+    return value.casefold()
+
+
 def polygon_material_name(
     polygon: PolygonLabelInput, materials: tuple[MaterialLabel, ...],
 ) -> str:
@@ -58,7 +66,7 @@ def polygon_material_name(
     polygon row 7 in both slope workbooks: IF/OR gates the same exact lookup
     used by profile row 6. Excel text comparisons ignore letter case.
     """
-    if (polygon.region_type_text or "").casefold() in ("", "material"):
+    if _selector(polygon.region_type_text) in ("", "material"):
         return material_name(MaterialLabelInput(polygon.material_id_dimensionless), materials)
     return ""
 
@@ -89,11 +97,11 @@ def reinforcement_properties(
     empty text. A matched blank return cell gives Excel numeric zero. Inputs
     are literal reinforcement type names from the workbook table.
     """
-    selected = reinforcement.reinforcement_type_text
-    if selected is None or selected == "":
+    selected = _selector(reinforcement.reinforcement_type_text)
+    if not selected:
         return "", ""
     for rule in rules:
-        if selected.casefold() == rule.reinforcement_type_text.casefold():
+        if selected == rule.reinforcement_type_text.casefold():
             return (
                 0 if rule.direction_text is None else rule.direction_text,
                 0 if rule.application_text is None else rule.application_text,
@@ -117,7 +125,7 @@ def distributed_load_guidance(water_load: WaterLoadInput) -> str:
     This is entry guidance only, not a water-load or seepage calculation.
     Both slope workbooks use the same case-insensitive IF comparison.
     """
-    if (water_load.mode_text or "").casefold() == "auto":
+    if _selector(water_load.mode_text) == "auto":
         return (
             "Enter non-water loads only — water loads derive automatically from "
             "the piezometric line / seepage boundary conditions."

@@ -326,3 +326,19 @@ def test_county_name_in_two_states_withholds_headroom():
     one_state = interconnection_queue_screen("X", "Washington", 5, "solar",
                                              queue_entries=entries[:1], headroom_mw=100)
     assert one_state["remaining_headroom_mw"] == 90
+
+
+def test_county_sharing_its_state_name_still_counts_for_ambiguity():
+    iowa = dict(ENTRIES[3], state="Iowa", county="Iowa", mw=10)
+    wisconsin = dict(iowa, state="Wisconsin", mw=20)
+    out = _screen(state_or_county="Iowa", mw_requested=5, headroom_mw=100,
+                  queue_entries=[iowa, wisconsin])
+    assert out["remaining_headroom_mw"] is None
+    assert out["headroom_flag"] == "not established: county name in more than one state"
+    assert any("2 states (iowa, wisconsin)" in w for w in out["warnings"])
+
+    # A statewide match already includes requests without a county.
+    state = _screen(state_or_county="Iowa", mw_requested=5, headroom_mw=100,
+                    queue_entries=[iowa, dict(iowa, county=None, mw=20)])
+    assert state["remaining_headroom_mw"] == 70
+    assert state["headroom_flag"] == "within headroom"

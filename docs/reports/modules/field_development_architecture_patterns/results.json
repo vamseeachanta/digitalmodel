@@ -1,0 +1,188 @@
+{
+  "concept_probability_matrix": {
+    "0-300m": {},
+    "1500m+": {},
+    "300-800m": {
+      "Semi": 0.5,
+      "Subsea Tieback": 0.5
+    },
+    "800-1500m": {
+      "FPSO": 1.0
+    }
+  },
+  "equipment": {
+    "FPSO": {
+      "manifolds_per_project": {
+        "count": 2,
+        "max": 2,
+        "mean": 1.5,
+        "min": 1
+      },
+      "trees_per_project": {
+        "count": 2,
+        "max": 6,
+        "mean": 5.0,
+        "min": 4
+      }
+    },
+    "Semi": {
+      "manifolds_per_project": {
+        "count": 1,
+        "max": 3,
+        "mean": 3.0,
+        "min": 3
+      },
+      "trees_per_project": {
+        "count": 0,
+        "max": 0.0,
+        "mean": 0.0,
+        "min": 0.0
+      }
+    },
+    "Subsea Tieback": {
+      "manifolds_per_project": {
+        "count": 0,
+        "max": 0.0,
+        "mean": 0.0,
+        "min": 0.0
+      },
+      "trees_per_project": {
+        "count": 1,
+        "max": 2,
+        "mean": 2.0,
+        "min": 2
+      }
+    }
+  },
+  "flowline": {
+    "300-800m": {
+      "diameter": {
+        "count": 2,
+        "max": 14.0,
+        "mean": 11.0,
+        "min": 8.0
+      },
+      "materials": {
+        "carbon steel": 2
+      }
+    },
+    "800-1500m": {
+      "diameter": {
+        "count": 2,
+        "max": 12.0,
+        "mean": 11.0,
+        "min": 10.0
+      },
+      "materials": {
+        "CRA": 1,
+        "carbon steel": 1
+      }
+    }
+  },
+  "inputs": {
+    "records": [
+      {
+        "concept_type": "FPSO",
+        "flowline_diameter_in": 10.0,
+        "flowline_material": "CRA",
+        "fluid_type": "oil",
+        "layout_type": "cluster",
+        "name": "P1",
+        "num_manifolds": 1,
+        "num_trees": 4,
+        "region": "Region A",
+        "tieback_distance_km": 20.0,
+        "water_depth_m": 1200.0
+      },
+      {
+        "concept_type": "fpso",
+        "flowline_diameter_in": 12.0,
+        "flowline_material": "carbon steel",
+        "fluid_type": "oil",
+        "layout_type": "cluster",
+        "name": "P2",
+        "num_manifolds": 2,
+        "num_trees": 6,
+        "region": "Region A",
+        "tieback_distance_km": 30.0,
+        "water_depth_m": 1300.0
+      },
+      {
+        "concept_type": "Subsea tieback",
+        "flowline_diameter_in": 8.0,
+        "flowline_material": "carbon steel",
+        "fluid_type": "gas",
+        "layout_type": "daisy chain",
+        "name": "P3",
+        "num_trees": 2,
+        "region": "Region B",
+        "tieback_distance_km": 10.0,
+        "water_depth_m": 500.0
+      },
+      {
+        "concept_type": "Semi",
+        "flowline_diameter_in": 14.0,
+        "flowline_material": "carbon steel",
+        "layout_type": "cluster",
+        "name": "P4",
+        "num_manifolds": 3,
+        "water_depth_m": 300.0
+      }
+    ]
+  },
+  "layout_distribution": {
+    "FPSO": {
+      "cluster": 2
+    },
+    "Semi": {
+      "cluster": 1
+    },
+    "Subsea Tieback": {
+      "daisy chain": 1
+    }
+  },
+  "tieback": {
+    "by_depth_band": {
+      "300-800m": {
+        "count": 1,
+        "max": 10.0,
+        "mean": 10.0,
+        "min": 10.0
+      },
+      "800-1500m": {
+        "count": 2,
+        "max": 30.0,
+        "mean": 25.0,
+        "min": 20.0
+      }
+    },
+    "by_fluid_type": {
+      "gas": {
+        "count": 1,
+        "max": 10.0,
+        "mean": 10.0,
+        "min": 10.0
+      },
+      "oil": {
+        "count": 2,
+        "max": 30.0,
+        "mean": 25.0,
+        "min": 20.0
+      }
+    },
+    "by_region": {
+      "Region A": {
+        "count": 2,
+        "max": 30.0,
+        "mean": 25.0,
+        "min": 20.0
+      },
+      "Region B": {
+        "count": 1,
+        "max": 10.0,
+        "mean": 10.0,
+        "min": 10.0
+      }
+    }
+  }
+}

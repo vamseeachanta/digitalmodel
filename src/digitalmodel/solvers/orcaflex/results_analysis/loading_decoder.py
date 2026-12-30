@@ -13,6 +13,8 @@ from pathlib import Path
 import pandas as pd
 from enum import Enum
 
+from digitalmodel.common.validate import non_negative, positive
+
 logger = logging.getLogger(__name__)
 
 
@@ -518,9 +520,12 @@ class LoadingDecoder:
         """
         Validate decoded loading conditions for completeness and consistency.
         
-        Args:
-            conditions: LoadingConditions to validate
-            
+        Accept a LoadingConditions record with optional environmental data.
+        A supplied wave period (s) must be finite and positive. Wave height (m)
+        and wind and current speeds (m/s) must be finite and nonnegative.
+        Only real scalars count. None means absent. An invalid measurement
+        adds an issue and earns no completeness credit.
+
         Returns:
             Dictionary with validation results
         """
@@ -552,13 +557,31 @@ class LoadingDecoder:
             validation['warnings'].append("Side configuration not identified")
             completeness_factors.append(0.0)
         
-        # Environmental conditions are optional but add to completeness
-        if conditions.environmental:
-            env_completeness = sum([
-                1 if getattr(conditions.environmental, attr) is not None else 0
-                for attr in ['wave_height', 'wave_period', 'wind_speed', 'current_speed']
-            ]) / 4.0
-            completeness_factors.append(env_completeness)
+        # Score and warn only on measurements that pass their domain checks.
+        env = conditions.environmental
+        if env is not None:
+            checks = {
+                "wave_height": non_negative,
+                "wave_period": positive,
+                "wind_speed": non_negative,
+                "current_speed": non_negative,
+            }
+            measurements = {}
+            for attr, check in checks.items():
+                value = getattr(env, attr)
+                if value is None:
+                    continue
+                try:
+                    measurements[attr] = check(attr.replace("_", " ").capitalize(), value)
+                except (TypeError, ValueError) as exc:
+                    validation["issues"].append(str(exc))
+                    validation["is_valid"] = False
+            completeness_factors.append(len(measurements) / len(checks))
+
+            if measurements.get("wave_height", 0) > 10:
+                validation["warnings"].append(f"Very high wave height: {env.wave_height}m")
+            if measurements.get("wind_speed", 0) > 25:
+                validation["warnings"].append(f"Very high wind speed: {env.wind_speed}m/s")
         
         validation['completeness_score'] = np.mean(completeness_factors)
         
@@ -566,15 +589,6 @@ class LoadingDecoder:
         if conditions.volume_condition == VolumeCondition.BALLAST and conditions.loading_phase == LoadingPhase.TRANSFER:
             validation['issues'].append("Inconsistent: ballast condition with transfer phase")
             validation['is_valid'] = False
-        
-        # Check environmental consistency
-        if conditions.environmental:
-            env = conditions.environmental
-            if env.wave_height and env.wave_height > 10:
-                validation['warnings'].append(f"Very high wave height: {env.wave_height}m")
-            
-            if env.wind_speed and env.wind_speed > 25:
-                validation['warnings'].append(f"Very high wind speed: {env.wind_speed}m/s")
         
         # Overall validity check
         if validation['completeness_score'] < 0.3:

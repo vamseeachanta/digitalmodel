@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Longest-prefix rules for scripts/ci/generate_module_families.py. Edit these rules, then regenerate config/ci/module-families.json.",
+  "description": "Longest-prefix rules for source and test paths. Run python scripts/ci/generate_module_families.py --check after editing.",
   "families": [
     "ENGINE",
     "data",

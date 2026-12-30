@@ -64,10 +64,39 @@ def test_feature_at_the_first_or_last_ping_is_refused():
     # Line at y = -15 sees the feature in beam 15, reported at fx - 15*tan(yaw):
     # these put the reported peak exactly on the first and on the last ping.
     lever = 15.0 * tan(radians(YAW))
-    assert feature_x(line(-15.0, fx=PINGS[1] + lever))[0] > PINGS[0]  # one ping in: kept
+    # One ping in is enough for an isolated, fully covered peak, but not a cropped tail.
+    assert feature_x(FeatureLine(1, [0, 1, 2], [15], [[20], [19], [20]])) == (1, 15)
+    with pytest.raises(ValueError, match="coverage"):
+        feature_x(line(-15.0, fx=PINGS[1] + lever))
     for fx in (PINGS[0] + lever, PINGS[-1] + lever, PINGS[0] - 5.0, PINGS[-1] + 5.0):
         with pytest.raises(ValueError, match="first or last ping"):
             feature_x(line(-15.0, fx=fx))
+
+
+@pytest.mark.parametrize("fx", [-14.5, 14.5])
+def test_interior_peak_with_truncated_shoal_is_refused(fx):
+    # At -14.5 m the 1.5 degree example would give only 0.752446 degrees.
+    with pytest.raises(ValueError, match="coverage"):
+        estimate_yaw_from_lines(line(-15, fx=fx), line(15, fx=fx))
+
+
+@pytest.mark.parametrize("missing", [(1.5,), (-1.5, 1.5)])
+def test_missing_pings_cannot_bias_centroid(missing):
+    pings = tuple(x for x in PINGS if x not in missing)
+    with pytest.raises(ValueError, match="spacing"):
+        estimate_yaw_from_lines(line(-15, pings=pings), line(15, pings=pings))
+
+
+def test_last_ping_tied_for_peak_is_refused():
+    with pytest.raises(ValueError, match="first or last ping"):
+        feature_x(FeatureLine(1, [0, 1, 2], [15], [[20], [19], [19]]))
+
+
+@pytest.mark.parametrize("height", [2.0, 2.02])
+def test_crest_between_pings_must_be_submerged(height):
+    with pytest.raises(ValueError, match="height_m"):
+        feature_yaw_line(2, 0, 1, -1.5, [0, 0.5, 1], [1.5], feature_x_m=0.25,
+                         feature_y_m=0, height_m=height, radius_m=1)
 
 
 def test_flat_lines_and_mixed_headings_are_refused():

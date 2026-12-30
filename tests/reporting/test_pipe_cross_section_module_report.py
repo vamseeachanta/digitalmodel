@@ -108,3 +108,15 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_printed_density_domains():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "non-positive densities" not in page
+    assert "Fluid densities may be zero" in page
+    assert "absent layers" in page
+
+
+def test_printed_displacement_unit():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "displaced volume [m³/m]" in page
