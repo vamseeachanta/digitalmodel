@@ -198,3 +198,15 @@ def test_distinct_spans_keep_opposite_decisions_near_limit():
     for span, capacity in zip(spans, (107.36216747, 107.36247358)):
         grid = result["grids"][combo_key("Grade A", "T250x90", 600, span, 0)]
         assert grid["allow"] == [107.36235 if 107.36235 <= capacity else None]
+
+
+def test_grid_preserves_narrow_integer_tee_dimensions():
+    import numpy as np
+
+    cfg = _one_panel(load_min=110, load_max=110)
+    cfg.profiles = [dict(cfg.profiles[0], flange_width=np.int8(90),
+                         flange_thickness=np.int8(12))]
+    grid = build_design_grids(cfg)["grids"]["Grade A|T250x90|600|2400|0"]
+    # 90 * 12 = 1080 mm². Pure compression, 110 * 8380 N / 899696.246 N.
+    assert grid["util"] == [[1.0246]]
+    assert grid["allow"] == [None]

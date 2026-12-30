@@ -65,3 +65,23 @@ def test_invalid_data_cannot_enter_file_mapping(tmp_path, time, loads, factor):
     with pytest.raises(ValueError):
         writer.write_scaled_tension("cfg", 1, 1, time, loads, factor, 0, "wind", "wave")
     assert not writer.metadata_cache
+
+
+def test_statistics_weight_residual_half_cycles(tmp_path):
+    counter = RainflowCounter()
+    ranges, counts = counter.count_cycles([0, 100, 20, 60, 0])
+    # One 20–60 loop and two 0–100 halves. Each range contributes one cycle.
+    assert ranges.tolist() == [40, 100]
+    assert counts.tolist() == [1, 1]
+    stats = counter.get_cycle_statistics()
+    assert stats["mean_range"] == 70  # (40 + 100) / 2
+    assert stats["std_range"] == 30  # both ranges lie 30 from the mean
+    assert stats["mean_mean"] == 45  # (40 + 50) / 2
+    path = tmp_path / "cycles.csv"
+    counter.export_results(path)
+    assert "# Mean Range: 70.0" in path.read_text().splitlines()
+
+
+def test_duration_cannot_gate_a_load_range():
+    with pytest.raises(ValueError, match="gate_value"):
+        RainflowCounter(np.timedelta64(200, "ns")).count_cycles([0, 100, 0])

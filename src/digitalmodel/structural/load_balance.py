@@ -31,6 +31,7 @@ All functions are unit-agnostic; pass consistent units.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
@@ -60,6 +61,13 @@ class StripMassSummary:
         return None if self.reference_cog is None else self.cog - self.reference_cog
 
 
+def _readings(name, values):
+    # Iteration over encoded text or a mapping yields byte codes or keys.
+    if isinstance(values, (str, bytes, bytearray, memoryview, Mapping)):
+        raise TypeError(f"{name} requires a sequence of numeric readings")
+    return values
+
+
 def strip_mass_summary(
     strips: Iterable[tuple[float, float]],
     reference_total: float | None = None,
@@ -70,7 +78,10 @@ def strip_mass_summary(
         reference_total = non_negative("reference_total", reference_total)
     if reference_cog is not None:
         reference_cog = finite("reference_cog", reference_cog)
-    pairs = [(non_negative("strip mass", m), finite("strip centre", x)) for m, x in strips]
+    pairs = []
+    for strip in strips:
+        m, x = _readings("strip", strip)
+        pairs.append((non_negative("strip mass", m), finite("strip centre", x)))
     if not pairs:
         raise ValueError("no strips")
     total = math.fsum(m for m, _ in pairs)
@@ -123,7 +134,7 @@ def reaction_balance(
     with ``applied_x`` (the centre of the applied load).
     """
     applied = finite("applied", applied)
-    reactions = [finite("reaction", r) for r in reactions]
+    reactions = [finite("reaction", r) for r in _readings("reactions", reactions)]
     if not reactions:
         raise ValueError("no reactions")
     if applied_x is not None:
@@ -133,6 +144,7 @@ def reaction_balance(
     pct = 100.0 * resid / abs(applied) if applied else float("inf")
     centroid = mres = None
     if reaction_x is not None:
+        _readings("reaction_x", reaction_x)
         if len(reaction_x) != len(reactions):
             raise ValueError("reaction_x and reactions differ in length")
         moment = math.fsum(r * finite("reaction_x", x) for r, x in zip(reactions, reaction_x))
@@ -171,8 +183,8 @@ def load_sharing(
     ``shares_a`` is each level-a load as a fraction of the level-a total, useful to spot a
     member carrying far more or less than its neighbours.
     """
-    level_a = [non_negative("level_a", v) for v in level_a]
-    level_b = [non_negative("level_b", v) for v in level_b]
+    level_a = [non_negative("level_a", v) for v in _readings("level_a", level_a)]
+    level_b = [non_negative("level_b", v) for v in _readings("level_b", level_b)]
     if not level_b:
         raise ValueError("level_b needs at least one reading")
     if applied is not None:

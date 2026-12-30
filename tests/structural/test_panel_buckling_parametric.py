@@ -191,3 +191,26 @@ def test_published_panel_matches_compression_and_shear_interaction():
             row = next(r for r in source if _index_key(r) == key)
             assert float(row["utilization"]) == pytest.approx(util, abs=5e-5)
             assert row["status"] == "FAIL"
+
+
+def test_table_dimensions_preserve_column_capacity():
+    import numpy as np
+
+    cfg = _grade_a([(150, 0)], plate_thicknesses=[np.int16(40)],
+                   stiffener_spacings=[np.int16(900)])
+    # 900 * 40 = 36000 mm² exceeds int16. Full effective width, Sec. 7.7.1:
+    # 150 * 39580 N / (39580 * 140.30850 / 1.15 N) = 1.2294.
+    row = run_sweep(cfg)[0]
+    assert row["utilization"] == 1.2294
+    assert row["status"] == "FAIL"
+    curves = utility_curves(cfg, np.int16(900), "T250x90", (150, 0))
+    assert curves["grades"]["Grade A"]["utilization"] == [1.2294]
+
+
+def test_unknown_reference_does_not_select_another_tee():
+    cfg = _grade_a([(110, 0)], profiles=DEFAULT_PANEL_SWEEP.profiles[1::-1])
+    # T250x90 fails at 110 / 107.36232052. The first tee passes at 0.9677.
+    curves = utility_curves(cfg, 600, "T250x90", (110, 0))
+    assert curves["grades"]["Grade A"]["utilization"] == [1.0246]
+    with pytest.raises(ValueError, match="ref_profile"):
+        utility_curves(cfg, 600, "T250x9", (110, 0))

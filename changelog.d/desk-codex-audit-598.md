@@ -1,0 +1,1 @@
+- Structural panel sweeps and design grids preserve areas from narrow integer tables and reject unknown reference tees. Rainflow range and mean statistics weight half cycles by 0.5. Load checks reject byte codes and mapping keys, and mass and rainflow inputs reject durations.

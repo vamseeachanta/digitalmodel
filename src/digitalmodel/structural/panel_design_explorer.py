@@ -25,13 +25,11 @@ from typing import Dict, List
 
 from digitalmodel.structural.structural_analysis.models import MARINE_GRADES
 from digitalmodel.structural.structural_analysis.panel_buckling import (
-    StiffenerGeometry,
-    StiffenedPanelGeometry,
     StiffenedPanelBucklingAnalyzer,
 )
 from digitalmodel.common.limits import display_round, within_limit
 from digitalmodel.common.validate import finite, positive
-from digitalmodel.structural.panel_buckling_parametric import _validate_panel_axes
+from digitalmodel.structural.panel_buckling_parametric import _build_panel, _validate_panel_axes
 
 
 # Basic stiffener profiles (tee sections) offered in the explorer dropdown.
@@ -123,7 +121,7 @@ def build_design_grids(cfg: ExplorerConfig | None = None) -> Dict:
                             util_row: List[float] = []
                             mode_row: List[int] = []
                             for i, t in enumerate(thicknesses):
-                                panel = _panel(prof, spacing, t, span)
+                                panel = _build_panel(span, t, spacing, prof)
                                 res = analyzer.check_panel(
                                     panel, sigma_x=load, tau=tau,
                                     gamma_m=cfg.gamma_m,
@@ -159,18 +157,3 @@ def build_design_grids(cfg: ExplorerConfig | None = None) -> Dict:
         "taus": [_axis_label(t) for t in cfg.tau_levels],
         "grids": grids,
     }
-
-
-def _panel(profile: Dict, spacing: float, thickness: float,
-           plate_length: float) -> StiffenedPanelGeometry:
-    stiff = StiffenerGeometry(
-        web_height=profile["web_height"],
-        web_thickness=profile["web_thickness"],
-        flange_width=profile["flange_width"],
-        flange_thickness=profile["flange_thickness"],
-        spacing=spacing,
-        section_type="tee",
-    )
-    return StiffenedPanelGeometry(
-        plate_length=plate_length, plate_thickness=thickness, stiffener=stiff
-    )

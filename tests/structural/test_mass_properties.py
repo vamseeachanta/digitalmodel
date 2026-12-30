@@ -269,3 +269,12 @@ def test_narrow_integer_products_in_si():
 def test_malformed_mass_groups_are_not_empty_groups(items):
     with pytest.raises(ValueError, match="items"):
         combine_mass_items(items, mass_factor_1=1)
+
+
+def test_duration_is_not_a_mass_measurement():
+    import numpy as np
+
+    # 42 kg at 2 m gives 84 kg m. A duration has no such mass moment.
+    assert first_mass_moments_kg_m(MassItem(42, 2, 0, 0))[0] == 84
+    with pytest.raises(ValueError, match="mass_kg"):
+        MassItem(np.timedelta64(42, "ns"), 2, 0, 0)
