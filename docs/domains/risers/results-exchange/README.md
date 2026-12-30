@@ -203,8 +203,8 @@ Every station/fibre retains its histogram and annual contribution. The document'
 Consumers must sum sea contributions at the **same station and fibre first**,
 then take the spatial maximum; adding independent per-sea maxima is invalid.
 `life_years` is only reciprocal benchmark annual damage and is null at zero damage.
-This is **air-equivalent benchmark damage**, with no service-life qualification:
-**screening sensitivity: three sea states, not a full fatigue analysis**.
+Each document screens one sea state. Air-equivalent benchmark damage alone
+cannot establish service life.
 
 ## Shared validation and provenance
 
@@ -233,9 +233,18 @@ Fatigue validation requires histograms, positive `duration_s`
 and `annual_hours_basis`, and station damage. It independently recomputes annual
 cycles and damage using occurrence, SCF and the recorded S-N curve and thickness
 multiplier, then checks governing damage and reciprocal life. Incomplete or
-arithmetically inconsistent existing exports are rejected on retry. JSON with
-nonfinite constants or duplicate keys is rejected. Additional evidence fields
-are permitted so consumers can retain provenance.
+arithmetically inconsistent existing exports are rejected on retry.
+
+Validation and export retry enforce the FAT80 slope and intercept when
+either the curve name or its source contains FAT80. The source alone also
+identifies the paper by DOI `10.1016/j.matdes.2015.04.046` or by either
+Strathprints address, `strathprints.strath.ac.uk/52862` or
+`strathprints.strath.ac.uk/id/eprint/52862`. Matching ignores case and
+allows spaces, punctuation and underscores between FAT and 80. A longer
+class number, record number or DOI ending in additional digits is distinct.
+
+JSON with nonfinite constants or duplicate keys is rejected. Additional evidence
+fields are permitted so consumers can retain provenance.
 
 `run` records SHA-256 of the input and result bytes, result basename, UTC timestamp,
 frozen matrix-row digest and extraction-settings digest. Input and result bytes
