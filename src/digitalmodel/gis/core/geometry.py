@@ -63,6 +63,8 @@ class GeoPoint:
         raise ValueError(f"Unknown distance method: {method!r}")
 
     def _haversine(self, other: GeoPoint) -> float:
+        if not all(map(math.isfinite, (self.x, self.y, other.x, other.y))):
+            raise ValueError("longitude and latitude must be finite")
         lat1 = math.radians(self.y)
         lat2 = math.radians(other.y)
         dlat = math.radians(other.y - self.y)

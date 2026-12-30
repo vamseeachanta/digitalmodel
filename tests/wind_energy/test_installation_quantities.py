@@ -103,3 +103,13 @@ def test_comparison_adds_up_to_the_installation_group(quantities):
 def test_published_breakdown_adds_up_to_830(quantities):
     ref = quantities["installation_reference"]["components"]
     assert math.fsum(x["usd_per_kw"] for x in ref.values()) == 830
+
+
+def test_repeated_lifts_sum_vessel_days():
+    # Synthetic campaign with one unit of cost per kW per vessel-day.
+    campaign = [{"operation": "lift", "vessel_days": {"crane": days}} for days in (10, 5)]
+    cost = {"total_usd": 1_500_000, "total_usd_per_kw": 15, "lines": [],
+            "groups_usd_per_kw": {"installation": 15}}
+    ref = {"components": {"A": {"operations": ["lift"], "usd_per_kw": 15}}, "source": "synthetic"}
+    result = installation_comparison(campaign, cost, {"day_rate_usd": {"crane": 100_000}}, ref)
+    assert result["components"][0]["vessel_time_usd_per_kw"] == 15

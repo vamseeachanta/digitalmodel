@@ -1,0 +1,1 @@
+- Correct load flow, battery dispatch, commissioning, relay grading, campus economics and comparative pipe and mooring checks. Reject invalid power and protocol inputs and retain berthing results outside the EAU table.

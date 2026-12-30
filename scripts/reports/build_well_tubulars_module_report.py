@@ -32,6 +32,9 @@ CHANGES = [{
 }, {
     "revision": "F", "date": "2026-12-26",
     "change": "Close finding F1. Check both leak and frac for triaxial stress and compare burst factors against each case’s minimum.",
+}, {
+    "revision": "G", "date": "2026-12-27",
+    "change": "Identify the leak-only burst relaxation and validate the frac pressure limit inputs.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
@@ -72,7 +75,7 @@ INVENTORY = {
         "injection_internal_profile": "Surface pressure on the injected-fluid column, no friction [psi]. Evaluated.",
         "burst_external_profile": "Mud to TOC, mix water to outer shoe, pore gradient to TD [psi]. Evaluated.",
         "full_evacuation_internal_profile": "Zero internal pressure [psi]. Evaluated (collapse default).",
-        "DesignFactors": "Minimum design factors; burst relaxed below an SICP threshold. Evaluated (defaults).",
+        "DesignFactors": "Minimum design factors; leak burst minimum relaxed below an SICP threshold. Evaluated (defaults).",
         "ModeCheckResult": "Rating, maximum load, minimum DF, governing depth, required DF, pass flag. Evaluated.",
         "check_burst": "Rounded burst rating over the maximum net internal pressure on a depth grid. Evaluated.",
         "reduced_yield_under_tension": "Axial-stress-reduced yield [psi]. NOT_EVALUATED.",
@@ -353,7 +356,7 @@ def render(data):
         ("Buoyancy factor at 10 ppg", f"{p['buoyancy_factor']:.6f}", "[H, S]"),
         ("Default drift (ID - 0.125 in)", f"{p['drift_in']:.3f} in", "[S]"),
         ("Maximum frac surface pressure at DF 1.25", f"{psi(data['max_frac_surface_pressure_psi'])} psi", "[H, S]"),
-        ("Design-factor minimums 1.25 / 1.1 (SICP < 5,000 psi) / 1.1 / 1.4 / 1.25", "as implemented", "[S]"),
+        ("Design-factor minimums 1.25 / 1.1 (leak only, SICP < 5,000 psi) / 1.1 / 1.4 / 1.25", "as implemented", "[S]"),
         ("Constants 0.052 psi/ft per ppg, steel 65.4 ppg, 0.875 wall factor, 46.95e6 psi elastic constant", "as implemented", "[S]"),
         ("Standards conformance of every constant, catalog value and form", "NOT_EVALUATED", "-"),
     ]
@@ -392,7 +395,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <pre>{escape(json_text(i))}</pre>
 <h2 id="s4">4. Method and public function inventory</h2>
 <p>Ratings, as implemented [S]: burst P_iy = 0.875 &times; 2 Y_p t/D; body yield F_y = Y_p &pi;(D<sup>2</sup> &minus; d<sup>2</sup>)/4; collapse by D/t against three boundaries built from the grade constants A, B, C (cubic or linear in Y_p) and the derived F, G: yield 2Y_p(D/t &minus; 1)/(D/t)<sup>2</sup>, plastic Y_p(A/(D/t) &minus; B) &minus; C, transition Y_p(F/(D/t) &minus; G), elastic 46.95&times;10<sup>6</sup>/((D/t)(D/t &minus; 1)<sup>2</sup>). In this full-evacuation example without hanging weight in the collapse check, <code>check_burst</code> and <code>check_collapse</code> round the rating to 10 psi and <code>check_tension</code> to 1,000 lbf before dividing.</p>
-<p>Load cases, as implemented [S]: a fluid column adds 0.052 &times; density psi per ft. Tubing leak: SITP = reservoir pressure &minus; gas gradient &times; TD, applied on the packer fluid. Frac screen-out: surface pressure on the frac fluid with no friction. Burst backup: mud to TOC, mix water to the outer shoe, pore gradient to TD. Collapse: mud column outside, empty inside. Each check evaluates net pressure on a 201-point depth grid plus every profile anchor and reports DF = rating/maximum net load. Tension: buoyed hanging weight w(TD &minus; z)(1 &minus; &rho;_mud/65.4). Triaxial: thin-wall hoop stress &sigma;_t = &Delta;p D_m/(2t) with D_m the mean diameter, axial stress = tension/area, VME = &radic;(&sigma;_a<sup>2</sup> + &sigma;_t<sup>2</sup> &minus; &sigma;_a&sigma;_t), DF = Y_p/max VME. Burst minimum is 1.1 when SICP &lt; 5,000 psi, otherwise 1.25; here SICP = {psi(sitp)} psi, so 1.25 applies to both burst cases.</p>
+<p>Load cases, as implemented [S]: a fluid column adds 0.052 &times; density psi per ft. Tubing leak: SITP = reservoir pressure &minus; gas gradient &times; TD, applied on the packer fluid. Frac screen-out: surface pressure on the frac fluid with no friction. Burst backup: mud to TOC, mix water to the outer shoe, pore gradient to TD. Collapse: mud column outside, empty inside. Each check evaluates net pressure on a 201-point depth grid plus every profile anchor and reports DF = rating/maximum net load. Tension: buoyed hanging weight w(TD &minus; z)(1 &minus; &rho;_mud/65.4). Triaxial: thin-wall hoop stress &sigma;_t = &Delta;p D_m/(2t) with D_m the mean diameter, axial stress = tension/area, VME = &radic;(&sigma;_a<sup>2</sup> + &sigma;_t<sup>2</sup> &minus; &sigma;_a&sigma;_t), DF = Y_p/max VME. Only the leak check uses the reduced burst minimum of 1.1 when SICP &lt; 5,000 psi. Frac retains 1.25. Here SICP = {psi(sitp)} psi, so 1.25 applies to both burst cases.</p>
 <table><thead><tr><th>File</th><th>Public symbol</th><th>Role and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p>Table 2. Public classes and functions of every package file, bound to the source by the builder; drift fails the build.</p>
 <h2 id="s5">5. Worked calculation</h2>
