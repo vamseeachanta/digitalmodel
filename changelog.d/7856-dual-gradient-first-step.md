@@ -1,0 +1,1 @@
+- `well.drilling.dual_gradient` (#7856 F9): the open-hole grid now includes every supplied pore and fracture depth below the mud line. A profile point inside the first grid step was skipped: a conventional window of −0.5 ppg 100 ft below the mud line was reported as +0.3 ppg. Drilling module report revision K.
