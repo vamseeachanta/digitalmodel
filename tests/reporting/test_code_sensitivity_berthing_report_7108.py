@@ -110,3 +110,31 @@ def test_report_binds_berthing_as_revision_f():
     assert "Table 17. Fender rated energy needed over water depth" in html
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     assert "F" in [entry["revision"] for entry in changes]
+
+
+def _berthing_row(code, **updates):
+    from digitalmodel.code_sensitivity import code_sensitivity
+
+    inputs = dict(displacement_t=M, dwt_t=40_000.0, lbp_m=L, beam_m=B, draft_m=T,
+                  water_depth_m=D, contact_x_from_bow_m=X, **updates)
+    rows = code_sensitivity("berthing_energy", inputs, P02)["codes"]
+    return next(row for row in rows if row["code"] == code)
+
+
+def test_open_berth_and_fender_softness_are_independent():
+    rom = _berthing_row(ROM, fender_deflection_m=0.15)
+    assert rom["steps"]["berth configuration factor"]["value"] == 1.0
+    assert rom["steps"]["softness factor"]["value"] == 0.9
+    assert rom["value"] == pytest.approx(HAND[ROM] * 0.9)
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "open berth gives Cc = 1.0" in html
+    assert "fender softness factor Cs = 1.0" in html
+
+
+def test_ueda_uses_navigation_for_velocity():
+    row = _berthing_row(UEDA, navigation="a")
+    assert row["steps"]["berthing velocity"]["value"] == pytest.approx(0.057)
+    assert row["value"] == pytest.approx(SHOWN[UEDA] * (0.057 / 0.119)**2)
+    assert _berthing_row(UEDA, condition="favourable")["value"] == pytest.approx(SHOWN[UEDA])
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "PIANC 2002, BS 6349-4 and Ueda velocities come from <code>navigation</code>" in html

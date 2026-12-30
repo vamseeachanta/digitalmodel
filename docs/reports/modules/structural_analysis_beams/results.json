@@ -1,0 +1,89 @@
+{
+  "angle_ix_mm4": 5576250.0,
+  "angle_ixy_mm4": -1968750.0,
+  "angle_iy_mm4": 2026250.0,
+  "angle_x_mm": 23.75,
+  "angle_y_mm": 48.75,
+  "cantilever_root_moment_kNm": -60.0,
+  "cantilever_tip_deflection_m": 0.02,
+  "cantilever_tip_slope_rad": 0.005,
+  "composite_area_mm2": 12560.0,
+  "composite_centroid_mm": 179.1847133758,
+  "composite_ix_mm4": 226653198.1316,
+  "continuous_reactions_kN": [
+    27.0,
+    90.0,
+    27.0
+  ],
+  "continuous_support_moment_kNm": -54.0,
+  "f1_refused": [
+    "Span length True",
+    "beam_case magnitude True",
+    "tee width True"
+  ],
+  "f2_detached_plate_refused": true,
+  "fixed_end_moments_kNm": [
+    -36.0,
+    -36.0
+  ],
+  "fixed_mid_deflection_m": 0.001125,
+  "fixed_mid_moment_kNm": 18.0,
+  "inputs": {
+    "angle_mm": {
+      "depth": 150.0,
+      "thickness": 10.0,
+      "width": 100.0
+    },
+    "beam": {
+      "EI_kNm2": 36000.0,
+      "L_m": 6.0,
+      "P_kN": 10.0,
+      "w_kN_per_m": 12.0
+    },
+    "f2_plate_mm": {
+      "offset": 70.0,
+      "spacing": 50.0,
+      "thickness": 12.0
+    },
+    "plate_mm": {
+      "spacing": 600.0,
+      "thickness": 12.0,
+      "width_ratio": 40.0
+    },
+    "portal": {
+      "EI_column_kNm2": 24000.0,
+      "h_m": 4.0
+    },
+    "tee_mm": {
+      "depth": 300.0,
+      "flange": 20.0,
+      "web": 10.0,
+      "width": 200.0
+    },
+    "tube_mm": {
+      "diameter": 323.9,
+      "wall": 12.7
+    }
+  },
+  "portal_knee_moment_kNm": -21.6,
+  "portal_mid_moment_kNm": 32.4,
+  "portal_thrust_kN": 5.4,
+  "propped_fixed_moment_kNm": -54.0,
+  "propped_reactions_kN": [
+    45.0,
+    27.0
+  ],
+  "simple_end_slope_rad": 0.003,
+  "simple_mid_deflection_m": 0.005625,
+  "simple_mid_moment_kNm": 54.0,
+  "simple_reactions_kN": [
+    36.0,
+    36.0
+  ],
+  "tee_area_mm2": 6800.0,
+  "tee_centroid_mm": 71.76470588235,
+  "tee_ix_mm4": 55485490.19608,
+  "tee_s_top_mm3": 243106.5292096,
+  "tube_area_mm2": 12416.32814922,
+  "tube_ix_mm4": 150558424.0454
+}

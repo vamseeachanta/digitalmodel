@@ -243,7 +243,7 @@ def encounter_frequency(
     if not np.isfinite(forward_speed):
         raise ValueError(f"forward_speed must be finite, got {forward_speed!r}")
     omega = np.atleast_1d(np.asarray(omega, dtype=float))
-    heading_rad = np.atleast_1d(np.asarray(heading_rad, dtype=float))
+    heading_rad = np.atleast_1d(_v.finite_values("heading_rad", heading_rad))
 
     k = wave_number(omega, water_depth, g)
 

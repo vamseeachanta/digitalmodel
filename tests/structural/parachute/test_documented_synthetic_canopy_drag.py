@@ -34,10 +34,8 @@ OPENING_MULTIPLIER = 1.25
 BASE_SPEED_MPH = 40.0
 CHANGED_SPEED_MPH = 60.0
 
-# The production N/lbf factor is rounded: its relative error is below 5e-7.
-# The lbf calculation and the speed ratio only incur floating-point roundoff;
-# 1e-12 allows that error without accepting rounded engineering results.
-CONVERSION_REL_TOL = 5e-7
+# The exact N/lbf definition leaves only floating-point roundoff.
+CONVERSION_REL_TOL = 1e-12
 ARITHMETIC_REL_TOL = 1e-12
 
 

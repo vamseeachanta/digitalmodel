@@ -21,6 +21,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
 )
 from digitalmodel.structural.analysis.wall_thickness_comparison import (
     CodeComparisonResult,
+    _verdict,
     compare_codes,
     generate_comparison_report,
 )
@@ -245,3 +246,53 @@ class TestComparisonReport:
         # HTML table with code comparison
         assert "<table" in html.lower()
         assert "<th" in html.lower()
+
+
+@pytest.mark.parametrize("name,value", [
+    ("codes", []), ("geometry", None), ("material", None), ("loads", None),
+    ("factors", False), ("factors", "high"), ("factors", float("nan")),
+])
+def test_invalid_comparison_request(name, value):
+    inputs = dict(geometry=PipeGeometry(0.4, 0.02), material=PipeMaterial("synthetic", 400e6, 500e6),
+                  loads=DesignLoads(14.4e6), codes=[DesignCode.ASME_B31_8])
+    # Barlow pressure = 2 * 400 * 20 * 0.72 / 400 = 28.8 MPa.
+    assert compare_codes(**inputs)[0].max_utilisation == pytest.approx(14.4 / 28.8)
+    with pytest.raises(ValueError, match=name):
+        compare_codes(**(inputs | {name: value}))
+
+
+@pytest.mark.parametrize("flag", ["False", float("nan"), 1])
+def test_invalid_safety_flag_cannot_pass(flag):
+    row = CodeComparisonResult(DesignCode.ASME_B31_8, "B31.8", {"burst": 0.5},
+                               max_utilisation=0.5, is_safe=flag)
+    with pytest.raises(ValueError, match="is_safe"):
+        _verdict(row)
+
+
+def test_negative_infinity_cannot_pass_beside_a_finite_check():
+    row = CodeComparisonResult(DesignCode.ASME_B31_8, "B31.8",
+                               {"burst": -float("inf"), "collapse": 0.5}, max_utilisation=0.5)
+    with pytest.raises(ValueError, match="utilisation"):
+        _verdict(row)
+
+
+def test_comparison_rechecks_changed_allowance():
+    geometry = PipeGeometry(0.4, 0.02)
+    geometry.corrosion_allowance = -0.001
+    with pytest.raises(ValueError, match="Corrosion allowance"):
+        compare_codes(geometry, PipeMaterial("synthetic", 400e6, 500e6),
+                      DesignLoads(30e6), [DesignCode.ASME_B31_8])
+
+
+def test_small_net_pressure_and_utilisation_remain_visible():
+    # 12 kPa / 28.8 MPa = 1/2400. Keep at least three significant figures.
+    html = generate_comparison_report(PipeGeometry(0.4, 0.02), PipeMaterial("synthetic", 400e6, 500e6),
+                                      DesignLoads(12000), [DesignCode.ASME_B31_8])
+    assert "Net Pressure</td><td>0.012 MPa" in html
+    assert "<td>0.000417</td>" in html
+    assert 'class="pass">0.000417</td>' in html
+    assert ">0.000417</text>" in html
+    html = generate_comparison_report(PipeGeometry(0.4, 0.02, 0.00024),
+                                      PipeMaterial("synthetic", 400e6, 500e6),
+                                      DesignLoads(40000), [DesignCode.ASME_B31_8])
+    assert "Corrosion Allowance</td><td>0.240 mm" in html

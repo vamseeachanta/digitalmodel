@@ -8,7 +8,7 @@ from click.testing import CliRunner
 
 from digitalmodel.fatigue.scf_library import TubularJointGeometry, efthymiou_ty_axial
 from digitalmodel.structural.structural_analysis.abs_panel_buckling import longitudinal_buckling
-from digitalmodel.structural.structural_analysis.beam_cases import beam_case
+from digitalmodel.structural.structural_analysis.beam_cases import Span, beam_case
 from digitalmodel.structural.structural_analysis.beam_sections import tee, wide_flange
 from digitalmodel.structural.structural_analysis.buckling import (
     ColumnBucklingAnalyzer, PlateBucklingAnalyzer,
@@ -66,6 +66,26 @@ def test_tee_contact():
     assert section.ix == pytest.approx(12275891, rel=1e-6)
     with pytest.raises(ValueError, match="overlap"):
         section.with_plate(30, 10, offset=30)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "D"),
+    np.datetime64("2026-01-01"), 1 + 0j, "1", "invalid",
+])
+def test_beam_inputs_before_conversion(bad):
+    section = tee(100, 200, 10, 10)
+    with pytest.raises((TypeError, ValueError)):
+        tee(100, 200, bad, 10)
+    with pytest.raises((TypeError, ValueError)):
+        section.with_plate(30, 10, offset=bad)
+    with pytest.raises((TypeError, ValueError)):
+        Span(bad, 20000)
+
+
+def test_unsigned_section_clearance():
+    # The web cannot exceed the flange width, even for unsigned readings.
+    with pytest.raises(ValueError):
+        tee(np.uint16(8), 20, np.uint16(10), 2)
 
 
 def test_rectangle_subtraction():

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from digitalmodel.common import validate
+
 SCHEMA = "riser-w5-channels/1"
 
 
@@ -101,6 +103,26 @@ def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tupl
     key = f"{var}_{kind}" if is_dynamic(w) else var
     if key not in rg:
         raise MissingChannel(f"range_graphs.{line}.{key}")
+    if var in ("vm", "zz_range", "m", "tw") or (var == "te" and kind == "min"):
+        # Only legacy single-grid graphs may omit the mapping. A truncated
+        # node profile can have exactly as many values as the midpoint grid.
+        channel = f"range_graphs.{line}.{key}"
+        try:
+            if "axis_of" in rg:
+                name = rg["axis_of"][key]
+            else:
+                name, = [k for k in rg if isinstance(k, str) and k.startswith("arc") and k.endswith("_m")]
+            if not isinstance(name, str) or not name:
+                raise TypeError("expected a named axis")
+            axis = validate.finite_values("arc", rg[name])
+            values = validate.finite_values(key, rg[key])
+        except ValueError as exc:
+            raise MissingChannel(f"{channel} ({exc})") from exc
+        except (KeyError, TypeError) as exc:
+            raise MissingChannel(channel) from exc
+        if not axis.size or axis.ndim != 1 or axis.shape != values.shape:
+            raise MissingChannel(channel)
+        return list(zip(axis.tolist(), values.tolist()))
     axis = rg.get((rg.get("axis_of") or {}).get(key, "arc1_m")) or rg.get("arc1_m") or []
     return [(float(axis[i]) if i < len(axis) else None, float(v)) for i, v in enumerate(rg[key])]
 

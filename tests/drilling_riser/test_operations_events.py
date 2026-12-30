@@ -1,12 +1,14 @@
 """Checks of the hang-off and loss-of-position screens, and of the generic inputs."""
 
 import math
+from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
 
 from digitalmodel.drilling_riser.operations_events import (
     G,
+    DriftTrack,
     DriftVessel,
     HungRiser,
     Weather,
@@ -102,6 +104,34 @@ def test_watch_circles_step_back_in_time():
     assert watch_circles(track, 1e5, disconnect_sequence_s=60, preparation_s=0).status == "limit_not_reached"
 
 
+def test_reverse_watch_circles_match_forward_radii():
+    hull = generic_vessel(load_generic(), "bow_on")
+    forward = simulate_drift(hull, CALM, duration_s=120, fault_thrust_n=3e6)
+    reverse = simulate_drift(hull, CALM, duration_s=120, fault_thrust_n=-3e6)
+    timing = dict(disconnect_sequence_s=np.int32(60), preparation_s=np.int32(20))
+    circles = watch_circles(reverse, np.int32(100), **timing)
+    assert circles.status == "ok"
+    # Calm water with quadratic drag k gives |x| = M/k log cosh(t sqrt(Fk)/M).
+    # For this hull M = 108000000 kg and k = 78206.625 kg/m.
+    assert circles.disconnect_time_s == pytest.approx(85.880507, abs=1e-6)
+    assert (circles.red_offset_m, circles.yellow_offset_m) == pytest.approx(
+        (9.281972, 0.480227), abs=1e-6
+    )
+    assert circles == watch_circles(forward, 100, **timing)
+    for radius, time in ((circles.red_offset_m, circles.red_time_s),
+                         (circles.yellow_offset_m, circles.yellow_time_s)):
+        assert reverse.offset_at(time) == pytest.approx(-radius)
+        assert reverse.time_to(radius) == pytest.approx(time)
+
+
+def test_reverse_watch_circles_with_constant_acceleration():
+    # x = -0.005 t² m reaches -200 m at 200 s. Step back to 140 s and 100 s.
+    hull = vessel(current_area_m2=0.0, wave_drift_coefficient=0.0)
+    track = simulate_drift(hull, CALM, duration_s=300, fault_thrust_n=-1.9e6)
+    circles = watch_circles(track, 200, disconnect_sequence_s=60, preparation_s=40)
+    assert (circles.red_offset_m, circles.yellow_offset_m) == pytest.approx((98, 50))
+
+
 def test_drift_model_brackets_a_public_event():
     """BSEE Standards Workshop, 8 May 2015, emergency disconnect case study, example 2.
 
@@ -140,3 +170,85 @@ def test_scenarios_in_the_generic_file_run():
     for row in cfg["station_loss"]["scenarios"].values():
         force = environmental_force_n(generic_vessel(cfg, row["heading"]), scenario_weather(row))
         assert 0 < force < 5.0e6
+
+
+def test_intervening_reverse_crossing():
+    cfg = load_generic()
+    row = cfg["station_loss"]["scenarios"]["loop_current"]
+    track = simulate_drift(generic_vessel(cfg, "beam_on"), scenario_weather(row),
+                           duration_s=180, step_s=10, fault_thrust_n=-5e6, fault_duration_s=70)
+    # Independent integration of the two constant-thrust phases gives a 25.0973 m
+    # excursion at 95.163 s. Both adjacent ten-second samples are inside 25 m.
+    circles = watch_circles(track, 25, disconnect_sequence_s=60, preparation_s=30)
+    assert circles.disconnect_time_s == pytest.approx(91.560, abs=0.01)
+    assert track.offset_at(circles.disconnect_time_s) == pytest.approx(-25)
+    assert track.offset_at(95.164) == pytest.approx(-25.0973, abs=0.001)
+    assert track.time_to(25.1) is None
+
+
+def test_intervening_tangent_contact():
+    # x(t) = -4t(1-t) m touches -1 m only at t = 0.5 s.
+    track = DriftTrack(np.array([0, 1]), np.array([0, 0]), np.array([-4, 4]))
+    assert track.time_to(1) == pytest.approx(0.5)
+    assert track.time_to(0.75) == pytest.approx(0.25)
+    assert track.time_to(1.01) is None
+
+
+def test_watch_circles_after_offset_update():
+    cfg = load_generic()
+    row = cfg["station_loss"]["scenarios"]["fair_weather"]
+    track = simulate_drift(generic_vessel(cfg, row["heading"]), scenario_weather(row),
+                           duration_s=100)
+    timing = dict(disconnect_sequence_s=np.int32(60), preparation_s=np.int32(30))
+    assert watch_circles(track, np.int32(10), **timing).status == "limit_not_reached"
+    track.offset_m[:] += 9
+    circles = watch_circles(track, np.int32(10), **timing)
+    assert circles.status == "not_enough_time"
+    # Independent DOP853 integration from 9 m reaches 10 m before the 60 s sequence.
+    assert circles.disconnect_time_s == pytest.approx(44.824881, abs=1e-6)
+    assert track.offset_at(circles.disconnect_time_s) == pytest.approx(10)
+
+
+def test_offset_at_uses_current_speeds_and_times():
+    track = DriftTrack(np.array([0, 2], dtype=np.int32), np.zeros(2), np.zeros(2))
+    assert track.offset_at(np.int32(1)) == 0
+    # End speeds -2 and +2 give x(t) = -2t(1 - t/T) between zero offsets.
+    track.speed_m_s[:] = [-2, 2]
+    assert track.offset_at(1) == pytest.approx(-1)
+    track.time_s[-1] = 4
+    assert track.offset_at(1) == pytest.approx(-1.5)
+
+
+INVALID_DRIFT_VALUES = (
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, timedelta(seconds=1),
+    np.timedelta64(1, "s"), datetime(2023, 1, 1), np.datetime64("2023-01-01"),
+    1 + 2j, "1", "bad",
+)
+
+
+@pytest.mark.parametrize("field", ["time_s", "offset_m", "speed_m_s"])
+def test_drift_queries_recheck_samples_before_returning(field):
+    for invalid in INVALID_DRIFT_VALUES:
+        track = DriftTrack(*(np.array([0, 1], dtype=object) for _ in range(3)))
+        assert track.time_to(2) is None
+        getattr(track, field)[1] = invalid
+        with pytest.raises(ValueError, match=field):
+            track.time_to(0)  # Even an initial contact needs a valid track.
+        with pytest.raises(ValueError, match=field):
+            track.offset_at(0)
+        with pytest.raises(ValueError, match=field):
+            watch_circles(track, 2, disconnect_sequence_s=1, preparation_s=0)
+
+
+def test_drift_queries_refuse_invalid_scalars():
+    track = DriftTrack(np.array([0, 1]), np.array([0, 1]), np.ones(2))
+    for invalid in INVALID_DRIFT_VALUES:
+        with pytest.raises((TypeError, ValueError), match="time_s"):
+            track.offset_at(invalid)
+        with pytest.raises((TypeError, ValueError), match="offset_m"):
+            track.time_to(invalid)
+        for field in ("disconnect_offset_m", "disconnect_sequence_s", "preparation_s"):
+            args = dict(disconnect_offset_m=1, disconnect_sequence_s=1, preparation_s=0)
+            args[field] = invalid
+            with pytest.raises((TypeError, ValueError), match=field):
+                watch_circles(track, **args)
