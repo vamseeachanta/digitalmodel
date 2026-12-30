@@ -7,9 +7,11 @@ import numpy as np
 import pytest
 import yaml
 
+from digitalmodel.common.validate import positive
 from digitalmodel.solvers.orcaflex.format_converter.single_to_modular import (
     SingleToModularConverter,
 )
+from tests.solvers.orcaflex.format_converter.conftest import ORCAFLEX_DOCS_DIR
 
 
 class TestSingleToModularConverter:
@@ -112,6 +114,12 @@ class TestSingleToModularConverter:
         assert (output / "master.yml").exists()
         assert (output / "includes" / "01_general.yml").exists()
         assert (output / "includes" / "03_environment.yml").exists()
+
+        params = yaml.safe_load((output / "inputs" / "parameters.yml").read_text())
+        assert params["wave_type"] == "Dean stream"
+        assert params["hs"] == 6
+        assert params["tp"] == 7
+        assert params["wave_direction"] == 180
 
     def test_report_format(self, tmp_path: Path, sample_single_data: dict):
         """ConversionReport has correct metadata."""
@@ -310,6 +318,57 @@ class TestWaveTrainsForms:
         )
         assert params["hs"] == 7.0
         assert params["tp"] == 8.0
+
+    def test_mapping_skips_operations_before_first_named_train(self, tmp_path: Path):
+        # Variation directives from test_parameterised_model, with the
+        # JONSWAP parameters of the #9068 jumper library examples.
+        source = tmp_path / "model.yml"
+        source.write_text(
+            "Environment:\n"
+            "  WaterDepth: 100\n"
+            "  WaveTrains:\n"
+            "    Deleted: Wave1\n"
+            "    New: [Wave2, Wave1]\n"
+            "    Order: [Wave1, Wave2]\n"
+            "    Wave2: {WaveType: JONSWAP, WaveHs: 1.25, WaveTz: 2.9220012121199237, "
+            "WaveDirection: 210, WaveGamma: 1.5}\n"
+            "    Wave1: {WaveType: Airy, WaveHeight: 2}\n",
+            encoding="utf-8",
+        )
+        out = tmp_path / "modular"
+        assert SingleToModularConverter(source, out).convert().success
+        params = yaml.safe_load((out / "inputs" / "parameters.yml").read_text())
+        assert params == {
+            "water_depth": 100, "wave_type": "JONSWAP", "hs": 1.25,
+            "tz": 2.9220012121199237, "wave_direction": 210, "gamma": 1.5,
+        }
+
+    @pytest.mark.parametrize(
+        ("model", "expected_hs"),
+        [
+            ("monolithic/SUT_MM_DZ_30deg.yml", 1.25),
+            ("monolithic/SZ_QA.yml", 1.25),
+            ("monolithic/SZ_VA.yml", 0.5),
+            ("resonance/monolithic/SUT_MM_DZ_00deg_properties.yml", 1.25),
+            ("resonance/monolithic/SUT_MM_DZ_30deg_properties.yml", 1.25),
+        ],
+    )
+    def test_jumper_wave_parameters(
+        self, tmp_path: Path, model: str, expected_hs: float
+    ):
+        """Each listed jumper has a finite, positive significant wave height in metres."""
+        source = ORCAFLEX_DOCS_DIR / "jumper" / "sut_mm" / model
+        out = tmp_path / "modular"
+        assert SingleToModularConverter(source, out).convert().success
+        params = yaml.safe_load((out / "inputs" / "parameters.yml").read_text())
+        assert params == {
+            "water_depth": 2000,
+            "wave_type": "JONSWAP",
+            "hs": positive("expected_hs", expected_hs),
+            "tz": 2.9220012121199237,
+            "wave_direction": 210,
+            "gamma": 1.5,
+        }
 
     def test_mapping_read_from_yaml_text(self, tmp_path: Path):
         source = tmp_path / "model.yml"

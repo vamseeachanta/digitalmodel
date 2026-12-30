@@ -1,0 +1,9 @@
+{
+  "name": "mcp_bindings",
+  "need": "Use when adding a reviewed Python calculation to the MCP port or candidate contracts.",
+  "replaces": "Copying parameter order, worked examples and sources into YAML and hand-writing matching calls or result adapters in Python.",
+  "input": "One reviewed port-contract.yaml or mcp_candidate.yaml with arguments, output, expected values and source.",
+  "output": "Verified YAML row and Python helper or PREPARE and REDUCE registrations in tests/contracts.",
+  "example": "python scripts/reusable/mcp_bindings.py generate examples/mcp_bindings/port-contract.yaml --dry",
+  "minutes_saved_per_use": 10
+}

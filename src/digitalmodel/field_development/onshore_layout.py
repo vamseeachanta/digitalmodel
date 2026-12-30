@@ -178,21 +178,30 @@ def _read_esri_ascii_grid(path: Path) -> tuple[np.ndarray, np.ndarray, float]:
 def _read_tiff_band(path: Path) -> tuple[np.ndarray, Optional[np.ndarray], Optional[float]]:
     """Return (rows as stored, NODATA mask, GDAL_NODATA) from a single-band (Geo)TIFF.
 
-    The NODATA test is made in the band's own type before widening, as GDAL
-    does (a Float32 pixel is NODATA when it equals float32(nodata)): a value
-    such as -99999.9 is not exact in float32, so a float64 test misses it.
+    Compare NODATA in the band's own type before widening. Float32 bands
+    use GDAL's relative tolerance after rounding the tag to Float32.
     A bilevel (mode "1") or palette (mode "P") band is refused: it holds
     booleans or colour indices, not elevations.
     """
     from PIL import Image
+    from PIL.TiffImagePlugin import BITSPERSAMPLE, SAMPLEFORMAT
 
     with Image.open(path) as img:
         if len(img.getbands()) != 1:
             raise ValueError(f"{path.name}: expected one band, got {img.getbands()}")
         if img.mode in ("1", "P"):
             raise ValueError(f"{path.name}: band mode {img.mode!r} holds no elevations")
+        tags = getattr(img, "tag_v2", {})
         raw = np.asarray(img)
-        tag = img.tag_v2.get(_GDAL_NODATA_TAG) if hasattr(img, "tag_v2") else None
+        # Pillow decodes UInt32 as signed mode I. TIFF SampleFormat defaults
+        # to unsigned (1), including when the tag is absent.
+        if (
+            img.mode == "I"
+            and tags.get(BITSPERSAMPLE) == (32,)
+            and tags.get(SAMPLEFORMAT, (1,)) == (1,)
+        ):
+            raw = raw.view(np.uint32)
+        tag = tags.get(_GDAL_NODATA_TAG)
     try:
         nodata = float(str(tag).strip("\x00 ")) if tag is not None else None
     except ValueError as exc:
@@ -200,8 +209,11 @@ def _read_tiff_band(path: Path) -> tuple[np.ndarray, Optional[np.ndarray], Optio
     if nodata is None:
         hit = None
     elif raw.dtype.kind == "f":
-        with np.errstate(over="ignore"):
-            hit = raw == raw.dtype.type(nodata)
+        # GDAL 3.10 gdal_priv.h, ARE_REAL_EQUAL with the default two ULPs.
+        with np.errstate(over="ignore", invalid="ignore"):
+            sentinel = raw.dtype.type(nodata)
+            tolerance = np.finfo(np.float32).eps * np.abs(raw + sentinel) * 2
+            hit = (raw == sentinel) | (np.abs(raw - sentinel) < tolerance)
     else:
         hit = raw == nodata  # an integer band: exact in float64
     return raw.astype(float), hit, nodata

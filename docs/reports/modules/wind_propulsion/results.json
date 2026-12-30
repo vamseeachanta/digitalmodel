@@ -200,6 +200,7 @@
     "force_from_cfx",
     "global_wind_probability_matrix",
     "height_power_law_alpha_1_9_cap_300m",
+    "height_power_law_exponent_ittc",
     "ittc_wind_assisted_power_prediction",
     "knot_factor_0p5144",
     "limit_force_to_resistance",
