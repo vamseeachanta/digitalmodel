@@ -48,8 +48,9 @@ print(results.inferred_production)
 
 ```python
 workflow = DynacardWorkflow(ctx)
-comparison = workflow.compare_solvers()
-print(comparison["comparison"])  # stroke_diff_pct, load_rmse_pct
+report = workflow.compare_solvers(allow_divergence=True)
+print(report["within_threshold"])
+print(report["comparisons"])  # per-solver metrics or error
 ```
 
 ### Individual calculators
@@ -229,16 +230,28 @@ deviation or Coulomb-friction behaviour, or damping calibration.
 workflow = DynacardWorkflow(ctx, solver_method="gibbs")
 ```
 
-### Finite Difference (legacy, unqualified)
+### Finite Difference (comparison only)
 
-For one undamped rod, supply one uniformly sampled cycle. The solver
-differentiates each sampled harmonic in time and uses centered spatial
-differences. It omits an exact closing pair and restores it on output.
-The compression screen uses the minimum before optional smoothing.
-At 12 strokes/min the 48-sample synthetic case gives −547.88 lbf against
-the −500 lbf warning threshold. The continuous bar solution at those
-samples gives −547.86 lbf (Applied Mechanics of Solids §4.3.3,
-`test_fd_compression_at_eighth_harmonic`).
+For a single undamped rod, supply at least three finite position and load
+pairs at equal time intervals over one cycle. An exact closing pair is
+omitted during the calculation and restored on output. The solver subtracts
+submerged rod weight once. It fits the centered spatial differences and
+endpoint forces to each sampled harmonic so that each cell advances the
+phase by `k Δx`, where `k` is angular frequency divided by bar wave speed.
+
+The solver requires at least two nodes and `k Δx < 2` at the highest
+frequency bin. A coarser grid raises `PhysicsError`. In the comparison
+above, the report retains the reference and Gibbs evidence, records the
+finite-difference error and fails the gate. Without `allow_divergence=True`,
+a failed gate raises `PhysicsError`.
+
+The compression screen warns when any raw sample falls below −500 lbf,
+before optional smoothing. At 12 strokes/min the 48-sample, 3,000 ft
+fixture gives −547.86 lbf, 47.86 lbf below the limit. The 6,000 ft
+fixtures give −517.66 lbf at 100 nodes and −516.07 lbf at 12 nodes.
+The tests compare every load sample with a continuous bar calculation
+derived from [Applied Mechanics of Solids §4.3.3](https://solidmechanics.org/Text/Chapter4_3/Chapter4_3.php)
+in `test_fd_compression_at_eighth_harmonic` and `test_fd_long_rod_compression`.
 
 Peaks between samples and aliased frequencies remain unresolved.
 Other rod configurations retain the legacy time stencil. Field accuracy

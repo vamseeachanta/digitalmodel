@@ -8,6 +8,7 @@ import numpy as np
 from scipy.signal import savgol_filter
 from typing import Optional, Tuple
 from digitalmodel.common import validate
+from .exceptions import PhysicsError
 from .solver_guards import annotate_results, validate_stroke
 from .models import (
     DynacardAnalysisContext, CardData, AnalysisResults,
@@ -44,21 +45,33 @@ class FiniteDifferenceSolver:
 
     def solve(self) -> AnalysisResults:
         """
-        Return downhole position and load. A single undamped rod returns
-        raw loads unless a smoothing window is set. The legacy default
-        for tapered or damped rods remains 21 samples.
+        Return downhole position and load for paired finite real measurements
+        (inches and lbf). Section damping and the optional up/down damping pair
+        must be finite and nonnegative. A single undamped rod uses one uniformly
+        sampled cycle. Damped or tapered rods retain the legacy 21-point filter.
         """
         self.results = AnalysisResults()
-        u_surf = np.array(self.ctx.surface_card.position)
-        f_surf = np.array(self.ctx.surface_card.load)
+        u_surf = self.ctx.surface_card.position
+        f_surf = self.ctx.surface_card.load
+        damping = [
+            validate.non_negative("damping_factor", rod.damping_factor)
+            for rod in self.ctx.rod_string
+        ]
+        fluid = self.fluid_damping
+        if fluid is not None:
+            fluid = validate.non_negative_values("fluid_damping", fluid)
+            if fluid.shape != (2,):
+                raise ValueError("fluid_damping needs an upstroke and a downstroke value")
         uniform = (
-            len(self.ctx.rod_string) == 1
-            and self.ctx.rod_string[0].damping_factor == 0
-            and (self.fluid_damping is None or tuple(self.fluid_damping) == (0, 0))
+            len(damping) == 1 and damping[0] == 0
+            and (fluid is None or not fluid.any())
         )
         if uniform:
             U_dh, F_dh = self._uniform_card(u_surf, f_surf)
         else:
+            u_surf = validate.finite_values("position", u_surf)
+            f_surf = validate.finite_values("load", f_surf)
+            validate_stroke(u_surf, u_surf, f_surf, "finite_difference")
             U_dh, F_dh = self._legacy_card(u_surf, f_surf)
             self.results.buckling_detected = bool(np.min(F_dh) < -500)
 
@@ -80,12 +93,16 @@ class FiniteDifferenceSolver:
         return annotate_results(self.results, self.ctx, "finite_difference")
 
     def _uniform_card(self, position, load):
-        """Undamped bar with equally spaced samples over one period.
+        """March one undamped bar over at least three paired finite samples.
 
-        Fourier differentiation in time avoids attenuating resolved harmonics
-        in the acceleration stencil. Finite differences remain centered in
-        space, including the half-cell inertia at each force boundary.
+        Position (in) and load (lbf) span one uniformly sampled period.
+        Stroke rate, rod properties and dry line weight must be positive,
+        fluid density nonnegative and node count integral and at least two.
+        A nonzero filter window and its smaller polynomial order must be
+        nonnegative integers. None or zero disables the window.
         """
+        position = validate.finite_values("position", position)
+        load = validate.finite_values("load", load)
         validate_stroke(position, position, load, "finite_difference")
         closed = position[0] == position[-1] and load[0] == load[-1]
         if closed:
@@ -94,37 +111,62 @@ class FiniteDifferenceSolver:
 
         rod = self.ctx.rod_string[0]
         spm = validate.positive("spm", self.ctx.spm)
-        for field in ("modulus_of_elasticity", "density", "diameter", "length", "weight_per_foot"):
-            validate.positive(field, getattr(rod, field))
-        area = np.pi * rod.diameter**2 / 4
-        ea = rod.modulus_of_elasticity * area
+        modulus = validate.positive("modulus_of_elasticity", rod.modulus_of_elasticity)
+        density = validate.positive("density", rod.density)
+        diameter = validate.positive("diameter", rod.diameter)
+        length = validate.positive("length", rod.length)
+        weight = validate.positive("weight_per_foot", rod.weight_per_foot)
+        fluid_density = validate.non_negative("fluid_density", self.ctx.fluid_density)
+        area = np.pi * diameter**2 / 4
+        ea = modulus * area
         if self.include_gravity:
-            density = validate.non_negative("fluid_density", self.ctx.fluid_density)
-            displaced = density * area * rod.length / 144
-            load = load - (self.ctx.rod_weight - displaced)
+            load = load - length * (weight - fluid_density * area / 144)
 
-        # u_xx = -k²u for each harmonic, with u positive down and F = EA u_x.
-        # Convert lb/ft³ to lbf s²/in⁴ before calculating wave speed.
-        speed = np.sqrt(rod.modulus_of_elasticity * 1728 * 386.088 / rod.density)
-        omega = 2 * np.pi * np.fft.rfftfreq(len(load), d=60 / spm / len(load))
         nodes = validate.positive("num_nodes", self.num_nodes)
-        if nodes < 2 or not nodes.is_integer():
-            raise ValueError("num_nodes must be an integer of at least two")
-        dx = rod.length * 12 / (nodes - 1)
-        # Centered spatial recurrence is oscillatory only for k dx < 2.
-        coefficient = 1 - 0.5 * (omega * dx / speed)**2
-        if coefficient[-1] <= -1:
-            raise ValueError("Increase num_nodes to resolve the highest frequency")
-        previous = -np.fft.rfft(position)
-        current = coefficient * previous + np.fft.rfft(load) * dx / ea
-        for _ in range(2, int(nodes)):
-            previous, current = current, 2 * coefficient * current - previous
-        travel = -np.fft.irfft(current, n=len(load))
-        force = np.fft.irfft((coefficient * current - previous) * ea / dx, n=len(load))
+        if not nodes.is_integer():
+            raise ValueError("num_nodes must be an integer")
+        if nodes < 2:
+            raise PhysicsError("num_nodes must be at least two", solver="finite_difference")
+        dx = length * 12 / (nodes - 1)
+        # Bower, Applied Mechanics of Solids §4.3.3. Convert lb/ft³ to
+        # lbf s²/in⁴ for c² = E/rho. Keep the supported grid range k dx < 2.
+        speed = np.sqrt(modulus * 1728 * 386.088 / density)
+        omega = 2 * np.pi * np.fft.rfftfreq(len(load), d=60 / spm / len(load))
+        k = omega / speed
+        phase = k * dx
+        if phase[-1] >= 2:
+            raise PhysicsError(
+                "Increase num_nodes to resolve the highest frequency",
+                solver="finite_difference",
+                details={"num_nodes": int(nodes), "max_k_dx": float(phase[-1])},
+            )
 
-        self.results.buckling_detected = bool(np.min(force) < -500)
-        if self.savgol_window:
-            force = savgol_filter(force, self.savgol_window, self.savgol_polyorder, mode="wrap")
+        # Fit the centered differences to u'' = -k²u and F = EA u'.
+        # Splitting the force update across the two ends of a cell gives
+        # u[j+1] + u[j-1] = 2 cos(phase) u[j], since
+        # sin(phase) tan(phase/2) = 1 - cos(phase). The DC limits are
+        # zero force change and compliance dx/EA. March force explicitly
+        # to avoid subtracting nearly equal displacements on fine grids.
+        half_stiffness = ea * k * np.tan(phase / 2)
+        compliance = dx * np.sinc(phase / np.pi) / ea
+        u = -np.fft.rfft(position)
+        f = np.fft.rfft(load)
+        for _ in range(int(nodes) - 1):
+            f -= half_stiffness * u
+            u += compliance * f
+            f -= half_stiffness * u
+        travel = -np.fft.irfft(u, n=len(load))
+        force = np.fft.irfft(f, n=len(load))
+
+        buckling = bool(np.min(force) < -500)
+        if self.savgol_window is not None:
+            window = validate.non_negative("savgol_window", self.savgol_window)
+            order = validate.non_negative("savgol_polyorder", self.savgol_polyorder)
+            if not window.is_integer() or not order.is_integer() or (window and order >= window):
+                raise ValueError("savgol_window and savgol_polyorder need integers with order < window")
+            if window:
+                force = savgol_filter(force, int(window), int(order), mode="wrap")
+        self.results.buckling_detected = buckling
         if closed:
             return np.append(travel, travel[0]), np.append(force, force[0])
         return travel, force

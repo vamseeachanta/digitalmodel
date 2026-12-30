@@ -11,6 +11,7 @@ from digitalmodel.marine_ops.artificial_lift.dynacard.physics import DynacardPhy
 
 from digitalmodel.marine_ops.artificial_lift.dynacard.models import AnalysisResults
 from digitalmodel.marine_ops.artificial_lift.dynacard.solver import perform_well_troubleshooting
+from digitalmodel.marine_ops.artificial_lift.dynacard.exceptions import PhysicsError
 from digitalmodel.marine_ops.artificial_lift.dynacard.finite_difference import FiniteDifferenceSolver
 
 @pytest.fixture
@@ -249,7 +250,7 @@ def test_fd_compression_at_eighth_harmonic(sample_context, samples, closed, node
         assert min(reference) == pytest.approx(-547.86, abs=0.01)
     workflow = DynacardWorkflow(ctx, solver_method="finite_difference")
     result = workflow.run_full_analysis()
-    np.testing.assert_allclose(result.downhole_card.load, reference, atol=0.1)
+    np.testing.assert_allclose(result.downhole_card.load, reference, rtol=0, atol=1e-6)
     assert result.buckling_detected
 
     # A filter can hide the excursion. Reusing the solver must clear a prior warning.
@@ -265,5 +266,105 @@ def test_fd_compression_at_eighth_harmonic(sample_context, samples, closed, node
 def test_fd_refuses_unresolved_spatial_grid(sample_context):
     solver = FiniteDifferenceSolver(sample_context)
     solver.num_nodes = 4
-    with pytest.raises(ValueError, match="num_nodes"):
+    with pytest.raises(PhysicsError, match="num_nodes") as caught:
         solver.solve()
+    assert caught.value.solver == "finite_difference"
+
+
+@pytest.mark.parametrize("samples,nodes,mean,amplitude,mode,minimum", [
+    (200, 100, 17875, 300, 72, -517.661987),
+    (48, 12, 17925, 1300, 10, -516.074241),
+])
+def test_fd_long_rod_compression(sample_context, samples, nodes, mean, amplitude, mode, minimum):
+    """Superpose two continuous bar modes over the full length (Bower §4.3.3)."""
+    ctx = sample_context
+    ctx.spm = np.int32(12)
+    ctx.fluid_density = 60
+    ctx.rod_string = [RodSection(diameter=1, length=6000, modulus_of_elasticity=30e6)]
+    ctx.pump.depth = 6000
+    ctx.calc_params.num_finite_difference_nodes = np.int32(nodes)
+    theta = 2 * np.pi * np.arange(samples) / samples
+    first = 1800 * np.sin(theta)
+    higher = amplitude * np.sin(mode * theta)
+    ctx.surface_card = CardData(position=60 * (1 - np.cos(theta)), load=mean + first + higher)
+
+    area = np.pi / 4
+    weight = (490 - 60) * area * 6000 / 144
+    k = (2 * np.pi / 5) / np.sqrt(30e6 * 386.088 * 1728 / 490)
+    phase = k * 72000
+    stiffness = 30e6 * area * k
+    force = (
+        mean - weight + first * np.cos(phase) + higher * np.cos(mode * phase)
+        - 60 * stiffness * np.sin(phase) * np.cos(theta)
+    )
+    position = (
+        -60 * np.cos(phase) * np.cos(theta)
+        - (first * np.sin(phase) + higher * np.sin(mode * phase) / mode) / stiffness
+    )
+    assert min(force) == pytest.approx(minimum, abs=1e-6, rel=0)
+    result = FiniteDifferenceSolver(ctx).solve()
+    assert result.buckling_detected
+    np.testing.assert_allclose(result.downhole_card.load, force, atol=1e-6, rtol=0)
+    np.testing.assert_allclose(result.downhole_card.position, position - position.min(),
+                               atol=1e-9, rtol=0)
+
+
+@pytest.mark.parametrize("nodes,samples", [(4, 100), (100, 1024)])
+def test_fd_unresolved_grid_keeps_comparison(sample_context, nodes, samples):
+    ctx = sample_context
+    ctx.calc_params.num_finite_difference_nodes = nodes
+    if samples == 1024:
+        ctx.rod_string = [RodSection(diameter=1, length=6000, modulus_of_elasticity=30e6)]
+        ctx.pump.depth = 6000
+        ctx.spm = 12
+        theta = 2 * np.pi * np.arange(samples) / samples
+        ctx.surface_card = CardData(position=60 * (1 - np.cos(theta)),
+                                    load=25000 + 1800 * np.sin(theta))
+    workflow = DynacardWorkflow(ctx)
+    report = workflow.compare_solvers(allow_divergence=True)
+    assert not report["within_threshold"]
+    assert report["reference_results"].downhole_card is not None
+    assert set(report["solver_results"]) == {"gibbs"}
+    assert np.isfinite(report["comparisons"]["gibbs"]["load_nrmse_pct"])
+    failed = report["comparisons"]["finite_difference"]
+    assert not failed["within_threshold"]
+    assert "num_nodes" in failed["error"]
+    assert failed["details"]["num_nodes"] == nodes
+    assert failed["details"]["max_k_dx"] >= 2
+    assert "load_nrmse_pct" not in failed
+    with pytest.raises(PhysicsError, match="solver disagreement") as caught:
+        workflow.compare_solvers()
+    assert caught.value.details["comparisons"] == report["comparisons"]
+
+
+@pytest.mark.parametrize("column", ["position", "load"])
+def test_fd_rejects_invalid_measurements_before_conversion(sample_context, column):
+    card = sample_context.surface_card
+    values = getattr(card, column)
+    solver = FiniteDifferenceSolver(sample_context)
+    for bad in (True, np.bool_(False), np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        setattr(card, column, [bad, *values[1:]])
+        with pytest.raises(ValueError, match=column):
+            solver.solve()
+    for missing in (None, [None] * len(values), np.ma.array(values, mask=True)):
+        setattr(card, column, missing)
+        with pytest.raises(ValueError, match=column):
+            solver.solve()
+
+
+@pytest.mark.parametrize("field", ["damping_factor", "fluid_damping", "savgol_window",
+                                   "savgol_polyorder"])
+def test_fd_refuses_invalid_damping_and_filter_settings(sample_context, field):
+    solver = FiniteDifferenceSolver(sample_context)
+    solver.savgol_window = 21
+    for bad in (False, np.bool_(True), np.ma.masked, np.nan, np.timedelta64(0, "s"),
+                np.datetime64("2026-01-01"), 0j, "bad"):
+        if field == "damping_factor":
+            sample_context.rod_string[0].damping_factor = bad
+        elif field == "fluid_damping":
+            solver.fluid_damping = (0, bad)
+        else:
+            setattr(solver, field, bad)
+        with pytest.raises((TypeError, ValueError), match=field):
+            solver.solve()
