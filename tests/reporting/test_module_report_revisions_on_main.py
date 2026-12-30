@@ -122,6 +122,15 @@ def test_reviewed_baseline_survives_squash(report):
         changed = "src/digitalmodel/common/validate.py"
     elif report == "on_bottom_stability":
         changed = "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py"
+        # The public wrappers also changed when the F109 references were qualified.
+        # Check the build bytes first, then verify the reviewed bytes at the pin.
+        for name, reviewed_digest in {
+            "__init__.py": "42ab6093c70d7d8a4b3791f74f1530d278c3822c9cb66ec77d17241be6f943ff",
+            "simplified.py": "b540e83a8d2de82e86837ef5ed42833305403eb1b16f1e01b4817fd07a7d6da7",
+        }.items():
+            path = f"src/digitalmodel/subsea/on_bottom_stability/{name}"
+            assert sources[path] == hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+            sources[path] = reviewed_digest
     else:
         changed = "src/digitalmodel/common/limits.py"
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
