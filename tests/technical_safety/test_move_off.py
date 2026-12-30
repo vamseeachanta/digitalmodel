@@ -158,3 +158,31 @@ def test_historical_criteria_require_opt_in():
     assert result.required_distance.value == 150.0
     assert result.required_time.value == 600.0
     assert result.required_time.citation.clause == "12.7; 12.5 item 6"
+
+
+def test_reject_duration_as_time():
+    import numpy as np
+
+    with pytest.raises(ValueError, match="value"):
+        criteria(time=np.timedelta64(600, "s").astype("timedelta64[ns]"))
+
+
+def test_reject_boolean_speed():
+    import numpy as np
+
+    with pytest.raises(ValueError, match="transit_speed_m_s"):
+        inputs(transit_speed_m_s=np.bool_(True))
+
+
+@pytest.mark.parametrize("speed", [-0.5, 0])
+def test_revalidate_updated_speed(speed):
+    with pytest.raises(ValueError, match="transit_speed_m_s"):
+        screen_move_off(inputs().model_copy(update={"transit_speed_m_s": speed}), criteria())
+
+
+def test_revalidate_updated_criterion():
+    original = criteria()
+    values = dict(original.values)
+    values["move_off_time"] = values["move_off_time"].model_copy(update={"value": -1})
+    with pytest.raises(ValueError, match="value"):
+        screen_move_off(inputs(), original.model_copy(update={"values": values}))

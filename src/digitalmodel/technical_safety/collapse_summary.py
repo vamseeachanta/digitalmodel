@@ -18,25 +18,23 @@ is lambda_peak * P_ref, so::
 P_100 is the 100-year design base shear. When P_ref = P_100, RSR equals the
 peak load factor.
 
-If no step after the first peak falls below it (the peak is the last step,
-or the curve ends on a plateau at the peak), the curve never unloads; the
-analysis may have stopped before collapse. The RSR is then a lower bound and
-the status says so. No acceptance against an RSR target is made here.
+If no step after the first global maximum falls below it, the analysis may
+have stopped before collapse. The RSR is then a lower bound. No acceptance
+against an RSR target is made here.
 
 Accepted input: at least two finite real load factors with a peak above zero,
 finite positive shears, and (optionally) strictly increasing finite steps of
 the same length. bool, None, NaN, inf, str and Decimal are refused, and so is
 a non-finite RSR (extreme magnitudes).
 
-Limit: the collapse test is "any later step below the first peak". A curve
-that sheds load at a first member failure and then re-hardens (rises again,
-even above the first peak) is still reported as ``collapse_reached`` with RSR
-equal to the first peak. That RSR is then a lower bound on the capacity, but
-the summary does not detect re-hardening; inspect such curves by hand.
+The first occurrence of the global maximum governs. For example, a curve
+of 0, 1.2, 1.0, 1.8 re-hardens to a new maximum. With equal shears the RSR
+is 1.8 and the status is lower_bound. Inspect earlier local failures separately.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 import math
 from typing import Sequence
@@ -79,6 +77,9 @@ def summarise_load_factor_curve(
     The first occurrence of the maximum is the peak. ``collapse_reached`` is
     True only when a later step falls below the peak.
     """
+    for name, values in (("load_factors", load_factors), ("steps", steps)):
+        if isinstance(values, (Mapping, str, bytes, bytearray)):
+            raise ValueError(f"{name} must be a sequence of numbers")
     lam = [require_finite(f"load_factors[{i}]", v) for i, v in enumerate(load_factors)]
     if len(lam) < 2:
         raise ValueError("load_factors needs at least 2 values")

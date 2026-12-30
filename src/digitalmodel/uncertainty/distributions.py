@@ -4,17 +4,27 @@ import math
 from math import exp, log
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 from scipy import stats
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+def _reject_flag(value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("expected a numeric quantity, got a boolean")
+    return value
+
+
+_Quantity = Annotated[float, BeforeValidator(_reject_flag)]
 
 
 class Prior(BaseModel):
     """One scipy-backed distribution prior.
 
     Distribution parameter mapping:
-    - ``uniform`` uses ``low`` and ``high`` as scipy ``loc`` and ``scale``.
+    - ``uniform`` uses scipy ``loc=low`` and ``scale=high-low``.
     - ``normal`` uses ``mean`` and ``std``.
     - ``lognormal`` uses scipy ``lognorm`` with ``s=std_log`` and
       ``scale=exp(mean_log)``; ``median`` is accepted as a front door for
@@ -27,14 +37,14 @@ class Prior(BaseModel):
 
     name: NonEmptyStr
     dist: Literal["uniform", "normal", "lognormal", "triangular"]
-    low: float | None = None
-    high: float | None = None
-    mean: float | None = None
-    std: float | None = Field(default=None, gt=0)
-    mean_log: float | None = None
-    median: float | None = Field(default=None, gt=0)
-    std_log: float | None = Field(default=None, gt=0)
-    mode: float | None = None
+    low: _Quantity | None = None
+    high: _Quantity | None = None
+    mean: _Quantity | None = None
+    std: _Quantity | None = Field(default=None, gt=0)
+    mean_log: _Quantity | None = None
+    median: _Quantity | None = Field(default=None, gt=0)
+    std_log: _Quantity | None = Field(default=None, gt=0)
+    mode: _Quantity | None = None
 
     @model_validator(mode="after")
     def _validate_params(self) -> Prior:

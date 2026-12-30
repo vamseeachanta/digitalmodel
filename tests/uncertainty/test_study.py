@@ -211,3 +211,15 @@ def test_renamed_output_landing_on_a_prior_is_refused(monkeypatch):
     })
     with pytest.raises(RuntimeError, match="maps to column 'output_qi', which is a sampled input"):
         run_study(study)
+
+
+def test_zero_day_cumulative_has_no_sensitivity():
+    study = _study(builtin="arps_decline", constants={"days": 0, "decline": .01, "b": 0})
+    data = study.model_dump()
+    data["outputs"]["screening"] = dict(metric="cumulative", operator=">=", threshold=500)
+    result = run_study(UncertaintyStudy.model_validate(data))
+    assert result.percentiles == {"p10": 0, "p50": 0, "p90": 0}
+    assert result.screening_fraction == 0
+    for frame in (result.spearman, result.tornado):
+        assert frame["input"].tolist() == ["qi"]
+        assert frame["coefficient"].isna().all()

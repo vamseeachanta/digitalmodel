@@ -162,3 +162,101 @@ def test_line_models_are_marked_as_line(cfg):
     summary = router(cfg)[MODULE]["lines"][0]
     assert summary["tn_curve_source"] == "line"
     assert summary["creep_source"] == "line"
+
+
+@pytest.mark.parametrize("key, value", [
+    ("dff", 0.5), ("creep_safety_factor", 0.5),
+])
+def test_refuse_invalid_factor(cfg, key, value):
+    cfg[MODULE][key] = value
+    with pytest.raises(ValueError, match=key):
+        router(cfg)
+
+
+@pytest.mark.parametrize("model, field, percent", [
+    ("creep", "load_ratio_ref", 25), ("min_tension", "min_ratio_allow", 10),
+])
+def test_fraction_cannot_exceed_one(cfg, model, field, percent):
+    cfg[MODULE][model][field] = percent
+    with pytest.raises(ValueError, match=field):
+        router(cfg)
+
+
+def test_refuse_misspelled_line_model(cfg):
+    _line(cfg)["crep"] = dict(cfg[MODULE]["creep"], load_ratio_ref=0.25)
+    with pytest.raises(ValueError, match="crep"):
+        router(cfg)
+
+
+def test_failed_summary_publication_restores_both_csvs(cfg, monkeypatch):
+    from pathlib import Path
+    import os
+
+    result = router(deepcopy(cfg))[MODULE]
+    paths = [Path(result[k]) for k in ("results_csv", "summary_csv")]
+    previous = [p.read_bytes() for p in paths]
+    replace = os.replace
+
+    def deny_summary(source, target):
+        if Path(target) == paths[1]:
+            raise PermissionError("summary locked")
+        replace(source, target)
+
+    monkeypatch.setattr(os, "replace", deny_summary)
+    _line(cfg)["tension_range_bins"][0]["n_cycles"] = 1200
+    with pytest.raises(PermissionError):
+        router(cfg)
+    assert [p.read_bytes() for p in paths] == previous
+
+
+def test_failed_restore_keeps_previous_detail_and_names_it(cfg, monkeypatch):
+    import errno
+    from pathlib import Path
+    import os
+    from digitalmodel.synthetic_rope_mooring_fatigue import workflow
+
+    result = router(deepcopy(cfg))[MODULE]
+    paths = [Path(result[k]) for k in ("results_csv", "summary_csv")]
+    previous = [p.read_bytes() for p in paths]
+    replace = os.replace
+
+    def no_space(*args, **kwargs):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    def deny(source, target):
+        if Path(target) == paths[1]:
+            # Once publication has failed, recovery cannot create a new file.
+            monkeypatch.setattr(workflow, "mkstemp", no_space)
+            raise PermissionError("summary locked")
+        if Path(target) == paths[0] and Path(source).name != paths[0].name:
+            raise PermissionError("locked")
+        replace(source, target)
+
+    monkeypatch.setattr(os, "replace", deny)
+    _line(cfg)["tension_range_bins"][0]["n_cycles"] = 1200
+    with pytest.raises(OSError, match="previous detail table is kept at") as caught:
+        router(cfg)
+    kept = list(paths[0].parent.glob(paths[0].name + ".previous-*.csv"))
+    assert len(kept) == 1 and str(kept[0]) in str(caught.value)
+    assert kept[0].read_bytes() == previous[0]
+    assert paths[1].read_bytes() == previous[1]
+
+
+def test_no_space_for_backup_leaves_both_csvs_untouched(cfg, monkeypatch):
+    import errno
+    from pathlib import Path
+    from digitalmodel.synthetic_rope_mooring_fatigue import workflow
+
+    result = router(deepcopy(cfg))[MODULE]
+    paths = [Path(result[k]) for k in ("results_csv", "summary_csv")]
+    previous = [p.read_bytes() for p in paths]
+
+    def no_space(*args, **kwargs):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(workflow, "mkstemp", no_space)
+    _line(cfg)["tension_range_bins"][0]["n_cycles"] = 1200
+    with pytest.raises(OSError) as caught:
+        router(cfg)
+    assert caught.value.errno == errno.ENOSPC
+    assert [p.read_bytes() for p in paths] == previous

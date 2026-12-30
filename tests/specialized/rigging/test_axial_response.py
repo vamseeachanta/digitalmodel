@@ -205,3 +205,17 @@ def test_nonrepresentable_results_rejected():
         equal_strain_adjustment(EqualStrainInputs(8.0, 1e308, SlingGeometry(1e308, 1.0, 0.0)))
     with pytest.raises(ValueError):
         rigidity_from_force_strain(1e308, 1e-308)
+
+
+def test_integer_rope_uses_real_arithmetic():
+    import numpy as np
+
+    rope = ElasticRope(np.int32(500), np.int32(10**9), np.int32(10**7))
+    assert elastic_response(rope).extension_m == 5  # TL/EA
+
+
+def test_duration_is_not_force():
+    import numpy as np
+
+    with pytest.raises(ValueError):
+        incremental_rigidity(np.timedelta64(10000, "ns"), 0.01, 5)

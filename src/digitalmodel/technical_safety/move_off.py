@@ -121,6 +121,9 @@ def screen_move_off(
 
     Both criteria and the speed retain their Citation sidecars in the result.
     """
+    # model_copy(update=...) bypasses validation even on frozen models.
+    inputs = MoveOffInputs.model_validate(inputs)
+    criteria = EditionCriteria.model_validate(criteria)
     distance = criteria.require(
         "move_off_distance", allow_test_criteria=allow_test_criteria
     )

@@ -5,6 +5,12 @@ import pandas as pd
 from scipy.stats import spearmanr
 
 
+def _column(frame: pd.DataFrame, name: str) -> pd.Series:
+    if not frame.columns.is_unique:
+        raise ValueError("duplicate run columns")
+    return pd.to_numeric(frame[name])
+
+
 def _zscore(values: pd.Series) -> np.ndarray:
     array = values.to_numpy(dtype=float)
     scale = array.std(ddof=0)
@@ -15,8 +21,11 @@ def _zscore(values: pd.Series) -> np.ndarray:
 
 def tornado(run_df: pd.DataFrame, inputs: list[str], output: str) -> pd.DataFrame:
     """Rank inputs by standardized regression coefficient magnitude."""
-    x = np.column_stack([_zscore(run_df[name]) for name in inputs])
-    y = _zscore(run_df[output])
+    response = _column(run_df, output)
+    if response.nunique() == 1:
+        return pd.DataFrame({"input": inputs, "coefficient": np.nan, "abs_rank": np.nan})
+    x = np.column_stack([_zscore(_column(run_df, name)) for name in inputs])
+    y = _zscore(response)
     coefficients, *_ = np.linalg.lstsq(x, y, rcond=None)
     result = pd.DataFrame(
         {
@@ -33,9 +42,12 @@ def spearman_ranks(
     run_df: pd.DataFrame, inputs: list[str], output: str
 ) -> pd.DataFrame:
     """Compute Spearman rank correlation from each input to one output."""
+    response = _column(run_df, output)
+    if response.nunique() == 1:
+        return pd.DataFrame({"input": inputs, "coefficient": np.nan, "pvalue": np.nan})
     rows = []
     for name in inputs:
-        coefficient, pvalue = spearmanr(run_df[name], run_df[output])
+        coefficient, pvalue = spearmanr(_column(run_df, name), response)
         rows.append({"input": name, "coefficient": coefficient, "pvalue": pvalue})
     return pd.DataFrame(rows)
 
@@ -46,7 +58,7 @@ def percentile_summary(
     percentiles: tuple[int, ...] = (10, 50, 90),
 ) -> dict[str, float]:
     """Return percentile summary for a scalar output column."""
-    values = np.percentile(run_df[output].to_numpy(dtype=float), percentiles)
+    values = np.percentile(_column(run_df, output).to_numpy(dtype=float), percentiles)
     return {
         f"p{percentile}": float(value) for percentile, value in zip(percentiles, values)
     }

@@ -82,3 +82,16 @@ def test_analytics_share_one_run_matrix_result():
     assert spearman_result.set_index("input").loc["x", "coefficient"] > 0
     assert summary["p10"] < summary["p50"] < summary["p90"]
     assert fan_result["step"].tolist() == ["step_1", "step_2"]
+
+
+def test_percentiles_refuse_duplicate_columns():
+    import pytest
+
+    df = pd.DataFrame([[1, 100], [2, 200], [3, 300]], columns=["p", "p"])
+    with pytest.raises(ValueError, match="duplicate"):
+        percentile_summary(df, "p")
+
+
+def test_numeric_ranks_use_numeric_order():
+    df = pd.DataFrame({"p": ["9", "10", "11"], "stress": [18, 20, 22]})
+    assert spearman_ranks(df, ["p"], "stress").loc[0, "coefficient"] == 1

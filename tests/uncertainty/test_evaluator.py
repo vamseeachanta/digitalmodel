@@ -64,3 +64,31 @@ def test_run_matrix_rejects_boolean_outputs(flag):
     samples = pd.DataFrame({"x": [1.0, 2.0]})
     with pytest.raises(ValueError, match="must be a finite scalar"):
         run_matrix(lambda sample: {"passed": flag}, samples)
+
+
+def test_reject_ambiguous_output_column():
+    with pytest.raises(RuntimeError, match="both map"):
+        run_matrix(lambda s: {"p": s["p"] + 100, "output_p": s["p"] / 2},
+                   pd.DataFrame({"p": [10, 20, 30]}))
+
+
+def test_preserve_sample_before_dispatch():
+    def evaluate(sample):
+        stress = 2 * sample["load"]
+        sample["load"] = 40 - sample["load"]
+        return {"stress": stress}
+
+    runs = run_matrix(evaluate, pd.DataFrame({"load": [10, 20, 30]}))
+    assert runs["load"].tolist() == [10, 20, 30]
+    assert runs["stress"].tolist() == [20, 40, 60]
+
+
+def test_reject_duplicate_columns():
+    with pytest.raises(ValueError, match="duplicate"):
+        run_matrix(lambda s: s, pd.DataFrame([[100, 10]], columns=["p", "p"]))
+
+
+def test_reject_missing_measurements():
+    with pytest.raises(ValueError, match="pressure"):
+        run_matrix(lambda s: {"excess": max(0, s["pressure"] - 5)},
+                   pd.DataFrame({"pressure": [float("nan")]}))

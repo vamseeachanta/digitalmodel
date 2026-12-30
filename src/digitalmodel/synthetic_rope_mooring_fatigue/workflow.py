@@ -12,10 +12,13 @@ from __future__ import annotations
 
 import csv
 import math
+import os
+import shutil
 import sys
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
+from tempfile import TemporaryDirectory, mkstemp
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
@@ -32,6 +35,10 @@ ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE", "SYNTHETIC"}
 BLOCK_KEYS = (
     "design_life_years", "dff", "creep_safety_factor", "tn_curve", "creep",
     "min_tension", "lines", "output_dir",
+)
+LINE_KEYS = (
+    "id", "name", "material", "MBL_kN", "mean_tension_kN", "min_tension_kN",
+    "temperature_C", "tn_curve", "creep", "tension_range_bins",
 )
 
 
@@ -52,13 +59,17 @@ def router(cfg: dict) -> dict:
         "creep_safety_factor",
         "synthetic_rope_mooring_fatigue creep_safety_factor",
     )
+    for name, factor in (("dff", dff), ("creep_safety_factor", creep_safety_factor)):
+        if factor < 1:
+            raise ValueError(f"{name} must be at least 1")
     config_tn = _tn_curve(settings.get("tn_curve") or {}, "tn_curve")
     config_creep = _creep(settings.get("creep") or {}, "creep")
     min_tension = _min_tension(settings.get("min_tension") or {})
 
     rows: list[dict[str, Any]] = []
     summaries = []
-    for line in _lines(settings):
+    for i, line in enumerate(_lines(settings)):
+        refuse_unknown_keys(f"lines[{i}]", line, LINE_KEYS)
         line_rows, summary = _evaluate_line(
             line,
             config_tn,
@@ -74,8 +85,7 @@ def router(cfg: dict) -> dict:
     governing = min(summaries, key=lambda item: item["line_margin"])
     csv_path = _results_csv_path(cfg, settings)
     summary_path = _summary_csv_path(cfg, settings)
-    _write_csv(csv_path, rows)
-    _write_csv(summary_path, summaries)
+    _publish_csvs(csv_path, rows, summary_path, summaries)
 
     cfg["synthetic_rope_mooring_fatigue"] = _workflow_summary(
         design_life_years,
@@ -480,6 +490,8 @@ def _positive_float(source: dict[str, Any], name: str, label: str) -> float:
     value = _finite_float(source, name, label)
     if value <= 0.0:
         raise ValueError(f"synthetic_rope_mooring_fatigue {label} must be positive")
+    if name in ("load_ratio_ref", "min_ratio_allow") and value > 1:
+        raise ValueError(f"{label} must be a fraction at most 1")
     return value
 
 
@@ -523,6 +535,49 @@ def _input_stem(cfg: dict) -> str:
     if cfg.get("_config_file_path"):
         return Path(cfg["_config_file_path"]).stem
     return str(cfg.get("basename", "synthetic_rope_mooring_fatigue"))
+
+
+def _publish_csvs(detail: Path, rows: list[dict], summary: Path, summaries: list[dict]) -> None:
+    """Publish two nonempty tables of computed rows to distinct sibling paths."""
+    detail.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=detail.parent) as staging:
+        staged = Path(staging)
+        _write_csv(staged / detail.name, rows)
+        _write_csv(staged / summary.name, summaries)
+        backup = None
+        if detail.exists():
+            # Reserve recovery storage before changing either destination.
+            # Even if the disk fills, cleanup cannot remove this sibling.
+            fd, name = mkstemp(prefix=f"{detail.name}.previous-", suffix=".csv", dir=detail.parent)
+            os.close(fd)
+            backup = Path(name)
+        try:
+            if backup is not None:
+                shutil.copy2(detail, backup)
+            (staged / detail.name).replace(detail)
+        except OSError:
+            if backup is not None:
+                backup.unlink(missing_ok=True)
+            raise
+        try:
+            (staged / summary.name).replace(summary)
+        except OSError as publish_error:
+            try:
+                if backup is not None:
+                    backup.replace(detail)
+                else:
+                    detail.unlink()
+            except OSError as restore_error:
+                where = (f"the previous detail table is kept at {backup}" if backup is not None
+                         else "no previous detail table existed")
+                raise OSError(
+                    f"synthetic_rope_mooring_fatigue could not publish {summary} "
+                    f"({publish_error}) nor restore {detail} ({restore_error}); "
+                    f"{detail} holds the new detail table and {where}"
+                ) from publish_error
+            raise
+        if backup is not None:
+            backup.unlink()
 
 
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:

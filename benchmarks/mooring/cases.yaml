@@ -688,10 +688,10 @@ cases:
 - id: snapback-energy-linear-spring
   function: digitalmodel.tug.towline:snapback_recoil_energy
   args: [{value: 63, unit: t}, {value: 83, unit: m}, {value: 171, unit: t}, {value: 0.14, unit: "-"}]
-  expected: {value: 1322.45772, unit: kJ}
+  expected: {value: 1257.59243, unit: kJ}
   tolerance: {rel: 1.0e-7}
   source: "textbook: strain energy of a linear spring, E = F x/2 (Hooke's law)"
-  hand_calc: x = 83 x 0.14 x 63/171 = 4.28105 m; E = 0.5 x 63 x 9.80665 kN x 4.28105 m = 1322.46 kJ
+  hand_calc: x = 83 - 83/(1 + 0.14 x 63/171) m. E = 0.5 x 63 x 9.80665 kN x extension = 1257.59 kJ
 
 - id: bridle-leg-tension-3-4-5
   function: digitalmodel.tug.towline:bridle_forces

@@ -1,8 +1,10 @@
 """Previously published atlas versions stay loadable by explicit ID (PR #2164 r1)."""
 
 from hashlib import sha256
+from itertools import product
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from digitalmodel.parametric.atlas import Atlas
@@ -32,3 +34,18 @@ def test_riser_fatigue_grid_bytes_unchanged():
     assert rebuilt == previous
     assert sha256(rebuilt).hexdigest() == "c96e6cc7c319e772f3625636a484f9eb092231d269affb6b26ac9319b1d28438"
     assert len(Atlas.load(ROOT, "riser_fatigue", "8c59f41db2ce").grid) == 25
+
+
+def test_rope_fatigue_stored_grid():
+    """Check the published Parquet directly against the manifest's T-N law."""
+    grid = pd.read_parquet(ROOT / "synthetic_rope_mooring_fatigue/84ad61c4c80f/grid.parquet")
+    coordinates = set(product(
+        (200, 400, 700, 1200, 2000, 3000),
+        (10_000, 100_000, 1_000_000, 10_000_000),
+        (5000, 10_000, 20_000, 35_000, 50_000),
+    ))
+    assert len(grid) == len(coordinates) == 120
+    assert set(zip(grid.tension_range_kN, grid.n_cycles, grid.MBL_kN)) == coordinates
+    for row in grid.itertuples(index=False):
+        expected = row.n_cycles * (row.tension_range_kN / row.MBL_kN) ** 13.46 / 0.259
+        assert row.damage == pytest.approx(expected, rel=1e-13, abs=0), row

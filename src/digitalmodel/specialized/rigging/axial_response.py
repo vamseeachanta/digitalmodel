@@ -61,12 +61,13 @@ from digitalmodel.marine_ops.installation.jumper_lift import (
 )
 from digitalmodel.marine_ops.marine_analysis.catenary.utils import calculate_elongation
 from digitalmodel.naval_architecture.fundamentals import engineering_strain
+from digitalmodel.specialized.rigging.statics import _is_numpy_timedelta
 from digitalmodel.units import Q_
 
 
 def _number(name: str, value: float, *, positive: bool = False,
             nonnegative: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real):
+    if isinstance(value, bool) or not isinstance(value, Real) or _is_numpy_timedelta(value):
         raise ValueError(f"{name} must be a real finite scalar")
     try:
         result = float(value)
@@ -118,9 +119,10 @@ class ElasticRope:
     tension_n: float
 
     def __post_init__(self) -> None:
-        _number("length_m", self.length_m, positive=True)
-        _number("axial_rigidity_n", self.axial_rigidity_n, positive=True)
-        _number("tension_n", self.tension_n, nonnegative=True)
+        for name in ("length_m", "axial_rigidity_n", "tension_n"):
+            tension = name == "tension_n"
+            value = _number(name, getattr(self, name), positive=not tension, nonnegative=tension)
+            object.__setattr__(self, name, value)
 
 
 @dataclass(frozen=True, slots=True)

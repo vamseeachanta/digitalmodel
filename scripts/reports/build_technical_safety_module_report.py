@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle="Ship impact energy, emergency move-off, fire heat load, blowdown need, "
              "wall heat-up to rupture, tubular denting and fender energy",
     package=PACKAGE,
-    reviewed_revision="188dc6de30e30f0875615a58c266caf41be47984",
+    reviewed_revision="f0d3ac28dbe1818398f41c3a190698d48a48d3a8",
     builder="scripts/reports/build_technical_safety_module_report.py",
     report_test="tests/reporting/test_technical_safety_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -45,7 +45,13 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit 188dc6de (the merge "
               "of #6208), which holds the bound bytes. Revision C named branch commit "
               "b558a764, which the squash merge dropped, so the reviewed-revision tests "
-              "failed on main (#8783). No reported value changes."}],
+              "failed on main (#8783). No reported value changes."},
+             {"revision": "E", "date": "2026-12-27", "change":
+              "Check the pressure and strength breakpoints during heat-up, bound the "
+              "thermal step and validate the quantities used for impact and move-off."},
+             {"revision": "F", "date": "2026-12-29", "change":
+              "Locate each strength breakpoint by bisection on the integrated wall "
+              "temperature during heating or cooling. The linear example is unchanged."}],
     readme_intro=("inventories the public screening API of\n"
                   "`src/digitalmodel/technical_safety`, works one synthetic example of each\n"
                   "screen against independent hand calculations and records fixes F1 and F2.\n"

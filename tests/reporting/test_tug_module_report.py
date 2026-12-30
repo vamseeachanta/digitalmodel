@@ -56,8 +56,8 @@ def assert_hand_values(data):
     assert tl["dnv_required_mbl_t"] == pytest.approx(102.590, abs=5e-4)
     assert tl["dnv_2010_factor"] == pytest.approx(3.64 - 0.8 * 43.5 / 50, **EXACT)
     assert tl["abs_factor"] == pytest.approx(2.0, **EXACT)
-    # H5: U = 250 g J = 2451.6625 kJ.
-    assert data["snapback_kj"] == pytest.approx(250 * 9806.65 / 1000, **EXACT)
+    # H5: at half MBL the strain is 0.1 and extension is 100/11 m.
+    assert data["snapback_kj"] == pytest.approx(0.5 * 50 * 9.80665 * 100 / 11, **EXACT)
     # H6: 0.5 x 1e7 kg x 0.2^2 x 1.5 x 0.7 x 1.0 / 1000 = 210 kJ; 210/300.
     assert data["berthing"]["energy_kj"] == pytest.approx(210.0, **EXACT)
     assert data["berthing"]["utilisation"] == pytest.approx(0.7, **EXACT)

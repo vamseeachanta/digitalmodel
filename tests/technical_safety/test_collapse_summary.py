@@ -139,3 +139,20 @@ def test_non_finite_or_zero_rsr_is_refused(lam, p_ref, p_100):
         summarise_load_factor_curve(
             lam, reference_base_shear_n=p_ref, design_base_shear_n=p_100,
         )
+
+
+@pytest.mark.parametrize("values", [{0: 0, 1: 1.8, 2: 1.1}, bytes([0, 2, 1])])
+def test_load_factors_must_be_values(values):
+    with pytest.raises(ValueError, match="load_factors"):
+        summarise_load_factor_curve(values, reference_base_shear_n=1e7, design_base_shear_n=1e7)
+
+
+def test_rehardening_uses_global_peak():
+    from digitalmodel.technical_safety import collapse_summary
+
+    result = summarise_load_factor_curve(
+        [0, 1.2, 1, 1.8], reference_base_shear_n=1e7, design_base_shear_n=1e7
+    )
+    assert result.reserve_strength_ratio == 1.8
+    assert result.status == "lower_bound"
+    assert "global maximum" in collapse_summary.__doc__

@@ -57,6 +57,7 @@ the FOS in full, so a FOS of 1.49996 reads "FOS 1.49996 < 1.5", never
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
@@ -125,10 +126,12 @@ def _loads(loads: Mapping[str, object] | Iterable[tuple[str, object]]) -> list[t
 
 def _capacity(pile_id: str, value: object) -> tuple[float, str]:
     if isinstance(value, PileCapacityResult):
-        return (
-            validate.positive(f"capacity of {pile_id}", value.total_capacity_kn),
-            value.standard,
-        )
+        total = validate.positive(f"capacity of {pile_id}", value.total_capacity_kn)
+        shaft = validate.non_negative(f"shaft friction of {pile_id}", value.skin_friction_kn)
+        tip = validate.non_negative(f"end bearing of {pile_id}", value.end_bearing_kn)
+        if not math.isclose(total, shaft + tip, rel_tol=1e-12):
+            raise ValueError(f"capacity of {pile_id} must equal shaft friction plus end bearing")
+        return total, value.standard
     return validate.positive(f"capacity of {pile_id}", value), "caller value [kN]"
 
 

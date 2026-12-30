@@ -25,6 +25,12 @@ CHANGES = [{
         "summarised as 1.0) while numpy.bool_ was refused; a boolean output "
         "now raises ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "Preserve sampled inputs, reject ambiguous columns and boolean quantities, "
+        "rank numerically and report undefined sensitivity for a constant response."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (

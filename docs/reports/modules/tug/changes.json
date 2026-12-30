@@ -23,5 +23,10 @@
     "change": "Rebinds the reviewed source revision to main commit eee3303b (the squash merge of #8831), which holds the bound source bytes. The earlier revision b36466aa is not a commit of main (#8950). No reported value changes.",
     "date": "2026-12-27",
     "revision": "E"
+  },
+  {
+    "change": "Use the unloaded length for stiffness. At 50 t and 100 m stretched length the stored energy falls from 2451.663 to 2228.784 kJ.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]

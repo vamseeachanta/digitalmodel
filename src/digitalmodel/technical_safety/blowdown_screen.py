@@ -49,9 +49,10 @@ import math
 from typing import Annotated, Literal
 
 import numpy as np
-from pydantic import Field, StrictBool, field_validator, model_validator
+from pydantic import BeforeValidator, Field, StrictBool, field_validator, model_validator
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite_values, non_negative, positive
 from digitalmodel.foam_system.sizing import Citation
 from .criteria import (
     CitedValue,
@@ -59,6 +60,7 @@ from .criteria import (
     NonNegative,
     Positive,
     ScreeningModel,
+    _quantity,
     validate_citation,
 )
 
@@ -68,8 +70,8 @@ STEFAN_BOLTZMANN = 5.670374419e-8
 LUMPED_BIOT_LIMIT = 0.1
 KELVIN_OFFSET = 273.15
 
-Fraction = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
-Celsius = Annotated[float, Field(strict=True, gt=-KELVIN_OFFSET, allow_inf_nan=False)]
+Fraction = Annotated[float, Field(ge=0, le=1), BeforeValidator(_quantity)]
+Celsius = Annotated[float, Field(gt=-KELVIN_OFFSET), BeforeValidator(_quantity)]
 Initiation = Literal["manual", "automatic"]
 
 
@@ -83,6 +85,12 @@ class BlowdownNeedInputs(ScreeningModel):
     hydrocarbon_volume_m3: NonNegative
     normally_unmanned: StrictBool
     initiation: Initiation
+
+    @model_validator(mode="after")
+    def check_volume(self) -> BlowdownNeedInputs:
+        if self.hydrocarbon_inventory_t > 0 and self.hydrocarbon_volume_m3 == 0:
+            raise ValueError("positive inventory requires positive hydrocarbon_volume_m3")
+        return self
 
 
 @dataclass(frozen=True)
@@ -167,17 +175,13 @@ class WallThermalInputs(ScreeningModel):
 
 
 def _curve(points, name: str) -> tuple[tuple[float, float], ...]:
-    rows = tuple(tuple(row) for row in points)
-    if len(rows) < 1 or any(len(row) != 2 for row in rows):
+    """Finite real pairs with increasing abscissae and nonnegative ordinates."""
+    rows = finite_values(name, points)
+    if rows.ndim != 2 or not len(rows) or rows.shape[1] != 2:
         raise ValueError(f"{name} must be non-empty (x, y) pairs")
-    for x, y in rows:
-        for value in (x, y):
-            if type(value) not in (int, float) or not math.isfinite(value):
-                raise ValueError(f"{name} values must be finite numbers")
-        if y < 0:
-            raise ValueError(f"{name} ordinates must be non-negative")
-    xs = [row[0] for row in rows]
-    if any(b <= a for a, b in zip(xs, xs[1:])):
+    if (rows[:, 1] < 0).any():
+        raise ValueError(f"{name} ordinates must be non-negative")
+    if (rows[1:, 0] <= rows[:-1, 0]).any():
         raise ValueError(f"{name} abscissae must be strictly increasing")
     return tuple((float(x), float(y)) for x, y in rows)
 
@@ -244,7 +248,7 @@ class RuptureResult:
 
     @property
     def peak_wall_temperature_c(self) -> float:
-        return max(self.wall_temperature_c)
+        return max(self.wall_temperature_c, default=self.wall.initial_temperature_c)
 
 
 def _pressure(t: float, rupture: RuptureInputs, start: float) -> float:
@@ -256,9 +260,68 @@ def _pressure(t: float, rupture: RuptureInputs, start: float) -> float:
 
 def _strength(temp_c: float, rupture: RuptureInputs) -> float | None:
     xs, ys = zip(*rupture.strength_curve)
-    if temp_c < xs[0] or temp_c > xs[-1]:
+    # Converting Kelvin back to Celsius can shift an endpoint by a few ulps.
+    if temp_c < xs[0] - 1e-10 or temp_c > xs[-1] + 1e-10:
         return None
     return float(np.interp(temp_c, xs, ys))
+
+
+def _first_crossing(t0, t1, temp0_c, temp1_c, rate, stress0, stress1, rupture):
+    """First (time, end time, end temperature) where stress reaches strength.
+
+    Returns None when stress stays below strength over [t0, t1]. The step
+    starts below strength. Temperatures are degC; ``rate`` takes Kelvin.
+    """
+    dt = t1 - t0
+    m0 = rate(temp0_c + KELVIN_OFFSET) * dt
+    m1 = rate(temp1_c + KELVIN_OFFSET) * dt
+
+    def temp(s: float) -> float:
+        return ((2 * s**3 - 3 * s**2 + 1) * temp0_c + (s**3 - 2 * s**2 + s) * m0
+                + (3 * s**2 - 2 * s**3) * temp1_c + (s**3 - s**2) * m1)
+
+    def margin(s: float) -> tuple[float, float] | None:
+        strength = _strength(temp(s), rupture)
+        return None if strength is None else (stress0 + (stress1 - stress0) * s, strength)
+
+    def reached(s: float) -> bool:
+        pair = margin(s)
+        return pair is not None and within_limit(pair[1], pair[0])
+
+    def above(s: float) -> bool:
+        # Exact sign for locating the time; reached() keeps the 1e-9 equality.
+        pair = margin(s)
+        return pair is not None and pair[0] >= pair[1]
+
+    # Strength slope on the segment holding the step (knots end steps).
+    xs, ys = zip(*rupture.strength_curve)
+    mid = 0.5 * (temp0_c + temp1_c)
+    i = min(max(int(np.searchsorted(xs, mid)) - 1, 0), len(xs) - 2)
+    slope = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i])
+    # d/ds of the Hermite interpolant: a2 s^2 + a1 s + a0.
+    a2 = 6 * temp0_c + 3 * m0 - 6 * temp1_c + 3 * m1
+    a1 = -6 * temp0_c - 4 * m0 + 6 * temp1_c - 2 * m1
+    a0 = m0
+    coeffs = [-slope * a2, -slope * a1, (stress1 - stress0) - slope * a0]
+    while coeffs and coeffs[0] == 0:
+        coeffs.pop(0)
+    roots = np.roots(coeffs) if len(coeffs) > 1 else []
+    candidates = sorted(float(r.real) for r in roots
+                        if abs(r.imag) <= 1e-12 * max(1.0, abs(r.real)) and 0 < r.real < 1)
+    for right in candidates + [1.0]:
+        if reached(right):
+            break
+    else:
+        return None
+    lo, hi = 0.0, right
+    for _ in range(60):
+        half = 0.5 * (lo + hi)
+        if above(half):
+            hi = half
+        else:
+            lo = half
+    return t0 + hi * dt, t0 + right * dt if right < 1 else t1, (
+        temp(right) if right < 1 else temp1_c)
 
 
 def screen_time_to_rupture(
@@ -270,26 +333,41 @@ def screen_time_to_rupture(
     duration_s: float,
     time_step_s: float = 1.0,
 ) -> RuptureResult:
-    """Integrate wall temperature (RK4, fixed step) and find the rupture time [s].
+    """Integrate wall temperature (RK4, bounded step) and find the rupture time [s].
 
     Time zero is detection, taken at fire start. ``incident_flux`` is a cited
     kW/m2 value, normally ``FireHeatLoadResult.criterion``. The run stops at
     rupture, at ``duration_s``, or with status ``strength_curve_exceeded``
     when the wall temperature leaves the strength curve's range; the strength
-    is then not established. A crossing between steps is located by linear
-    interpolation of (stress - strength).
+    is then not established.
+
+    Within a step the pressure is linear in time (curve points are step
+    ends) and the strength is linear in temperature (strength knots are step
+    ends). The wall temperature is taken as the cubic Hermite interpolant of
+    the step's end temperatures and heating rates, so stress minus strength is
+    a cubic in time. Its stationary points and the step end are checked; the
+    first time stress reaches strength, also inside a step whose ends are both
+    below strength, is located by bisection of that cubic.
+
+    The wall and rupture data must satisfy their input models, including the
+    cited curves. Flux must be a positive cited value in kW/m2.
+    Accepted inputs: ``start_delay_s`` finite and >= 0; ``duration_s`` and
+    ``time_step_s`` finite and > 0 with the step not above the duration. Each
+    is a Python or NumPy real number (int or float); booleans, NaN, None,
+    complex, datetime, timedelta, masked values and text are refused.
     """
+    wall = WallThermalInputs.model_validate(wall)
+    rupture = RuptureInputs.model_validate(rupture)
+    incident_flux = CitedValue.model_validate(incident_flux)
     if incident_flux.unit != "kW/m2":
         raise ValueError("incident_flux must be in kW/m2")
-    validate_citation(incident_flux.citation)
-    for name, value in (
-        ("start_delay_s", start_delay_s),
-        ("duration_s", duration_s),
-        ("time_step_s", time_step_s),
-    ):
-        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
-            raise ValueError(f"{name} must be a finite non-negative number")
-    if duration_s <= 0 or time_step_s <= 0 or time_step_s > duration_s:
+    try:
+        start_delay_s = non_negative("start_delay_s", start_delay_s)
+        duration_s = positive("duration_s", duration_s)
+        time_step_s = positive("time_step_s", time_step_s)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if time_step_s > duration_s:
         raise ValueError(
             "duration_s and time_step_s must be positive, step <= duration"
         )
@@ -307,15 +385,24 @@ def screen_time_to_rupture(
         t = wall.wall_thickness_m
         return p_mpa * (wall.outside_diameter_m - t) / (2 * t)
 
+    def advance(temp: float, dt: float) -> float:
+        k1 = rate(temp)
+        k2 = rate(temp + 0.5 * dt * k1)
+        k3 = rate(temp + 0.5 * dt * k2)
+        k4 = rate(temp + dt * k3)
+        return temp + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+
     times, temps, pressures, stresses, strengths = [], [], [], [], []
-    temp_k = wall.initial_temperature_c + KELVIN_OFFSET
-    n_steps = math.ceil(duration_s / time_step_s - 1e-9)
+    temp_c = wall.initial_temperature_c
+    t = 0.0
+    breaks = iter(start_delay_s + x for x, _ in rupture.depressuring_curve)
+    boundary = next(breaks)
+    step = 1
     status: RuptureStatus = "no_rupture"
     rupture_time = None
     stop = float(duration_s)
-    for i in range(n_steps + 1):
-        t = min(i * time_step_s, float(duration_s))
-        temp_c = temp_k - KELVIN_OFFSET
+    crossing = None
+    while True:
         p = _pressure(t, rupture, start_delay_s)
         strength = _strength(temp_c, rupture)
         if strength is None:
@@ -327,30 +414,60 @@ def screen_time_to_rupture(
         pressures.append(p)
         stresses.append(stress)
         strengths.append(strength)
-        if within_limit(strength, stress):
+        if crossing is not None or within_limit(strength, stress):
             status, stop = "rupture", t
-            if len(times) == 1:
-                rupture_time = t
-            else:
-                g0 = stresses[-2] - strengths[-2]
-                g1 = stress - strength
-                frac = 1.0 if g1 == g0 else -g0 / (g1 - g0)
-                rupture_time = times[-2] + min(max(frac, 0.0), 1.0) * (t - times[-2])
+            rupture_time = t if crossing is None else crossing
             break
-        if i == n_steps:
+        if t >= duration_s:
             break
-        dt = min(time_step_s, duration_s - t)
-        k1 = rate(temp_k)
-        k2 = rate(temp_k + 0.5 * dt * k1)
-        k3 = rate(temp_k + 0.5 * dt * k2)
-        k4 = rate(temp_k + dt * k3)
-        temp_k += dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
-        if not math.isfinite(temp_k) or temp_k <= 0:
-            raise ValueError(
-                "wall temperature integration diverged; reduce time_step_s"
-            )
+        while boundary <= t:
+            boundary = next(breaks, math.inf)
+        if t >= step * time_step_s:
+            step += 1
+        end = min(step * time_step_s, boundary, duration_s)
+        temp_k = temp_c + KELVIN_OFFSET
+        # Bound the fractional change of heating rate by the largest loss
+        # derivative along the step. The initial tangent bounds the rise.
+        dt = end - t
+        while True:
+            upper = temp_k + dt * max(0.0, rate(temp_k))
+            if dt * (h + 4 * eps * STEFAN_BOLTZMANN * upper**3) <= 0.02 * capacity:
+                break
+            dt *= 0.5
+        end = min(end, t + dt)
+        if end <= t:
+            raise ValueError("time_step_s cannot advance the integration")
+        next_c = advance(temp_k, end - t) - KELVIN_OFFSET
+        if not math.isfinite(next_c) or next_c <= -KELVIN_OFFSET:
+            raise ValueError("wall temperature integration diverged")
+        # Check every strength segment, including its last supported point,
+        # before declaring the curve exceeded on the next step.
+        knots = (x for x, _ in rupture.strength_curve
+                 if min(temp_c, next_c) < x < max(temp_c, next_c))
+        knot = (min if next_c > temp_c else max)(knots, default=None)
+        if knot is not None:
+            # Solve on the same RK4 trajectory for heating or cooling. A
+            # linear time fraction shifts the pressure at this temperature.
+            lo, hi = t, end
+            heating = next_c > temp_c
+            while lo < (mid := lo + (hi - lo) / 2) < hi:
+                mid_c = advance(temp_k, mid - t) - KELVIN_OFFSET
+                if (heating and mid_c < knot) or (not heating and mid_c > knot):
+                    lo = mid
+                else:
+                    hi = mid
+            end = hi
+            next_c = knot
+        found = _first_crossing(
+            t, end, temp_c, next_c, rate, hoop(_pressure(t, rupture, start_delay_s)),
+            hoop(_pressure(end, rupture, start_delay_s)), rupture,
+        )
+        if found is not None:
+            # Stop the step at the first point where stress reaches strength.
+            crossing, end, next_c = found
+        t, temp_c = end, next_c
 
-    peak_k = max(temps) + KELVIN_OFFSET if temps else temp_k
+    peak_k = max(temps, default=wall.initial_temperature_c) + KELVIN_OFFSET
     h_rad = eps * STEFAN_BOLTZMANN * (peak_k + t_sink) * (peak_k**2 + t_sink**2)
     biot = (h + h_rad) * wall.wall_thickness_m / wall.thermal_conductivity_w_m_k
     return RuptureResult(

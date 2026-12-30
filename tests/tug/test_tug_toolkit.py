@@ -264,11 +264,11 @@ class TestTowline:
     def test_snapback_energy_accepts_zero_and_numpy_load(self):
         np = pytest.importorskip("numpy")
         assert snapback_recoil_energy(0.0, 200.0, 150.0) == 0.0
-        # U = 0.5 F^2 L eps / MBL = 0.5 * (50 t g)^2 * 200 * 0.2 / (150 t g)
-        expected = 0.5 * (50e3 * 9.80665) ** 2 * 40.0 / (150e3 * 9.80665) / 1e3
+        # Strain = 0.2 / 3, so 200 m stretched corresponds to 187.5 m unloaded.
+        expected = 0.5 * 50 * 9.80665 * (200 - 187.5)
         got = snapback_recoil_energy(np.int32(50), np.int32(200), 150.0)
         assert got == pytest.approx(expected, rel=1e-9)
-        assert got == pytest.approx(3268.88, abs=0.01)
+        assert got == pytest.approx(3064.58, abs=0.01)
         with pytest.raises(ValueError, match="line_load_t"):
             snapback_recoil_energy(np.float64("nan"), 200.0, 150.0)
 
@@ -439,3 +439,13 @@ def test_invalid_inputs_raise(bad):
         towline_load(60.0, dynamic_factor=bad)
     with pytest.raises(ValueError, match="selected_mbl_t"):
         towline_load(60.0, selected_mbl_t=bad)
+
+
+def test_recoil_uses_extension_from_original_length():
+    # Linear spring work = half the final force times 120 - 120/1.2 m.
+    assert snapback_recoil_energy(100, 120, 100, .20) == pytest.approx(9806.65)
+
+
+def test_speed_cap_cannot_reduce_static_load():
+    with pytest.raises(ValueError, match="cap"):
+        speed_amplification_factor(4.6, cap=.5)

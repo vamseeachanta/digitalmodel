@@ -1,0 +1,1 @@
+- Correct sling and shackle data, rope extension, rupture timing, girting and recoil energy. Reject invalid screening and uncertainty inputs and preserve prior workflow results on failed writes.

@@ -1,5 +1,7 @@
 import json
+from numbers import Integral
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from assetutilities.common.data import ReadFromExcel
 
@@ -40,10 +42,11 @@ class Rigging:
         rigging_elements = rigging_group["elements"]
         resolved_elements = []
         for rigging in rigging_elements:
+            part = rigging.get("part_number")
             resolved = {
                 "category": rigging.get("category"),
                 "subcategory": rigging.get("subcategory"),
-                "part_number": rigging.get("part_number"),
+                "part_number": int(part) if isinstance(part, Integral) else part,
             }
             if rigging["category"] == "sling":
                 sling, sling_model = self.get_sling(rigging)
@@ -79,9 +82,11 @@ class Rigging:
         output_dir.mkdir(parents=True, exist_ok=True)
         summary_path = output_dir / "rigging_summary.json"
         summary = {"groups": resolved_groups}
-        with summary_path.open("w", encoding="utf-8") as stream:
-            json.dump(summary, stream, indent=2, sort_keys=True)
-            stream.write("\n")
+        text = json.dumps(summary, indent=2, sort_keys=True) + "\n"
+        with TemporaryDirectory(dir=output_dir) as staging:
+            staged = Path(staging) / summary_path.name
+            staged.write_text(text, encoding="utf-8")
+            staged.replace(summary_path)
         return str(summary_path)
 
 
