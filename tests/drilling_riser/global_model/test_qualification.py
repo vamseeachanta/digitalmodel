@@ -30,3 +30,11 @@ def test_missing_or_degenerate_values_are_not_evaluated(demand, reference):
     r = evaluate_gate("G", demand=demand, reference=reference, tolerance=0.01)
     assert r["status"] == "NOT_EVALUATED"
     assert r["deviation"] is None
+
+
+def test_boundary_includes_roundoff_allowance():
+    # With unit reference the deviation is demand minus one, exactly.
+    tolerance = 0.125 - 1e-12
+    assert evaluate_gate("G", demand=1.125, reference=1.0, tolerance=tolerance)["status"] == "PASS"
+    above = math.nextafter(1.125, math.inf)
+    assert evaluate_gate("G", demand=above, reference=1.0, tolerance=tolerance)["status"] == "FAIL"

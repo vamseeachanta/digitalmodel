@@ -13,6 +13,7 @@ Mappings to MMS and to ISO/IEC 8802-3.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -85,7 +86,8 @@ class GOOSEDataAttribute:
     da_type : DAType
         Data attribute type.
     value : object
-        Current value of the attribute.
+        Current value. Use a 13-bit integer mask for quality and eight
+        bytes for a timestamp. Validation checks representation only.
     """
 
     name: str
@@ -113,6 +115,11 @@ class GOOSEDataset:
             raise ValueError(
                 "GOOSEDataset must contain at least one attribute"
             )
+
+
+def _check_app_id(app_id: int) -> None:
+    if type(app_id) is not int or not 0 <= app_id <= 0x3FFF:
+        raise ValueError("app_id must be an integer in range 0x0000–0x3FFF")
 
 
 @dataclass
@@ -143,11 +150,7 @@ class GOOSEControlBlock:
     min_time_ms: int
 
     def __post_init__(self) -> None:
-        if self.app_id < 0x0000 or self.app_id > 0x3FFF:
-            raise ValueError(
-                f"app_id must be in range 0x0000–0x3FFF, "
-                f"got {hex(self.app_id)}"
-            )
+        _check_app_id(self.app_id)
 
 
 @dataclass
@@ -196,6 +199,9 @@ class GOOSESubscriber:
     subscribed_dataset_ref: str
     inputs: list[str] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        _check_app_id(self.subscribed_app_id)
+
 
 @dataclass
 class LogicalNode:
@@ -216,6 +222,24 @@ class LogicalNode:
     description: str
 
 
+def _valid_value(kind: DAType, value: object) -> bool:
+    """Use a 13-bit quality mask and an eight-octet timestamp in this model."""
+    if kind == DAType.BOOLEAN:
+        return isinstance(value, bool)
+    if kind == DAType.INT32:
+        return type(value) is int and -(2**31) <= value < 2**31
+    if kind == DAType.FLOAT32:
+        return (type(value) in (float, int) and abs(value) <= (2**24 - 1) * 2**104
+                and math.isfinite(value))
+    if kind == DAType.VISIBLE_STRING:
+        return isinstance(value, str) and all(" " <= c <= "~" for c in value)
+    if kind == DAType.QUALITY:
+        return type(value) is int and 0 <= value < 2**13
+    if kind == DAType.TIMESTAMP:
+        return isinstance(value, bytes) and len(value) == 8
+    return False
+
+
 def validate_dataset(dataset: GOOSEDataset) -> dict:
     """Validate a GOOSE dataset for completeness.
 
@@ -231,9 +255,11 @@ def validate_dataset(dataset: GOOSEDataset) -> dict:
     """
     issues: list[str] = []
 
-    names = [attr.name for attr in dataset.attributes]
     seen: set[str] = set()
-    for name in names:
+    for attr in dataset.attributes:
+        name = attr.name
+        if not _valid_value(attr.da_type, attr.value):
+            issues.append(f"Invalid {attr.da_type} value for '{name}'")
         if name in seen:
             issues.append(f"Duplicate attribute name: '{name}'")
         seen.add(name)
@@ -256,9 +282,26 @@ def validate_binding(
     Returns
     -------
     dict
-        ``{"pass": bool, "issues": list[str]}``
+        ``{"pass": bool, "issues": list[str]}``. The app_id and dataset
+        reference must match the control block, and every subscriber input
+        must name an attribute of the publisher's dataset (each missing
+        name is listed once). All three dataset references must be non-blank
+        text. Missing references are reported and prevent comparison.
     """
     issues: list[str] = []
+
+    refs = {
+        "published dataset_ref": publisher.dataset.dataset_ref,
+        "control block dataset_ref": publisher.control_block.dataset_ref,
+        "subscriber dataset_ref": subscriber.subscribed_dataset_ref,
+    }
+    missing = [label for label, ref in refs.items() if not isinstance(ref, str) or not ref.strip()]
+    # Two missing references are equal but bind nothing; compare only populated ones.
+    issues.extend(f"{label} is missing" for label in missing)
+    refs_known = not missing
+
+    if refs_known and publisher.dataset.dataset_ref != publisher.control_block.dataset_ref:
+        issues.append("published dataset_ref differs from control block dataset_ref")
 
     if subscriber.subscribed_app_id != publisher.control_block.app_id:
         issues.append(
@@ -266,7 +309,7 @@ def validate_binding(
             f"publisher={publisher.control_block.app_id}"
         )
 
-    if (
+    if refs_known and (
         subscriber.subscribed_dataset_ref
         != publisher.control_block.dataset_ref
     ):
@@ -275,6 +318,14 @@ def validate_binding(
             f"subscriber='{subscriber.subscribed_dataset_ref}', "
             f"publisher='{publisher.control_block.dataset_ref}'"
         )
+
+    carried = {attr.name for attr in publisher.dataset.attributes}
+    for name in dict.fromkeys(subscriber.inputs):
+        if name not in carried:
+            issues.append(
+                f"input '{name}' is not an attribute of dataset "
+                f"'{publisher.dataset.dataset_ref}'"
+            )
 
     return {"pass": len(issues) == 0, "issues": issues}
 

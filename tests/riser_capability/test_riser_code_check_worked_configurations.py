@@ -179,7 +179,7 @@ def test_inputs_carry_unit_status_and_source():
 def test_report_and_chart(results):
     report = (OUTPUT / "code-check-scr-slwr.md").read_text(encoding="utf-8")
     for text in ("DNV-ST-F201 is not implemented in this engine", "https://github.com/vamseeachanta/digitalmodel/issues/878",
-                 "api_std_2rd.py:95", "api_std_2rd.py:138", "api_std_2rd.py:38", "Worked TTR results are absent",
+                 "api_std_2rd.py:112", "api_std_2rd.py:158", "api_std_2rd.py:47", "Worked TTR results are absent",
                  "## Reproduce", "## Run-it-yourself prompt", "18.263", "0 of 540 rows exceed the limit 1.0"):
         assert text in report
     lines = report.splitlines()

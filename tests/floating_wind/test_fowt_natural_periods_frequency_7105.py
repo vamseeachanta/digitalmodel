@@ -211,3 +211,35 @@ def test_uncoupled_yaw_differs_from_the_sway_roll_yaw_mode():
     hand = hand_periods()
     gap = hand["yaw_coupled"] / hand["yaw"] - 1.0
     assert gap == pytest.approx(8.47e-4, abs=5e-6)
+
+
+@pytest.mark.parametrize("row_count", [2, 0])
+def test_roll_requires_radiation_coverage_unless_infinite_mass_selected(row_count):
+    model, data, _ = model_and_data()
+    # Keep all longitudinal modes above 40 s so only roll needs the 15 s row.
+    model.k_hydro = np.diag([3e5, 2e9, 5e8])
+    full = natural_periods(model, data, np.zeros(6))
+    assert full["yaw_coupling"]["coupled_periods"]["roll"] == pytest.approx(23.853159, abs=1e-6)
+    rows = ROWS[:row_count]
+    data["hydrodynamics"]["radiation_by_period_nondimensional"]["value"] = rows
+    keep = {0.0, *(r[0] for r in rows)}
+    model.radiation_added_mass = tuple((p, a) for p, a in model.radiation_added_mass if p in keep)
+    with pytest.raises(ValueError, match="radiation"):
+        natural_periods(model, data, np.zeros(6))
+    inf = natural_periods(model, data, np.zeros(6), infinite_frequency_added_mass=True)
+    assert inf["yaw_coupling"]["coupled_periods"]["roll"] == pytest.approx(22.509788, abs=1e-6)
+
+
+def test_missing_cross_block_mass_is_not_zero_coupling():
+    model, data, _ = model_and_data()
+    zero = data["hydrodynamics"]["added_mass_zero_frequency_nondimensional"]["value"]
+    zero[0][1] = zero[1][0] = math.nan
+    with pytest.raises(ValueError, match="M12"):
+        natural_periods(model, data, np.zeros(6))
+
+
+def test_missing_cross_block_stiffness_is_not_zero_coupling():
+    model, data, _ = model_and_data()
+    model.k_hydro[0, 1] = math.nan
+    with pytest.raises(ValueError, match="K34"):
+        natural_periods(model, data, np.zeros(6))

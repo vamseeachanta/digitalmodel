@@ -26,6 +26,7 @@ criteria and operating envelopes is NOT_EVALUATED.
 | UFC beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from UFC 4-159-03 (2020) as inputs for `tug_push_alongside`. |
 | ROM 3.1 beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from ROM 3.1-99 Tables 4.1 to 4.3, with the spread against UFC 4-159-03. |
 | ROM 3.1 bollard pull (#7718) | 2026-12-25 | Bollard pull from brake power by ROM 3.1-99 5.4.4 K_PF, with the spread against the toolkit factors. |
+| Push at speed and in waves (#7718) | 2026-12-26 | Compare assumed sustained contact forces with the factored demand at one station. |
 
 ## 1. Purpose and scope
 
@@ -58,6 +59,7 @@ a push fraction.
 
 | Public symbol | Inputs, units and validation | Output contract and public data members | Evidence |
 |---|---|---|---|
+| `push_capacity_at_condition` | ASD or conventional tug, positive bollard pull and static push, matched calm and wave push per tug (tf), speed through water (m/s), significant wave height (m), unfactored station demand (tf), tug count. Only reductions are covered. | Push fractions, minimum required fraction and margin (tf) at one position. A shortfall fails. Otherwise suitability remains not established. | [src/digitalmodel/tug/push_capacity.py:L32-L113] |
 | `BollardPullResult` | Required fields; no checks | `propulsion` string, `installed_power_kw`, `bp_ahead_t`, `bp_astern_t`, `transverse_pull_t` | [src/digitalmodel/tug/bollard_pull.py:L37-L45] |
 | `EscortForceResult` | Required fields; no checks | `speed_kn`, `steering_force_t`, `braking_force_t`, `exceeds_bollard_pull` boolean | [src/digitalmodel/tug/bollard_pull.py:L48-L55] |
 | `bollard_pull` | Finite positive `installed_power_kw`; `propulsion` case-normalized through `Propulsion`; optional `factor_t_per_kw` override finite and positive; booleans and text refused (#7113) | `BollardPullResult`; ahead from power times factor; astern and transverse pull still use package factors even with an override | [src/digitalmodel/tug/bollard_pull.py:L58-L99] |
@@ -102,21 +104,21 @@ a push fraction.
 | `TowOption` | One arrangement | Demand, line checks, surviving pull, time and distance margins and mechanical verdict | [src/digitalmodel/tug/jackup_wet_tow.py:L207-L226] |
 | `WetTowComparison` | Both arrangements | Options, drift, forecast, stability basis and decision | [src/digitalmodel/tug/jackup_wet_tow.py:L289-L297] |
 | `compare_wet_tow` | Tow, tug alternatives, forecast inputs and verified stability wind speeds in knots | Fewest tugs meeting the screen, neither, or not established for missing stability evidence | [src/digitalmodel/tug/jackup_wet_tow.py:L300-L357] |
-| `tug_push_alongside` | Keyword-only SI inputs: ship length, beam wind and current speeds, lateral areas, non-negative lateral coefficients for loads toward the tugs, signed resisting yaw coefficients, tug positions within half the ship length of midships, bollard pull and push fraction in (0, 1]; optional tugs per position and densities; non-finite, boolean and text inputs refused | Dict: lateral force and yaw moment, push in tf at each position, tugs needed, minimum and maximum wind speeds for a given fleet (both None with a warning if infeasible), and the coefficient and push-fraction sources named as not established | [src/digitalmodel/tug/push_alongside.py:L93-L248] |
-| `transverse_wind_coefficient` | Keyword-only empirical C (Table 4-2), superstructure and hull heights in m, superstructure, hull and longitudinal areas in m2 | UFC 4-159-03 (2020) Eq. 4-2 transverse wind drag coefficient Cyw | [src/digitalmodel/tug/ufc_beam_coefficients.py:L108-L121] |
-| `transverse_wind_shape` | Wind angle from the bow in degrees | Eq. 4-3 shape function fyw (Figure 4-4) | [src/digitalmodel/tug/ufc_beam_coefficients.py:L124-L127] |
-| `wind_yaw_coefficient` | Wind angle 0 to 180 deg and a Table 4-5 row (zero-moment angle, a1, a2) | Eq. 4-8 normalized wind yaw moment coefficient, UFC sign about the centre of gravity | [src/digitalmodel/tug/ufc_beam_coefficients.py:L130-L142] |
-| `ship_parameter_chi` | Keyword-only waterline length, beam and draft in m, midship coefficient, displaced volume in m3 | Eq. 4-10 ship parameter chi = LwL^2 Am/(B V) | [src/digitalmodel/tug/ufc_beam_coefficients.py:L145-L155] |
-| `transverse_current_coefficient` | T/d in [0, 1], chi, optional C1 (3.2) and K (2) | Eq. 4-10 transverse current drag coefficient Cyc (Seelig et al. 1992); out-of-range T/d refused | [src/digitalmodel/tug/ufc_beam_coefficients.py:L158-L171] |
-| `current_eccentricity_ratio` | Current angle in degrees and a Table 4-10 hull | Eq. 4-25 and 4-26 current yaw eccentricity ec/LwL | [src/digitalmodel/tug/ufc_beam_coefficients.py:L174-L180] |
-| `screen_yaw_moment_coefficient` | Keyword-only UFC yaw and lateral coefficients signed as in Figure 3-3, tug side, moment origin, centre of gravity forward of midships in m, ship length in m | Yaw coefficient about midships, bow away from the tugs positive (UFC 3-5.3, Figures 3-3 and 3-4); a lateral load away from the tugs refused | [src/digitalmodel/tug/ufc_beam_coefficients.py:L187-L214] |
-| `beam_coefficients` | Ship type and yaw row names, Table 4-10 hull, water depth in m and the geometry of the two functions above | Dict: beam wind and current areas, lateral and yaw coefficients for `tug_push_alongside`, the spread over Table 4-2 C and K = 2, 3, 5, references and the centre-of-gravity and ROM 3.1 gaps; optional centre of gravity forward of midships in m moves the wind yaw to midships | [src/digitalmodel/tug/ufc_beam_coefficients.py:L217-L306] |
+| `tug_push_alongside` | Keyword-only SI inputs: ship length, beam wind and current speeds, lateral areas, non-negative lateral coefficients for loads toward the tugs, signed resisting yaw coefficients, tug positions within half the ship length of midships, bollard pull and push fraction in (0, 1]; optional tugs per position and densities; non-finite, boolean and text inputs refused, and a position needing more than 1,000,000 tugs refused (#9023) | Dict: lateral force and yaw moment, push in tf at each position, tugs needed, minimum and maximum wind speeds for a given fleet (both None with a warning if infeasible), and the coefficient and push-fraction sources named as not established | [src/digitalmodel/tug/push_alongside.py:L108-L263] |
+| `transverse_wind_coefficient` | Keyword-only empirical C (Table 4-2), superstructure and hull heights in m, superstructure, hull and longitudinal areas in m2 | UFC 4-159-03 (2020) Eq. 4-2 transverse wind drag coefficient Cyw | [src/digitalmodel/tug/ufc_beam_coefficients.py:L110-L123] |
+| `transverse_wind_shape` | Wind angle from the bow in degrees | Wind shape fyw with sin(5θ) assumed from Figure 4-4. Printed Eq. 4-3 gives 0.707 at 45° against 0.782 in the figure. | [src/digitalmodel/tug/ufc_beam_coefficients.py:L126-L129] |
+| `wind_yaw_coefficient` | Finite real scalars. Wind angle modulo 360 in [0, 180] deg, zero-moment angle in (0, 180) deg and amplitudes a1, a2 from Table 4-5 | Eq. 4-8 normalized wind yaw moment coefficient about the centre of gravity, exactly zero at the zero-moment angle | [src/digitalmodel/tug/ufc_beam_coefficients.py:L132-L150] |
+| `ship_parameter_chi` | Positive finite real scalars for waterline length, beam and draft in m, midship coefficient and displaced volume in m3 | Eq. 4-12 ship parameter chi = LwL^2 Am/(B V) with Am = Cm B T from Eq. 4-13 | [src/digitalmodel/tug/ufc_beam_coefficients.py:L153-L167] |
+| `transverse_current_coefficient` | T/d in [0, 1], chi, optional C1 (3.2) and K (2) | Eq. 4-10 transverse current drag coefficient Cyc (Seelig et al. 1992) with C0 from Eq. 4-11. Section 4-5.1 covers currents up to and including 1.5 m/s in wide channels. | [src/digitalmodel/tug/ufc_beam_coefficients.py:L170-L183] |
+| `current_eccentricity_ratio` | Finite real current angle in degrees and a Table 4-10 hull name | Eqs. 4-25 and 4-26 give ec/LwL. Section 4-5.4 recommends the level keel fit below 1.5 m/s. Current yaw at or above that speed and trim effects are not established. | [src/digitalmodel/tug/ufc_beam_coefficients.py:L186-L196] |
+| `screen_yaw_moment_coefficient` | Keyword-only UFC yaw and lateral coefficients signed as in Figure 3-3, tug side, moment origin, centre of gravity forward of midships in m, ship length in m | Yaw coefficient about midships, bow away from the tugs positive (UFC 3-5.3, Figures 3-3 and 3-4); a lateral load away from the tugs refused | [src/digitalmodel/tug/ufc_beam_coefficients.py:L203-L230] |
+| `beam_coefficients` | Ship type, yaw row and hull names from Tables 4-2, 4-5 and 4-10. Positive finite geometry and water depth with draft at most depth within relative tolerance 1e-9. Supply a finite signed centre-of-gravity offset in m or omit it. | Beam areas and lateral and yaw coefficients for `tug_push_alongside`, spread over Table 4-2 C and K = 2, 3, 5, sources and limits. An offset moves wind yaw to midships. | [src/digitalmodel/tug/ufc_beam_coefficients.py:L240-L341] |
 | `beam_wind_force_t` | Keyword-only wind speed in m/s, longitudinal windage area in m2, form factor C_VF in [1.0, 1.3] (default 1.3), specific weight of air in t/m3 (default 1.225e-3) | ROM 3.1-99 Table 4.1 simplified form at 90 deg, F_TV = (rho/2g) C_VF V^2 A_LV in t with g = 9.81 | [src/digitalmodel/tug/rom31_beam_coefficients.py:L176-L186] |
 | `current_transverse_factor` | Keyword-only water depth and draft in m (depth not below draft) | ROM 3.1-99 Table 4.2 readings and deep-water rule assumed pending verification. Interpolated C_CT with uncertainty from 1.2 through the assumed endpoint 1.06 at 7.0, then 1.00 (status `assumed`). Below 1.2 the reported discrepancy is unverified (status `not established`) | [src/digitalmodel/tug/rom31_beam_coefficients.py:L135-L173] |
 | `beam_current_force_t` | Keyword-only current speed in m/s, Lpp, beam and draft in m, C_CT in [1.0, 6.0], friction coefficient C_r (default 0.004), specific weight of water in t/m3 (default 1.03) | Dict: ROM 3.1-99 Table 4.2 pressure and Table 4.3 friction transverse forces at 90 deg and their total, in t | [src/digitalmodel/tug/rom31_beam_coefficients.py:L195-L210] |
 | `beam_coefficients` | ROM 3.1-99 variant. Keyword-only windage area in m2, overall length in m, superstructure (`centred`, `forward`, `aft`), loading (`ballast`, `full_load`), C_CT, Lpp, beam and draft in m; optional C_VF, C_r and centre of gravity forward of midships in m | Dict: beam wind and current areas, lateral and yaw coefficients for `tug_push_alongside` (K_ev and K_ec at 90 deg), the spread over C_VF 1.0 to 1.3 and C_VT 1.25, the K_ev loading rows and C_r 0.001 to 0.004, the 5.7.3 a) holding factor 1.25, ROM densities, references and gaps | [src/digitalmodel/tug/rom31_beam_coefficients.py:L213-L309] |
 | `spread_against_ufc` | ROM 3.1-99 and UFC 4-159-03 `beam_coefficients` outputs for one ship | Dict: ROM over UFC ratios of the drag-form force (C_y A) and yaw (C_n A L) products for wind and current, a yaw ratio of None for missing or different moment origins or where the UFC yaw coefficient is zero to within 1e-12, the density ratios and the speed-averaging notes | [src/digitalmodel/tug/rom31_beam_coefficients.py:L312-L354] |
-| `bollard_pull_from_brake_power` | Keyword-only brake power in kW and a ROM propeller row (`fixed_pitch`, `fixed_pitch_nozzle`, `controllable_pitch`, `controllable_pitch_nozzle`, `schottel`, `voith_schneider`) | Dict: ROM 3.1-99 5.4.4 (p. 159) T_PF = K_PF W_R/1000 range in t for the 500-2000 or 2000-4000 CV band, K_PF in t/kW, the toolkit `BP_FACTOR_T_PER_KW` pull and its ratio to the ROM mid value where a type matches; outside 500 to 4000 CV `not established` | [src/digitalmodel/tug/rom31_bollard_pull.py:L84-L154] |
+| `bollard_pull_from_brake_power` | Keyword-only brake power in kW and a ROM propeller row (`fixed_pitch`, `fixed_pitch_nozzle`, `controllable_pitch`, `controllable_pitch_nozzle`, `schottel`, `voith_schneider`) | Dict: assumed ROM 3.1-99 5.4.4 (p. 159) T_PF = K_PF W_R/1000 range in t for the 500-2000 or 2000-4000 CV band (lower band assumed at 2000 CV), K_PF in t/kW, the toolkit `BP_FACTOR_T_PER_KW` pull and its ratio to the ROM mid value where a type matches; outside 500 to 4000 CV `not established` | [src/digitalmodel/tug/rom31_bollard_pull.py:L81-L151] |
 | `ahead_thrust_at_speed` | Keyword-only ROM propeller row (same keys as `bollard_pull_from_brake_power`), speed fraction 0 to 1 and an optional bollard pull in t | Dict: ROM 3.1-99 Figure 5.05 (p. 154, 2000 CV tug) ahead thrust in percent read from the digitised curves (status `digitised`, 0 to 55 % speed, ±1.0 point), the fraction of the curve's own zero-speed value and the thrust in t; from 55 % to 90 % only the band of all lines (status `band`, single-curve values `None`); one common line from 90 % to 100 % (status `common`) | [src/digitalmodel/tug/rom31_speed_thrust.py:L119-L176] |
 
 The source-file census also includes the initializer described in section 1.
@@ -210,6 +212,29 @@ The executable test reads this block from the pack, checks the explicit inputs
 and compares its result with independently squared rational values and the
 hand-derived clamped vector. Merely repeating the production formula is not the
 test oracle. [tests/docs/test_tug_agent_pack.py:L92-L112]
+
+### Alongside push at one station
+
+One conventional tug falls 1 tf short in the assumed example. For a 20 tf
+unfactored station load from `tug_push_alongside`, the ROM 3.1-99 (Spanish
+edition) §5.7.3 a) factor of 1.25 (assumed) gives 25 tf. A 50 tf tug
+therefore needs to sustain 50% of its bollard pull normal to the ship.
+
+| Assumed tug | Static calm (tf) | Calm at speed (tf) | Waves at speed (tf) | Fraction of rating | Margin (tf) |
+|---|---:|---:|---:|---:|---:|
+| Conventional | 40 | 32 | 24 | 0.48 | −1 |
+| ASD | 45 | 36 | 27 | 0.54 | +2 |
+
+Table E2. Synthetic readings for two 50 tf tugs at 1.5 m/s through water
+and 1 m significant wave height, each considered separately.
+
+For the conventional tug, (40/50) × (32/40) × (24/32) = 0.48. For the ASD
+tug, (45/50) × (36/45) × (27/36) = 0.54. The difference comes entirely
+from the assumed readings. Published type-specific fractions are not
+established. ROM 3.1-99 Figure 5.05 describes ahead thrust. A positive
+margin leaves wave loads on the ship and continuity of contact unchecked.
+Run `tests/tug/test_push_capacity_7718.py` for both cases and a separate
+load check against UFC 4-159-03 (12 March 2020), Table 4-6.
 
 ## 5. QA gates and executable checks
 
@@ -371,3 +396,8 @@ forces by equilibrium. The full repository suite, imported GZ-helper implementat
 live equipment response, transient tow dynamics and material recoil dynamics
 remain outside these checks.
 The parent issue remains open for the other packages and qualification follow-up.
+
+## Continual improvement
+
+Compare the current yaw fit with measurements at different trims and speeds
+before extending its range beyond the level keel data in UFC Table 4-10.

@@ -12,6 +12,7 @@ import math
 from bisect import bisect_left
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -158,11 +159,13 @@ class CalibrationTable:
             raise ValueError("trim/list does not match the correction-table attitude")
         depth = finite(gauge_depth_m, "gauge_depth_m")
         # Interpolate even a zero column so raw queries remain row-bounded.
-        corrected = depth
+        # Sum decimal readings without turning an exact zero into a negative
+        # depth. A tolerance here would also admit out-of-range readings.
+        corrected = Decimal(str(depth))
         for values in (self.trim_corrections_m, self.list_corrections_m):
             if values is not None:
-                corrected += _interpolate(depth, self.depths, values)
-        return bounded_depth(corrected, self.reference_height_m)
+                corrected += Decimal(str(_interpolate(depth, self.depths, values)))
+        return bounded_depth(float(corrected), self.reference_height_m)
 
     def volume_at_gauge(
         self, gauge_depth_m: float, *, trim_deg: float, list_deg: float

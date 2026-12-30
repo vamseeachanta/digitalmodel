@@ -29,8 +29,8 @@ Not written, and refused where they would change the result:
   lumped equivalent cannot be written (``ValueError``);
 - user-specified wave components: the case keeps the count only
   (``ValueError``);
-- slam: the slam area is in the case, but entry and exit slam coefficients
-  are not established, so no slam buoy is written;
+- slam: the slam area and, for the cone, the entry and exit slam
+  coefficients are in the case, but this writer writes no slam buoy;
 - rigging, winches and the crane vessel of the source example.
 """
 
@@ -46,7 +46,7 @@ from digitalmodel.marine_ops.installation.lift_structure_cases import ROOT
 
 NOT_CARRIED = ("structure held fixed at the lowering depth (captive loads, no lowering "
                "dynamics); rigging, winch and crane-tip motion not carried; slam not "
-               "written (entry and exit slam coefficients not established)")
+               "written (the writer writes no slam buoy)")
 
 
 def _source_seabed(case: dict[str, Any]) -> dict[str, float]:

@@ -16,6 +16,8 @@ from numbers import Integral
 from pathlib import Path
 from typing import Literal
 
+import numpy as np
+
 from digitalmodel.common.limits import within_limit
 
 # API 579-1 Table 4-4: default RSF_allowable for Level 1/2
@@ -67,7 +69,8 @@ def calculate_rsf(
     ffs_acceptable = within_limit(RSF_ALLOWABLE, rsf) and within_limit(t_required, t_measured)
     # MAWP scales linearly with remaining thickness
     mawp_ratio = t_measured / t_required
-    metal_loss_fraction = (t_nominal - t_measured) / t_nominal
+    # Subtract after division so unsigned gauge readings cannot wrap.
+    metal_loss_fraction = 1 - rsf
 
     return {
         "rsf": rsf,
@@ -111,8 +114,8 @@ def check_ffs_level1(
 
     Raises:
         ValueError: Design pressure, SMYS or diameter is non-positive or
-            non-finite, a thickness is non-finite, or weld efficiency is
-            outside (0, 1].
+            non-finite, a thickness is non-finite, the nominal or measured
+            wall leaves no bore, or weld efficiency is outside (0, 1].
     """
     # API domain requirement, not a standard acceptance limit: issue 2598.
     # https://github.com/vamseeachanta/digitalmodel/issues/2598
@@ -131,6 +134,8 @@ def check_ffs_level1(
 
     if not _is_finite(outer_diameter_in) or outer_diameter_in <= 0:
         raise ValueError("outer_diameter_in must be positive and finite")
+    if max(t_measured, t_nominal) >= outer_diameter_in / 2:
+        raise ValueError("outer_diameter_in must exceed twice the measured and nominal wall")
 
     # Barlow MAWP with measured thickness
     mawp_psi = (2.0 * smys_psi * weld_efficiency * t_measured) / outer_diameter_in
@@ -154,7 +159,7 @@ def check_ffs_level1(
 
 
 def _is_finite(value: object) -> bool:
-    if isinstance(value, bool):
+    if isinstance(value, (bool, np.bool_)):
         return False
     try:
         return math.isfinite(value)
@@ -204,11 +209,13 @@ def remaining_life(
 
     Raises:
         ValueError: Numeric inputs are empty, non-finite or outside their
-            domain, the model is unknown, or positive life is outside the
-            positive finite float range.
+            domain, the reference date or model is invalid, or positive
+            life is outside the positive finite float range.
     """
     if model not in ("linear", "power_law"):
         raise ValueError(f"Unknown model: {model!r}. Use 'linear' or 'power_law'.")
+    if reference_date is not None and not isinstance(reference_date, date):
+        raise ValueError("reference_date must be a date or None")
     values = {
         "t_current": t_current,
         "t_minimum": t_minimum,
@@ -217,11 +224,7 @@ def remaining_life(
     if model == "power_law":
         values["power_law_exponent"] = power_law_exponent
     for name, value in values.items():
-        try:
-            finite = math.isfinite(value)
-        except (TypeError, OverflowError):
-            finite = False
-        if not finite:
+        if not _is_finite(value):
             raise ValueError(f"{name} must be a finite number")
     if t_current < 0 or t_minimum < 0:
         raise ValueError("t_current and t_minimum must be non-negative")
@@ -259,7 +262,7 @@ def remaining_life(
     if not math.isfinite(remaining_years) or (thickness_margin > 0 and remaining_years == 0):
         raise ValueError(life_error)
 
-    ref = reference_date or date.today()
+    ref = date.today() if reference_date is None else reference_date
 
     def projected(years: float) -> str | None:
         try:
@@ -296,9 +299,9 @@ def process_ut_grid(
 
     Raises:
         ValueError: The reference walls are not positive and finite, or the
-            grid is empty, ragged, or contains blank, non-numeric or
-            non-finite readings (issue #3279, A55); a partial grid is not
-            summarised.
+            grid is empty, ragged, or contains blank, non-numeric, negative
+            or non-finite readings (issue #3279, A55). A partial grid is
+            not summarised.
     """
     for name, value in (("t_nominal", t_nominal), ("t_required", t_required)):
         if not _is_finite(value) or value <= 0:
@@ -326,7 +329,7 @@ def process_ut_grid(
                 except ValueError:
                     invalid.append((row_no, col_no))
                     continue
-                if not math.isfinite(value):
+                if not math.isfinite(value) or value < 0:
                     invalid.append((row_no, col_no))
                     continue
                 parsed.append(value)
@@ -335,7 +338,7 @@ def process_ut_grid(
     if missing or invalid:
         raise ValueError(
             "UT grid not evaluated: "
-            f"{len(missing)} blank and {len(invalid)} non-numeric/non-finite "
+            f"{len(missing)} blank and {len(invalid)} non-numeric/non-finite/negative "
             f"reading(s) (row, column): missing={missing[:10]}, "
             f"invalid={invalid[:10]}"
         )

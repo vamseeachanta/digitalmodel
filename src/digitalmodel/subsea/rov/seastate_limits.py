@@ -191,9 +191,8 @@ def scatter_operability(
         On non-positive ``hs_limit``, ``alpha`` outside (0, 1], an empty diagram,
         a negative ``hs`` or ``probability``, or a zero total probability.
     """
-    _v.non_negative("hs_limit", hs_limit)
-    for _i, _cell in enumerate(scatter_diagram):
-        _v.non_negative(f"scatter_diagram[{_i}].hs", _cell["hs"])
+    hs_limit = _v.non_negative("hs_limit", hs_limit)
+    alpha = _v.finite("alpha", alpha)
     if hs_limit <= 0.0:
         raise ValueError(f"hs_limit must be > 0, got {hs_limit!r}")
     if not (0.0 < alpha <= 1.0):
@@ -207,11 +206,9 @@ def scatter_operability(
     n_operable = 0
     n_total = 0
 
-    for cell in scatter_diagram:
-        hs = cell["hs"]
+    for i, cell in enumerate(scatter_diagram):
+        hs = _v.non_negative(f"scatter_diagram[{i}].hs", cell["hs"])
         prob = cell["probability"]
-        if hs < 0.0:
-            raise ValueError(f"scatter hs must be >= 0, got {hs!r}")
         prob = _v.finite("scatter probability", prob)  # #7988 F2: NaN or inf gave a NaN percentage
         if prob < 0.0:
             raise ValueError(f"scatter probability must be >= 0, got {prob!r}")

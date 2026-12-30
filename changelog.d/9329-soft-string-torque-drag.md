@@ -1,0 +1,1 @@
+- Add `well.drilling.torque_drag`: soft-string torque and drag on a minimum-curvature well path (Johancsik et al. 1984, SPE-11380-PA), giving hook loads for pulling out, running in and rotating off and on bottom and the surface torque, with closed-form, capstan, TVD-conservation and element-halving checks (#9329).

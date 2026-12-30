@@ -1,0 +1,1 @@
+- Asset integrity FFS decisions now treat equal walls in mixed units as zero remaining life, preserve fractional operating limits, and withhold ratings for unevaluated screens. Invalid screening inputs and pressure limits are rejected.

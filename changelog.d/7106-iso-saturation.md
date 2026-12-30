@@ -1,0 +1,1 @@
+- Power: in a mixed isochronous and droop group, demand above the isochronous rating now goes to the droop units at a lower frequency instead of being reported as unserved (F7, isochronous saturation); power module report revision H (part of #7106).

@@ -7,7 +7,7 @@ Renders a side-view schematic of a stand-alone platform development:
   - Well conductors through the jacket
   - Optional satellite subsea wells with short tiebacks
   - Export pipeline to edge of diagram
-  - Annotations: field name, water depth, scale bar
+  - Annotations: field name, water depth, distance note
 """
 
 from __future__ import annotations
@@ -19,6 +19,9 @@ import matplotlib.patches as mpatches
 import numpy as np
 from matplotlib.figure import Figure
 
+from digitalmodel.common.validate import positive
+
+from ._counts import count
 from .elements.icons import (
     make_platform_patch,
     make_well_symbol,
@@ -27,7 +30,6 @@ from .elements.icons import (
     WELL_RADIUS,
 )
 from .elements.annotations import (
-    add_scale_bar,
     add_depth_label,
     add_field_name_label,
     add_north_arrow,
@@ -47,7 +49,7 @@ class PlatformSchematic:
     water_depth_m : float
         Water depth in metres.
     n_wells : int
-        Number of platform well conductors (capped at 8).
+        Number of platform well conductors (1–8).
     host_type : str
         ``'fixed'``, ``'jacket'``, ``'semi'``, or ``'TLP'``.
     n_satellite_wells : int
@@ -64,11 +66,14 @@ class PlatformSchematic:
         n_satellite_wells: int = 0,
         satellite_tieback_km: float = 3.0,
     ) -> None:
-        self.water_depth_m = float(water_depth_m)
-        self.n_wells = min(max(n_wells, 1), _MAX_CONDUCTORS)
+        self.water_depth_m = positive("water_depth_m", water_depth_m)
+        self.n_wells = count("n_wells", n_wells, maximum=_MAX_CONDUCTORS)
         self.host_type = host_type
-        self.n_satellite_wells = max(n_satellite_wells, 0)
-        self.satellite_tieback_km = float(satellite_tieback_km)
+        self.n_satellite_wells = count("n_satellite_wells", n_satellite_wells, minimum=0)
+        self.satellite_tieback_km = (
+            positive("satellite_tieback_km", satellite_tieback_km)
+            if self.n_satellite_wells else satellite_tieback_km
+        )
         self.seabed_y = self._compute_seabed_y()
 
     def _compute_seabed_y(self) -> float:
@@ -184,7 +189,10 @@ class PlatformSchematic:
             depth_m=self.water_depth_m,
         )
         add_north_arrow(ax, x=0.93, y=0.88)
-        add_scale_bar(ax, x=0.06, y=0.04, length_km=max(self.satellite_tieback_km, 1.0))
+        note = "Not to scale"
+        if self.n_satellite_wells:
+            note = f"Satellite tieback {self.satellite_tieback_km:g} km (not to scale)"
+        ax.text(0.06, 0.04, note, transform=ax.transAxes, fontsize=8)
         ax.text(
             _HOST_X,
             _SURFACE_Y + 0.06,

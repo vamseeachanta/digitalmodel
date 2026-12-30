@@ -86,8 +86,38 @@ def test_manifest_binds_artifacts_and_sources():
         assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
 
 
+def test_payback_equation_requires_positive_margin_and_uplift():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "(C + p q0 d) / (p u) only when p &gt; 0 and u &gt; 0" in page
+    assert "Otherwise there is no finite payback" in page
+
+
 def test_report_has_ten_sections_and_revision_table():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+@pytest.mark.parametrize("destination", ["", "   "])
+@pytest.mark.parametrize("cli", [False, True])
+def test_blank_destination_preserves_working_directory(tmp_path, monkeypatch, destination, cli):
+    monkeypatch.chdir(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_text("unrelated", encoding="utf-8")
+    module = builder()
+    monkeypatch.setattr("sys.argv", [str(SCRIPT), "--output-dir", destination])
+    with pytest.raises(ValueError, match="output"):
+        if cli:
+            module.main()
+        else:
+            module.build(destination)
+    assert list(tmp_path.iterdir()) == [readme]
+    assert readme.read_text(encoding="utf-8") == "unrelated"
+
+
+def test_report_distinguishes_production_from_intervention_outcomes():
+    page = builder().render(builder().calculate())
+    section = page.split('id="s6"')[1].split('id="s7"')[0]
+    assert "BSEE" in section and "20.5" in section and "53.938" in section
+    assert "intervention outcomes remain unvalidated" in section

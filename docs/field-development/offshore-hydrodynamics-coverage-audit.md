@@ -29,12 +29,12 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Added mass, damping and excitation | `orcawave/hydro_coefficients.py` | None | 1/14 | 9/12 (75.0%) | 51 | 122/129 (94.6%) | 49/54 (90.7%) | PARTIAL |
 | Angular spectra and moments | `orcawave/wave_spectrum.py` | DNV-RP-C205 (2014) §3.5.5 | 1/26 | 11/14 (78.6%) | 69 | 150/157 (95.5%) | 38/45 (84.4%) | PARTIAL |
 | Vessel lookup and synthetic response | `orcawave/vessel_database.py` | None | 1/14 | 5/8 (62.5%) | 62 | 130/132 (98.5%) | 23/24 (95.8%) | PARTIAL |
-| Natural periods and encounter frequency | `naval_architecture/seakeeping.py` | None | 1/15 | 7/8 (87.5%) | 52 | 64/64 (100.0%) | 21/22 (95.5%) | PARTIAL |
+| Natural periods and encounter frequency | `naval_architecture/seakeeping.py` | None | 1/15 | 7/10 (70.0%) | 52 | 64/64 (100.0%) | 21/22 (95.5%) | PARTIAL |
 | Hull geometry inputs | `naval_architecture/hull_form.py` | None | 1/19 | 12/19 (63.2%) | 29 | 123/161 (76.4%) | 38/68 (55.9%) | PARTIAL |
 | Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/60 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
 | Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/19 | 6/9 (66.7%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
 | Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/104 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
-| Single-axis spectral operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 2/22 | 5/5 (100.0%) | 63 | 55/60 (91.7%) | 19/24 (79.2%) | PARTIAL |
+| Single-axis spectral operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 2/28 | 5/5 (100.0%) | 63 | 55/60 (91.7%) | 19/24 (79.2%) | PARTIAL |
 | Shared encounter-based resonance margin | — | No verified criterion | — | — | — | — | — | GAP |
 | Joint motion limits by vessel class and operation | — | No verified criterion | — | — | — | — | — | GAP |
 
@@ -44,7 +44,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 |---|---|---|---|---|---|---|---|---|
 | Radiation and diffraction solve | `hydrodynamics/capytaine/solver.py` | DNV-RP-C205 §§7.1, 7.2.1 | 3/10 | 2/2 (100.0%) | 14 | 63/127 (49.6%) | 20/52 (38.5%) | PARTIAL |
 | Coupled motion RAOs | `hydrodynamics/capytaine/rao.py` | DNV-RP-C205 §7.2.5 | 2/11 | 1/2 (50.0%) | 64 | 53/69 (76.8%) | 20/24 (83.3%) | PARTIAL |
-| Load RAOs and coefficient extraction | `hydrodynamics/diffraction/solver/orcawave_data_extraction.py` | None | 1/17 | 4/4 (100.0%) | 17 | 174/179 (97.2%) | 49/58 (84.5%) | PARTIAL |
+| Load RAOs and coefficient extraction | `hydrodynamics/diffraction/solver/orcawave_data_extraction.py` | None | 1/26 | 4/4 (100.0%) | 39 | 207/214 (96.7%) | 67/78 (85.9%) | PARTIAL |
 | Diffraction result screening | `hydrodynamics/diffraction/output_validator.py` | None | 1/22 | 2/2 (100.0%) | 40 | 191/198 (96.5%) | 98/108 (90.7%) | PARTIAL |
 | Mean and slow drift | `orcawave/drift_forces.py` | None | 1/11 | 6/8 (75.0%) | 115 | 161/161 (100.0%) | 52/52 (100.0%) | PARTIAL |
 | Per-axis vessel criteria | `vessel_seakeeping/workflow.py` | DNV-RP-C205 for spectra | 2/12 | 1/1 (100.0%) | 10 | 103/124 (83.1%) | 36/57 (63.2%) | PARTIAL |
@@ -93,7 +93,7 @@ The public names below are defined in the modules. Package exports are narrower,
 
 - `natural_roll_period`, `natural_pitch_period` and `natural_heave_period` use rigid-body approximations. `natural_heave_period_cited` adds optional EN400 provenance. `encounter_frequency` uses deep-water dispersion with 0° following and 180° head seas. `simple_heave_rao` is a damped single oscillator. The module header overstates strip theory and coupled response (R2 H21).
 - `significant_motion` sums rectangular bins at fixed spacing. Its `motion_sickness_incidence` takes acceleration in g and uses a heuristic, unlike the OrcaWave weighted SI dose calculation. Scalar period evaluation omits frequency-dependent added inertia.
-- Docstrings cite PNA, EN400 and Journée & Massie. The [hull example](../../examples/workflows/hull-seakeeping/input.yml) reaches `run_hull_seakeeping` in `naval_architecture/workflow_calculations.py`. Citation, resonance and gyradius integration tests exercise missing references, undamped resonance and supplied radii. The competing period bases remain unresolved.
+- Docstrings cite PNA, EN400 and Journée & Massie. The [hull example](../../examples/workflows/hull-seakeeping/input.yml) reaches `run_hull_seakeeping` in `naval_architecture/workflow_calculations.py`. Citation, resonance and gyradius integration tests exercise missing references, undamped resonance and supplied radii. `resonance_margin` returns a `ResonanceMarginResult` for a natural period of stated basis (dry, added inertia or solver) against the encounter-shifted wave peak period; its own suite is `test_resonance_margin_9109.py`.
 
 ### `naval_architecture/hull_form.py`
 

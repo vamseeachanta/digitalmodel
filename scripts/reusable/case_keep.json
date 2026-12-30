@@ -1,0 +1,9 @@
+{
+  "name": "case_keep",
+  "need": "Preview OpenFOAM case keep sizes and force convergence and compare two folder copies by SHA-256.",
+  "replaces": "Manual case inventories, log inspection and matching files between copies.",
+  "input": "Root containing cases and two folders to compare. For a single case use scripts/cfd/case_keep.py keep.",
+  "output": "Read-only Markdown inventory and comparison on stdout. Keep reports private when inputs are private.",
+  "example": "python scripts/reusable/case_keep.py cases cases/first cases/second",
+  "minutes_saved_per_use": 0
+}

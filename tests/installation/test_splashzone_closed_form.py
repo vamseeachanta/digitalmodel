@@ -45,6 +45,17 @@ def test_quadratic_root_matches_hand_value():
     assert force == pytest.approx(500e3 / 1.3, rel=1e-12)
 
 
+def test_linear_combined_limit_stays_below_snap_load():
+    lift = {"catalog_record": structure(area=0.0, volume=10.0, w_sub_kn=1.2)}
+    vessel = {"hs_by_tp": {"8.0": 0.41}}
+    env, = calc.compute_splashzone_set([lift], [8.0], vessel)
+    hs = env["combined_hs_by_tp"]["8.0"]
+    assert hs == env["hs_by_tp"]["8.0"] == 0.14
+    # Inertia alone, F = rho (1 + Ca) V (2 pi^2 / Tp^2) Hs.
+    force_per_m = RHO * 2 * 10 * 2 * math.pi**2 / 8**2
+    assert force_per_m * hs <= 1200 / 1.3 < force_per_m * (hs + 0.01)
+
+
 def test_zero_bottom_area_uses_the_linear_root():
     """With no slam or drag term the equation is linear, not unsolvable."""
     env = calc.compute_splashzone_envelope(structure(area=0.0), [8.0])

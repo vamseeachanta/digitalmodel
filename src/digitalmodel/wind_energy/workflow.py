@@ -255,8 +255,7 @@ def run(config: dict | None = None, cost_basis: str | None = None,
                         tp_mass_t=fd["tp_mass_t"], **fd["structure"])
     if fd.get("checks"):  # tapered wall, soil capacity and fatigue
         hub_wind = _hourly_hub_wind(met, ok_w, u_hub)
-        running = np.where((hub_wind >= curve.cut_in) & (hub_wind <= curve.cut_out),
-                           1.0 - loss.get("availability", 0.0), 0.0)
+        running = np.where(curve.power(hub_wind) > 0, 1.0 - loss.get("availability", 0.0), 0.0)
         running[~np.isfinite(hub_wind)] = running[np.isfinite(hub_wind)].mean()
         pile = size_tapered_monopile(sup, check_inputs(fd["checks"], cfg["finance"]["life_years"]),
                                      met["hs"], met["tp"], running, fd["checks"].get("diameters_m"))
