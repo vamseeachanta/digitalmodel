@@ -1,1 +1,1 @@
-- Both Weibull wind fitters reject masked observations, timestamps and durations before fitting, even when time arrays appear alongside numeric wind speeds.
+- Both Weibull wind fitters reject masked observations, timestamps, durations and raw bytes before fitting, including time columns (NumPy or pandas) beside numeric wind speeds and rows held in a deque or other sequence.

@@ -6,6 +6,7 @@ table that the farm energy calculation integrates over.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from math import gamma
 
@@ -42,22 +43,31 @@ class Weibull:
         return Weibull(self.k, self.A * factor)
 
 
+def _rows(speeds):
+    """Rebuild buffered sequences (a deque, a range) as lists, refusing time and byte rows.
+
+    The shared validator looks for masks inside lists and tuples only, and
+    NumPy turns datetime64 and timedelta64 rows, NumPy or pandas, into integer
+    ticks when it combines them with numeric rows, even with dtype=object.
+    """
+    if isinstance(speeds, (bytearray, memoryview)):
+        # NumPy reads raw bytes as uint8 speeds; as one object cell the validator refuses them.
+        cell = np.empty(1, dtype=object)
+        cell[0] = speeds
+        _v.real_values("speeds", cell)
+    if isinstance(speeds, Sequence) and not isinstance(speeds, (str, bytes)):
+        return [_rows(row) for row in speeds]
+    if getattr(getattr(speeds, "dtype", None), "kind", None) in ("m", "M"):
+        _v.finite_values("speeds", speeds)  # refuses the time dtype
+    return speeds
+
+
 def _clean(speeds) -> np.ndarray:
     """Flatten unmasked real speeds in m/s, requiring two finite observations.
 
     Missing records (None or NaN) and infinities do not enter the fit.
     """
-    # NumPy can turn datetime64[ns] and timedelta64[ns] rows into integer
-    # ticks when it combines them with numeric rows, even with dtype=object.
-    pending = [speeds]
-    while pending:
-        row = pending.pop()
-        if isinstance(row, (list, tuple)):
-            pending.extend(row)
-        elif isinstance(row, np.ndarray) and row.dtype.kind in "mM":
-            _v.finite_values("speeds", row)
-
-    u = _v.real_values("speeds", speeds)
+    u = _v.real_values("speeds", _rows(speeds))
     u = u[np.isfinite(u)]
     if u.size < 2:
         raise ValueError("need at least two finite wind speeds")
