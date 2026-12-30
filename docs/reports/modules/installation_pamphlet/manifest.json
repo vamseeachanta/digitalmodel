@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "bacc6387f8bec279bf7ac138439aab58385fd8e386fb587d81db47b1b2b70db8",
     "changes.json": "88c8818e6bf42bd171929b141fbb6f763e0093e856da9519258df3f4be4dd0f9",
-    "index.html": "88450095df1dffd00e7519d562ea58481ddc6fb84d8dba3282d0689f3271355e",
+    "index.html": "998d80755513472223cb7f23bbb92bf88a167e8a06b289f0fd34bf5b9b58d5d0",
     "results.json": "e06e8f9f828aef262065ae433d05a4d2618a422fd829814cca212bc25bcb4cbe"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,10 +13,10 @@
     "scripts/reports/build_installation_pamphlet_module_report.py": "5115d3804ba84047bc69de1e32133af44b76d9656e4d364e248b9af593344644",
     "src/digitalmodel/installation/installation_pamphlet/__init__.py": "577e443216b7a8dc281305e70b4dc389bd9602182eb2ad637acd197995b007b6",
     "src/digitalmodel/installation/installation_pamphlet/calculations.py": "d94bb2fe806d7298801652319fe79424b3b102a43b2600ea99e1834c53458ef3",
-    "src/digitalmodel/installation/installation_pamphlet/render.py": "4abe73c4beadc23f07f9a0ed1b97e10d929b484b977e814083b645d5de0835a9",
+    "src/digitalmodel/installation/installation_pamphlet/render.py": "938e8b1171df713c832e19404328f21c9e030521f93c72f5ab7212129ae8bf7f",
     "src/digitalmodel/installation/installation_pamphlet/risk_reference.py": "0295823524dd0511157410e0d7bdee7888e3b40611cf31926d2be31e6410d62e",
     "src/digitalmodel/installation/installation_pamphlet/workflow.py": "aa0f2705214704862b924da2c0d763ccc030f54d6b522938873e11e69098c1eb",
-    "tests/installation/test_installation_pamphlet.py": "de8c4bb8b25d06283bab875c885b1e76a0b5c3a657d265e5991b0b6453b934e1",
+    "tests/installation/test_installation_pamphlet.py": "e4bd0e6f18428619147fd5876068dcbc9ee2d53fc94337d23b700032b799f4f0",
     "tests/installation/test_splashzone_closed_form.py": "6b29ed11ec54226256c226cfb38999a2b769b1054fb085248c77fcea0e7331d6",
     "tests/reporting/test_installation_pamphlet_module_report.py": "c24ce4c6941a6b4febff679bf81d699ed298a0c97044bd75433dcd103f835515"
   }

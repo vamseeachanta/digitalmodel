@@ -614,13 +614,15 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
 
     lift_class, lift_summary = lift_note()
     # The monitor has one lift verdict, so every listed structure must qualify.
+    # Use every splash-zone row, not the plotted ones: a NOT_EVALUATED row has
+    # no limit, so the verdict and the weather window become UNAVAILABLE.
     monitor = dict(d["envelopes"])
-    if SZ and "heavy_lift" in monitor:
+    if splash and "heavy_lift" in monitor:
         heavy = monitor["heavy_lift"]
         limits = {}
         for key, vessel_limit in heavy["hs_by_tp"].items():
             values = [vessel_limit] + [
-                s.get("combined_hs_by_tp", s["hs_by_tp"]).get(key) for s in SZ
+                s.get("combined_hs_by_tp", s.get("hs_by_tp", {})).get(key) for s in splash
             ]
             limits[key] = None if None in values else min(values)
         monitor["heavy_lift"] = dict(heavy, hs_by_tp=limits)
