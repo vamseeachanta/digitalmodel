@@ -88,7 +88,7 @@
     ],
     "life_basis": "reciprocal benchmark annual damage; service life not established",
     "life_years": 29669.98080352242,
-    "limitations": "screening sensitivity: three sea states, not a full fatigue analysis",
+    "limitations": "Screening covers one sea state per document. Full fatigue life is not established.",
     "load_case": {
       "current": {
         "speed_m_s": 0
@@ -572,6 +572,11 @@
     },
     {
       "check": "touchdown placed between stations (15 m)",
+      "message": "touchdown: inconsistent governing station or utilisation",
+      "refused": true
+    },
+    {
+      "check": "touchdown outside the 20 m sweep",
       "message": "touchdown: inconsistent governing station or utilisation",
       "refused": true
     },
