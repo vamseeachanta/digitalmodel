@@ -584,12 +584,12 @@ class WaveSpectra:
     def _spectral_width(m0: float, m2: float, m4: float) -> float:
         """Return epsilon = sqrt(1 - m2**2/(m0*m4)) for m0 > 0 and m2 > 0.
 
-        When m2**2 or m0*m4 underflows (below ``sys.float_info.min``, a spectrum
-        with m0 below about 1e-162 m**2), the ratio is formed as
-        (m2/m0)*(m2/m4) instead of 0.0/0.0 (#6212); other input keeps the
-        expression above bit for bit. The ratio is at most 1 (Cauchy-Schwarz on
-        the trapezoid sums), so rounding above 1 (a single-bin spectrum gives
-        1 + 2.2e-16) is clipped to width 0 in both branches. The width is NaN
+        If either product falls below the smallest normal float
+        (``sys.float_info.min``), use (m2/m0)*(m2/m4) to avoid losing precision
+        or dividing by zero (#6212). For a single bin at 1 rad/s, both products
+        equal m0**2, so the switch occurs near m0 = 1.49e-154 m**2.
+        By Cauchy-Schwarz on the trapezoid sums, the ratio is at most 1.
+        Both branches clip a ratio rounded above 1 to give width 0. Width is NaN
         only when it cannot be formed: m4 underflows to 0.0, or m2**2 and m0*m4
         overflow to inf (``np.maximum`` keeps that NaN).
         """
@@ -693,6 +693,7 @@ class WaveSpectra:
         moments of order four and above do not converge as it tends to infinity.
         When the spectrum has energy at omega <= 0, m_-1 is undefined: 'm_minus1'
         and 'Te_s' are then NaN and the other statistics are still returned.
+        A peak at zero frequency gives infinite 'Tp_s' for lists and arrays.
         A spectrum so small that m2**2 or m0*m4 underflows still gives its
         width (see ``_spectral_width``). 'spectral_width' is NaN only when m4
         underflows to 0.0 or the moments overflow to inf.

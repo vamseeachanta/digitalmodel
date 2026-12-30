@@ -191,3 +191,13 @@ def test_int32_single_bin_width_is_zero():
     s = np.zeros(200, dtype=np.int32)
     s[5] = 1
     assert 0.0 <= WS.spectrum_statistics(w, s)["spectral_width"] < 1e-7
+
+
+def test_width_for_nonzero_subnormal_products():
+    # Trapezoid weights times unscaled density are 3/40, 1/2 and 1/10.
+    # Thus (m0, m2, m4) = (27/40, 119/160, 647/640) times the same scale.
+    # Squaring that scale leaves nonzero subnormals with little precision.
+    s = np.array([0.3, 1.0, 0.4]) * 2.0**-530
+    stats = WS.spectrum_statistics(np.array([0.5, 1.0, 1.5]), s)
+    assert 0 < stats["m2"] ** 2 < np.finfo(float).tiny
+    assert stats["spectral_width"] == pytest.approx(np.sqrt(3308 / 17469), rel=1e-13)
