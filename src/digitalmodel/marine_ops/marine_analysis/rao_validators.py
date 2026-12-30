@@ -15,15 +15,18 @@ Extended with displacement RAO quality checks for:
 
 from typing import List, Optional, Dict, Any, Tuple
 from enum import Enum
+from fractions import Fraction
 import numpy as np
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from datetime import datetime
 
 from digitalmodel.common import validate
+from digitalmodel.common.units import length_in_metres
 
 # Standard gravity, m/s2 (NIST SP 811, Appendix B).
 _G_N = 9.80665
+_METRES_PER_UNIT = {"SI": 1.0, "US": length_in_metres(1.0, "ft")}
 
 
 @dataclass
@@ -134,33 +137,32 @@ class LongPeriodExpectation:
     """Expected RAO values at long period for a specific DOF and heading."""
     dof: str
     heading: float  # degrees
-    expected_amplitude: float  # m/m or deg/m (normalized to wave slope for rotations)
+    expected_amplitude: float  # dimensionless, rotations relative to maximum wave slope
     expected_phase: float  # degrees (Orcina convention: phase lag from wave crest)
     is_active: bool  # Whether this DOF should be active at this heading
     tolerance_amplitude: float = 0.05  # 5% tolerance
     tolerance_phase: float = 10.0  # +/-10 degrees
 
 
-# Long period expectations by heading (Orcina convention)
-# Phase convention: phase lag from wave crest until maximum positive excursion
-# Direction convention: 0° = head seas (waves from bow), 180° = following seas
-# This matches the standard OC4/WAMIT convention
+# Orcina, Vessel theory, RAO quality checks (very long waves in deep water).
+# Crest-relative lags for forward, port, up, starboard down, bow down, bow to port.
+# Wave travel direction is measured from the bow towards port.
 LONG_PERIOD_EXPECTATIONS_ORCINA: Dict[str, Dict[float, LongPeriodExpectation]] = {
-    # 0° = Head seas: waves from ahead, Surge/Heave/Pitch active
+    # 0° = Following seas: waves from astern, Surge/Heave/Pitch active
     # 90° = Beam seas: waves from starboard, Sway/Heave/Roll active
-    # 180° = Following seas: waves from stern, Surge/Heave/Pitch active
+    # 180° = Head seas: waves from ahead, Surge/Heave/Pitch active
     # 270° = Beam seas: waves from port, Sway/Heave/Roll active
     'surge': {
-        0.0: LongPeriodExpectation('surge', 0.0, 1.0, -90.0, True),    # Head seas: max surge 90° before crest
-        180.0: LongPeriodExpectation('surge', 180.0, 1.0, 90.0, True), # Following: max surge 90° after crest
+        0.0: LongPeriodExpectation('surge', 0.0, 1.0, 90.0, True),
+        180.0: LongPeriodExpectation('surge', 180.0, 1.0, -90.0, True),
         90.0: LongPeriodExpectation('surge', 90.0, 0.0, 0.0, False),   # Beam: no surge
         270.0: LongPeriodExpectation('surge', 270.0, 0.0, 0.0, False), # Beam: no surge
     },
     'sway': {
-        0.0: LongPeriodExpectation('sway', 0.0, 0.0, 0.0, False),      # Head: no sway
-        180.0: LongPeriodExpectation('sway', 180.0, 0.0, 0.0, False),  # Following: no sway
-        90.0: LongPeriodExpectation('sway', 90.0, 1.0, -90.0, True),   # Beam from starboard
-        270.0: LongPeriodExpectation('sway', 270.0, 1.0, 90.0, True),  # Beam from port
+        0.0: LongPeriodExpectation('sway', 0.0, 0.0, 0.0, False),
+        180.0: LongPeriodExpectation('sway', 180.0, 0.0, 0.0, False),
+        90.0: LongPeriodExpectation('sway', 90.0, 1.0, 90.0, True),
+        270.0: LongPeriodExpectation('sway', 270.0, 1.0, -90.0, True),
     },
     'heave': {
         0.0: LongPeriodExpectation('heave', 0.0, 1.0, 0.0, True),      # Heave in phase with wave
@@ -169,14 +171,14 @@ LONG_PERIOD_EXPECTATIONS_ORCINA: Dict[str, Dict[float, LongPeriodExpectation]] =
         270.0: LongPeriodExpectation('heave', 270.0, 1.0, 0.0, True),
     },
     'roll': {
-        0.0: LongPeriodExpectation('roll', 0.0, 0.0, 0.0, False),      # Head: no roll
-        180.0: LongPeriodExpectation('roll', 180.0, 0.0, 0.0, False),  # Following: no roll
-        90.0: LongPeriodExpectation('roll', 90.0, 1.0, -90.0, True),   # Beam from starboard
-        270.0: LongPeriodExpectation('roll', 270.0, 1.0, 90.0, True),  # Beam from port
+        0.0: LongPeriodExpectation('roll', 0.0, 0.0, 0.0, False),
+        180.0: LongPeriodExpectation('roll', 180.0, 0.0, 0.0, False),
+        90.0: LongPeriodExpectation('roll', 90.0, 1.0, 90.0, True),
+        270.0: LongPeriodExpectation('roll', 270.0, 1.0, -90.0, True),
     },
     'pitch': {
-        0.0: LongPeriodExpectation('pitch', 0.0, 1.0, 90.0, True),     # Head seas: bow up 90° after crest
-        180.0: LongPeriodExpectation('pitch', 180.0, 1.0, -90.0, True),# Following: bow up 90° before crest
+        0.0: LongPeriodExpectation('pitch', 0.0, 1.0, -90.0, True),
+        180.0: LongPeriodExpectation('pitch', 180.0, 1.0, 90.0, True),
         90.0: LongPeriodExpectation('pitch', 90.0, 0.0, 0.0, False),   # Beam: no pitch
         270.0: LongPeriodExpectation('pitch', 270.0, 0.0, 0.0, False), # Beam: no pitch
     },
@@ -188,47 +190,13 @@ LONG_PERIOD_EXPECTATIONS_ORCINA: Dict[str, Dict[float, LongPeriodExpectation]] =
     },
 }
 
-# Long period expectations by heading (ISO 6954 convention)
-# Phase convention: phase lead over wave elevation (AQWA, WAMIT)
-# Relationship: phase_iso = -phase_orcina
-# Direction convention: 0° = head seas (same as Orcina)
-LONG_PERIOD_EXPECTATIONS_ISO: Dict[str, Dict[float, LongPeriodExpectation]] = {
-    'surge': {
-        0.0: LongPeriodExpectation('surge', 0.0, 1.0, 90.0, True),     # Head seas (ISO = -Orcina)
-        180.0: LongPeriodExpectation('surge', 180.0, 1.0, -90.0, True),# Following seas
-        90.0: LongPeriodExpectation('surge', 90.0, 0.0, 0.0, False),
-        270.0: LongPeriodExpectation('surge', 270.0, 0.0, 0.0, False),
-    },
-    'sway': {
-        0.0: LongPeriodExpectation('sway', 0.0, 0.0, 0.0, False),
-        180.0: LongPeriodExpectation('sway', 180.0, 0.0, 0.0, False),
-        90.0: LongPeriodExpectation('sway', 90.0, 1.0, 90.0, True),    # Beam from starboard (ISO = -Orcina)
-        270.0: LongPeriodExpectation('sway', 270.0, 1.0, -90.0, True), # Beam from port
-    },
-    'heave': {
-        0.0: LongPeriodExpectation('heave', 0.0, 1.0, 0.0, True),      # Heave in phase (same for both)
-        180.0: LongPeriodExpectation('heave', 180.0, 1.0, 0.0, True),
-        90.0: LongPeriodExpectation('heave', 90.0, 1.0, 0.0, True),
-        270.0: LongPeriodExpectation('heave', 270.0, 1.0, 0.0, True),
-    },
-    'roll': {
-        0.0: LongPeriodExpectation('roll', 0.0, 0.0, 0.0, False),
-        180.0: LongPeriodExpectation('roll', 180.0, 0.0, 0.0, False),
-        90.0: LongPeriodExpectation('roll', 90.0, 1.0, 90.0, True),    # Beam from starboard (ISO = -Orcina)
-        270.0: LongPeriodExpectation('roll', 270.0, 1.0, -90.0, True), # Beam from port
-    },
-    'pitch': {
-        0.0: LongPeriodExpectation('pitch', 0.0, 1.0, -90.0, True),    # Head seas (ISO = -Orcina)
-        180.0: LongPeriodExpectation('pitch', 180.0, 1.0, 90.0, True), # Following seas
-        90.0: LongPeriodExpectation('pitch', 90.0, 0.0, 0.0, False),
-        270.0: LongPeriodExpectation('pitch', 270.0, 0.0, 0.0, False),
-    },
-    'yaw': {
-        0.0: LongPeriodExpectation('yaw', 0.0, 0.0, 0.0, False),
-        180.0: LongPeriodExpectation('yaw', 180.0, 0.0, 0.0, False),
-        90.0: LongPeriodExpectation('yaw', 90.0, 0.0, 0.0, False),
-        270.0: LongPeriodExpectation('yaw', 270.0, 0.0, 0.0, False),
-    },
+# A lead has the opposite sign to a lag for the same axes and wave heading.
+LONG_PERIOD_EXPECTATIONS_ISO = {
+    dof: {
+        heading: replace(check, expected_phase=-check.expected_phase)
+        for heading, check in by_heading.items()
+    }
+    for dof, by_heading in LONG_PERIOD_EXPECTATIONS_ORCINA.items()
 }
 
 # Default for backward compatibility (Orcina/OrcaFlex)
@@ -811,16 +779,20 @@ class RAODataValidators:
            where data rows are: [period, surge_amp, surge_phase, sway_amp, ...]
         2. Alternative format: Direction, Period, Amplitude (nested), Phase (nested)
 
-        Accepted input domain: finite real directions; finite positive periods
-        or finite nonnegative frequencies (zero is an infinite period), each
-        once per direction; finite nonnegative amplitudes; finite phases; each
-        direction once. Booleans, None, NaN, masked, time, complex and text
-        samples are refused (``digitalmodel.common.validate``). Conventions
-        are refused unless converted: RAOWaveUnit absent (rotations per unit
-        maximum slope, as before) or "amplitude" (divided by the deep-water
-        slope k = omega^2 / g, so an infinite period is refused);
-        RAOPhaseRelativeToConvention "crest" or "trough" (+180 deg); each
-        positive-direction key in its Orcina sense or reversed (+180 deg).
+        Accept finite real headings in degrees, unique modulo 360, and
+        matching grids of unique positive periods (s) or nonnegative
+        frequencies (Hz or rad/s). Zero frequency means infinite period.
+        Require finite nonnegative amplitudes and finite phases for all six
+        motions, or flat heave vectors. Numeric fields reject booleans, nulls,
+        masks, time values, complex values and text via common.validate.
+
+        General.UnitsSystem supports SI (metres, default) and US (feet).
+        Only an absent RAOWaveUnit assumes rotations per unit maximum slope.
+        "amplitude" requires finite periods and uses the deep-water slope
+        k = omega^2 / g per metre. Rotation and phase angles accept degrees
+        (default) or radians. RAOPhaseRelativeToConvention can be "crest"
+        (default) or "trough". A trough or a reversed Orcina positive axis
+        adds 180 degrees to the corresponding phase.
 
         Returns:
             Tuple of (periods, headings, rao_arrays) where rao_arrays is:
@@ -866,8 +838,12 @@ class RAODataValidators:
             # Orcina vessel type conventions: rotations per unit wave amplitude
             # are dimensional. The long-period limits are per unit maximum slope
             # k a, with the deep-water wavelength (omega^2 = g k).
-            per_amplitude = vessel.get("RAOWaveUnit") is not None and convention(
-                "RAOWaveUnit", None, ("amplitude",)) == "amplitude"
+            per_amplitude = "RAOWaveUnit" in vessel
+            if per_amplitude:
+                convention("RAOWaveUnit", None, ("amplitude",))
+            system = rao_data.get("General", {}).get("UnitsSystem", "SI")
+            if not isinstance(system, str) or system not in _METRES_PER_UNIT:
+                raise ValueError(f"Unsupported General.UnitsSystem {system!r}")
             rotation_units = convention("RAOResponseUnits", "degrees", ("degrees", "radians"))
             # A trough reference or a reversed positive direction shifts the
             # phase by 180 degrees; zero-crossing references are not converted.
@@ -888,7 +864,13 @@ class RAODataValidators:
             periods = None
             headings = set()
             for entry in raos_list:
-                heading = validate.finite("RAODirection", entry.get("RAODirection", entry.get("Direction", 0)))
+                direction = entry.get("RAODirection", entry.get("Direction", 0))
+                degrees = validate.finite("RAODirection", direction)
+                # Reduce the decimal input before rounding the remainder to float.
+                # Binary 360.1 % 360 would otherwise differ from 0.1.
+                heading = float(Fraction(str(degrees)) % 360)
+                if heading in headings:
+                    raise ValueError(f"Direction {heading:g} given twice")
                 headings.add(heading)
                 key = next((k for k in entry if "RAOPeriodOrFreq" in k), None)
                 if key:
@@ -907,7 +889,7 @@ class RAODataValidators:
                     phases = np.atleast_2d(validate.finite_values("Phase", entry["Phase"]))
 
                 if (grid.ndim != 1 or not grid.size or amplitudes.shape != phases.shape
-                        or amplitudes.shape[1:] != grid.shape):
+                        or amplitudes.shape != (len(names), grid.size)):
                     raise ValueError("Expected matching samples with finite amplitudes and phases")
                 if angles == "radians":
                     phases = np.rad2deg(phases)
@@ -924,7 +906,8 @@ class RAODataValidators:
                     if not np.isfinite(grid).all():
                         raise ValueError(
                             "Rotations per unit amplitude at an infinite period have no slope value")
-                    slope = (2 * np.pi / grid) ** 2 / _G_N  # k a per unit a, rad/m
+                    # k is in rad/m. Use one model length unit of wave amplitude.
+                    slope = (2 * np.pi / grid) ** 2 / _G_N * _METRES_PER_UNIT[system]
                     if rotation_units == "degrees":
                         slope = np.rad2deg(slope)
                     amplitudes = amplitudes.copy()
@@ -940,8 +923,6 @@ class RAODataValidators:
                     raise ValueError("Inconsistent period grids across headings")
                 periods = grid[order]
                 for dof, amp, phase in zip(names, amplitudes, phases):
-                    if heading in rao_arrays[dof]:
-                        raise ValueError(f"Direction {heading:g} given twice")
                     rao_arrays[dof][heading] = amp[order], phase[order]
 
             return periods, np.array(sorted(headings)), rao_arrays

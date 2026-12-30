@@ -635,3 +635,84 @@ def test_repeated_direction_is_refused():
     report = RAODataValidators().validate_displacement_rao_quality(
         {"VesselTypes": [vessel]}, vessel_type=VesselType.SHIP)
     assert not report.validation.is_valid
+
+
+@pytest.mark.parametrize("angle_unit, pitch, yaw", [
+    ("degrees", 0.0640706593, 0.0320353296),
+    ("radians", 0.001118243958, 0.000559121979),
+])
+def test_us_rotations_use_slope_per_foot(angle_unit, pitch, yaw):
+    # NIST SP 811 B.9 and the international foot. At T = 60 s, k = pi²/(900 g)
+    # gives 0.00034084075845 rad/ft or 0.019528736945 deg/ft.
+    row = [60, 1, 90, 0, 0, 1, 0, 0, 0, pitch, -90, yaw, 180]
+    entry = {"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
+    vessel = dict(RAOWaveUnit="amplitude", RAOResponseUnits=angle_unit,
+                  Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
+    data = {"General": {"UnitsSystem": "US"}, "VesselTypes": [vessel]}
+    validator = RAODataValidators()
+    report = validator.validate_displacement_rao_quality(data, vessel_type=VesselType.SHIP)
+    checks = {check.dof: check for check in report.phase_checks}
+    assert checks["pitch"].actual_amplitude == pytest.approx(3.28083990)
+    assert checks["yaw"].actual_amplitude == pytest.approx(1.64041995)
+    assert checks["yaw"].status == checks["pitch"].status == report.overall_status == "FAIL"
+
+    # Expressing the same physical response per metre or per foot must agree.
+    row[9] *= 0.3048
+    row[11] *= 0.3048
+    converted = validator.validate_displacement_rao_quality(data, vessel_type=VesselType.SHIP)
+    assert converted.overall_status == "PASS"
+
+
+@pytest.mark.parametrize("system", ["User", "unknown", None, True, np.bool_(False), np.nan,
+                                    np.ma.masked, np.timedelta64(1), np.datetime64("2026-01-01"), 1j])
+def test_unsupported_length_units_are_refused(system):
+    row = [60, 1, 90, 0, 0, 1, 0, 0, 0, 0.0640706593, -90, 0, 0]
+    entry = {"RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
+    vessel = dict(RAOWaveUnit="amplitude", Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
+    report = RAODataValidators().validate_displacement_rao_quality(
+        {"General": {"UnitsSystem": system}, "VesselTypes": [vessel]}, vessel_type=VesselType.SHIP)
+    assert not report.validation.is_valid and not report.phase_checks
+
+
+def test_explicit_null_wave_unit_is_not_a_default():
+    report, yaw = _yaw_at_60s(0, RAOWaveUnit=None, YawPositiveBow="starboard")
+    assert not report.validation.is_valid and yaw is None
+    assert _yaw_at_60s(0, YawPositiveBow="starboard")[1].status == "PASS"
+
+
+@pytest.mark.parametrize("heading, surge, sway, roll, pitch", [
+    (0, 90, 0, 0, -90), (180, -90, 0, 0, 90),
+    (90, 0, 90, 90, 0), (270, 0, -90, -90, 0),
+])
+@pytest.mark.parametrize("sense, sign", [("lags", 1), ("leads", -1)])
+def test_cardinal_phases_relative_to_trough(heading, surge, sway, roll, pitch, sense, sign):
+    # Orcina, RAO quality checks, long waves. Active crest lags are +/-90°.
+    # Changing to a trough reference adds half a cycle, reversing those signs.
+    along = int(heading in (0, 180))
+    beam = 1 - along
+    row = [60, along, sign * surge, beam, sign * sway, 1, 180,
+           beam, sign * roll, along, sign * pitch, 0, 0]
+    entry = {"RAODirection": heading, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
+    units = dict(RAOPhaseConvention=sense, RAOPhaseRelativeToConvention="trough")
+    assert _ship_quality(entry, **units).overall_status == "FAIL"
+    for index in (2, 4, 8, 10):
+        row[index] *= -1
+    assert _ship_quality(entry, **units).overall_status == "PASS"
+
+
+@pytest.mark.parametrize("first, second", [(0, 360), (np.int32(90), np.int32(-270)), (0.1, 360.1)])
+def test_equivalent_directions_cannot_report_conflicting_peaks(first, second):
+    entry = dict(Direction=first, Period=[5, 10, 25], Amplitude=[.2, 1.6, 1], Phase=[0] * 3)
+    other = dict(entry, Direction=second, Amplitude=[.2, 3.2, 1])
+    vessel = dict(Draughts=[{"DisplacementRAOs": {"RAOs": [entry, other]}}])
+    report = RAODataValidators().validate_displacement_rao_quality(
+        {"VesselTypes": [vessel]}, vessel_type=VesselType.SHIP)
+    assert not report.validation.is_valid and not report.peak_checks
+
+
+def test_incomplete_nested_table_cannot_pass_as_surge_only():
+    # A nested table needs all six DOFs. A flat vector denotes heave.
+    entry = dict(Direction=0, Period=[60], Amplitude=[[1]], Phase=[[90]])
+    assert not _ship_quality(entry).validation.is_valid
+    entry.update(Amplitude=[1], Phase=[0])
+    assert _ship_quality(entry).overall_status == "PASS"
