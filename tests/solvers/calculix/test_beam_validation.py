@@ -225,3 +225,19 @@ def test_section_blanks_preserve_existing_deck(tmp_path, shape, target, dims):
     writer = mixed_writer()
     writer.add_beam_section(target, "MAT", shape, dims)
     assert_rejected(writer, tmp_path, f"{target}.*requires B32")
+
+
+@pytest.mark.parametrize("shape", [
+    "", " ", " \t ", "\n", None, 1, np.int32(1), True, b"CIRC", float("nan"),
+    "CI,RC", "CIRC\n*STEP", "RECT2",
+])
+def test_empty_or_malformed_shape_rejected_before_section_is_stored(tmp_path, shape):
+    # CalculiX 2.24 manual p. 122: *BEAM SECTION requires SECTION=<shape>.
+    writer = mixed_writer()
+    destination = tmp_path / "deck.inp"
+    destination.write_bytes(b"original deck")
+    state = pickle.dumps(vars(writer))
+    with pytest.raises(ValueError, match="section shape"):
+        writer.add_beam_section("EBEAM_B32", "MAT", shape, (.05,))
+    assert pickle.dumps(vars(writer)) == state
+    assert destination.read_bytes() == b"original deck"

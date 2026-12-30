@@ -288,11 +288,21 @@ class INPWriter:
         At write time, CIRC requires B32 or B32R under the issue's recorded v2.21
         compatibility policy. PIPE requires B32R: construct the writer with
         quadratic_beam_type="B32R" and quadratic beam elements.
+
+        section_type must be text naming a shape in ASCII letters; blanks are
+        removed and case is ignored. Empty, blank-only, non-text or other text
+        is refused here, before anything is stored, because the CalculiX 2.24
+        manual (*BEAM SECTION, p. 122) requires SECTION=<shape>.
         """
+        shape = ("".join(section_type.split()).upper()
+                 if isinstance(section_type, str) else "")
+        if not re.fullmatch(r"[A-Z]+", shape):
+            raise ValueError(
+                f"Beam section shape must be letters such as RECT, CIRC or PIPE; got {section_type!r}")
         self._beam_sections.append({
             "elset": elset,
             "material": material,
-            "section_type": "".join(section_type.split()).upper(),
+            "section_type": shape,
             "dimensions": dimensions,
             "direction": direction,
         })

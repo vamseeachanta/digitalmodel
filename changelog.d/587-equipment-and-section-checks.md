@@ -1,1 +1,1 @@
-- Reject ambiguous equipment ratings, coarse fillets, masked signal samples and incompatible beam sections with extra spaces. Show bend radii only on rendered arcs and document how riser pressure affects tension and hydrostatic head.
+- Reject ambiguous equipment ratings, coarse fillets, masked signal samples and incompatible or empty beam section shapes. Show bend radii only on rendered arcs and document how riser pressure affects tension and hydrostatic head.
