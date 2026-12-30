@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "e98100b7d54c67a264050f9a1601c7cab636e6f0e93f978efd869a59fc63a145",
-    "changes.json": "fb79ba46fbd54c1b39b3011caaeb2f99dd19c447b3276673c5a4f87c2ef966f0",
-    "index.html": "666e37ecec6420ba5f633a797ff113d78907924b4d7ff01d915b4e897741268a",
+    "changes.json": "7c161dd9e4edec16744b8ce09a325e7ee00bdae33d19ccd704608a9c8dce6be3",
+    "index.html": "1b4569532c1ceff49affa124e1b9860b30137da1f7c77cb45d868cbde507d074",
     "results.json": "f8dc9477e230d96f3289d5e1e22c8a9645a450a5f0a1b9c0efaaf0da0455b9fa"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,14 +10,14 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_jumper_installation_module_report.py": "000239761987324a094733af4256a0eb20476ee9f6dca86e635a6151ef7cc28e",
+    "scripts/reports/build_jumper_installation_module_report.py": "a85a06fd8677b296d77b346f696ebd22e97cdcc9d57a95897e0e2a3b29392952",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/common/validate.py": "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835",
     "src/digitalmodel/installation/jumper_installation/__init__.py": "439ebc86b59651ea0269694339c1e1928426f5dd3a889bb548ff982fc1a990ac",
-    "src/digitalmodel/installation/jumper_installation/calculations.py": "49e6b9a4b830471a6c51fcd5a1928eecc21b840e22a131c81b895c2d1ca0e254",
-    "src/digitalmodel/installation/jumper_installation/workflow.py": "5f27f6e24dbf485d0331d1b42f86697de269ac8239611ee17dcf59de043a0b25",
+    "src/digitalmodel/installation/jumper_installation/calculations.py": "823e05bbdb1e968fe87e1a851aea3a9eaba58b03da71df47fd33f0fecc92bd82",
+    "src/digitalmodel/installation/jumper_installation/workflow.py": "e46d39dce05e611000785845be785183b2fb685129afb14dd63c6cd3a4abee1f",
     "src/digitalmodel/lifting_lug/code_checks.py": "759d7bc9965af9a9841198589d4523b49f8280f8d75d6d6a654157fcfe9e70fb",
-    "tests/installation/test_review_findings_8000.py": "8f82d4f6342b5c8a198f803106cb17ec5925537eabfed9e7ee1f0a70e0c637bb",
+    "tests/installation/test_review_findings_8000.py": "d65501355134141ced4ff8867b90006773effbf2bd15e64b96f33aed7e22872a",
     "tests/reporting/test_jumper_installation_module_report.py": "c39c4a1a7b61a008c8d339834c392a2d18ed50532bcbf40c5a792d092dd197a3"
   }
 }

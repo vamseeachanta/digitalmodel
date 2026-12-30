@@ -30,7 +30,10 @@ CHANGES = [{
     "change": "Include submerged steel rigging in static lowering tension. Use unrounded "
               "utilisations for decisions and reject invalid inputs before export.",
 }, {
-    "revision": "C", "date": "2026-12-30",
+    "revision": "C", "date": "2026-12-29",
+    "change": "Require finite, nonnegative rigging mass in the workflow and lowering calculation. Check numeric inputs before conversion.",
+}, {
+    "revision": "D", "date": "2026-12-30",
     "change": "Bending requires finite positive mass per metre and gravity. Rigging cannot substitute for jumper mass. Splash requires positive jumper mass and gravity, and permits zero lowering speed.",
 }]
 SOURCES = [
@@ -59,7 +62,7 @@ INVENTORY = {
         "Slamming and drag force [kN], wave and relative velocity [m/s], hook load [te], utilisation of the crane SWL.",
     ),
     "calc_phase_4_lowering": (
-        "Submerged weight per length [N/m]; water depth [m]; wire submerged weight [N/m]; Hs [m]; heave RAO [m/m]; wire MBL [te].",
+        "Submerged weight per length [N/m], nonnegative rigging mass [kg], water depth [m], wire submerged weight [N/m], Hs [m], heave RAO [m/m] and wire MBL [te].",
         "Static and dynamic tension [kN], maximum tension and allowable [te], utilisation.",
     ),
     "calc_phase_5_tiein": (
