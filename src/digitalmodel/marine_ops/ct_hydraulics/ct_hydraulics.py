@@ -69,8 +69,11 @@ class CTHydraulics:
         positive viscosities and tubing ID < return OD < bore. A supplied
         annulus inner OD takes precedence over the tubing OD. Null optional
         overrides inherit the base value. Rate, depths, lengths, roughness
-        and pressure drops are nonnegative. Wellhead gauge pressure may
-        be signed. The pump friction switch is a Boolean.
+        and pressure drops are nonnegative. Return length defaults to
+        measured depth, or tubing length if depth is zero or absent.
+        Flow requires a positive return length at least as long as TVD.
+        Wellhead gauge pressure may be signed. The pump friction switch
+        is a Boolean.
 
         Args:
             ct_cfg: CT hydraulics configuration dictionary with keys
@@ -121,10 +124,13 @@ class CTHydraulics:
         if rate_gpm and (ann_inner_od_in <= ct_id_in or 0 < ct_od_in <= ct_id_in):
             raise ValueError("ct.od_in or annulus.inner_od_in must exceed ct.id_in for flow")
 
-        measured_depth = non_negative("measured_depth_m", well.get("measured_depth_m", ct_length_m))
+        measured_depth = non_negative("measured_depth_m", well.get("measured_depth_m", 0.0))
         ann_length_m = non_negative(
-            "annulus.length_m", self._coalesce(annulus.get("length_m"), measured_depth)
+            "annulus.length_m", self._coalesce(annulus.get("length_m"), measured_depth or ct_length_m)
         )
+        tvd_m = non_negative("tvd_m", well.get("tvd_m", measured_depth or ann_length_m))
+        if rate_gpm and (ann_length_m == 0 or ann_length_m < tvd_m):
+            raise ValueError("annulus.length_m must be positive and reach tvd_m for flow")
         ann_rough_in = non_negative(
             "annulus.roughness_in", self._coalesce(annulus.get("roughness_in"), ct_rough_in)
         )
@@ -158,7 +164,6 @@ class CTHydraulics:
             re_transition=transition,
         )
 
-        tvd_m = non_negative("tvd_m", well.get("tvd_m", well.get("measured_depth_m", ann_length_m)))
         tvd_ft = Q_(tvd_m, 'm').to('ft').magnitude
         hydrostatic_psi = 0.052 * density_ppg * tvd_ft if tvd_ft else 0.0
 

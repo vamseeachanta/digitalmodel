@@ -6,7 +6,7 @@ from typing import Optional
 import numpy as np
 from scipy.optimize import brentq
 
-from digitalmodel.common.validate import finite, finite_values
+from digitalmodel.common.validate import finite, finite_values, non_negative
 
 from .models import (
     DynacardAnalysisContext,
@@ -148,14 +148,20 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
     def _calculate_torque_parameters(self, geometry: dict) -> None:
         """Require paired finite vectors covering a regularly sampled cycle.
 
-        Use the validated linkage and both recorded stroke branches. Include
-        the closing interval in the gap check so a shift cannot hide a cut.
+        Geometry comes from the validated positive linkage. Stroke length
+        is finite and nonnegative in inches. Zero selects the linkage
+        travel. Allow one mean sample step of span error
+        for reversals between samples. Include the closing gap at any shift.
         """
         try:
             position = finite_values("position", self.ctx.surface_card.position)
             load = finite_values("load", self.ctx.surface_card.load)
-        except ValueError as exc:
+        except (TypeError, ValueError) as exc:
             raise ValidationError(str(exc), field="surface_card") from exc
+        try:
+            stroke = non_negative("stroke_length", self.ctx.surface_unit.stroke_length)
+        except (TypeError, ValueError) as exc:
+            raise ConfigurationError(str(exc), parameter="stroke_length") from exc
         if position.ndim != 1 or load.ndim != 1:
             raise ValidationError("Surface card requires vectors", field="surface_card")
         # A wrap from the last sample to the first is not a recorded stroke.
@@ -175,35 +181,33 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         phi = geometry['phi']
         rotation = geometry['rotation']
 
-        stroke_length = float(np.max(position))
-
+        psi_bottom = self._safe_acos((C**2 + K**2 - (P + R)**2) / (2 * C * K))
+        psi_top = self._safe_acos((C**2 + K**2 - (P - R)**2) / (2 * C * K))
+        expected_span = stroke or A * (psi_bottom - psi_top)
         top = int(np.argmax(position))
+        span = position[top]
         # Assume regular sampling. For sinusoidal motion the largest step
         # is at most pi/2 times the mean. Allow twice the mean step of
         # the better sampled stroke, but never skip half a stroke.
-        mean_step = stroke_length / max(top, n - top)
+        mean_step = span / max(top, n - top)
         largest_gap = np.max(np.abs(np.diff(position, append=0.0)))
-        if largest_gap >= stroke_length / 2 or largest_gap > 2 * mean_step:
+        if (
+            abs(span - expected_span) > mean_step
+            or largest_gap >= span / 2
+            or largest_gap > 2 * mean_step
+        ):
             raise ValidationError("Surface card must cover both strokes", field="surface_card")
         self._transition_index = top
         self.result.stroke_transition_index = (bottom + top) % n
 
-        # Calculate psi at top and bottom of stroke
-        psi_bottom = self._safe_acos((C**2 + K**2 - (P + R)**2) / (2 * C * K))
-        psi_top = self._safe_acos((C**2 + K**2 - (P - R)**2) / (2 * C * K))
-
         # Initialize arrays
-        psi = np.zeros(n)
+        psi = psi_bottom - (position / span) * (psi_bottom - psi_top)
         E = np.zeros(n)
         alpha = np.zeros(n)
         epsilon = np.zeros(n)
         beta = np.zeros(n)
         theta = np.zeros(n)
         torque_factor = np.zeros(n)
-
-        # Calculate psi from position
-        for i in range(n):
-            psi[i] = psi_bottom - (position[i] / stroke_length) * (psi_bottom - psi_top)
 
         # Use the two stroke branches even if a sample jitters locally.
         for i in range(n):

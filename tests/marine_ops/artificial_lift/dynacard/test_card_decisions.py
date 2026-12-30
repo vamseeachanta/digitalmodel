@@ -147,3 +147,26 @@ def test_partial_stroke_cannot_balance_peaks(cycle, start, stop, shift):
     with pytest.raises(DynacardException, match="both strokes"):
         calculate_torque_objective(cycle, np.int32(400))
     assert "both strokes" in calculate_torque_balance(cycle).warning_message
+
+
+@pytest.mark.parametrize("stroke,shift", [(97.54279, 0), (0, 17), (np.int32(98), 0)])
+def test_closed_half_card_cannot_supply_full_stroke(cycle, stroke, shift):
+    cycle.surface_unit.stroke_length = stroke
+    assert estimate_optimal_counterbalance(cycle) == pytest.approx(514.24965)
+    card = cycle.surface_card
+    card.position = np.roll(card.position[25:76], shift).tolist()
+    card.load = np.roll(card.load[25:76], shift).tolist()
+    assert np.ptp(card.position) == pytest.approx(48.771395)
+    with pytest.raises(DynacardException, match="both strokes"):
+        estimate_optimal_counterbalance(cycle)
+    with pytest.raises(DynacardException, match="both strokes"):
+        calculate_torque_objective(cycle, np.int32(400))
+    assert "both strokes" in calculate_torque_balance(cycle).warning_message
+
+
+@pytest.mark.parametrize("bad", [-1, True, np.bool_(False), np.ma.masked, None, np.nan,
+                                 np.timedelta64(1, "s"), np.datetime64("2020"), 1j, "bad"])
+def test_invalid_stroke_length(cycle, bad):
+    cycle.surface_unit.stroke_length = bad
+    with pytest.raises(DynacardException, match="stroke_length"):
+        estimate_optimal_counterbalance(cycle)

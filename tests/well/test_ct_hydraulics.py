@@ -18,6 +18,26 @@ def test_return_path_pressure(loop):
     assert result["summary"]["downhole_pressure_psi"] == pytest.approx(1706 + 190.5)
 
 
+def test_default_measured_depth_uses_tubing_length(loop):
+    loop["well"]["measured_depth_m"] = np.int32(0)
+    loop["ct"]["length_m"] = np.int32(1000)
+    loop["annulus"] = {"length_m": None}  # Base configuration inherits the depth.
+    result = CTHydraulics().calculate(loop)
+    # Darcy-Weisbach return loss plus 0.052 * 10 * 1000 / 0.3048 psi.
+    assert result["annulus"]["pressure_loss_psi"] == 190.5
+    assert result["summary"]["downhole_pressure_psi"] == 1896.5
+
+
+@pytest.mark.parametrize("section,key,length", [
+    ("annulus", "length_m", 0), ("annulus", "length_m", 999),
+    ("well", "measured_depth_m", np.int32(999)), ("ct", "length_m", 0),
+])
+def test_circulation_requires_return_path_to_reach_tvd(loop, section, key, length):
+    loop.setdefault(section, {})[key] = length
+    with pytest.raises(ValueError, match="annulus.length_m"):
+        CTHydraulics().calculate(loop)
+
+
 def test_laminar_annulus(loop):
     # Concentric Poiseuille solution with R=.0381 m, r=.0254 m, Q=.00378541 m³/s.
     loop["fluid"]["annulus_viscosity_cp"] = 50
