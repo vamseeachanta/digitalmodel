@@ -113,6 +113,15 @@ def test_report_renders_with_tested_inputs():
     assert "Sign-off" in html and "Appendix" in html and "IS 4651-3:1974" in html
 
 
+def test_small_ship_retains_pianc_when_eau_unavailable():
+    case = dict(displacement_t=6000, dwt_t=4000, lbp_m=100, beam_m=16, draft_m=5,
+                water_depth_m=7, contact_x_from_bow_m=25)
+    result = code_sensitivity("berthing_energy", case, PIANC2002)
+    assert not row(result, EAU)["available"]
+    expected = .5 * 6000 * .25**2 * 1.575 * .522584 * 1.75
+    assert row(result, PIANC2002)["value"] == pytest.approx(expected, abs=.001)
+
+
 # A 2,400 DWT coaster, 3,000 t displacement, 80 x 13 x 4.5 m, 6.0 m water depth, contact 20 m from the bow (#7108 F7).
 # EAU 2012 velocities are held from 5,000 DWT only (fender_design.EAU_VELOCITY), so that one method cannot run
 # the case; the other methods can, and the comparison must list EAU with its reason instead of refusing.

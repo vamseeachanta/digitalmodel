@@ -1,0 +1,1 @@
+- Fix `umbilical_catalogue.expand_matrix`: each case's line type masses and arch buoy net buoyancy now follow that case's sea water density (A04 umbilical at 1000 kg/m^3: submerged 62.4021 kg/m, was the cited 1025 kg/m^3 value 61.1944). Axes on derived paths, and two axes where one path lies inside the other, are refused; each case owns a deep copy of its arch buoy data.

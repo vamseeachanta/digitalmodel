@@ -93,21 +93,17 @@ def create_fragment(root: Path, source: Path, dry: bool) -> None:
     target = directory / filename
     if target.exists() or target.is_symlink():
         raise FileExistsError(f"{target} already exists")
+    data = item.encode("utf-8")
+    checker.validate_fragment(target, data)
+    checker.read_fragments(directory)
     if dry:
-        checker.read_fragments(directory)
         print(f"Would create changelog.d/{filename}")
         print(item, end="")
         return
 
-    # Exclusive creation also protects against a concurrent run after the check.
-    stream = target.open("x", encoding="utf-8", newline="\n")
-    try:
-        with stream:
-            stream.write(item)
-        checker.read_fragments(directory)
-    except (OSError, ValueError):
-        target.unlink()
-        raise
+    # Another writer may claim the name during validation. Never unlink it.
+    with target.open("xb") as stream:
+        stream.write(data)
     print(f"Created changelog.d/{filename}")
 
 

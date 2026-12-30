@@ -291,3 +291,13 @@ class TestCLIUtilities:
         assert '--hs' in result.output
         assert '--tp' in result.output
         assert '--gamma' in result.output
+
+
+@pytest.mark.parametrize("kind", ["wind", "current"])
+@pytest.mark.parametrize("speed", ["-10", "nan"])
+def test_invalid_load_speed(runner, kind, speed):
+    result = runner.invoke(cli, [
+        f"ocimf-{kind}", "--vessel-type", "tanker", f"--{kind}-speed", speed,
+    ])
+    assert result.exit_code == 1
+    assert f"{kind}_speed" in result.output

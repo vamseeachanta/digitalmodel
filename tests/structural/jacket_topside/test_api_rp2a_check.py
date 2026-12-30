@@ -163,9 +163,14 @@ def test_non_text_grade_refused(bad):
 #
 # Case 2, compression with pressure: D = 36 in, t = 1.0 in, Fy = 50 ksi,
 # kL = 600 in, P = -800 kips, M = 4000 kip-in, Cm = 0.85, p = 0.1 ksi
-# (225 ft head at 64 lb/ft3), L = 240 in, SFx = 1.67.
+# (225 ft head at 64 lb/ft3), L = 240 in, SFx = 1.83.
 # A = pi (1)(35) = 109.9557 in^2, I = pi/64 (36^4 - 34^4) = 16850.72 in^4,
 # S = 936.151 in^3, r = 12.3794 in, kL/r = 48.4675, Cc = 106.9988.
+# AISC ASD (1989) Eq. E2-1 denominator, with x = (kL/r)/Cc = 0.452973:
+# 5/3 + (3x - x^3)/8 = 1.824914. Case 2 rounds SFx up to 1.83.
+# Using this factor as the API RP 2A-WSD Sec. 3.3.5 minimum is assumed.
+# API Errata and Supplement 3 (October 2007), p. 1, identifies the 21st
+# edition (December 2000) but omits Sec. 3.3.5. The licensed text is unverified.
 # fa = 7.27565 ksi; Eq. 3.2.2-1 Fa = 24.58768 ksi, UC 0.295907.
 # fb = 4.27282 ksi; D/t = 36 in (30, 60]: Fb = 36.6 ksi (3.2.3-1b), UC 0.116744.
 # F'e = 63.5695 ksi; fa/Fa > 0.15: Eq. 3.3.1-1 = 0.407964, Eq. 3.3.1-2 = 0.359265.
@@ -173,8 +178,9 @@ def test_non_text_grade_refused(bad):
 # Ch = 0.44/36 + 0.21 (36^3)/M^4 = 0.013179, Fhe = 21.23289 ksi <= 0.55 Fy,
 # Fhc = Fhe; fh = pD/2t = 1.8 ksi; Eq. 3.2.5-1 UC = 1.8 x 2.0 / Fhc = 0.169548.
 # fb < fa + 0.5 fh, so Sec. 3.3.3 does not run.  Sec. 3.3.4 (Fxc = Fy,
-# Fxe = 483.333 ksi, SFb = Fy/Fb): Eq. 3.3.4-1 = 0.389810, -2 = 0.169548,
-# fx = 12.44847 > 0.5 Fha = 5.30822, so Eq. 3.3.4-3 = 0.053878.
+# Fxe = 483.333 ksi, SFb = Fy/Fb): Eq. 3.3.4-1 = 0.415973, -2 = 0.169548,
+# fx = 12.44847 > 0.5 Fha = 5.30822, so Eq. 3.3.4-3 = 0.056336.
+# Axial pressure governs at 0.415973 < 1.0 (PASS).
 #
 # Case 3, X65 tension joint with pressure: D = 16 in, t = 0.75 in,
 # Fy = 450 MPa = 65.266965 ksi, P = +500 kips, M = 1500 kip-in, p = 0.2 ksi,
@@ -191,12 +197,15 @@ def test_non_text_grade_refused(bad):
 
 CASE2 = dict(D=36.0, t=1.0, Fy=50.0, P=-800.0, M=4000.0, effective_length=600.0,
              hydrostatic_pressure=0.1, unstiffened_length=240.0,
-             sf_axial_compression=1.67)
+             sf_axial_compression=1.83)
 CASE3 = dict(D=16.0, t=0.75, Fy=api_5l_fy_ksi("X65"), P=500.0, M=1500.0,
              hydrostatic_pressure=0.2, unstiffened_length=480.0)
 
 
 def test_hand_worked_compression_with_pressure_case():
+    # AISC ASD (1989) E2, using the hand-calculated slenderness and Cc above.
+    x = 48.46754 / 106.99879
+    assert CASE2["sf_axial_compression"] >= 5 / 3 + (3 * x - x**3) / 8
     r = api_rp2a_check(**CASE2)
     c = r["axial_compression"]
     assert c.details["equation"] == "3.2.2-1"
@@ -214,11 +223,11 @@ def test_hand_worked_compression_with_pressure_case():
     assert h.unity_check == pytest.approx(0.169548, rel=1e-5)
     ap = r["axial_pressure"].details
     assert "3.3.3-1" not in ap
-    assert ap["3.3.4"]["uc_eq_3_3_4_1"] == pytest.approx(0.389810, rel=1e-5)
+    assert ap["3.3.4"]["uc_eq_3_3_4_1"] == pytest.approx(0.415973, rel=1e-5)
     assert ap["3.3.4"]["uc_eq_3_3_4_2"] == pytest.approx(0.169548, rel=1e-5)
-    assert ap["3.3.4"]["uc_eq_3_3_4_3"] == pytest.approx(0.053878, rel=1e-4)
-    assert r["axial_pressure"].unity_check == pytest.approx(0.389810, rel=1e-5)
-    assert r["governing"] is r["combined"]
+    assert ap["3.3.4"]["uc_eq_3_3_4_3"] == pytest.approx(0.056336, rel=1e-4)
+    assert r["axial_pressure"].unity_check == pytest.approx(0.415973, rel=1e-5)
+    assert r["governing"] is r["axial_pressure"]
     assert r["governing"].status == "PASS"
 
 

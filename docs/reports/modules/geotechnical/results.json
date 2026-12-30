@@ -685,6 +685,183 @@
     "undrained_sliding_kn": 250.0,
     "uplift_kn": 86.82408883346517
   },
+  "gravity_base": {
+    "circle": {
+      "bearing_capacity_kn": 1263.3888805473182,
+      "bearing_pass": true,
+      "bearing_ratio": 2.5267777610946363,
+      "eccentricity_m": 0.6,
+      "effective_area_m2": 21.122626078474408,
+      "effective_area_ratio": 0.747060078104662,
+      "effective_length_m": 5.086239078133643,
+      "effective_width_m": 4.1528968170771074,
+      "length_m": null,
+      "notes": [],
+      "overturning_pass": true,
+      "overturning_ratio": 5.0,
+      "passes": true,
+      "restoring_moment_knm": 1500.0,
+      "sliding_capacity_kn": 211.22626078474406,
+      "sliding_pass": true,
+      "sliding_ratio": null,
+      "width_m": 6.0
+    },
+    "inputs": {
+      "circle": {
+        "base": {
+          "width_m": 6.0
+        },
+        "loads": {
+          "moment_knm": 300.0,
+          "vertical_kn": 500.0
+        }
+      },
+      "factors": {
+        "bearing": 2.0,
+        "overturning": 1.5,
+        "sliding": 1.5
+      },
+      "outside": {
+        "base": {
+          "length_m": 6.0,
+          "width_m": 4.0
+        },
+        "loads": {
+          "moment_knm": 200.0,
+          "vertical_kn": 100.0
+        }
+      },
+      "rectangle": {
+        "base": {
+          "length_m": 6.0,
+          "width_m": 4.0
+        },
+        "loads": {
+          "horizontal_kn": 60.0,
+          "moment_knm": 250.0,
+          "vertical_kn": 500.0
+        }
+      },
+      "sizing_widths_m": [
+        4.0,
+        5.0,
+        6.0
+      ],
+      "soil": {
+        "condition": "undrained",
+        "submerged_unit_weight_kn_m3": 6.0,
+        "undrained_strength_kpa": 10.0
+      }
+    },
+    "outside": {
+      "bearing_capacity_kn": 0.0,
+      "bearing_pass": false,
+      "bearing_ratio": 0.0,
+      "eccentricity_m": 2.0,
+      "effective_area_m2": 0.0,
+      "effective_area_ratio": 0.0,
+      "effective_length_m": 0.0,
+      "effective_width_m": 0.0,
+      "length_m": 6.0,
+      "notes": [
+        "the load falls outside the base: it overturns"
+      ],
+      "overturning_pass": false,
+      "overturning_ratio": 1.0,
+      "passes": false,
+      "restoring_moment_knm": 200.0,
+      "sliding_capacity_kn": 0.0,
+      "sliding_pass": false,
+      "sliding_ratio": 0.0,
+      "width_m": 4.0
+    },
+    "rectangle": {
+      "bearing_capacity_kn": 924.6288621011284,
+      "bearing_pass": false,
+      "bearing_ratio": 1.849257724202257,
+      "eccentricity_m": 0.5,
+      "effective_area_m2": 18.0,
+      "effective_area_ratio": 0.75,
+      "effective_length_m": 6.0,
+      "effective_width_m": 3.0,
+      "length_m": 6.0,
+      "notes": [],
+      "overturning_pass": true,
+      "overturning_ratio": 4.0,
+      "passes": false,
+      "restoring_moment_knm": 1000.0,
+      "sliding_capacity_kn": 180.0,
+      "sliding_pass": true,
+      "sliding_ratio": 3.0,
+      "width_m": 4.0
+    },
+    "sizing": {
+      "embedment_refusal": "ValueError: embedment_m must not exceed width_m: the depth factors stop there",
+      "rows": [
+        {
+          "bearing_capacity_kn": 924.6288621011284,
+          "bearing_pass": false,
+          "bearing_ratio": 1.849257724202257,
+          "eccentricity_m": 0.5,
+          "effective_area_m2": 18.0,
+          "effective_area_ratio": 0.75,
+          "effective_length_m": 6.0,
+          "effective_width_m": 3.0,
+          "length_m": 6.0,
+          "notes": [],
+          "overturning_pass": true,
+          "overturning_ratio": 4.0,
+          "passes": false,
+          "restoring_moment_knm": 1000.0,
+          "sliding_capacity_kn": 180.0,
+          "sliding_pass": true,
+          "sliding_ratio": 3.0,
+          "width_m": 4.0
+        },
+        {
+          "bearing_capacity_kn": 1616.901906048982,
+          "bearing_pass": true,
+          "bearing_ratio": 3.233803812097964,
+          "eccentricity_m": 0.5,
+          "effective_area_m2": 30.0,
+          "effective_area_ratio": 0.8,
+          "effective_length_m": 7.5,
+          "effective_width_m": 4.0,
+          "length_m": 7.5,
+          "notes": [],
+          "overturning_pass": true,
+          "overturning_ratio": 5.0,
+          "passes": true,
+          "restoring_moment_knm": 1250.0,
+          "sliding_capacity_kn": 300.0,
+          "sliding_pass": true,
+          "sliding_ratio": 5.0,
+          "width_m": 5.0
+        },
+        {
+          "bearing_capacity_kn": 2482.038730430895,
+          "bearing_pass": true,
+          "bearing_ratio": 4.96407746086179,
+          "eccentricity_m": 0.5,
+          "effective_area_m2": 45.0,
+          "effective_area_ratio": 0.8333333333333334,
+          "effective_length_m": 9.0,
+          "effective_width_m": 5.0,
+          "length_m": 9.0,
+          "notes": [],
+          "overturning_pass": true,
+          "overturning_ratio": 6.0,
+          "passes": true,
+          "restoring_moment_knm": 1500.0,
+          "sliding_capacity_kn": 450.0,
+          "sliding_pass": true,
+          "sliding_ratio": 7.5,
+          "width_m": 6.0
+        }
+      ],
+      "selected_width_m": 5.0
+    }
+  },
   "hec18": {
     "capped": {
       "froude_number": 0.5048187773461522,
@@ -999,6 +1176,53 @@
       "volume_m3": 50.0,
       "water_density_t_m3": 1.025,
       "width_m": 5.0
+    },
+    "gravity_base": {
+      "circle": {
+        "base": {
+          "width_m": 6.0
+        },
+        "loads": {
+          "moment_knm": 300.0,
+          "vertical_kn": 500.0
+        }
+      },
+      "factors": {
+        "bearing": 2.0,
+        "overturning": 1.5,
+        "sliding": 1.5
+      },
+      "outside": {
+        "base": {
+          "length_m": 6.0,
+          "width_m": 4.0
+        },
+        "loads": {
+          "moment_knm": 200.0,
+          "vertical_kn": 100.0
+        }
+      },
+      "rectangle": {
+        "base": {
+          "length_m": 6.0,
+          "width_m": 4.0
+        },
+        "loads": {
+          "horizontal_kn": 60.0,
+          "moment_knm": 250.0,
+          "vertical_kn": 500.0
+        }
+      },
+      "sizing_widths_m": [
+        4.0,
+        5.0,
+        6.0
+      ],
+      "soil": {
+        "condition": "undrained",
+        "submerged_unit_weight_kn_m3": 6.0,
+        "undrained_strength_kpa": 10.0
+      }
     },
     "hec18": {
       "capped": {

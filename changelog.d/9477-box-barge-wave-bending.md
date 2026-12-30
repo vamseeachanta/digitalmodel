@@ -1,0 +1,1 @@
+- `naval_architecture.box_barge_wave_bending` balances a box barge on a cosine wave of the user's height and length (still water, hogging, sagging) and returns shear and bending that `hull_girder_deflection` takes directly; a uniform barge matches the closed form rho B H L²/(4π²) (#9477).
