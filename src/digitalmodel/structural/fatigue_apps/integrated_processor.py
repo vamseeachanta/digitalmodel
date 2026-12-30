@@ -44,8 +44,8 @@ logger = logging.getLogger(__name__)
 # (NIST SP 811, Appendix B.9) and keep compound units such as kN/m intact.
 _FORCE_UNIT = re.compile(
     r"\b(?:(?:da|[a-zA-Zµμ])?N"
-    r"|(?i:kpf|k?lb[fs]?|kip[fs]?|kgf|tf|ozf|dyn|dyne|poundal|kilopond"
-    r"|(?:pound|ton|tonne|kilogram)[ -]force|(?:kilo|mega)?newtons?))\b"
+    r"|(?i:kpf|k?lb[fs]?|kip[fs]?|kgf|tef|tf|ozf|dyn|dyne|poundal|kp|kilopond"
+    r"|(?:pound|ton|tonne|kilogram)s?[ -]force|(?:kilo|mega)?newtons?))\b"
     r"(?:\s*[/·*^]\s*\w+)?"
 )
 _LOCATION_WORD = re.compile(

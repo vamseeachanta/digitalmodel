@@ -80,6 +80,8 @@ def test_tension_must_be_numeric(processors, tmp_path, values):
     "Effective Tension lbf at Vessel End", "Effective Tension (MN) at Vessel End (kN)",
     "FST Vessel [MN] tension", "Vessel End Effective Tension (kN) / MN",
     "Effective Tension daN at Vessel End", "Vessel End Effective Tension tf",
+    "Vessel End Effective Tension tef", "Effective Tension tonnes-force at Vessel End",
+    "Vessel End Effective Tension kilograms-force", "Vessel End Effective Tension kp",
     "Effective Tension pound-force at Vessel End", "Vessel End Effective Tension ton-force",
     "Vessel End Effective Tension kN/m", "Vessel End Effective Tension (unknown)",
 ])
