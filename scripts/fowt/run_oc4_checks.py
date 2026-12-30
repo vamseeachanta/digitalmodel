@@ -17,6 +17,8 @@ import yaml
 from digitalmodel.floating_wind.fowt_static_checks import (
     equilibrium,
     model_from_spec,
+    mooring_loads,
+    mooring_stiffness,
     natural_periods,
 )
 from digitalmodel.floating_wind.oc4_orcaflex_spec import build_oc4_spec, load_sources
@@ -49,7 +51,10 @@ def main() -> int:
     q0 = still["position"]
     freq = natural_periods(model, data, q0)
     inf = natural_periods(model, data, q0, infinite_frequency_added_mass=True)
-    k = freq["mooring_stiffness"]
+    # Report p. 28 uses zero displacement. Periods above use the trimmed equilibrium.
+    origin = np.zeros(6)
+    preload, _ = mooring_loads(model, origin)
+    k = mooring_stiffness(model, origin)
     published = basis["published"]
     lin = basis["comparators"]["openfast_linearisation_periods"]["value"]
     text = published["natural_frequencies_text"]["value"]
@@ -65,7 +70,7 @@ def main() -> int:
         compare("Pitch hydrostatic stiffness, weight term excluded", "N m/rad", hydro[2][2] * 1000,
                 published["hydrostatic_stiffness"]["value"][4], f"{REPORT}, Table 4-6", 0.03),
         compare("Mooring vertical load at the undisplaced position", "N",
-                still["mooring_load"][2], -1.839e6, p5, 0.03),
+                preload[2], -1.839e6, p5, 0.03),
         compare("Mooring stiffness, surge", "N/m", k[0, 0], 7.08e4, p5, 0.03),
         compare("Mooring stiffness, heave", "N/m", k[2, 2], 1.91e4, p5, 0.03),
         compare("Mooring stiffness, pitch", "N m/rad", k[4, 4], 8.73e7, p5, 0.03),

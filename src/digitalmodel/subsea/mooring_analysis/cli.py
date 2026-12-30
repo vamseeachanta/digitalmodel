@@ -83,6 +83,9 @@ def catenary_analysis(
 ):
     """Calculate catenary geometry and tensions"""
 
+    if fairlead_tension is not None and horizontal_tension is not None:
+        raise click.UsageError("Specify only one of --horizontal-tension and --fairlead-tension")
+
     # Create line properties
     line = MooringLineProperties(
         line_type=LineType.CHAIN,

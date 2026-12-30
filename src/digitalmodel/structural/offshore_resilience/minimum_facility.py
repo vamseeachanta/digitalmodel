@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Tuple
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -98,6 +99,7 @@ class MinimumFacilityPlatform:
                 f"platform_type must be one of {sorted(VALID_PLATFORM_TYPES)}; "
                 f"got '{self.platform_type}'"
             )
+        validate.positive("max_crane_capacity_tonnes", self.max_crane_capacity_tonnes)
         min_depth, max_depth = self.water_depth_range_ft
         if min_depth >= max_depth:
             raise ValueError(

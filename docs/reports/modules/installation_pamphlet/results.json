@@ -31,6 +31,12 @@
       "item": "SYN-1",
       "kind": "structure",
       "name": "synthetic box",
+      "snap_model": {
+        "k_in": 4100.0,
+        "k_qs": 25625.0,
+        "target": 384615.3846153846,
+        "v_low": 0.5
+      },
       "submerged_weight_kn": 500.0,
       "v_lowering_ms": 0.5
     }
@@ -69,6 +75,12 @@
     },
     "id": "SYN-1",
     "name": "synthetic box",
+    "snap_model": {
+      "k_in": 4100.0,
+      "k_qs": 25625.0,
+      "target": 384615.3846153846,
+      "v_low": 0.5
+    },
     "submerged_weight_kn": 500.0,
     "v_lowering_ms": 0.5
   },
@@ -106,6 +118,12 @@
     },
     "id": "SYN-1",
     "name": "synthetic box",
+    "snap_model": {
+      "k_in": 4100.0,
+      "k_qs": 0.0,
+      "target": 384615.3846153846,
+      "v_low": 0.5
+    },
     "submerged_weight_kn": 500.0,
     "v_lowering_ms": 0.5
   },
@@ -151,6 +169,12 @@
       },
       "id": "SYN-1",
       "name": "synthetic box",
+      "snap_model": {
+        "k_in": 4100.0,
+        "k_qs": 25625.0,
+        "target": 153846.15384615384,
+        "v_low": 0.5
+      },
       "submerged_weight_kn": 200.0,
       "v_lowering_ms": 0.5
     },
@@ -165,6 +189,12 @@
       },
       "id": "SYN-1",
       "name": "synthetic box",
+      "snap_model": {
+        "k_in": 4100.0,
+        "k_qs": 25625.0,
+        "target": 384615.3846153846,
+        "v_low": 0.5
+      },
       "submerged_weight_kn": 500.0,
       "v_lowering_ms": 0.5
     },
@@ -179,6 +209,12 @@
       },
       "id": "SYN-1",
       "name": "synthetic box",
+      "snap_model": {
+        "k_in": 4100.0,
+        "k_qs": 25625.0,
+        "target": 769230.7692307692,
+        "v_low": 0.5
+      },
       "submerged_weight_kn": 1000.0,
       "v_lowering_ms": 0.5
     },
@@ -193,6 +229,12 @@
       },
       "id": "SYN-1",
       "name": "synthetic box",
+      "snap_model": {
+        "k_in": 4100.0,
+        "k_qs": 25625.0,
+        "target": 1538461.5384615385,
+        "v_low": 0.5
+      },
       "submerged_weight_kn": 2000.0,
       "v_lowering_ms": 0.5
     }

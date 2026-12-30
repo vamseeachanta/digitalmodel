@@ -3,7 +3,7 @@
 """Synthetic arithmetic only; no procurement records are used."""
 
 from dataclasses import replace
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal, Overflow, localcontext
 
 import pytest
 
@@ -60,6 +60,14 @@ def basis():
             Rate("installation_spread", "day", "11", CITATION),
         ),
     )
+
+
+@pytest.mark.parametrize("trap", [False, True])
+def test_cost_ignores_caller_exponent_limit(tmp_path, trap):
+    with localcontext(Emax=1, rounding=ROUND_DOWN) as ctx:
+        ctx.traps[Overflow] = trap
+        result = cost_bom(configuration(), basis(), citation_root=cited_root(tmp_path))
+    assert result["total"] == "131.5"  # 6 + 75 + 20 + 14 + 16.5
 
 
 def test_configuration_rolls_up_all_five_categories(tmp_path):
