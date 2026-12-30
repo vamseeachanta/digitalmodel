@@ -36,7 +36,8 @@ def router(cfg: dict) -> dict:
     Gross weight and design pressure are nonnegative, OD and yield strength
     positive, and dynamic and Barlow factors at least one. The slip-ring
     calculation can give a signed net load. The larger of the dynamic load
-    and the slip-ring minimum sets the nonnegative top tension.
+    and the slip-ring minimum sets the top tension, floored at zero when
+    both are negative (a net-buoyant string).
     """
     settings = cfg.get("riser_stackup") or {}
     submerged_weight_kn = _v.non_negative("submerged_weight_kn", settings.get("submerged_weight_kn"))
@@ -50,7 +51,7 @@ def router(cfg: dict) -> dict:
         raise ValueError("dynamic_factor must be at least 1")
     loads = _optional_slip_ring_tension(settings, submerged_weight_kn)
     weight, minimum = loads if loads is not None else (submerged_weight_kn, 0.0)
-    top_tension_kn = max(weight * dynamic_factor, minimum)
+    top_tension_kn = max(weight * dynamic_factor, minimum, 0.0)
     wall_thickness_mm = wall_thickness_required(
         od_mm=_required_float(settings, "od_mm"),
         design_pressure_mpa=_required_float(settings, "design_pressure_mpa"),

@@ -34,6 +34,7 @@ are FINDINGS, never masked by loosening):
 from __future__ import annotations
 
 import pytest
+import numpy as np
 
 from digitalmodel.drilling_riser.calc_contracts import resolve_wiki_root
 from digitalmodel.drilling_riser.schedule_assembly import (
@@ -207,3 +208,45 @@ def test_unverified_weight_split():
     check = check_rig_capability(case.minimum_top_tension_16q_kn(1200), rig, n_fail=0)
     assert check.capacity_kn == pytest.approx(2891.34, abs=.01)
     assert check.verdict == "EXCEEDS"
+
+
+def _coverage_case(coverage, uplift_kips=None):
+    from digitalmodel.drilling_riser.adapter import normalize_riser_component_record
+    from digitalmodel.drilling_riser.assembly import RiserStackupModel, StackupItem
+    from digitalmodel.drilling_riser.schedule_assembly import ScheduleAssembly, StringGeometry
+
+    row = dict(COMPONENT_ID="J75B", COMPONENT_TYPE="riser_joint", LENGTH_FT=75,
+               WEIGHT_WATER_KIPS=7.5)
+    if uplift_kips is not None:
+        row["BUOYANCY_UPLIFT_KIPS"] = uplift_kips
+    component = normalize_riser_component_record(row)
+    component["buoyancy_coverage_pct"] = coverage
+    return ScheduleAssembly("synthetic", RiserStackupModel((StackupItem(component, 50),)),
+                            StringGeometry(1130, 1150, 0, .2), ())
+
+
+def test_covered_riser_joint_needs_uplift():
+    """A riser_joint with positive coverage is buoyed even with positive net weight."""
+    from types import SimpleNamespace
+    from digitalmodel.drilling_riser.assembly import check_rig_capability
+
+    with pytest.raises(ValueError, match="uplift not established"):
+        _coverage_case(80).minimum_top_tension_16q_kn(1200)
+    with pytest.raises(ValueError, match="uplift not established"):
+        _coverage_case(np.int32(80)).minimum_top_tension_16q_kn(1200)
+    # 50 x 7.5 kip net = 1668.083 kN, uplift 50 x 15 kip = 3336.166 kN, head 434.925 kN.
+    # 1.25 x (1.05 x 5004.250 - 0.96 x 3336.166 + 434.925) = 3108.333 kN.
+    demand = _coverage_case(80, uplift_kips=15).minimum_top_tension_16q_kn(1200)
+    assert demand == pytest.approx(3108.333, abs=1e-3)
+    rig = SimpleNamespace(tensioner_type="direct-acting", n_tensioners=1, n_tension_wires=None,
+                          tensioner_capacity_kips=650, tensioner_capacity_basis="system")
+    assert check_rig_capability(demand, rig, n_fail=0).verdict == "EXCEEDS"
+    # Zero coverage is a bare joint: 1.25 x (1.05 x 1668.083 + 434.925) = 2733.014 kN.
+    assert _coverage_case(0).minimum_top_tension_16q_kn(1200) == pytest.approx(2733.014, abs=1e-3)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), True, np.bool_(True), "80", 101, -1,
+                                 np.timedelta64(80, "s"), 80j])
+def test_covered_riser_joint_refuses_bad_coverage(bad):
+    with pytest.raises((TypeError, ValueError)):
+        _coverage_case(bad).minimum_top_tension_16q_kn(1200)

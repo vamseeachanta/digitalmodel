@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from digitalmodel.common import validate as _v
 from digitalmodel.drilling_riser.assembly import RiserStackupModel
 from digitalmodel.drilling_riser.calc_contracts import (
     MAX_PAGE_BYTES,
@@ -146,6 +147,20 @@ def _circle_area_m2(diameter_in: float) -> float:
     return math.pi / 4.0 * (diameter_in * _IN_TO_M) ** 2
 
 
+def _is_buoyed(component: dict[str, Any]) -> bool:
+    """True for a buoyant joint type or positive buoyancy coverage.
+
+    ``buoyancy_coverage_pct`` is absent, or a finite real in [0, 100];
+    booleans, NaN, text and other values are refused.
+    """
+    if component.get("component_type") == "riser_joint_buoyant":
+        return True
+    coverage = component.get("buoyancy_coverage_pct")
+    if coverage is None:
+        return False
+    return _v.in_range("buoyancy_coverage_pct", coverage, 0, 100) > 0.0
+
+
 @dataclass(frozen=True)
 class StringGeometry:
     """Fluid-column geometry for the 16Q internal-fluid term. Elevations are
@@ -192,8 +207,8 @@ class ScheduleAssembly:
 
     def minimum_top_tension_16q_kn(self, mud_density_kg_m3: float) -> float:
         """Minimum top tension [kN] with ABS 2017 Eq. 3.2 default tolerances."""
-        if any(item.component.get("component_type") == "riser_joint_buoyant"
-               and item.component.get("buoyancy_uplift_kn") is None for item in self.model.items):
+        if any(_is_buoyed(item.component) and item.component.get("buoyancy_uplift_kn") is None
+               for item in self.model.items):
             raise ValueError("buoyancy uplift not established for buoyed joints")
         gross, uplift = self.model.gross_submerged_weight_and_uplift()
         geometry = self.geometry

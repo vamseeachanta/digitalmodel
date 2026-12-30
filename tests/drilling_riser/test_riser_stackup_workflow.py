@@ -98,6 +98,22 @@ def test_buoyant_string_keeps_signed_load_in_profile(tmp_path):
     assert profile["effective_tension_kn"].tolist() == pytest.approx([42, 67, 92])
 
 
+def test_net_buoyant_string_floors_top_tension_at_zero(tmp_path):
+    from digitalmodel.drilling_riser.workflow import router
+
+    cfg = _profile_case(tmp_path, dynamic_factor=1.3, buoyancy_uplift_kn=np.int32(1100),
+                        internal_area_m2=0.16, mud_density_kn_m3=10.05, mud_column_m=1500,
+                        seawater_density_kn_m3=10.05, seawater_column_m=1500)
+    cfg["riser_stackup"].update(depth_factors=[0, 0.5, 1])
+    summary = router(cfg)["riser_stackup"]
+    # Net -100 kN, dynamic -130 kN, minimum 1.05 x 1000 - 0.96 x 1100 = -6 kN.
+    # Both negative, so the top tension is 0 and T(d) = 0 - (-100)d.
+    assert summary["min_slip_ring_tension_kn"] == pytest.approx(-6)
+    assert summary["top_tension_required_kn"] == 0
+    profile = pd.read_csv(summary["profile_csv"])
+    assert profile["effective_tension_kn"].tolist() == pytest.approx([0, 50, 100])
+
+
 def test_profile_refuses_invalid_numbers_before_conversion(tmp_path):
     from digitalmodel.drilling_riser.workflow import router
 
