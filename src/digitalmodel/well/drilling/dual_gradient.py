@@ -47,14 +47,14 @@ gradient over the water depth and divides by ``TVD - WD - AG`` (issue #6345).
 The drillable window transform
 ------------------------------
 Requiring ``pore + kick_margin <= EMW <= frac - frac_margin`` at every depth
-maps to bounds on the deep mud weight ``MW``. For DGD the admissible
-mud-weight band is the conventional band scaled by ``D / (D - Dml) > 1``::
+maps to bounds on the deep mud weight ``MW``. For DGD the
+unrestricted band is the conventional band scaled by ``D / (D - Dml) > 1``::
 
     window_dgd(D) = window_conv(D) * D / (D - Dml)
 
-so the effective window is always wider, and dramatically so just below the
-mud line (where ``D`` is close to ``Dml``) — exactly where the deepwater
-problem bites. A wider window means fewer casing strings to reach TD.
+Only positive mud weights contribute to the available width. When seawater
+alone exceeds the fracture ceiling at the mud line, no positive mud weight
+can satisfy the shallow interval.
 
 Riser margin
 ------------
@@ -376,7 +376,9 @@ class DualGradientScreen:
             dml = self.mud_line_depth_ft
             denom = depth_ft - dml
             if denom <= 0:
-                # at/above mud line any deep MW is admissible (seawater column)
+                # Deep mud cannot relieve excess seawater pressure at the mud line.
+                if denom == 0 and self._seawater_exceeds_ceiling():
+                    return float("inf"), float("-inf")
                 return float("-inf"), float("inf")
             seawater = self.seawater_emw_ppg * self.water_depth_ft
             lo = (lo_emw * depth_ft - seawater) / denom
@@ -387,14 +389,28 @@ class DualGradientScreen:
     def available_window_ppg(self, mode: str, depth_ft: float) -> float:
         """Width of the admissible mud-weight band at a depth, ppg (can be < 0)."""
         lo, hi = self.mud_weight_bounds(mode, depth_ft)
+        if mode == "dual_gradient":
+            lo = max(0.0, lo)
         return hi - lo
+
+    def _seawater_exceeds_ceiling(self) -> bool:
+        top = self.mud_line_depth_ft
+        if self.window.depths_ft[0] > top:
+            return False  # No measured ceiling at the mud line.
+        ceiling = self.window.fracture_at(top) - self.fracture_margin_ppg
+        return not within_limit(self.seawater_emw_ppg * self.water_depth_ft, ceiling * top)
 
     def min_available_window_ppg(
         self, mode: str, step_ft: float = 250.0
     ) -> float:
-        """Narrowest mud-weight band over the open hole (mud line -> TD), ppg."""
+        """Narrowest band in ppg, or -inf for an unbounded mud-line deficit."""
+        grid = self._open_hole_grid(step_ft)
+        if mode == "dual_gradient" and self._seawater_exceeds_ceiling():
+            # A strictly negative head allowance divided by D - Dml tends
+            # to -inf as the mud column shrinks, regardless of grid spacing.
+            return float("-inf")
         worst = float("inf")
-        for d in self._open_hole_grid(step_ft):
+        for d in grid:
             worst = min(worst, self.available_window_ppg(mode, d))
         return worst
 
@@ -440,6 +456,11 @@ class DualGradientScreen:
         sections == fewer strings == cheaper well.
         """
         grid = self._open_hole_grid(step_ft)
+        if mode == "dual_gradient" and self._seawater_exceeds_ceiling():
+            return CasingDesign(
+                mode=mode, n_strings=0, seat_depths_ft=[],
+                section_mud_weights_ppg=[], window_violated=True,
+            )
         n = len(grid)
         n_strings = 0
         seats: list[float] = []
@@ -551,6 +572,7 @@ def router(cfg: dict) -> dict:
 
     conv = screen.casing_design("conventional", step_ft=step_ft)
     dgd = screen.casing_design("dual_gradient", step_ft=step_ft)
+    dgd_min = screen.min_available_window_ppg("dual_gradient", step_ft=step_ft)
 
     # depth profile for the JSON (mud line + each window depth + TD)
     profile_depths = sorted(
@@ -567,15 +589,17 @@ def router(cfg: dict) -> dict:
         "casing_design": {
             "conventional": conv.as_dict(),
             "dual_gradient": dgd.as_dict(),
-            "strings_saved_by_dgd": conv.n_strings - dgd.n_strings,
+            "strings_saved_by_dgd": (
+                None if dgd.window_violated or conv.window_violated
+                else conv.n_strings - dgd.n_strings
+            ),
         },
         "min_window_ppg": {
             "conventional": screen.min_available_window_ppg(
                 "conventional", step_ft=step_ft
             ),
-            "dual_gradient": screen.min_available_window_ppg(
-                "dual_gradient", step_ft=step_ft
-            ),
+            # JSON cannot represent an unbounded pressure deficit.
+            "dual_gradient": None if dgd_min == float("-inf") else dgd_min,
         },
         "riser_margin": {
             "conventional": screen.riser_margin(mud_weight).as_dict(),

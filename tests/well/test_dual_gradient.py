@@ -105,6 +105,40 @@ def test_window_scaling_factor():
         assert dgd > conv  # strictly wider below the mud line
 
 
+@pytest.mark.parametrize("step", [250.0, 10.0])
+def test_seawater_above_fracture_ceiling_has_no_finite_minimum(step, tmp_path):
+    # Field-unit head balance, 0.052 psi/ft/ppg. At 5010 ft the ceiling
+    # is 2217.129408 psi, below the 2223 psi water head even with no mud.
+    profile = dict(depths_ft=[5000, 10000], pore_emw_ppg=[8.1, 11],
+                   fracture_emw_ppg=[8.8, 14])
+    geometry = dict(water_depth_ft=5000, air_gap_ft=0)
+    screen = DualGradientScreen(**geometry, window=DrillingWindow(**profile))
+    mode = "dual_gradient"
+    assert screen.available_window_ppg(mode, 5000) == float("-inf")
+    assert screen.available_window_ppg(mode, 5010) == pytest.approx(-11.2896)
+    assert screen.min_available_window_ppg(mode, step) == float("-inf")
+    cfg = {"_config_dir_path": str(tmp_path), mode: {
+        "geometry": geometry, "window": profile, "step_ft": step,
+    }}
+    result = router(cfg)[mode]
+    saved = json.loads(Path(result["summary_json"]).read_text())["result"]
+    assert saved["min_window_ppg"][mode] is None
+    assert saved["casing_design"][mode]["window_violated"]
+    assert saved["casing_design"][mode]["n_strings"] == 0
+    assert saved["casing_design"]["strings_saved_by_dgd"] is None
+
+
+def test_mud_line_ceiling_allows_equal_seawater_head_with_air_gap():
+    # Water occupies 4900 ft. At 5000 ft the fixed head and fracture
+    # ceiling after margin are both 8.55 * 4900 / 5000 = 8.379 ppg.
+    screen = _screen(
+        water_depth_ft=4900, air_gap_ft=100,
+        window=DrillingWindow(depths_ft=[5000, 10000], pore_emw_ppg=[8, 11],
+                              fracture_emw_ppg=[8.679, 14]),
+    )
+    assert screen.min_available_window_ppg("dual_gradient") > 0
+
+
 def test_dgd_min_window_at_least_as_wide():
     s = _screen()
     assert s.min_available_window_ppg("dual_gradient") >= s.min_available_window_ppg(

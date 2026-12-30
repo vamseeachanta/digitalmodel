@@ -1,0 +1,1 @@
+- Reject mismatched diffraction sources, blank provenance and unverified OrcaWave units. Detect HTML writers with formatted filenames. Flag an infeasible dual-gradient window and correct the jack-up, floating wind and tensioner guidance.
