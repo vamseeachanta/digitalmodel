@@ -115,26 +115,39 @@ from DNV-OS-H101, October 2011, Sec.4 B702, B705, B707 and B708, Tables 4-1
 to 4-3, checked against the public PDF on rules.dnv.com (values and clause
 numbers only). T_POP in (0, 72] h selects a row; there is no interpolation
 between rows. A selection period above 72 h is outside the tables, but a longer
-operation that can be halted safely may stay weather restricted (B506), with
-T_POP from B703: forecast interval plus time to a safe condition. Design Hs of at least 1 m interpolates linearly between the 1,
+operation that can be halted as B506 requires may stay weather restricted,
+with T_POP from B703: forecast interval plus the time to reach the halted
+condition defined there. Design Hs of at least 1 m interpolates linearly between the 1,
 2, 4 and 6 m columns. Forecast level C (one forecast, or the mean of two or
 more) uses Table 4-1, B (highest of two sources) Table 4-2, and A (with a
 meteorologist at site) Table 4-3. The monitoring Tables 4-4 and 4-5 are not
 implemented. Whether DNV-ST-N001, which replaced DNV-OS-H101, keeps these
 values was not checked, so that match is assumed.
 
-`operation_envelope` does not call this selector yet. It does not accept the
-selection inputs, and the motion limits of table B6 still have no standard
-clause.
+`operation_envelope` and `envelope_for_operations` call this selector when
+`planned_operation_period_h` and `design_hs_m` are both given (#6760);
+`forecast_level` defaults to C, Table 4-1, the lowest values. The selected
+alpha replaces the catalogue alpha of table B6 in every point.
+`alpha_source.status` is then `tabulated`, with the table, the three
+dependencies, the catalogue value it replaced and the DNV-ST-N001 status.
+`citation_sidecar.qualification` carries the designation, edition, alpha
+clause, alpha table and evidence reference of the selector. One selection
+input without the other, or `forecast_level` alone, raises `ValueError`;
+the selector's own refusals (T_POP above 72 h, Hs below 1 m, booleans and
+non-finite values) propagate unchanged.
 
-Every computed result therefore retains `unverified_screening` and carries
-`citation_sidecar.qualification.status = "NOT_EVALUATED"`. This status concerns
-standards qualification, independently of the numerical point's `evaluated`
-flag. The qualification record explicitly leaves standard designation, edition,
-motion-limit clause, alpha clause/table and evidence reference null.
+The motion limits of table B6 still have no standard clause. Every computed
+result therefore carries `citation_sidecar.qualification.status =
+"NOT_EVALUATED"`, with or without a selected alpha, and `limits_status`
+stays `unverified_screening`. This status concerns standards qualification,
+independently of the numerical point's `evaluated` flag;
+`motion_limit_clause` stays null.
 
-`alpha_source.dependencies` leaves `planned_operation_period_h`, `design_hs_m`
-and `forecast_level` null. Wave peak period `Tp` is not the planned operation
+Without selection inputs the result keeps the unverified catalogue alpha:
+`alpha_source.status` is `unverified_screening`, its dependencies
+`planned_operation_period_h`, `design_hs_m` and `forecast_level` are null, and
+the qualification record leaves designation, edition, alpha clause/table and
+evidence reference null. Wave peak period `Tp` is not the planned operation
 period; spectral normalization height `hs_ref` is not the design wave height.
 Neither a computed forecast limit nor descriptive `Operation.basis` supplies
 these missing dependencies or authenticates a citation.
@@ -146,8 +159,7 @@ is referenced only when the operation matches its catalogue entry; custom
 operations, including changed operations reusing a catalogue key, carry a null
 `catalogue_table`. Separate results receive independent metadata records.
 
-Later work must pass the selection inputs and the selector's citation record
-into the envelope result, find a clause or project basis for the motion limits,
-and validate citations against the actual inputs before permitting qualified
+Later work must find a clause or project basis for the motion limits and
+validate citations against the actual inputs before permitting qualified
 status. No licensed standard content or new engineering limit is
 introduced by these gap records.
