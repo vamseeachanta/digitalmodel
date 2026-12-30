@@ -14,6 +14,7 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.hydrodynamics.diffraction.benchmark_helpers import (
     DOF_ORDER,
     _AMPLITUDE_UNITS,
@@ -44,7 +45,6 @@ from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import (
 )
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DOF,
-    RAOComponent,
 )
 
 
@@ -140,34 +140,48 @@ def build_dof_report_sections(
     heading_x_axis: bool,
     headings: Optional[List[float]] = None,
 ) -> str:
-    """Build per-DOF two-column HTML sections (text left, plot right)."""
+    """Render solver responses, optionally restricted to finite headings in degrees."""
+    if headings is not None:
+        headings = finite_values("heading filter", headings).tolist()
     parts: List[str] = []
     for dof in DOF_ORDER:
         dof_name = dof.name.lower()
         dof_upper = dof.name.upper()
         dof_cap = dof.name.capitalize()
 
-        sig_indices = get_significant_heading_indices(
-            dof, solver_results, solver_names, headings,
-        )
-        first_comp: RAOComponent = getattr(
-            solver_results[solver_names[0]].raos, dof_name,
-        )
-        sig_heading_vals = {
-            f"{first_comp.headings.values[hi]:.0f}"
-            for hi in sig_indices
-        }
-        all_indices = get_heading_indices(first_comp, headings)
-        skipped_headings = [
-            f"{first_comp.headings.values[hi]:.0f}"
-            for hi in all_indices if hi not in sig_indices
-        ]
-
         cm = report.consensus_by_dof.get(dof_upper)
         consensus_level = (
             (cm.consensus_level or cm.comparison_status)
             if cm else "UNKNOWN"
         )
+        comparisons = [pair.rao_comparisons[dof_name] for pair in report.pairwise_results.values()
+                       if dof_name in pair.rao_comparisons]
+        # A constant phase can prevent consensus even when pairwise
+        # differences are available. Only a failed pair lacks those metrics.
+        refused = any(c.refusal_reason for c in comparisons)
+        first_comp = getattr(solver_results[solver_names[0]].raos, dof_name)
+        sig_indices = []
+        skipped_headings = []
+        if refused:
+            # There may be no shared heading axis. Keep each solver's own
+            # columns for both the plots and the tables, including unique ones.
+            groups = []
+            for solver in solver_names:
+                comp = getattr(solver_results[solver].raos, dof_name)
+                angles = finite_values("headings", comp.headings.values)
+                indices = [i for i, angle in enumerate(angles) if headings is None
+                           or np.isclose(angle, headings, atol=1e-6, rtol=0).any()]
+                groups.append(([solver], indices))
+        else:
+            sig_indices = get_significant_heading_indices(
+                dof, solver_results, solver_names, headings,
+            )
+            groups = [(solver_names, sig_indices)]
+            skipped_headings = [
+                f"{first_comp.headings.values[hi]:.0f}"
+                for hi in get_heading_indices(first_comp, headings) if hi not in sig_indices
+            ]
+
         consensus_color = {
             "FULL": "#27ae60",
             "MAJORITY": "#f39c12",
@@ -175,8 +189,6 @@ def build_dof_report_sections(
             "REFUSED": "#7f8c8d",
         }.get(consensus_level, "#999")
 
-        comparisons = [pair.rao_comparisons[dof_name] for pair in report.pairwise_results.values()
-                       if dof_name in pair.rao_comparisons]
         rao_comp = max(comparisons, key=lambda c: c.max_phase_diff, default=None)
         mag_rms = max((c.magnitude_stats.rms_error for c in comparisons), default=0)
         max_mag_diff = max((c.max_magnitude_diff for c in comparisons), default=0)
@@ -204,22 +216,17 @@ def build_dof_report_sections(
             ],
             vertical_spacing=0.15,
         )
-        add_solver_traces(
-            fig, dof, headings, 1, 1, "amplitude",
-            show_legend=True, heading_indices=sig_indices,
-            solver_results=solver_results,
-            solver_names=solver_names,
-            x_axis=x_axis,
-            heading_x_axis=heading_x_axis,
-        )
-        add_solver_traces(
-            fig, dof, headings, 2, 1, "phase",
-            show_legend=False, heading_indices=sig_indices,
-            solver_results=solver_results,
-            solver_names=solver_names,
-            x_axis=x_axis,
-            heading_x_axis=heading_x_axis,
-        )
+        amp_rows, phase_rows = [], []
+        for names, indices in groups:
+            for row, kind in enumerate(("amplitude", "phase"), start=1):
+                add_solver_traces(
+                    fig, dof, headings, row, 1, kind,
+                    show_legend=row == 1, heading_indices=indices,
+                    solver_results=solver_results, solver_names=names,
+                    x_axis=x_axis, heading_x_axis=heading_x_axis,
+                )
+            amp_rows.extend(_compute_dof_amplitude_rows(dof, indices, solver_results, names))
+            phase_rows.extend(_compute_dof_phase_rows(dof, indices, solver_results, names))
         fig.update_xaxes(
             title_text=x_axis_label(x_axis, heading_x_axis), row=2, col=1,
         )
@@ -258,12 +265,6 @@ def build_dof_report_sections(
             div_id=f"plot_{dof_name}",
         )
 
-        amp_rows = _compute_dof_amplitude_rows(
-            dof, sig_indices, solver_results, solver_names,
-        )
-        phase_rows = _compute_dof_phase_rows(
-            dof, sig_indices, solver_results, solver_names,
-        )
         amp_table = _build_solver_column_table(
             amp_rows, "amplitude", solver_names,
         )
@@ -304,7 +305,8 @@ def build_dof_report_sections(
                 phase_diff_at_visible_heading=pd_heading_visible,
             )
 
-        if headings is not None and not heading_x_axis and len(sig_indices) < first_comp.headings.count:
+        if (not refused and headings is not None and not heading_x_axis
+                and len(sig_indices) < first_comp.headings.count):
             visible = []
             for comparison in comparisons:
                 first = report_component(solver_results[comparison.solver_a], dof_name)
@@ -321,6 +323,9 @@ def build_dof_report_sections(
                 obs += f"<p>Maximum phase difference at displayed headings {max(visible):.1f}&deg;.</p>"
             skipped_note += "<p>Heading filter applied.</p>"
 
+        rms_text = "Unavailable" if refused else f"{mag_rms:.4f}"
+        amplitude_text = "Unavailable" if refused else f"{max_mag_diff:.4f} {_AMPLITUDE_UNITS[dof]}"
+        phase_text = "Unavailable" if refused else f"{max_phase_diff:.1f} deg"
         parts.append(f"""
 <div class="dof-section" id="dof-{dof_name}">
   <h3 class="dof-title">{dof_cap}</h3>
@@ -334,10 +339,10 @@ def build_dof_report_sections(
         <tr><th>Metric</th><th>Value</th></tr>
         <tr><td>Magnitude correlation</td><td>{format_optional_correlation(mag_corr, magnitude_quality)}</td></tr>
         <tr><td>Phase correlation</td><td>{format_optional_correlation(phase_corr, phase_quality)}</td></tr>
-        <tr><td>Magnitude RMS error</td><td>{mag_rms:.4f}</td></tr>
+        <tr><td>Magnitude RMS error</td><td>{rms_text}</td></tr>
         <tr><td>Max amplitude diff</td>
-            <td>{max_mag_diff:.4f} {_AMPLITUDE_UNITS[dof]}</td></tr>
-        <tr><td>Max phase diff</td><td>{max_phase_diff:.1f} deg</td></tr>
+            <td>{amplitude_text}</td></tr>
+        <tr><td>Max phase diff</td><td>{phase_text}</td></tr>
       </table>
       <h4>Amplitude Comparison</h4>
       {amp_table}

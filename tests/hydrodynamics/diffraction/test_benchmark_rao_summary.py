@@ -419,3 +419,41 @@ def test_filtered_phase_report():
     html = build_dof_report_sections(report, results, list(results), "period", False, [0])
     assert "displayed headings 100.0&deg;" in html and "120.0 deg" in html
     assert "good phase agreement" not in html
+
+
+def test_difference_rejects_hz_on_equal_grid(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_rao_plots import plot_difference
+
+    results = _grid_results()
+    results["B"].raos.surge.frequencies.unit = "Hz"
+    with pytest.raises(ValueError, match="rad/s"):
+        plot_difference("A", results, list(results), tmp_path, "period", False)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, np.nan,
+                                 None, np.timedelta64(1, "s"), np.datetime64("NaT"),
+                                 1j, "bad"])
+def test_difference_refuses_missing_or_invalid_column(bad):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_rao_helpers import aligned_heading
+
+    results = _grid_results()
+    a, b = (r.raos.surge for r in results.values())
+    b.magnitude = b.magnitude.astype(object)
+    b.magnitude[:, 1] = [bad] * 5
+    with pytest.raises((TypeError, ValueError)):
+        aligned_heading(a, b, np.int32(90))
+
+
+def test_report_preserves_heading_refusal():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import MultiSolverComparator
+
+    results = _grid_results()
+    for dof in DOF:
+        getattr(results["B"].raos, dof.name.lower()).headings.values = np.array([0, 45])
+    report = MultiSolverComparator(results).generate_report()
+    html = build_dof_report_sections(report, results, list(results), "period", False)
+    assert "REFUSED" in html and "Comparison was refused" in html
+    assert "A H90" in html and "B H45" in html
+    assert "B H90" not in html and "A H45" not in html
+    assert "0.0000 m/m" not in html

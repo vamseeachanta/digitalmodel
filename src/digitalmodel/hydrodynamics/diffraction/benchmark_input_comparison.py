@@ -435,11 +435,13 @@ def build_semantic_equivalence_html(
         }
 
         def _comment_for(d: Dict[str, Any]) -> str:
+            """Describe a keyed comparison with a legacy level or taxonomy category."""
             key = d["key"]
             bare = key.split(".")[-1] if "." in key else key
-            return _KEY_COMMENTS.get(
-                bare, _LEVEL_DEFAULTS.get(d["level"], ""),
-            )
+            level = d.get("level")
+            if level is None and d.get("category") in ("physics_significant", "solver_mode_significant"):
+                level = "significant"
+            return _KEY_COMMENTS.get(bare, _LEVEL_DEFAULTS.get(level, ""))
 
         def _render_diff_table(
             items: List[Dict[str, Any]], title: str,

@@ -208,3 +208,21 @@ def test_generated_grid_and_direction_list(tmp_path):
     b = read_aqwa_basis(deck)
     assert b.frequencies_rad_s == pytest.approx([2*pi*f for f in (0.1, 0.2, 0.3)])
     assert b.headings_deg == (0, 45, 90)
+
+
+@pytest.mark.parametrize("count", [0, 2])
+def test_refuse_generated_point_masses(tmp_path, count):
+    deck = tmp_path / "mass.dat"
+    deck.write_text(f"          ELM1\n     1PMAS        19({count})(98000)(10)(20)\n END\n"
+                    "          MATE\n     1            10 8200\n END\n")
+    with pytest.raises(ValueError, match="PMAS"):
+        read_aqwa_basis(deck)
+
+
+@pytest.mark.parametrize("keyword", ["PERD", "HRTZ", "FREQ"])
+@pytest.mark.parametrize("value", [0, -1])
+def test_refuse_nonpositive_grid(tmp_path, keyword, value):
+    deck = tmp_path / "grid.dat"
+    deck.write_text(f"          FDR1\n     1{keyword}    1    1{value:10}\n END\n")
+    with pytest.raises(ValueError, match="positive"):
+        read_aqwa_basis(deck)

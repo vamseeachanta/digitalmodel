@@ -23,6 +23,8 @@ import re
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common import validate
+
 
 class AQWALISParser:
     """
@@ -78,25 +80,9 @@ class AQWALISParser:
         if pos is None:
             raise ValueError("Could not find added mass frequency table")
 
-        # Walk the table row by row rather than reading a fixed-size window.
-        # A window sized for a typical grid truncates a longer one, and reports
-        # the result as a short grid rather than as a failure.
-        # AQWA format: " 22.00   0.286  2.33E+06  2.93E+07..." — period,
-        # frequency, then twelve values in scientific notation. Requiring six of
-        # those is what distinguishes a data row from a header.
-        pattern = r'^\s*([\d.]+)\s+([\d.]+)\s+([+-]?[\d.]+[Ee][+-]?\d+)\s+([+-]?[\d.]+[Ee][+-]?\d+)\s+([+-]?[\d.]+[Ee][+-]?\d+)\s+([+-]?[\d.]+[Ee][+-]?\d+)\s+([+-]?[\d.]+[Ee][+-]?\d+)\s+([+-]?[\d.]+[Ee][+-]?\d+)'
-        row = re.compile(pattern)
-
         periods = []
         frequencies = []
-        for line in self._table_span(section_marker).splitlines():
-            match = row.match(line)
-            if match is None:
-                continue
-
-            period = float(match.group(1))
-            freq = float(match.group(2))
-
+        for period, freq, *_ in self._listing_rows(self._table_span(section_marker)):
             # Keep a sanity filter, but one wide enough not to discard physical
             # values. The previous bounds excluded exactly 0.100 rad/s, a common
             # choice for the lowest frequency, and any period beyond 100 s.
@@ -175,14 +161,24 @@ class AQWALISParser:
         return rest if page_boundary is None else rest[:page_boundary]
 
     @staticmethod
-    def _coefficient_rows(table_text):
+    def _listing_rows(table_text: str, *, rao: bool = False):
+        """Read positive T and omega, optional RAO heading and twelve finite fields."""
         for line in table_text.splitlines():
-            if not re.match(r"^\s*[\d.]+\s+[\d.]+\s+", line) or "E" not in line.upper():
+            if not re.match(r"^\s*[+-]?(?:[\d.]+|nan|inf)\s+[+-]?(?:[\d.]+|nan|inf)\s+", line, re.I):
                 continue
             fields = line.split()
-            if len(fields) != 14:
+            if rao:
+                if len(fields) not in (14, 15):
+                    raise ValueError(f"Incomplete RAO row: {line!r}")
+            elif len(fields) != 14:
                 raise ValueError("Expected twelve coefficients on one AQWA row")
-            yield float(fields[1]), [float(v) for v in fields[2:]]
+            values = validate.finite_values("AQWA row", [float(v) for v in fields]).tolist()
+            period = validate.positive("period", values[0])
+            freq = validate.positive("frequency", values[1])
+            # Half a printed place in T (0.01 s) and omega (0.001 rad/s).
+            if abs(period * freq - 2 * np.pi) > 0.005 * freq + 0.0005 * period + 0.005 * 0.0005:
+                raise ValueError(f"Inconsistent period {period} s at {freq} rad/s")
+            yield values
 
     def parse_added_mass_table(self) -> Dict[float, np.ndarray]:
         """
@@ -201,7 +197,7 @@ class AQWALISParser:
         table_text = self._table_span(section_marker)
 
         added_mass_dict = {}
-        for freq, coeffs in self._coefficient_rows(table_text):
+        for _, freq, *coeffs in self._listing_rows(table_text):
             # Build 6x6 symmetric matrix
             matrix = np.zeros((6, 6))
 
@@ -247,7 +243,7 @@ class AQWALISParser:
         table_text = self._table_span(section_marker)
 
         damping_dict = {}
-        for freq, coeffs in self._coefficient_rows(table_text):
+        for _, freq, *coeffs in self._listing_rows(table_text):
             # Build 6x6 symmetric matrix
             matrix = np.zeros((6, 6))
 
@@ -311,20 +307,12 @@ class AQWALISParser:
         rao_dict = {}
         current_heading = None
         dofs = ("surge", "sway", "heave", "roll", "pitch", "yaw")
-        for line in table_text.splitlines():
-            if not re.match(r"^\s*[\d.]+\s+[\d.]+\s+", line):
-                continue
-            fields = line.split()
-            if len(fields) not in (14, 15):
-                raise ValueError(f"Incomplete RAO row: {line!r}")
-            values = [float(field) for field in fields]
-            if not np.isfinite(values).all():
-                raise ValueError(f"Nonfinite RAO row: {line!r}")
+        for values in self._listing_rows(table_text, rao=True):
             freq = values[1]
             if len(values) == 15:
                 current_heading = values[2]
             if current_heading is None or not (0.01 < freq < 100 and -180 <= current_heading <= 180):
-                raise ValueError(f"RAO direction row outside the accepted range: {line!r}")
+                raise ValueError(f"RAO direction row outside the accepted range: {values!r}")
             key = (freq, current_heading)
             if key in rao_dict:
                 raise ValueError(f"Ambiguous repeated RAO row at {key}")
@@ -373,12 +361,14 @@ class AQWALISParser:
                 or headings differ from it, or the observed tables have
                 inconsistent grids.
         """
-        if expected_frequency_count is not None and (
-            isinstance(expected_frequency_count, bool)
-            or not isinstance(expected_frequency_count, int)
-            or expected_frequency_count <= 0
-        ):
-            raise ValueError("expected_frequency_count declaration must be a positive integer")
+        if expected_frequency_count is not None:
+            try:
+                validate.positive("expected_frequency_count", expected_frequency_count)
+                if not isinstance(expected_frequency_count, (int, np.integer)):
+                    raise TypeError
+            except (TypeError, ValueError) as exc:
+                raise ValueError("expected_frequency_count declaration must be a positive integer") from exc
+            expected_frequency_count = int(expected_frequency_count)
         declared_frequencies = self._declared_values(
             "expected_frequencies_rad_s", expected_frequencies_rad_s, positive=True)
         declared_headings = self._declared_values(
@@ -403,10 +393,6 @@ class AQWALISParser:
 
         try:
             frequencies, periods = self.extract_frequencies_and_periods()
-            for freq, period in zip(frequencies, periods):
-                # Half a printed place in T (0.01 s) and omega (0.001 rad/s).
-                if abs(period*freq - 2*np.pi) > 0.005*freq + 0.0005*period + 0.005*0.0005:
-                    raise ValueError(f"Inconsistent period {period} s at {freq} rad/s")
             if (expected_frequency_count is not None
                     and len(frequencies) != expected_frequency_count):
                 raise ValueError(
@@ -460,21 +446,20 @@ class AQWALISParser:
 
     @staticmethod
     def _declared_values(name: str, values, *, positive: bool) -> Optional[List[float]]:
-        """Validate a declared grid; reject an empty, non-numeric or duplicate one."""
+        """Require distinct finite entries and strictly positive frequencies."""
         if values is None:
             return None
         if isinstance(values, (str, bytes)):
             raise ValueError(f"{name} declaration must be a sequence of numbers")
-        out: List[float] = []
-        for value in values:
-            if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
-                raise ValueError(f"{name} declaration must contain only numbers")
-            value = float(value)
-            if not np.isfinite(value) or (positive and value <= 0):
-                raise ValueError(
-                    f"{name} declaration values must be finite"
-                    + (" and positive" if positive else ""))
-            out.append(value)
+        try:
+            grid = validate.finite_values(name, values)
+        except ValueError as exc:
+            raise ValueError(f"{name} declaration must contain only numbers, all finite") from exc
+        if grid.ndim != 1:
+            raise ValueError(f"{name} declaration must be a sequence of numbers")
+        if positive and np.any(grid <= 0):
+            raise ValueError(f"{name} declaration values must be positive")
+        out = grid.tolist()
         if not out:
             raise ValueError(f"{name} declaration must not be empty")
         if len(set(out)) != len(out):

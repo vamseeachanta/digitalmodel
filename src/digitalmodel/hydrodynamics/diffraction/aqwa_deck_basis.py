@@ -32,6 +32,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from digitalmodel.common.validate import positive
+
 __all__ = [
     "AmbiguousDeck",
     "AqwaBasis",
@@ -329,7 +331,9 @@ def read_aqwa_basis(
     Parameters
     ----------
     structure:
-        Which body to read. A deck defining exactly one structure needs no
+        Positive integer body number. Generated PMAS records must specify one
+        element. Frequencies and periods must be finite and positive.
+        A deck defining exactly one structure needs no
         argument. A deck defining several raises :class:`AmbiguousDeck` unless
         one is named, because every field below -- mass, inertia, mass node,
         coordinates, additional damping -- is per structure, and assembling
@@ -340,6 +344,11 @@ def read_aqwa_basis(
     text = path.read_text(errors="replace")
     lines = text.splitlines()
 
+    if structure is not None:
+        number = positive("structure", structure)
+        if not number.is_integer():
+            raise ValueError("structure must be a positive integer")
+        structure = int(number)
     present = structures_in_deck(path)
     if structure is None:
         if len(present) > 1:
@@ -417,7 +426,9 @@ def read_aqwa_basis(
             refs = re.findall(r"\(\s*(\d+)\s*\)", line)
             if stray or len(refs) != 4 or material is not None:
                 raise AmbiguousDeck("Cannot resolve a single PMAS topology")
-            _, cog_node, material, geometry = map(int, refs)
+            count, cog_node, material, geometry = map(int, refs)
+            if count != 1:
+                raise AmbiguousDeck("Only one generated PMAS element is supported")
         elif keyword == "PMAS" and mine:
             # node, then six inertia terms, in ten-column fields.
             fields = _column_fields(raw, 7)
@@ -450,11 +461,12 @@ def read_aqwa_basis(
                 headings.extend(record_values(raw, len(headings)))
             else:
                 for value in record_values(raw, len(freqs)):
+                    value = positive(keyword, value)
                     if keyword == "HRTZ":
                         value *= 2 * math.pi
                     elif keyword == "PERD":
                         value = 2 * math.pi / value
-                    freqs.append(value)
+                    freqs.append(positive("angular frequency", value))
         # SSTF: AQWA Reference Manual 2025 R1, section 11.7.1. Retain
         # legacy FISK readback for existing repository evidence only.
         elif keyword in ("FIDP", "FISK", "SSTF") and mine:

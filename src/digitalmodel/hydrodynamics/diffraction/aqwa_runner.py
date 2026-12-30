@@ -28,6 +28,7 @@ checks, and environments without an AQWA license.
 
 from __future__ import annotations
 
+import filecmp
 import logging
 import os
 import platform
@@ -782,15 +783,18 @@ class AQWARunner:
         come from :meth:`_planned_mesh_destinations`, so two bodies whose
         meshes share a basename in different folders are both kept (#5004).
 
-        Returns list of destination paths.
+        Returns destination paths. Existing copies must match the source bytes.
+        Exclusive creation protects unrelated files, including suffixed decks.
         """
         copied: list[Path] = []
         for body_name, mesh_source, dest in self._planned_mesh_destinations(
             spec, output_dir, spec_dir=spec_dir
         ):
             if mesh_source.exists():
-                if not dest.exists() or not dest.samefile(mesh_source):
-                    shutil.copy2(mesh_source, dest)
+                if not (dest.is_file() and filecmp.cmp(mesh_source, dest, shallow=False)):
+                    with mesh_source.open("rb") as source, dest.open("xb") as target:
+                        shutil.copyfileobj(source, target)
+                    shutil.copystat(mesh_source, dest)
                 if dest.name != mesh_source.name:
                     logger.info(
                         "Mesh '%s' for body '%s' packaged as '%s' "

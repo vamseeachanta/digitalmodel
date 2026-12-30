@@ -387,3 +387,12 @@ def test_aqwa_raw_phase_is_lag():
     results = {"AQWA": _make_solver_results("AQWA")}
     html = build_input_comparison_html(["AQWA"], results, {})
     assert "AQWA (lag)" in html and "6954" not in html
+
+
+def test_taxonomy_only_significant_difference():
+    for category in ("physics_significant", "solver_mode_significant"):
+        diff = dict(key="WaterDepth", category=category, owd=100, spec=50)
+        meta = {"A": {"_semantic_equivalence": {"diffs": [diff]}}}
+        html = build_semantic_equivalence_html(["A"], meta)
+        assert "1 SIGNIFICANT" in html and "Solver parameter difference" in html
+        assert "WaterDepth" in html and "<td>100</td><td>50</td>" in html

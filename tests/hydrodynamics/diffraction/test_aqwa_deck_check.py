@@ -498,3 +498,37 @@ def test_complete_phase_exponent(tmp_path):
     path = _sample_listing(tmp_path)
     path.write_text(path.read_text().replace("-24.00", "-2.40E+01"))
     assert AQWALISParser(path).parse_all()["raos"][0.4, 90]["yaw"][1] == -24
+
+
+@pytest.mark.parametrize(("old", "new", "reason"), [
+    ("8.20E+07", "NaN", "finite"),
+    ("3.80E+06", "inf", "finite"),
+    ("20.94   0.300   1.20E+06", "10.00   0.300   1.20E+06", "period"),
+    ("20.94   0.300     90.00", "10.00   0.300     90.00", "period"),
+])
+def test_checked_rows_require_valid_data(tmp_path, old, new, reason):
+    path = _sample_listing(tmp_path)
+    deck = _deck(tmp_path, frequencies=(0.3, 0.4, 0.5, 0.6, 0.7), headings=(0, 90, 180))
+    assert parse_listing_with_deck(path, deck)["deck_check"]["status"] == CHECKED
+    path.write_text(path.read_text().replace(old, new, 1))
+    with pytest.raises(ValueError, match=reason):
+        parse_listing_with_deck(path, deck)
+
+
+def test_numpy_listing_count(tmp_path):
+    import numpy as np
+    from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import AQWALISParser
+
+    parser = AQWALISParser(_sample_listing(tmp_path))
+    assert len(parser.parse_all(expected_frequency_count=np.int32(5))["frequencies"]) == 5
+    with pytest.raises(ValueError):
+        parser.parse_all(expected_frequency_count=np.timedelta64(5, "s"))
+
+
+def test_listing_declaration_rejects_time_values(tmp_path):
+    import numpy as np
+    from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import AQWALISParser
+
+    parser = AQWALISParser(_sample_listing(tmp_path))
+    with pytest.raises(ValueError, match="only numbers"):
+        parser.parse_all(expected_headings_deg=[0, np.timedelta64(90, "ns"), 180])

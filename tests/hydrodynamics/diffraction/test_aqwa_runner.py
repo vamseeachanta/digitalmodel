@@ -967,3 +967,20 @@ def test_deck_mesh_collision(tmp_path, ship_raos_spec_path, local):
         assert "DPTH" in result.input_file.read_text()
         assert result.mesh_files[0].read_bytes() == b"source mesh"
     assert mesh.read_bytes() == b"source mesh"
+
+
+def test_mesh_preserves_existing_suffixed_deck(tmp_path, ship_raos_spec_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    other = out / "run_2.dat"
+    other.write_bytes(b"another deck")
+    mesh = tmp_path / "run.dat"
+    mesh.write_bytes(b"external mesh")
+    spec = _load_spec(ship_raos_spec_path)
+    spec.metadata.project = "run"
+    spec.vessel.geometry.mesh_file = str(mesh)
+    spec.vessel.geometry.mesh_format = "aqwa_dat"
+    runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+    with pytest.raises(FileExistsError):
+        runner.prepare(spec)
+    assert other.read_bytes() == b"another deck"

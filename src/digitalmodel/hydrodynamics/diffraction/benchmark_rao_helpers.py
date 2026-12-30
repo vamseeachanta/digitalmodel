@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import plotly.graph_objects as go
 
+from digitalmodel.common.validate import finite, finite_values, non_negative_values
 from digitalmodel.hydrodynamics.diffraction.benchmark_helpers import (
     DOF_ORDER,
     _AMPLITUDE_UNITS,
@@ -42,24 +43,42 @@ def report_component(result, dof_name: str) -> RAOComponent:
 
 
 def heading_column(component, heading):
-    indices = np.flatnonzero(np.isclose(component.headings.values, heading, atol=1e-6, rtol=0))
+    """Find a unique finite degree heading on a finite degree axis."""
+    heading = finite("heading", heading)
+    headings = finite_values("headings", component.headings.values)
+    if headings.ndim != 1 or getattr(component.headings, "unit", "deg") != "deg":
+        raise ValueError("Expected a vector of headings in degrees")
+    indices = np.flatnonzero(np.isclose(headings, heading, atol=1e-6, rtol=0))
     if len(indices) != 1:
         raise ValueError(f"Expected one response at heading {heading} degrees")
     return int(indices[0])
 
 
 def aligned_heading(first, second, heading):
-    """Match the physical heading before interpolating complex responses."""
+    """Compare a degree heading on positive rad/s grids with finite phase
+    and nonnegative finite magnitudes. Legacy axes default to rad/s.
+    """
     from digitalmodel.hydrodynamics.diffraction.benchmark_abscissa import (
         InsufficientSampling, align_responses,
     )
 
-    i, j = heading_column(first, heading), heading_column(second, heading)
-    a, b = first.frequencies.values, second.frequencies.values
+    samples = []
+    for component in (first, second):
+        if getattr(component.frequencies, "unit", "rad/s") != "rad/s":
+            raise ValueError("RAO frequency unit must be rad/s")
+        column = heading_column(component, heading)
+        grid = finite_values("frequency", component.frequencies.values)
+        if grid.ndim != 1 or not grid.size or np.any(grid <= 0):
+            raise ValueError("Expected positive RAO frequencies")
+        magnitude = non_negative_values("magnitude", component.magnitude)
+        phase = finite_values("phase", component.phase)
+        if magnitude.shape != (grid.size, len(component.headings.values)) or phase.shape != magnitude.shape:
+            raise ValueError("RAO response shape must match frequency and heading axes")
+        samples.append((grid, magnitude[:, column], phase[:, column]))
+    (a, ma, pa), (b, mb, pb) = samples
     if np.array_equal(a, b):
-        return a, first.magnitude[:, i], second.magnitude[:, j], first.phase[:, i], second.phase[:, j]
-    aligned = align_responses(a, first.magnitude[:, i], first.phase[:, i],
-                              b, second.magnitude[:, j], second.phase[:, j])
+        return a, ma, mb, pa, pb
+    aligned = align_responses(a, ma, pa, b, mb, pb)
     if isinstance(aligned, InsufficientSampling):
         raise ValueError("Insufficient sampling for RAO differences")
     return (aligned.frequencies, aligned.first.magnitude, aligned.second.magnitude,
