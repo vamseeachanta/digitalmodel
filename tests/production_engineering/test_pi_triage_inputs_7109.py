@@ -1,9 +1,9 @@
 """F15 of the production_engineering module report (#7109): triage refuses invalid test records.
 
 A NaN choke compared as equal (``abs(nan - x) > tol`` is False), so the
-triage went on to diagnose skin damage from an unrecorded choke. A water cut
-outside 0 to 1 and a negative GOR were also accepted and passed the mobility
-step. Each now raises ValueError before any diagnosis.
+triage went on to diagnose skin damage from an unrecorded choke. At 800 STB/d after
+1000 STB/d, a water cut of 1.5 or a GOR of -100 scf/STB was accepted
+and triggered mobility_change at step 3. Each now raises ValueError before any diagnosis.
 """
 
 import math
