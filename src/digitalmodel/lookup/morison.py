@@ -245,7 +245,8 @@ def wave_state(height_m: float, period_s: float, depth_m: float, current_m_s: fl
     if key in _WAVES:
         return _WAVES[key]
     profile = PROFILE_RULES["slab"](c, d)
-    t_app, _, vi = apparent_period(t, d, profile.speed)
+    # A slab has exactly V_i = c. Profile quadrature misses the surface in deep water.
+    t_app, _, vi = apparent_period(t, d, c)
     ch = select_theory(h, t_app, d)
     state = {"wave": None, "region": ch.region, "method": ch.method, "t_app": t_app, "v_i": vi,
              "h_over_hb": ch.relative_height, "ursell": ch.ursell, "converged": True, "order_warning": False,
@@ -273,8 +274,18 @@ def wave_state(height_m: float, period_s: float, depth_m: float, current_m_s: fl
     return state
 
 
+def _depth_order(wave) -> int:
+    # Drag decays as exp(2kz). Gauss node spacing near the surface scales
+    # as d/n², so keep kd/n² <= 1/16 even for short waves in deep water.
+    kd = wave.k * wave.depth
+    if not 0 < kd <= 1024**2 / 16:
+        raise ValueError("wave period and depth exceed the 1024-point integration limit")
+    return max(64, math.ceil(4 * math.sqrt(kd)))
+
+
 def _peaks(state: dict, diameter: float, cd: float, cm: float) -> tuple[float, float]:
-    ld = morison_member_load(state["wave"], diameter, cd, cm, n_phase=N_PHASE, **state["load_kw"])
+    ld = morison_member_load(state["wave"], diameter, cd, cm, n_phase=N_PHASE,
+                             n_z=_depth_order(state["wave"]), **state["load_kw"])
     return validate.finite("base shear", ld.base_shear), validate.finite("moment", ld.overturning_moment)
 
 
@@ -314,6 +325,8 @@ def coeff_cell(diameter_m: float, cd: float, cm: float, *, case: str = "referenc
     term alone (Cd 0, Cm), ``total_*`` both. ``combination`` is the total
     shear over the larger single-term shear (1 when one term is zero).
     """
+    if not isinstance(case, str) or case not in COEFF_CASES:
+        raise ValueError(f"case must be one of {list(COEFF_CASES)}")
     h, t, d, c, stretch = COEFF_CASES[case]
     st = wave_state(h, t, d, c, stretch)
     D, cd, cm = _f(diameter_m, "diameter_m"), _f(cd, "cd"), _f(cm, "cm")
@@ -400,7 +413,7 @@ def pile_cell(height_m: float, period_s: float, depth_m: float, diameter_m: floa
     dr = morison_pile_load(h, t, d, D, cd, 0.0, n_phase=PILE_PHASES)
     ine = morison_pile_load(h, t, d, D, 0.0, cm, n_phase=PILE_PHASES)
     wave = make_wave("airy", h, t, d)
-    m = morison_member_load(wave, D, cd, cm, n_phase=N_PHASE)
+    m = morison_member_load(wave, D, cd, cm, n_phase=N_PHASE, n_z=_depth_order(wave))
     loads = {
         "shear_kn": tot["base_shear_kn"], "moment_knm": tot["mudline_moment_knm"],
         "drag_shear_kn": dr["base_shear_kn"], "drag_moment_knm": dr["mudline_moment_knm"],
@@ -442,7 +455,14 @@ def _grid(kind: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) 
     for key in _GRID_KEYS[kind]:
         axis = _RENAME.get(key, key)
         # sweep converts coordinates to float before calling the cell.
-        out[axis] = [_checked(axis, v) for v in over.pop(axis, AXES[key])]
+        nodes = over.pop(axis, AXES[key])
+        if isinstance(nodes, (str, bytes, bytearray, memoryview, Mapping)):
+            raise ValueError(f"{axis} must be a sequence of numeric nodes")
+        try:
+            values = iter(nodes)
+        except TypeError as exc:
+            raise ValueError(f"{axis} must be a sequence of numeric nodes") from exc
+        out[axis] = [_checked(axis, v) for v in values]
     if over:
         raise ValueError(f"unknown {kind} grid axes: {list(over)}")
     return out
@@ -788,4 +808,10 @@ def lookup_load(table: Table, outputs: Optional[Sequence[str]] = None, **point: 
     for a, axis in table.axes.items():
         if a not in result.outside_grid and not axis[0] <= point[a] <= axis[-1]:
             result.outside_grid.append(a)
+    # A straight line through U|U| or D² can reverse drag plus inertia.
+    # Preserve node values, output selection and all grid diagnostics.
+    if (table.meta.get("table") == "instant" and result.trusted
+            and any(clean[a] not in table.axes[a] for a in ("velocity_m_s", "diameter_m"))):
+        exact = instant_cell(**clean)
+        result.values = {key: exact[key] for key in result.values}
     return result
