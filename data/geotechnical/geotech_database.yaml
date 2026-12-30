@@ -9,18 +9,27 @@ meta:
   - row_id: P05
     field: locator
     reason: 'the note''s "Sec 3" is wrong; the value is printed in Sec 2.4 and Sec 4.4 (after-merge read of #7450)'
+  - row_id: P06
+    field: locator
+    reason: S01 gives the typical value in Sec 2.4
+  - row_id: P07
+    field: locator
+    reason: S01 gives the typical value in Sec 2.4
+  - row_id: P08
+    field: locator
+    reason: S01 gives the typical value in Sec 2.4
   - row_id: P30
     field: site_or_region
-    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from the report''s site data (after-merge read of #7450)'
+    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from Fig. 1 site data (after-merge read of #7450)'
   - row_id: P31
     field: site_or_region
-    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from the report''s site data (after-merge read of #7450)'
+    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from Fig. 1 site data (after-merge read of #7450)'
   - row_id: P32
     field: site_or_region
-    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from the report''s site data (after-merge read of #7450)'
+    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from Fig. 1 site data (after-merge read of #7450)'
   - row_id: P33
     field: site_or_region
-    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from the report''s site data (after-merge read of #7450)'
+    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from Fig. 1 site data (after-merge read of #7450)'
   unstated_terms_rows: 27
   unstated_terms_statement: '27 of the 60 rows rest on sources whose reuse terms are "not stated".'
   description: 'First geotechnical parameter database: sources and parameters; gaps and exclusions retained.'
@@ -240,7 +249,7 @@ parameters:
   site_or_region: Onsøy
   depth_range: as P02
   source_id: S01
-  locator: Sec 3
+  locator: Sec 2.4
   licence: BY
   confidence_grade: A
 - row_id: P07
@@ -252,7 +261,7 @@ parameters:
   site_or_region: Onsøy
   depth_range: as P03
   source_id: S01
-  locator: Sec 3
+  locator: Sec 2.4
   licence: BY
   confidence_grade: A
 - row_id: P08
@@ -264,7 +273,7 @@ parameters:
   site_or_region: Onsøy
   depth_range: as P03
   source_id: S01
-  locator: Sec 3
+  locator: Sec 2.4
   licence: BY
   confidence_grade: A
 - row_id: P09
