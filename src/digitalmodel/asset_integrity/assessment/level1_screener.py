@@ -33,6 +33,8 @@ from __future__ import annotations
 import math
 from numbers import Real
 
+import numpy as np
+
 from digitalmodel.common.limits import within_limit
 
 _SUPPORTED_CODES = {"B31.8", "B31.4", "ASME_VIII_DIV1"}
@@ -203,7 +205,8 @@ class Level1Screener:
 
 def _positive_finite(value, name: str) -> float:
     """Return ``value`` as a float; reject booleans, non-finite and nonpositive."""
-    if isinstance(value, bool) or not isinstance(value, Real):
+    # NumPy durations are Real and can cast to raw nanosecond counts.
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a finite positive number; got {value!r}")
     value = float(value)
     if not math.isfinite(value) or value <= 0.0:
@@ -213,7 +216,7 @@ def _positive_finite(value, name: str) -> float:
 
 def _nonnegative_finite(value, name: str) -> float:
     """Return ``value`` as a float; reject booleans, non-finite and negative."""
-    if isinstance(value, bool) or not isinstance(value, Real):
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a finite nonnegative number; got {value!r}")
     value = float(value)
     if not math.isfinite(value) or value < 0.0:
