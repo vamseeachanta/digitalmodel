@@ -274,6 +274,48 @@ def test_header_only_csv_requires_columns_even_without_rows(tmp_path):
     assert strict.validate(pd.DataFrame({"wall": [np.int32(10)]}), "wall.json")
 
 
+@pytest.mark.parametrize("wall", [
+    {"allOf": [{"type": "number"}, {"exclusiveMinimum": 0}]},
+    {"allOf": [{"$ref": "#/$defs/count"}, {"minimum": 1}]},
+    {"allOf": [False]},
+])
+def test_header_only_composed_property(tmp_path, wall):
+    schema = {"type": "object", "required": ["name", "wall"],
+              "$defs": {"count": {"type": "integer"}},
+              "properties": {"name": {"type": "string"}, "wall": wall}}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    path = tmp_path / "wall.csv"
+    path.write_text("name,wall\n")
+    strict = SchemaValidator(tmp_path, strict=True)
+    catalog = DataCatalog(tmp_path / "catalog.yml", schema_dir=tmp_path)
+    catalog.add_entry(CatalogEntry("wall", "wall.csv", "csv", "1", "Wall", schema="wall.json"))
+    with pytest.raises(SchemaValidationError, match="header"):
+        strict.validate(pd.read_csv(path), "wall.json")
+    with pytest.warns(UserWarning, match="header"), pytest.raises(SchemaValidationError):
+        catalog.load("wall", validate=True)
+
+    schema["required"] = ["name"]
+    (tmp_path / "optional.json").write_text(json.dumps(schema))
+    if wall["allOf"] == [False]:
+        with pytest.raises(SchemaValidationError):
+            strict.validate(pd.read_csv(path), "optional.json")
+        return
+    assert strict.validate(pd.read_csv(path), "optional.json")
+    with pytest.raises(SchemaValidationError):
+        strict.validate(pd.DataFrame({"name": ["A"], "wall": [np.nan]}), "wall.json")
+    assert strict.validate(pd.DataFrame({"name": ["A"], "wall": [np.int32(1)]}), "wall.json")
+
+
+@pytest.mark.parametrize("keyword", ["anyOf", "oneOf"])
+def test_composed_nullable_header_allows_missing_values(tmp_path, keyword):
+    wall = {keyword: [{"type": "number"}, {"type": "null"}]}
+    schema = {"required": ["wall"], "properties": {"wall": {"allOf": [wall]}}}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    strict = SchemaValidator(tmp_path, strict=True)
+    assert strict.validate(pd.DataFrame(columns=["wall"]), "wall.json")
+    assert strict.validate(pd.DataFrame({"wall": [None]}), "wall.json")
+
+
 @pytest.mark.parametrize("contract", [
     {"allOf": [{"required": ["wall"]}]},
     {"$defs": {"fields": {"required": ["wall"]}}, "$ref": "#/$defs/fields"},

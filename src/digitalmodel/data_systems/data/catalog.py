@@ -157,7 +157,8 @@ class SchemaValidator:
                 fields must be finite reals. Missing cells require a nullable
                 schema. An empty frame must satisfy column requirements, including
                 alternatives and explicit column bans. A required number or
-                integer measurement needs at least one row.
+                integer measurement needs at least one row, including when
+                declared by a property subschema in allOf.
             schema_name: Nonblank name of a JSON schema file.
 
         Returns:
@@ -188,12 +189,17 @@ class SchemaValidator:
                     measurements.add(instance)
                 return ()
 
+            # A marker has no literal value. Let jsonschema apply composition
+            # and references, but accept a nullable alternative before testing
+            # the marker, which would otherwise match every declared type.
             cls = extend(cls, {
-                key: lambda v, rule, obj, schema, check=check: (
-                    () if type(obj) is object else check(v, rule, obj, schema)
+                key: lambda v, rule, obj, schema, key=key, check=check: (
+                    () if type(obj) is object and (
+                        key in {"const", "enum"} or v.evolve(schema=schema).is_valid(None)
+                    ) else check(v, rule, obj, schema)
                 )
                 for key, check in cls.VALIDATORS.items()
-                if key not in {"$ref", "$dynamicRef", "$recursiveRef", "type"}
+                if key in {"const", "enum", "anyOf", "oneOf"}
             } | {"type": column_type})
             records = [header]
         elif isinstance(data, pd.DataFrame):

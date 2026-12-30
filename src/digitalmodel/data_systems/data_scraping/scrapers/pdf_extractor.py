@@ -175,6 +175,8 @@ class PDFExtractor:
             df: PDF table with finite real measurements or complete numeric
                 tokens. A comma that cannot group thousands establishes decimal
                 commas for that column. Conflicting separators fail the batch.
+                Metre dimensions also reject a lone ambiguous comma group
+                unless the column establishes decimal commas.
             continuations: Further tables from the same PDF, with the same
                 input domain. Match measurements by name and occurrence.
 
@@ -199,7 +201,7 @@ class PDFExtractor:
 
         aliases = {alias: key for key, names in column_mappings.items() for alias in names}
         tables = [table.copy() for table in (df, *continuations)]
-        sources: dict[str, list[pd.DataFrame]] = {}
+        sources: dict[tuple[str, str], list[pd.DataFrame]] = {}
         for table in tables:
             names = []
             for col in table.columns:
@@ -211,12 +213,12 @@ class PDFExtractor:
                     suffix += 1
                 names.append(name)
                 if key in column_mappings and key != "product_name":
-                    sources.setdefault(name, []).append(table)
+                    sources.setdefault((key, name), []).append(table)
             table.columns = names
 
         # Validate before concatenation. A column absent from a different
         # table is not a missing measurement in a table that has the column.
-        for name, frames in sources.items():
+        for (key, name), frames in sources.items():
             cells = [cell.strip() if isinstance(cell, str) else cell
                      for frame in frames for cell in frame[name]]
             values = [number(cell, decimal_comma=False) if isinstance(cell, str) else cell
@@ -228,6 +230,13 @@ class PDFExtractor:
                     raise ValueError(f"Inconsistent decimal commas in {name}")
                 values = [number(cell.replace(",", ".")) if isinstance(cell, str) else cell
                           for cell in cells]
+            elif key.endswith("_m") and any(
+                isinstance(cell, str) and cell.count(",") == 1 and "." not in cell
+                for cell in cells
+            ):
+                # Both 1.25 m and 1250 m can be printed as 1,250. Do not
+                # publish a guessed scale or borrow another column's format.
+                raise ValueError(f"Ambiguous comma in {name}")
             numbers = finite_values(name, values)
             for frame in frames:
                 frame[name] = numbers[:len(frame)]

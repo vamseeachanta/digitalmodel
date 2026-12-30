@@ -364,6 +364,39 @@ def test_continued_pdf_uses_one_convention_per_measurement(pdf_batch, reverse):
     assert saved.sort_values("product_name").diameter_m.tolist() == [0.75, 0.9, 1.25, 1.5]
 
 
+def test_ambiguous_pdf_metres_preserve_directory_csv(tmp_path, monkeypatch):
+    extractor = PDFExtractor(tmp_path)
+    (tmp_path / "cone.pdf").touch()
+    target = tmp_path / f"fenders_extracted_{pd.Timestamp.now():%Y%m%d}.csv"
+    # The source millimetres give 1250 / 1000 and 1500 / 1000 metres.
+    original = b"product_name,diameter_m\nA,1.25\nB,1.5\n"
+    target.write_bytes(original)
+    table = pd.DataFrame({
+        "Model": ["A", "B"], "Diameter (m)": ["1,250", "1,500"],
+        "Diameter (mm)": ["1250", "1500"], "Length (m)": ["2,5", "3,0"],
+    })
+    monkeypatch.setattr(extractor, "find_specification_tables", lambda path: [table])
+    with pytest.raises(ValueError, match="diameter_m"):
+        extractor.process_directory(tmp_path)
+    assert target.read_bytes() == original
+
+    table["Diameter (m)"] = ["1.25", "1.5"]
+    extractor.process_directory(tmp_path)
+    saved = pd.read_csv(target)
+    assert saved.diameter_m.tolist() == [1.25, 1.5]
+    assert saved.length_m.tolist() == [2.5, 3.0]
+
+
+def test_ambiguous_repeated_pdf_dimension_stops_batch(pdf_batch):
+    page, target = pdf_batch
+    page.extract_tables.return_value = [
+        [["Model", "Length", "Length (m)"], ["A", np.int32(2), "1,250"]]
+    ]
+    with pytest.raises(SystemExit, match="Extraction failed"):
+        batch.main()
+    assert target.read_text() == "reaction_force_kn_2\n1250\n"
+
+
 def test_conflicting_continued_pdf_preserves_catalogue(pdf_batch):
     page, target = pdf_batch
     page.extract_tables.return_value = [
