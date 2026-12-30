@@ -25,8 +25,13 @@
     "revision": "E"
   },
   {
-    "change": "The catenary result adds a sourced caution about wind loading. The calculated values and strength checks are unchanged.",
+    "change": "Use the full frictionless line in the elastic term, distinguish suspended projection from anchor reach and reject simultaneous tension options.",
     "date": "2026-12-27",
     "revision": "F"
+  },
+  {
+    "change": "The catenary result adds a sourced caution about wind loading. The calculated values and strength checks are unchanged.",
+    "date": "2026-12-30",
+    "revision": "G"
   }
 ]

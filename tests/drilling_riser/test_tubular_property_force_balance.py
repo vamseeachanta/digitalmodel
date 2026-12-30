@@ -18,8 +18,7 @@ tension helper subtracts the supplied service weight from the top tension.
 Input gaps: the standard clause, material provenance, gravity, fluid density,
 empirical weight factors and source load boundaries need caller evidence.
 The existing measured path embeds rounded conversions. Strict expected
-failures expose its exact-mass and stiffness-identity discrepancies and the
-section helper's missing input guards; existing implementations are unchanged.
+failures cover rounded mass conversion and wet mass above dry mass.
 The geometry size checks and explicit length boundary are tested separately.
 
 Limits and what is left: no native simulation, overpull/tensioner assembly,
@@ -250,7 +249,6 @@ def test_section_api_input_guard(od_m, id_m, modulus_pa, poisson):
         section_properties(od_m, id_m, modulus_pa, poisson)
 
 
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason="Existing geometry size checks do not reject infinite diameter")
-def test_geometry_finite_input_guard_gap():
+def test_geometry_rejects_infinite_diameter():
     with pytest.raises(ValueError):
         PipeSection(float("inf"), 0.05)
