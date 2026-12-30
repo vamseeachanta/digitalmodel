@@ -24,11 +24,13 @@ testable and wired end to end.
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 from typing import Any
 
 import pandas as pd
 
+from digitalmodel.common import validate
 from digitalmodel.parametric.atlas import Atlas, Axis
 
 
@@ -51,7 +53,28 @@ def build_library_atlas(
     within a case.
     """
     axes = [Axis(name=key_axis, values=list(key_values)), *continuous_axes]
-    grid = pd.DataFrame(records)
+    names = [ax.name for ax in axes]
+    if len(set(names + [response])) != len(names) + 1:
+        raise ValueError("Library axes and response must have distinct names")
+    if not key_values or len(set(key_values)) != len(key_values):
+        raise ValueError("Library cases must be nonempty and distinct")
+    # Check values before pandas can coerce a Boolean to a numeric sample.
+    rows = []
+    for record in records:
+        if not all(name in record for name in [*names, response]):
+            raise ValueError("Incomplete solver record")
+        row = dict(record)
+        row[response] = validate.finite(response, record[response])
+        for ax in continuous_axes:
+            value = record[ax.name]
+            row[ax.name] = validate.finite(ax.name, float(value) if isinstance(value, str) else value)
+        rows.append(row)
+    expected = set(itertools.product(key_values, *(ax.grid for ax in continuous_axes)))
+    actual = {tuple(row[name] for name in names) for row in rows}
+    if actual != expected or len(rows) != len(expected):
+        raise ValueError("Expected exactly one solver record per declared grid point")
+    rows.sort(key=lambda row: tuple(row[name] for name in names))
+    grid = pd.DataFrame(rows)
 
     coverage = {
         "key_axis": key_axis,
@@ -70,7 +93,7 @@ def build_library_atlas(
     }
     blob = json.dumps(
         {"axes": [a.to_dict() for a in axes], "solver": solver,
-         "cases": list(key_values)},
+         "cases": list(key_values), "response": response, "records": rows},
         sort_keys=True,
     )
     atlas_id = hashlib.sha256(blob.encode()).hexdigest()[:12]
