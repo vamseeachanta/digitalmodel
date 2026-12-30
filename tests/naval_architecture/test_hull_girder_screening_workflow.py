@@ -460,7 +460,7 @@ def test_exported_weight_at_rounded_midship_step(tmp_path, length, count):
     cfg = _cfg(tmp_path, length_m=length, n_stations=np.int32(count), frames=[],
                allowables={}, weights={"lightship": loads, "tanks": [], "point_weights": []})
     result = router(cfg)["hull_girder_screening"]
-    with open(result["stations_csv"], newline="") as stream:
+    with open(result["stations_csv"], encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     x = [float(row["x_m"]) for row in rows]
     density = [float(row["weight_per_m_t"]) for row in rows]
