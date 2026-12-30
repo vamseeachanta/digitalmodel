@@ -4176,33 +4176,33 @@ families:
     body_sha256: 49d76c2b5485fd852375c4260a82cf02cd3e3af8819ab63ab2bb01054adde08c
   - path: &a40d72a877a src/digitalmodel/structural/analysis/wall_thickness_parametric.py
     symbol: ParametricSweep.run
-    line: 84
+    line: 87
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: c52e5a175ca3ddf923cde82b4c698260dcad327b690a872e6cdba17fc3616825
-    body_sha256: fa67571ea5980e9265c7022fddab7fbfa274961112dd20f0d52ec5c63b0d873d
+    file_sha256: eabe72574831af5abcb0673f7199c6560c3787c135e62424953cdf9258a3b1c3
+    body_sha256: f355daf876e88640312cff3d03be375cde8be8f555dd865ff3c9249f1f6e8cca
   - path: &a0fb54ac2b4 src/digitalmodel/structural/analysis/wall_thickness_phases.py
     symbol: PipelinePhase.to_design_loads
-    line: 153
+    line: 156
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: ef4392a714e75ba1a653e983a7c019e4090a78baea941b453da722e102bcfb8f
+    file_sha256: 6c97c98a285f9e177c9991a31ef93321ebf7fcaeded3e07759ec454943ec96b5
     body_sha256: f432c7badf817526cb34cb88a74d0f628127e41e7db37f6e5d53f2cba6929cfc
   - path: *a0fb54ac2b4
     symbol: create_standard_phases
-    line: 168
+    line: 171
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: ef4392a714e75ba1a653e983a7c019e4090a78baea941b453da722e102bcfb8f
+    file_sha256: 6c97c98a285f9e177c9991a31ef93321ebf7fcaeded3e07759ec454943ec96b5
     body_sha256: afe1d549ea20a5a83e7598c715083ae094806c93f3db6d1d8ed056e0f360d29f
   - path: src/digitalmodel/structural/fatigue_apps/examples/load_scaling_runner.py
     symbol: LoadScalingProcessor.process_all_conditions
@@ -24743,18 +24743,18 @@ families:
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: c52e5a175ca3ddf923cde82b4c698260dcad327b690a872e6cdba17fc3616825
+    file_sha256: eabe72574831af5abcb0673f7199c6560c3787c135e62424953cdf9258a3b1c3
     table_name: API_5L_GRADES
   - path: *a40d72a877a
     symbol: ParametricSweep.run
-    line: 84
+    line: 87
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: c52e5a175ca3ddf923cde82b4c698260dcad327b690a872e6cdba17fc3616825
-    body_sha256: fa67571ea5980e9265c7022fddab7fbfa274961112dd20f0d52ec5c63b0d873d
+    file_sha256: eabe72574831af5abcb0673f7199c6560c3787c135e62424953cdf9258a3b1c3
+    body_sha256: f355daf876e88640312cff3d03be375cde8be8f555dd865ff3c9249f1f6e8cca
   - path: &aa5bba57b53 src/digitalmodel/subsea/catenary_riser/models.py
     symbol:
     line: 57
@@ -27257,53 +27257,53 @@ families:
   implementations:
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_clay
-    line: 196
+    line: 202
     kind: function
     what: Calculates clay shaft resistance from adhesion and undrained strength.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce
-    body_sha256: b9d594f36cb33a28fead88313fa0db214451d679bcfd8de30f81068083bfabe0
+    file_sha256: 76efab6e81b7d1a1b6d4e268d8500899174a8b7bd8cb7574c014f320583aab60
+    body_sha256: b0217ba130012b38d6ea52763daaba8b14517eefaafa66e8c96d199dd6cb2e7b
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_sand
-    line: 243
+    line: 256
     kind: function
     what: Calculates sand shaft resistance from effective stress and interface friction.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce
+    file_sha256: 76efab6e81b7d1a1b6d4e268d8500899174a8b7bd8cb7574c014f320583aab60
     body_sha256: a7e852a173e604ed6da390b72c2f3eb6c0b8fc428cf61d7eeb1c96e3bebc6f3d
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_clay
-    line: 266
+    line: 279
     kind: function
     what: Calculates pile-tip bearing in clay.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce
+    file_sha256: 76efab6e81b7d1a1b6d4e268d8500899174a8b7bd8cb7574c014f320583aab60
     body_sha256: aac8ba27266ca795954c606c0ca70fe59a457e767232bd4ad6129fab479871a1
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_sand
-    line: 293
+    line: 306
     kind: function
     what: Calculates pile-tip bearing in sand.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce
+    file_sha256: 76efab6e81b7d1a1b6d4e268d8500899174a8b7bd8cb7574c014f320583aab60
     body_sha256: 00db8d18843e0ad2db2a6eb2949614aa337fedabeeb1010ccbc763e8589dbfac
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: axial_capacity
-    line: 403
+    line: 434
     kind: function
     what: Combines shaft and tip resistance with supplied factors.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce
-    body_sha256: ac9a2d4bf1a594fd8d55291d0c9026128fc77e03e5f0e5491c729ab65012846b
+    file_sha256: 76efab6e81b7d1a1b6d4e268d8500899174a8b7bd8cb7574c014f320583aab60
+    body_sha256: 61b5e0ad7b09d256661bf5253b8009ab3d68b54110af85e7f687ad076b7a78d7
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity
@@ -49108,7 +49108,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/technical_safety/blowdown_screen.py
   symbol: RuptureResult.lumped_model_valid
-  line: 240
+  line: 241
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -52643,35 +52643,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: plot_utilisation_vs_wall_thickness
-  line: 179
+  line: 184
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: plot_utilisation_heatmap
-  line: 215
+  line: 220
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: _von_mises_utilisation_grid
-  line: 312
+  line: 317
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a0fb54ac2b4
   symbol: _dnv_combined_utilisation_grid
-  line: 390
+  line: 397
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a0fb54ac2b4
   symbol: plot_phase_utilisation_comparison
-  line: 452
+  line: 459
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -61743,7 +61743,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/umbilicals/cable_cases.py
   symbol: evaluate_case
-  line: 286
+  line: 297
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -61785,7 +61785,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/stability_girting.py
   symbol: critical_towline_force
-  line: 133
+  line: 146
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

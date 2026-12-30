@@ -354,6 +354,16 @@ CHANGES = [{
         "Spring reflection preserves the sign for unsigned force inputs and layer "
         "interpolation preserves zero at endpoints and at the worked zero crossing."
     ),
+}, {
+    "revision": "AF", "date": "2026-12-30",
+    "change": (
+        "piles (#9586): skin_friction_clay gives the capped alpha = 1.0 for a "
+        "subnormal Su (it raised ZeroDivisionError when Su/sigma_v' underflowed) "
+        "and keeps the upper-branch alpha when the ratio overflows. axial_capacity "
+        "refuses a Decimal or an int beyond the float range in a layer value or "
+        "sand parameter with a ValueError naming the layer (huge values raised "
+        "OverflowError). Results for finite float inputs are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",

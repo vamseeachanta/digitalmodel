@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "6364acd64f99121143aa7ddcf44f10223865fda14f4ad0a21262ddbb204138e4",
     "changes.json": "57ed7b7d5e14c2c837d9fda417b7d3009df6e5ea866e624b2e60f67c41ca1926",
-    "index.html": "1d8872004c5efe3535e04a083fc82669ef4cb63b1dfabb4ba8a415e141e22f5b",
+    "index.html": "5717ecffb70850a4e73d6ddc90a05c71fc2405f1d403077ebeb0e2f25bbd2516",
     "results.json": "2d48fccdb2067e8e89918318d3e9a6c4960d6f9ab301d4de4cf016287d97babd"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_motion_forecast_module_report.py": "04f0cf5a31e7410784eb93f42c5042e7a47ca99a68b62ae4703041c6636c9271",
+    "scripts/reports/build_motion_forecast_module_report.py": "5c309e42a87741941c1a1f64e02edbe47359cf9460a2b0e8e955d278d04283e4",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/common/validate.py": "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835",
     "src/digitalmodel/decision_spine.py": "956e9e38d9cf72c5cb718fc71f85ef47be28c3b4c2aaf181e17bc8b6236709b2",
@@ -54,7 +54,7 @@
     "tests/motion_forecast/test_top_tension.py": "d06566fd6dd561578cd273a17dda5b1f3f7f6fafb512749605d31988c712250a",
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py": "ce2a44478767042c1832856cb7543aa6251fa5ef6bf92b0d473f31d99a7daba2",
     "tests/motion_forecast/test_wave_source_inputs_7107.py": "33eb2c917637030dcf3a80d2ab008c75d3a437d7d8beef117dd70efc631944f6",
-    "tests/reporting/test_motion_forecast_module_report.py": "954379773dd683288d02fd5f98037c77e0b0bf739106fcae38381804bb72ed2c",
+    "tests/reporting/test_motion_forecast_module_report.py": "bc9da1142cef5fdfd9597dcb7ea9ebd7cdfbd9c59a0b884b8b4d0d9b5d68bddf",
     "tests/reporting/test_motion_forecast_workflow_report_7107.py": "44c6fc34b9f7f77b59cac4174a688c53f24c98d839e2f57566646c70f4de1ccc"
   }
 }
