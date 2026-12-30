@@ -161,7 +161,7 @@ class _DestinationNames:
     references to the same source reuse their name.
     """
 
-    def __init__(self, output_dir: Path) -> None:
+    def __init__(self, output_dir: Path | None = None) -> None:
         self._output_dir = output_dir
         self._claimed: dict[str, Path] = {}
 
@@ -171,9 +171,11 @@ class _DestinationNames:
         while True:
             previous = self._claimed.get(candidate)
             # A generated suffix may already belong to a different hull on disk.
-            dest = self._output_dir / candidate
-            available = candidate == base_name or not (dest.exists() or dest.is_symlink())
-            if previous == source_resolved or (previous is None and available):
+            occupied = False
+            if candidate != base_name and self._output_dir is not None:
+                dest = self._output_dir / candidate
+                occupied = dest.exists() or dest.is_symlink()
+            if previous == source_resolved or (previous is None and not occupied):
                 self._claimed[candidate] = source_resolved
                 return candidate
             stem = Path(base_name).stem
