@@ -216,6 +216,11 @@ def test_yaml_row_opens_literal_defaults_path(manager, batch_dir, quote):
     assert cfg["Analysis"]["DefaultInputFile"] == name
 
 
+def test_plain_path_with_adjacent_backslashes_is_not_a_blank_line(manager):
+    row = manager._decode_custom_inputs(r"default_yaml: folder\n\new.yml")
+    assert row == {"default_yaml": r"folder\n\new.yml"}
+
+
 def test_yaml_row_keeps_workbook_path(manager, batch_dir):
     cfg = configure_row(manager, r"""
 API579Parameters: {Age: 5}
@@ -235,6 +240,35 @@ def test_legacy_escaped_row_still_decodes(manager, batch_dir):
 
 def test_legacy_escaped_single_field_is_not_a_flat_key(manager, batch_dir):
     cfg = configure_row(manager, r"API579Parameters:\n  Age: 5")
+    check_life(cfg)
+
+
+@pytest.mark.parametrize("row", [
+    r"default_yaml: defaults.yml # basis\n'API579Parameters': {Age: 5}",
+    r"Note: O'Brien\ndefault_yaml: 'defaults.yml' # basis\nAPI579Parameters: {Age: 5}",
+    r"default_yaml: defaults.yml # design basis\nAPI579Parameters: {Age: 5}",
+    r"default_yaml: defaults.yml\n\nAPI579Parameters: {Age: 5}",
+    r"API579Parameters:\n  Age: 5\n\n  RSFa: 0.85",
+    r"API579Parameters:\n  Age: 5\n  # design basis\n  RSFa: 0.85",
+    r"default_yaml: \'defaults.yml\' # engineer's basis\nAPI579Parameters: {Age: 5}",
+])
+def test_legacy_launcher_preserves_age_across_comments_and_blanks(
+    manager, batch_dir, monkeypatch, row,
+):
+    (batch_dir / "defaults.yml").write_text(
+        "API579Parameters: {Age: 20, RSFa: 0.85}", encoding="utf-8"
+    )
+    launcher = batch_dir / "launcher.yml"
+    launcher.write_text(
+        "basename: API579\nRunName: case\nAPI579Parameters: {Age: 5}\n"
+        f"CustomInputs: |-\n  {row}",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(engine, "API579", lambda cfg: cfg)
+    monkeypatch.setattr(engine, "save_cfg", lambda cfg_base: None)
+    cfg = engine.engine(str(launcher))
+    assert cfg["API579Parameters"]["Age"] == 5
+    assert cfg["API579Parameters"]["RSFa"] == 0.85
     check_life(cfg)
 
 

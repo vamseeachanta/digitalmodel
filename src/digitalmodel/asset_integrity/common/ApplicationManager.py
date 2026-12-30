@@ -215,35 +215,32 @@ class ConfigureApplicationInputs():
     def _decode_custom_inputs(cls, text):
         r"""Accept text containing a non-empty JSON or YAML mapping.
 
-        Legacy rows use literal \n between fields or list items and may
-        wrap whole field values in escaped single quotes.
+        Legacy rows use literal \n between fields, comments or list items.
+        Blank lines may separate them. Quoted paths keep their backslashes
+        under YAML quoting rules. Non-text and invalid documents fail.
         """
         if not isinstance(text, str):
             raise ValueError("CustomInputs must be YAML text")
         try:
             values = json.loads(text)
         except json.JSONDecodeError:
-            try:
-                values = yaml.safe_load(text)
-            except yaml.YAMLError:
-                values = None
-            # An escaped single-field row parses as one key like "section:\n  field".
-            # Look at the plain key only, never at paths in the values.
-            key = next(iter(values)) if isinstance(values, dict) and len(values) == 1 else None
-            if values is None or (
-                isinstance(key, str) and r":\n " in key and text.lstrip().startswith(key)
-            ):
-                # Unwrap legacy quote pairs only around a complete value.
-                legacy = re.sub(r"(: +)\\'([^']*)\\'(?=\\n|$)", r"\1'\2'", text)
-                # Match quoted spans before field breaks. YAML would fold
-                # a newline inserted inside 'Line\n12.yml' into a space.
-                legacy = re.sub(
-                    r"""('[^']*'|"(?:[^"\\]|\\.)*")"""
-                    r"|\\n(?= *(?:\w+:|- |$))",
-                    lambda match: match[1] or "\n",
-                    legacy,
+            # Split legacy fields before YAML can discard an override as
+            # part of a comment. Skip quoted scalars and quotes in comments.
+            row = re.sub(
+                r"""((?<!\w)'[^']*'|"(?:[^"\\]|\\.)*"|#.*?(?=\\n|$))"""
+                r"""|\\n(?: *\\n)*(?= *(?:#|['"]|[\w-]+:|- ))""",
+                lambda match: match[1] or "\n",
+                text,
+                flags=re.MULTILINE,
+            )
+            if row != text:
+                # Only trim trailing breaks and unwrap escaped quotes in legacy rows.
+                row = re.sub(r"(?:\\n *)+$", "", row)
+                row = re.sub(
+                    r"(: +)\\'([^'\n]*)\\'(?= +#| *$)", r"\1'\2'", row,
+                    flags=re.MULTILINE,
                 )
-                return cls._load_input_mapping(legacy, "CustomInputs")
+            return cls._load_input_mapping(row, "CustomInputs")
         if not isinstance(values, dict) or not values:
             raise ValueError("CustomInputs must contain a non-empty YAML mapping")
         return values
