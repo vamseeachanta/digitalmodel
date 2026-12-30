@@ -56,7 +56,7 @@ def abs_wind_pressure(speed: float, height_coefficient: float = 1.0, shape_coeff
     or lbf/ft2 for V in knots (factor 0.00338). Not Pa: 1 kgf/m2 = 9.80665 Pa.
     """
     _nonneg(speed=speed, height_coefficient=height_coefficient, shape_coefficient=shape_coefficient, factor=factor)
-    return factor * speed**2 * height_coefficient * shape_coefficient
+    return factor * float(speed)**2 * height_coefficient * shape_coefficient
 
 
 def drag_force(density: float, drag_coefficient: float, speed: float, area: float) -> float:
@@ -84,12 +84,16 @@ def resultant_force(side_force: float, end_force: float) -> tuple[float, float]:
 def block_displaced_volume(length: float, beam: float, draft: float, block_coefficient: float = 1.0) -> float:
     """Displaced volume ``C_B L B T``."""
     _nonneg(length=length, beam=beam, draft=draft, block_coefficient=block_coefficient)
+    if block_coefficient > 1:
+        raise ValueError("block_coefficient must be <= 1")
     return block_coefficient * length * beam * draft
 
 
 def waterplane_transverse_inertia(waterline_length: float, beam: float, coefficient: float = 1.0) -> float:
     """Transverse waterplane inertia ``c L B^3 / 12`` (``c = 1`` for a rectangle)."""
     _nonneg(waterline_length=waterline_length, beam=beam, coefficient=coefficient)
+    if coefficient > 1:
+        raise ValueError("waterplane coefficient must be <= 1")
     return coefficient * waterline_length * beam**3 / 12.0
 
 
