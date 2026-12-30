@@ -174,3 +174,26 @@ def test_lay_state_matches_the_python_solver(tmp_path):
                            settings=SolverSettings(material="elastic"))
     for i in (0, 460, 470, 480, 490, 500, 1000):
         assert v_ccx[i] == pytest.approx(py.lateral_m[i], rel=2e-3, abs=1e-6)
+
+
+@pytest.mark.parametrize("name", ["pipe", "seabed", "layout", "loads"])
+@pytest.mark.parametrize("bad", [False, True, {}, ""])
+def test_deck_defaults_require_none(name, bad):
+    with pytest.raises(ValueError, match=name):
+        calculix_deck(**{name: bad})
+
+
+@pytest.mark.parametrize("name", ["pipe", "layout", "loads"])
+@pytest.mark.parametrize("bad", [False, True])
+def test_screen_defaults_require_none(name, bad):
+    with pytest.raises(ValueError, match=name):
+        screen_displacements(np.zeros((2001, 3)), **{name: bad})
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_collapsed_segments_have_no_direction(count):
+    u = np.zeros((2001, 3))
+    # x = i h/2 + u_x = 0 for the first count + 1 nodes at h = 1 m.
+    u[1:count + 1, 0] = -0.5 * np.arange(1, count + 1)
+    with pytest.raises(ValueError, match="segment"):
+        screen_displacements(u)

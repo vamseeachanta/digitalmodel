@@ -20,7 +20,7 @@ Intensity measures, all from the supplied acceleration without filtering:
 - Housner spectrum intensity SI = integral of PSV(T, zeta) dT over
   0.1 s <= T <= 2.5 s, in m (Housner, 1952, "Spectrum intensities of
   strong-motion earthquakes", Proc. Symposium on Earthquake and Blast
-  Effects on Structures, EERI). PSV is evaluated at 0.01 s steps.
+  Effects on Structures, EERI). Period steps start at 0.01 s and are refined locally.
 Integrals use the trapezoidal rule on the samples.
 
 The Newmark average-acceleration step elongates the period; this module
@@ -189,9 +189,10 @@ def housner_spectrum_intensity(
 ) -> float:
     """Housner spectrum intensity SI (m) of one record (module docstring).
 
-    PSV is computed at each of HOUSNER_PERIODS_S and integrated over period
-    with the trapezoidal rule. The record must satisfy integrate_sdof and a
-    time step of at most 0.01 s (T/10 at the shortest period, 0.1 s).
+    Bisect each initial period interval at least twice. Require the frequency
+    spacing to resolve the estimated resonance width and the sum of absolute
+    area changes to be at most 0.1% of SI. Records need at least two samples
+    and a time step of at most 0.01 s (T/10 at 0.1 s).
 
     Args:
         time_s: Finite, uniform, increasing sample times (s); real numbers
@@ -204,14 +205,42 @@ def housner_spectrum_intensity(
     Raises:
         TypeError: Non-real samples or damping ratio.
         ValueError: Non-finite or mismatched samples, negative damping, or a
-            time step coarser than 0.01 s.
+            time step coarser than 0.01 s, or failure to converge.
     """
     time = finite_values("time_s", time_s)
     acc = finite_values("ground_acceleration_m_s2", ground_acceleration_m_s2)
     damping = non_negative("damping_ratio", damping_ratio)
-    spectrum = elastic_response_spectrum(
-        time, acc, HOUSNER_PERIODS_S, damping_ratio=damping
-    )
-    psv = spectrum.psv_m_s
-    steps = np.diff(HOUSNER_PERIODS_S)
-    return float(np.sum(0.5 * (psv[1:] + psv[:-1]) * steps))
+
+    def psv(periods):
+        return elastic_response_spectrum(time, acc, periods, damping_ratio=damping).psv_m_s
+
+    values = psv(HOUSNER_PERIODS_S)
+    duration = time[-1] - time[0]
+    left, right = HOUSNER_PERIODS_S[:-1], HOUSNER_PERIODS_S[1:]
+    low, high = values[:-1], values[1:]
+    accepted_area = accepted_change = 0.0
+    tolerance = 0.001
+    for depth in range(12):
+        mid = (left + right) / 2
+        centre = psv(mid)
+        coarse = (right - left) * (low + high) / 2
+        fine = coarse / 2 + (right - left) * centre / 2
+        # Even the quarter points can straddle a narrow peak and look linear.
+        # Resolve the larger of the record bandwidth (1/duration) and the
+        # damping width (zeta*f) with at least four steps. The shorter-period
+        # half has the larger frequency gap, both absolute and relative.
+        gap_hz = 1 / left - 1 / mid
+        unresolved = (gap_hz * duration > 0.25) & (gap_hz * mid > damping / 4)
+        change = np.abs(fine - coarse)
+        # Keep the error estimates of completed intervals in the same budget.
+        # A large relative change in a tiny interval need not spoil the integral.
+        if depth > 0 and not unresolved.any():
+            total = accepted_area + float(fine.sum())
+            if accepted_change + change.sum() <= tolerance * total:
+                return total
+        refine = (depth == 0) | unresolved | (change > tolerance * fine)
+        accepted_area += float(fine[~refine].sum())
+        accepted_change += float(change[~refine].sum())
+        left, right = np.r_[left[refine], mid[refine]], np.r_[mid[refine], right[refine]]
+        low, high = np.r_[low[refine], centre[refine]], np.r_[centre[refine], high[refine]]
+    raise ValueError("Housner spectrum intensity did not converge")
