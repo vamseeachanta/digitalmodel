@@ -20,8 +20,8 @@
 <text x="118.2" y="322.0" font-size="11" text-anchor="middle" fill="#172033">AP</text>
 <path d="M 201.6 306.0 V 239.2 Q 201.6 235.2 205.6 235.2 H 225.6 Q 229.6 235.2 229.6 239.2 V 306.0 Z" fill="#2a78d6"/>
 <text x="215.6" y="230.2" font-size="10" text-anchor="middle" fill="#172033">0.33</text>
-<path d="M 231.6 306.0 V 223.3 Q 231.6 219.3 235.6 219.3 H 255.6 Q 259.6 219.3 259.6 223.3 V 306.0 Z" fill="#1baf7a"/>
-<text x="245.6" y="214.3" font-size="10" text-anchor="middle" fill="#172033">0.40</text>
+<path d="M 231.6 306.0 V 223.0 Q 231.6 219.0 235.6 219.0 H 255.6 Q 259.6 219.0 259.6 223.0 V 306.0 Z" fill="#1baf7a"/>
+<text x="245.6" y="214.0" font-size="10" text-anchor="middle" fill="#172033">0.40</text>
 <text x="230.6" y="322.0" font-size="11" text-anchor="middle" fill="#172033">Fr 25</text>
 <path d="M 314.0 306.0 V 231.2 Q 314.0 227.2 318.0 227.2 H 338.0 Q 342.0 227.2 342.0 231.2 V 306.0 Z" fill="#2a78d6"/>
 <text x="328.0" y="222.2" font-size="10" text-anchor="middle" fill="#172033">0.36</text>
@@ -30,8 +30,8 @@
 <text x="343.0" y="322.0" font-size="11" text-anchor="middle" fill="#172033">Midship</text>
 <path d="M 426.4 306.0 V 235.5 Q 426.4 231.5 430.4 231.5 H 450.4 Q 454.4 231.5 454.4 235.5 V 306.0 Z" fill="#2a78d6"/>
 <text x="440.4" y="226.5" font-size="10" text-anchor="middle" fill="#172033">0.34</text>
-<path d="M 456.4 306.0 V 221.6 Q 456.4 217.6 460.4 217.6 H 480.4 Q 484.4 217.6 484.4 221.6 V 306.0 Z" fill="#1baf7a"/>
-<text x="470.4" y="212.6" font-size="10" text-anchor="middle" fill="#172033">0.41</text>
+<path d="M 456.4 306.0 V 221.3 Q 456.4 217.3 460.4 217.3 H 480.4 Q 484.4 217.3 484.4 221.3 V 306.0 Z" fill="#1baf7a"/>
+<text x="470.4" y="212.3" font-size="10" text-anchor="middle" fill="#172033">0.41</text>
 <text x="455.4" y="322.0" font-size="11" text-anchor="middle" fill="#172033">Fr 75</text>
 <path d="M 538.8 306.0 V 306.0 Q 538.8 306.0 538.8 306.0 H 566.8 Q 566.8 306.0 566.8 306.0 V 306.0 Z" fill="#2a78d6"/>
 <text x="552.8" y="301.0" font-size="10" text-anchor="middle" fill="#172033">0.00</text>

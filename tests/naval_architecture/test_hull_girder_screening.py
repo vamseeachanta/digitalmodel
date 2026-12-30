@@ -30,6 +30,8 @@ BM(L/2) = +W L/16 = +62 500 t·m.
 import numpy as np
 import pytest
 
+from digitalmodel.naval_architecture import hull_girder_screening as hgs
+
 from digitalmodel.naval_architecture.hull_girder_screening import (
     G_M_S2,
     AllowableCurve,
@@ -488,3 +490,73 @@ def test_section_properties_validation():
         section_properties([])
     with pytest.raises(ValueError, match="neutral axis"):
         section_properties([SectionElement("deck", z_m=5.0, area_m2=1.0)], depth_m=5.0)
+
+
+@pytest.mark.parametrize("flag", [1, np.bool_(True), "true", None])
+def test_piecewise_linear_flag_must_be_boolean(flag):
+    x = np.linspace(0.0, 10.0, 3)
+    with pytest.raises(ValueError, match="piecewise_linear"):
+        hgs.still_water_sf_bm(x, np.ones(3), np.ones(3), piecewise_linear=flag)
+
+
+@pytest.mark.parametrize("bad", [[0.0, np.nan, 0.0], [0.0, 1.0], [True, False, True], []])
+def test_stationary_points_refuse_invalid_curves(bad):
+    with pytest.raises(ValueError):
+        hgs.stationary_points(np.array([0.0, 1.0, 2.0]), np.asarray(bad), np.zeros(3))
+
+
+def test_stationary_points_of_quadratic_shear():
+    # q = -1 + x on [0, 2]: shear -x + x**2 / 2 is stationary at 1; the moment
+    # roots 0 and 2 are stations, so they are not added.
+    x = np.array([0.0, 2.0])
+    assert list(hgs.stationary_points(x, np.array([-1.0, 1.0]), np.zeros(2))) == [1.0]
+    q = np.array([-1, 1], dtype=np.int32)
+    sf = np.array([0.5, 0.5])  # moment 0.5 - t + t**2 / 2 = 0 has a double root at 1
+    assert list(hgs.stationary_points(x, q, sf)) == [1.0]
+
+
+def test_stationary_points_reject_null_slopes_and_invalid_station_axis():
+    x = np.array([0, 1], dtype=np.int32)
+    for name in ("shear_slope", "moment_slope"):
+        with pytest.raises(ValueError, match=name):
+            hgs.stationary_points(x, x, x, **{name: None})
+    for axis in (x[::-1], x[:, None]):
+        with pytest.raises(ValueError, match="stations"):
+            hgs.stationary_points(axis, axis, axis)
+
+
+def test_quadratic_load_extrema_with_wave_slopes():
+    # q = 1 - 3x² gives SF = x - x³. Add wave derivatives of 2 and -3/8
+    # so q + 2 = 0 at 1 and SF - 3/8 = 0 at 1/2 and (sqrt(13)-1)/4.
+    roots = hgs.stationary_points(
+        [0, 2], [1, -11], [0, -6], [2], [-3 / 8], quadratic=[np.int32(-3)]
+    )
+    assert roots == pytest.approx([0.5, (np.sqrt(13) - 1) / 4, 1.0])
+
+
+def test_waterline_refuses_invalid_numerics():
+    x = np.array([0, 60], dtype=np.int32)
+    inputs = dict(stations=_box_stations(), displacement_t=np.int32(1968), lcg_m=30, x=x)
+    for bad in (True, np.bool_(True), np.ma.masked, None, np.nan, 1j, "bad",
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01")):
+        for key in ("displacement_t", "lcg_m", "rho_t_m3", "max_iter", "tolerance", "x"):
+            with pytest.raises((TypeError, ValueError), match=key):
+                solve_waterline(**{**inputs, key: [0, bad] if key == "x" else bad})
+        for column in ("x_m", "drafts_m", "areas_m2"):
+            row = dict(x_m=0, drafts_m=[0, 10], areas_m2=[0, 80])
+            row[column] = bad if column == "x_m" else [0, bad]
+            with pytest.raises((TypeError, ValueError), match=column):
+                HydroStation(**row)
+        with pytest.raises(ValueError, match="quadratic"):
+            hgs.stationary_points(x, [1, 1], [0, 60], quadratic=[bad])
+        with pytest.raises(ValueError, match="quadratic"):
+            still_water_sf_bm(x, [1, 1], [1, 1], piecewise_linear=True, buoyancy_quadratic=[bad])
+    _, aft, fwd = solve_waterline(**inputs, piecewise_linear=True)
+    assert (aft, fwd) == pytest.approx((4, 4))
+
+
+def test_quadratic_buoyancy_must_stay_nonnegative_between_stations():
+    # b(x) = 1 + 2x(x-2) has positive endpoints but b(1) = -1 t/m.
+    with pytest.raises(ValueError, match="buoyancy"):
+        still_water_sf_bm([0, 2], [1, 1], [1, 1], piecewise_linear=True,
+                          buoyancy_quadratic=[2])

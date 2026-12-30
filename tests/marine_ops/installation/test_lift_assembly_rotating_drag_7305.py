@@ -82,7 +82,7 @@ def test_yaw_in_still_water_drags_block_b_against_its_own_motion():
 def test_roll_about_a_given_point_moves_the_plates_vertically():
     # w = 0.05 rad/s about x through O = (0, 0, 1). A plate at (x, y, z) moves
     # at w x (r - O) = (0, -0.05 (z - 1), 0.05 y): vertical speed 0.05 y, so
-    # its z drag is -1/2 rho CdA |u| u_z with u = -(motion). Summing the moment
+    # its z drag is +1/2 rho CdA |u| u_z with u = -(motion). Summing the moment
     # of every part about O by hand from the example's own load points.
     hydro = _hydro()
     about = (0.0, 0.0, 1.0)
@@ -154,3 +154,26 @@ def test_rejects_bad_vectors(name):
     kwargs[name] = [0.0, float("nan"), 0.0]
     with pytest.raises(ValueError, match=name):
         assembly_rotating_drag(_hydro(), **kwargs)
+
+
+def test_roll_sign_for_water_relative_to_plate():
+    import inspect
+
+    example = inspect.getsource(test_roll_about_a_given_point_moves_the_plates_vertically)
+    assert "z drag is +1/2 rho CdA |u| u_z" in example
+    hydro = _hydro()
+    plate = next(p for p in hydro["lumped_drag_parts"]
+                 if p["load_point_m"] == pytest.approx((-2.1875, 2.25, -2.1)))
+    hydro["lumped_drag_parts"] = [plate]
+    result = assembly_rotating_drag(hydro, fluid_velocity_m_s=[0, 0, 0],
+                                    angular_velocity_rad_s=[0.05, 0, 0], about_m=[0, 0, 1])
+    # Relative water velocity (0, -0.155, -0.1125) m/s.
+    assert result["force_n"][2] == pytest.approx(-16.522380)
+
+
+def test_rotating_drag_requires_the_part_tensor():
+    hydro = _hydro()
+    del hydro["lumped_drag_parts"][0]["cd_moment_area_tensor_m5"]
+    with pytest.raises(ValueError, match="cd_moment_area_tensor_m5"):
+        assembly_rotating_drag(hydro, fluid_velocity_m_s=[0, 0, 0],
+                               angular_velocity_rad_s=[0.2, 0, 0])
