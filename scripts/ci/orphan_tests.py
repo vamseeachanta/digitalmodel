@@ -203,6 +203,7 @@ def selected_paths(command, files, ignored, root):
     """Select candidate files for a literal pytest command under a Path root.
 
     Files and collect_ignore entries are collections of relative POSIX path strings.
+    For overlapping operands, credit only the most specific paths in this command.
     """
     if not isinstance(command, str) or not isinstance(root, Path):
         raise TypeError("expected a pytest command string and a Path root")
@@ -249,6 +250,10 @@ def selected_paths(command, files, ignored, root):
             if not matches:
                 raise ValueError(f"missing pytest operand {operand!r}")
             includes.update(Path(os.path.abspath(path)).relative_to(root).as_posix() for path in matches)
+    # Pytest can visit a parent while resolving an explicit descendant and
+    # then skip collecting the parent again. Its siblings are not guaranteed.
+    ancestors = {parent.as_posix() for name in includes for parent in Path(name).parents}
+    includes -= ancestors
     selected = under_roots(files, includes or ["."])
     # Pytest starts at each initial path. Only ignores encountered while
     # descending from there can prune a file, including nested exclusions.

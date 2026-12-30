@@ -95,6 +95,30 @@ def test_automatic_coverage_respects_shell_and_pytest_paths(selection_tree, oper
         assert data["automatic_orphans"] == ["tests/a/test_one.py"]
 
 
+@pytest.mark.parametrize("operands", [
+    "tests/a/b/.. tests/a/test_one.py",
+    "tests/a/test_one.py tests/a/b/..",
+    "tests/a tests/a/b/../test_one.py",
+    ". tests/a tests/a/test_one.py",
+])
+def test_overlapping_pytest_operands_leave_sibling_unselected(tmp_path, operands):
+    (tmp_path / "tests/a/b").mkdir(parents=True)
+    for name in ("tests/test_root.py", "tests/a/test_one.py", "tests/a/b/test_nested.py"):
+        (tmp_path / name).write_text("def test_example(): pass\n")
+    (tmp_path / "pytest.ini").write_text("[pytest]\ntestpaths=tests\n")
+    workflows = tmp_path / ".github/workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "paths.yml").write_text(
+        "on: [push]\njobs:\n  check:\n    steps:\n"
+        f"      - run: pytest {operands}\n"
+        "      - run: pytest tests/test_root.py\n"
+    )
+    data = audit.inventory(tmp_path, require_base=False)
+    assert audit.selection_violations(data, {"unselected": set()}) == [
+        "unselected: tests/a/b/test_nested.py"
+    ]
+
+
 def test_invalid_selector_inputs_are_refused(tmp_path):
     with pytest.raises(TypeError):
         audit.selected_paths(None, set(), set(), tmp_path)
