@@ -113,7 +113,7 @@ def spudcan_punch_through(
 
     ``punch_through_flag`` is True when the resistance falls after the peak
     and the preload reaches it. Depths are static equilibrium values; None
-    means no finite recovery (zero clay gradient), not a safe outcome.
+    means no finite depth was established within the investigation.
 
     Raises:
         ValueError: non-numeric or out-of-range inputs, naming the input.
@@ -161,6 +161,12 @@ def spudcan_punch_through(
                    "url": METHOD["url"]},
         "limits": list(LIMITS),
     }
+    if investigated is not None:
+        for key in ("peak_recovery_depth_m", "preload_equilibrium_depth_m"):
+            if result[key] is not None and result[key] > investigated:
+                result[key] = None
+                result["limits"].append(
+                    f"{key} not established within investigated_depth_m = {investigated:g} m.")
     # Every number is finite by construction; json rejects anything else.
     json.dumps(result, allow_nan=False)
     return result

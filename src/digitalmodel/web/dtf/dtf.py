@@ -4,12 +4,19 @@ Defines Flask routes for the main Digital Twin Feed website pages
 including index, insights, services, capabilities, and contact.
 """
 
+from pathlib import Path
+
 from flask import Blueprint, render_template
 from flask_wtf import FlaskForm
+from jinja2 import ChoiceLoader, FileSystemLoader
 from wtforms import StringField
 from wtforms.validators import DataRequired
 
 dtf = Blueprint("dtf", __name__, template_folder="templates")
+dtf.jinja_loader = ChoiceLoader([
+    dtf.jinja_loader,
+    FileSystemLoader(Path(__file__).resolve().parents[1] / "digitaltwinfeed/dtf/templates"),
+])
 
 context = {}
 context["brand"] = "Logo"

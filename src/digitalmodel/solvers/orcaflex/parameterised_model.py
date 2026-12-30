@@ -1,6 +1,6 @@
 """Parameterised OrcaFlex model YAML: model -> spec -> model round trip.
 
-Issue #2078, phases 2 and 3, first slice. The text format only is used; no
+Issue #2078, phases 2 and 3. The text format only is used; no
 OrcaFlex licence or ``OrcFxAPI`` import is required (the optional ``.dat``
 conversion at the end of this module is the only exception and is never
 called by the licence-free path).
@@ -11,7 +11,7 @@ An OrcaFlex text model is split into two parts:
 
 * the **spec**: a small, named set of engineering parameters for the object
   types in scope (environment and its wave trains and currents, line types,
-  vessels, lines). Objects are keyed by their OrcaFlex ``Name``;
+  vessels, wing types, 6D and 3D buoys, lines). Objects are keyed by their OrcaFlex ``Name``;
 * the **base model**: the parsed source model. It carries everything the
   spec does not represent. The keys it carries are reported as the
   **residual**, by object type and key, so schema coverage is measured
@@ -53,11 +53,13 @@ import hashlib
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from numbers import Integral
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from digitalmodel.common.validate import finite
 from digitalmodel.common.yaml_dump import NoAliasMixin
 
 SPEC_SCHEMA = "digitalmodel.orcaflex.parameterised-model/0.1"
@@ -229,6 +231,7 @@ class TableScope:
     spec_key: str
     identifying: frozenset[str]
     columns: dict[str, str]  # OrcaFlex column -> spec column
+    finite_rows: bool = False  # require every mapped cell to be present and finite
 
 
 @dataclass(frozen=True)
@@ -377,6 +380,87 @@ VESSEL_SCOPE = ObjectScope(
     }
 )
 
+# 6D buoys: placement, mass and hydrodynamic properties. Wire-frame drawing
+# tables, stacked-buoy cylinders, wings, supports and applied loads stay residual.
+BUOY_6D_SCOPE = ObjectScope(
+    scalars={
+        "BuoyType": "buoy_type",
+        "Connection": "connection",
+        "ConnectionzRelativeTo": "z_relative_to",
+        "DegreesOfFreedomInStatics": "degrees_of_freedom_in_statics",
+        "InitialPosition": "initial_position",
+        "InitialAttitude": "initial_attitude",
+        # Legacy placement keys (pre-vector layout)
+        "InitialX": "initial_x",
+        "InitialY": "initial_y",
+        "InitialZ": "initial_z",
+        "InitialRotation1": "initial_rotation1",
+        "InitialRotation2": "initial_rotation2",
+        "InitialRotation3": "initial_rotation3",
+        "DisturbanceVessel": "disturbance_vessel",
+        "WaveCalculationMethod": "wave_calculation_method",
+        "Mass": "mass",
+        "MomentsOfInertia": "moments_of_inertia",
+        "CentreOfMass": "centre_of_mass",
+        "Volume": "volume",
+        "Height": "height",
+        "CentreOfVolume": "centre_of_volume",
+        "BulkModulus": "bulk_modulus",
+        "SeabedFrictionCoefficient": "seabed_friction_coefficient",
+        "TotalContactArea": "total_contact_area",
+        "LumpedBuoyAddedMassMethod": "lumped_buoy_added_mass_method",
+        "StackedBuoyAddedMassAndDampingMethod": "stacked_buoy_added_mass_and_damping_method",
+        "DampingRelativeTo": "damping_relative_to",
+        "UnitDampingForce": "unit_damping_force",
+        "UnitDampingMoment": "unit_damping_moment",
+        "DragArea": "drag_area",
+        "DragAreaMoment": "drag_area_moment",
+        "DragForceCoefficient": "drag_force_coefficient",
+        "DragMomentCoefficient": "drag_moment_coefficient",
+        "HydrodynamicMass": "hydrodynamic_mass",
+        "HydrodynamicInertia": "hydrodynamic_inertia",
+        "AddedMassCoefficient": "added_mass_coefficient",
+        "AddedInertiaCoefficient": "added_inertia_coefficient",
+        "FluidAccelerationForceCoefficient": "fluid_acceleration_force_coefficient",
+        "MunkMomentCoefficient": "munk_moment_coefficient",
+    }
+)
+
+# 3D buoys: placement, mass, volume, contact and drag / added-mass properties.
+# Templates written by hand use the older drag spelling (DragAreaX/Y/Z,
+# DragCoefficient, AddedMassCoefficient); the two coefficient spellings share a
+# spec name, and an object that carries both is refused. Pen, visibility and
+# label keys stay residual.
+BUOY_3D_SCOPE = ObjectScope(
+    scalars={
+        "BuoyType": "buoy_type",
+        "Connection": "connection",
+        "ConnectionzRelativeTo": "z_relative_to",
+        "InitialPosition": "initial_position",
+        "InitialX": "initial_x",
+        "InitialY": "initial_y",
+        "InitialZ": "initial_z",
+        "IncludedInStatics": "included_in_statics",
+        "DisturbanceVessel": "disturbance_vessel",
+        "WaveCalculationMethod": "wave_calculation_method",
+        "Mass": "mass",
+        "Volume": "volume",
+        "Height": "height",
+        "Diameter": "diameter",
+        "BulkModulus": "bulk_modulus",
+        "SeabedFrictionCoefficient": "seabed_friction_coefficient",
+        "ContactArea": "contact_area",
+        "DragArea": "drag_area",
+        "DragAreaX": "drag_area_x",
+        "DragAreaY": "drag_area_y",
+        "DragAreaZ": "drag_area_z",
+        "Cd": "drag_coefficient",
+        "DragCoefficient": "drag_coefficient",
+        "Ca": "added_mass_coefficient",
+        "AddedMassCoefficient": "added_mass_coefficient",
+    }
+)
+
 LINE_SCOPE = ObjectScope(
     scalars={
         "IncludeTorsion": "include_torsion",
@@ -437,11 +521,20 @@ LINE_SCOPE = ObjectScope(
     ),
 )
 
+_WING_COLUMNS = {"Angle": "angle", "Lift": "lift", "Drag": "drag", "Moment": "moment"}
+_WING_TABLE = TableScope("coefficients", frozenset(_WING_COLUMNS), _WING_COLUMNS, finite_rows=True)
+WING_TYPE_SCOPE = ObjectScope(scalars={}, tables=(_WING_TABLE,))
+# PyYAML reads OrcaFlex numbers such as -100e-6 as strings.
+_EXPONENT = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)[eE][+-]?[0-9]+")
+
 # OrcaFlex top-level section -> (spec key, scope, singleton?)
 SECTION_SCOPES: dict[str, tuple[str, ObjectScope, bool]] = {
     "Environment": ("environment", ENVIRONMENT_SCOPE, True),
     "LineTypes": ("line_types", LINE_TYPE_SCOPE, False),
     "Vessels": ("vessels", VESSEL_SCOPE, False),
+    "WingTypes": ("wing_types", WING_TYPE_SCOPE, False),
+    "6DBuoys": ("buoys_6d", BUOY_6D_SCOPE, False),
+    "3DBuoys": ("buoys_3d", BUOY_3D_SCOPE, False),
     "Lines": ("lines", LINE_SCOPE, False),
 }
 
@@ -520,6 +613,7 @@ def _extract_object(
     obj: dict[str, Any], scope: ObjectScope, type_name: str,
     coverage: dict[str, TypeCoverage], findings: list[str], where: str,
 ) -> dict[str, Any]:
+    """Extract scoped YAML properties. Wing rows require four finite real cells."""
     cov = coverage.setdefault(type_name, TypeCoverage())
     cov.objects += 1
     params: dict[str, Any] = {}
@@ -534,6 +628,11 @@ def _extract_object(
         table = _match_table(key, scope)
         if table is not None:
             columns = _columns(key)
+            if table.finite_rows:
+                if not isinstance(value, list):
+                    raise ModelTextError(f"{where}: {table.spec_key} must be a list")
+                if len(set(columns)) != len(columns):
+                    raise ModelTextError(f"{where}: duplicate column in {key!r}")
             rows_out = []
             for row in value or []:
                 if not isinstance(row, list):
@@ -541,7 +640,16 @@ def _extract_object(
                 cells: dict[str, Any] = {}
                 for column, cell in zip(columns, row):
                     if column in table.columns:
+                        if table.finite_rows:
+                            if isinstance(cell, str) and _EXPONENT.fullmatch(cell):
+                                cell = float(cell)
+                            try:
+                                finite(column, cell)
+                            except (TypeError, ValueError) as exc:
+                                raise ModelTextError(f"{where}[{len(rows_out)}]: {exc}") from exc
                         _set_once(cells, table.columns[column], copy.deepcopy(cell), f"{where}.{key}")
+                if table.finite_rows and len(cells) != len(table.columns):
+                    raise ModelTextError(f"{where}: incomplete {table.spec_key} row")
                 if len(row) > len(columns):
                     raise ModelTextError(f"{where}: table {key!r} row is longer than its header")
                 rows_out.append(cells)
@@ -569,8 +677,11 @@ def _named_objects(items: Any, where: str) -> list[tuple[Any, dict[str, Any]]]:
 
     OrcaFlex writes object sections as a list of mappings carrying ``Name``,
     or as a mapping keyed by name. Both are accepted; ``apply_spec`` writes
-    back into whichever form the base uses.
+    back into whichever form the base uses. A blank or ``~`` section
+    (``None`` or ``""``) is an empty section, as ``[]`` is.
     """
+    if items is None or (isinstance(items, str) and items == ""):
+        return []
     if isinstance(items, dict):
         pairs = []
         for name, obj in items.items():
@@ -633,7 +744,7 @@ def extract(model: ModelText) -> Extraction:
                 raise ModelTextError(f"{section} is not a mapping")
             spec[spec_key] = _extract_object(value, scope, section, coverage, findings, section)
         else:
-            spec[spec_key] = _extract_named_list(value or [], scope, section, coverage, findings, section)
+            spec[spec_key] = _extract_named_list(value, scope, section, coverage, findings, section)
     out_of_scope = {}
     for section, value in data.items():
         if section in SECTION_SCOPES or section in DEPENDENCY_KEYS:
@@ -701,11 +812,39 @@ def _apply_object(obj: dict[str, Any], params: dict[str, Any], scope: ObjectScop
 
 
 def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: ObjectScope, where: str) -> None:
+    """Apply a list of spec mappings to a matching table of base row lists.
+
+    Each wing row needs four finite real coefficients in both inputs. Base
+    rows may also contain named residual cells and source exponent tokens.
+    """
     keys = [k for k in obj if _match_table(k, scope) is table]
     if len(keys) != 1:
         raise SpecApplicationError(f"{where}: base has {len(keys)} matching tables")
     key = keys[0]
     columns = _columns(key)
+    if table.finite_rows:
+        if not isinstance(rows, list) or not isinstance(obj[key], list):
+            raise SpecApplicationError(f"{where}: expected a list of rows")
+        if len(set(columns)) != len(columns):
+            raise SpecApplicationError(f"{where}: duplicate column in {key!r}")
+        # A saved spec can outlive its base. Check even rows a resize removes.
+        for index, old in enumerate(obj[key]):
+            if not isinstance(old, list):
+                raise SpecApplicationError(f"{where}[{index}]: base row is not a list")
+            if len(old) > len(columns):
+                raise SpecApplicationError(f"{where}[{index}]: base row is longer than its header")
+            for position, column in enumerate(columns):
+                if column not in table.columns:
+                    continue
+                if position >= len(old):
+                    raise SpecApplicationError(f"{where}[{index}]: missing base {column}")
+                cell = old[position]
+                if isinstance(cell, str) and _EXPONENT.fullmatch(cell):
+                    cell = float(cell)
+                try:
+                    finite(column, cell)
+                except (TypeError, ValueError) as exc:
+                    raise SpecApplicationError(f"{where}[{index}]: {exc}") from exc
     old_rows = obj[key] or []
     residual_columns = [c for c in columns if c not in table.columns]
     if len(rows) != len(old_rows) and residual_columns:
@@ -716,6 +855,8 @@ def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: Obje
     new_rows = []
     for index, row in enumerate(rows):
         old = old_rows[index] if index < len(old_rows) else []
+        if table.finite_rows and (not isinstance(row, dict) or row.keys() != set(table.columns.values())):
+            raise SpecApplicationError(f"{where}[{index}]: expected {list(table.columns.values())}")
         unknown = set(row) - {table.columns[c] for c in columns if c in table.columns}
         if unknown:
             raise SpecApplicationError(f"{where}[{index}]: columns {sorted(unknown)} not in base table")
@@ -723,7 +864,18 @@ def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: Obje
         for position, column in enumerate(columns):
             spec_column = table.columns.get(column)
             if spec_column is not None and spec_column in row:
-                cells.append(("set", copy.deepcopy(row[spec_column])))
+                cell = row[spec_column]
+                if table.finite_rows:
+                    try:
+                        number = finite(spec_column, cell)
+                    except (TypeError, ValueError) as exc:
+                        raise SpecApplicationError(f"{where}[{index}]: {exc}") from exc
+                    # Preserve integer spelling and unchanged source exponent tokens.
+                    previous = old[position] if position < len(old) else None
+                    cell = int(cell) if isinstance(cell, Integral) else number
+                    if isinstance(previous, str) and _EXPONENT.fullmatch(previous) and float(previous) == cell:
+                        cell = previous
+                cells.append(("set", copy.deepcopy(cell)))
             elif spec_column is None and position < len(old):
                 cells.append(("set", old[position]))
             else:

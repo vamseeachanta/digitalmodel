@@ -59,6 +59,21 @@
     ],
     "unit": "m/s"
   },
+  "cummins": {
+    "a_inf_ogilvie": 2000.230943,
+    "constant_kernel_vs_stiffness_within_1e_12_m": true,
+    "coupled_diagonal_vs_single_within_1e_12_m": true,
+    "forecast_force_0_N": 500.0,
+    "forecast_force_2_5_s_N": 3.06162e-14,
+    "forecast_starts_at_rest": true,
+    "kernel_0_s": 954.929658551,
+    "kernel_1_s": 44.91988996,
+    "kernel_2_s": -44.47034289,
+    "step_max_error_vs_closed_form_m": 0.000786062,
+    "step_peak_m": 1.99999856,
+    "step_peak_time_s": 1.57,
+    "wn_rad_s": 2.0
+  },
   "decision": {
     "current_value_ms": 0.05747019569153178,
     "lead_time_to_caution_s": 1.6,
@@ -95,6 +110,17 @@
       0.65,
       0.8
     ]
+  },
+  "irf": {
+    "f25_repeated_dof_refusal": "ValueError: dofs must be distinct, got ('heave', 'heave')",
+    "first_time_s": 60.0,
+    "h_0_per_s": 0.954929658551,
+    "h_1_s_per_s": -0.044470354009,
+    "heave_at_60_s_m": 0.2503642508,
+    "heave_peak_m": 0.2503642508,
+    "n_samples": 401,
+    "resonance_refusal": "IRF for heave at heading 0.0 deg misses the RAO: at omega = 0.8 rad/s the discrete transfer is 0.279816-18.9386j against H = 0-50j",
+    "transfer_error": 0.001457
   },
   "loop": {
     "go_only": {
@@ -133,6 +159,31 @@
       "rmse": null
     },
     "zero_bins_refusal": "n_bins must be a positive integer, got 0"
+  },
+  "measured": {
+    "bool_window_refusal": "window seconds must be a finite number > 0, got True",
+    "csv": {
+      "heave_now_m": 0.75,
+      "now_s": 10.5,
+      "roll_now_deg": 1.5,
+      "rows": 2
+    },
+    "infinite_time_refusal": "MeasuredMotion.t must be finite (absolute seconds)",
+    "nan_noise_refusal": "noise_std must be finite and >= 0, got nan",
+    "nan_window_refusal": "window seconds must be a finite number > 0, got nan",
+    "negative_noise_refusal": "noise_std must be finite and >= 0, got -0.1",
+    "window": {
+      "dt_s": 1.0,
+      "first_t_s": 140.0,
+      "heave_now_m": 1.6,
+      "n_samples": 21,
+      "now_s": 160.0,
+      "seconds": 20.0,
+      "t_range_s": [
+        100.0,
+        160.0
+      ]
+    }
   },
   "omega_rad_s": 0.6283185307179586,
   "pitch_at_t0_deg": 0.6779097508549571,
@@ -179,6 +230,257 @@
     "heading": "wave heading 180.0 deg is outside the RAO grid [0, 90] deg, also after a shift of 360 deg (no extrapolation)",
     "period": "wave frequency 0.3141592653589793 rad/s is outside the RAO grid [0.628319, 1.25664] rad/s (no extrapolation)"
   },
+  "recalibrate": {
+    "affine_heave": {
+      "bias": 0.5,
+      "gain": 2.0
+    },
+    "affine_surge": {
+      "bias": 0.0,
+      "gain": 1.0
+    },
+    "constant_forecast_heave": {
+      "bias": 1.0,
+      "gain": 1.0
+    },
+    "dt_s": 0.5,
+    "no_finite_overlap_refusal": "heave: no finite measured/forecast pair in the overlaps",
+    "period_s": 10.0,
+    "samples": 40
+  },
+  "reconcile": {
+    "heave": {
+      "bias": 5.5,
+      "correlation": 1.0,
+      "dropped_samples": 0,
+      "rmse": 5.852349955359813
+    },
+    "heave_dropout_at_5_s": {
+      "bias": 5.5,
+      "correlation": 1.0,
+      "dropped_samples": 1,
+      "rmse": 5.909032633745278
+    },
+    "measured_status": {
+      "earlier_dropout": {
+        "current_value": 2.0,
+        "state": "GO",
+        "states": [
+          "GO",
+          "NO_GO",
+          "GO",
+          "GO",
+          "GO"
+        ],
+        "unit": "deg",
+        "values": [
+          0.0,
+          null,
+          2.0,
+          3.0,
+          2.0
+        ]
+      },
+      "heave_velocity": {
+        "current_value": 0.8999999999999997,
+        "state": "MARGINAL",
+        "states": [
+          "GO",
+          "GO",
+          "GO",
+          "MARGINAL",
+          "MARGINAL"
+        ],
+        "unit": "m/s",
+        "values": [
+          0.0,
+          0.0,
+          0.3,
+          0.7,
+          0.8999999999999997
+        ]
+      },
+      "inclination_at_caution": {
+        "current_value": 3.0,
+        "state": "GO",
+        "states": [
+          "GO",
+          "GO",
+          "GO",
+          "GO",
+          "GO"
+        ],
+        "unit": "deg",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          3.0
+        ]
+      },
+      "inclination_in_band": {
+        "current_value": 3.5,
+        "state": "MARGINAL",
+        "states": [
+          "GO",
+          "GO",
+          "GO",
+          "GO",
+          "MARGINAL"
+        ],
+        "unit": "deg",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          3.5
+        ]
+      },
+      "inclination_over_limit": {
+        "current_value": 5.0,
+        "state": "NO_GO",
+        "states": [
+          "GO",
+          "GO",
+          "GO",
+          "NO_GO",
+          "NO_GO"
+        ],
+        "unit": "deg",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          5.0,
+          5.0
+        ]
+      },
+      "latest_dropout": {
+        "current_value": null,
+        "state": "NO_GO",
+        "states": [
+          "GO",
+          "GO",
+          "GO",
+          "GO",
+          "NO_GO"
+        ],
+        "unit": "deg",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          null
+        ]
+      },
+      "one_sample_refusal": "measured_status requires >= 2 samples (a velocity governing needs a time base)"
+    },
+    "min_overlap_refusals": {
+      "nan": "min_overlap_samples must be an integer >= 1, got nan",
+      "text": "min_overlap_samples must be an integer >= 1, got '3'",
+      "true": "min_overlap_samples must be an integer >= 1, got True",
+      "zero": "min_overlap_samples must be an integer >= 1, got 0"
+    },
+    "overlap_samples": 7,
+    "roll": {
+      "bias": -0.42857142857142855,
+      "correlation": 0.9997030644072664,
+      "dropped_samples": 0,
+      "rmse": 0.6546536707079771
+    },
+    "roll_forecast_at_3_s": 10.0,
+    "seam_offset_heave": 8.5,
+    "seam_outside_refusal": "query times [12.000, 12.000] outside forecast range [0.000, 10.000] (no extrapolation)",
+    "surge": {
+      "bias": 0.0,
+      "correlation": null,
+      "dropped_samples": 0,
+      "rmse": 0.0
+    }
+  },
+  "reference_compare": {
+    "bool_amplitude_refusal": "forecast.components[0].amplitude must be a real scalar, got True",
+    "cases": {
+      "flat_sea": {
+        "nrmse": [
+          1.0,
+          1.0
+        ],
+        "scale": 0.0
+      },
+      "half_height": {
+        "nrmse": [
+          0.5,
+          0.5
+        ],
+        "scale": 0.5
+      },
+      "itself": {
+        "nrmse": [
+          0.0,
+          0.0
+        ],
+        "scale": 1.0
+      },
+      "negative": {
+        "nrmse": [
+          2.0,
+          2.0
+        ],
+        "scale": -1.0
+      }
+    },
+    "count": [
+      40,
+      40
+    ],
+    "dt_s": 0.5,
+    "infinite_amplitude_refusal": "forecast.components[0].amplitude must be finite, got inf",
+    "lead_edges_s": [
+      0.0,
+      20.0,
+      40.0
+    ],
+    "lead_s": [
+      10.0,
+      30.0
+    ],
+    "nan_heading_refusal": "forecast.components[0].heading must be finite, got nan",
+    "nan_phase_refusal": "forecast.components[0].phase must be finite, got nan",
+    "period_s": 10.0
+  },
+  "top_tension": {
+    "c_Ns_per_m": 2000.0,
+    "displacement_transmissibility_r_0_5": 1.332042147676,
+    "displacement_transmissibility_r_1": 10.04987562112,
+    "force_transmissibility_r_0_5_N_per_m": 13320.42147676,
+    "force_transmissibility_r_1_N_per_m": 401995.0248448,
+    "k_N_per_m": 40000.0,
+    "m_kg": 10000.0,
+    "resonant_2_m": {
+      "daf": 17.05067157,
+      "daf_valid": false,
+      "min_tension_N": -751394.8129,
+      "snatch": true
+    },
+    "steady_r_0_5": {
+      "daf": 1.308977462,
+      "daf_valid": true,
+      "min_tension_N": 33771.20462,
+      "snatch": false,
+      "tension_amplitude_N": 13327.68765
+    },
+    "still_water": {
+      "daf": 1.0,
+      "daf_valid": true,
+      "min_tension_N": 50000.0,
+      "snatch": false
+    },
+    "wn_rad_s": 2.0
+  },
   "wave_forecast": {
     "dpz_two_components": {
       "amplitude_m": [
@@ -218,5 +520,63 @@
     "zero_components_refusal": "n_components must be an integer >= 1, got 0"
   },
   "wavenumber_deep_per_m": 0.040256782493876535,
-  "wavenumber_finite_depth_per_m": 0.0518372526334133
+  "wavenumber_finite_depth_per_m": 0.0518372526334133,
+  "workflow": {
+    "f26_empty_config": {
+      "horizon": 90.0,
+      "n_components": 48,
+      "n_samples": 451
+    },
+    "f27_roll_head_over_beam": 1.0,
+    "generic_rao_at_resonance": {
+      "heave": {
+        "amplitude": 1.979656020474,
+        "phase_deg": -90.0
+      },
+      "pitch": {
+        "amplitude": 3.126409070864,
+        "phase_deg": -90.0
+      },
+      "roll": {
+        "amplitude": 11.910290678662,
+        "phase_deg": -90.0
+      }
+    },
+    "heave_at_0_01_rad_s": 1.0002330731340494,
+    "inputs": {
+      "asset": {
+        "dt": 0.5
+      },
+      "rao": {
+        "source": "analytic"
+      },
+      "resonance_periods_s": {
+        "heave": 10.0,
+        "pitch": 12.0,
+        "roll": 13.0
+      },
+      "sea": {
+        "horizon": 60.0,
+        "hs": 2.0,
+        "n_components": 16,
+        "seed": 1,
+        "tp": 10.0
+      }
+    },
+    "router_run": {
+      "horizon": 60.0,
+      "n_components": 16,
+      "n_samples": 121,
+      "significant": {
+        "heave": 1.585050632771,
+        "pitch": 1.734454611245,
+        "roll": 3.659884509969,
+        "surge": 0.0,
+        "sway": 0.0,
+        "yaw": 0.0
+      },
+      "t_first": 0.0,
+      "t_last": 60.0
+    }
+  }
 }

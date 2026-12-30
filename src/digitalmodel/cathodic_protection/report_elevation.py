@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from html import escape
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.reporting.spec import Block, FigureBlock, TableBlock, TextBlock
 from digitalmodel.common.limits import display_round, within_limit
 
@@ -74,15 +75,11 @@ def _mapping(raw: Any, fields: set[str], required: set[str]) -> Mapping[str, Any
 
 
 def _number(raw: Any) -> float:
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-        raise ValueError("geometry coordinate must be a finite number")
+    """Accept finite real geometry and survey scalars, including NumPy numbers."""
     try:
-        value = float(raw)
-    except OverflowError as error:
+        return validate.finite("geometry coordinate", raw)
+    except (TypeError, ValueError) as error:
         raise ValueError("geometry coordinate must be a finite number") from error
-    if not math.isfinite(value):
-        raise ValueError("geometry coordinate must be a finite number")
-    return value
 
 
 def _text(raw: Any) -> str:
@@ -396,6 +393,18 @@ def _raw_geometry(inputs: Mapping[str, Any]) -> Any:
     return structure.get("report_geometry") if isinstance(structure, Mapping) else None
 
 
+def latest_readings(readings: list[Mapping[str, Any]]) -> dict[float, Mapping[str, Any]]:
+    """Retain the least protective potential at each level's latest time."""
+    latest: dict[float, Mapping[str, Any]] = {}
+    for row in readings:
+        level = _number(row["elevation_m"])
+        key = _number(row["elapsed_days"]), _number(row["potential_V"])
+        prior = latest.get(level)
+        if prior is None or key > (prior["elapsed_days"], prior["potential_V"]):
+            latest[level] = row
+    return latest
+
+
 def monitoring_conclusion(inputs: Mapping[str, Any]) -> str:
     """Bind the survey conclusion to validated latest readings and criterion."""
     raw = _raw_geometry(inputs)
@@ -406,11 +415,7 @@ def monitoring_conclusion(inputs: Mapping[str, Any]) -> str:
         _, _, _, readings = _depth_data(raw)
     except (ValueError, TypeError, KeyError, OverflowError):
         return missing
-    latest: dict[float, dict[str, Any]] = {}
-    for reading in readings:
-        elevation = reading["elevation_m"]
-        if elevation not in latest or reading["elapsed_days"] > latest[elevation]["elapsed_days"]:
-            latest[elevation] = reading
+    latest = latest_readings(readings)
     criterion = float(raw["criterion_V"])
     failing = [
         z
@@ -542,7 +547,7 @@ def _depth_blocks(raw: Mapping[str, Any]) -> list[Block]:
         for r in readings
     ]
     return [FigureBlock(title="Depth-true potential diagram", figure_id=FIG_ELEVATION,
-                        svg="".join(parts), caption=f"Published-source depth diagram; {raw['attribution']}; {raw['citation']}. Member geometry is not published. Criterion: more negative than {criterion:.3f} V versus Ag/AgCl/seawater ({raw['criterion_source']})."),
+                        svg="".join(parts), caption=f"Published-source depth diagram; {raw['attribution']}; {raw['citation']}. Member geometry is not published. Criterion: more negative than {criterion:.3f} V versus Ag/AgCl/seawater. Criterion input: {raw['criterion_source']}."),
             TableBlock(title="Measured potentials at the stated time of measurement", columns=["Elevation", "Elapsed time", "Potential versus Ag/AgCl", "Criterion check"], units=["m", "days", "V", "-"], rows=rows)]
 
 

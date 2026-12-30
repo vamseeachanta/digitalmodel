@@ -12,6 +12,7 @@ from decimal import Decimal
 from hashlib import sha256
 from itertools import product
 from pathlib import Path
+from numbers import Real
 import json
 import math
 
@@ -158,18 +159,22 @@ class Geometry:
         b, h, x, y = self.scaled(scale)
         if min(b, h, self.hole_radius, self.weld_leg) <= 0:
             return "nonpositive geometry"
-        if (
-            abs(x) + self.hole_radius >= b / 2
-            or not self.hole_radius < y < h - self.hole_radius
-        ):
-            return "hole lacks positive edge ligament in rectangular profile"
+        gaps = (b / 2 - abs(x) - self.hole_radius, y - self.hole_radius, h - y - self.hole_radius)
+        if min(gaps) <= 4 * math.ulp(max(b, h)):
+            # Recheck near contact in the entered decimal dimensions. Scaling 3 by
+            # 0.8 otherwise invents a ligament at r=1.2. Preserve genuine small gaps.
+            width, height, dx, dy, radius, factor = map(Decimal, map(str, (
+                self.width, self.height, self.hole_x, self.hole_y, self.hole_radius, scale)))
+            if min(width / 2 - abs(dx), dy, height - dy) * factor <= radius:
+                return "hole lacks positive edge ligament in rectangular profile"
         return None
 
 
 def demands(geometry, load, thickness, scale, weld_multiplier, angle, direction):
     """Nine signed nominal demands; inch/kip inputs give ksi section stresses."""
     _positive(thickness, scale, weld_multiplier)
-    if isinstance(angle, bool) or not math.isfinite(angle) or not 0 <= angle < 90:
+    if (isinstance(angle, bool) or not isinstance(angle, Real)
+            or not math.isfinite(angle) or not 0 <= angle < 90):
         raise ValueError("angle must be finite in [0,90) degrees from upward vertical")
     if type(direction) is not int or direction not in (-1, 1):
         raise ValueError("direction must be -1 or +1")

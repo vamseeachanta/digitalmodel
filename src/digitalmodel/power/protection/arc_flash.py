@@ -2,7 +2,8 @@
 
 Use arc_flash_incident_energy for IEEE 1584-2018 VCB or the open-air
 fallback above 15 kV. The separate Lee-only interface remains available
-for parity with its existing Deckhand tool.
+for parity with its existing Deckhand tool. Its voltage flag alone does
+not establish applicability of the empirical model.
 
 Lee method
 ----------
@@ -59,7 +60,7 @@ REFERENCES = (
     "IEEE Trans. Industry Applications IA-18(3), 1982",
     'C. Inshaw and R. A. Wilson, "Arc Flash Hazard Analysis and Mitigation", 2004, '
     "eqs (9) and (11): E = 5.12e5 V I_bf t / D^2 [cal/cm2]; D_B at E_B = 1.2 cal/cm2",
-    "IEEE 1584-2018: empirical model for 0.208 kV to 15 kV (not implemented here)",
+    "IEEE 1584-2018: empirical model for 0.208 kV to 15 kV (voltage check only in the Lee screen)",
 )
 SCREENING_NOTICE = "Screening result. Verify with a qualified engineer before use."
 
@@ -89,6 +90,9 @@ def arc_flash_incident_energy_lee(
     boundary_energy_cal_per_cm2: float = 1.2,
 ) -> ArcFlashResult:
     """Incident energy at the working distance and the arc-flash boundary.
+
+    The voltage flag checks only voltage. Full model applicability depends
+    on other inputs including fault current, gap and electrode configuration.
 
     Accepted domain: every input is a real, finite scalar greater than zero
     (Python or NumPy number, Decimal or a 0-d numeric array). Booleans, None,
@@ -128,9 +132,9 @@ def arc_flash_incident_energy_lee(
         )
     if within:
         warnings.append(
-            "system voltage is within the IEEE 1584-2018 empirical range (0.208 kV to 15 kV), "
-            "which governs there and is not implemented here; the Lee value is a fallback and "
-            "published comparisons find it higher than the empirical model"
+            "System voltage is within the IEEE 1584-2018 voltage range (0.208 to 15 kV). "
+            "Full model applicability is not established by the Lee screen. Check fault "
+            "current, gap, electrode configuration and working distance separately."
         )
     warnings.append(
         "PPE category not established: NFPA 70E assigns categories by its table method, "

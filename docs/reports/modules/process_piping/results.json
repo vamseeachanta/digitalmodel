@@ -51,11 +51,18 @@
     "suction": {
       "margin_m": 7.165742089808,
       "margin_ratio": 3.388580696603,
+      "minor_loss_basis": "caller K",
+      "minor_loss_k": 3.5,
       "npsha_m": 10.16574208981,
       "npshr_m": 3.0,
       "required_margin": "not established",
       "suction_loss_m": 1.21555672522,
-      "suction_velocity_m_s": 1.768388256577
+      "suction_velocity_m_s": 1.768388256577,
+      "velocity_check": {
+        "gap": "velocity limit by service not supplied",
+        "status": "not established"
+      },
+      "warnings": []
     },
     "time_h": 3.0,
     "tool": "ballast_time",
@@ -213,13 +220,27 @@
       "basis": "one supply node and one remote offtake; both paths open",
       "elevation_change_m": 20.0,
       "head_loss_m": 0.5978924700802,
+      "minor_loss_basis_a": "caller K",
+      "minor_loss_basis_b": "caller K",
+      "minor_loss_k_a": 2.0,
+      "minor_loss_k_b": 2.0,
       "path_a_flow_m3_h": 275.0,
+      "path_a_velocity_check": {
+        "gap": "velocity limit by service not supplied",
+        "status": "not established"
+      },
       "path_a_velocity_m_s": 1.080681712352,
       "path_b_flow_m3_h": 275.0,
+      "path_b_velocity_check": {
+        "gap": "velocity limit by service not supplied",
+        "status": "not established"
+      },
       "path_b_velocity_m_s": 1.080681712352,
-      "status": "computed"
+      "status": "computed",
+      "warnings": []
     },
     "tool": "fire_water_demand",
+    "warnings": [],
     "zones": [
       {
         "application_rate_lpm_m2": 10.0,
@@ -291,8 +312,8 @@
     },
     "screen": {
       "allowable_stress_range_mpa": 205.0,
-      "edition_basis": "ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a)/(1b), 319.4.1; guided cantilever from beam theory (no edition).",
-      "formal_analysis_required": true,
+      "edition_basis": "ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a)/(1b), 319.2.3 and 319.4.1. Clause references and applicability assumed pending edition verification. Code exemption is not established. The guided cantilever follows beam theory.",
+      "formal_analysis_required": false,
       "free_thermal_growth_mm": 46.8,
       "governing_leg_length_m": 3.0,
       "governing_utilisation": 2.561443902439,
@@ -319,14 +340,14 @@
       "minimum_nominal_thickness_mm": 3.100041169205,
       "nominal_wall_adequate": true,
       "notes": [
-        "ASME B31.3 319.4.1 criterion screened with the caller's constant K1 = 213.2; it applies only to a two-anchor layout with no intermediate restraint.",
+        "Assumed ASME B31.3 319.4.1 criterion with the caller's constant K1 = 213.2 and resultant movement 37.44 mm under uniform temperature change between fixed anchors. The screen assumes a two-anchor layout with no intermediate restraint.",
         "Guided-cantilever utilisation 2.56 > 1 on the 3 m leg: at least 4.80 m is required, or an expansion loop or joint.",
         "Every leg is screened against the whole free growth of the run; growth shared between legs is not credited."
       ],
       "pressure_design_thickness_mm": 1.212536023055,
       "review_block": [],
-      "simplified_criterion_satisfied": false,
-      "simplified_criterion_value": 218.79
+      "simplified_criterion_satisfied": true,
+      "simplified_criterion_value": 175.032
     }
   },
   "flexibility_screen": {
@@ -344,14 +365,14 @@
       "eq16_limit": 213.2,
       "eq16_value": 54.6975,
       "flexibility_ok": true,
-      "formal_stress_analysis_required": false,
+      "formal_stress_analysis_required": true,
       "fully_restrained_force_kn": 1123.34242925,
       "leg_bending_stress_mpa": 65.637,
       "leg_count": 2,
       "mawp_barg": 74.61114859321,
       "method_references": [
         "ASME B31.3-2024 304.1.1; 304.1.2(a) eq. (3a): wall for internal pressure, as implemented by digitalmodel process_piping.pressure.pressure_thickness",
-        "ASME B31.3 302.3.5(d) eq. (1a) and (1c): allowable displacement stress range SA = f(1.25Sc + 0.25Sh), f = 6.0 N^-0.2 (edition not checked)",
+        "ASME B31.3 302.3.5(d) eq. (1a), SA = f(1.25Sc + 0.25Sh). Assumed 138 MPa cap on Sc and Sh for displacement from the Stressman 2022 comparison. The older cycle curve is assumed unless the caller supplies edition_confirmed_f.",
         "ASME B31.3 319.4.1(c) eq. (16) assumed for U (anchor distance) and SI limit, D y/(L - U)^2 <= 208000 SA/Ea (SI) (edition not checked)",
         "M. W. Kellogg Co., Design of Piping Systems, 2nd ed. (Wiley, 1956): guided cantilever, S = 3ED delta/L^2",
         "OpenStax University Physics Volume 2, section 1.3, eq. 1.2: free growth L alpha dT, as implemented by digitalmodel free_thermal_expansion"
@@ -367,7 +388,7 @@
       "wall_ok": true,
       "wall_utilisation": 0.4479320470495,
       "warnings": [
-        "cycles not given: f = 1.0, which eq. (1c) gives for N up to 7776"
+        "Displacement factor f = 1 assumed (cycles not given). Formal analysis is required without edition_confirmed_f for the applicable material and cycles."
       ]
     }
   },
