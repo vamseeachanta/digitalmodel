@@ -1,0 +1,1 @@
+- `field_development.benchmarks._describe`: a metric with no data returns count 0 with min, max and mean None (not established) instead of 0.0, for `subsea_architecture_stats`, `tieback_stats_segmented`, `equipment_stats_by_concept` and `flowline_trends_by_depth`; this closes finding F2 in the architecture_patterns module report revision B (#7104).
