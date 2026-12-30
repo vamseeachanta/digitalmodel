@@ -22,15 +22,15 @@ held value matches (``CALIBRATION_SOURCES``). The General Dunkirk Sand Model
 Geotechnique 70(11), 1048-1066, doi:10.1680/jgeot.18.P.277, Table 6, p. 1060:
 every held value matches. Table 6 is calibrated for 2 <= L/D <= 6,
 5 <= h/D <= 15 and 45% <= DR <= 90%; inputs outside that range are not
-refused here. The Bothkennar calibration is still cited through OpenPile only. This module is written
-from the equations; no OpenPile code is copied.
+refused here. The Bothkennar coefficients match Burd et al. (2020),
+doi:10.1680/jgeot.20.PISA.009, Table 12, p. 1081. No OpenPile code is copied.
 
 Scope: the four PISA components as springs at one station: distributed lateral
 load (p-y), distributed moment (m-theta), base shear (H_b-v) and base moment
 (M_b-theta). ``py_curves.solve_lateral_pile`` carries all four. The Dunkirk
-sand pile response is compared with the published 1D model of Burd et al.
-(2020) Table 7 in ``tests/geotechnical/test_pisa_dunkirk_burd2020_table7_5773.py``;
-published field-test benchmarks are not compared here.
+sand tests compare C1 and C4 with the marine sand paper's 1D model (Table 7)
+and C1 with the layered soils paper's homogeneous 3D baselines (Table 2).
+Field-test agreement is not established.
 
 Units: m, rad, kPa, kN/m, kN*m/m, kN, kN*m.
 """
@@ -51,7 +51,9 @@ CALIBRATION_SOURCES: dict[str, str] = {
     "cowden_clay": ("Byrne et al. (2020), Geotechnique 70(11), 1030-1047, "
                     "doi:10.1680/jgeot.18.P.255, Table 4, second-stage calibration, p. 1040 "
                     "(read first-hand; matches OpenPile 1.0.3 cowden_clay)"),
-    "bothkennar_clay": "Burd et al. (2020) as cited by OpenPile 1.0.3 bothkennar_clay",
+    "bothkennar_clay": ("Burd et al. (2020), Geotechnique 70(11), 1067-1082, "
+                        "doi:10.1680/jgeot.20.PISA.009, Table 12, p. 1081 "
+                        "(Bothkennar clay, matches OpenPile 1.0.3 bothkennar_clay)"),
     "dunkirk_sand": ("Burd et al. (2020), Geotechnique 70(11), 1048-1066, "
                      "doi:10.1680/jgeot.18.P.277, Table 6, GDSM relative density functions, p. 1060, "
                      "calibrated for 2 <= L/D <= 6, 5 <= h/D <= 15, 45% <= DR <= 90% "
@@ -70,8 +72,8 @@ COWDEN_CLAY: dict[str, float] = {
     "p_u_decay": -0.3085,
 }
 
-# Bothkennar clay (soft, normally consolidated), Burd et al. (2020) as cited
-# by OpenPile 1.0.3 bothkennar_clay. Same form as Cowden: k, n linear in z/D;
+# Bothkennar clay (soft, normally consolidated), Burd et al. (2020) Table 12.
+# Same form as Cowden with k, n linear in z/D and
 # p_u = p_u1 + p_u2 exp(p_u_decay z/D).
 BOTHKENNAR_CLAY: dict[str, float] = {
     "v_pu": 173.8,

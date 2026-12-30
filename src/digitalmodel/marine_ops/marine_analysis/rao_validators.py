@@ -833,89 +833,62 @@ class RAODataValidators:
                 dof: {} for dof in dof_names
             }
 
-            # Detect format by checking first RAO entry keys
-            first_rao = raos_list[0]
+            # OrcaFlex vessel conventions apply to both table layouts.
+            axis = vessel_types[0].get("WavesReferredToBy", "period (s)")
+            angles = vessel_types[0].get("RAOPhaseUnitsConvention", "degrees")
+            if angles not in ("degrees", "radians"):
+                raise ValueError(f"Unknown RAOPhaseUnitsConvention {angles!r}")
 
-            # Check for standard OrcaFlex format (combined column header)
-            combined_key = None
-            for key in first_rao.keys():
-                if 'RAOPeriodOrFrequency' in key and 'RAOSurgeAmp' in key:
-                    combined_key = key
-                    break
+            periods = None
+            headings = set()
+            for entry in raos_list:
+                heading = float(entry.get("RAODirection", entry.get("Direction", 0)))
+                headings.add(heading)
+                key = next((k for k in entry if "RAOPeriodOrFreq" in k), None)
+                if key:
+                    rows = np.asarray(entry[key], dtype=float)
+                    if rows.ndim != 2 or rows.shape[1] < 13:
+                        raise ValueError("Incomplete displacement RAO row")
+                    grid = rows[:, 0]
+                    amplitudes = rows[:, 1:13:2].T
+                    phases = rows[:, 2:13:2].T
+                    names = dof_names
+                else:
+                    grid = np.asarray(entry["Period"], dtype=float)
+                    amplitudes = np.asarray(entry["Amplitude"], dtype=float)
+                    names = ["heave"] if amplitudes.ndim == 1 else dof_names
+                    amplitudes = np.atleast_2d(amplitudes)
+                    phases = np.atleast_2d(np.asarray(entry["Phase"], dtype=float))
 
-            if combined_key:
-                # Standard OrcaFlex format: combined column header
-                # Rows are: [period, surge_amp, surge_phase, sway_amp, sway_phase, ...]
-                all_headings = set()
-                periods_set = set()
+                if (grid.ndim != 1 or not grid.size or amplitudes.shape != phases.shape
+                        or amplitudes.shape[1:] != grid.shape or not np.isfinite(amplitudes).all()
+                        or not np.isfinite(phases).all()):
+                    raise ValueError("Expected matching samples with finite amplitudes and phases")
+                if angles == "radians":
+                    phases = np.rad2deg(phases)
+                if axis in ("frequency (Hz)", "frequency (rad/s)"):
+                    if not np.isfinite(grid).all() or (grid < 0).any():
+                        raise ValueError("Expected finite nonnegative wave frequencies")
+                    scale = 1 if axis == "frequency (Hz)" else 2 * np.pi
+                    grid = np.divide(scale, grid, out=np.full_like(grid, np.inf), where=grid != 0)
+                elif axis != "period (s)":
+                    raise ValueError(f"Unknown WavesReferredToBy {axis!r}")
+                if not (grid > 0).all():
+                    raise ValueError("Expected positive wave periods")
 
-                for rao_entry in raos_list:
-                    direction = float(rao_entry.get('RAODirection', 0.0))
-                    all_headings.add(direction)
-                    data_rows = rao_entry.get(combined_key, [])
+                # All checks index a shared period axis. Sort each heading's
+                # observations with its own coordinates before comparing grids.
+                order = np.argsort(grid)
+                if periods is not None and not np.array_equal(periods, grid[order]):
+                    raise ValueError("Inconsistent period grids across headings")
+                periods = grid[order]
+                for dof, amp, phase in zip(names, amplitudes, phases):
+                    rao_arrays[dof][heading] = amp[order], phase[order]
 
-                    if not data_rows:
-                        continue
+            return periods, np.array(sorted(headings)), rao_arrays
 
-                    # Extract periods and RAO values
-                    periods_list = []
-                    dof_data = {dof: {'amp': [], 'phase': []} for dof in dof_names}
-
-                    for row in data_rows:
-                        if len(row) >= 13:  # period + 6 DOFs * 2 (amp, phase)
-                            # Handle special values like 'Infinity' from OrcaFlex
-                            period_val = row[0]
-                            if isinstance(period_val, str):
-                                period_val = float(period_val)  # Handles 'Infinity' -> inf
-                            periods_list.append(period_val)
-                            periods_set.add(float(period_val))
-                            # Order: surge_amp, surge_phase, sway_amp, sway_phase, heave_amp, heave_phase, ...
-                            for i, dof in enumerate(dof_names):
-                                amp_idx = 1 + i * 2
-                                phase_idx = 2 + i * 2
-                                dof_data[dof]['amp'].append(row[amp_idx])
-                                dof_data[dof]['phase'].append(row[phase_idx])
-
-                    # Store for this heading
-                    for dof in dof_names:
-                        if dof_data[dof]['amp']:
-                            rao_arrays[dof][direction] = (
-                                np.array(dof_data[dof]['amp'], dtype=float),
-                                np.array(dof_data[dof]['phase'], dtype=float)
-                            )
-
-                periods = np.array(sorted(periods_set), dtype=float)
-                headings = np.array(sorted(all_headings), dtype=float)
-
-            else:
-                # Alternative format: Direction, Period, Amplitude (nested), Phase (nested)
-                periods = np.array(first_rao.get('Period', []), dtype=float)
-                headings = np.array(sorted(set(r.get('Direction', 0.0) for r in raos_list)), dtype=float)
-
-                for rao_entry in raos_list:
-                    direction = float(rao_entry.get('Direction', 0.0))
-                    amplitude_data = rao_entry.get('Amplitude', [])
-                    phase_data = rao_entry.get('Phase', [])
-
-                    # Handle nested structure (6 DOFs x N periods)
-                    if amplitude_data and isinstance(amplitude_data[0], list):
-                        for i, dof in enumerate(dof_names):
-                            if i < len(amplitude_data):
-                                amp = np.array(amplitude_data[i], dtype=float)
-                                phs = np.array(phase_data[i], dtype=float) if i < len(phase_data) else np.zeros_like(amp)
-                                rao_arrays[dof][direction] = (amp, phs)
-                    else:
-                        # Single DOF format (assume heave for backward compatibility)
-                        amp = np.array(amplitude_data, dtype=float)
-                        phs = np.array(phase_data, dtype=float) if phase_data else np.zeros_like(amp)
-                        rao_arrays['heave'][direction] = (amp, phs)
-
-            return periods, headings, rao_arrays
-
-        except Exception as e:
-            import logging
-            logging.getLogger(__name__).debug(f"RAO extraction failed: {type(e).__name__}: {e}")
-            return None
+        except (KeyError, ValueError, TypeError) as exc:
+            raise ValueError(f"Invalid displacement RAOs: {exc}") from exc
 
     def _detect_vessel_type(
         self,
@@ -1031,6 +1004,15 @@ class RAODataValidators:
                     continue
 
                 expectation = dof_expectations[nearest_cardinal]
+                if dof == "yaw" and heading % 90:
+                    # Orcina RAO quality checks, slender hulls with rotations
+                    # normalized by wave slope. Other hulls have no such limit.
+                    if characteristics.vessel_type not in (VesselType.SHIP, VesselType.FPSO):
+                        continue
+                    projection = np.sin(2 * np.deg2rad(heading)) / 2
+                    expectation = LongPeriodExpectation(
+                        dof, heading, abs(projection), 180.0 if projection > 0 else 0.0, True
+                    )
 
                 # Get values at longest available period
                 idx = long_period_indices[-1]  # Use longest period
@@ -1056,7 +1038,7 @@ class RAODataValidators:
                     if amplitude_error <= amplitude_tolerance * 100 and phase_error <= phase_tolerance:
                         status = 'PASS'
                         message = f"Long period {dof} at {heading}° within tolerance"
-                    elif amplitude_error <= amplitude_tolerance * 200 or phase_error <= phase_tolerance * 2:
+                    elif amplitude_error <= amplitude_tolerance * 200 and phase_error <= phase_tolerance * 2:
                         status = 'WARNING'
                         message = f"Long period {dof} at {heading}° marginal (amp err: {amplitude_error:.1f}%, phase err: {phase_error:.1f}°)"
                     else:

@@ -9,26 +9,35 @@ for specific vessel types. Requires ship data tables.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from math import isfinite
+from math import isclose, isfinite
 from numbers import Real
+
+from digitalmodel.common import validate
 
 from .integration import simpsons_first_rule
 
 
 def displacement_at_draft(vessel: str, draft_ft: float) -> float:
-    """Interpolate displacement from curves of form at given draft.
+    """Return displacement in long tons for a registered vessel at draft in feet.
 
-    For vessels with tabular curves of form data (e.g. DDG-51), performs
-    linear interpolation. For registered fleet vessels without tabular data,
-    estimates using the block coefficient method: Cb is held at its design
-    value, on LOA, at every draft.
+    Supply the exact, nonblank vessel ID and a finite positive real draft.
+    FFG-7 accepts only the two EN400 readings at 16.00 and 16.25 ft
+    (relative tolerance 1e-9). Continuous tables use linear interpolation.
+    Without a table, the estimate holds the LOA-based block coefficient
+    constant. With a registered displacement this scales it by the ratio
+    of requested draft to registered draft.
 
     Raises:
-        ValueError: Nonfinite or nonpositive draft, or a draft outside the
-            table. The table is not extrapolated.
+        ValueError: Invalid inputs or a draft unsupported by the vessel's table.
+        NotImplementedError: Unknown vessel or insufficient dimensions.
     """
-    if not (isfinite(draft_ft) and draft_ft > 0):
-        raise ValueError(f"draft_ft must be finite and > 0, got {draft_ft}")
+    if not isinstance(vessel, str) or not vessel.strip() or not vessel.isprintable():
+        raise ValueError("vessel must be a nonblank, printable hull ID")
+    try:
+        draft_ft = validate.positive("draft_ft", draft_ft)
+    except TypeError as error:
+        raise ValueError(str(error)) from error
+
     from digitalmodel.naval_architecture.ship_data import (
         get_curves_of_form, get_ship, estimate_vessel_hydrostatics,
     )
@@ -37,6 +46,14 @@ def displacement_at_draft(vessel: str, draft_ft: float) -> float:
     if cof is not None:
         drafts = cof["drafts_ft"]
         disps = cof["displacement_lt"]
+        if not cof.get("interpolate", True):
+            for draft, displacement in zip(drafts, disps, strict=True):
+                if isclose(draft_ft, draft, rel_tol=1e-9):
+                    return float(displacement)
+            raise ValueError(
+                f"draft_ft={draft_ft} is not a sourced {vessel} draft. "
+                f"Available drafts in ft: {drafts}"
+            )
         return _interpolate(drafts, disps, draft_ft)
 
     ship = get_ship(vessel)

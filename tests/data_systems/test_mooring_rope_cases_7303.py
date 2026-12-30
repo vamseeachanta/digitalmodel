@@ -14,10 +14,11 @@ WIRE_ROPE_DEFAULTS and POLYESTER_DEFAULTS), not catalogue values.
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.data_systems import mooring_rope_cases as rope
-from digitalmodel.parametrics.case_spec import validate_case_spec
+from digitalmodel.parametrics.case_spec import _case_id, validate_case_spec
 
 LAYOUT = {"n_legs": 4, "first_azimuth_deg": 45.0, "anchor_radius_m": 900.0,
           "fairlead_radius_m": 40.0, "fairlead_z_m": -10.0}
@@ -102,3 +103,50 @@ def test_worked_matrix_has_eighteen_cases_and_each_bridges():
     assert {s.environment.water.depth for s in specs} == {150.0, 200.0, 250.0}
     assert {s.mooring.lines[0].segments[0].type.value for s in specs} == {"wire_rope", "polyester"}
     assert sorted({s.environment.waves.trains[0].height for s in specs}) == [2.0, 4.0, 6.0]
+
+
+def _wave_cases(*waves):
+    return rope.expand_matrix(components=[("wire", 32)], line_length_m=1000,
+                              water_depths_m=[200], sea_states=list(waves), **LAYOUT)
+
+
+@pytest.mark.parametrize("key,bad", [("heading_deg", math.nan), ("hs_m", True), ("tp_s", True)])
+def test_invalid_wave_cannot_reach_bridge(key, bad):
+    with pytest.raises((TypeError, ValueError), match=key):
+        _wave_cases({**SEA_STATES[0], key: bad})
+
+
+def test_directional_cases_reach_bridge():
+    waves = [{**SEA_STATES[0], "heading_deg": d} for d in (0, 90)]
+    cases = _wave_cases(*waves)
+    assert len({case["case_id"] for case in cases}) == 2
+    assert [rope.to_orcaflex(c).environment.waves.trains[0].direction for c in cases] == [0, 90]
+    with pytest.raises(ValueError, match="duplicate"):
+        _wave_cases(waves[0], waves[0])
+
+
+def test_composite_case_id_includes_the_normalised_wave_once():
+    leg = [rope.rope_segment("wire", 32, length_m=500) for _ in range(2)]
+    inputs = dict(legs={"wire": leg}, water_depths_m=[200], **LAYOUT)
+    (base,) = rope.expand_composite_matrix(**inputs)
+    (dynamic,) = rope.expand_composite_matrix(**inputs, sea_states=[SEA_STATES[0]])
+    wave = dynamic["environment"]["wave"]
+    label = f"{base['case_id']}-hs{wave['hs_m']:g}-tp{wave['tp_s']:g}"
+    assert dynamic["case_id"] == _case_id(label, wave)
+
+
+def test_single_rope_refuses_invalid_wave_fields_before_building_ids():
+    for wave in (None, dict(SEA_STATES[0], theory="unknown"), dict(SEA_STATES[0], theory=False)):
+        with pytest.raises((TypeError, ValueError)):
+            _wave_cases(wave)
+    for field in ("hs_m", "tp_s", "heading_deg", "tz_s", "gamma"):
+        for bad in (False, np.bool_(True), np.ma.masked, math.nan, None, 1j, "bad",
+                    np.timedelta64(1, "s"), np.datetime64("2026-01-01")):
+            with pytest.raises((TypeError, ValueError), match=field):
+                _wave_cases({**SEA_STATES[0], field: bad})
+
+
+def test_signed_zero_does_not_create_a_second_wave_case():
+    wave = dict(SEA_STATES[0], hs_m=np.int32(0), heading_deg=np.int32(90))
+    with pytest.raises(ValueError, match="duplicate"):
+        _wave_cases(wave, dict(wave, hs_m=-0.0))

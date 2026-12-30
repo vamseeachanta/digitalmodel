@@ -1,0 +1,1 @@
+- Onshore terrain rejects GeoTIFF posts within GDAL's Float32 NODATA tolerance and preserves unsigned 32-bit elevations when checking NODATA.

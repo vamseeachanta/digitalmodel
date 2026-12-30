@@ -125,6 +125,8 @@ def hbar(rows: Sequence[tuple], title: str, xlab: str, xr: tuple[float, float], 
         out.append(f'<line class="sv-axis sv-dash" x1="{X(v):.1f}" y1="{top}" x2="{X(v):.1f}" y2="{bottom}"/>')
         out.append(f'<text class="sv-muted" x="{X(v) + 4:.1f}" y="{bottom - 4}">{esc(name)}</text>')
     for i, (label, v, cls, tip) in enumerate(rows):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            raise ValueError("bar value must be a finite number")
         if cls not in ("sv-s1", "sv-s2", "sv-s3", "sv-s4"):
             raise ValueError("bar style must be sv-s1 through sv-s4")
         yc = top + i * row_h + row_h / 2
@@ -167,7 +169,7 @@ def deviation_chart(rows: Sequence[tuple], title: str, green: float, amber: floa
         out.append(f'<text class="sv-ink" x="{left - 8}" y="{yc + 4:.1f}" text-anchor="end">{esc(label)}</text>')
         # #5438: a missing or non-finite deviation, or no verdict colour, is not evaluated:
         # no bar and no colour word, whatever colour was passed.
-        if colour not in VCLS or not isinstance(dev, (int, float)) or not math.isfinite(dev):
+        if colour not in VCLS or isinstance(dev, bool) or not isinstance(dev, (int, float)) or not math.isfinite(dev):
             out.append(f'<text class="sv-muted" x="{X(0) + 6:.1f}" y="{yc + 4:.1f}">not evaluated</text>')
             continue
         shown = max(xr[0], min(xr[1], dev))
@@ -276,6 +278,10 @@ def build(md_path: Path, out_path: Path, figures: Mapping[str, Callable[[], str]
           source_paths: Sequence[Path] = (), results: Optional[Mapping] = None) -> str:
     """Write the HTML page of ``md_path`` to ``out_path`` and return it."""
     md_path = Path(md_path)
+    out_path = Path(out_path)
+    for source in (md_path, *source_paths):
+        if out_path.exists() and out_path.samefile(source):
+            raise ValueError("report output must differ from all input files")
     provenance = _provenance()
     content = md_path.read_bytes()
     provenance.add("file", md_path.name, digest=_digest(content))
@@ -290,7 +296,7 @@ def build(md_path: Path, out_path: Path, figures: Mapping[str, Callable[[], str]
         provenance.add("spec", "Calculation inputs", digest="sha256:" + results["calculation_input_sha256"])
         text += "\n\n" + _flagged_values(results)
     page = render_html(text, figures, title, provenance=provenance)
-    Path(out_path).write_text(page, encoding="utf-8", newline="\n")
+    out_path.write_text(page, encoding="utf-8", newline="\n")
     print(f"wrote {out_path} ({len(page)} bytes, {page.count('<figure>')} figures)")
     return page
 
@@ -349,7 +355,7 @@ def figure_from_spec(spec: Mapping, results: Mapping) -> str:
         return line_chart(series, spec["xlabel"], spec["ylabel"], spec["title"], tuple(spec["xrange"]),
                           tuple(spec["yrange"]), w=spec.get("width", 420), h=spec.get("height", 300), band=band)
     if kind == "hbar":
-        rows = [(r["label"], float(lookup(results, r["value"])), r.get("style", "sv-s1"), r.get("tooltip", r["label"]))
+        rows = [(r["label"], lookup(results, r["value"]), r.get("style", "sv-s1"), r.get("tooltip", r["label"]))
                 for r in spec["rows"]]
         ref = tuple(spec["ref_line"]) if spec.get("ref_line") else None
         return hbar(rows, spec["title"], spec["xlabel"], tuple(spec["xrange"]), w=spec.get("width", 860),
