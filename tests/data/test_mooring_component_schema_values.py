@@ -71,3 +71,26 @@ def test_legacy_csv_round_trips_its_numbers(tmp_path):
         47.3, rel=1e-15
     )  # 21.3 + 26.0
     assert tables["chain"].empty and tables["line"].empty
+
+
+@pytest.mark.parametrize("invalid", [True, pd.Timestamp("2026-01-01"), pd.Timedelta(days=1)])
+def test_audit_numeric_types(invalid):
+    row = _wire_table("4890").iloc[:1].copy()
+    row["mbl"] = invalid
+    with pytest.raises(ValueError, match="mbl"):
+        schema.validate_table("wire", row)
+
+
+@pytest.mark.parametrize("grade", [None, float("nan"), "1960 "])
+def test_audit_grade_cannot_hide_falling_mbl(grade):
+    rows = _wire_table("3000")
+    rows.loc[1, "grade"] = grade
+    with pytest.raises(ValueError, match="grade|mbl"):
+        schema.validate_table("wire", rows)
+
+
+def test_audit_submerged_mass():
+    rows = _wire_table("4890")
+    rows.loc[0, "weight_water"] = "25"
+    with pytest.raises(ValueError, match="weight_water"):
+        schema.validate_table("wire", rows)

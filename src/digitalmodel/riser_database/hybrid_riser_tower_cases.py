@@ -48,6 +48,7 @@ Limits:
 
 from __future__ import annotations
 
+from copy import deepcopy
 import json
 import math
 from urllib.parse import quote
@@ -134,6 +135,12 @@ def extract_row(source_dir: str | Path, can_name: str, tower_line: str,
         raise ValueError("extract_row reads flat seabeds only")
     if any(wave.get("WaveType") != "Dean stream" for wave in env["WaveTrains"]):
         raise ValueError("extract_row supports only WaveType Dean stream")
+    if (env.get("CurrentModel") != "Variation scheme"
+            or env.get("VerticalCurrentVariationMethod") != "Power law"):
+        raise ValueError("extract_row supports only power-law current in a variation scheme")
+    riser_lines = list(riser_lines)
+    if not riser_lines or len(set(riser_lines)) != len(riser_lines) or tower_line in riser_lines:
+        raise ValueError("tower and riser line names must be unique with at least one riser")
     can = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], can_name)
     if can["BuoyType"] != "Spar buoy":
         raise ValueError("the buoyancy can must be a spar buoy")
@@ -225,6 +232,14 @@ def load_tower_rows(directory: str | Path = DATABASE_DIR, *,
             raise CatalogueValidationError("synthetic row and citation status disagree")
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
+        for cylinder in row["buoyancy_can"]["cylinders"]:
+            if cylinder["inner_diameter_m"] >= cylinder["outer_diameter_m"]:
+                raise CatalogueValidationError("cylinder inner diameter must be below outer")
+        declared = row["riser_lines"]
+        actual = [r["line_name"] for r in row["risers"]]
+        if (len(set(declared)) != len(declared) or sorted(actual) != sorted(declared)
+                or row["tower_line"] in declared or row["tower_line"] != row["tower"]["line_name"]):
+            raise CatalogueValidationError("tower and riser names must be unique and match the row")
         for pipe in [row["tower"], *row["risers"]]:
             if pipe["inner_diameter_m"] >= pipe["outer_diameter_m"]:
                 raise CatalogueValidationError("pipe inner diameter must be below outer")
@@ -264,11 +279,12 @@ def line_submerged_weight_n_m(pipe: dict[str, Any], water_density_kg_m3: float,
 
 
 def tower_balance(row: dict[str, Any],
-                  riser_contents_density_kg_m3: float | None = None) -> dict[str, float | str]:
+                  riser_contents_density_kg_m3: float | None = None) -> dict[str, float | str | None]:
     """Suspended weight, base uplift and uplift ratio of the tower, N.
 
     The support pipe keeps its own contents; ``riser_contents_density_kg_m3``
     replaces the risers' contents when given. Jumpers are excluded.
+    The ratio is undefined (None) for nonpositive suspended weight.
     """
     rho = row["source_environment"]["water_density_kg_m3"]
     suspended = line_submerged_weight_n_m(row["tower"], rho) * row["tower"]["length_m"]
@@ -278,7 +294,7 @@ def tower_balance(row: dict[str, Any],
     buoyancy = can_net_buoyancy_n(row)
     return {"can_net_buoyancy_n": buoyancy, "suspended_weight_n": suspended,
             "base_uplift_n": buoyancy - suspended,
-            "uplift_ratio": buoyancy / suspended if suspended > 0 else math.inf,
+            "uplift_ratio": buoyancy / suspended if suspended > 0 else None,
             "basis": "static screen; jumpers, coating and base foundation excluded"}
 
 
@@ -305,7 +321,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
 
     ``sea_states`` items have a ``name``; ``source`` takes the row's own wave
     trains, any other name needs ``trains`` (``height_m``, ``period_s``,
-    ``direction_deg``, Dean stream). The row's cited current is carried.
+    ``direction_deg``, Dean stream). The row's current and source status are carried.
     """
     contents = list(riser_contents_kg_m3)
     if not contents:
@@ -325,11 +341,13 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
     identifiers = set()
     for row in rows:
         env = row["source_environment"]
-        cited_contents = {r["contents_density_kg_m3"] for r in row["risers"]}
+        status = row["status"]
+        environment_source = f"{status}: row source environment"
+        row_contents = {r["contents_density_kg_m3"] for r in row["risers"]}
         for sea_state in sea_states:
             if sea_state["name"] == "source":
-                trains = [dict(t) for t in env["wave_trains"]]
-                wave_source = "cited: row source environment"
+                trains = env["wave_trains"]
+                wave_source = environment_source
             else:
                 trains = _positive_trains(sea_state.get("trains") or [])
                 wave_source = "parametric input, not site data"
@@ -342,27 +360,28 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                 if case_id in identifiers:
                     raise ValueError(f"duplicate case_id {case_id}")
                 identifiers.add(case_id)
-                cases.append({
+                cases.append(deepcopy({
                     "case_id": case_id,
                     "geometry": {"type": "hybrid_riser_tower", "tower_type": row["tower_type"],
                                  "can_name": row["can_name"],
-                                 "buoyancy_can": json.loads(json.dumps(row["buoyancy_can"])),
-                                 "tower": dict(row["tower"]), "risers": risers},
+                                 "buoyancy_can": row["buoyancy_can"],
+                                 "tower": row["tower"], "risers": risers},
                     "environment": {"water_depth_m": row["water_depth_m"],
                                     "water_density_kg_m3": env["water_density_kg_m3"],
                                     "wave_trains": trains, "wave_source": wave_source,
-                                    "current": dict(env["current"]),
-                                    "current_source": "cited: row source environment"},
+                                    "current": env["current"],
+                                    "current_source": environment_source},
                     "soil": "not established: base foundation not given in the source",
                     "load_case": {"type": "regular_wave_trains", "sea_state": sea_state["name"],
                                   "riser_contents_density_kg_m3": density,
-                                  "contents_source": ("cited: row contents"
-                                                      if cited_contents == {density}
+                                  "contents_source": (f"{status}: row contents"
+                                                      if row_contents == {density}
                                                       else "parametric input")},
                     "hand_checks": tower_balance(row, density),
                     "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
-                                "source_dir": row["source_dir"], "gaps": list(row["gaps"])},
-                })
+                                "status": status, "source_class": row["citation"]["source_class"],
+                                "source_dir": row["source_dir"], "gaps": row["gaps"]},
+                }))
     return cases
 
 
@@ -402,34 +421,64 @@ def _bridge(bridge: Any) -> dict[str, float]:
     if missing or extra:
         raise ValueError(f"bridge: missing {missing}, unknown {extra}; no value is defaulted")
     b = {k: validate.non_negative(k, bridge[k]) for k in BRIDGE_KEYS if k != "segment_length_m"}
-    b["segment_length_m"] = validate.positive("segment_length_m", bridge["segment_length_m"])
+    b["segment_length_m"] = validate.in_range(
+        "segment_length_m", bridge["segment_length_m"], 0, 50, low_inclusive=False)
     return b
 
 
 def _lumped_can(can: dict[str, Any], name: str) -> dict[str, Any]:
-    """One lumped buoy from the stacked cylinders (OrcaFlex units: te, te.m2)."""
+    """One lumped buoy from the stacked cylinders (OrcaFlex units: te, te.m2).
+
+    Accepted domain: a non-empty list of cylinders, each with real, finite
+    ``length_m`` > 0, ``outer_diameter_m`` > 0 and ``inner_diameter_m`` >= 0
+    with a positive displaced area; ``stack_base_centre_m`` is three real,
+    finite coordinates. Booleans, NaN, None, complex, timedelta, masked and
+    text values are refused (``digitalmodel.common.validate``); NumPy integer
+    types are accepted.
+    """
     cylinders = can["cylinders"]
+    if not isinstance(cylinders, list) or not cylinders:
+        raise ValueError("cylinders must be a non-empty list")
+    cylinders = [dict(c, length_m=validate.positive("length_m", c["length_m"]),
+                      outer_diameter_m=validate.positive("outer_diameter_m",
+                                                         c["outer_diameter_m"]),
+                      inner_diameter_m=validate.non_negative("inner_diameter_m",
+                                                             c["inner_diameter_m"]))
+                 for c in cylinders]
     for key in ("drag_coefficient_normal_axial", "added_mass_coefficient_normal_axial"):
         if len({tuple(c[key]) for c in cylinders}) != 1:
             raise ValueError(f"the cylinders differ in {key}: one lumped buoy holds one value "
                              "per axis")
     first = cylinders[0]
-    height = sum(c["length_m"] for c in cylinders)
+    base = [float(v) for v in validate.finite_values("stack_base_centre_m",
+                                                     can["stack_base_centre_m"])]
+    if len(base) != 3:
+        raise ValueError("stack_base_centre_m must hold three coordinates")
+    height = volume = first_moment = 0.0
+    # OrcaFlex numbers spar cylinders backwards along the stack axis: the
+    # first listed is at the top, the last listed sits on the stack base.
+    for cylinder in reversed(cylinders):
+        length = cylinder["length_m"]
+        area = math.pi / 4 * (cylinder["outer_diameter_m"] ** 2 - cylinder["inner_diameter_m"] ** 2)
+        if area <= 0:
+            raise ValueError("can cylinder must have positive displaced area")
+        displaced = area * length
+        first_moment += displaced * (base[2] + height + length / 2)
+        volume += displaced
+        height += length
     normal = sum(c["drag_area_normal_axial_m2"][0] for c in cylinders)
     axial = sum(c["drag_area_normal_axial_m2"][1] for c in cylinders)
     cd_n, cd_a = first["drag_coefficient_normal_axial"]
     ca_n, ca_a = first["added_mass_coefficient_normal_axial"]
-    base = can["stack_base_centre_m"]
     return {
         "name": name, "connection": "Free",
         "position": list(can["initial_position_m"]),
         "mass": can["mass_kg"] / 1000.0,
         "moments_of_inertia": [v / 1000.0 for v in can["moments_of_inertia_kg_m2"]],
         "centre_of_mass": list(can["centre_of_mass_m"]),
-        "volume": sum(math.pi / 4 * (c["outer_diameter_m"] ** 2 - c["inner_diameter_m"] ** 2)
-                      * c["length_m"] for c in cylinders),
+        "volume": volume,
         "height": height,
-        "centre_of_volume": [base[0], base[1], base[2] + height / 2.0],
+        "centre_of_volume": [base[0], base[1], first_moment / volume],
         "drag_area": [normal, normal, axial],
         "drag_coefficient": [cd_n, cd_n, cd_a],
         "added_mass_coefficient": [ca_n, ca_n, ca_a],
@@ -527,7 +576,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
             target segment length (m), end bending stiffness at the can and
             the anchor (kN.m/rad), seabed normal and shear stiffness
             (kN/m/m2). Each is finite and non-negative, the segment length
-            positive. No value is defaulted.
+            positive and at most 50 m. No value is defaulted.
         jumpers: Optional ``data/flexible_jumpers`` rows
             (:func:`~digitalmodel.riser_database.flexible_jumper_cases.load_jumper_rows`)
             whose End B hangs from this case's can in the same source model.
@@ -760,7 +809,7 @@ def tower_balance_with_jumpers(row: dict[str, Any], jumpers: Iterable[dict[str, 
     return {"can_net_buoyancy_n": buoyancy, "suspended_weight_n": suspended,
             "jumper_vertical_load_n": jumper_total, "jumpers": loads,
             "base_uplift_n": buoyancy - suspended,
-            "uplift_ratio": buoyancy / suspended if suspended > 0 else math.inf,
+            "uplift_ratio": buoyancy / suspended if suspended > 0 else None,
             "basis": "static screen; jumpers by elastic catenary at the can's initial "
                      "position; coating, can offset and base foundation excluded"}
 
@@ -783,9 +832,12 @@ def _jumper_is_slack(jumper: dict[str, Any], can_shift_m: list[float]) -> bool:
     return length > math.dist(a_end, b_end) * (1.0 + 1e-9)
 
 
+_OFFSET_TOLERANCE_M = 1e-9
+
+
 def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
                       riser_contents_density_kg_m3: float | None = None, *,
-                      tolerance_m: float = 1e-9, max_iterations: int = 500
+                      tolerance_m: float = _OFFSET_TOLERANCE_M, max_iterations: int = 500
                       ) -> dict[str, Any]:
     """Static position of the can under its jumper loads, by force balance, m and N.
 
@@ -806,7 +858,9 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
     ``tolerance_m``. The step is safeguarded: the relaxation is halved when
     the change grows, and a step that would make any jumper taut (no longer
     than its chord) is halved until every jumper hangs slack. If the trial
-    loads exhaust the uplift, the next step uses zero base tension. A
+    loads exhaust the uplift, the next step uses zero base tension. From
+    then on the tolerance is capped at the default 1e-9 m to resolve the
+    tension sign even when a coarser displacement was requested. A
     displacement is accepted only when the forces recomputed at it place the
     can within ``tolerance_m`` of it again and give positive base tension;
     otherwise the iteration continues (a converged zero-tension trial is
@@ -876,6 +930,8 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
         _, H, ux, uy, _, v_base = forces(shift)
         # Trial loads can exhaust the uplift before the can moves. Use the
         # limiting taut geometry for the step only, then check the actual load.
+        if v_base <= 0.0:
+            tolerance_m = min(tolerance_m, _OFFSET_TOLERANCE_M)
         span, rise = _bundle_ends(H, max(v_base, 0.0), w, length, ea)
         top = [base[0] + span * ux, base[1] + span * uy, base[2] + rise]
         new = [top[i] - top_on_can[i] - initial[i] for i in range(3)]
@@ -885,6 +941,8 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
             # forces recomputed there are taut and place the can within the
             # tolerance; a zero-tension trial step alone proves neither.
             loads, H, ux, uy, v_top, v_base = forces(new)
+            if v_base <= 0.0:
+                tolerance_m = min(tolerance_m, _OFFSET_TOLERANCE_M)
             span, rise = _bundle_ends(H, max(v_base, 0.0), w, length, ea)
             top = [base[0] + span * ux, base[1] + span * uy, base[2] + rise]
             check = [top[i] - top_on_can[i] - initial[i] for i in range(3)]
