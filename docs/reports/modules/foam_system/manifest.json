@@ -7,7 +7,7 @@
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_foam_system_module_report.py",
-  "generator_sha256": "ce44dccbb20bbdee0294fcbb1d314758315766befa7733a999d6910f231dd952",
+  "generator_sha256": "6d204e822ff305865457d7bec5f152593953ac5a6ea34e06f9f0257fce028372",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "490a90528f5e1ad65b1ad747a1e99f600d37ebcd",

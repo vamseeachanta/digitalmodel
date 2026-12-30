@@ -160,3 +160,29 @@ def test_non_path_foam_scratch_is_refused_before_any_write(tmp_path, monkeypatch
     with pytest.raises((TypeError, ValueError)):
         report.build(value, tmp_path / "report")
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("module", BUILDERS)
+@pytest.mark.parametrize("where", ["destination", "parent"])
+def test_broken_link_to_an_unrelated_directory_is_refused(tmp_path, monkeypatch, module, where):
+    """A link to project/missing/.. is broken, yet non-strict resolve() reaches project."""
+    monkeypatch.chdir(tmp_path)
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "README.md").write_bytes(b"local notes\n")
+    Path("out").symlink_to("project/missing/..", target_is_directory=True)
+    assert not Path("out").exists() and Path("out").resolve() == project
+    destination = "out" if where == "destination" else os.path.join("out", "report")
+    with pytest.raises(ValueError, match="output-dir"):
+        _build(module, tmp_path, destination)
+    assert {p.name: p.read_bytes() for p in project.iterdir()} == {"README.md": b"local notes\n"}
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["out", "project"]
+
+
+@pytest.mark.parametrize("module", BUILDERS)
+def test_intact_directory_link_still_builds(tmp_path, module):
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "link").symlink_to(real, target_is_directory=True)
+    _build(module, tmp_path, tmp_path / "link" / "report")
+    assert sorted(p.name for p in (real / "report").iterdir()) == sorted(ARTIFACTS)

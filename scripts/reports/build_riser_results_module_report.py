@@ -9,6 +9,7 @@ import copy
 import hashlib
 import html
 import json
+import os
 from pathlib import Path
 import re
 
@@ -386,6 +387,10 @@ def build(output_dir):
     output_dir = path.resolve()
     if not str(path).strip() or (output_dir.exists() and output_dir.samefile(".")):
         raise ValueError("--output-dir must name a nonblank directory other than the working directory")
+    # A broken link can still resolve to an existing directory (link -> missing/..).
+    # Refuse every link or junction on the path as given whose own target is absent.
+    if any(os.path.lexists(p) and not p.exists() for p in (path.absolute(), *path.absolute().parents)):
+        raise ValueError("--output-dir cannot pass through a broken link")
     # Resolve only the parent for this check so the final link stays visible.
     if (path.parent.resolve() / path.name).is_symlink():
         raise ValueError("--output-dir cannot use symlinks for the report or its files")
