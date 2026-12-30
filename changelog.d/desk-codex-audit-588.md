@@ -1,0 +1,1 @@
+- Uniform local-loss studies reject raw byte buffers and repeated JSON fields that could silently change pressures or corrosion allowances.

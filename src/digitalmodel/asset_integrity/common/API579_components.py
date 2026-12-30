@@ -114,7 +114,10 @@ class API579_components():
                            "allowable FCA is at least the largest sample {1}").format(
                                pressure, fca[-1]),
             }
-        value = float(np.interp(pressure, mawp[::-1], fca[::-1]))
+        # Start at the last passing allowance, including the end of a plateau.
+        fail = np.argmax(mawp < pressure)
+        bracket = [fail, fail - 1]
+        value = float(np.interp(pressure, mawp[bracket], fca[bracket]))
         return value, {
             "status": "BRACKETED",
             "reason": ("design pressure {0} lies between sampled MAWP {1} and {2}; "
@@ -330,6 +333,8 @@ class API579_components():
 
         # Refuse unsupported design codes before any plot, file or folder write.
         MaterialProperties(self.cfg).check_design_codes()
+        if not self.cfg['LML']['LTA']:
+            raise ValueError("LML requires at least one LTA")
         LMLSummaryDFArray = []
         LMLFileNameArray = []
         self.cfg.setdefault('Result', {})
@@ -662,13 +667,21 @@ class API579_components():
             df = self.simulate_wt_grid(custom_data)
             self._append_gml_grid(df, 'gml_simulated_grid', fileIndex)
 
+    @staticmethod
+    def _pipe_dimensions(cfg):
+        geometry = cfg['Outer_Pipe']['Geometry']
+        od = validate.positive("Nominal_OD", geometry['Nominal_OD'])
+        wall = validate.positive("Design_WT", geometry['Design_WT'])
+        return od, wall, validate.positive("Nominal_ID", od - 2 * wall)
+
     def simulate_wt_grid(self, data):
         import math
 
         import pandas as pd
 
         rows = data['grid_length']
-        columns = int(self.cfg.Outer_Pipe['Geometry']['Nominal_OD'] * math.pi)
+        od, wall, _ = self._pipe_dimensions(self.cfg)
+        columns = int(od * math.pi)
         axial = data['axial_length']
         width = data['circumferencial_length']
         for key, size, limit in (('grid_length', rows, rows),
@@ -677,13 +690,15 @@ class API579_components():
             if (isinstance(size, bool) or not isinstance(size, (int, np.integer))
                     or not 0 < size <= limit):
                 raise ValueError(f"{key} must be a positive integer within the grid")
-        wall = self.cfg.Outer_Pipe['Geometry']['Design_WT']
-        df = pd.DataFrame(wall * data['wt_to_nominal_outside_loss_area'],
+        outside = validate.non_negative(
+            "wt_to_nominal_outside_loss_area", data['wt_to_nominal_outside_loss_area'])
+        inside = validate.non_negative(
+            "wt_to_nominal_loss_area", data['wt_to_nominal_loss_area'])
+        df = pd.DataFrame(wall * outside,
                           index=range(rows), columns=range(columns), dtype=float)
         start = (rows - axial) // 2
         left = (columns - width) // 2
-        df.iloc[start:start + axial, left:left + width] = (
-            wall * data['wt_to_nominal_loss_area'])
+        df.iloc[start:start + axial, left:left + width] = wall * inside
 
         return df
 
@@ -706,16 +721,14 @@ class API579_components():
         import math
 
         cfg = self.cfg
+        od, wall, bore = self._pipe_dimensions(cfg)
         customdata = {
             "tmin":
                 cfg.Outer_Pipe['Geometry']['tmin'],
-            "NominalID":
-                cfg.Outer_Pipe['Geometry']['Nominal_OD'] -
-                2 * cfg.Outer_Pipe['Geometry']['Design_WT'],
+            "NominalID": bore,
             "RSFa":
                 cfg['API579Parameters']['RSFa'],
-            "NominalWT":
-                cfg.Outer_Pipe['Geometry']['Design_WT'],
+            "NominalWT": wall,
             "Age":
                 cfg['API579Parameters']['Age'],
             "FCARateFloor":
@@ -728,8 +741,7 @@ class API579_components():
         offsets = validate.finite_values("circumferential coordinates", df.columns)
         if not offsets.size or np.any(np.diff(offsets) <= 0):
             raise ValueError("GML circumferential coordinates must increase")
-        period = validate.positive(
-            "Nominal_OD", cfg.Outer_Pipe['Geometry']['Nominal_OD']) * math.pi
+        period = od * math.pi
         if offsets[-1] - offsets[0] >= period:
             raise ValueError(
                 "GML circumferential coordinates span {0} inch, not less than the "
@@ -749,14 +761,10 @@ class API579_components():
             COVWT_df = df.copy()
             MAWP_df = df.copy()
 
-            if (cfg.default['settings']
-                ['AssessmentLengthCeilingFactor_Circumference'] != None):
-                LengthCeilLimit = cfg.default['settings']['AssessmentLengthCeilingFactor_Circumference'] * math.pi * \
-                                  cfg['Geometry']['NominalOD']
-                if data['AveragingLength'] > LengthCeilLimit:
-                    data['AveragingLength'] = LengthCeilLimit
-
-            trial_length = data['AveragingLength']
+            key = 'AssessmentLengthCeilingFactor_Circumference'
+            factor = cfg.default['settings'][key]
+            ceiling = math.inf if factor is None else validate.non_negative(key, factor) * period
+            trial_length = min(data['AveragingLength'], ceiling)
             wt_acceptability_ratios = []
             # Construct thickness profile array
             for MarchingLengthIndex in range(0, len(df)):
@@ -773,16 +781,8 @@ class API579_components():
                     data = self.GMLAssessmentLengthEvaluation(
                         DataArray, customdata)
 
-                    if (cfg.default['settings']
-                        ['AssessmentLengthCeilingFactor_Circumference'] !=
-                            None):
-                        LengthCeilLimit = cfg.default['settings']['AssessmentLengthCeilingFactor_Circumference'] * math.pi * \
-                                          cfg.Outer_Pipe['Geometry']['Nominal_OD']
-                        if data['AveragingLength'] > LengthCeilLimit:
-                            data['AveragingLength'] = LengthCeilLimit
-
                     AveragingIndexRange2 = self.get_nearest_vector_index(
-                        window, data['AveragingLength'])
+                        window, min(data['AveragingLength'], ceiling))
                     # Rebuild the final window independently of the trial window.
                     DataArray = [
                         df.iloc[MarchingLengthIndex, (MarchingCircumIndex + i) % len(offsets)]
@@ -1041,6 +1041,11 @@ class API579_components():
         allowances = self._fca_samples(lta['FCA'])
         dfLTA = df.iloc[sIndex0:sIndex1, cIndex0:cIndex1].copy()
 
+        stations = validate.finite_values("LML circumferential coordinates", dfLTA.columns)
+        if np.unique(stations).size != stations.size:
+            raise ValueError("LML circumferential coordinates must be distinct")
+        c = stations.max() - stations.min() + 1
+
         # The flaw must be complete. Count each measured background cell once.
         tmm = validate.non_negative_values("LML flaw wall readings", dfLTA).min()
         walls = df.to_numpy()
@@ -1050,6 +1055,16 @@ class API579_components():
             raise ValueError("LML needs reference wall readings outside the flaw")
         trd = validate.non_negative_values(
             "LML background wall readings", walls[outside]).mean()
+
+        _, _, bore = self._pipe_dimensions(cfg)
+        legacy_id = cfg['Geometry']['NominalID']
+        if legacy_id is not None and not math.isclose(
+                validate.positive("NominalID", legacy_id), bore):
+            raise ValueError("NominalID must agree with Nominal_OD - 2 * Design_WT")
+        cfg.Outer_Pipe['Geometry']['Nominal_ID'] = bore
+        cfg['Geometry']['NominalID'] = bore
+        axial = validate.finite_values("LML axial coordinates", dfLTA.index)
+        s = axial.max() - axial.min() + 1
 
         source_label = Path(
             cfg['LML']['LTA'][fileIndex].get('io')
@@ -1094,18 +1109,12 @@ class API579_components():
         LMLResults = []
         for FCA in allowances:
             tc = validate.positive("wall after outside FCA", trd - FCA * outside_ratio)
-            s = dfLTA.index.max() - dfLTA.index.min() + 1
-            c = dfLTA.columns.max() - dfLTA.columns.min() + 1
-
             Rt = (tmm - FCA) / tc
-            cfg.Outer_Pipe['Geometry']['Nominal_ID'] = cfg.Outer_Pipe['Geometry']['Nominal_OD'] - 2 * \
-                                                       cfg.Outer_Pipe['Geometry']['Design_WT']
-            LongitudinalFlawLengthParameter = 1.285 * s / math.sqrt(
-                cfg.Outer_Pipe['Geometry']['Nominal_ID'] * tc)
+            LongitudinalFlawLengthParameter = 1.285 * s / math.sqrt(bore * tc)
 
             if (Rt >= 0.2) and (tmm - FCA >= 0.05) and (
                     lmsd >= 1.8 *
-                    math.sqrt(cfg.Outer_Pipe['Geometry']['Nominal_ID'] * tc)):
+                    math.sqrt(bore * tc)):
                 MAWP = self.getMAWP(tc, cfg)
             else:
                 MAWP = None
@@ -1136,9 +1145,6 @@ class API579_components():
                 RSFL1 = data['RSF']
 
                 # Level 2 Evaluation
-                if cfg['Geometry']['NominalID'] is None:
-                    cfg['Geometry']['NominalID'] = cfg['Geometry'][
-                        'NominalOD'] - 2 * cfg['Geometry']['DesignWT']
                 intervals = self.LMLLevel2Intervals(dfLTA)
                 tavgiL2 = [interval['mean_wall'] for interval in intervals]
                 sL2 = [interval['length'] for interval in intervals]
@@ -1148,9 +1154,7 @@ class API579_components():
                 MAWPrEvaluationL2 = []
                 for L2EvalIndex in range(0, len(tavgiL2)):
                     AARatio = (tavgiL2[L2EvalIndex] - FCA) / tc
-                    interval_parameter = 1.285 * sL2[
-                        L2EvalIndex] / math.sqrt(
-                            cfg['Geometry']['NominalID'] * tc)
+                    interval_parameter = 1.285 * sL2[L2EvalIndex] / math.sqrt(bore * tc)
                     customData.update({
                         "AARatio":
                             AARatio,
