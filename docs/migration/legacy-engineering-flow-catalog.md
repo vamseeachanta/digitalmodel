@@ -62,7 +62,9 @@ NOAA/NDBC metocean fetch (`metocean/` — network), time-series signal analysis
 (`common/time_series_components.py`).
 
 **Geotech/drilling/field-dev:** Wellpath3D minimum-curvature
-(`common/wellpath3D.py`), ONG/BSEE field development, ODA depth QA.
+(`common/wellpath3D.py`; removed 2026-12-28 by #9330, outside author and no
+licence found; minimum curvature stays in `well/wellpath/workflow.py`),
+ONG/BSEE field development, ODA depth QA.
 
 **Utilities:** compare tool, statistical describe, PDF table extraction, project
 timeline, Sastry reference DB seeds (API-SPEC-5L, metocean).

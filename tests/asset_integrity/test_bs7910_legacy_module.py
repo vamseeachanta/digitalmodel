@@ -537,10 +537,38 @@ _GROWTH_COLS = (
 ).split()
 
 
+@pytest.mark.parametrize("missing", [math.nan, None])
+@pytest.mark.parametrize("growth", [False, True])
+def test_missing_length_keeps_both_valid_limits(pipe, growth, missing):
+    # At 2 mm Kr = 0.873085 (half-yield case below), with no cycles to grow the flaw.
+    settings = pipe.cfg.default["settings"]
+    settings.update(c_array=[6, missing, 7], a_array=dict(start=1, end=2, step=1),
+                    approximate_initial_flaw_properties_columns=_APPROX_COLS)
+
+    def sweep():
+        if growth:
+            histogram = pd.DataFrame({"bins": [0, 20000], "A": [0, 0]})
+            rows = pipe.get_approximate_flaw_growth_solution_for_single_flaw_location(
+                1, 1, 1, histogram, "internal_surface", 1, "axial")
+            return rows.initial_flaw_length, rows.initial_flaw_depth, rows.attrs["not_assessed"]
+        pipe.iterate_flaw_length_for_unstable_limits()
+        rows = pipe.critical_allowable_flaw_df
+        return rows.c, rows.flaw_depth, pipe.not_assessed_flaws
+
+    lengths, depths, rejected = sweep()
+    assert lengths.tolist() == [6, 7]
+    assert depths.tolist() == [2, 2]
+    entry, = rejected
+    assert not entry["assessed"] and pd.isna(entry["flaw_length"])
+    settings["c_array"] = [missing]
+    with pytest.raises(ValueError, match="No flaw length"):
+        sweep()
+
+
 def test_limit_kept_when_deeper_flaw_leaves_code_limits(pipe):
     # Kr = 0.932 * 0.5 * 413.685 MPa * sqrt(pi a) / 553.4645 with Lr = 0:
     # 0.873085 at 2 mm passes, 1.069306 at 3 mm fails (Kr scales as sqrt a). At 7 mm a/c = 7/6
-    # exceeds 1.0 (Annex M.7.2.2), which used to discard the whole length.
+    # exceeds the implemented limit of 1.0, which used to discard the whole length.
     pipe.cfg.default["settings"].update(c_array=[6], a_array=dict(start=1, end=7, step=1))
     pipe.iterate_flaw_length_for_unstable_limits()
     assert pipe.critical_allowable_flaw_df.flaw_depth.tolist() == [2]

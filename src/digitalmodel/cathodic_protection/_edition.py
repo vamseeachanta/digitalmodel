@@ -24,6 +24,8 @@ from typing import Literal
 import warnings
 
 
+ASSUMED_LOCATOR = "assumed (repository edition record, not checked against the standard)"
+
 Edition = Literal["2005", "2010", "2017", "2021"]
 DEFAULT_EDITION: Edition = "2021"
 STANDARD_BY_EDITION: dict[Edition, str] = {

@@ -54,6 +54,14 @@ class _WallReached(FlawApplicabilityError):
     """The part-wall solution ends here, even if earlier depths fit."""
 
 
+def _flaw_length(c):
+    """Keep invalid lengths local to the current sweep entry."""
+    try:
+        return positive('c', c)
+    except (TypeError, ValueError) as exc:
+        raise FlawApplicabilityError(str(exc)) from exc
+
+
 def _not_assessed(stage, flaw, flaw_length, error):
     """Record of a swept flaw length that is not assessed; no allowable flaw."""
     return {'stage': stage, 'flaw_location': flaw.location,
@@ -389,7 +397,7 @@ class BS7910_2013():
         a_nsteps = int(a_nsteps)
         a_start = positive('a_start', a_start)
         a_step = positive('a_step', a_step)
-        c = positive('c', c)
+        c = _flaw_length(c)
         self.flaw.dimensions['c'] = c
         for flaw_theta in self.cfg.default['settings']['theta_array']:
             self.flaw.theta = flaw_theta
@@ -1636,7 +1644,7 @@ class BS7910_2013():
         # nonnegative. The depth sweep of each c stops at its first FAD
         # failure (#8721 after-merge read).
         non_negative('bending_factor', bending_factor)
-        c_values = [positive('c', c) for c in c_values]
+        c_values = [_flaw_length(c) for c in c_values]
         a_nsteps, a_start, a_step = _depth_grid(self.cfg.default['settings'])
         midpoints = self._histogram_bin_midpoints(histograms)
         self.demand_basis = _validate_histogram_demand(

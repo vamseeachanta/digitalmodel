@@ -1,7 +1,12 @@
 """Reviewed scalar calls for static well screens, the F1 and F2 probes and the
-revision C casing-seat and kick-tolerance case (#7856)."""
+revision C casing-seat and kick-tolerance case, the revision D annular
+hydraulics case, the revision E pump output and bottoms-up case and the
+revision G swab and surge case with the F7 probe and the revision I primary
+cementing case with the F8 probe (#7856)."""
 
 from dataclasses import asdict
+
+import numpy as np
 
 from digitalmodel.well.drilling.casing_seats import (
     CasingPressureProfile,
@@ -9,10 +14,19 @@ from digitalmodel.well.drilling.casing_seats import (
     kick_tolerance,
     select_casing_seats,
 )
+from digitalmodel.well.drilling.cementing import PrimaryCementing
 from digitalmodel.well.drilling.dual_gradient import DrillingWindow, DualGradientScreen
+from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
 from digitalmodel.well.drilling.masp import bottom_hole_pressure, masp_screen, masp_shoe
+from digitalmodel.well.drilling.rig_calcs import (
+    annular_capacity,
+    circulation_times,
+    pipe_capacity,
+    pump_output,
+)
+from digitalmodel.well.drilling.swab_surge import SwabSurge
 
-UNITS = {
+MASP_UNITS = {
     "WD": "ft",
     "TD": "ft",
     "D_shoe": "ft",
@@ -28,10 +42,36 @@ UNITS = {
     "f_hc": "fraction",
     "P_app": "psi",
 }
+UNITS = {
+    **MASP_UNITS,
+    "D_pi": "in",
+    "Q": "gal/min",
+    "PV": "cp",
+    "YP": "lbf/100 ft^2",
+    "liner": "in",
+    "stroke": "in",
+    "pump_eff": "fraction",
+    "spm": "1/min",
+    "V_trip": "ft/min",
+    "K_c": "fraction",
+    "a_w": "ft/s",
+    "t_ramp": "s",
+    "D_fc": "ft",
+    "f_ex": "fraction",
+    "TOC": "ft",
+    "L_sp": "ft",
+    "rho_sp": "ppg",
+    "rho_sl": "ppg",
+}
+
+
+def _masp(inputs):
+    # The keyword screens receive every unit; masp_screen takes the MASP inputs.
+    return {k: v for k, v in inputs.items() if k in MASP_UNITS}
 
 
 def screen(**inputs):
-    values = asdict(masp_screen(**inputs))
+    values = asdict(masp_screen(**_masp(inputs)))
     del values["basis"]
     return values
 
@@ -40,7 +80,7 @@ def shoe_probe(**inputs):
     shoe = masp_shoe(inputs["D_shoe"], inputs["FG"], inputs["MW"], inputs["dFG"])
     return {
         "f1_shoe_fg_below_mw_psi": shoe,
-        "f1_shoe_broken_down": masp_screen(**inputs).shoe_broken_down,
+        "f1_shoe_broken_down": masp_screen(**_masp(inputs)).shoe_broken_down,
     }
 
 
@@ -124,6 +164,181 @@ def casing_seats_case(D_h, D_p, rho_i):
     return values
 
 
+def hydraulics_case(D_h, D_p, D_pi, MW, TD, Q, PV, YP):
+    """Laminar Bingham annular velocity, friction gradient, loss, ECD and CTR.
+
+    One pipe-in-hole section over the whole vertical depth TD.
+    """
+    hyd = WellboreHydraulics(
+        pipe_od=D_p, pipe_id=D_pi, hole_diameter=D_h, mud_weight=MW, flow_rate=Q,
+        tvd=TD, plastic_viscosity=PV, yield_point=YP,
+    )
+    loss = hyd.pressure_drop_annulus()
+    return {
+        "hyd_annular_velocity_ft_min": hyd.annular_velocity(),
+        "hyd_gradient_psi_ft": loss / TD,
+        "hyd_annular_loss_psi": loss,
+        "hyd_ecd_ppg": hyd.ecd(loss),
+        "hyd_cuttings_transport_ratio": hyd.cuttings_transport_ratio(),
+    }
+
+
+def rig_calcs_case(D_h, D_p, D_pi, TD, liner, stroke, pump_eff, spm):
+    """Triplex delivered volume and flow, then bottoms-up over the TD annulus.
+
+    One gauge pipe-in-hole section over the whole measured depth TD.
+    """
+    pump = pump_output(liner, stroke, pump_eff, spm)
+    annulus = annular_capacity(D_h, D_p) * TD
+    pipe = pipe_capacity(D_pi) * TD
+    times = circulation_times(pipe, annulus, pump.volume_per_stroke, spm)
+    return {
+        "rig_volume_per_stroke_bbl": pump.volume_per_stroke,
+        "rig_flow_gpm": pump.flow_rate,
+        "rig_annular_volume_bbl": annulus,
+        "rig_bottoms_up_strokes": times.bottoms_up.strokes,
+        "rig_bottoms_up_min": times.bottoms_up.minutes,
+    }
+
+
+def swab_surge_case(
+    D_h, D_p, D_pi, MW, TD, PV, YP, V_trip, K_c, dMW_ob, FG, a_w, t_ramp,
+):
+    """Closed- and open-pipe swab and surge at one trip speed, the safe trip
+    speeds in the window from pore MW - dMW_ob to FG, the F7 probe and the
+    H11 Joukowsky transients of the closed string (stop, ramped stop and
+    reversal from V_trip, wave speed a_w over the TD column).
+
+    One gauge pipe-in-hole section; the friction length is TD, as in H8.
+    """
+    section = dict(
+        pipe_od=D_p, pipe_id=D_pi, hole_diameter=D_h, mud_weight=MW, tvd=TD,
+        plastic_viscosity=PV, yield_point=YP, clinging_constant=K_c,
+    )
+    closed = SwabSurge(**section)
+    opened = SwabSurge(**section, pipe_config="open")
+    at_speed = closed.evaluate(V_trip)
+    limit = closed.max_safe_trip_speed(MW - dMW_ob, FG)
+    try:
+        closed.transient_pressure(
+            True, 0.0, wave_speed_ft_s=4000.0, column_length_ft=TD)
+    except TypeError as exc:
+        refusal = f"TypeError: {exc}"
+    else:
+        raise ValueError("Expected refusal of a boolean trip speed (F7)")
+    acoustic = dict(wave_speed_ft_s=a_w, column_length_ft=TD)
+    return {
+        "ss_displacement_factor": closed.displacement_factor(),
+        "ss_effective_velocity_ft_min": at_speed.effective_velocity_ft_min,
+        "ss_pressure_psi": at_speed.pressure_psi,
+        "ss_surge_emw_ppg": at_speed.surge_emw_ppg,
+        "ss_swab_emw_ppg": at_speed.swab_emw_ppg,
+        "ss_open_displacement_factor": opened.displacement_factor(),
+        "ss_open_effective_velocity_ft_min": opened.effective_velocity(V_trip),
+        "ss_open_pressure_psi": opened.pressure(V_trip),
+        "ss_swab_limit_ft_min": limit.swab_limited_ft_min,
+        "ss_surge_limit_ft_min": limit.surge_limited_ft_min,
+        "ss_governing_limit_ft_min": limit.governing_ft_min,
+        "ss_transient_stop_psi": closed.transient_pressure(V_trip, 0.0, **acoustic),
+        "ss_transient_ramp_psi": closed.transient_pressure(
+            V_trip, 0.0, **acoustic, ramp_time_s=t_ramp),
+        "ss_transient_reversal_psi": closed.transient_pressure(V_trip, -V_trip, **acoustic),
+        "f7_transient_bool_refusal": refusal,
+    }
+
+
+def cementing_case(D_h, D_p, D_pi, TD, D_fc, f_ex, TOC, L_sp, MW, rho_sp, rho_sl, FG):
+    """Primary cementing of the D_p x D_pi body run as casing to TD in the D_h
+    hole: volume budget, cement top from the planned slurry, static pressures
+    once the top plug lands (mud above the spacer, displaced with mud MW) and
+    the F8 probe (a NumPy Boolean annular excess).
+
+    Vertical well, one gauge section; shoe depth is TD.
+    """
+    job = PrimaryCementing(
+        hole_diameter_in=D_h, casing_od_in=D_p, casing_id_in=D_pi,
+        shoe_depth_ft=TD, float_collar_depth_ft=D_fc, annular_excess_fraction=f_ex,
+    )
+    volumes = job.plan(target_top_of_cement_ft=TOC, spacer_length_ft=L_sp)
+    pressures = job.placement_pressures(
+        target_top_of_cement_ft=TOC, spacer_length_ft=L_sp, mud_ppg=MW,
+        spacer_ppg=rho_sp, slurry_ppg=rho_sl, displacement_ppg=MW,
+        fracture_gradient_ppg=FG,
+    )
+    try:
+        PrimaryCementing(
+            hole_diameter_in=D_h, casing_od_in=D_p, casing_id_in=D_pi,
+            shoe_depth_ft=TD, float_collar_depth_ft=D_fc,
+            annular_excess_fraction=np.True_,
+        )
+    except ValueError as exc:
+        refusal = f"ValueError: {exc}"
+    else:
+        raise ValueError("Expected refusal of a NumPy Boolean excess (F8)")
+    return {
+        **{f"cem_{k}": v for k, v in asdict(volumes).items()},
+        "cem_top_of_cement_ft": job.top_of_cement_ft(volumes.total_slurry_bbl),
+        **{f"cem_{k}": v for k, v in asdict(pressures).items()},
+        "f8_numpy_bool_refusal": refusal,
+    }
+
+
+CEMENTING_UNITS = {
+    "cem_nominal_annular_slurry_bbl": "bbl",
+    "cem_annular_excess_bbl": "bbl",
+    "cem_shoe_track_bbl": "bbl",
+    "cem_total_slurry_bbl": "bbl",
+    "cem_spacer_bbl": "bbl",
+    "cem_displacement_to_bump_bbl": "bbl",
+    "cem_top_of_cement_ft": "ft",
+    "cem_annulus_shoe_psi": "psi",
+    "cem_fracture_shoe_psi": "psi",
+    "cem_fracture_margin_psi": "psi",
+    "cem_annulus_collar_psi": "psi",
+    "cem_casing_collar_psi": "psi",
+    "cem_bump_differential_psi": "psi",
+    "cem_plug_underside_psi": "psi",
+    "f8_numpy_bool_refusal": "exception",
+}
+
+
+SWAB_SURGE_UNITS = {
+    "ss_displacement_factor": "ratio",
+    "ss_effective_velocity_ft_min": "ft/min",
+    "ss_pressure_psi": "psi",
+    "ss_surge_emw_ppg": "ppg",
+    "ss_swab_emw_ppg": "ppg",
+    "ss_open_displacement_factor": "ratio",
+    "ss_open_effective_velocity_ft_min": "ft/min",
+    "ss_open_pressure_psi": "psi",
+    "ss_swab_limit_ft_min": "ft/min",
+    "ss_surge_limit_ft_min": "ft/min",
+    "ss_governing_limit_ft_min": "ft/min",
+    "ss_transient_stop_psi": "psi",
+    "ss_transient_ramp_psi": "psi",
+    "ss_transient_reversal_psi": "psi",
+    "f7_transient_bool_refusal": "exception",
+}
+
+
+RIG_UNITS = {
+    "rig_volume_per_stroke_bbl": "bbl",
+    "rig_flow_gpm": "gal/min",
+    "rig_annular_volume_bbl": "bbl",
+    "rig_bottoms_up_strokes": "strokes",
+    "rig_bottoms_up_min": "min",
+}
+
+
+HYDRAULICS_UNITS = {
+    "hyd_annular_velocity_ft_min": "ft/min",
+    "hyd_gradient_psi_ft": "psi/ft",
+    "hyd_annular_loss_psi": "psi",
+    "hyd_ecd_ppg": "ppg",
+    "hyd_cuttings_transport_ratio": "ratio",
+}
+
+
 SEAT_UNITS = {
     "seat_step_ft": "ft",
     "shoe_margin_psi": "psi",
@@ -159,6 +374,10 @@ RESULT_UNITS = {
     "masp_shoe": "psi",
     "bottom_hole_pressure": "psi",
     **SEAT_UNITS,
+    **HYDRAULICS_UNITS,
+    **RIG_UNITS,
+    **SWAB_SURGE_UNITS,
+    **CEMENTING_UNITS,
 }
 
 FUNCTIONS = {
@@ -168,4 +387,8 @@ FUNCTIONS = {
     "shoe_probe": shoe_probe,
     "overbalance_probe": overbalance_probe,
     "casing_seats_case": casing_seats_case,
+    "hydraulics_case": hydraulics_case,
+    "rig_calcs_case": rig_calcs_case,
+    "swab_surge_case": swab_surge_case,
+    "cementing_case": cementing_case,
 }
