@@ -99,3 +99,31 @@ def test_registry_lists_the_wf_local_general_conversion():
     # 0.044745 t/m x sqrt(20.30) m + 0.0223725 t/m x 4 m = 0.29109 t (README "Sections by hand")
     assert entry["member_mass_t"] == pytest.approx(0.2911, abs=5e-5)
     assert verify_entry(entry) == []
+
+
+@pytest.mark.parametrize("key,value", [
+    ("OD", 0.17), ("OD", float("nan")), ("OD", 0), ("OD", "0.085191"),
+    ("ID", -1), ("ID", False), ("ID", None),
+])
+def test_general_wf_requires_solid_equal_area_diameter(key, value):
+    # DIM's solid circle has D = sqrt(4 x 0.0057 / pi) = 0.085191 m to six decimals.
+    checks = _checks(lambda types: types["DIM"].update({key: value}))
+    assert any(c.name.startswith("GRUP DIM") and not c.passed for c in checks.values())
+
+
+def test_zero_net_vertical_axial_load_is_still_missing():
+    # Two triangles each carry 2 m x 10 kN/m / 2. Both force and moment cancel.
+    card = "LOAD Z  102 103       0    -10      4     10                GLOB UNIF"
+    model = parse_sacinp(SACINP.read_text().replace("END", f"LOADCN   1\n{card}\nEND"))
+    assert model.load_resultant("1") == ((0, 0, 0), (0, 0, 0))
+    checks = check_model(model, load_orcaflex_yml(GENERAL))
+    assert any(c.status == "unsupported" and c.expected == 20 for c in checks)
+
+
+def test_tube_frame_refuses_wf_before_selecting_inertia():
+    pytest.importorskip("Pynite")
+    from digitalmodel.orcaflex.sacs_frame_analysis import build_frame
+    from digitalmodel.orcaflex.sacs_input import SacsInputError
+
+    with pytest.raises(SacsInputError, match="DIM"):
+        build_frame(parse_sacinp(SACINP))

@@ -185,6 +185,11 @@ def test_a02_pliant_s_umb_tether(catalogue):
         "line_arclength_m": 55.4166666666668, "arclength_from": "End B",
         "unstretched_length_m": 2.2, "axial_stiffness_n": 545e6,
     }
+    lower = catalogue["configurations"]["a02-pliant-s-umb-lower"]
+    from_arch = sum(s["length_m"] for s in lower["sections"]) - tether["line_arclength_m"]
+    assert from_arch == pytest.approx(48.5833333333)
+    readme = " ".join((DIRECTORY / "README.md").read_text(encoding="utf-8").split())
+    assert "near touchdown by the link `Umb tether`" in readme
     spec = uc.base_case_spec("a02-pliant-s-umb-lower", DIRECTORY)
     assert spec["structure"]["tether"] == tether
     assert "tether" not in uc.base_case_spec("a02-pliant-s-umb-upper", DIRECTORY)["structure"]
@@ -353,6 +358,23 @@ def _edit(directory, change):
     data = json.loads((directory / "data.json").read_text(encoding="utf-8"))
     change(data)
     (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+@pytest.mark.parametrize("end", ["End A", "End B"])
+def test_tether_cannot_extend_beyond_line(tmp_path, end):
+    directory = _copy(tmp_path)
+    config_id = "a02-pliant-s-umb-lower"
+
+    def set_attachment(data, distance):
+        row = next(c for c in data["configurations"] if c["id"] == config_id)
+        row["tether"].update(arclength_from=end, line_arclength_m=distance)
+
+    # A02 Pliant S, 07_lines.yml: the lower line has 9 m and 95 m sections.
+    _edit(directory, lambda data: set_attachment(data, 104))
+    assert uc.base_case_spec(config_id, directory)["structure"]["total_length_m"] == 104
+    _edit(directory, lambda data: set_attachment(data, 105))
+    with pytest.raises(CatalogueValidationError, match="line_arclength_m"):
+        uc.base_case_spec(config_id, directory)
 
 
 def test_rejects_section_with_unknown_line_type(tmp_path):
