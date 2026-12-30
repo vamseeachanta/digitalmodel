@@ -241,6 +241,37 @@ def test_numpy_integer_inputs_are_accepted():
     assert result.operable
 
 
+def test_deep_water_forecasts_give_the_same_launch_decision():
+    from digitalmodel.motion_forecast import AnalyticRAO, synthesize_forecast
+
+    rao = AnalyticRAO({"heave": lambda w, b: 0.5})
+    forecasts = [synthesize_forecast(hs=2, tp=8, horizon=60, water_depth=depth)
+                 for depth in (None, np.inf, np.float32(np.inf))]
+    results = [rao_based_operability(fc, rao, velocity_limit=0.6) for fc in forecasts]
+    assert results[0] == results[1] == results[2]
+    # Twice the standard deviation of the summed heave rate over the full minute.
+    assert results[0].v_significant == pytest.approx(0.459572736, abs=1e-9)
+    assert results[0].operable
+
+
+def test_launch_depth_preserves_finite_depth_and_rejects_invalid_values():
+    forecast, rao = _nyquist_case()
+    # Propagation from a remote reference changes partial-cycle variance.
+    forecast.horizon = 21
+    forecast.phase_reference_location = (10, 0)
+    deep = rao_based_operability(forecast, rao, velocity_limit=1)
+    forecast.water_depth = np.int32(1)
+    shallow = rao_based_operability(forecast, rao, velocity_limit=1)
+    assert shallow.v_significant != pytest.approx(deep.v_significant)
+
+    for depth in (0, -1, -np.inf, np.nan, True, np.bool_(True), np.ma.masked,
+                  np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+                  complex(np.inf), "inf", "bad", np.array([np.inf])):
+        forecast.water_depth = depth
+        with pytest.raises((TypeError, ValueError), match="water_depth"):
+            rao_based_operability(forecast, rao, velocity_limit=1)
+
+
 def test_mechanical_limits_require_qualified_evidence():
     import sys
 

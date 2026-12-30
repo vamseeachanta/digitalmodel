@@ -296,9 +296,9 @@ def rao_based_operability(
     Require a nonempty forecast with finite real origin, positive horizon,
     finite end time, two reference coordinates and three offset coordinates.
     Frequencies and amplitudes are nonnegative, phases and headings finite.
-    Depth is positive or omitted (None means deep water). The provider must
-    return finite complex transfer coefficients. Boolean, masked, time,
-    complex and text values are invalid for real inputs.
+    Depth is positive and finite in metres, or ``None`` or ``+inf`` for deep
+    water. The provider must return finite complex transfer coefficients.
+    Boolean, masked, time, complex and text values are invalid for real inputs.
 
     Returns
     -------
@@ -334,7 +334,8 @@ def rao_based_operability(
     _v.finite("end time", origin + horizon)
     depth = forecast.water_depth
     if depth is not None:
-        depth = _v.positive("water_depth", depth)
+        depth = _v.real("water_depth", depth)
+        depth = None if depth == math.inf else _v.positive("water_depth", depth)
     components = []
     for c in forecast.components:
         if not all(hasattr(c, field) for field in ("omega", "amplitude", "phase", "heading")):
