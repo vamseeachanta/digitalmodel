@@ -412,11 +412,22 @@ PISA_ALL_NOT_ESTABLISHED = {
 
 
 def _layer_at(ordered: Sequence[Mapping[str, Any]], depth: float, method: str) -> Mapping[str, Any]:
-    layer = next((item for item in ordered
-                  if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
-    if layer is None:
-        raise ValueError(f"{method} layers do not cover depth {depth:g} m")
-    return layer
+    """Locate a finite nonnegative depth in a profile checked by _ordered_layers.
+
+    The method name selects the interface rule. Only PISA solver nodes and
+    midpoints allow two floating-point steps of roundoff at a layer bottom.
+    """
+    if not isinstance(method, str) or not method.strip():
+        raise ValueError("method must be a nonempty name")
+    depth = validate.non_negative("depth", depth)
+    for item in ordered:
+        top = validate.non_negative("top_m", item["top_m"])
+        bottom = validate.positive("bottom_m", item["bottom_m"])
+        if method in _PISA_INPUTS:
+            bottom += 2 * math.ulp(bottom)
+        if top <= depth <= bottom:
+            return item
+    raise ValueError(f"{method} layers do not cover depth {depth:g} m")
 
 
 def _effective_stress_kpa(ordered: Sequence[Mapping[str, Any]], depth: float) -> float:
@@ -564,10 +575,8 @@ def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple
 
     curves = []
     for depth in depths:
-        layer = next((item for item in ordered
-                      if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
-        if layer is None:
-            raise ValueError(f"{method} layers do not cover depth {depth:g} m")
+        layer = _layer_at(ordered, depth, method)
+        depth = min(depth, float(layer["bottom_m"]))
         if method in _PISA_CLAY:
             curves.append(_PISA_CLAY[method][0](depth_m=depth, su_kpa=float(layer["su_kpa"]),
                                               g0_kpa=float(layer["g0_kpa"]),
