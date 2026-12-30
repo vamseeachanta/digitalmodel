@@ -1,0 +1,1 @@
+- Derive the coated diameter for free spans, reject incomplete shoulder stiffness pairs and correct the group-arrival, fender softness and Ueda velocity explanations.

@@ -18,7 +18,8 @@ from __future__ import annotations
 import itertools
 import json
 import math
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Set
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -101,6 +102,28 @@ def _round(x: float, n: int = 4) -> float:
     return round(float(x), n)
 
 
+def _sequence(name: str, values: Any) -> None:
+    try:
+        size = len(values)
+    except TypeError:
+        size = 0
+    if not size or isinstance(values, (str, bytes, Mapping, Set)):
+        raise ValueError(f"{name} must be a nonempty sequence")
+
+
+def _load(name: str, values):
+    _sequence(name, values)
+    if len(values) != 3:
+        raise ValueError(f"{name} needs a triple of sigma_x, sigma_y and tau")
+    return values
+
+
+def _plate(length, width, thickness) -> PlateGeometry:
+    # Validate before converting. Half-precision t/b can flip the verdict.
+    return PlateGeometry(positive("length", length), positive("width", width),
+                         positive("thickness", thickness))
+
+
 def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
     """Run the full-factorial buckling sweep.
 
@@ -118,9 +141,7 @@ def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
     NumPy bool, None, NaN, infinity, complex and text are refused.
     """
     for name in ("grades", "thicknesses", "widths", "plate_lengths", "load_cases"):
-        values = getattr(cfg, name)
-        if isinstance(values, (str, bytes)) or values is None or len(values) == 0:
-            raise ValueError(f"{name} must be a nonempty sequence")
+        _sequence(name, getattr(cfg, name))
     rows: list[dict] = []
 
     # Build one analyzer per grade (cheap, but avoids re-instantiation in loop).
@@ -142,11 +163,9 @@ def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
         material = MARINE_GRADES[grade]
         fy = material.yield_strength
         E = material.youngs_modulus
-        if load is None or len(load) != 3:
-            raise ValueError("load_cases must contain triples of sigma_x, sigma_y and tau")
-        sigma_x, sigma_y, tau = load
+        sigma_x, sigma_y, tau = _load("load_cases", load)
 
-        plate = PlateGeometry(length=length, width=width, thickness=thickness)
+        plate = _plate(length, width, thickness)
         res = analyzer.check_plate_buckling(
             plate, sigma_x=sigma_x, sigma_y=sigma_y, tau=tau, gamma_m=cfg.gamma_m
         )
@@ -161,10 +180,10 @@ def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
                 "thickness_mm": float(thickness),
                 "width_mm": float(width),
                 "length_mm": float(length),
-                "aspect": _round(length / width, 3),
+                "aspect": _round(plate.length / plate.width, 3),
                 "slenderness_beta": _round(beta, 4),
                 "sigma_x": float(sigma_x),
-                "sigma_y": _round(sigma_y, 2),
+                "sigma_y": float(sigma_y),
                 "tau": float(tau),
                 # Rounded for the table, but never to 1.0 beside a FAIL (#5438).
                 "utilization": display_round(res.utilization, 4, 1.0),
@@ -198,7 +217,9 @@ def utility_curves(
     reference load has a nonzero ``sigma_y``, which the plate check does not
     evaluate (#6739). The input domain is that of :func:`run_sweep`.
     """
-    sigma_x, sigma_y, tau = ref_load
+    _sequence("grades", cfg.grades)
+    _sequence("thicknesses", cfg.thicknesses)
+    sigma_x, sigma_y, tau = _load("ref_load", ref_load)
     curves: dict[str, Any] = {
         "reference": {
             "width_mm": ref_width,
@@ -212,9 +233,11 @@ def utility_curves(
     }
     not_evaluated: dict[str, None] = {}
 
-    thicknesses = sorted(cfg.thicknesses)
+    thicknesses = sorted(positive("thickness", t) for t in cfg.thicknesses)
 
     for grade in cfg.grades:
+        if not isinstance(grade, str) or grade not in MARINE_GRADES:
+            raise ValueError(f"unknown plate grade {grade!r}")
         material = MARINE_GRADES[grade]
         analyzer = PlateBucklingAnalyzer(material)
         fy = material.yield_strength
@@ -226,7 +249,7 @@ def utility_curves(
         beta_series: list[float] = []
 
         for t in thicknesses:
-            plate = PlateGeometry(length=ref_length, width=ref_width, thickness=t)
+            plate = _plate(ref_length, ref_width, t)
             res = analyzer.check_plate_buckling(
                 plate, sigma_x=sigma_x, sigma_y=sigma_y, tau=tau, gamma_m=cfg.gamma_m
             )

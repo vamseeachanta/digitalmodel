@@ -356,3 +356,26 @@ class TestPiancBankClearanceWidth:
         w_mod = pianc_bank_clearance_width(speed_knots=10.0, **kwargs)
         w_fast = pianc_bank_clearance_width(speed_knots=15.0, **kwargs)
         assert w_slow < w_mod < w_fast
+
+
+@pytest.mark.parametrize("depth,draft,ratio", [(25.1, 5.02, 5), (5.67, 5.4, 1.05)])
+def test_dimensional_fit_endpoints(depth, draft, ratio):
+    # Module report H4, local heave fit at the two inclusive endpoints.
+    bem = SimpleNamespace(added_mass=np.ones((1, 6, 6)))
+    result = validate_shallow_water_results(bem, bem, draft, depth)
+    assert result["dnv_factor"] == pytest.approx(1 + 0.4 / (ratio - 1)**0.8)
+
+
+@pytest.mark.parametrize("missing", [np.ma.masked, True, np.bool_(True)])
+def test_missing_dimension_has_no_depth_class(missing):
+    with pytest.raises(ValueError, match="water_depth"):
+        classify_depth(missing, 10)
+    with pytest.raises(ValueError, match="draft"):
+        classify_depth(12, missing)
+
+
+def test_missing_heading_has_no_encounter_frequency():
+    from digitalmodel.hydrodynamics.parametric_hull_analysis.forward_speed import encounter_frequency
+
+    with pytest.raises(ValueError, match="heading_rad"):
+        encounter_frequency([0.6], 5, np.ma.array([np.pi], mask=True))

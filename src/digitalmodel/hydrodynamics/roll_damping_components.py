@@ -174,7 +174,7 @@ class OutsideEmpiricalDomainError(RollDampingComponentError):
 
 
 def _positive(name: str, value: float) -> float:
-    if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0.0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0.0:
         raise RollDampingComponentError(
             f"{name} must be finite and positive, got {value!r}"
         )
@@ -182,7 +182,7 @@ def _positive(name: str, value: float) -> float:
 
 
 def _non_negative(name: str, value: float) -> float:
-    if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0.0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0.0:
         raise RollDampingComponentError(
             f"{name} must be finite and non-negative, got {value!r}"
         )
@@ -190,14 +190,15 @@ def _non_negative(name: str, value: float) -> float:
 
 
 def _finite(name: str, value: float) -> float:
-    if not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise RollDampingComponentError(f"{name} must be finite, got {value!r}")
     return float(value)
 
 
 def _area_coefficient(sigma: float) -> float:
     if (
-        not isinstance(sigma, (int, float))
+        isinstance(sigma, bool)
+        or not isinstance(sigma, (int, float))
         or not math.isfinite(sigma)
         or not 0.0 < sigma <= 1.0
     ):
@@ -334,7 +335,7 @@ def friction_damping_laminar(
     nu = _positive("nu", nu)
     area = _positive("wetted_area", wetted_area)
     radius = _positive("radius", radius)
-    amplitude = _positive("amplitude", amplitude)
+    amplitude = _amplitude(amplitude, positive=True)
     omega = _positive("omega", omega)
     cf = (
         1.328 * (3.22 * radius**2 * amplitude**2 * omega / (2.0 * math.pi * nu)) ** -0.5
@@ -359,7 +360,7 @@ def friction_damping_turbulent(
     nu = _positive("nu", nu)
     area = _positive("wetted_area", wetted_area)
     radius = _positive("radius", radius)
-    amplitude = _non_negative("amplitude", amplitude)
+    amplitude = _amplitude(amplitude)
     omega = _positive("omega", omega)
     reynolds = radius**2 * amplitude**2 * omega / nu
     return (
@@ -657,6 +658,8 @@ def eddy_damping_strip(
     nor bounds it. Non-finite values always raise, and a strip in which every
     station is excluded raises.
     """
+    if not isinstance(exclude_non_positive, bool):
+        raise RollDampingComponentError("exclude_non_positive must be a boolean")
     if len(sections) < 2:
         raise RollDampingComponentError("at least two stations are needed to integrate")
     end_station_factor = _non_negative("end_station_factor", end_station_factor)
@@ -670,14 +673,15 @@ def eddy_damping_strip(
     values = []
     excluded = []
     for i, s in enumerate(sections):
-        beam = s.beam
+        beam = _positive("beam", s.beam)
+        draft = _positive("draft", s.draft)
         if h0_cap is not None:
-            beam = min(beam, 2.0 * _positive("h0_cap", h0_cap) * s.draft)
+            beam = min(beam, 2.0 * _positive("h0_cap", h0_cap) * draft)
         try:
             value = eddy_damping_section(
                 rho,
                 beam,
-                s.draft,
+                draft,
                 s.sigma,
                 og,
                 s.bilge_radius,

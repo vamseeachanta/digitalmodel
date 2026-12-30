@@ -88,3 +88,48 @@ def test_rope_needs_mbs_for_api():
 def test_bad_inputs_are_refused(bad):
     with pytest.raises(ValueError):
         code_sensitivity(MODULE, {**CASE, **bad}, API)
+
+
+@pytest.mark.parametrize("mean", [.01, .99])
+def test_rope_extrema_outside_tension_domain(mean):
+    # Mean +/- half range gives -200 or 5200 kN against [0, 5000].
+    case = dict(CASE, component="stranded_rope", mbs_kn=5000, tension_range_kn=500,
+                cycles_per_year=100, mean_load_ratio=mean, adjacent_damage_ratio=.9)
+    with pytest.raises(ValueError, match="tension"):
+        code_sensitivity(MODULE, case, API)
+
+
+@pytest.mark.parametrize("code", [API, E301_2009])
+def test_rope_range_above_mbs_refused_without_mean(code):
+    # 5,200 kN range against 5,000 kN MBS: mean +/- 2,600 kN cannot stay in [0, 5,000] for any mean.
+    case = dict(CASE, component="stranded_rope", mbs_kn=5000, tension_range_kn=5200, cycles_per_year=1,
+                adjacent_damage_ratio=.9)
+    with pytest.raises(ValueError, match="exceeds mbs_kn"):
+        code_sensitivity(MODULE, case, code)
+
+
+def test_rope_range_equal_to_mbs_still_runs_without_mean():
+    # Range = MBS fits with mean 2,500 kN, so the missing mean leaves API unavailable, not refused.
+    case = dict(CASE, component="stranded_rope", mbs_kn=5000, tension_range_kn=5000, cycles_per_year=1,
+                adjacent_damage_ratio=.9)
+    api = code_sensitivity(MODULE, case, E301_2009)["codes"][0]
+    assert api["available"] is False
+
+def test_factor_cannot_reduce_unfactored_damage():
+    case = dict(CASE, tension_range_kn=180, adjacent_damage_ratio=.9, gamma_f_dnvgl_2018=.5)
+    with pytest.raises(ValueError, match="gamma_f_dnvgl_2018"):
+        code_sensitivity(MODULE, case, E301_2018)
+
+
+def test_incompatible_load_and_intercept_units_are_separate():
+    api, e301, _ = code_sensitivity(MODULE, dict(CASE, adjacent_damage_ratio=.9), E301_2009)["codes"]
+    assert api["steps"]["tension range ratio"]["value"] == pytest.approx(100 / 5550.306048)
+    assert e301["steps"]["load variable"]["value"] == pytest.approx(9.022389)
+    assert not {"curve intercept", "load variable"} & {d["step"] for d in api["differences"]}
+
+
+def test_direct_runner_rejects_text_inspection():
+    from digitalmodel.code_sensitivity.mooring_line_fatigue import run_e301_2009
+
+    with pytest.raises(ValueError, match="inspected_ashore"):
+        run_e301_2009(dict(CASE, adjacent_damage_ratio=.9, inspected_ashore="False"))
