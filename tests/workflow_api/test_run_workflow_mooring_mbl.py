@@ -316,3 +316,61 @@ def test_integer_riser_factor_at_upper_limit(tmp_path):
     # Same loads as the 0.67 case. At unity the combined ratio governs directly.
     assert check["governing_utilisation"] == pytest.approx(0.7984)
     assert check["pass"] is True
+
+
+@pytest.mark.parametrize("alias", ["tension_kN", "tensions_kN", "effective_tension"])
+def test_riser_rejects_conflicting_tension_override(alias):
+    cfg = _example("api-rp-2rd-riser")
+    inputs = cfg["code_check"]["inputs"]
+    inputs["pressure_diff_MPa"] = [0, 0, 0]
+    inputs["bending_moment_kNm"] = [120, 180, 550]
+    overrides = {"bending_moment_kNm": [120, 180, 220], alias: [900, 1200, 6500]}
+    env = run_workflow("api-rp-2rd-riser", cfg=cfg, verify_reproducible=True,
+                       params={"code_check": {"inputs": overrides}})
+    assert env.status == "error", env.result
+    assert "effective_tension_kN" in env.warnings[0] and alias in env.warnings[0]
+    assert env.determinism == {"result_hash": None, "reproducible": None}
+    assert inputs["effective_tension_kN"][-1] == 1500
+
+
+@pytest.mark.parametrize("field", ["fab_factor", "material_factor", "condition_factor"])
+@pytest.mark.parametrize("factor", [
+    True, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True), None, np.nan,
+    np.inf, 0, -1, np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    1 + 0j, "1", "invalid", np.full((3, 1), np.nan),
+])
+def test_dnv_riser_rejects_invalid_factor(field, factor):
+    cfg = _example("dnv-os-f201-riser")
+    cfg["code_check"]["inputs"].update(
+        internal_pressure_MPa=0, external_pressure_MPa=0, bending_moment_kNm=[250, 350, 480],
+    )
+    env = run_workflow("dnv-os-f201-riser", cfg=cfg, verify_reproducible=True,
+                       params={"code_check": {"inputs": {field: factor}}})
+    assert env.status == "error", env.result
+    assert field in env.warnings[0]
+    assert env.determinism == {"result_hash": None, "reproducible": None}
+
+
+def test_dnv_riser_integer_condition_factor_preserves_failure(tmp_path):
+    cfg = _example("dnv-os-f201-riser")
+    cfg["code_check"]["inputs"].update(
+        internal_pressure_MPa=0, external_pressure_MPa=0, bending_moment_kNm=[250, 350, 480],
+        condition_factor=np.int32(1),
+    )
+    check = engine(cfg=cfg, embed=True, root_folder=str(tmp_path), log_to_file=False)["code_check"]
+    # Registered example dimensions with 0.875 nominal wall and 0.93 yield factor.
+    # 1.14 * 1.15 * ((2300 / 7298.103)**2 + (480 / 584.322)**2).
+    assert check["governing_utilisation"] == pytest.approx(1.0149)
+    assert check["pass"] is False
+
+
+@pytest.mark.parametrize("demand", ["3800", np.ma.array(3800, mask=True), np.timedelta64(3800)])
+def test_mooring_tension_alias_refuses_coercible_non_numbers(demand):
+    cfg = _example("api-2sk-mooring")
+    inputs = cfg["code_check"]["inputs"]
+    inputs["tension_kN"] = inputs.pop("max_tension_kN")
+    env = run_workflow("api-2sk-mooring", cfg=cfg, verify_reproducible=True,
+                       params={"code_check": {"inputs": {"tension_kN": demand}}})
+    assert env.status == "error", env.result
+    assert "max_tension_kN" in env.warnings[0]
+    assert env.determinism == {"result_hash": None, "reproducible": None}

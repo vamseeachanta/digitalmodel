@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import csv
-import math
 import re
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from digitalmodel.common.validate import finite_values, positive
+from digitalmodel.common.validate import finite_values, non_negative, positive
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.orcaflex.code_check_engine import (
     APIRP2RDInput,
@@ -134,13 +133,24 @@ def _run_api_rp_2rd(inputs: dict[str, Any]) -> CheckOutput:
 
 
 def _run_dnv_os_f201(inputs: dict[str, Any]) -> CheckOutput:
+    """Check positive finite pipe dimensions (m), strengths (Pa) and factors.
+
+    Safety class is low, normal or high. Fabrication is in (0, 1], material
+    is at least one and condition must equal one. Stations (m) are finite.
+    Tension (kN), moment (kN.m) and optional pressures (MPa) each take one
+    finite real value or one per station.
+    """
     _require_known_inputs(
         CodeStandard.DNV_OS_F201, inputs, DNVOSF201Input,
         STATION_ALIASES + TENSION_ALIASES + MOMENT_ALIASES
         + DNV_EXTERNAL_ALIASES + DNV_INTERNAL_ALIASES,
     )
     _require_fields(CodeStandard.DNV_OS_F201, inputs, DNV_OS_F201_REQUIRED)
-    pipe = DNVOSF201Input(**_model_input_fields(DNVOSF201Input, inputs))
+    fields = _model_input_fields(DNVOSF201Input, inputs)
+    safety_class = fields.pop("safety_class")
+    pipe = DNVOSF201Input(safety_class=safety_class, **{
+        name: positive(f"code_check inputs.{name}", value) for name, value in fields.items()
+    })
     arc_lengths = _required_array(inputs, STATION_ALIASES)
     tensions = _required_array_like(
         inputs, TENSION_ALIASES, len(arc_lengths), "effective_tension_kN"
@@ -175,11 +185,7 @@ def _run_api_rp_2sk(inputs: dict[str, Any]) -> CheckOutput:
     _require_fields(CodeStandard.API_RP_2SK, inputs, API_RP_2SK_REQUIRED)
     line = APIRP2SKInput(**_model_input_fields(APIRP2SKInput, inputs))
     line_name = str(inputs.get("line_name", "Line-1"))
-    max_tension_kN = _required_float(
-        inputs, MOORING_TENSION_ALIASES, "max_tension_kN"
-    )
-    if not math.isfinite(max_tension_kN) or max_tension_kN < 0.0:
-        raise ValueError("code_check inputs.max_tension_kN must be finite and nonnegative")
+    max_tension_kN = _required_tension(inputs)
     if max_tension_kN == 0.0 and inputs.get("unloaded_case_confirmed") is not True:
         # A zero demand gives an infinite safety factor; accept it only for a
         # case stated to be unloaded, not for a missing load (#3280 C05).
@@ -270,7 +276,7 @@ def _unevaluated_pressure(
 
 
 def _required_array(inputs: dict[str, Any], aliases: tuple[str, ...]) -> np.ndarray:
-    value = _first_value(inputs, aliases)
+    value = _unique_value(inputs, aliases)
     if value is None:
         raise ValueError(f"code_check inputs.{aliases[0]} is required")
     values = _float_array(value, aliases[0])
@@ -285,7 +291,7 @@ def _required_array_like(
     size: int,
     display_name: str,
 ) -> np.ndarray:
-    value = _first_value(inputs, aliases)
+    value = _unique_value(inputs, aliases)
     if value is None:
         raise ValueError(f"code_check inputs.{display_name} is required")
     return _array_like(value, size, display_name)
@@ -296,7 +302,7 @@ def _optional_array_like(
     aliases: tuple[str, ...],
     size: int,
 ) -> np.ndarray | None:
-    value = _first_value(inputs, aliases)
+    value = _unique_value(inputs, aliases)
     if value is None:
         return None
     return _array_like(value, size, aliases[0])
@@ -329,24 +335,32 @@ def _float_array(value: Any, display_name: str) -> np.ndarray:
     return values
 
 
-def _required_float(
-    inputs: dict[str, Any],
-    aliases: tuple[str, ...],
-    display_name: str,
-) -> float:
-    value = _first_value(inputs, aliases)
+def _required_tension(inputs: dict[str, Any]) -> float:
+    """Require a single finite nonnegative real mooring demand in kN."""
+    value = _unique_value(inputs, MOORING_TENSION_ALIASES)
     if value is None:
-        raise ValueError(f"code_check inputs.{display_name} is required")
-    if isinstance(value, (bool, np.bool_)):
-        raise ValueError(f"code_check inputs.{display_name} must be numeric, got a boolean")
-    return float(value)
+        raise ValueError("code_check inputs.max_tension_kN is required")
+    try:
+        return non_negative("code_check inputs.max_tension_kN", value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
-def _first_value(inputs: dict[str, Any], aliases: tuple[str, ...]) -> Any:
-    for alias in aliases:
-        if inputs.get(alias) is not None:
-            return inputs[alias]
-    return None
+def _unique_value(inputs: dict[str, Any], aliases: tuple[str, ...]) -> Any:
+    """Read at most one spelling of a load or station field from merged inputs.
+
+    The caller validates the raw scalar or array in its own units. Only an
+    absent key can omit an optional input.
+    """
+    supplied = [name for name in aliases if name in inputs]
+    if not supplied:
+        return None
+    if len(supplied) > 1:
+        raise ValueError(f"Conflicting code_check inputs: {', '.join(supplied)}")
+    name = supplied[0]
+    if inputs[name] is None:
+        raise ValueError(f"code_check inputs.{name} cannot be null")
+    return inputs[name]
 
 
 def _result_rows(code: CodeStandard, results: list[Any]) -> list[dict[str, Any]]:

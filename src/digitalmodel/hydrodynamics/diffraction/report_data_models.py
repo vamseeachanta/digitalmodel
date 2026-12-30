@@ -15,9 +15,9 @@ from __future__ import annotations
 
 import math
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
-from pydantic import Field, StrictFloat, field_validator, model_validator
+from pydantic import BeforeValidator, Field, StrictFloat, model_validator
 
 from digitalmodel.common.validate import positive
 from digitalmodel.reporting import ReportDataModel
@@ -50,11 +50,23 @@ class HydrostaticData(ReportDataModel):
         arbitrary_types_allowed = True
 
 
+def validate_peak_period(value: object) -> Optional[float]:
+    """Accept finite positive real seconds. An unusable period leaves a gap."""
+    try:
+        return positive("roll period", value)
+    except (TypeError, ValueError):
+        return None
+
+
+# Validate each sample before float coercion, preserving its damping index.
+_RollPeriod = Annotated[Optional[float], BeforeValidator(validate_peak_period)]
+
+
 class RollDampingData(ReportDataModel):
     """Roll critical damping analysis data."""
 
     frequencies_rad_s: List[float]
-    periods_s: List[float]
+    periods_s: List[_RollPeriod]
     roll_damping_percent_critical: List[float] = Field(
         description="B_44 as % of critical damping vs frequency"
     )
@@ -62,31 +74,23 @@ class RollDampingData(ReportDataModel):
     A_44: List[float] = Field(description="Roll added mass vs frequency")
     C_44: float = Field(description="Hydrostatic restoring C(4,4)")
     I_44: float = Field(description="Roll moment of inertia I(4,4)")
-    peak_roll_rao_period: Optional[float] = Field(
+    peak_roll_rao_period: _RollPeriod = Field(
         None, description="Period of peak roll RAO (s)"
     )
     zeta_at_peak: Optional[float] = Field(
         None, description="Critical damping ratio at peak roll RAO period"
     )
 
-    @field_validator("peak_roll_rao_period", mode="before")
-    @classmethod
-    def validate_peak_period(cls, value: object) -> Optional[float]:
-        """Accept finite positive real seconds. Other inputs mean no usable peak."""
-        try:
-            return positive("peak_roll_rao_period", value)
-        except (TypeError, ValueError):
-            return None
-
     @property
     def peak_index(self) -> Optional[int]:
         """Return the matching sample index for a validated peak, if available."""
         # model_copy(update=...) can bypass the field validator.
-        peak = self.validate_peak_period(self.peak_roll_rao_period)
+        peak = validate_peak_period(self.peak_roll_rao_period)
         if peak is None:
             return None
-        for index, period in enumerate(self.periods_s):
-            if math.isclose(period, peak):
+        for index, sample in enumerate(self.periods_s):
+            period = validate_peak_period(sample)
+            if period is not None and math.isclose(period, peak):
                 return index
         return None
 

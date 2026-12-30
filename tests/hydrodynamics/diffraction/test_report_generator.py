@@ -663,3 +663,32 @@ def test_unvalidated_peak_update_cannot_select_sample():
     # Pydantic copies with updates skip field validation.
     updated = rd.model_copy(update={"peak_roll_rao_period": True})
     assert updated.peak_damping is None
+
+
+@pytest.mark.parametrize("period", [
+    True, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True), None, np.nan,
+    np.inf, 0, -1, np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    1 + 0j, "1", "invalid",
+])
+def test_invalid_sample_period_cannot_certify_damping(tmp_path, period):
+    # The actual samples are at two and eight seconds. Neither is at one second.
+    rd = RollDampingData(frequencies_rad_s=[math.pi, math.pi / 4], periods_s=[period, np.int32(8)],
+                         roll_damping_percent_critical=[3, 1], B_44=[600, 200],
+                         A_44=[1000, 1000], C_44=10000, I_44=9000, peak_roll_rao_period=1)
+    html = generate_diffraction_report(
+        DiffractionReportData(vessel_name="Box", roll_damping=rd), tmp_path / "r.html"
+    ).read_text(encoding="utf-8")
+    row = html.split("Roll Damping at Resonance")[1].split("</tr>")[0]
+    assert "NOT EVALUATED" in row and "3.00% critical" not in row
+    assert rd.peak_index is None and rd.peak_damping is None
+    # A missing sample must not shift the index of the valid 200/20000 = 1% sample.
+    assert rd.model_copy(update={"peak_roll_rao_period": 8}).peak_damping == 1
+    assert rd.model_copy(update={"periods_s": [period, 8]}).peak_index is None
+
+
+@pytest.mark.parametrize("periods", [{1: 2, 8: 8}, "18", None, True])
+def test_roll_sample_column_requires_a_sequence(periods):
+    with pytest.raises(ValueError, match="periods_s"):
+        RollDampingData(frequencies_rad_s=[math.pi, math.pi / 4], periods_s=periods,
+                        roll_damping_percent_critical=[3, 1], B_44=[600, 200],
+                        A_44=[1000, 1000], C_44=10000, I_44=9000, peak_roll_rao_period=1)
