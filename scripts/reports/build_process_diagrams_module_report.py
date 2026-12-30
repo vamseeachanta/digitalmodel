@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="dc0112f836af680162b8cc3477656a7682a95d1d",
+    reviewed_revision="8d0064e4232f7497c1bd0917328f3da1f5b9cd73",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -57,12 +57,7 @@ SPEC = kit.ReportSpec(
               "item tag or index entry as invalid-tag. Binds branch commit 4ba15edf, to be rebound "
               "to its main merge. Worked values are unchanged."},
              {"revision": "J", "date": "2026-12-29", "change":
-              "Bind revision I to its squash commit 8d0064e4 on main. Worked values are unchanged."},
-             {"revision": "K", "date": "2026-12-30", "change":
-              "The tag and line-number text check of revision I uses the shared validator "
-              "digitalmodel.common.validate.text, and section 2 names the NumPy dependency it loads. "
-              "The worked results are unchanged. The reviewed revision is dc0112f8, the merge commit of the pull request "
-              "branch that combines this check with revision J."}],
+              "Bind revision I to its squash commit 8d0064e4 on main. Worked values are unchanged."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4, the refusal of non-text tags (#8459)\n"
@@ -175,7 +170,7 @@ def sections(data):
     ])
     return [
         "<p>The public functions of <code>process_diagrams</code> reproduce the hand derivation of every value in this report: five instrument tags split into letters and loop [H1], three line numbers with sizes 12.000, 1.500 and 0.750 in [H2], six pipe runs with line-crossing hops [H3], a polyline length of 120.000 user units [H4], six connected-sheet findings [H5] and the sheet lint [H6]. Three defects are fixed: F1, <code>parse_tag</code> read <code>LSHH-102</code> as level, safety, high-high with no switch; F2, <code>parse_line_number</code> accepted a zero size and raised <code>ZeroDivisionError</code> on a zero denominator; F4, <code>Sheet.lint</code> missed a repeated tag that differed by case or the (SIS) suffix. Findings F3 and F5 are open. Agreement of the letter tables and symbols with ISA-5.1-2009 is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as inline SVG fragments with the standard library plus NumPy. The shared validators in <code>digitalmodel.common.validate</code> check tag inputs and require positive finite sheet dimensions and nonnegative integer zone counts, with at most eight rows. Rendering requires no plotting or CAD software. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as inline SVG fragments with the standard library plus NumPy. The shared NumPy-aware validators in <code>digitalmodel.common.validate</code> require positive finite sheet dimensions and nonnegative integer zone counts, with at most eight rows. Rendering requires no plotting or CAD software. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
         "<p>All inputs are synthetic. Tags and line numbers follow the formats in the package docstrings; the connected sheet has four lines, two valves and two instruments chosen so each check rule fires once or not at all.</p>"
         + kit.table(["Input", "Value", "Basis"], [
             ("Instrument tags", "PDIC-1204, LSHH-102, PSV-101, PZHH-401, FQI-416", "Synthetic"),

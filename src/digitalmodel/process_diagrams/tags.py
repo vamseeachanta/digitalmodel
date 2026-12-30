@@ -20,8 +20,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from digitalmodel.common import validate
-
 # ISA-5.1 first letters (measured variable / initiating variable).
 VARIABLES: dict[str, str] = {
     "A": "analysis", "B": "burner or combustion", "C": "user's choice",
@@ -67,11 +65,7 @@ _LINE_RE = re.compile(
 
 
 class TagError(ValueError):
-    """Raised when a value is not a well-formed ISA-5.1 tag or line number.
-
-    A value that is not text at all (``None``, NaN, a number, ``bytes``) is
-    refused with this error too, so a caller needs to catch only ``TagError``.
-    """
+    """Raised when a string is not a well-formed ISA-5.1 tag or line number."""
 
 
 @dataclass(frozen=True)
@@ -136,12 +130,10 @@ def _tag_text(name: str, text: object) -> str:
     """Refuse a non-text tag (None, NaN, bytes, numbers) with :class:`TagError`.
 
     Nothing is coerced; a NumPy ``str_`` is a ``str`` and passes (#8459).
-    The check is the shared :func:`digitalmodel.common.validate.text`.
     """
-    try:
-        return validate.text(name, text)
-    except TypeError as exc:
-        raise TagError(str(exc)) from exc
+    if not isinstance(text, str):
+        raise TagError(f"{name} must be text (str), got {text!r}")
+    return text
 
 
 def parse_tag(text: str) -> Tag:
@@ -168,8 +160,6 @@ def parse_tag(text: str) -> Tag:
     Project-specific tags that are common in oil and gas but outside strict
     ISA usage — ``SDV`` shutdown valve, ``BDV`` blowdown valve — parse, but
     they parse against the ISA reading of each letter, not the house meaning.
-
-    Accepts a ``str`` only; any other type raises :class:`TagError`.
     """
     text = _tag_text("instrument tag", text)
     m = _TAG_RE.match(text.strip().upper())
@@ -248,8 +238,6 @@ def parse_line_number(text: str) -> LineNumber:
 
     A new line number is assigned whenever size, service, or piping class
     changes, so these three fields together are what makes a run distinct.
-
-    Accepts a ``str`` only; any other type raises :class:`TagError`.
     """
     text = _tag_text("line number", text)
     m = _LINE_RE.match(text.strip().upper())
