@@ -1,6 +1,6 @@
 schema_version: 1
 repository: digitalmodel
-revision: 9baad42200240c13ef8f4bb4494d9bcc5b32e0e2
+revision: 3c14b1b585e1aa8cb29fcb40cc307366f8a8cd87
 agent_packs:
   subsea/capping_stack:
     agent_pack: src/digitalmodel/subsea/capping_stack/docs/agent-pack.md
@@ -17,8 +17,8 @@ agent_packs:
     agent_pack: src/digitalmodel/production_engineering/docs/agent-pack.md
     qa_family: EC
 searched:
-  tracked_files: 29047
-  text_files_searched: 26988
+  tracked_files: 29056
+  text_files_searched: 26997
   folders:
   - folder: (root)
     files_by_extension:
@@ -80,7 +80,7 @@ searched:
       .yaml: 25
   - folder: changelog.d
     files_by_extension:
-      .md: 2350
+      .md: 2356
   - folder: config
     files_by_extension:
       .bat: 26
@@ -371,7 +371,7 @@ searched:
       .owr: 5
       .png: 29
       .pot: 1
-      .py: 5582
+      .py: 5585
       .qtf: 1
       .sh: 1
       .sim: 2
@@ -5100,7 +5100,7 @@ families:
   - search: vocabulary
     matching_files: 1429
   - search: constants_or_keys
-    matching_files: 610
+    matching_files: 611
   reconciliation:
     matched_definitions: 98
     unresolved_definitions: 71
@@ -9569,11 +9569,11 @@ families:
   first_module: docs
   search_audit:
   - search: algorithm
-    matching_files: 9627
+    matching_files: 9629
   - search: vocabulary
-    matching_files: 4546
+    matching_files: 4547
   - search: constants_or_keys
-    matching_files: 2230
+    matching_files: 2231
   reconciliation:
     matched_definitions: 237
     unresolved_definitions: 157
@@ -13548,7 +13548,7 @@ families:
   - search: algorithm
     matching_files: 1554
   - search: vocabulary
-    matching_files: 4549
+    matching_files: 4551
   - search: constants_or_keys
     matching_files: 1539
   reconciliation:
@@ -13885,7 +13885,7 @@ families:
   - search: algorithm
     matching_files: 170
   - search: vocabulary
-    matching_files: 11111
+    matching_files: 11123
   - search: constants_or_keys
     matching_files: 90
   reconciliation:
@@ -14624,7 +14624,7 @@ families:
     signals: *ad5eef87bc0
     relation: independent
     module: &ab6ca6d4816 marine_ops/operation_envelope.py
-    file_sha256: e462f75e81d8a8df8896fb9ef4e764f0c52449ff58a048bedb7a86db5f848949
+    file_sha256: 308ec526535de2daa30a316e5c1770689fc2f21ee6adbde9e8023aecf14b17cf
     defects:
     - issue: 2543
       affected: not_checked
@@ -14634,17 +14634,17 @@ families:
     body_sha256: 3c79a2ff25272a067eb99a64ba2f7220da10aea6f900873a14d74e7c3953c9a6
   - path: *a0d74c03e28
     symbol: _significant_response
-    line: 478
+    line: 479
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: *ab6ca6d4816
-    file_sha256: e462f75e81d8a8df8896fb9ef4e764f0c52449ff58a048bedb7a86db5f848949
+    file_sha256: 308ec526535de2daa30a316e5c1770689fc2f21ee6adbde9e8023aecf14b17cf
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/operation_envelope.py:L478-L485'
+      evidence: 'src/digitalmodel/marine_ops/operation_envelope.py:L479-L486'
     body_sha256: b39a6b922204a7ac2e35f4da0b8fac87d502ecf334f4d271856987482fdc1b12
   - path: src/digitalmodel/motion_forecast/wave_forecast.py
     symbol: synthesize_directional_forecast
@@ -17218,9 +17218,9 @@ families:
   - search: algorithm
     matching_files: 788
   - search: vocabulary
-    matching_files: 1640
+    matching_files: 1641
   - search: constants_or_keys
-    matching_files: 3025
+    matching_files: 3026
   reconciliation:
     matched_definitions: 191
     unresolved_definitions: 164
@@ -24424,11 +24424,11 @@ families:
   first_module: examples
   search_audit:
   - search: algorithm
-    matching_files: 2360
+    matching_files: 2363
   - search: vocabulary
     matching_files: 1156
   - search: constants_or_keys
-    matching_files: 261
+    matching_files: 262
   reconciliation:
     matched_definitions: 299
     unresolved_definitions: 172
@@ -26193,9 +26193,9 @@ families:
   - search: algorithm
     matching_files: 1092
   - search: vocabulary
-    matching_files: 9448
+    matching_files: 9449
   - search: constants_or_keys
-    matching_files: 9295
+    matching_files: 9298
   reconciliation:
     matched_definitions: 959
     unresolved_definitions: 807
@@ -26538,7 +26538,7 @@ families:
   first_module: *a1e802d86e7
   search_audit:
   - search: algorithm
-    matching_files: 9490
+    matching_files: 9492
   - search: vocabulary
     matching_files: 105
   - search: constants_or_keys
@@ -26792,7 +26792,7 @@ families:
   - search: vocabulary
     matching_files: 578
   - search: constants_or_keys
-    matching_files: 5260
+    matching_files: 5263
   reconciliation:
     matched_definitions: 124
     unresolved_definitions: 116
@@ -26808,7 +26808,7 @@ families:
   - search: constants_or_keys
     pattern: real_part|imag_part|sv_spectrum
   inventory_scope:
-    revision: 9baad42200240c13ef8f4bb4494d9bcc5b32e0e2
+    revision: 3c14b1b585e1aa8cb29fcb40cc307366f8a8cd87
     source_paths:
     - src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
     - src/digitalmodel/orcawave/drift_forces.py
@@ -26890,7 +26890,7 @@ families:
   - search: constants_or_keys
     pattern: samples_per_year|return_periods|location|scale|shape
   inventory_scope:
-    revision: 9baad42200240c13ef8f4bb4494d9bcc5b32e0e2
+    revision: 3c14b1b585e1aa8cb29fcb40cc307366f8a8cd87
     source_paths:
     - src/digitalmodel/drilling_riser/postprocess/extremes.py
     - src/digitalmodel/hydrodynamics/river_currents/extremes.py
@@ -27065,7 +27065,7 @@ families:
   - search: constants_or_keys
     pattern: WaveHeight|WavePeriod|wave_height|wave_period|phase
   inventory_scope:
-    revision: 9baad42200240c13ef8f4bb4494d9bcc5b32e0e2
+    revision: 3c14b1b585e1aa8cb29fcb40cc307366f8a8cd87
     source_paths:
     - src/digitalmodel/hydrodynamics/planing_hull/solver.py
     - src/digitalmodel/solvers/openfoam/validation/wave_tank.py
@@ -27149,7 +27149,7 @@ families:
   - search: constants_or_keys
     pattern: fill_depth|fill_fraction|excitation_periods|resonance_tolerance
   inventory_scope:
-    revision: 9baad42200240c13ef8f4bb4494d9bcc5b32e0e2
+    revision: 3c14b1b585e1aa8cb29fcb40cc307366f8a8cd87
     source_paths:
     - src/digitalmodel/hydrodynamics/sloshing.py
     method_note: docs/registry/implementation-map-families.md
@@ -27260,7 +27260,7 @@ families:
   - search: constants_or_keys
     pattern: su_kpa|phi_deg|effective_stress|n1_60cs
   inventory_scope:
-    revision: 9baad42200240c13ef8f4bb4494d9bcc5b32e0e2
+    revision: 3c14b1b585e1aa8cb29fcb40cc307366f8a8cd87
     source_paths:
     - src/digitalmodel/geotechnical/anchors.py
     - src/digitalmodel/geotechnical/cfg_workflows.py
@@ -27518,7 +27518,7 @@ families:
   - search: constants_or_keys
     pattern: shields_parameter|scour_depth_m|critical_shear|burial_depth_m
   inventory_scope:
-    revision: 9baad42200240c13ef8f4bb4494d9bcc5b32e0e2
+    revision: 3c14b1b585e1aa8cb29fcb40cc307366f8a8cd87
     source_paths:
     - src/digitalmodel/geotechnical/cfg_workflows.py
     - src/digitalmodel/geotechnical/scour.py
@@ -27620,7 +27620,7 @@ families:
   - search: constants_or_keys
     pattern: straightener_efficiency|allowable_sagbend_strain|max_hs_welding
   inventory_scope:
-    revision: 9baad42200240c13ef8f4bb4494d9bcc5b32e0e2
+    revision: 3c14b1b585e1aa8cb29fcb40cc307366f8a8cd87
     source_paths:
     - src/digitalmodel/pipelay/workflow.py
     - src/digitalmodel/orcaflex/pipelay_analysis.py
@@ -27762,7 +27762,7 @@ families:
   - {search: vocabulary, pattern: get_(riser_dff|riser_scf|\w+_factor|flexjoint_angle_limit)\b}
   - {search: constants_or_keys, pattern: get_amjig_envelope_criteria|criteria_by_mode}
   inventory_scope:
-    revision: 9baad42200240c13ef8f4bb4494d9bcc5b32e0e2
+    revision: 3c14b1b585e1aa8cb29fcb40cc307366f8a8cd87
     source_paths:
     - scripts/riser_database/build_tables.py
     - src/digitalmodel/riser_database/code_check_getters.py
@@ -29825,32 +29825,32 @@ rejected_candidates:
   reason: &a715b1ce54e Drawing schema, rendering or reconciliation; no tension calculation is implemented.
 - path: *aa2066ddc8f
   symbol: _geometry_problems
-  line: 1193
+  line: 1195
   families: *a29609fbd38
   reason: *a715b1ce54e
 - path: *aa2066ddc8f
   symbol: _row_key
-  line: 1341
+  line: 1343
   families: *a29609fbd38
   reason: *a715b1ce54e
 - path: *aa2066ddc8f
   symbol: _expected_cells
-  line: 1380
+  line: 1382
   families: *a29609fbd38
   reason: *a715b1ce54e
 - path: *aa2066ddc8f
   symbol: _prov_for
-  line: 1450
+  line: 1452
   families: *a29609fbd38
   reason: *a715b1ce54e
 - path: *aa2066ddc8f
   symbol: _design_value_problems
-  line: 1517
+  line: 1519
   families: *a29609fbd38
   reason: *a715b1ce54e
 - path: *aa2066ddc8f
   symbol: reconcile
-  line: 1606
+  line: 1608
   families: *a29609fbd38
   reason: Checks drawing labels and components; no pressure-area or stack-up tension calculation is implemented.
 - path: &aaf6e75a3b5 src/digitalmodel/drilling_riser/stackup_drawing/render.py
@@ -29868,22 +29868,22 @@ rejected_candidates:
   families: [*a60c0aff48e]
 - path: *a661d6aa7be
   symbol: StackupDrawingSpec.validate
-  line: 440
+  line: 444
   families: [*ad7fa84c98c]
   reason: *a715b1ce54e
 - path: *a661d6aa7be
   symbol: StackupDrawingSpec._provenance_entries
-  line: 658
+  line: 662
   families: *a29609fbd38
   reason: *a715b1ce54e
 - path: *a661d6aa7be
   symbol: StackupDrawingSpec.non_finite_fields
-  line: 675
+  line: 701
   families: *a29609fbd38
   reason: *a715b1ce54e
 - path: *a661d6aa7be
   symbol: StackupDrawingSpec.from_dict
-  line: 725
+  line: 751
   families: *a29609fbd38
   reason: *a715b1ce54e
 - path: *a327a46b0a0
@@ -35113,22 +35113,22 @@ rejected_candidates:
   families: [*a7fa80f5c67]
 - path: &aa584dc32cf tests/installation/test_installation_pamphlet.py
   symbol: test_scan_derives_rao_artifact_from_returned_files
-  line: 393
+  line: 394
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *aa584dc32cf
   symbol: test_scan_explicit_rao_artifact_takes_precedence
-  line: 428
+  line: 429
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *aa584dc32cf
   symbol: _write_rao_artifact
-  line: 564
+  line: 565
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *aa584dc32cf
   symbol: test_load_rao_set_from_artifact_errors
-  line: 618
+  line: 619
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: tests/legal/test_check_identifiers.py
@@ -38475,7 +38475,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a661d6aa7be
   symbol: TensionerSystem
-  line: 324
+  line: 328
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -43998,7 +43998,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aa2066ddc8f
   symbol: _validate_zones
-  line: 1022
+  line: 1024
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44012,7 +44012,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a661d6aa7be
   symbol: StackupDrawingSpec.validate
-  line: 440
+  line: 444
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -45881,98 +45881,98 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator.validate_surface_card
-  line: 87
+  line: 93
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator.validate_surface_unit
-  line: 109
+  line: 117
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator.validate_surface_unit_geometry
-  line: 119
+  line: 127
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator.validate_pump
-  line: 151
+  line: 159
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator.validate_rod_string
-  line: 168
+  line: 176
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator.validate_spm
-  line: 178
+  line: 186
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator.validate_common
-  line: 188
+  line: 196
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator._validate_inputs
-  line: 202
+  line: 210
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator._validate_surface_card
-  line: 244
+  line: 252
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator._validate_surface_unit
-  line: 257
+  line: 267
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator._validate_pump
-  line: 263
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
-  symbol: BaseCalculator._validate_rod_string
   line: 273
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+  symbol: BaseCalculator._validate_rod_string
+  line: 283
+  families:
+  - irregular-frequency-treatment
+  disposition: needs_review
+  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+- path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator._validate_spm
-  line: 279
+  line: 289
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
   symbol: BaseCalculator._validate_common
-  line: 285
+  line: 295
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -46112,7 +46112,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_case_screen.py
   symbol: _validate_limits
-  line: 158
+  line: 150
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -51026,7 +51026,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/calculations.py
   symbol: _cyclic_phase
-  line: 19
+  line: 20
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -55254,7 +55254,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aa2066ddc8f
   symbol: _resolve
-  line: 2978
+  line: 3043
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -56969,7 +56969,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/dp_capability.py
   symbol: _solve
-  line: 230
+  line: 231
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59062,7 +59062,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/well/barriers/leak_path.py
   symbol: _union_probability.solve
-  line: 193
+  line: 212
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -61316,21 +61316,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/rudder_forces.py
   symbol: rudder_force
-  line: 70
+  line: 72
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/rudder_forces.py
   symbol: rudder_normal_force
-  line: 82
+  line: 86
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/rudder_forces.py
   symbol: rudder_transverse_force
-  line: 87
+  line: 91
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
