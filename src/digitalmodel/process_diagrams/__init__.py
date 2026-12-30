@@ -4,8 +4,10 @@ Builds P&ID sheets as inline ``<svg>`` fragments (no ``xmlns``): ISA-5.1 symbols
 line-crossing jumps, instrument-tag and line-number parsing, and the sheet
 scaffold (zone-gridded border, numbered notes column, title block).
 
-Sheet dimensions and grid counts use the shared NumPy-aware validators.
-Rendering requires no plotting or CAD software.
+Sheet dimensions and grid counts use the shared NumPy-aware validators, so
+NumPy is loaded on import, through the coordinate check
+(``digitalmodel.common.validate``) in ``sheet.py``. Rendering requires no
+plotting or CAD software.
 
     >>> from digitalmodel.process_diagrams import Sheet, TitleBlock, symbols
     >>> sheet = Sheet(width=800, height=600,

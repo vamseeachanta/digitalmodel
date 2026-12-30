@@ -298,3 +298,13 @@ class TestWellAvailableFlag:
                 loader.stream_sample(n_steps=5)
         finally:
             builtins.__import__ = real_import
+
+
+def test_stream_count_is_backend_windows(loader_class, monkeypatch):
+    # WellDataset 1.2.0 defaults to one input and one output per item.
+    windows = [(0, 1), (1, 2), (2, 3)]
+    monkeypatch.setattr(sys.modules[loader_class.__module__], "WellDataset", lambda **kw: windows)
+    sample = loader_class(variant="basic").stream_sample(2)
+    assert sample["frames"] == windows[:2]
+    assert sample["n_steps"] == 2
+    assert "windows" in loader_class.stream_sample.__doc__
