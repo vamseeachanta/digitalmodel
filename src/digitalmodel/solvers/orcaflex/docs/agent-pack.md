@@ -158,11 +158,12 @@ qualified here (open item U1).
    [src/digitalmodel/solvers/orcaflex/sim_retention.py:L87-L107]
    [src/digitalmodel/solvers/orcaflex/sim_retention.py:L130-L169]
 
-OPP range graphs and summaries retain the Method 1 utilisation reported by
-OrcaFlex 10.2a and later. The solver already takes the square root. Earlier
-solver outputs are outside this interpretation. Negative and non-finite
-utilisations are refused. The standard edition and clause are not established
-by the channel name.
+For Method 1, OPP range graphs and summaries derived from range graphs
+support only `Max` and `Min`. Both reject negative or non-finite utilisations
+and preserve the values reported by OrcaFlex 10.2a and later. The solver
+already takes the square root. These checks do not cover static or
+time-history summaries. Earlier solver outputs are outside this interpretation.
+The channel name does not establish the standard edition or clause.
 [Orcina version history, 10.2a](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Whatwasnewinpreviousversions.htm)
 [src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L127-L149] (#9016)
 [src/digitalmodel/solvers/orcaflex/opp_summary.py:L302-L321] (#9016)

@@ -349,22 +349,18 @@ def intent_to_resolver_inputs(
 
     Dispatches on the outcome's model family and builds the matching
     resolver-inputs object (mooring / riser / pipeline), copying only the
-    fields that family accepts.
+    fields that family accepts. In a riser intent, None denotes an unknown
+    measurement. Pass only stated positive dimensions and finite xyz positions
+    (metres) to RiserResolverInputs for validation.
     """
     outcome = intent.outcome
     inputs: ResolverInputs
     if outcome in RISER_OUTCOMES:
-        inputs = RiserResolverInputs(
-            name=intent.name,
-            water_depth=intent.water_depth,
-            outer_diameter=intent.riser_outer_diameter,
-            wall_thickness=intent.riser_wall_thickness,
-            length=intent.riser_length,
-            configuration=intent.riser_configuration,
-            vessel_name=intent.vessel_name,
-            top_position=intent.riser_top_position,
-            bottom_position=intent.riser_bottom_position,
-        )
+        inputs = RiserResolverInputs.model_validate({
+            key.removeprefix("riser_"): value
+            for key, value in intent.model_dump(exclude_none=True).items()
+            if key.startswith("riser_") or key in {"name", "water_depth", "vessel_name"}
+        })
     elif outcome in PIPELINE_OUTCOMES:
         inputs = PipelineResolverInputs(
             name=intent.name,

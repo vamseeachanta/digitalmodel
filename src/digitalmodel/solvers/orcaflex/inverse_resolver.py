@@ -31,7 +31,7 @@ import math
 from enum import Enum
 from typing import Any, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from digitalmodel.common.assumption_ledger import (
     AssumptionLedger,
@@ -171,7 +171,10 @@ class MooringResolverInputs(BaseModel):
 
 
 class RiserResolverInputs(BaseModel):
-    """Sparse inputs accepted by the riser inverse resolver."""
+    """Omit unknown measurements. Supplied dimensions in metres must be
+    positive finite reals and positions must be three finite real coordinates.
+    The hang-off is vessel-local and the touchdown is global.
+    """
 
     name: Optional[str] = None
     water_depth: Optional[float] = Field(default=None, gt=0)
@@ -188,6 +191,18 @@ class RiserResolverInputs(BaseModel):
     )
     # Escape hatch: a fully/partly specified ProjectInputSpec dict to merge.
     partial_spec: Optional[dict[str, Any]] = None
+
+    @field_validator("water_depth", "outer_diameter", "wall_thickness", "length", mode="before")
+    @classmethod
+    def positive_dimension(cls, value: Any, info: ValidationInfo) -> float:
+        """Check positive metres before Pydantic can coerce booleans or text."""
+        return positive(info.field_name, value)
+
+    @field_validator("top_position", "bottom_position", mode="before")
+    @classmethod
+    def finite_position(cls, value: Any, info: ValidationInfo) -> list[float]:
+        """Check finite coordinates before list conversion can discard masks."""
+        return validate.finite_values(info.field_name, value).tolist()
 
 
 class PipelineResolverInputs(BaseModel):
@@ -561,15 +576,15 @@ def _host_pose(data: dict[str, Any], name: str) -> tuple[list[float], float]:
         tilted = [k for k, v in angles.items() if v != 0.0]
         if tilted:
             raise ValueError(
-                f"{label!r} has nonzero {', '.join(tilted)}; only rotation about z is "
-                "applied to fairlead positions; give line_length and no pretension"
+                f"{label!r} has nonzero {', '.join(tilted)}. Length and free-end "
+                "estimates support only rotation about z."
             )
         connection = host.get("connection", props.get("Connection"))
         parent = "" if connection is None else str(connection).strip().casefold()
         if parent == "anchored":
             raise ValueError(
                 f"{label!r} is Anchored; its z is measured from the seabed, which is "
-                "not resolved here; give line_length and no pretension"
+                "not resolved here."
             )
         if parent in _GLOBAL_CONNECTIONS:
             return position, heading
@@ -604,10 +619,16 @@ def _resolve_riser(
     inputs: RiserResolverInputs,
     ledger: AssumptionLedger,
 ) -> None:
+    """Build a riser from validated dimensions and endpoints, or keep a supplied riser.
+
+    Depth is positive in metres. Only a length estimate needs a level host.
+    """
     if "riser" in data and data["riser"]:
         return  # fully user-specified riser -> leave as is (not ledgered)
 
-    water_depth = _nested(data, "environment", "water")["depth"]
+    water_depth = positive(
+        "environment.water.depth", _nested(data, "environment", "water")["depth"]
+    )
 
     outer_diameter = inputs.outer_diameter or DEFAULT_RISER_OUTER_DIAMETER
     if inputs.outer_diameter is None:
@@ -686,7 +707,7 @@ def _resolve_riser(
         )
 
     if inputs.top_position is not None:
-        top_position = [float(v) for v in inputs.top_position]
+        top_position = inputs.top_position
     else:
         top_position = [DEFAULT_RISER_HANGOFF_RADIUS, 0.0, DEFAULT_RISER_HANGOFF_Z]
         ledger.record(
@@ -700,7 +721,7 @@ def _resolve_riser(
         )
 
     if inputs.bottom_position is not None:
-        bottom_position = [float(v) for v in inputs.bottom_position]
+        bottom_position = inputs.bottom_position
     else:
         layback = top_position[0] + RISER_LAYBACK_DEPTH_FACTOR * water_depth
         bottom_position = [round(layback, 3), 0.0, -water_depth]
@@ -714,11 +735,10 @@ def _resolve_riser(
             impact=4,
         )
 
-    global_top = _to_global(top_position, *_host_pose(data, vessel))
-    straight = math.dist(global_top, bottom_position)
-    length = inputs.length or RISER_LENGTH_SLACK_FACTOR * straight
-    if inputs.length is None:
-        length = round(length, 3)
+    length = inputs.length
+    if length is None:
+        global_top = _to_global(top_position, *_host_pose(data, vessel))
+        length = round(RISER_LENGTH_SLACK_FACTOR * math.dist(global_top, bottom_position), 3)
         ledger.record(
             "riser.length",
             length,

@@ -524,6 +524,50 @@ def test_riser_transverse_span():
     assert spec.riser.lines[0].get_total_length() == pytest.approx(1.2 * math.hypot(150, 90), abs=0.0005)
 
 
+def test_trimmed_vessel_needs_explicit_riser_length(tmp_path):
+    import yaml
+
+    connections = "Connection, ConnectionX, ConnectionY, ConnectionZ"
+    sections = "LineType, Length, TargetSegmentLength"
+    top, bottom = [25, 0, -10], [175, 0, -100]
+    generic = {
+        "vessels": [{"name": "Ship", "initial_position": [0, 0, 0],
+                     "properties": {"InitialTrim": 2, "VesselType": "Hull"}}],
+        "vessel_types": [{"name": "Hull"}],
+        "line_types": [{"name": "riser_pipe", "properties": {"Category": "General"}}],
+        "lines": [{"name": "riser_1", "properties": {
+            connections: [["Ship", *top], ["Fixed", *bottom]],
+            sections: [["riser_pipe", 220, 5]],
+        }}],
+    }
+    inputs = dict(water_depth=np.int32(100), vessel_name="Ship", top_position=top,
+                  bottom_position=bottom, partial_spec={"generic": generic})
+    spec, ledger = resolve("riser_static", dict(inputs, length=np.int32(220)))
+    assert spec.riser.lines[0].get_total_length() == 220
+    assert "riser.length" not in {row.field for row in ledger.rows()}
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    model = yaml.safe_load((tmp_path / "includes" / "20_generic_objects.yml").read_text())
+    assert model["Vessels"][0]["InitialTrim"] == 2
+    (section,) = model["Lines"][0][sections]
+    assert section[:2] == ["riser_pipe", 220]
+    assert model["Lines"][0][connections] == [["Ship", *top], ["Fixed", *bottom]]
+
+    with pytest.raises(ValueError, match="InitialTrim") as error:
+        resolve("riser_static", inputs)
+    assert "line_length" not in str(error.value)
+
+
+@pytest.mark.parametrize("field", [
+    "length", "water_depth", "outer_diameter", "wall_thickness", "top_position", "bottom_position",
+])
+def test_supplied_riser_measurements_refuse_invalid_values(field):
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, np.inf, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1 + 0j, "bad", "1"):
+        value = [25, bad, -10] if field.endswith("_position") else bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            RiserResolverInputs(**{field: value})
+
+
 def test_offset_vessel_chords():
     vessel = {"name": "vessel_1", "initial_position": [-150, 0, 0]}
     spec, _ = resolve("mooring_strength", {"num_lines": 4, "partial_spec": {"generic": {"vessels": [vessel]}}})
