@@ -35,8 +35,9 @@ numbers. For a missed heading crossing, a warning row keeps every column
 and sets the crossing time and all corresponding distances to null.
 The JSON table also requires `metadata` and a nonempty list of `cases`.
 
-Output paths must be distinct after resolving links and comparing names
-without regard to case. Avoid trailing spaces and periods in file and
+Sidecar names must be bare file names, so every output goes directly into
+the output directory. Output paths must be distinct after resolving links
+and comparing names without regard to case. Avoid trailing spaces and periods in file and
 directory names. The writer rejects these even in an empty directory.
 
 ## Continual improvement
