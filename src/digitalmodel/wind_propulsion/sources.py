@@ -47,6 +47,13 @@ CIRC_896 = (
     "attained EEDI and EEXI, Annex part 2 (wind assisted propulsion, category B-2)"
 )
 
+ITTC_7_5_04_01_01_1 = (
+    "ITTC Recommended Procedures and Guidelines 7.5-04-01-01.1, Preparation, "
+    "Conduct and Analysis of Speed/Power Trials, Revision 06 (approved 29th ITTC, "
+    "06/2021), ittc.info copy SHA-256 c7cd3e8a6303cdf721099642a1b26a0d"
+    "fdbc5b1b0d126932fa7453d1161c4cdf"
+)
+
 #: Code values used by the package, with their locators.
 REFERENCES: dict[str, Source] = {
     "available_effective_power": Source(
@@ -65,7 +72,15 @@ REFERENCES: dict[str, Source] = {
         CIRC_896,
         "para 2.4.3.1.3 and footnote 5 (cites ITTC 7.5-04-01-01.1, 2017)",
         "confirmed",
-        "the ITTC 7.5-04-01-01.1 clause itself is to verify",
+        "the ITTC clause is read in Revision 06 (2021), see "
+        "height_power_law_exponent_ittc; the 2017 edition named in footnote 5 is not read",
+    ),
+    "height_power_law_exponent_ittc": Source(
+        ITTC_7_5_04_01_01_1,
+        "Annex E, E.2, Eq. (E-8), page 38 of 77",
+        "confirmed",
+        "V_WTref = V_WT (Z_ref / Z_a)^(1/9), Z_ref normally 10 m; the 300 m cap "
+        "is Circ.896's own and is not part of Eq. (E-8)",
     ),
     "air_density_1p225": Source(CIRC_896, "para 2.4.3.1.6.2", "confirmed"),
     "force_from_cfx": Source(CIRC_896, "para 2.4.3.1.6", "confirmed"),

@@ -1,0 +1,1 @@
+- Add the 29 Dec 2026 hydro and mooring scout: virocon 2.4.0 reproduces the repository IFORM contour to 5.8e-13 and adds a Hs-Tp joint fit with ISORM and highest-density contours (pilot `scripts/oss_pilots/virocon_contour_crosscheck.py`, #9445).

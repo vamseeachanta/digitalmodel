@@ -1,0 +1,1 @@
+- F101 plan appraisal uses `pipe.t` for containment and collapse and requires an explicit `pipe.t2` for a factored propagation check. For operation, supply `pipe.t2` as nominal wall minus applicable corrosion and erosion allowances. The low-class system pressure test can still govern when an optional factor is missing or mismatched.

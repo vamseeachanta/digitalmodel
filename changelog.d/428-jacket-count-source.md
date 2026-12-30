@@ -1,0 +1,1 @@
+- Identify a changed jacket anode count as the checked arrangement while retaining the published per-anode outputs.

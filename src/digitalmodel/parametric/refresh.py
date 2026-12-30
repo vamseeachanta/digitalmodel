@@ -56,11 +56,11 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "span_rectification": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
     # Public wind-cable scope reference; no MBR factor or clause is established.
     "fowt_mooring": [{"id": "DNV-ST-0359", "edition": "2025-12"}],
-    "lifting_lug": [{"id": "AISC-360-ASD", "edition": "2016"}],
+    "lifting_lug": [{"id": "AISC-ASD", "edition": "1989"}],
     "pile_capacity": [{"id": "API-RP-2GEO", "edition": "2011"}],
     "anchor_capacity": [{"id": "DNV-RP-E303", "edition": "2005"}],
     "spectral_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"},
-                         {"id": "DNV-RP-C205", "edition": "2021-09"}],
+                         {"id": "DNV-RP-C205", "edition": "2019-09", "amendment": "2021-09"}],
     # The response is the peak static catenary line tension under OCIMF wind and
     # current loads plus a mean wave-drift force; it applies no DNV-OS-E301
     # clause, factor or curve, so no standard edition is cited (#4253).
@@ -68,7 +68,7 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "viv_analysis": [{"id": "DNV-RP-F105", "edition": "2017-06"},
                      {"id": "DNV-RP-C205", "edition": "2010-10"}],
     "weather_window": [{"id": "DNV-OS-H101", "edition": "2011-10"},
-                       {"id": "DNV-RP-H103", "edition": "2014-04"}],
+                       {"id": "DNV-RP-H103", "edition": "2014-02"}],
     "mudmat_bearing_capacity": [
         {"id": "DNV-RP-C212", "edition": "2019-09", "amendment": "2021-09"},
     ],

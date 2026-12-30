@@ -174,6 +174,15 @@ class TestReferenceSetSize:
 
 
 class TestMinimumDetectableRate:
+    def test_documented_power_increase(self):
+        # NIST Engineering Statistics Handbook 7.2.2.2, two-sided 5% test.
+        threshold = st.NormalDist().inv_cdf(0.975)
+        rate = minimum_detectable_rate(1, 1, 1, power=0.80)
+        increase = rate / threshold - 1
+        assert increase == pytest.approx(0.429405, abs=1e-6)
+        example = " ".join(minimum_detectable_rate.__doc__.split())
+        assert f"increases the detectable rate by about {increase:.0%}" in example
+
     def test_power_makes_the_threshold_harder_than_significance(self):
         at_power = minimum_detectable_rate(7.36, 150, 1.0, power=0.80)
         at_significance_only = minimum_detectable_rate(7.36, 150, 1.0, power=0.50)

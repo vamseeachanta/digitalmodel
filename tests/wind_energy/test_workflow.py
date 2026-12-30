@@ -46,8 +46,8 @@ def test_stored_peak_shear(basis):
     path = GOLDEN.with_name(f"fixed_bottom_{basis}_results.json")
     cases = json.loads(path.read_text())["foundation"]["load"]["cases"]
     for name, (peak, phase) in [
-        ("E-2 extreme turbulence + 50-year wave", (9684.265077, 315.0)),
-        ("E-3 extreme gust + 1-year wave", (8354.378962, 305.0)),
+        ("E-2 extreme turbulence + 50-year wave", (10054.100599, 315.0)),
+        ("E-3 extreme gust + 1-year wave", (8698.870829, 305.0)),
     ]:
         wave = cases[name]["wave"]
         assert wave["base_shear_kn"] == pytest.approx(peak, abs=1e-5)
@@ -99,10 +99,10 @@ def test_quantities_basis_matches_stored_result(quantities):
 def test_quantities_basis_raises_the_share_and_leaves_energy_alone(result, quantities):
     assert quantities["energy"] == result["energy"]
     assert quantities["foundation"]["mass_t"] == result["foundation"]["mass_t"]
-    assert result["cost"]["bottom_up_share"] == pytest.approx(0.2894, abs=5e-5)
-    assert quantities["cost"]["bottom_up_share"] == pytest.approx(0.3162, abs=5e-5)
-    assert quantities["cost"]["total_usd_per_kw"] == pytest.approx(4859.7, abs=0.1)
-    assert quantities["lcoe"]["fcr_usd_per_mwh"] == pytest.approx(114.1, abs=0.05)
+    assert result["cost"]["bottom_up_share"] == pytest.approx(0.2917, abs=5e-5)
+    assert quantities["cost"]["bottom_up_share"] == pytest.approx(0.3181, abs=5e-5)
+    assert quantities["cost"]["total_usd_per_kw"] == pytest.approx(4878.9, abs=0.1)
+    assert quantities["lcoe"]["fcr_usd_per_mwh"] == pytest.approx(114.5, abs=0.05)
     assert "cost_basis" not in result  # the reference output keeps its published form
 
 

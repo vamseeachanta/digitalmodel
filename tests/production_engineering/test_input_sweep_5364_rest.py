@@ -44,7 +44,7 @@ ESP = dict(
     flow_rate_m3_per_day=1200.0, dynamic_fluid_level_m=1800.0,
     pump_setting_depth_m=2500.0, wellhead_pressure_kpa=2000.0,
     specific_gravity=0.85, tubing_inner_diameter_m=0.076,
-    head_per_stage_m=15.0, bhp_per_stage_hp=0.5, max_stages=140,
+    head_per_stage_m=15.0, bhp_per_stage_hp=4.0, max_stages=140,
     motor_rating_hp=250.0, min_rate_m3_per_day=600.0,
     max_rate_m3_per_day=2000.0, hazen_williams_c=120.0,
 )
@@ -278,7 +278,9 @@ VALID = {
         lambda: _pwf(fluid=vlp.FluidProperties(oil_api=-5.0)), 3104.7413940661986),
     "vlp_curve": (
         lambda: _curve(),
-        [2470.0064048075164, 2482.827444448706, 2513.0765254504336],
+        # At zero flow the static column is 70% API 35 oil and 30% water.
+        [200 + (0.7 * 141.5 / 166.5 + 0.3) * 62.4 * 8000 / 144,
+         2482.827444448706, 2513.0765254504336],
     ),
     "vlp_curve cold zero whp": (
         lambda: _curve(rates=(800.0,), watercut=0.0, gor=300.0,
