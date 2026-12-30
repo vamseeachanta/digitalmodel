@@ -11,7 +11,12 @@
 | Quality manager role | Riser and mooring quality manager                    |
 | Status               | DRAFT                                                |
 
-Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above. Update, 2026-12-24: the citation marked `commit 0dfc66414` (#6730, WaterDepth domain) was checked against that commit. Update, 2026-12-26: citations of `opp_range_graph.py` marked `(#2519)` give lines after that change, not at the code pin.
+Unmarked citations use the code revision above. The markers `main 205ab782a`
+and `commit 0dfc66414` (#6730, WaterDepth domain) identify the revisions
+checked on 2026-12-18 and 2026-12-24 respectively. The `opp_range_graph.py`
+citations marked `(#2519)` give line numbers after that change (2026-12-26).
+Citations marked `(#9016)` give line numbers at `36e59859ab`, after the
+export and Method 1 changes.
 
 ## 1. Purpose and scope
 
@@ -142,9 +147,9 @@ qualified here (open item U1).
    path, so separate groups can use the same simulation. A failed history
    with no CSV leaves its path available for a retry. The check covers
    recorded exports only. It does not scan the result folder.
-   [src/digitalmodel/solvers/orcaflex/opp.py:L401-L408]
-   [src/digitalmodel/solvers/orcaflex/opp_config_expansion.py:L92-L139]
-   [src/digitalmodel/solvers/orcaflex/opp_time_series.py:L42-L117]
+   [src/digitalmodel/solvers/orcaflex/opp.py:L401-L408] (#9016)
+   [src/digitalmodel/solvers/orcaflex/opp_config_expansion.py:L92-L139] (#9016)
+   [src/digitalmodel/solvers/orcaflex/opp_time_series.py:L42-L117] (#9016)
 9. **Retention — offline file policy; production sweep is not executed.**
    Eligibility requires recorded input digest and DLL version, verifies result-file
    and simulation digests, and requires channel keys; marking adds a window, and sweep rechecks
@@ -159,8 +164,8 @@ solver outputs are outside this interpretation. Negative and non-finite
 utilisations are refused. The standard edition and clause are not established
 by the channel name.
 [Orcina version history, 10.2a](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Whatwasnewinpreviousversions.htm)
-[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L127-L149]
-[src/digitalmodel/solvers/orcaflex/opp_summary.py:L302-L321]
+[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L127-L149] (#9016)
+[src/digitalmodel/solvers/orcaflex/opp_summary.py:L302-L321] (#9016)
 
 Legacy installation generation emits elevation variants and orientation
 overrides and declares replacement by `CampaignSpec`; the two umbilical
