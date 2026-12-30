@@ -53,7 +53,7 @@ def shape_settings_history(log_text):
         raise ValueError('missing or duplicate shape summary')
     state, history, last = {}, [], None
     for number, line in enumerate(lines[:marks[0]-1], 1):
-        match = _STATUS.search(line)
+        match = _STATUS.fullmatch(line.strip())
         if not match:
             if _MENTION.search(line):
                 raise ValueError(f'unrecognised shape-checking text at line {number}')

@@ -315,6 +315,17 @@ def test_wrong_pi_value_fails_oracle():
 def test_report_records_revision_e_and_f15():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<b>F15, fixed (revision E).</b>" in page and "<code>pi_diagnostics</code>" in page
+    assert "either input triggered mobility_change at step 3" in page
+
+
+def test_triage_table_includes_current_oil_rates(results):
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    table = page.split("Table 4c.")[0].rsplit("<table>", 1)[1]
+    assert "<th>Current oil rate (STB/d)</th>" in table
+    pi = results["pi"]
+    for row in pi["triage"]:
+        rate = row["current"].get("q_oil_stb_d", pi["inputs"]["base_test"]["q_oil_stb_d"])
+        assert f"<td>{row['case']}</td><td>{rate:g}</td><td>{row['cause']}</td>" in table
 
 
 # Revision F: test quality credits written from the criteria of section 4,

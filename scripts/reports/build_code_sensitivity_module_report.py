@@ -148,6 +148,18 @@ CHANGES = [{
         "row needs a caller-supplied factor. At d_F 0.9 gamma_F is 6.5. A connecting link has no "
         "DNV curve (F202). No defect found; no code change."
     ),
+}, {
+    "revision": "N", "date": "2026-12-29",
+    "change": (
+        "Cap chi at 1.0 in Table 2, identify the shell check for the class 4 tube in section 5.3 "
+        "and correct the EN 1993-1-1 equation references. The calculated utilisations are unchanged."
+    ),
+}, {
+    "revision": "O", "date": "2026-12-29",
+    "change": (
+        "Separate API tension ratios from E301 stresses when comparing fatigue results. "
+        "Record Morison shears and their ratios to 13 significant digits for reproducible reports."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
@@ -174,6 +186,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MOD
     "src/digitalmodel/cathodic_protection/f103_tables.py",
     "tests/code_sensitivity/test_bracelet_anode_codes.py",
     "tests/code_sensitivity/test_morison_codes.py",
+    "tests/reporting/test_code_sensitivity_morison_report_7108.py",
     "src/digitalmodel/hydrodynamics/fender_design.py",
     "src/digitalmodel/hydrodynamics/berthing_energy.py",
     "tests/code_sensitivity/test_berthing_energy_codes.py",
@@ -734,9 +747,14 @@ def calculate_mooring_fatigue():
              "cycles_to_failure": "cycles to failure", "miner_damage": "Miner damage over the service life",
              "fatigue_safety_factor": "fatigue safety factor"}
 
+    # Table 25 reports each code's own load variable and intercept. The API
+    # ratio and T-N intercept have different units from their E301 counterparts.
+    api_names = names | {"load_variable": "tension range ratio", "curve_intercept": "T-N curve intercept"}
+
     def rows(result):
         return [{k: r[k] for k in ("code", "value", "verdict", "ratio_to_chosen", "main_cause", "notes")}
-                | {k: (r["steps"] or {}).get(step, {}).get("value") for k, step in names.items()}
+                | {k: (r["steps"] or {}).get(step, {}).get("value") for k, step in
+                   (api_names if r["code"] == "API RP 2SK (2005)" else names).items()}
                 for r in result["codes"]]
 
     def block(result):
@@ -1071,7 +1089,7 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Tube case: outside diameter; wall; effective length; yield; axial force (unfactored)</td><td>{ti['outside_diameter_mm']:.1f}; {ti['wall_thickness_mm']:.3f}; {ti['effective_length_m']:.1f}; {ti['yield_strength_mpa']:.1f}; {ti['axial_force_kn']:.1f}</td><td>mm; mm; m; MPa; kN</td><td>[H]</td></tr>
 <tr><td>Tube defaults for Young's modulus, EN 1993-1-1 load factor, buckling curve and gamma_M1</td><td>210000, 1.35, auto, 1.0</td><td>MPa, -, -, -</td><td>[S] tubular_column.INPUTS</td></tr>
 <tr><td>API RP 2A-WSD (21st edition) 3.2.2, Eq. 3.2.2-1 and 3.2.2-2</td><td>Fa = [1 - (KL/r)^2 / (2 Cc^2)] Fy / FS, FS = 5/3 + 3/8 (KL/r)/Cc - (KL/r)^3 / (8 Cc^3), Cc = (2 pi^2 E / Fy)^0.5 for KL/r below Cc; 12 pi^2 E / (23 (KL/r)^2) above</td><td>MPa</td><td>[S] jacket_topside.member_checks</td></tr>
-<tr><td>EN 1993-1-1 (2005) 6.3.1.2, eq. 6.49; Table 6.1 (curve a imperfection factor); Table 5.2 (class 3 limit d/t 90 eps^2)</td><td>chi = 1 / (Phi + (Phi^2 - lambda^2)^0.5), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2], alpha = 0.21</td><td>-</td><td>[S] structural_analysis.buckling</td></tr>
+<tr><td>EN 1993-1-1 (2005) 6.3.1.2, eq. 6.49; Table 6.1 (curve a imperfection factor); Table 5.2 (class 3 limit d/t 90 eps^2)</td><td>chi = min(1.0, 1 / (Phi + (Phi^2 - lambda^2)^0.5)), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2], alpha = 0.21</td><td>-</td><td>[S] structural_analysis.buckling</td></tr>
 <tr><td>Tube sweep effective lengths</td><td>{", ".join(f"{x:g}" for x in TUBULAR['sweep_effective_length_m'])}</td><td>m</td><td>[H]</td></tr>
 <tr><td>Lift case: gross mass; net area; yield; location; operational class; lift points</td><td>{li['gross_mass_t']:.1f}; {li['net_area_mm2']:.1f}; {li['yield_strength_mpa']:.1f}; offshore; R60; 1</td><td>t; mm2; MPa; -; -; -</td><td>[H]</td></tr>
 <tr><td>DNVGL-ST-N001 (2016-06): Table 16-1 offshore dynamic factor up to 100 t; skew; Table 16-5 consequence (lift points); 16.8.2.4 load factor; 5.9.8.4 material factor</td><td>1 + 0.25 (100 / mass)^0.5; 1.0; 1.3; 1.3; 1.15</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
@@ -1081,7 +1099,7 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Berth case: displacement; DWT; LBP; beam; draught at berthing; water depth; first contact from the bow; fender rated energy</td><td>{bi['displacement_t']:.1f}; {bi['dwt_t']:.1f}; {bi['lbp_m']:.1f}; {bi['beam_m']:.1f}; {bi['draft_m']:.1f}; {bi['water_depth_m']:.1f}; {bi['contact_x_from_bow_m']:.1f}; {bi['fender_rated_energy_knm']:.1f}</td><td>t; t; m; m; m; m; m; kNm</td><td>[H]</td></tr>
 <tr><td>Berth defaults: ship type; berthing angle; Brolsma curve; structure; fender deflection; condition; tugs; berthings a year; consequence class; CoV of displacement; contact; abnormal factor position</td><td>bulk; 0; b; open; 1.0; moderate; yes; 100; B; low; single; smallest</td><td>-; deg; -; -; m; -; -; 1/yr; -; -; -; -</td><td>[S] berthing.INPUTS</td></tr>
 <tr><td>PIANC WG33 (2002) 4.2.4: Cb = M / (rho L B T), K = (0.19 Cb + 0.11) L, Ce = (K^2 + R^2 cos^2 phi) / (K^2 + R^2); 4.2.5 Cm 1.8 at KC/D 0.1 to 1.5 at 0.5, linear; Cs = Cc = 1.0; Table 4.2.5 bulk, smallest ships</td><td>rho 1.025; abnormal factor 1.75</td><td>t/m3; -</td><td>[S] berthing_energy, fender_design</td></tr>
-<tr><td>Brolsma curve b (PIANC 2002 at DWT, BS 6349-4 at displacement), as read in the vendor manuals</td><td>0.119 at 40,000; 0.110 at 50,000</td><td>m/s; t</td><td>[S] fender_design.BROLSMA_TABLE</td></tr>
+<tr><td>Brolsma curve b (PIANC 2002 and Ueda at DWT, BS 6349-4 at displacement), as read in the vendor manuals</td><td>0.119 at 40,000; 0.110 at 50,000</td><td>m/s; t</td><td>[S] fender_design.BROLSMA_TABLE</td></tr>
 <tr><td>BS 6349-4:2014: Vasco Costa Cm = 1 + 2 T / B; abnormal factor taken from PIANC 2002 (its own table not held)</td><td>1.75</td><td>-</td><td>[S] fender_design</td></tr>
 <tr><td>PIANC WG211 (2024), from the 2024 background papers: moderate velocity; gamma_Eref (moderate, CoV low, class B, single); gamma_n = 0.0605 ln n + 0.7207; gamma_m</td><td>0.15; 1.82; n = 100; 1.10</td><td>m/s; -; 1/yr; -</td><td>[S] fender_design.WG211_*</td></tr>
 <tr><td>EAU 2012 velocity, normal condition, digitized from a secondary source; abnormal factor of PIANC 2002</td><td>0.39 at 5,000 and 0.15 at 50,000 DWT, log-log; 1.75</td><td>m/s</td><td>[S] fender_design.EAU_VELOCITY</td></tr>
@@ -1118,12 +1136,12 @@ nav a {{ margin-right: 1em; }}
 <h3>5.3 Tubular column in axial compression</h3>
 <p>Section: A = pi / 4 x (610^2 - 570^2) = 37070.8 mm2, r = ((610^2 + 570^2) / 16)^0.5 = 208.716 mm, KL/r = 20000 / 208.716 = 95.824. Axial stress 4500 kN / A = 121.389 MPa. API RP 2A-WSD: Cc = (2 pi^2 x 210000 / 355)^0.5 = 108.06, so Eq. 3.2.2-1 applies (KL/r below Cc). With KL/r / Cc = 0.88677, the column strength over yield is 1 - 0.88677^2 / 2 = 0.60682. The safety factor is 5/3 + 3/8 x 0.88677 - 0.88677^3 / 8 = 1.91204, so Fa = 0.60682 x 355 / 1.91204 = 112.665 MPa. The unity check is 121.389 / 112.665 = 1.0774, a fail. D/t = 30.5 is below 60, so Fy is not reduced for local buckling [H].</p>
 <p>EN 1993-1-1: lambda = 95.824 / (pi x (210000 / 355)^0.5) = 95.824 / 76.409 = 1.25409. On curve a, Phi = 0.5 x [1 + 0.21 x (1.25409 - 0.2) + 1.25409^2] = 1.39705 and chi = 1 / (1.39705 + (1.39705^2 - 1.25409^2)^0.5) = 0.49685. N_b,Rd = 0.49685 x 37070.8 x 355 / 1.0 = 6538.7 kN against N_Ed = 1.35 x 4500 = 6075 kN: utilisation 0.9291, a pass. d/t = 30.5 is within the class 3 limit 90 x 235 / 355 = 59.58. With API chosen the ratio is 0.9291 / 1.0774 = 0.86232 and the spread is 1.15966 [H].</p>
-<p>Of the swept lengths only 20 m changes the verdict (Table 13): at 10 and 15 m both codes pass, and at 25 m and above both fail. From 25 m, KL/r is above Cc and API uses Eq. 3.2.2-2. An 8.000 mm wall (d/t = 76.25) is class 4, and EN 1993-1-1 is listed as not comparable: "{esc(tb['class4']['reason'][:150])}..." [S].</p>
+<p>Of the swept lengths only 20 m changes the verdict (Table 13): at 10 and 15 m both codes pass, and at 25 m and above both fail. From 25 m, KL/r is above Cc and API uses Eq. 3.2.2-2. For an 8.000 mm wall the EN 1993-1-1 comparison is unavailable. {esc(tb['class4']['reason'])} [S].</p>
 <h3>5.4 Lift-point member in axial tension</h3>
 <p>Static load 40 x 9.81 = 392.400 kN on the one lift point. DNVGL-ST-N001: dynamic factor 1 + 0.25 x (100 / 40)^0.5 = 1.395285, skew 1.0, consequence 1.3 and load factor 1.3 give 2.358031; design tension 925.291 kN, stress 925.291 kN / 4000 mm2 = 231.323 MPa against 355 / 1.15 = 308.696 MPa, utilisation 0.7494, a pass. DNV 2.7-3 R60: design factor 1.4 + 0.8 x (50 / 40)^0.5 = 2.294427 and single lift-point factor 1.4 give 3.212198; 1260.467 kN, 315.117 MPa against 0.85 x 355 = 301.750 MPa, utilisation 1.0443, a fail. API RP 2A-WSD: lift-point factor 2.0; 784.800 kN, 196.200 MPa against 0.6 x 355 = 213.000 MPa, utilisation 0.9211, a pass [H].</p>
 <p>With DNV 2.7-3 chosen the ratios are 0.7494 / 1.0443 = 0.71757 (N001) and 0.9211 / 1.0443 = 0.88205 (API); the spread is 1.0443 / 0.7494 = 1.39359. The first differing step that is not an intermediate result is the total load factor, so it is the main cause. Two codes give another verdict, so <code>verdict_changes</code> is {str(lf['verdict_changes']).lower()} [H]. The gross-mass sweep is in Table 15. The adapter refuses an unknown location ("{esc(lf['refusals']['location'][:110])}"), an unknown operational class ("{esc(lf['refusals']['operational_class'][:110])}") and a zero net area ("{esc(lf['refusals']['net_area_mm2'][:110])}") [S].</p>
 <h3>5.5 Fender energy for one design ship</h3>
-<p>Hull: Cb = 50,000 / (1.025 x 190 x 32.2 x 11) = 0.724843 and K = (0.19 x 0.724843 + 0.11) x 190 = 47.067 m. The contact is 47.5 m from the bow, 47.5 m forward of mid-LBP, so R = (47.5^2 + 16.1^2)^0.5 = 50.154 m. At a berthing angle of 0 the component of R along the velocity is the half beam, 16.1 m, and Ce = (47.067^2 + 16.1^2) / (47.067^2 + 50.154^2) = 0.523067. The keel clearance is (14.3 - 11) / 11 = 0.3 of the draught, so Cm = 1.8 - 0.3 x (0.3 - 0.1) / 0.4 = 1.650. The berth is open, so Cs = Cc = 1.0 [H].</p>
+<p>Hull: Cb = 50,000 / (1.025 x 190 x 32.2 x 11) = 0.724843 and K = (0.19 x 0.724843 + 0.11) x 190 = 47.067 m. The contact is 47.5 m from the bow, 47.5 m forward of mid-LBP, so R = (47.5^2 + 16.1^2)^0.5 = 50.154 m. At a berthing angle of 0 the component of R along the velocity is the half beam, 16.1 m, and Ce = (47.067^2 + 16.1^2) / (47.067^2 + 50.154^2) = 0.523067. The keel clearance is (14.3 - 11) / 11 = 0.3 of the draught, so Cm = 1.8 - 0.3 x (0.3 - 0.1) / 0.4 = 1.650. The open berth gives Cc = 1.0. PIANC 2002 uses the default fender softness factor Cs = 1.0. ROM gives the same Cs here because the fender deflection is 1.0 m and the ship length is 190 m [S, H].</p>
 <p>PIANC WG33 (2002): v = 0.119 m/s (curve b at 40,000 DWT, a table row). E = 0.5 x 50,000 x 0.119^2 x 1.650 x 0.523067 = 305.545 kNm, and x 1.75 = 534.704 kNm. Ueda, the same method with Cm = 1 + pi x 11 / (2 x 0.724843 x 32.2) = 1.740308, gives 563.969 kNm. BS 6349-4: v = 0.110 m/s (curve b at 50,000 t displacement), Cm = 1 + 2 x 11 / 32.2 = 1.683230; E = 266.334 kNm, and x 1.75 = 466.084 kNm. PIANC WG211: v = 0.15 m/s; E = 485.471 kNm; gamma_E = 1.82 x (0.0605 x ln 100 + 0.7207) = 1.82 x 0.999313 = 1.818749, so 882.951 kNm; over gamma_m the fender needs 1.1 x 882.951 = 971.246 kNm [H].</p>
 <p>EAU 2012: v = 0.39 x (0.15 / 0.39)^(ln 8 / ln 10) = 0.164553 m/s; E = 584.243 kNm, and x 1.75 = 1022.426 kNm. ROM 2.0-11: v = 0.15 m/s; with Cg = 0.95, E = 461.198 kNm; the accidental factor is 1.50 x 1.00 (tugs) x 1.00 (v above 0.10 m/s) x 1.00 (300 calls a year or fewer) = 1.50, so 691.797 kNm. UFC 4-152-01: 50,000 t = 49,210.3 LT, so v = 0.41 x (0.35 / 0.41)^0.968836 = 0.351730 ft/s = 0.107207 m/s. Ce = 47.067^2 / (47.5^2 + 47.067^2) = 0.495420 and Cg = 0.95 (contact at the quarter point). The berthing coefficient 0.495420 x 0.95 = 0.470649 is below 0.6, so F = 1.5 x 0.470649 = 0.705973. Then C_M0 = 1.3 + 1.5 x 11 / 32.2 = 1.812422, C_m1 = 0.705973 x (12.4 x (11 / 32.2)^0.3 - 50 x 11 / 190) = 4.299044 and Cm = 1.812422 + (4.299044 - 1.812422) x (11 / 14.3)^3.5 = 2.805100. E = 379.345 kNm, and x 1.5 = 569.017 kNm. IS 4651-3: v = 0.20 m/s, Cm = 1.683230, Ce = (1 + 0) / (1 + (47.5 / 47.5)^2) = 0.5 and Cs = 0.9, so 757.453 kNm with no abnormal factor [H].</p>
 <p>With PIANC 2002 chosen, the ratios are 1.8164 (WG211), 0.8717 (BS 6349-4), 1.9121 (EAU), 1.2938 (ROM) and 1.0642 (UFC). The spread is 1022.426 / 466.084 = 2.1937. Against a {bi['fender_rated_energy_knm']:.0f} kNm fender, WG211 and EAU fail and the other four pass, so <code>verdict_changes</code> is {str(bf['verdict_changes']).lower()}. The berthing velocity differs most for WG211, BS 6349-4, EAU and ROM, and the added mass factor for UFC (2.805 against 1.650), so these are the main causes. Ueda and IS 4651-3 are shown and not compared [H]. The water-depth sweep is in Table 17.</p>
@@ -1180,7 +1198,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 16. Fender rated energy needed for a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, quarter-point contact, PIANC WG33 (2002) chosen.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Keel clearance over draught [-]</th>{"".join(f"<th>{esc(c)} [kNm]</th>" for c in berth_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{berth_sweep}</tbody></table>
 <p class="caption">Table 17. Fender rated energy needed over water depth, draught 11 m, {bi['fender_rated_energy_knm']:.0f} kNm fender. The keel-clearance Cm of PIANC 2002, WG211, EAU and ROM falls from 1.8 to 1.5 between 0.1 and 0.5; BS 6349-4 does not depend on depth; the UFC Cm falls with (T/d)^3.5.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>The <a href="results.json">result file</a> records Morison shears and their ratios to 13 significant digits to keep numerical integration roundoff out of the report. The calculation retains full precision.</p>
 <table><thead><tr><th>Code</th><th>u<sub>m</sub> [m/s]</th><th>F<sub>k</sub> [-]</th><th>Blockage [-]</th><th>KC [-]</th><th>Re [-]</th><th>C<sub>d</sub> [-]</th><th>C<sub>m</sub> [-]</th><th>Drag only [N]</th><th>Inertia only [N]</th><th>Maximum base shear [N]</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{morison_rows}</tbody></table>
 <p class="caption">Table 18. Morison maximum base shear on a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s with 0.6 m/s current, DNV-RP-C205 chosen (revision G).</p>
 <table><thead><tr><th>Edition</th><th>i<sub>cm</sub> [A/m²]</th><th>f<sub>cm</sub> linepipe [-]</th><th>f<sub>cm</sub> field joint [-]</th><th>ε [Ah/kg]</th><th>u [-]</th><th>I<sub>cm</sub> [A]</th><th>I<sub>cf</sub> [A]</th><th>Net mass [kg]</th><th>180 kg</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{bracelet_rows}</tbody></table>
@@ -1210,7 +1228,7 @@ nav a {{ margin-right: 1em; }}
 <li>The lift_point adapter refuses an unknown location or operational class and a non-positive (or boolean, NaN or infinite) mass, net area or yield. It compares one lift point carrying the whole lift and net-section tension only. This revision found no defect in it [S].</li>
 <li><b>F8, fixed.</b> The C205 pure in-line screen in <code>viv_screening</code> withholds utilisation and verdict above K<sub>S</sub> 1.8. At damping 0.1 the shared K<sub>S</sub> is {vv['c205_il_damping_0_1']['characteristic_ks']:.4f}. The limit follows <code>viv_lock_in_bands</code>. The attribution to DNV-RP-C205 (October 2010) Sec. 9.6.3.2 is assumed [S, T].</li>
 <li><b>F7, fixed.</b> A ship outside one method's own table made the whole berthing comparison raise. A 2,400 DWT coaster is below the 5,000 DWT start of the EAU velocities. The runner now raises <code>NotAvailable</code> with the method's reason, so that method is listed and the others are compared. <code>check_inputs</code> refuses the case errors common to every method (no keel clearance, a first contact off the ship or on the far end) before any method runs, so they are never hidden as one unavailable method. A chosen method that cannot run the case still raises [S, T].</li>
-<li>The berthing adapter applies no coefficient of its own; each method keeps its own velocity, added mass and factor. The PIANC 2002 and BS 6349-4 velocities come from <code>navigation</code> and the others from <code>condition</code>, so the two inputs must describe the same approach. The UFC Cm reads the Cb in F as the berthing coefficient (the printed wording); the block-coefficient reading (F = 0.9 here) would change the UFC result and is not compared [S].</li>
+<li>The berthing adapter applies no coefficient of its own; each method keeps its own velocity, added mass and factor. The PIANC 2002, BS 6349-4 and Ueda velocities come from <code>navigation</code> and the others from <code>condition</code>, so the two inputs must describe the same approach. The UFC Cm reads the Cb in F as the berthing coefficient (the printed wording); the block-coefficient reading (F = 0.9 here) would change the UFC result and is not compared [S].</li>
 <li>The corroded_pipe adapter refuses a non-positive (or boolean, NaN or infinite) input, a defect as deep as the wall, a design factor above 1 and SMTS below SMYS. It withholds a B31G verdict past d/t 0.80. This revision found no defect in it [S].</li>
 <li>The mooring_line_fatigue adapter refuses an unknown component, a non-positive (or boolean, NaN or infinite) diameter, tension range, cycle rate or life, a mean load ratio outside [0, 1) and a d<sub>F</sub> outside [0, 1]. It applies one constant-amplitude block. This revision found no defect in it [S].</li>
 <li>NOT_EVALUATED: independent verification of NORSOK M-001 Rev. 4 (2004) 4.3.4 and DNV-OS-J101 (2007) Sec. 11 B200. The clause status in the splash results records the register's earlier check.</li>
@@ -1232,7 +1250,7 @@ nav a {{ margin-right: 1em; }}
 <li>[T] The test files named in section 6.</li>
 <li>[P] <a href="https://www.steel-sci.com/assets/downloads/High-Strength-Steel-and-Execution-Guide-P432.pdf#page=38">SCI P432, Tables 3.4 and 3.5</a> gives the product strengths. <a href="https://spiral.imperial.ac.uk/server/api/core/bitstreams/9f261a97-7daf-4d7e-b9a5-47946385d64f/content#page=43">Meng and Gardner, Table 7</a> lists the EC3 curves by grade and production route.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 <h3>Continual improvement</h3>
 <p>Confirm the hot-finished product strength above 65.000 mm before extending named grade checks. Automatic selection at 430 MPa through 80.000 mm remains an assumption beyond that limit.</p>
@@ -1285,8 +1303,17 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 
 
 def build(output_dir):
-    """Write deterministic artifacts and bind their bytes in a manifest."""
+    """Write deterministic artifacts to a directory path and bind their bytes in a manifest."""
+    from digitalmodel.common import validate
+
     data = calculate()
+    # Quadrature varies by a few ulps across platforms. Round only the
+    # reported nonnegative shears and ratios, after all comparisons.
+    morison = data["morison"]
+    for row in [*morison["codes"], morison["lowest"], morison["highest"], morison]:
+        for key in ("value", "drag_only_n", "inertia_only_n", "ratio_to_chosen", "spread_ratio"):
+            if key in row:
+                row[key] = float(f"{validate.non_negative(key, row[key]):.13g}")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),

@@ -109,9 +109,9 @@ def _build_calculator():
     vel_m_s = _tq(11.2, 'ft/s').to('m/s').magnitude
     return PassingShipCalculator.from_imperial(
         moored_length_ft=950, moored_beam_ft=105,
-        moored_draft_ft=38, moored_cb=0.800,
+        moored_draft_ft=38, moored_cb=2 * 0.800 / 3, moored_cm=0.800,
         passing_length_ft=475, passing_beam_ft=100,
-        passing_draft_ft=70, passing_cb=0.916,
+        passing_draft_ft=70, passing_cb=2 * 0.916 / 3, passing_cm=0.916,
         water_depth_ft=95, water_density_slug_ft3=1.9905,
         lateral_separation=sep_m, passing_velocity=vel_m_s,
         stagger_distance=0.0,
@@ -299,11 +299,11 @@ def generate_benchmark_report(
     moored_rows = [("Length (LBP)","950 ft",f"{_ft(950):.2f} m"),
         ("Midship Area","3,192 ft&sup2;",f"{mv.midship_area:.2f} m&sup2;"),
         ("Beam","105 ft",f"{_ft(105):.2f} m"),("Draft","38 ft",f"{_ft(38):.2f} m"),
-        ("C<sub>b</sub>","0.800","0.800")]
+        ("C<sub>m</sub>","0.800","0.800")]
     pass_rows = [("Length (LBP)","475 ft",f"{_ft(475):.2f} m"),
         ("Midship Area","6,412 ft&sup2;",f"{pv.midship_area:.2f} m&sup2;"),
         ("Beam","100 ft",f"{_ft(100):.2f} m"),("Draft","70 ft",f"{_ft(70):.2f} m"),
-        ("C<sub>b</sub>","0.916","0.916")]
+        ("C<sub>m</sub>","0.916","0.916")]
     surge_dof = _dof_block("Surge","plot_surge","#27ae60","PASS",
         "Zero at abeam, antisymmetric in stagger",
         [("Peak value",f"{pk(surge)} kN",False),("Value at abeam",f"{ab['surge']:.4f} kN",False),

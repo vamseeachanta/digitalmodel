@@ -44,7 +44,9 @@ def geometry():
 def test_valid_lookup_unchanged(database):
     c = database.get_coefficients(45, 20000)
     assert (c.CXw, c.CYw, c.CMw, c.CXc, c.CYc, c.CMc) == pytest.approx((-0.5, 0.75, -0.125, -0.25, 1, 0.25))
-    assert database.get_coefficients(-45, 20000).heading == pytest.approx(45)
+    # #5974: heading is the wrapped request (315); table_heading is the lookup angle (45).
+    port = database.get_coefficients(-45, 20000)
+    assert (port.heading, port.table_heading) == pytest.approx((315, 45))
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, True, "45"])

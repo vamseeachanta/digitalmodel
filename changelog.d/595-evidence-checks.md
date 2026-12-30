@@ -1,0 +1,1 @@
+- Reject inconsistent diffraction and HSE evidence, invalid saved pump cards and unsupported riser inventory entries. Identify the source of the separate riser tension factors.

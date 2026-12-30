@@ -43,11 +43,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args(argv)
 
+    start = datetime.strptime(args.start, FORMAT).replace(tzinfo=timezone.utc)
+    end = datetime.strptime(args.end, FORMAT).replace(tzinfo=timezone.utc)
+    if start.minute or start.second or end.minute or end.second:
+        parser.error("--start and --end must be whole UTC hours")
+    if start > end:
+        parser.error("--start must not be after --end")
+    if args.out.exists() and any(args.out.samefile(path) for path in args.files):
+        parser.error("output must differ from every input file")
+
     import netCDF4
     import numpy as np
 
-    start = datetime.strptime(args.start, FORMAT).replace(tzinfo=timezone.utc)
-    end = datetime.strptime(args.end, FORMAT).replace(tzinfo=timezone.utc)
     hourly: dict[datetime, tuple[float, ...]] = {}
     for path in sorted(args.files):
         with netCDF4.Dataset(path) as ds:
