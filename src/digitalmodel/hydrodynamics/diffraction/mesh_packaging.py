@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, NamedTuple
 
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
+from digitalmodel.solvers.launch_packet import sha256_file
 
 if TYPE_CHECKING:
     from digitalmodel.hydrodynamics.diffraction.geometry_quality import GeometryQualityChecker
@@ -195,11 +196,20 @@ class _DestinationNames:
                 if existing is None:
                     self._claimed[key] = (source_resolved, candidate)
                     return candidate
-                # A conversion must never replace a link to its input.
+                # Preparing an approved launch again must preserve its filenames.
+                # Reuse an unchanged copy without writing through a link. A
+                # converted mesh has a different extension from its input.
                 if (
                     existing.suffix.lower() == source_resolved.suffix.lower()
                     and existing.is_file()
-                    and existing.samefile(source_resolved)
+                    and (
+                        existing.samefile(source_resolved)
+                        or (
+                            not existing.is_symlink()
+                            and existing.stat().st_size == source_resolved.stat().st_size
+                            and sha256_file(existing) == sha256_file(source_resolved)
+                        )
+                    )
                 ):
                     self._claimed[key] = (source_resolved, existing.name)
                     return existing.name
@@ -255,7 +265,7 @@ def package_spec_meshes(
     formats raise ``ValueError`` with the supported-format list before
     anything is written, and a missing file raises ``FileNotFoundError`` that
     names every missing mesh (D2-24). Existing entries are reserved, including
-    links. A link to the same solver-ready mesh can be reused. Conflicts
+    links. A link to the same mesh or an unchanged copy can be reused. Conflicts
     ignoring case get deterministic ``_2``/``_3`` suffixes and the corresponding
     spec references are rewritten.
 
@@ -324,7 +334,7 @@ def package_spec_meshes(
                 slot
             ):
                 dest = output_dir / dest_names.claim(source.name, source_resolved)
-                if not dest.exists() or not dest.samefile(source):
+                if not dest.exists():
                     shutil.copy2(source, dest)
             else:
                 if pipeline is None:

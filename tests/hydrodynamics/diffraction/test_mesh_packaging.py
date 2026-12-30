@@ -308,6 +308,23 @@ class TestDestinationCollisions:
         assert [out / b.vessel.geometry.mesh_file for b in packaged.bodies] == paths
         assert [path.read_bytes() for path in paths] == hulls
 
+    def test_repeat_packaging_reuses_unchanged_copies_only(self, tmp_path):
+        """Preparing an approved launch again must keep the same inputs."""
+        spec = DiffractionSpec.model_validate(_multibody_spec_data("a.gdf", "two/a.gdf"))
+        (tmp_path / "a.gdf").write_bytes(b"one")
+        (tmp_path / "two").mkdir()
+        other = tmp_path / "two/a.gdf"
+        other.write_bytes(b"two")
+        out = tmp_path / "out"
+        _, first, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+        _, repeat, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+        assert repeat == first == [out / "a.gdf", out / "a_2.gdf"]
+        other.write_bytes(b"new")
+        _, changed, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+        assert changed == [first[0], out / "a_3.gdf"]
+        assert first[1].read_bytes() == b"two"
+        assert changed[1].read_bytes() == b"new"
+
     def test_same_file_referenced_twice_is_fine(self, tmp_path: Path):
         """Two references to the SAME file are not a collision."""
         (tmp_path / "mesh.gdf").write_text("shared")
