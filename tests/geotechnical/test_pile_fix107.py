@@ -161,6 +161,33 @@ def test_first_crossing_before_softening():
         .0096342, abs=1e-7)
 
 
+@pytest.mark.parametrize("load,tip_mm,head_mm,toe_kn", [
+    (np.int32(731), 2.638316767, 5.940194325, 141.546277907),
+    (731.468664795, 2.769521816, 6.103764395, 145.025199656),
+])
+def test_first_crossing_inside_mixed_soil_interval(load, tip_mm, head_mm, toe_kn):
+    # Independent DOP853 integration of z' = F/EA, F' = p min(100, 90 +
+    # 10 (z_mm - 2.4)/0.6) through 3 m of sand. In the 4 m of clay,
+    # z_mid = z_interface + (F_interface + load)/EA. Solve for the first
+    # toe motion where load = F_interface + 4 p (100 - 10 (z_mid_mm - 3)).
+    p = .3 * math.pi
+    segments = [
+        dict(thickness_m=4, perimeter_m=p, tz_kpa=transfer.tz_curve("clay", .3, 100, .7)),
+        dict(thickness_m=3, perimeter_m=p, tz_kpa=transfer.tz_curve("sand", .3, 100)),
+    ]
+    tip = transfer.qz_curve(.3, 350)
+    trace = settlement.load_displacement_curve(segments, tip, 950000)
+    samples = [point["tip_displacement_m"] for point in trace["points"]]
+    refined = settlement.load_displacement_curve(segments, tip, 950000, sorted(samples + [.0027]))
+    for curve in (trace, refined):
+        answer = settlement.head_displacement_at_load(curve, load)
+        assert answer["status"] == "established"
+        assert answer["head_displacement_m"] * 1000 == pytest.approx(head_mm, abs=1e-7)
+        assert answer["tip_displacement_m"] * 1000 == pytest.approx(tip_mm, abs=1e-7)
+        assert answer["tip_kn"] == pytest.approx(toe_kn, abs=1e-6)
+        assert answer["shaft_kn"] == pytest.approx(load - toe_kn, abs=1e-6)
+
+
 def test_mixed_pile_with_long_bilinear_element():
     p = .3 * math.pi
     segments = [

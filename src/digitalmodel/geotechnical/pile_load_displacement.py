@@ -42,8 +42,6 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
 from digitalmodel.common import validate
 from digitalmodel.geotechnical.pile_axial_cases import DEFAULT_CATALOGUE
 from digitalmodel.geotechnical.pile_load_transfer import _checked_curve, _interpolate, case_load_transfer
@@ -202,92 +200,68 @@ def load_displacement_curve(
     }
 
 
-def _softening_brackets(segments, tip, ea, samples):
-    """Propagate spring knots from the tip, using the element law of the march.
+def _first_softening_bracket(segments, tip, ea, samples, target):
+    """Search toe intervals left to right, discarding only unreachable loads.
 
-    Midpoint elements are affine between knots. A rising spring can
-    cross several knots in one element. Above it, locate knots by marching
-    the lower pile again, since interpolation then misses the yield front.
-
-    Inputs checked by head_displacement_at_load have finite positive stiffness,
-    element lengths and perimeters, nonnegative spring pairs increasing in
-    displacement from the origin, and increasing positive finite tip motions.
+    The caller checks positive finite EA, target, lengths and perimeters,
+    increasing positive toe samples and nonnegative finite spring pairs
+    increasing in displacement from the origin with common.validate.
     """
-    tip_z, tip_q = np.asarray(tip).T
-    tips = np.union1d(tip_z[tip_z < samples[-1]], samples)
-    force = np.interp(tips, tip_z, tip_q)
-    z = tips
-    nonlinear = False
-    for index in reversed(range(len(segments))):
-        segment = segments[index]
-        h = segment["thickness_m"]
-        area = segment["perimeter_m"] * h
-        curve = segment["tz_kpa"]
-        mid, friction = np.asarray(curve).T
-        rising = all(a[1] < b[1] for a, b in pairwise(curve))
-        # The exact march starts on the branch at the bottom displacement.
-        # Only midpoint springs need the transformation
-        # z_bottom + F_bottom h/(2EA) = z_mid - t(z_mid) p h²/(4EA).
-        compliance = 0.0 if rising else h / (2 * ea)
-        bottom = z + force * compliance
-        knots = mid - friction * area * compliance / 2
-        if np.any(np.diff(knots) <= 0):
-            raise ValueError("ambiguous spring branch, use shorter segments")
-        # The element law must be invertible, but bottom can reverse after
-        # softening. Split each interval in either direction. Flat
-        # intervals and contacts at existing endpoints need no extra knot.
-        left, right = bottom[:-1], bottom[1:]
-        lower, upper = np.minimum(left, right), np.maximum(left, right)
-        crossings = []
-        for knot in knots:
-            i = np.flatnonzero((lower < knot) & (knot < upper))
-            if nonlinear and i.size:
-                lower_pile = segments[index + 1:]
-                roots = []
-                for j in i:
-                    lo, hi = float(tips[j]), float(tips[j + 1])
-                    increasing = left[j] < right[j]
-                    for _ in range(_MAX_ITERATIONS):
-                        trial = (lo + hi) / 2
-                        if trial == lo or trial == hi:
-                            break
-                        state = _march(lower_pile, tip, ea, trial)
-                        value = state["mudline_displacement_m"] + state["head_load_kn"] * compliance
-                        if (value < knot) == increasing:
-                            lo = trial
-                        else:
-                            hi = trial
-                    roots.append(hi)
-                crossings.append(roots)
-            elif i.size:
-                fraction = (knot - left[i]) / (right[i] - left[i])
-                crossings.append(tips[i] + fraction * (tips[i + 1] - tips[i]))
-        refined = np.unique(np.concatenate([tips, *crossings])) if crossings else tips
-        nonlinear = nonlinear or rising
-        if nonlinear:
-            tips = refined
-            lower_pile = segments[index:]
-            states = [_march(lower_pile, tip, ea, float(t)) for t in tips]
-            z = np.array([state["mudline_displacement_m"] for state in states])
-            force = np.array([state["head_load_kn"] for state in states])
+    elements = []
+    for segment in reversed(segments):
+        h, p, curve = segment["thickness_m"], segment["perimeter_m"], segment["tz_kpa"]
+        # At a midpoint spring, z_bottom + c F_bottom = z_mid - c p h t(z_mid)/2.
+        # Tabulate friction against the left side to bound it even across a peak.
+        c = h / (2 * ea)
+        law = None
+        if not all(a[1] < b[1] for a, b in pairwise(curve)):
+            law = [(z - c * p * h * t / 2, p * h * t) for z, t in curve]
+            if any(a[0] >= b[0] for a, b in pairwise(law)):
+                raise ValueError("ambiguous spring branch, use shorter segments")
+        elements.append((h, p, curve, c, law))
+
+    # Between toe spring knots the two endpoint forces bound the toe load.
+    tips = sorted(set(samples).union(z for z, _ in tip if z < samples[-1]))
+    pending = list(pairwise(tips))
+    pending.reverse()
+    while pending:
+        lo, hi = pending.pop()
+        z_min, z_max = lo, hi
+        f_min, f_max = sorted((_interpolate(tip, lo), _interpolate(tip, hi)))
+        for h, p, curve, c, law in elements:
+            if law is None:
+                # Rising friction preserves order in both force and displacement,
+                # including when only part of the element has yielded.
+                f_min, z_min = _rising_step(curve, p, ea, h, f_min, z_min)
+                f_max, z_max = _rising_step(curve, p, ea, h, f_max, z_max)
+            else:
+                left, right = z_min + c * f_min, z_max + c * f_max
+                shaft = [_interpolate(law, left), _interpolate(law, right)]
+                shaft.extend(q for x, q in law if left < x < right)
+                f_min += min(shaft)
+                f_max += max(shaft)
+                z_min, z_max = left + c * f_min, right + c * f_max
+        if f_max < target:
             continue
-        z = np.interp(refined, tips, z)
-        force = np.interp(refined, tips, force)
-        shaft = area * np.interp(z + force * h / (2 * ea), knots, friction)
-        z = z + (2 * force + shaft) * h / (2 * ea)
-        force = force + shaft
-        tips = refined
-    return tips.tolist(), force.tolist()
+        # Once the load range is within the matching tolerance, a real
+        # crossing at the upper end lets ordinary bisection finish the solve.
+        mid = lo + (hi - lo) / 2
+        if f_max - f_min <= _LOAD_MATCH_REL * target or mid in (lo, hi):
+            if _march(segments, tip, ea, hi)["head_load_kn"] >= target:
+                return lo, hi
+            if mid in (lo, hi):
+                continue
+        pending.extend(((mid, hi), (lo, mid)))
+    return None
 
 
 def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> dict[str, Any]:
     """Head displacement at one compressive head load, on the rising branch.
 
-    For softening springs, include intervening spring knots before selecting
-    the first load bracket. Within that bracket the tip displacement
-    is bisected until the head load matches. A load above the highest traced
-    head load returns status ``not established``: the load-displacement
-    curve does not reach it in the traced range.
+    For softening springs, bound the load over each toe interval and
+    bisect from the left. This includes smooth peaks between spring knots
+    even when both sampled loads fall below the target. A load above the
+    peak within the traced range returns status ``not established``.
 
     The answer is ``established`` only when the head load reached matches the
     target to a relative 1e-9 (``math.isclose``). Otherwise it is ``not
@@ -302,9 +276,9 @@ def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> di
 
     ``result`` is a trace from ``load_displacement_curve`` with the same
     model domain, increasing positive tip motions and finite nonnegative
-    sampled loads. ``head_load_kn`` must be a
-    finite positive real scalar (Python or NumPy);
-    booleans, NaN, None, text, complex and time values are refused.
+    sampled loads. ``head_load_kn`` must be a finite positive real scalar
+    (Python or NumPy). Booleans, masked entries, NaN, None, text, complex
+    and time values are refused.
     """
     target = validate.positive("head_load_kn", head_load_kn)
     model = result["model"]
@@ -319,22 +293,17 @@ def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> di
     points = result["points"]
     samples = _tip_displacements([point["tip_displacement_m"] for point in points])
     loads = [validate.non_negative("head_load_kn", point["head_load_kn"]) for point in points]
-    if any(a[1] > b[1] for segment in segments
-           for a, b in zip(segment["tz_kpa"], segment["tz_kpa"][1:])):
-        samples, loads = _softening_brackets(segments, tip, ea, samples)
-    peak = max(loads)
-    if target > peak:
+    if any(a[1] > b[1] for segment in segments for a, b in pairwise(segment["tz_kpa"])):
+        bracket = _first_softening_bracket(segments, tip, ea, samples, target)
+        reason = "load exceeds the peak head load within the traced range"
+    else:
+        bracket = next(((lo, hi) for lo, hi, load in zip([0.0, *samples], samples, loads)
+                        if load >= target), None)
+        reason = f"load exceeds the peak traced head load {max(loads):.1f} kN"
+    if bracket is None:
         return {"status": "not established", "head_load_kn": target,
-                "head_displacement_m": None,
-                "reason": (f"load exceeds the peak traced head load "
-                           f"{peak:.1f} kN")}
-    low = 0.0
-    high = None
-    for displacement, load in zip(samples, loads):
-        if load >= target:
-            high = displacement
-            break
-        low = displacement
+                "head_displacement_m": None, "reason": reason}
+    low, high = bracket
     for _ in range(200):
         mid = 0.5 * (low + high)
         trial = _march(segments, tip, ea, mid, free)
