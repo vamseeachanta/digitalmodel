@@ -5,6 +5,8 @@ Run during a merge. Git's index supplies base, ours and theirs. Unknown paths,
 conflicting values and edits to the conflict itself stay open (exit 1).
 No conflicts is a successful no-op. Uses the builders shipped with this script.
 Run with the project dependencies for the riser register. Never commits.
+Each replaced file is kept in a .recovery-* directory beside it; remove it
+after closing editors.
 """
 
 from __future__ import annotations
@@ -279,7 +281,9 @@ def stage(root, name, stages, original, data):
     path = regular(root, name)
     require(path.read_bytes() == original, "file changed during resolution")
     oid = git(root, "hash-object", "-w", "--stdin", data=data).decode().strip()
-    guarded_replace(path, original, data, "resolution")
+    kept = guarded_replace(path, original, data, "resolution")
+    if kept:
+        print(f"Previous {name} kept at {kept}", file=sys.stderr)
     try:
         git(root, "update-index", "--cacheinfo", f"100644,{oid},{name}")
     except (OSError, ValueError) as exc:

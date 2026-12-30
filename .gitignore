@@ -674,3 +674,6 @@ docs/reports/abstracted-hulls/*
 # Local lock and retained recovery files from scripts/reusable/mcp_bindings.py
 tests/contracts/.mcp_bindings.lock
 tests/contracts/.mcp_bindings-*/
+
+# Displaced files kept by scripts/reusable/_guarded_replace.py
+.recovery-*/

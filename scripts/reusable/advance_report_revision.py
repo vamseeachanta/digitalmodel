@@ -12,10 +12,13 @@ Omit --dry to run the repository builder and update docs/reports/modules/<slug>.
 Run in the project test environment after editing the calculations and report
 content. Supply approved text only. An identical request checks the delivery
 again without advancing it, and refuses it as stale when the builder, the kit
-or any calculation source bound by manifest.json has changed since the build.
+or any calculation source bound by manifest.json has changed since the build,
+or when manifest.json omits a source that a fresh build of the builder binds.
 results.json must be a non-empty JSON object with finite numbers. A file that
 another writer edits during the advance is kept, never overwritten or rolled
-back, and the run fails with a conflict.
+back, and the run fails with a conflict. Each replaced file is kept in a
+.recovery-* directory beside it, because an editor's open handle can still
+save into it; remove those directories after closing editors.
 """
 
 import argparse
@@ -259,7 +262,9 @@ def check_bundle(folder, expected, builder=None):
 
 
 def swap(path, expected, data):
-    guarded_replace(path, expected, data, "the advance")
+    kept = guarded_replace(path, expected, data, "the advance")
+    if kept:
+        print(f"Previous {path.name} kept at {kept}", file=sys.stderr)
 
 
 def restore(path, written, original, conflicts):
@@ -272,6 +277,51 @@ def restore(path, written, original, conflicts):
 def source_state(path):
     info = path.stat()
     return digest(path), info.st_ino, info.st_mtime_ns, info.st_ctime_ns
+
+
+def run_builder(builder, temp, name, needs_scratch):
+    """Build the bundle into temp/name and return its folder."""
+    output = temp / name
+    command = [sys.executable, "-B", str(builder), "--output-dir", str(output)]
+    if needs_scratch:
+        command.extend(["--scratch", str(temp / f"{name}-scratch")])
+    subprocess.run(
+        command,
+        cwd=ROOT,
+        check=True,
+        stdout=sys.stderr,
+        timeout=60,
+        env={
+            **os.environ,
+            "PYTHONPATH": str(ROOT / "src"),
+            "PYTHONPYCACHEPREFIX": str(temp / "cache"),
+        },
+    )
+    if {p.name for p in output.iterdir()} != set(ARTIFACTS):
+        raise ValueError("builder must deliver the five module report files")
+    return output
+
+
+def require_complete_sources(builder, needs_scratch, delivered):
+    """Refuse a delivered manifest that omits a source the builder binds.
+
+    The expected set comes from a fresh build of the current builder, never
+    from the delivered manifest, so deleting an entry cannot hide a change.
+    """
+    with tempfile.TemporaryDirectory() as temp:
+        output = run_builder(builder, Path(temp), "expected", needs_scratch)
+        manifest = json.loads(
+            (output / "manifest.json").read_bytes(), object_pairs_hook=unique_bindings
+        )
+        if not isinstance(manifest, dict):
+            raise ValueError("builder wrote an invalid report manifest")
+        expected = bound_sources(manifest)
+    missing = sorted(expected.keys() - delivered.keys())
+    if missing:
+        raise ValueError(
+            "stale delivery: manifest omits " + ", ".join(missing)
+            + "; advance the revision to rebuild it"
+        )
 
 
 def rebuild(builder, source, updated, folder, expected, needs_scratch, delivered, inputs):
@@ -291,24 +341,7 @@ def rebuild(builder, source, updated, folder, expected, needs_scratch, delivered
                     for name in inputs
                     if (ROOT / name).is_file()
                 }
-                output = Path(temp) / f"bundle-{attempt}"
-                command = [sys.executable, "-B", str(builder), "--output-dir", str(output)]
-                if needs_scratch:
-                    command.extend(["--scratch", str(Path(temp) / "scratch")])
-                subprocess.run(
-                    command,
-                    cwd=ROOT,
-                    check=True,
-                    stdout=sys.stderr,
-                    timeout=60,
-                    env={
-                        **os.environ,
-                        "PYTHONPATH": str(ROOT / "src"),
-                        "PYTHONPYCACHEPREFIX": str(Path(temp) / "cache"),
-                    },
-                )
-                if {p.name for p in output.iterdir()} != set(ARTIFACTS):
-                    raise ValueError("builder must deliver the five module report files")
+                output = run_builder(builder, Path(temp), f"bundle-{attempt}", needs_scratch)
                 inputs = check_bundle(output, expected, builder)
                 for name in before.keys() & inputs.keys():
                     if source_state(ROOT / name) != before[name]:
@@ -352,6 +385,7 @@ def advance(path, dry):
     delivered = {name: (folder / name).read_bytes() for name in ARTIFACTS}
     inputs = check_bundle(folder, history, builder if repeat else None)
     if repeat:
+        require_complete_sources(builder, needs_scratch, inputs)
         status, revision = "unchanged", current["revision"]
     else:
         if request["date"] < current["date"]:

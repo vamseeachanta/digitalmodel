@@ -101,7 +101,13 @@ def report(tmp_path, request):
 
 
 def snapshot(root):
-    return {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    # Displaced files kept by _guarded_replace are recovery copies, not
+    # delivered files; test_guarded_replace.py checks their content.
+    return {
+        p: p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and not p.parent.name.startswith(".recovery-")
+    }
 
 
 def test_preview_advance_and_repeat(report):
@@ -117,6 +123,9 @@ def test_preview_advance_and_repeat(report):
     assert check["status"] == "advanced"
     assert check["revision"] == check["checked_revision"] == "B"
     assert check["earlier_rows_preserved"] == 1
+    # The builder and the five report files are replaced; each old copy is kept.
+    kept = list(report.rglob(".recovery-*/*"))
+    assert len(kept) == 6 and all(f"kept at {p}" in result.stderr for p in kept)
     history = report / BUNDLE / "changes.json"
     assert json.loads(history.read_bytes()) == [
         *json.loads(before[history]),
@@ -357,3 +366,26 @@ def test_repeat_requires_source_and_kit_bindings(report, fault):
     path.write_text(json.dumps(manifest))
     result = run(report)
     assert result.returncode == 2 and "manifest" in result.stderr
+
+
+@pytest.mark.parametrize("entry", [CALC.as_posix(), "test_example.py"])
+def test_repeat_refuses_manifest_missing_a_bound_source(report, entry):
+    # Revision B delivers capacity 100. Change only the omitted file: the
+    # calculation now returns 80 (100 would be 25 % high), or the test changes.
+    assert run(report).returncode == 0
+    if entry == CALC.as_posix():
+        (report / CALC).write_text(CAPACITY.format(80), encoding="utf-8")
+    else:
+        (report / entry).write_text("def test_capacity():\n    pass\n", encoding="utf-8")
+    path = report / BUNDLE / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    del manifest["sources"][entry]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    before = snapshot(report)
+    result = run(report)
+    assert result.returncode == 2, result.stdout
+    assert f"stale delivery: manifest omits {entry}" in result.stderr
+    assert snapshot(report) == before
+    assert json.loads((report / BUNDLE / "results.json").read_bytes()) == {
+        "capacity": 100
+    }

@@ -22,7 +22,8 @@ contradicts the recorded outcomes. Base failures are evidence. Each test phase
 
 -o replaces only an unedited report from this script, identified by a first
 line that holds the SHA-256 of the rest, and refuses to write if the file
-appeared or changed while tests ran.
+appeared or changed while tests ran. The replaced report is kept in a
+.recovery-* directory beside it; remove it after closing editors.
 """
 
 import argparse
@@ -373,7 +374,9 @@ def write(out, text, before):
         raise ValueError(
             f"refusing to replace {out}: it appeared or changed during replay"
         )
-    guarded_replace(out, before[3] if before else None, text.encode("utf-8"), "replay")
+    kept = guarded_replace(out, before[3] if before else None, text.encode("utf-8"), "replay")
+    if kept:
+        print(f"Previous {out.name} kept at {kept}", file=sys.stderr)
 
 
 def main():

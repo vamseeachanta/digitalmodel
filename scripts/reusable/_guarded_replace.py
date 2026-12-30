@@ -10,7 +10,14 @@ class Conflict(ValueError):
 
 
 def guarded_replace(path, expected, data, operation="publication"):
-    """Claim the old file by rename, then link without clobbering a new arrival."""
+    """Claim the old file by rename, then link without clobbering a new arrival.
+
+    path is an existing regular file (expected holds its bytes) or a vacant
+    name (expected is None); data is the replacement bytes. Return the kept
+    displaced file in a .recovery-* directory beside path, or None for a new
+    file. The displaced file is never deleted after success, because a save
+    through an editor's open handle can still arrive in it.
+    """
     message = f"{path.name} changed during {operation}; kept it"
     with tempfile.TemporaryDirectory(dir=path.parent) as directory:
         staged = Path(directory) / path.name
@@ -46,7 +53,10 @@ def guarded_replace(path, expected, data, operation="publication"):
                 raise
             if old.read_bytes() != expected:
                 raise Conflict(f"Late save retained at {old}")
-            old.unlink()
+            # Keep the displaced file. A writer that still holds it open can
+            # save at any later moment, and deleting the only name would lose
+            # that save. Remove the directory after closing editors.
+            return old
         finally:
             if not old.exists() and not old.is_symlink():
                 recovery.rmdir()
