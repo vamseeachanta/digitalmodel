@@ -267,7 +267,8 @@ def test_inventory_prints_all_cases_without_writing(case, tmp_path):
     text = cli("reusable/case_keep.py", tmp_path, case, other)
     assert "The 2 cases" in text
     assert "Copies are different" in text
-    assert "`toy case`" in text and "`deep/toy`" in text
+    assert "`toy case`" in text
+    assert "`deep/toy`" in text.replace("\\", "/")
     assert "## Continual improvement" in text
     assert snapshot(tmp_path) == before
 
