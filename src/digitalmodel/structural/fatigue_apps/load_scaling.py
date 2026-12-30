@@ -13,6 +13,7 @@ This module implements the core load scaling methodology:
 
 import os
 import logging
+from numbers import Integral
 import yaml
 import pandas as pd
 import numpy as np
@@ -27,6 +28,31 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+
+def _number(value, name, *, positive=False, signed=False):
+    """Read a finite magnitude or signed heading, including numeric CSV fields."""
+    try:
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"Invalid {name}: {value!r}") from None
+    if not np.isfinite(number) or (not signed and number < 0) or (positive and number == 0):
+        raise ValueError(f"Invalid {name}: {value!r}")
+    return number
+
+
+def _reference_numbers(column):
+    # Skip unusable candidates. Pandas otherwise maps a boolean to 0 or 1.
+    values = column.mask(column.map(lambda x: isinstance(x, (bool, np.bool_))))
+    return pd.to_numeric(values, errors="coerce")
+
+
+def _direction_distance(column, target):
+    # Compare signed and unsigned bearings on the same circle.
+    degrees = _reference_numbers(column)
+    return abs((degrees - target + 180) % 360 - 180)
 
 
 @dataclass
@@ -146,6 +172,14 @@ class LoadScalingProcessor:
                     raise ValueError(f"Tension column '{tension_column}' not found in {file_path}. Available columns: {available_cols}")
                     
             tensions = df[tension_column].values
+            if not tensions.size or tensions.dtype.kind not in "iuf" or not np.isfinite(tensions).all():
+                raise ValueError(f"Expected finite tension samples in {tension_column}")
+            # Superposition and both export formats use kN.
+            header = tension_column.rstrip()
+            if header.endswith(("(MN)", "[MN]")):
+                tensions = tensions * 1000.0
+            elif header.endswith(("(N)", "[N]")):
+                tensions = tensions / 1000.0
             self.reference_data[cache_key] = tensions
             return tensions
             
@@ -167,12 +201,12 @@ class LoadScalingProcessor:
         wind_dir = fatigue_state.get('Wind Dir (deg)', fatigue_state.get('Wind Dir (°)', None))
         if wind_dir is None:
             raise KeyError(f"Wind direction column not found in fatigue state: {fatigue_state.keys()}")
-        wind_speed = fatigue_state['Wind Speed (m/s)']
+        wind_dir = _number(wind_dir, "Wind Dir", signed=True)
         wave_dir = fatigue_state.get('Wave Dir (deg)', fatigue_state.get('Wave Dir (°)', None))
         if wave_dir is None:
             raise KeyError(f"Wave direction column not found in fatigue state: {fatigue_state.keys()}")
-        wave_hs = fatigue_state['Hs (m)']
-        wave_tp = fatigue_state['Tp (s)']
+        wave_dir = _number(wave_dir, "Wave Dir", signed=True)
+        wave_tp = _number(fatigue_state['Tp (s)'], "Tp (s)", positive=True)
         
         # Filter reference metadata for wind and wave conditions
         wind_refs = self.reference_metadata[
@@ -198,44 +232,19 @@ class LoadScalingProcessor:
     def _select_closest_by_direction(self, refs: pd.DataFrame, target_dir: float, 
                                      dir_column: str) -> str:
         """Select reference with closest direction match"""
-        if refs.empty:
-            return None
-            
-        # Calculate angular differences - handle non-numeric values
-        refs = refs.copy()
-        refs['dir_diff'] = refs[dir_column].apply(
-            lambda x: min(abs(float(x) - target_dir), 360 - abs(float(x) - target_dir)) 
-            if pd.notna(x) and str(x).replace('.','',1).replace('-','',1).isdigit() 
-            else float('inf')
-        )
-        
-        # Find minimum difference
-        best_match = refs.loc[refs['dir_diff'].idxmin()]
-        return best_match['env reference']
-        
+        distance = _direction_distance(refs[dir_column], target_dir)
+        if not np.isfinite(distance).any():
+            raise ValueError(f"No valid reference for {dir_column}")
+        return refs.loc[distance.idxmin(), 'env reference']
+
     def _select_closest_wave_reference(self, refs: pd.DataFrame, 
                                        target_dir: float, target_tp: float) -> str:
         """Select wave reference by direction and period"""
-        if refs.empty:
-            return None
-            
-        # Make a copy to avoid modifying original
         refs = refs.copy()
-        
-        # Calculate direction differences - handle non-numeric values
-        refs['dir_diff'] = refs['Wave Dir [deg]'].apply(
-            lambda x: min(abs(float(x) - target_dir), 360 - abs(float(x) - target_dir))
-            if pd.notna(x) and str(x).replace('.','',1).replace('-','',1).isdigit()
-            else float('inf')
-        )
-        
-        # Calculate period differences - handle non-numeric values
-        refs['tp_diff'] = refs['Tp [s]'].apply(
-            lambda x: abs(float(x) - target_tp)
-            if pd.notna(x) and str(x).replace('.','',1).replace('-','',1).isdigit()
-            else float('inf')
-        )
-        
+        refs['dir_diff'] = _direction_distance(refs['Wave Dir [deg]'], target_dir)
+        periods = _reference_numbers(refs['Tp [s]'])
+        refs['tp_diff'] = abs(periods.where(periods > 0) - target_tp)
+
         # Combined score (weighted)
         dir_weight = 0.7
         tp_weight = 0.3
@@ -243,6 +252,8 @@ class LoadScalingProcessor:
                        (refs['tp_diff'] / 10) * tp_weight
         
         # Find best match
+        if not np.isfinite(refs['score']).any():
+            raise ValueError("No valid wave direction and period reference")
         best_match = refs.loc[refs['score'].idxmin()]
         return best_match['env reference']
         
@@ -269,24 +280,28 @@ class LoadScalingProcessor:
         ].iloc[0]
         
         # Wind scaling: (V_fatigue / V_reference)^2
-        v_fatigue = float(fatigue_state['Wind Speed (m/s)'])
-        v_reference = float(wind_ref_data['Vw [m/s]']) if pd.notna(wind_ref_data['Vw [m/s]']) else 0
-        wind_factor = (v_fatigue / v_reference) ** 2 if v_reference > 0 else 0
-        
-        # Wave scaling: Hs_fatigue / Hs_reference  
-        hs_fatigue = float(fatigue_state['Hs (m)'])
-        hs_reference = float(wave_ref_data['Hs [m]']) if pd.notna(wave_ref_data['Hs [m]']) else 0
-        wave_factor = hs_fatigue / hs_reference if hs_reference > 0 else 0
-        
-        # Apply scaling limits
+        v_fatigue = _number(fatigue_state['Wind Speed (m/s)'], "Wind Speed (m/s)")
+        v_reference = _number(wind_ref_data['Vw [m/s]'], "Vw [m/s]", positive=True)
+        wind_factor = (v_fatigue / v_reference) ** 2
+
+        # Wave scaling: Hs_fatigue / Hs_reference
+        hs_fatigue = _number(fatigue_state['Hs (m)'], "Hs (m)")
+        hs_reference = _number(wave_ref_data['Hs [m]'], "Hs [m]", positive=True)
+        wave_factor = hs_fatigue / hs_reference
+
         validation = self.config['load_scaling']['validation']
-        wind_factor = np.clip(wind_factor, 
-                              validation['min_wind_scaling_factor'],
-                              validation['max_wind_scaling_factor'])
-        wave_factor = np.clip(wave_factor,
-                              validation['min_wave_scaling_factor'],
-                              validation['max_wave_scaling_factor'])
-        
+
+        def clip_factor(factor, kind):
+            low, high = (f"{bound}_{kind}_scaling_factor" for bound in ("min", "max"))
+            lower = _number(validation[low], low)
+            upper = _number(validation[high], high)
+            if lower > upper:
+                raise ValueError(f"{low} exceeds {high}")
+            return np.clip(factor, lower, upper)
+
+        wind_factor = clip_factor(wind_factor, "wind")
+        wave_factor = clip_factor(wave_factor, "wave")
+
         # Determine match quality
         wind_match = "exact" if abs(v_fatigue - v_reference) < 1.0 else "approximate"
         wave_match = "exact" if abs(hs_fatigue - hs_reference) < 0.05 else "approximate"
@@ -312,6 +327,9 @@ class LoadScalingProcessor:
         Returns:
             LoadCase object with scaled results
         """
+        if (not isinstance(fatigue_idx, Integral) or isinstance(fatigue_idx, bool)
+                or not 0 <= fatigue_idx < len(self.fatigue_seastates)):
+            raise ValueError("fatigue_idx must identify a fatigue seastate")
         fatigue_state = self.fatigue_seastates.iloc[fatigue_idx]
         
         # Select reference conditions
@@ -327,12 +345,15 @@ class LoadScalingProcessor:
         )
         
         # Apply scaling: Effective_tension = scaled_wind + scaled_wave
+        if len(wind_tensions) != len(wave_tensions):
+            raise ValueError("Wind and wave histories must have equal sample counts")
         scaled_wind = wind_tensions * scaling_factors.wind_factor
         scaled_wave = wave_tensions * scaling_factors.wave_factor
         scaled_tension = scaled_wind + scaled_wave
         
         # Create time vector
         time_step = self.config.get('processing', {}).get('time_series', {}).get('time_step_seconds', 0.1)
+        time_step = _number(time_step, "time_step_seconds", positive=True)
         time_vector = np.arange(len(scaled_tension)) * time_step
         
         # Create load case result

@@ -72,17 +72,17 @@ REF1_SEP_M = _tq(REF1_SEP_FT, 'ft').to('m').magnitude
 REF1_DEPTH_M = _tq(REF1_DEPTH_FT, 'ft').to('m').magnitude
 REF1_RHO_KG = _tq(REF1_RHO_SLUG, 'slug/ft**3').to('kg/m**3').magnitude
 
-# Back-compute beam, draft, Cb from known area and reasonable hull proportions
-# A1 = B1 * T1 * Cb1 = 3192 ft² → For a 950ft vessel: B~105ft, T~38ft, Cb~0.8
-# These are approximate — the Wang formulation uses area directly, not B*T*Cb
+# Back-compute beam, draft, Cm from known area and reasonable hull proportions
+# A1 = B1 * T1 * Cm1 = 3192 ft² → For a 950ft vessel: B~105ft, T~38ft, Cm~0.8
+# These are approximate — the Wang formulation uses area directly, not B*T*Cm
 REF1_B1_FT = 105.0
 REF1_T1_FT = 38.0
-REF1_CB1 = REF1_A1_FT2 / (REF1_B1_FT * REF1_T1_FT)
+REF1_CM1 = REF1_A1_FT2 / (REF1_B1_FT * REF1_T1_FT)
 
-# For passing vessel: A2=6413, need B*T*Cb = 6413 with Cb <= 1.0
+# For passing vessel: A2=6413, need B*T*Cm = 6413 with Cm <= 1.0
 REF1_B2_FT = 100.0
 REF1_T2_FT = 70.0
-REF1_CB2 = REF1_A2_FT2 / (REF1_B2_FT * REF1_T2_FT)  # ≈ 0.916
+REF1_CM2 = REF1_A2_FT2 / (REF1_B2_FT * REF1_T2_FT)  # ≈ 0.916
 
 # Beam/draft SI conversions
 REF1_B1_M = _tq(REF1_B1_FT, 'ft').to('m').magnitude
@@ -108,13 +108,13 @@ def ref1_calculator():
         length=REF1_L1_M,
         beam=REF1_B1_M,
         draft=REF1_T1_M,
-        block_coefficient=REF1_CB1,
+        block_coefficient=2 * REF1_CM1 / 3, midship_coefficient=REF1_CM1,
     )
     passing = VesselConfig(
         length=REF1_L2_M,
         beam=REF1_B2_M,
         draft=REF1_T2_M,
-        block_coefficient=REF1_CB2,
+        block_coefficient=2 * REF1_CM2 / 3, midship_coefficient=REF1_CM2,
     )
     env = EnvironmentalConfig(
         water_depth=REF1_DEPTH_M,

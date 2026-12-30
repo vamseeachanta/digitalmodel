@@ -192,3 +192,184 @@ def test_wrong_splash_value_fails_oracle():
     data["splash"]["codes"][2]["value"] *= 1.001
     with pytest.raises(AssertionError):
         assert_splash_oracle(data)
+
+
+API_2A, EC3 = "API RP 2A-WSD (21st edition)", "EN 1993-1-1 (2005)"
+
+
+def tubular_hand(length_m, force_kn=4500.0, d=610.0, t=20.0, fy=355.0, e=210_000.0, gamma_f=1.35, alpha=0.21):
+    """Hand column checks of one tube (N, mm, MPa).
+
+    API RP 2A-WSD 3.2.2, Eq. 3.2.2-1 (KL/r < Cc): Fa = [1 - (KL/r)^2 / (2 Cc^2)] Fy / FS,
+    FS = 5/3 + 3/8 (KL/r)/Cc - (KL/r)^3 / (8 Cc^3), Cc = (2 pi^2 E / Fy)^0.5, Eq. 3.2.2-2
+    (KL/r >= Cc): Fa = 12 pi^2 E / (23 (KL/r)^2). EN 1993-1-1 6.3.1.2, eq. 6.49: chi =
+    1 / (Phi + (Phi^2 - lambda^2)^0.5), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2],
+    lambda = (KL/r) / (pi (E / fy)^0.5), curve a alpha = 0.21 (Table 6.1), gamma_M1 = 1.
+    """
+    import math
+
+    di = d - 2 * t
+    area = math.pi / 4 * (d**2 - di**2)
+    radius = math.sqrt((d**2 + di**2) / 16)  # I / A of a tube
+    sl = length_m * 1000 / radius
+    cc = math.sqrt(2 * math.pi**2 * e / fy)
+    if sl < cc:
+        r = sl / cc
+        fa = (1 - r**2 / 2) * fy / (5 / 3 + 3 * r / 8 - r**3 / 8)
+    else:
+        fa = 12 * math.pi**2 * e / (23 * sl**2)
+    lam = sl / (math.pi * math.sqrt(e / fy))
+    phi = 0.5 * (1 + alpha * (lam - 0.2) + lam**2)
+    chi = min(1.0, 1 / (phi + math.sqrt(phi**2 - lam**2)))
+    return {"area_mm2": area, "slenderness": sl, "cc": cc, "fa_mpa": fa, "chi": chi,
+            API_2A: force_kn * 1000 / area / fa, EC3: gamma_f * force_kn * 1000 / (chi * area * fy)}
+
+
+def assert_tubular_oracle(data):
+    s = data["tubular"]
+    assert s["inputs"] == {"outside_diameter_mm": 610.0, "wall_thickness_mm": 20.0, "effective_length_m": 20.0,
+                           "yield_strength_mpa": 355.0, "axial_force_kn": 4500.0}
+    assert s["chosen_code"] == API_2A
+    h = tubular_hand(20.0)
+    # Rounded hand figures of the worked example in section 5.3.
+    assert round(h["area_mm2"], 1) == 37070.8 and round(h["slenderness"], 3) == 95.824
+    assert round(h["cc"], 2) == 108.06 and round(h["fa_mpa"], 3) == 112.665 and round(h["chi"], 5) == 0.49685
+    rows = {r["code"]: r for r in s["codes"]}
+    for code in (API_2A, EC3):
+        close(rows[code]["value"], h[code])
+    close(rows[EC3]["chi"], h["chi"])
+    close(rows[API_2A]["allowable_mpa"], h["fa_mpa"])
+    assert [rows[c]["verdict"] for c in (API_2A, EC3)] == [False, True]
+    close(rows[EC3]["ratio_to_chosen"], h[EC3] / h[API_2A])
+    close(s["spread_ratio"], h[API_2A] / h[EC3])
+    assert s["most_onerous_code"] == API_2A
+    assert s["verdict_changes"] is True and s["codes_with_another_verdict"] == [EC3]
+    assert [p["effective_length_m"] for p in s["sweep"]] == [10.0, 15.0, 20.0, 25.0, 30.0, 40.0]
+    for p in s["sweep"]:
+        hp = tubular_hand(p["effective_length_m"])
+        for code in (API_2A, EC3):
+            close(p["utilisation"][code], hp[code])
+    assert s["class4"]["wall_thickness_mm"] == 8.0
+    assert "class 4" in s["class4"]["reason"]
+
+
+def test_committed_tubular_results_match_hand_calculation():
+    assert_tubular_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_table_2_caps_short_column_resistance():
+    # EN 1993-1-1 (2005) 6.3.1.2(1), Eq. 6.49. Without the cap this gives 0.99277.
+    from digitalmodel.code_sensitivity.tubular_column import en_1993_1_1
+
+    hand = tubular_hand(1.5, force_kn=9900)
+    assert hand["chi"] == 1.0
+    assert hand[EC3] == pytest.approx(1.01557, abs=5e-6)
+    result = en_1993_1_1({**builder().TUBULAR["inputs"], "effective_length_m": 1.5, "axial_force_kn": 9900})
+    close(result.value, hand[EC3])
+    assert result.verdict is False
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    table = page.split('id="s3"')[1].split("</table>")[0]
+    assert "chi = min(1.0, 1 / (Phi + (Phi^2 - lambda^2)^0.5))" in table
+
+
+def test_class_4_tube_refers_to_shell_verification():
+    thin = builder().calculate_tubular()["class4"]
+    assert thin["wall_thickness_mm"] == 8.0
+    assert "76.25" in thin["reason"]
+    assert "shell verification under EN 1993-1-6" in thin["reason"]
+    assert thin["reason"] in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_tubular_basis_locates_each_eurocode_equation():
+    rows = builder().calculate_tubular()["codes"]
+    basis = next(row["basis"] for row in rows if row["code"] == EC3)
+    assert "6.3.1.1(3), eq. 6.47" in basis
+    assert "6.3.1.2(1), eq. 6.49" in basis
+    assert "6.3.1.3(1), eq. 6.50" in basis
+
+
+def test_tubular_inventory_documents_grade_and_curve_selection():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    (rev_l,) = [c for c in changes if c["revision"] == "L"]
+    assert "S460" in rev_l["change"] and "section 5.3" in rev_l["change"]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "steel_grade" in page
+    assert "S460NH" in page and "S460NLH" in page
+    assert "440 MPa" in page and "curve a0" in page
+
+
+def test_api_replay_matches_tubular_hand_calculation():
+    assert_tubular_oracle(builder().calculate())
+
+
+def test_wrong_tubular_value_fails_oracle():
+    data = builder().calculate()
+    data["tubular"]["codes"][1]["value"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_tubular_oracle(data)
+
+
+CN301 = "DNV Classification Note 30.1"
+C201 = "DNV-RP-C201"
+
+
+def plate_hand(breadth_over_thickness=800.0 / 15.0, fy=355.0, e=210_000.0, nu=0.3, sigma=200.0, gamma=1.15):
+    """Revision I hand calculation: simply supported plate, k = 4, both reduction formulas."""
+    import math
+
+    sigma_e = 4.0 * math.pi**2 * e / (12.0 * (1.0 - nu**2)) / breadth_over_thickness**2
+    lam = math.sqrt(fy / sigma_e)
+    fk_cn = fy / math.sqrt(1.0 + lam**4) if lam < 1.0 else fy / (math.sqrt(2.0) * lam)
+    lam_p = 0.525 * breadth_over_thickness * math.sqrt(fy / e)
+    cx = 1.0 if lam_p <= 0.673 else (lam_p - 0.22) / lam_p**2
+    return {"sigma_e": sigma_e, "lambda": lam, "fk_cn": fk_cn, "lambda_p": lam_p, "cx": cx,
+            CN301: sigma / (fk_cn / gamma), C201: sigma / (cx * fy / gamma)}
+
+
+def assert_plate_oracle(data):
+    """Revision I: 800 x 15 mm plate, f_y 355 MPa, 200 MPa applied, gamma_M 1.15, C201 chosen."""
+    p = data["plate_buckling"]
+    h = plate_hand()
+    rows = {r["code"]: r for r in p["codes"]}
+    close(rows[CN301]["elastic_buckling_stress_mpa"], h["sigma_e"])
+    close(rows[CN301]["reduced_slenderness"], h["lambda"])
+    close(rows[CN301]["characteristic_resistance_mpa"], h["fk_cn"])
+    close(rows[C201]["reduced_slenderness"], h["lambda_p"])
+    close(rows[C201]["characteristic_resistance_mpa"], h["cx"] * 355.0)
+    for code in (CN301, C201):
+        close(rows[code]["value"], h[code])
+    assert [rows[c]["verdict"] for c in (CN301, C201)] == [False, True]
+    close(p["spread_ratio"], h[CN301] / h[C201])
+    assert p["most_onerous_code"] == CN301 and p["verdict_changes"] is True
+    # The two slenderness values differ only by 0.525 against sqrt(3 (1 - nu^2)) / pi = 0.525935.
+    close(rows[CN301]["reduced_slenderness"] / rows[C201]["reduced_slenderness"],
+          (3.0 * 0.91) ** 0.5 / 3.141592653589793 / 0.525)
+    assert [s["breadth_over_thickness"] for s in p["sweep"]] == [40.0, 53.333333, 80.0]
+    for s in p["sweep"]:
+        hs = plate_hand(breadth_over_thickness=800.0 / s["thickness_mm"])
+        for code in (CN301, C201):
+            close(s["utilisation"][code], hs[code])
+    assert p["refusals"]["thickness_mm"].startswith("thickness_mm must be less than breadth_mm")
+    assert p["refusals"]["material_factor"].startswith("material_factor must be at least 1.0")
+
+
+def test_committed_plate_results_match_hand_calculation():
+    assert_plate_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    (rev_i,) = [c for c in changes if c["revision"] == "I"]
+    assert "plate_buckling" in rev_i["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "5.8 Unstiffened plate in longitudinal compression (revision I)" in text
+    assert "Table 21." in text and "Table 7d." in text
+    assert "plate_buckling.py</code> (revision I)" in text
+
+
+def test_api_replay_matches_plate_hand_calculation():
+    assert_plate_oracle(builder().calculate())
+
+
+def test_wrong_plate_value_fails_oracle():
+    data = builder().calculate()
+    data["plate_buckling"]["codes"][0]["value"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_plate_oracle(data)

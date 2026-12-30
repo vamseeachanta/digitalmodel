@@ -217,3 +217,27 @@ def test_cli_refuses_reformatted_output_even_if_json_values_match(tmp_path):
     with pytest.raises(SystemExit):
         main(args)
     assert output.read_bytes() == changed
+
+
+def test_fca_exactly_exhausting_lower_bound_is_rejected():
+    """Issue 2287 lower bound = 0.375 / 5 = 0.075 in, leaving zero wall."""
+    with pytest.raises(ValueError, match="exhausts"):
+        prepare_study(pressures_psi=PRESSURES, fca_pairs_in=[[0, 0.075]])
+    result = prepare_study(pressures_psi=PRESSURES, fca_pairs_in=[[0, 0.0749]])
+    fca = result["cells"][0]["fca_request"]
+    assert fca["lower_wall_after_subtraction_in"] == pytest.approx(0.0001)
+
+
+@pytest.mark.parametrize("pressures", [
+    None, True, set(PRESSURES), {12.75: 100, 16: 200, 20: 300, 30: 400},
+])
+def test_pressure_inventory_requires_ordered_values(pressures):
+    """The 12.75 in OD pipe needs 100 psi, not the diameter as pressure."""
+    with pytest.raises(ValueError, match="pressures_psi"):
+        prepare_study(pressures_psi=pressures)
+
+
+@pytest.mark.parametrize("pairs", [None, [None], [{0: 0.04, 0.05: 0.06}]])
+def test_allowances_require_ordered_pairs(pairs):
+    with pytest.raises(ValueError, match="fca_pairs_in"):
+        prepare_study(pressures_psi=PRESSURES, fca_pairs_in=pairs)

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: CAPEX and OPEX screening estimators</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: CAPEX and OPEX screening estimators</h1>
+<p>Low, base and high CAPEX for floating hosts and subsea tiebacks, and annual OPEX with capacity and field-age factors, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic 50,000 bopd semi-submersible in 2500 m, the base CAPEX is 5.311 USD bn: 7.0 × 0.5<sup>0.6</sup> × 1.15 [H, S]. A 30 km tieback at 200,000 bopd has a base CAPEX of 1.385 USD bn. A 15-year-old Spar at 100,000 bopd has a base OPEX of 224.01 USD MM/yr: 175 × 1.025<sup>10</sup>. Every value agrees with the hand calculation in section 5 to the module's rounding [T]. All table values are screening assumptions on a 2024 basis and are not sourced; this report checks the arithmetic, not the cost levels.</p>
+<p>One defect was found and fixed (F1): <code>estimate_opex</code> raised AttributeError for a host-type string such as <code>"TLP"</code>, and KeyError for an unknown name, while <code>estimate_capex</code> accepts the string and raises ValueError for an unknown name. It now coerces the same way. No published value changes. Four open findings are recorded in section 8.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-27</td><td>Initial module report for field_development/capex_estimator.py and opex_estimator.py: public API review and eight synthetic cases worked by hand (host and tieback CAPEX, OPEX capacity and age factors). F1 is fixed: estimate_opex now coerces a host-type string as estimate_capex does, where it raised AttributeError (KeyError for an unknown name). No published value changes; four open findings are recorded.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>capex_estimator.py</code> and <code>opex_estimator.py</code> in <code>src/digitalmodel/field_development</code>, one of the follow-up groups listed for issue #7104. The money-year restatement in <code>_money_year.py</code> is reviewed in <a href="../field_development_economics/index.html">the economics report</a>; every case here uses <code>money_year=None</code>, factor 1.0 [S]. <code>cost_estimation.py</code> (cited topsides cost) is not covered here.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All cases are synthetic and chosen for clean hand arithmetic [H]. Host types are passed as strings, which also exercises F1. O4 has a non-integer field age, which the code accepts (F4).</p>
+<table><thead><tr><th>Case</th><th>Host type</th><th>Capacity [bopd]</th><th>Water depth [m]</th><th>Tieback distance [km]</th></tr></thead><tbody><tr><td>C1</td><td>TLP</td><td>100000</td><td>900</td><td>None</td></tr><tr><td>C2</td><td>Semi</td><td>50000</td><td>2500</td><td>None</td></tr><tr><td>C3</td><td>Subsea_Tieback</td><td>100000</td><td>500</td><td>15</td></tr><tr><td>C4</td><td>Subsea_Tieback</td><td>200000</td><td>500</td><td>30</td></tr></tbody></table>
+<p class="caption">Table 2. Synthetic CAPEX inputs [H].</p>
+<table><thead><tr><th>Case</th><th>Host type</th><th>Capacity [bopd]</th><th>Field age [y]</th></tr></thead><tbody><tr><td>O1</td><td>FPSO</td><td>100000</td><td>5</td></tr><tr><td>O2</td><td>TLP</td><td>50000</td><td>0</td></tr><tr><td>O3</td><td>Spar</td><td>100000</td><td>15</td></tr><tr><td>O4</td><td>Subsea_Tieback</td><td>100000</td><td>5.5</td></tr></tbody></table>
+<p class="caption">Table 3. Synthetic OPEX inputs [H].</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>CAPEX, floating hosts: table value (low, base, high) at 100,000 bopd and 1500 m, times (Q / 100,000)<sup>0.6</sup>, times 1 + 0.00015 × max(0, d − 1500), rounded to 0.001 USD bn [S]. CAPEX, tiebacks: (0.10, 0.35, 0.50) USD bn below 10 km; linear to (0.50, 0.85, 1.20) at 20 km; beyond 20 km, 0.012, 0.020 and 0.028 USD bn per km; the band is rounded to 0.001, then multiplied by (Q / 100,000)<sup>0.4</sup> and rounded again. Water depth is not applied [S]. OPEX: table value at 100,000 bopd and age 5, times (Q / 100,000)<sup>0.7</sup>, times the age factor max(0.85, 1 − 0.03 (5 − a)) for a ≤ 5 and 1.025<sup>a − 5</sup> above, rounded to 0.01 USD MM/yr. OPEX per barrel is the rounded base divided by 365 Q [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>CAPEXEstimate</code></td><td>-</td><td>Host type, low, base and high CAPEX [USD bn] and the basis text. [S]</td></tr><tr><td><code>reference_capex_range</code></td><td>HostType.</td><td>Unscaled low and high table CAPEX [USD bn, 2024 basis]. [S]</td></tr><tr><td><code>estimate_capex</code></td><td>HostType, capacity [bopd], water depth [m], tieback distance [km], money_year.</td><td>CAPEXEstimate [USD bn]. [S]</td></tr><tr><td><code>OPEXEstimate</code></td><td>-</td><td>Host type, low, base and high OPEX [USD MM/yr], base OPEX per barrel [USD/bbl] and the basis text. [S]</td></tr><tr><td><code>estimate_opex</code></td><td>HostType, capacity [bopd], field age [y], money_year.</td><td>OPEXEstimate [USD MM/yr]. [S]</td></tr></tbody></table>
+<p class="caption">Table 4. Top-level public names of capex_estimator.py and opex_estimator.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>C2: (50,000 / 100,000)<sup>0.6</sup> = 0.659754 and 1 + 0.00015 × 1000 = 1.15, so the product is 0.758717. Low 4 × 0.758717 = 3.035, base 7 × 0.758717 = 5.311, high 10 × 0.758717 = 7.587 USD bn [H].</p>
+<p>C3: 15 km is halfway between the bands, so the band is (0.30, 0.60, 0.85) USD bn at 100,000 bopd [H]. C4: 10 km beyond 20 km gives (0.50 + 0.12, 0.85 + 0.20, 1.20 + 0.28) = (0.62, 1.05, 1.48); 2<sup>0.4</sup> = 1.319508 gives (0.818, 1.385, 1.953) USD bn [H].</p>
+<p>O2: 0.5<sup>0.7</sup> = 0.615572 and the age factor at year 0 is 0.85, so the product is 0.523236. Base 160 × 0.523236 = 83.72 USD MM/yr, and 83.72 × 10<sup>6</sup> / (50,000 × 365) = 4.59 USD/bbl [H]. O3: 1.025<sup>10</sup> = 1.280085, so the base is 175 × 1.280085 = 224.01 USD MM/yr [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_cost_estimators_module_report.py</code> writes the scaling rules out independently of the module and checks every case against the API replay and the committed <a href="results.json">results.json</a>, with C2, C4, O2 and O3 also as written-out numbers. A perturbed value must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_opex_host_type_coercion.py</code> pins F1 [T]. The comparator is a hand calculation of the same rules; no published cost benchmark is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Case</th><th>Host type</th><th>Low [USD bn]</th><th>Base [USD bn]</th><th>High [USD bn]</th></tr></thead><tbody><tr><td>C1</td><td>TLP</td><td>2.000</td><td>4.000</td><td>6.000</td></tr><tr><td>C2</td><td>Semi</td><td>3.035</td><td>5.311</td><td>7.587</td></tr><tr><td>C3</td><td>Subsea_Tieback</td><td>0.300</td><td>0.600</td><td>0.850</td></tr><tr><td>C4</td><td>Subsea_Tieback</td><td>0.818</td><td>1.385</td><td>1.953</td></tr></tbody></table>
+<p class="caption">Table 5. CAPEX from estimate_capex, 2024 basis.</p>
+<table><thead><tr><th>Case</th><th>Host type</th><th>Low [USD MM/yr]</th><th>Base [USD MM/yr]</th><th>High [USD MM/yr]</th><th>Base per barrel [USD/bbl]</th></tr></thead><tbody><tr><td>O1</td><td>FPSO</td><td>140.00</td><td>270.00</td><td>480.00</td><td>7.40</td></tr><tr><td>O2</td><td>TLP</td><td>41.86</td><td>83.72</td><td>136.04</td><td>4.59</td></tr><tr><td>O3</td><td>Spar</td><td>115.21</td><td>224.01</td><td>371.22</td><td>6.14</td></tr><tr><td>O4</td><td>Subsea_Tieback</td><td>20.25</td><td>50.62</td><td>91.12</td><td>1.39</td></tr></tbody></table>
+<p class="caption">Table 6. OPEX from estimate_opex, 2024 basis.</p>
+<p><a href="results.json">results.json</a> keeps the API outputs, the basis strings and <code>reference_capex_range</code> for every host type.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>estimate_opex("TLP", ...)</code> found the table row, because <code>HostType</code> is a string enum, and then raised AttributeError at <code>host_type.value</code>; <code>"Barge"</code> raised KeyError. It now calls <code>HostType(host_type)</code> as <code>estimate_capex</code> does [S, T].</li>
+<li><b>F2, open.</b> The tieback band is rounded to 0.001 USD bn before the capacity factor is applied, and the result is rounded again. The double rounding can move the last digit [S].</li>
+<li><b>F3, open.</b> Below 10 km the tieback CAPEX does not depend on distance: a 0 km and a 9.9 km tieback cost the same [S].</li>
+<li><b>F4, open.</b> <code>field_age_years</code> is documented as an integer but any finite non-negative number is accepted; O4 at 5.5 years uses 1.025<sup>0.5</sup> [S].</li>
+<li><b>F5, open.</b> The tieback OPEX per barrel divides the incremental tieback OPEX by the tieback's own capacity. It is not comparable with a host's per-barrel figure [S].</li>
+<li>NOT_EVALUATED: the cost levels and exponents themselves (screening assumptions, not sourced), and the money-year restatement with the worldenergydata index.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>A cited source should replace each table value and exponent before any figure is used outside screening. F2 should be settled by rounding once, with a test. The remaining #7104 groups include <code>cost_estimation.py</code> and the concept-selection modules.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for field_development/capex_estimator.py and opex_estimator.py: public API review and eight synthetic cases worked by hand (host and tieback CAPEX, OPEX capacity and age factors). F1 is fixed: estimate_opex now coerces a host-type string as estimate_capex does, where it raised AttributeError (KeyError for an unknown name). No published value changes; four open findings are recorded.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/capex_estimator.py</code>; SHA-256: <code>ed0bff55177e0a5e6d33ac629384f9f1af125a0e7a1e913bbc81e1f0bcf35ff5</code></li><li><code>src/digitalmodel/field_development/opex_estimator.py</code>; SHA-256: <code>7b56ae0104bbee3e8af02136d149c3114c45b32c1c0682f52ce615d631750d91</code></li><li><code>src/digitalmodel/field_development/_money_year.py</code>; SHA-256: <code>f1629ae952fe5ca1e7a73fd2e5b3e69c82621f73aa934492facc24214d8d330d</code></li><li><code>scripts/reports/build_field_development_cost_estimators_module_report.py</code>; SHA-256: <code>66ccd429f604f8aba182cd6ddaba7bbed20eee2e47459121cf47a0809a0c53ac</code></li><li><code>tests/reporting/test_field_development_cost_estimators_module_report.py</code>; SHA-256: <code>b45824b9cf3a6fbefefcc4fa8ff77b77235170766abe0a4603417885b2379565</code></li><li><code>tests/field_development/test_opex_host_type_coercion.py</code>; SHA-256: <code>1f114244b370f00c97a1dc36ba313dd272ba5027e434325c0a9b9831502fcab2</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"capex": {"C1": {"base_usd_bn": 4.0, "basis": "screening assumption, not sourced; 2024 basis, not escalated; GoM TLP; ref 100k bopd / 1500 m; capacity_factor=1.000, depth_factor=1.000. [unsourced] Analogues: GoM-UD-Spar Spar $3-7B, Thunder Horse Semi $4-10B, Mars TLP $2-6B.", "high_usd_bn": 6.0, "host_type": "TLP", "low_usd_bn": 2.0}, "C2": {"base_usd_bn": 5.311, "basis": "screening assumption, not sourced; 2024 basis, not escalated; GoM Semi; ref 100k bopd / 1500 m; capacity_factor=0.660, depth_factor=1.150. [unsourced] Analogues: GoM-UD-Spar Spar $3-7B, Thunder Horse Semi $4-10B, Mars TLP $2-6B.", "high_usd_bn": 7.587, "host_type": "Semi", "low_usd_bn": 3.035}, "C3": {"base_usd_bn": 0.6, "basis": "screening assumption, not sourced; 2024 basis, not escalated; GoM subsea tieback; distance=15.0 km, capacity=100,000 bopd, depth=500 m (depth not applied to tieback CAPEX).", "high_usd_bn": 0.85, "host_type": "Subsea_Tieback", "low_usd_bn": 0.3}, "C4": {"base_usd_bn": 1.385, "basis": "screening assumption, not sourced; 2024 basis, not escalated; GoM subsea tieback; distance=30.0 km, capacity=200,000 bopd, depth=500 m (depth not applied to tieback CAPEX).", "high_usd_bn": 1.953, "host_type": "Subsea_Tieback", "low_usd_bn": 0.818}}, "inputs": {"capex": [{"capacity_bopd": 100000, "case": "C1", "host_type": "TLP", "tieback_km": null, "water_depth_m": 900}, {"capacity_bopd": 50000, "case": "C2", "host_type": "Semi", "tieback_km": null, "water_depth_m": 2500}, {"capacity_bopd": 100000, "case": "C3", "host_type": "Subsea_Tieback", "tieback_km": 15, "water_depth_m": 500}, {"capacity_bopd": 200000, "case": "C4", "host_type": "Subsea_Tieback", "tieback_km": 30, "water_depth_m": 500}], "opex": [{"capacity_bopd": 100000, "case": "O1", "field_age_y": 5, "host_type": "FPSO"}, {"capacity_bopd": 50000, "case": "O2", "field_age_y": 0, "host_type": "TLP"}, {"capacity_bopd": 100000, "case": "O3", "field_age_y": 15, "host_type": "Spar"}, {"capacity_bopd": 100000, "case": "O4", "field_age_y": 5.5, "host_type": "Subsea_Tieback"}]}, "opex": {"O1": {"base_usd_mm_per_yr": 270.0, "basis": "screening assumption, not sourced; 2024 basis, not escalated; GoM FPSO OPEX; ref 100k bopd, age 5 yr; capacity_factor=1.000, age_factor=1.000. Reference base-case OPEX/bbl across hosts: $1.37-7.40/bbl at 100k bopd, age 5 yr (from the base table, not a sourced range).", "high_usd_mm_per_yr": 480.0, "host_type": "FPSO", "low_usd_mm_per_yr": 140.0, "opex_per_bbl_usd": 7.4}, "O2": {"base_usd_mm_per_yr": 83.72, "basis": "screening assumption, not sourced; 2024 basis, not escalated; GoM TLP OPEX; ref 100k bopd, age 5 yr; capacity_factor=0.616, age_factor=0.850. Reference base-case OPEX/bbl across hosts: $1.37-7.40/bbl at 100k bopd, age 5 yr (from the base table, not a sourced range).", "high_usd_mm_per_yr": 136.04, "host_type": "TLP", "low_usd_mm_per_yr": 41.86, "opex_per_bbl_usd": 4.59}, "O3": {"base_usd_mm_per_yr": 224.01, "basis": "screening assumption, not sourced; 2024 basis, not escalated; GoM Spar OPEX; ref 100k bopd, age 5 yr; capacity_factor=1.000, age_factor=1.280. Reference base-case OPEX/bbl across hosts: $1.37-7.40/bbl at 100k bopd, age 5 yr (from the base table, not a sourced range).", "high_usd_mm_per_yr": 371.22, "host_type": "Spar", "low_usd_mm_per_yr": 115.21, "opex_per_bbl_usd": 6.14}, "O4": {"base_usd_mm_per_yr": 50.62, "basis": "screening assumption, not sourced; 2024 basis, not escalated; GoM Subsea_Tieback OPEX; ref 100k bopd, age 5 yr; capacity_factor=1.000, age_factor=1.012. Reference base-case OPEX/bbl across hosts: $1.37-7.40/bbl at 100k bopd, age 5 yr (from the base table, not a sourced range).", "high_usd_mm_per_yr": 91.12, "host_type": "Subsea_Tieback", "low_usd_mm_per_yr": 20.25, "opex_per_bbl_usd": 1.39}}, "reference_capex_range_usd_bn": {"Dry_Tree_Unit": [3.5, 8.0], "FPSO": [5.0, 12.0], "Semi": [4.0, 10.0], "Spar": [3.0, 7.0], "Subsea_Tieback": [0.2, 1.2], "TLP": [2.0, 6.0]}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/capex_estimator.py and opex_estimator.py: public API review and eight synthetic cases worked by hand (host and tieback CAPEX, OPEX capacity and age factors). F1 is fixed: estimate_opex now coerces a host-type string as estimate_capex does, where it raised AttributeError (KeyError for an unknown name). No published value changes; four open findings are recorded.", "date": "2026-12-27", "revision": "A"}]</script></body></html>

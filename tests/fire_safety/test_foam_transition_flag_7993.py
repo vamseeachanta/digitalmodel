@@ -67,3 +67,38 @@ def test_hazen_williams_network_is_not_flagged_for_darcy_transition():
     r = solve_tree_network(PUMP, runs, terminals, method="hazen_williams")
     assert r.runs[0].regime == "transitional"
     assert r.warnings == ()
+
+
+@pytest.mark.parametrize("limit, below, at", [
+    (2300, "laminar", "transitional"),
+    (4000, "transitional", "turbulent"),
+])
+@pytest.mark.parametrize("direction", [-1, 0, 1])
+def test_darcy_boundary_and_adjacent_flows(limit, below, at, direction):
+    # Invert Re = 4Q/(pi D nu) and convert m³/s to L/min.
+    flow = math.pi * 0.201 * 1e-6 * limit * 15000
+    if direction:
+        flow = math.nextafter(flow, math.copysign(math.inf, direction))
+    result = solve_tree_network(PUMP, [PipeRun("P", "A", 50, 201)],
+                                [Terminal("A", flow, 1)], method="darcy_weisbach")
+    expected = below if direction < 0 else at
+    assert result.runs[0].regime == expected
+    assert bool(result.warnings) == (expected == "transitional")
+    re = reynolds(flow, 201)
+    friction = (64 / re if expected == "laminar" else
+                0.25 / math.log10(0.045 / 201 / 3.7 + 5.74 / re**0.9)**2)
+    velocity = re * 1e-6 / 0.201
+    loss = friction * (50 / 0.201) * velocity**2 / (2 * 9.80665)
+    assert result.runs[0].headloss_m == pytest.approx(loss, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("equivalent", [0, 10])
+def test_transition_warning_for_zero_physical_length(equivalent):
+    result = solve_tree_network(PUMP, [PipeRun("P", "A", 0, 100, equivalent)],
+                                [Terminal("A", 15, 1)], method="darcy_weisbach")
+    assert result.runs[0].regime == "transitional"
+    assert (result.runs[0].headloss_m > 0) == bool(equivalent)
+    warning, = result.warnings
+    assert ("Swamee-Jain" in warning) == bool(equivalent)
+    if not equivalent:
+        assert "zero effective length" in warning

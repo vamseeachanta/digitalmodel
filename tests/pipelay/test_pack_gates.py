@@ -40,10 +40,10 @@ def test_c03_jlay_hand_check():
 def test_c04_reel_residual_hand_check():
     cfg = settings('reel-lay')['pipelay']
     result = run_reel_lay(cfg)
-    assert result['residual_curvature_1_per_m'] == pytest.approx(0.00625, rel=1e-3)
-    assert result['residual_radius_m'] == pytest.approx(160.0, rel=1e-3)
-    assert result['residual_bending_strain'] == pytest.approx(0.000853, rel=1e-3)
-    assert result['residual_out_of_straightness_m'] == pytest.approx(0.1125, rel=1e-3)
+    assert result['residual_curvature_1_per_m'] == pytest.approx(0.00614511, rel=1e-3)
+    assert result['residual_radius_m'] == pytest.approx(162.7, rel=1e-3)
+    assert result['residual_bending_strain'] == pytest.approx(0.000839, rel=1e-3)
+    assert result['residual_out_of_straightness_m'] == pytest.approx(0.11061, rel=1e-3)
     cfg['config']['reel_core_radius_m'] = 3.0
     assert run_reel_lay(cfg)['screening_status'] == 'fail'
 

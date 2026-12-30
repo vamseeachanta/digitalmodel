@@ -109,7 +109,9 @@ class SloshingResult:
 def _require_finite_positive(**values: float) -> None:
     """Raise ValueError unless every named value is a finite number > 0 (HY-01)."""
     for name, value in values.items():
-        if isinstance(value, bool) or not isinstance(value, Real):
+        # NumPy durations satisfy Real but count temporal ticks.
+        kind = getattr(getattr(value, "dtype", None), "kind", None)
+        if kind in ("m", "M") or isinstance(value, bool) or not isinstance(value, Real):
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
         try:
             valid = math.isfinite(value) and value > 0
@@ -178,8 +180,6 @@ def cylindrical_tank_periods(
     Uses the m = 1 (antisymmetric) family; returns the first ``n_modes`` periods
     longest first.
     """
-    if diameter <= 0 or fill_depth <= 0:
-        raise ValueError("diameter and fill_depth must be positive")
     _require_finite_positive(diameter=diameter, fill_depth=fill_depth, g=g)
     _require_n_modes(n_modes, len(_BESSEL_J1_PRIME_ROOTS))
     radius = diameter / 2.0
@@ -217,7 +217,7 @@ OVAL_FILL_VALID = (0.15, 0.75)
 
 def _ellipse_equivalent_rectangle(width: float, height: float, fill_fraction: float):
     """
-    Equivalent-rectangle reduction of an elliptical / obround / horizontal-cylinder
+    Equivalent-rectangle reduction of an elliptical / horizontal-cylinder
     cross-section at a partial fill.
 
     Returns ``(a, b_s, h_eq)`` — semi-major (half-width) ``a``, the free-surface
@@ -239,7 +239,7 @@ def oval_tank_periods(
     width: float, height: float, fill_fraction: float, n_modes: int = 3, g: float = G_STD
 ) -> List[float]:
     """
-    Transverse sloshing natural periods (s) of an elliptical / obround / horizontal
+    Transverse sloshing natural periods (s) of an elliptical / horizontal
     cylindrical tank via the equivalent-rectangle method (Lamb, with the free-surface
     width and equivalent depth from the cross-section geometry at ``fill_fraction``).
 
@@ -323,6 +323,8 @@ def resonance_check(
         raise ValueError(f"tolerance must be a finite number >= 0, got {tolerance!r}")
     if not (math.isfinite(tolerance) and tolerance >= 0):
         raise ValueError(f"tolerance must be a finite number >= 0, got {tolerance!r}")
+    natural_periods = list(natural_periods)
+    excitation_periods = list(excitation_periods)
     for tn in natural_periods:
         _require_finite_positive(natural_period=tn)
     for te in excitation_periods:
@@ -330,8 +332,9 @@ def resonance_check(
     hits: List[float] = []
     for tn in natural_periods:
         for te in excitation_periods:
-            if abs(tn - te) / te <= tolerance:
-                hits.append(tn)
+            difference = abs(float(tn) - float(te)) / float(te)
+            if difference <= tolerance or math.isclose(difference, tolerance, rel_tol=1e-14):
+                hits.append(float(tn))
                 break
     return hits
 
@@ -366,6 +369,7 @@ def screen_tank(
     else:
         raise ValueError("geometry must be 'rectangular' or 'cylindrical'")
 
+    excitation_periods = [] if excitation_periods is None else list(excitation_periods)
     if not excitation_periods:
         # No excitation periods: resonance is not evaluated, not "absent" (HY-01).
         resonance_check([], [], resonance_tolerance)

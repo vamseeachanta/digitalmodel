@@ -75,6 +75,18 @@ def test_bad_inner_strings_are_refused(bad):
         screen_ttr_keel_guide(**dict(CASE, inner_strings=bad))
 
 
+@pytest.mark.parametrize("fn, case", [(screen_ttr_keel_guide, CASE), (screen_ttr, SPAN)])
+def test_missing_dimensions_cannot_turn_a_tension_failure_into_a_pass(fn, case):
+    args = dict(case, tension_factor=None, top_tension_n=2_100_000)
+    # Top tension / (submerged weight per metre x 1500 m), with and without tubing.
+    assert fn(**args).tension_factor == pytest.approx(1.224950)
+    for rows in ([], np.empty((0, 2))):
+        assert fn(**dict(args, inner_strings=rows)).tension_factor == pytest.approx(1.425107)
+    for rows in ([[]], [()], np.empty((1, 0))):
+        with pytest.raises(ValueError, match="inner_strings"):
+            fn(**dict(args, inner_strings=rows))
+
+
 def test_numpy_scalars_give_the_float_result():
     ref = screen_ttr_keel_guide(**CASE)
     r = screen_ttr_keel_guide(**dict(

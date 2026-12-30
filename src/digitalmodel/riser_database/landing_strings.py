@@ -9,10 +9,12 @@ times its unit factor (``SOURCE_FIELDS``); a test reads the converted copy in
 ``docs/domains/orcaflex/examples/modular/B01/`` back so the two cannot drift.
 
 ``base_case_spec`` writes a row as a solver-neutral case spec
-(``digitalmodel.parametrics.case_spec``). The example gives no payload,
-overpull, surface pressure, tool joints, steel grade, EDP/LRP or surface tree
-(``gaps``), so payload, overpull, surface pressure and gravity are caller inputs
-with a named source. ``run_case`` solves a spec with the static axial ledger of
+(``digitalmodel.parametrics.case_spec``). The row records no payload: in the
+example the string continues below the BOP connection as "Drill String Below
+BOP" (465 m of Drill Pipe) to the 3D buoy "DHA" (10 te, 1 m3), and the row holds
+only the 1035 m line above it. The example gives no overpull, surface pressure,
+tool joints, steel grade, EDP/LRP or surface tree (``gaps``). Payload, overpull,
+surface pressure and gravity are therefore caller inputs with a named source. ``run_case`` solves a spec with the static axial ledger of
 ``digitalmodel.drilling_riser.landing_string`` (hydrostatic fluids, effective
 payload). ``expand_matrix`` varies payload, overpull and annulus fluid density.
 
@@ -46,7 +48,7 @@ from digitalmodel.drilling_riser.landing_string import (
     StringSection,
     analyse_landing_string,
 )
-from digitalmodel.parametrics.case_spec import full_factorial, validate_case_spec
+from digitalmodel.parametrics.case_spec import CaseSpecError, full_factorial, validate_case_spec
 from digitalmodel.riser_database.drilling_riser_stackups import _read_include, _walk
 
 DATABASE = "landing_strings"
@@ -204,6 +206,8 @@ def base_case_spec(row_id: str, *, payload_n: float, overpull_n: float,
 def run_case(spec: dict[str, Any]) -> dict[str, float]:
     """Solve one neutral landing-string spec; return hook load, stretch and end stresses."""
     validate_case_spec(spec)
+    if not spec["line_types"]:
+        raise CaseSpecError("line_types requires a landing-string section")
     line, structure, load = spec["line_types"][0], spec["structure"], spec["load_case"]
     cited, assumed = spec["basis"]["statement"], load["load_source"]
 
@@ -215,10 +219,12 @@ def run_case(spec: dict[str, Any]) -> dict[str, float]:
                             q(structure["string_length_m"], "m"),
                             q(line["steel_density_kg_per_m3"], "kg/m3"),
                             q(line["youngs_modulus_pa"], "Pa"))
+    outside = structure["outside_fluid_density_kg_per_m3"]
+    varied = "structure.outside_fluid_density_kg_per_m3" in spec.get("parameters", {})
     case = LandingStringCase(
         (section,), Payload(q(load["payload_n"], "N", "assumed", assumed), "effective"),
         q(structure["inside_fluid_density_kg_per_m3"], "kg/m3"),
-        q(structure["outside_fluid_density_kg_per_m3"], "kg/m3"),
+        q(outside, "kg/m3", "assumed", assumed) if varied else q(outside, "kg/m3"),
         q(load["surface_pressure_pa"], "Pa", "assumed", assumed),
         q(load["overpull_n"], "N", "assumed", assumed),
         q(spec["environment"]["gravity_m_per_s2"], "m/s2", "assumed", assumed),

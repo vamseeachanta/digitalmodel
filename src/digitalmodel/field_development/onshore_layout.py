@@ -61,7 +61,7 @@ import numpy as np
 import yaml
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite, finite_values
+from digitalmodel.common.validate import finite, finite_values, non_negative, positive
 
 matplotlib.use("Agg")  # non-interactive backend for file output
 import matplotlib.pyplot as plt  # noqa: E402
@@ -178,21 +178,30 @@ def _read_esri_ascii_grid(path: Path) -> tuple[np.ndarray, np.ndarray, float]:
 def _read_tiff_band(path: Path) -> tuple[np.ndarray, Optional[np.ndarray], Optional[float]]:
     """Return (rows as stored, NODATA mask, GDAL_NODATA) from a single-band (Geo)TIFF.
 
-    The NODATA test is made in the band's own type before widening, as GDAL
-    does (a Float32 pixel is NODATA when it equals float32(nodata)): a value
-    such as -99999.9 is not exact in float32, so a float64 test misses it.
+    Compare NODATA in the band's own type before widening. Float32 bands
+    use GDAL's relative tolerance after rounding the tag to Float32.
     A bilevel (mode "1") or palette (mode "P") band is refused: it holds
     booleans or colour indices, not elevations.
     """
     from PIL import Image
+    from PIL.TiffImagePlugin import BITSPERSAMPLE, SAMPLEFORMAT
 
     with Image.open(path) as img:
         if len(img.getbands()) != 1:
             raise ValueError(f"{path.name}: expected one band, got {img.getbands()}")
         if img.mode in ("1", "P"):
             raise ValueError(f"{path.name}: band mode {img.mode!r} holds no elevations")
+        tags = getattr(img, "tag_v2", {})
         raw = np.asarray(img)
-        tag = img.tag_v2.get(_GDAL_NODATA_TAG) if hasattr(img, "tag_v2") else None
+        # Pillow decodes UInt32 as signed mode I. TIFF SampleFormat defaults
+        # to unsigned (1), including when the tag is absent.
+        if (
+            img.mode == "I"
+            and tags.get(BITSPERSAMPLE) == (32,)
+            and tags.get(SAMPLEFORMAT, (1,)) == (1,)
+        ):
+            raw = raw.view(np.uint32)
+        tag = tags.get(_GDAL_NODATA_TAG)
     try:
         nodata = float(str(tag).strip("\x00 ")) if tag is not None else None
     except ValueError as exc:
@@ -200,8 +209,11 @@ def _read_tiff_band(path: Path) -> tuple[np.ndarray, Optional[np.ndarray], Optio
     if nodata is None:
         hit = None
     elif raw.dtype.kind == "f":
-        with np.errstate(over="ignore"):
-            hit = raw == raw.dtype.type(nodata)
+        # GDAL 3.10 gdal_priv.h, ARE_REAL_EQUAL with the default two ULPs.
+        with np.errstate(over="ignore", invalid="ignore"):
+            sentinel = raw.dtype.type(nodata)
+            tolerance = np.finfo(np.float32).eps * np.abs(raw + sentinel) * 2
+            hit = (raw == sentinel) | (np.abs(raw - sentinel) < tolerance)
     else:
         hit = raw == nodata  # an integer band: exact in float64
     return raw.astype(float), hit, nodata
@@ -326,6 +338,33 @@ def load_field_config(config_path: str | Path) -> dict[str, Any]:
     return config
 
 
+def _drape_leg(
+    surface: TerrainGrid,
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    sample_spacing_m: float,
+    *, include_crossings: bool = True,
+) -> np.ndarray:
+    """One straight plan leg p0 -> p1, sampled and draped over the surface.
+
+    Returns an (n+1, 3) array including both endpoints; z is the bilinear
+    surface elevation at each sample.
+    """
+    plan_length = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+    n_segments = max(1, int(math.ceil(plan_length / sample_spacing_m)))
+    t = np.linspace(0.0, 1.0, n_segments + 1)
+    if include_crossings:
+        # A regular sample can skip alternating peaks and troughs of the DEM.
+        for posts, start, end in ((surface.x_m, p0[0], p1[0]), (surface.y_m, p0[1], p1[1])):
+            if start != end:
+                crossings = (posts - start) / (end - start)
+                t = np.union1d(t, crossings[(crossings > 0) & (crossings < 1)])
+    xs = p0[0] + t * (p1[0] - p0[0])
+    ys = p0[1] + t * (p1[1] - p0[1])
+    zs = np.array([surface.elevation_at(x, y) for x, y in zip(xs, ys)])
+    return np.column_stack([xs, ys, zs])
+
+
 def _route_flowline(
     spec: dict[str, Any],
     assets: dict[str, Asset],
@@ -340,26 +379,23 @@ def _route_flowline(
                 f"flowline {spec.get('id')!r} references unknown asset {asset_id!r}"
             )
     a, b = assets[from_id], assets[to_id]
+    if a.kind != "well" or b.kind != "host":
+        raise ValueError("Onshore flowlines must route directly from a well to the host")
     plan_length = math.hypot(b.x_m - a.x_m, b.y_m - a.y_m)
-    n_segments = max(1, int(math.ceil(plan_length / sample_spacing_m)))
-    t = np.linspace(0.0, 1.0, n_segments + 1)
-    xs = a.x_m + t * (b.x_m - a.x_m)
-    ys = a.y_m + t * (b.y_m - a.y_m)
-    zs = np.array([terrain.elevation_at(x, y) for x, y in zip(xs, ys)])
-    path = np.column_stack([xs, ys, zs])
+    path = _drape_leg(terrain, (a.x_m, a.y_m), (b.x_m, b.y_m), sample_spacing_m)
     seg = np.diff(path, axis=0)
     terrain_length = float(np.sum(np.sqrt(np.sum(seg**2, axis=1))))
     return FlowlineRoute(
         flowline_id=str(spec["id"]),
         from_id=from_id,
         to_id=to_id,
-        inner_diameter_m=float(spec["inner_diameter_m"]),
-        roughness_m=float(spec["roughness_m"]),
+        inner_diameter_m=positive("inner_diameter_m", spec["inner_diameter_m"]),
+        roughness_m=non_negative("roughness_m", spec["roughness_m"]),
         rate_m3_per_day=a.rate_m3_per_day,
         path_xyz_m=path,
         plan_length_m=plan_length,
         terrain_length_m=terrain_length,
-        elevation_change_m=float(zs[-1] - zs[0]),
+        elevation_change_m=float(path[-1, 2] - path[0, 2]),
     )
 
 
@@ -389,7 +425,7 @@ def build_layout(config: dict[str, Any], base_dir: str | Path = ".") -> FieldLay
             x_m=float(w["x_m"]),
             y_m=float(w["y_m"]),
             z_m=terrain.elevation_at(float(w["x_m"]), float(w["y_m"])),
-            rate_m3_per_day=float(w["rate_m3_per_day"]),
+            rate_m3_per_day=positive("rate_m3_per_day", w["rate_m3_per_day"]),
         )
         for w in config["wells"]
     ]
@@ -398,7 +434,7 @@ def build_layout(config: dict[str, Any], base_dir: str | Path = ".") -> FieldLay
         raise ValueError("asset ids must be unique across host and wells")
 
     routing = config.get("routing", {})
-    sample_spacing = float(routing.get("sample_spacing_m", 25.0))
+    sample_spacing = positive("sample_spacing_m", routing.get("sample_spacing_m", 25.0))
     flowlines = [
         _route_flowline(fl, assets, terrain, sample_spacing)
         for fl in config["flowlines"]
@@ -450,8 +486,7 @@ def darcy_weisbach_pressure_drop(
         "elevation_change_m": elevation_change_m,
     }
     for name, value in values.items():
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite, got {value!r}")
+        finite(name, value)
     if inner_diameter_m <= 0 or length_m < 0:
         raise ValueError("inner_diameter_m must be > 0 and length_m >= 0")
     if rate_m3_per_s <= 0:
@@ -500,13 +535,15 @@ def screen_flowline(
         length_m=flowline.terrain_length_m,
         inner_diameter_m=flowline.inner_diameter_m,
         roughness_m=flowline.roughness_m,
-        density_kg_per_m3=float(fluid["density_kg_per_m3"]),
-        viscosity_pa_s=float(fluid["viscosity_pa_s"]),
+        density_kg_per_m3=positive("density_kg_per_m3", fluid["density_kg_per_m3"]),
+        viscosity_pa_s=positive("viscosity_pa_s", fluid["viscosity_pa_s"]),
         elevation_change_m=flowline.elevation_change_m,
     )
     max_velocity = (screening or {}).get("max_velocity_m_per_s")
     if max_velocity is not None:
-        result["velocity_ok"] = within_limit(result["velocity_m_per_s"], float(max_velocity))
+        result["velocity_ok"] = within_limit(
+            result["velocity_m_per_s"], positive("max_velocity_m_per_s", max_velocity)
+        )
     return result
 
 

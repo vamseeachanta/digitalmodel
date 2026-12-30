@@ -1245,3 +1245,212 @@ def test_wed_unknown_fleet_refused(tmp_path):
     }
     with pytest.raises(ValueError, match="moduu"):
         router(cfg)
+
+
+# After-merge read of #8669. All case inputs are synthetic.
+UNUSUAL = [
+    float("nan"),
+    float("inf"),
+    None,
+    True,
+    np.bool_(True),
+    np.ma.masked,
+    np.timedelta64(1, "D"),
+    np.datetime64("2020-01-01"),
+    dt.timedelta(days=1),
+    dt.datetime(2020, 1, 1),
+    1j,
+    "0.1",
+    "",
+]
+SUB = AccessClass.SUBSEA_HUB_SPOKE
+
+
+def _workover_calibration(rate=0.027, duration=45, life=3):
+    return {
+        "base_rates": {
+            "workover": {
+                "duration_days": duration,
+                "resource_class": "modu",
+                "age_curve": [
+                    {"age_min_yr": 0, "age_max_yr": life, "rate_per_well_year": rate}
+                ],
+            }
+        }
+    }
+
+
+def _single_well_router(tmp_path, calibration, multiplier=None, capacity=1.02):
+    cfg = {
+        "_config_dir_path": tmp_path,
+        "well_access": {
+            "well_program": {
+                "n_wells": 1,
+                "field_life_years": 3,
+                "access_class": SUB.value,
+            },
+            "calibration": calibration,
+            "access_multiplier": multiplier or {},
+            "resources": [{"resource_class": "modu", "available_days_per_year": capacity}],
+        },
+    }
+    result = router(cfg)["well_access"]
+    return result, Path(result["note_md"]).read_text(encoding="utf-8")
+
+
+def _without(key):
+    calibration = _workover_calibration()
+    del calibration["base_rates"]["workover"][key]
+    return calibration
+
+
+@pytest.mark.parametrize(
+    "calibration",
+    [
+        {},
+        {"base_rates": {}},
+        {"base_rates": None},
+        {"base_rates": []},
+        {"rates": _workover_calibration()["base_rates"]},
+        _without("age_curve"),
+        {"base_rates": {"workover": {**_without("age_curve")["base_rates"]["workover"],
+                                     "age_curve": []}}},
+    ],
+)
+def test_capacity_pass_needs_established_demand(calibration, tmp_path):
+    # Review point 1: no base rates gave 0 demand-days and "within capacity".
+    with pytest.raises(ValueError, match="base_rates|age_curve"):
+        _single_well_router(tmp_path, calibration)
+
+
+def test_event_rounding_does_not_hide_overload(tmp_path):
+    # Review point 2. 1 well x 3 yr x 0.027 x 0.84 = 0.06804 realized events;
+    # x 45 days = 3.0618 demand-days against 1.02 x 3 = 3.06 available.
+    # Excess 3.0618 - 3.06 = 0.0018 days; rho = 3.0618 / 3.06 = 1.000588.
+    result, note = _single_well_router(
+        tmp_path, _workover_calibration(), {SUB.value: {"workover": 0.84}}
+    )
+    (event,) = result["primary"]["events"]
+    assert event["realized"] == 0.068  # the reported count stays rounded
+    (modu,) = result["primary"]["resources"]
+    assert modu["demand_days"] == pytest.approx(3.0618, abs=1e-12)
+    assert modu["available_days"] == pytest.approx(3.06, abs=1e-12)
+    assert modu["wait_days"] == pytest.approx(0.0018, abs=1e-12)
+    assert modu["rho"] == pytest.approx(1.000588, abs=1e-6)
+    assert "(over capacity)" in note and "(within capacity)" not in note
+
+
+def test_float_noise_at_equality_is_not_overload():
+    # 1 well x 1 yr x 0.1 = 0.1 events x 24 days = 2.4 days against 2.4 x 1.
+    # In floating point 0.1 * 24 is 2.4000000000000004, 4.44e-16 above 2.4.
+    program = WellProgram(1, 1, DRY)
+    result = run_lifecycle(
+        program, _workover_calibration(rate=0.1, duration=24, life=1), {},
+        [{"resource_class": "modu", "available_days_per_year": 2.4}], 90,
+    )
+    (modu,) = result.resources
+    assert (modu.demand_days, modu.available_days, modu.rho, modu.wait_days) == (
+        2.4, 2.4, 1.0, 0.0,
+    )
+
+
+def test_relative_tolerance_keeps_small_real_overload():
+    # 1e-9 relative of 2.4 days is 2.4e-9 days; an excess of 1e-6 days stays.
+    event = EventExpectation("w", 0.1, 0.1, 0.0)
+    itype = InterventionType("w", [], 24.000010, "modu")
+    (modu,) = compute_resource_demand([event], [itype], [ResourcePool("modu", 2.4)], 1)
+    assert modu.wait_days == pytest.approx(1e-6, rel=1e-6)
+    assert modu.rho > 1
+
+
+@pytest.mark.parametrize("bad", UNUSUAL)
+@pytest.mark.parametrize(
+    "field",
+    ["age_min_yr", "age_max_yr", "rate_per_well_year", "duration_days"],
+)
+def test_calibration_numbers_use_shared_validation(field, bad):
+    calibration = _workover_calibration()
+    spec = calibration["base_rates"]["workover"]
+    if field == "duration_days":
+        spec[field] = bad
+    else:
+        spec["age_curve"][0][field] = bad
+    with pytest.raises((TypeError, ValueError), match=field):
+        run_lifecycle(PROGRAM, calibration, {}, [], 90)
+
+
+@pytest.mark.parametrize("bad", [None, 1, True, "", "   "])
+def test_calibration_text_fields_refused(bad):
+    calibration = _workover_calibration()
+    calibration["base_rates"]["workover"]["resource_class"] = bad
+    with pytest.raises(ValueError, match="resource_class"):
+        run_lifecycle(PROGRAM, calibration, {}, [], 90)
+
+
+@pytest.mark.parametrize("bad", [None, 1, "no", np.bool_(True)])
+def test_low_confidence_must_be_boolean(bad):
+    calibration = _workover_calibration()
+    calibration["base_rates"]["workover"]["low_confidence"] = bad
+    with pytest.raises(ValueError, match="low_confidence"):
+        run_lifecycle(PROGRAM, calibration, {}, [], 90)
+
+
+@pytest.mark.parametrize("bad", [None, 1, ""])
+def test_pool_resource_class_must_be_text(bad):
+    with pytest.raises(ValueError, match="resource_class"):
+        run_lifecycle(
+            PROGRAM, _workover_calibration(), {},
+            [{"resource_class": bad, "available_days_per_year": 10}], 90,
+        )
+
+
+@pytest.mark.parametrize("bad", [b for b in UNUSUAL if b != ""] + [-0.1, 1.1])
+def test_run_lifecycle_multiplier_domain(bad):
+    with pytest.raises((TypeError, ValueError), match="access_multiplier"):
+        run_lifecycle(
+            replace(PROGRAM, access_class=SUB), _workover_calibration(),
+            {SUB.value: {"workover": bad}}, [], 90,
+        )
+
+
+@pytest.mark.parametrize("bad", UNUSUAL + [0, 1.5])
+def test_run_lifecycle_facility_availability_domain(bad):
+    program = WellProgram(1, 3, DRY)
+    object.__setattr__(program, "facility_availability", bad)
+    with pytest.raises((TypeError, ValueError), match="facility_availability"):
+        run_lifecycle(program, _workover_calibration(), {}, [], 90)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(3, "D"), np.timedelta64(3)])
+def test_run_lifecycle_refuses_timedelta_well_count(bad):
+    # np.timedelta64 is a NumPy integer, so WellProgram's Integral test admits it.
+    program = WellProgram(1, 3, DRY)
+    object.__setattr__(program, "n_wells", bad)
+    with pytest.raises(TypeError, match="n_wells"):
+        run_lifecycle(program, _workover_calibration(), {}, [], 90)
+
+
+@pytest.mark.parametrize("bad", UNUSUAL)
+def test_run_lifecycle_deferred_loss_domain(bad):
+    with pytest.raises((TypeError, ValueError), match="deferred_loss"):
+        run_lifecycle(PROGRAM, _workover_calibration(), {}, [], bad)
+
+
+@pytest.mark.parametrize("good", [np.int64(3), np.float32(0.5)])
+def test_numpy_numbers_accepted_in_calibration(good):
+    calibration = _workover_calibration(rate=good, duration=np.int64(45))
+    result = run_lifecycle(WellProgram(np.int64(2), 3, DRY), calibration, {}, [], 90)
+    # 2 wells x 3 yr x rate.
+    assert result.total_demand_events == pytest.approx(6 * float(good))
+
+
+@pytest.mark.parametrize("field", ["intervention", "pool"])
+@pytest.mark.parametrize("bad", [None, 1, ""])
+def test_queue_text_fields_refused(field, bad):
+    itype, pool = LWI, POOL
+    if field == "intervention":
+        itype = replace(LWI, resource_class=bad)
+    else:
+        pool = replace(POOL, resource_class=bad)
+    with pytest.raises(ValueError, match="resource_class"):
+        compute_resource_demand([EVENT], [itype], [pool], 20)

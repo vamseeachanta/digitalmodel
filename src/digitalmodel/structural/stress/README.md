@@ -91,15 +91,15 @@ strain_range = np.linspace(0, 0.1, 100)
 curve = analyzer.generate_curve(
     MaterialModel.RAMBERG_OSGOOD,
     strain_range,
-    elastic_modulus=2.12e8,  # Pa
-    yield_strength=8.27e5,   # Pa
+    elastic_modulus=2.12e8,  # kPa (212 GPa)
+    yield_strength=8.27e5,   # kPa (827 MPa)
     k=0.002,
     n=18.85
 )
 
 # Calculate engineering properties
 properties = analyzer.calculate_engineering_properties(curve)
-print(f"Elastic modulus: {properties['elastic_modulus']/1e9:.1f} GPa")
+print(f"Elastic modulus: {properties['elastic_modulus']/1e6:.1f} GPa")  # input in kPa
 ```
 
 ### Nonlinear Analysis

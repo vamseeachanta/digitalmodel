@@ -93,5 +93,18 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision history" in text and "changes-panel" in text
 
 
+def test_summary_distinguishes_displayed_height_from_unrounded_root():
+    summary = (REPORT / "index.html").read_text(encoding="utf-8").split('id="s2"')[0]
+    force = 25625 * (math.pi * 8.45 / 8 + 0.5)**2 + 4100 * 2 * math.pi**2 * 8.45 / 64
+    assert f"{force / 1000:.3f} kN" in summary
+    assert "unrounded root" in summary and "384.615 kN" in summary
+
+
+def test_vessel_inputs_reference_the_combined_limit_table():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "vessel heavy-lift limits in Table 4" in text
+    assert "Table 4. Splash-zone limit" in text
+
+
 def test_index_points_to_report():
     assert (ROOT / "docs/reports/modules/installation_pamphlet/index.html").is_file()

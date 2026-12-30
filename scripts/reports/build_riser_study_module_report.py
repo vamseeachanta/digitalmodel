@@ -27,6 +27,9 @@ CHANGES = [{
         "TypeError for an unhashable result kind and portable_path for a value that is not "
         "text; each is now ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Check touchdown samples within 1e-9 m and retain three decimals or more for screening ratios.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "results_exchange.py", "results_exchange.schema.json",
@@ -345,6 +348,8 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
+        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -363,7 +368,7 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", required=True)
     build(parser.parse_args().output_dir)
 
 

@@ -374,6 +374,42 @@ def test_demand_just_past_the_widest_margin_gives_a_value(d):
     assert 12500.0 < a.cost <= 12500.03
 
 
+@pytest.mark.parametrize("surge", [400.000220, 400.000221, 400.000222, 400.000223,
+                                   400.000224, 400.000225, 400.000226])
+def test_four_thrusters_at_feasibility_boundary(surge):
+    a = allocate_thrust(_four_azimuths(), (surge, 0, 0))
+    assert a.feasible and _within_limits(a, dict.fromkeys(_NAMES, 100.0))
+    # Equal sharing attains the minimum sum of squares for the required surge.
+    assert a.cost == pytest.approx(surge**2 / 4, abs=1e-8)
+    for fx, fy in a.thrust_kN.values():
+        assert (fx, fy) == pytest.approx((surge / 4, 0), abs=1e-7)
+
+
+def test_weighted_four_thrusters_at_feasibility_boundary():
+    surge = 400.000211
+    a = allocate_thrust(_four_azimuths(), (surge, 0, 0), weights=(1, 2, 3, 4))
+    assert a.feasible and _within_limits(a, dict.fromkeys(_NAMES, 100.0))
+    assert sum(fx for fx, _ in a.thrust_kN.values()) == pytest.approx(surge, abs=1e-9)
+    # Equal sharing is feasible and gives an upper bound on minimum cost.
+    assert a.cost <= 10 * (surge / 4)**2 * (1 + 1e-6)
+
+
+def test_failed_gradient_lp_retries_and_checks_cost(monkeypatch):
+    from scipy.optimize import OptimizeResult, linprog
+
+    from digitalmodel.marine_ops import dp_thrust_allocation as solver
+
+    def fail_first_lp(*args, **kwargs):
+        monkeypatch.setattr(solver, "linprog", linprog)
+        return OptimizeResult(status=2)
+
+    monkeypatch.setattr(solver, "linprog", fail_first_lp)
+    # Minimise (y - 1)^2 on [0, 2]. Returning the feasible start 2 costs 1.
+    y = solver._frank_wolfe(np.array([2.]), np.array([np.nan]), np.array([[1.], [-1.]]),
+                            np.array([2., 0.]), np.eye(1), np.array([-1.]), 1.)
+    assert y == pytest.approx([1.0], abs=1e-10)
+
+
 def test_sweep_across_the_old_runtime_error_band_never_raises():
     # 1.0e-4 to 1.1e-4 in 0.5e-6 steps: a value or infeasible, never a RuntimeError.
     feasible = []

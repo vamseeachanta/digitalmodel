@@ -95,11 +95,10 @@ def _is_int(value) -> bool:
 
 def _finite(value) -> bool:
     """True for a finite real number (bool and non-numeric values are not)."""
-    if isinstance(value, bool):
-        return False
     try:
-        return math.isfinite(value)
-    except TypeError:
+        _v.finite("value", value)
+        return True
+    except (TypeError, ValueError):
         return False
 
 
@@ -212,6 +211,8 @@ def level1_flaw_envelope(
                         ("design_pressure_psi", design_pressure_psi)):
         if not _finite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and positive, got {value!r}.")
+    if wt_in >= od_in / 2:
+        raise ValueError("wt_in must be less than od_in / 2")
     if not _finite(campaign_years) or campaign_years < 0:
         raise ValueError(
             f"campaign_years must be finite and nonnegative, got {campaign_years!r}.")
@@ -227,7 +228,10 @@ def level1_flaw_envelope(
             f"{corrosion_rate_in_per_yr!r}.")
     cap = DEPTH_CAP_BASE_METAL if region == "base" else DEPTH_CAP_WELD
     growth_in = corrosion_rate_in_per_yr * campaign_years
-    depth_fracs = depth_fracs or [round(0.05 * i, 2) for i in range(1, 18)]  # 0.05..0.85
+    if depth_fracs is None:
+        depth_fracs = [round(0.05 * i, 2) for i in range(1, 18)]  # 0.05..0.85
+    if not depth_fracs:
+        raise ValueError("depth_fracs must not be empty")
 
     weld_basis: dict = {}
     assumed: list = []
@@ -255,9 +259,10 @@ def level1_flaw_envelope(
 
     depth_in, max_len = [], []
     for frac in depth_fracs:
+        frac = _v.in_range("depth_fracs", frac, 0, 1, low_inclusive=False, high_inclusive=False)
         d = frac * wt_in
         d_end = d + growth_in
-        if frac > cap or (d_end / wt_in) > cap or d_end >= wt_in:
+        if frac > cap or d_end > cap * wt_in:
             length = 0.0
         elif region == "weld":
             length = _max_acceptable_crack_length_in(
@@ -268,8 +273,9 @@ def level1_flaw_envelope(
             length = _max_acceptable_length(
                 method, od_in, wt_in, d_end, grade, design_pressure_psi, max_length_in
             )
-        depth_in.append(round(d, 4))
-        max_len.append(round(length, 3))
+        # Rounding the limiting length up can put it outside the envelope.
+        depth_in.append(d)
+        max_len.append(length)
     return {
         "domain": "riser_joint_flaw_envelope",
         "od_in": od_in, "wt_in": wt_in, "grade": grade,
@@ -296,7 +302,10 @@ def collapse_pressure_psi(od_in: float, wt_in: float, smys_psi: float) -> dict:
     p_c = p_el*p_y/sqrt(p_el^2 + p_y^2).
     Same equations as ``wall_thickness_codes.api_rp_1111._check_collapse``.
     """
-    if od_in <= 0 or wt_in <= 0 or wt_in >= od_in / 2:
+    od_in = _v.positive("od_in", od_in)
+    wt_in = _v.positive("wt_in", wt_in)
+    smys_psi = _v.positive("smys_psi", smys_psi)
+    if wt_in >= od_in / 2:
         raise ValueError("require 0 < wt < OD/2.")
     ratio = wt_in / od_in
     p_el = 2.0 * STEEL_E_PSI * ratio**3 / (1.0 - STEEL_POISSON**2)
@@ -321,9 +330,12 @@ def acceptable_water_depth_ft(
     scenario uses the fraction of full seawater head that acts as net
     differential (project design basis).
     """
-    _v.positive("design_factor", design_factor)
-    if not 0.0 < differential_head_fraction <= 1.0:
-        raise ValueError("differential_head_fraction must be in (0, 1].")
+    design_factor = _v.in_range("design_factor", design_factor, 0, 1, low_inclusive=False)
+    differential_head_fraction = _v.in_range(
+        "differential_head_fraction", differential_head_fraction, 0, 1, low_inclusive=False
+    )
+    if grade not in SMYS_PSI:
+        raise ValueError(f"unknown grade {grade!r}")
     p_c = collapse_pressure_psi(od_in, wt_min_in, SMYS_PSI[grade])["p_c_psi"]
     return (design_factor * p_c
             / (SEAWATER_PSI_PER_FT * differential_head_fraction))
@@ -378,7 +390,7 @@ def place_joint(
     Inputs are validated before any verdict (issue 3279, A59): life must be
     finite and nonnegative, minimum wall finite and positive, campaign depth
     and duration finite and positive, and zone margins a nonempty mapping of
-    top/mid/bottom to finite positive factors that includes ``mid``.
+    top/mid/bottom to finite factors of at least one that includes ``mid``.
     """
     if not _finite(min_life_years) or min_life_years < 0:
         raise ValueError(
@@ -394,12 +406,14 @@ def place_joint(
         not isinstance(margins, dict)
         or "mid" not in margins
         or not set(margins) <= set(ZONE_FATIGUE_MARGIN)
-        or not all(_finite(m) and m > 0 for m in margins.values())
+        or not all(_finite(m) and m >= 1 for m in margins.values())
     ):
         raise ValueError(
             "zone_margins must map zones from "
-            f"{sorted(ZONE_FATIGUE_MARGIN)} (including 'mid') to finite positive "
-            f"factors, got {zone_margins!r}.")
+            f"{sorted(ZONE_FATIGUE_MARGIN)} (including 'mid') to finite "
+            f"factors of at least one, got {zone_margins!r}.")
+    # Multiply as floats so narrow integer inputs cannot wrap the required life.
+    campaign_years = float(campaign_years)
     depth_ok_ft = acceptable_water_depth_ft(
         od_in, wt_min_in, grade,
         differential_head_fraction=differential_head_fraction)
@@ -466,14 +480,16 @@ def fleet_rollup(
     not contribute. The input register is not modified.
 
     Parameters are validated before any count (issue 3279, A60):
-    ``campaign_years`` and ``high_fatigue_margin`` must be finite and
-    positive, ``n_campaigns`` a positive integer and
+    ``campaign_years`` must be positive, ``high_fatigue_margin`` at least one
+    (both finite), ``n_campaigns`` a positive integer and
     ``min_high_fatigue_joints`` a nonnegative integer.
     """
     for name, value in (("campaign_years", campaign_years),
                         ("high_fatigue_margin", high_fatigue_margin)):
         if not _finite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and positive, got {value!r}.")
+    if high_fatigue_margin < 1:
+        raise ValueError("high_fatigue_margin must cover at least the campaign horizon")
     if not _is_int(n_campaigns) or n_campaigns < 1:
         raise ValueError(
             f"n_campaigns must be a positive integer, got {n_campaigns!r}.")
@@ -497,7 +513,9 @@ def fleet_rollup(
     # every contributing scan, including scans of the same joint. Validate
     # before groupby can skip missing life or silently drop unidentified rows.
     if (
-        scan_life.isna().any()
+        # A categorical column maps to a Categorical, which has no .any().
+        comp["min_life_years"].astype(object).map(pd.api.types.is_bool).any()
+        or scan_life.isna().any()
         or not scan_life.map(math.isfinite).all()
         or (scan_life < 0).any()
         or ids.isna().any()
@@ -508,7 +526,7 @@ def fleet_rollup(
             "life for every row"
         )
     comp["min_life_years"] = scan_life
-    life = comp.groupby("joint_id")["min_life_years"].min()
+    life = comp.groupby("joint_id", observed=True)["min_life_years"].min()
 
     campaigns = []
     for n in range(1, n_campaigns + 1):

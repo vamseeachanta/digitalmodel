@@ -79,7 +79,9 @@ def load_mudmat_soils(
     except (OSError, ValueError, yaml.YAMLError):
         raise MudmatSoilError("cannot read the mudmat soil dataset files") from None
     db = database or load_database()
-    known = (sources or {}).get("sources", {})
+    known = sources.get("sources") if isinstance(sources, Mapping) else None
+    if not isinstance(known, Mapping):
+        raise MudmatSoilError("sources.yml needs a sources mapping")
     profiles: dict[str, MudmatSoilProfile] = {}
     for entry in data["soils"]:
         if entry["id"] in profiles:
@@ -89,11 +91,12 @@ def load_mudmat_soils(
         except PipeSoilInputError as exc:
             raise MudmatSoilError(f"{entry['id']}: {exc}") from None
         for key, value in values.items():
-            if value.source_id not in known:
+            source = known.get(value.source_id)
+            if not isinstance(source, Mapping):
                 raise MudmatSoilError(
-                    f"{entry['id']}.{key}: source {value.source_id} not in sources.yml")
-            locators = known[value.source_id].get("locators", {})
-            if locators.get(value.row_id) != value.locator:
+                    f"{entry['id']}.{key}: missing source mapping for {value.source_id} in sources.yml")
+            locators = source.get("locators")
+            if not isinstance(locators, Mapping) or locators.get(value.row_id) != value.locator:
                 raise MudmatSoilError(
                     f"{entry['id']}.{key}: sources.yml locator for {value.row_id} "
                     f"does not match the database ({value.locator})")

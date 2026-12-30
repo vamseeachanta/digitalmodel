@@ -21,9 +21,12 @@ import importlib.util
 import io
 import math
 import sys
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = ROOT / "benchmarks" / "metocean" / "run.py"
@@ -112,6 +115,93 @@ def test_runner_prints_pass_count():
 # ---------------------------------------------------------------------------
 def _case(case_id):
     return next(c for c in CASES if c["id"] == case_id)
+
+
+@pytest.mark.parametrize("maxima", [[101.2, 98.7], [101.2, 98.7, 105.3, 140.0]])
+def test_unpaired_maxima_cannot_earn_refusal_credit(maxima):
+    case = dict(_case("stats-annual-max-nan-maximum"))
+    case["inputs"] = dict(case["inputs"], maxima=maxima)
+    with pytest.raises(RuntimeError, match="input construction failed"):
+        run.run_case(case)
+
+
+@pytest.mark.parametrize("field", ["years", "maxima"])
+def test_annual_mapping_cannot_earn_refusal_credit(tmp_path, field):
+    case = dict(_case("stats-annual-max-nan-maximum"))
+    mapping = {2001: 101.2, 2002: 98.7, 2003: 105.3}
+    case["inputs"] = {**case["inputs"], field: mapping}
+    path = tmp_path / "cases.yaml"
+    path.write_text(yaml.safe_dump({"cases": [case]}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="input construction failed.*positional"):
+        run.run_case(run.load_cases(path)[0])
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, None, "2.5", complex(2, 1),
+    timedelta(days=1), np.timedelta64(1, "D"), datetime(2020, 3, 2), np.datetime64("2020-03-02"),
+])
+def test_observations_reject_coercion(bad):
+    annual = _case("stats-annual-max-nan-maximum")["inputs"]
+    with pytest.raises((TypeError, ValueError), match="maxim"):
+        run._metocean_statistics(dict(annual, maxima=[1, bad, 3]))
+    pot = _case("stats-pot-exponential-closed-form")["inputs"]
+    with pytest.raises((TypeError, ValueError), match="peak"):
+        run._metocean_statistics(dict(pot, peaks=[["2020-03-02", bad]]))
+
+
+@pytest.mark.parametrize("field", ["values", "thresholds"])
+def test_hourly_nanoseconds_are_not_measurements(field):
+    inputs = _case("stats-hours-below-year-boundary")["inputs"]
+    with pytest.raises((TypeError, ValueError), match=field):
+        run._metocean_statistics({**inputs, field: [np.timedelta64(3, "ns"), 4]})
+
+
+@pytest.mark.parametrize("duration", [np.nan, "NaT", timedelta(days=1), np.timedelta64(1, "D")])
+def test_declustering_requires_a_duration_string(duration):
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    with pytest.raises(ValueError, match="declustering"):
+        run._metocean_statistics(dict(inputs, declustering=duration))
+
+
+def test_negative_annual_maximum_is_preserved():
+    inputs = dict(_case("stats-annual-max-gumbel-seed-maxima")["inputs"],
+                  years=[2001, 2002, 2003, 2004], maxima=[-1, 0.2, 0.4, 0.6])
+    # Independent Gumbel MLE of the four supplied maxima, evaluated at F = 0.99.
+    assert run._metocean_statistics(inputs)()[100] == pytest.approx(2.804040, abs=1e-6)
+
+
+@pytest.mark.parametrize("stamp", ["18:00", "2022-09-01", "2023-01-01", "2020-01-01T12:00"])
+def test_peak_requires_unique_day_in_record(stamp):
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    with pytest.raises(ValueError, match="peak"):
+        run._metocean_statistics(dict(inputs, peaks=[*inputs["peaks"], [stamp, 2.0]]))
+
+
+@pytest.mark.parametrize("stamp", ["2020-W10", "2020W10", 20200302, np.datetime64("2020-03-02")])
+def test_peak_cannot_infer_a_day(stamp):
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    with pytest.raises(ValueError, match="complete peak date"):
+        run._metocean_statistics(dict(inputs, peaks=[*inputs["peaks"], [stamp, 2.5]]))
+
+
+@pytest.mark.parametrize("stamp", ["2020-W10-5", "2020W105", date(2020, 3, 6)])
+def test_explicit_friday_keeps_the_seventh_peak(stamp):
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    peaks = [*inputs["peaks"], [stamp, 2.5]]
+    levels = run._metocean_statistics(dict(inputs, peaks=peaks, first_year=np.int32(2020)))()
+    # Friday is five days after Sunday. All seven peaks survive declustering.
+    heights = [value for _, value in peaks]
+    scale = sum(heights) / len(heights) - min(heights)
+    assert levels[100] == pytest.approx(min(heights) + scale * math.log(7 * 100 / 3))
+
+
+def test_close_thresholds_keep_separate_counts():
+    case = dict(_case("stats-hours-below-year-boundary"))
+    case["inputs"] = dict(case["inputs"], thresholds=[2.5, 2.500001])
+    actual = run._run_adapter(case)
+    # The first 2021 sample equals 2.5 m and represents three hours.
+    assert actual["below_2.5_2021"] == 0
+    assert actual["below_2.500001_2021"] == 3
 
 
 def test_refusal_credit_needs_the_generator_to_refuse():
