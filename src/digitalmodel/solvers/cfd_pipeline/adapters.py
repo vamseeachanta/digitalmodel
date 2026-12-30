@@ -39,6 +39,9 @@ def box_profile(length: float, beam: float, depth: float):
         HullType,
     )
 
+    length = positive("length", length)
+    beam = positive("beam", beam)
+    depth = positive("depth", depth)
     offsets = [(0.0, beam / 2), (depth, beam / 2)]
     return HullProfile(
         name="box", hull_type=HullType.BARGE, source="cfd_pipeline box adapter",
