@@ -72,6 +72,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |
 | 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |
 | 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |
+| 47 | 2026-12-26 | Count the GSW-Python v3.6.23 seawater reference profiles (#7314) under Metocean. |
 
 Table 1. Register revision history.
 
@@ -132,6 +133,7 @@ Table 1. Register revision history.
 | Metocean | `data/regional_metocean/data.json` | json | 18 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
 | Metocean | `data/wave_scatter/data.json` | json | 15 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/seawater_properties/data.json` | json | 81 | seawater property rows | populated | citation_id per row resolved in sources.yml | none |
+| Metocean | `data/seawater_profiles/data.json` | json | 3 | seawater reference profiles | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/marine_growth/data.json` | json | 4 | marine growth zones | populated | citation_id per row resolved in sources.yml | none |
 | Standards crosswalk | `data/riser_database/standards_crosswalk.csv` | csv | 5 | rows | populated | wiki_path, code_id, registry_revision | none |
 | Vessels (drillship basis) | `data/vessels/processed/drillship_basis.json` | json | 50 | drillship dimension rows | populated | source block (repository, file, revision, SHA-256) | none |

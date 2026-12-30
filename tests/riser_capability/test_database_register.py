@@ -1432,6 +1432,15 @@ def test_anchor_implemented_row_without_source_id_stops_generation(builder, inpu
         builder.build_register(inputs)
 
 
+def test_seawater_profile_register_counts_casts_not_levels(builder):
+    path = "data/seawater_profiles/data.json"
+    profiles = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    row, = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert row["category"] == "Metocean"
+    assert row["count"] == len(profiles) == 3
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
 @pytest.mark.parametrize("locator", [None, "", " ", "wrong section", True, 0, [], {}])
 def test_anchor_requires_matching_locator(builder, tmp_path, locator):
     directory = tmp_path / "data/anchors"

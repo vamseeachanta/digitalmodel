@@ -79,6 +79,7 @@ INPUTS = (
     ("Metocean", "data/regional_metocean/data.json", "regions", "regions"),
     ("Metocean", "data/wave_scatter/data.json", "records", "buoy scatter diagrams"),
     ("Metocean", "data/seawater_properties/data.json", "records", "seawater property rows"),
+    ("Metocean", "data/seawater_profiles/data.json", "records", "seawater reference profiles"),
     ("Metocean", "data/marine_growth/data.json", "records", "marine growth zones"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
@@ -666,7 +667,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |",
              "| 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |",
              "| 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |",
-             "| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |", "",
+             "| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |",
+             "| 47 | 2026-12-26 | Count the GSW-Python v3.6.23 seawater reference profiles (#7314) under Metocean. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
