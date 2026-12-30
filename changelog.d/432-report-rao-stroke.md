@@ -1,0 +1,1 @@
+- Reject ambiguous report inputs and preserve previous deliveries on failure. Check wave response units, oblique ship yaw, both pump strokes and tower inertia inputs, and use circular stroke reversals for rod damping.

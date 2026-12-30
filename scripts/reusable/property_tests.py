@@ -248,6 +248,12 @@ def test_unit_scaling():
 def test_symmetry(value):
     assert scalar(-value) == pytest.approx({sign}scalar(value), abs=0, rel={rtol!r})
 """
+        if record["symmetry"] == "odd":
+            source += """
+
+def test_symmetry_at_zero():
+    assert scalar(0.0) == 0
+"""
     if record["array"]:
         source += f"""
 
