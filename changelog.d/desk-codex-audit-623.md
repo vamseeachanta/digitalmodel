@@ -1,0 +1,1 @@
+- The A01 catenary comparison accounts for water surface elevation and rejects unsupported seabed contact, incomplete geometry, invalid hose diameters, zero percentage references and negative touchdown distances.

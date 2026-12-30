@@ -45,8 +45,8 @@ def extract_a01_inputs(example_dir: Path | str = A01_EXAMPLE_DIR, line_name: str
 
     End A must hang off a vessel with zero orientation; its position is the
     vessel position plus the connection offset. End B must be ``Anchored``;
-    its z is taken relative to the seabed (the A01 value, 0.1778 m, equals
-    OD / 2). All sections must use one line type. Anything else raises
+    its z must put the hose in contact with the horizontal seabed (the A01
+    offset is OD / 2 = 0.1778 m). All sections must use one line type. Anything else raises
     ``ValueError``.
     """
     inc = Path(example_dir) / "includes"
@@ -58,32 +58,48 @@ def extract_a01_inputs(example_dir: Path | str = A01_EXAMPLE_DIR, line_name: str
         raise ValueError(f"line {line_name!r} not found in {inc}")
     line = lines[line_name]
     depth = validate.positive("WaterDepth", env["WaterDepth"])
+    if env.get("SeabedType", "Flat") != "Flat" or validate.finite("SeabedSlope", env.get("SeabedSlope", 0)) != 0:
+        raise ValueError("touchdown requires flat SeabedType and zero SeabedSlope")
+    seabed_z = validate.finite("WaterSurfaceZ", env.get("WaterSurfaceZ", 0)) - depth
     sections = line["LineType, Length, TargetSegmentLength"]
+    if not isinstance(sections, list) or any(not isinstance(row, list) or len(row) < 2 for row in sections):
+        raise ValueError("each section requires a line type and length")
     type_names = {row[0] for row in sections}
     if len(type_names) != 1:
         raise ValueError(f"one line type is required for a simple catenary, got {sorted(type_names)}")
     lt = line_types[type_names.pop()]
+    od = validate.positive("OD", lt["OD"])
+    bore = validate.in_range("ID", lt["ID"], 0, od, high_inclusive=False)
     lengths = [validate.positive("section length", row[1]) for row in sections]
     ends = line["Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
                 "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo"]
-    (conn_a, *off_a), (conn_b, *off_b) = ([row[0], *row[1:4]] for row in ends)
+    if not isinstance(ends, list) or len(ends) != 2 or any(not isinstance(row, list) or len(row) < 4 for row in ends):
+        raise ValueError("both Connection rows require a name and three coordinates")
+    (conn_a, *off_a), (conn_b, *off_b) = (row[:4] for row in ends)
     if conn_a not in vessels or conn_b != "Anchored":
         raise ValueError(f"expected End A on a vessel and End B anchored, got {conn_a!r}, {conn_b!r}")
     vessel = vessels[conn_a]
+    for field in ("Orientation", "InitialPosition"):
+        if not isinstance(vessel.get(field), list) or len(vessel[field]) != 3:
+            raise ValueError(f"vessel {field} requires three components")
     if any(validate.finite("vessel orientation", o) != 0.0 for o in vessel["Orientation"]):
         raise ValueError("vessel orientation must be zero")
     pos = [validate.finite("vessel position", p) for p in vessel["InitialPosition"]]
     end_a = [p + validate.finite("End A offset", o) for p, o in zip(pos, off_a)]
-    end_b = [validate.finite("End B x", off_b[0]), validate.finite("End B y", off_b[1]),
-             -depth + validate.finite("End B z above seabed", off_b[2])]
+    offset = validate.finite("End B z above seabed", off_b[2])
+    contact = lt.get("OuterContactDiameter")
+    diameter = od if contact is None else validate.positive("OuterContactDiameter", contact)
+    if not math.isclose(offset, diameter / 2):
+        raise ValueError("End B must lie one contact radius above the seabed")
+    end_b = [validate.finite("End B x", off_b[0]), validate.finite("End B y", off_b[1]), seabed_z + offset]
     return {
         "line_name": line_name,
         "water_depth_m": depth,
         "model_water_density_te_m3": validate.positive("Density", env["Density"]),
         "line_type": lt["Name"],
         "mass_per_length_te_m": validate.positive("MassPerUnitLength", lt["MassPerUnitLength"]),
-        "outer_diameter_m": validate.positive("OD", lt["OD"]),
-        "inner_diameter_m": validate.non_negative("ID", lt["ID"]),
+        "outer_diameter_m": od,
+        "inner_diameter_m": bore,
         "contents_density_te_m3": validate.non_negative("ContentsDensity", line["ContentsDensity"]),
         "section_lengths_m": lengths,
         "total_length_m": math.fsum(lengths),
@@ -127,7 +143,14 @@ def catenary_with_touchdown(submerged_weight: float, height: float, horizontal_s
 
 def _readback_value(record: dict, key: str) -> float | str:
     value = record.get(key)
-    return NOT_ESTABLISHED if value is None else validate.finite(key, value)
+    if value is None:
+        return NOT_ESTABLISHED
+    if key.startswith("touchdown_"):
+        return validate.positive(key, value)
+    tension = validate.finite(key, value)
+    if tension == 0:
+        raise ValueError(f"{key} must be nonzero for a percentage comparison")
+    return tension
 
 
 def _compare(open_source: float, readback: float | str, tolerance_pct: float, basis: float, criterion: str) -> dict:

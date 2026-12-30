@@ -2,9 +2,11 @@
 
 import json
 import math
+import shutil
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.riser import a01_statics_comparison as a01
 from digitalmodel.riser import catenary_touchdown as ct
@@ -115,3 +117,66 @@ def test_touchdown_domain_edges():
 def test_floating_line_is_refused():
     with pytest.raises(ValueError, match="floats"):
         a01.a01_statics_comparison(seawater_density=3.0)
+
+
+def _edit_example(tmp_path, filename, key, value):
+    includes = tmp_path / "includes"
+    shutil.copytree(a01.A01_EXAMPLE_DIR / "includes", includes)
+    path = includes / filename
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    item = next(iter(data.values()))
+    if isinstance(item, list):
+        item = item[0]
+    if key == "anchor":
+        ends = next(v for k, v in item.items() if k.startswith("Connection, ConnectionX"))
+        if value:
+            ends[1][1:4] = value
+        else:
+            ends[1] = ["Anchored"]
+    else:
+        item[key] = value
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
+def test_water_surface_sets_seabed_elevation(tmp_path):
+    _edit_example(tmp_path, "03_environment.yml", "WaterSurfaceZ", -5.0)
+    out = a01.a01_statics_comparison(1.025, example_dir=tmp_path)
+    # zB = -5 - 100 + 0.1778. With h = 97.3222 m the worked equations
+    # give H/w = 11.0057371743 m for s - x = 130 - 55 = 75 m.
+    assert out["inputs"]["end_b_m"][2] == pytest.approx(-104.8222)
+    top = out["quantities"]["top_effective_tension_kN"]
+    assert top["open_source"] == pytest.approx(1.30525938163 * (97.3222 + 11.0057371743))
+    assert top["difference_pct"] == pytest.approx(6.811792)
+    assert top["within_criterion"] is False
+
+
+@pytest.mark.parametrize("filename,key,value,field", [
+    ("03_environment.yml", "SeabedSlope", 10, "SeabedSlope"),
+    ("03_environment.yml", "SeabedType", "3D", "SeabedType"),
+    ("05_line_types.yml", "ID", 0.4, "ID"),  # OD = 0.3556 m
+    ("05_line_types.yml", "ID", 0.3556, "ID"),
+    ("06_vessels.yml", "Orientation", [], "Orientation"),
+    ("06_vessels.yml", "InitialPosition", [-35, 0], "InitialPosition"),
+    ("07_lines.yml", "anchor", [], "Connection"),
+    ("07_lines.yml", "anchor", [57, 0, 5], "End B"),  # contact centre is 0.1778 m above bed
+    ("07_lines.yml", "LineType, Length, TargetSegmentLength", [[]], "section"),
+    ("07_lines.yml", "LineType, Length, TargetSegmentLength", None, "section"),
+])
+def test_invalid_geometry_is_refused(tmp_path, filename, key, value, field):
+    _edit_example(tmp_path, filename, key, value)
+    with pytest.raises(ValueError, match=field):
+        a01.extract_a01_inputs(tmp_path)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("end_a_tension_kN", 0),
+    ("touchdown_horizontal_from_top_m", 0),
+    ("touchdown_arc_length_m", 0),
+    ("touchdown_horizontal_from_top_m", -1),
+    ("touchdown_arc_length_m", -1),
+])
+def test_unusable_comparison_reference_is_refused(tmp_path, key, value):
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps({"lines": {"Catenary Hose": {key: value}}}))
+    with pytest.raises(ValueError, match=key):
+        a01.a01_statics_comparison(1.025, readback_path=path)
