@@ -36,11 +36,12 @@ from digitalmodel.structural.analysis.wall_thickness import (
 )
 from digitalmodel.structural.analysis.wall_thickness_parametric import (
     _check_grid_size,
+    _format_wall_summary,
     _section_inputs,
     _von_mises_utilisation_grid,
 )
 from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive
-from digitalmodel.reporting.display import NOT_EVALUATED, format_result_table
+from digitalmodel.reporting.display import NOT_EVALUATED
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +146,8 @@ class PipelinePhase:
 
     def __post_init__(self):
         # Plots also consume phases directly, without constructing DesignLoads.
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("phase name must be nonempty text")
         for name in ("internal_pressure", "external_pressure"):
             object.__setattr__(self, name, non_negative(name, getattr(self, name)))
         for name in ("bending_moment", "effective_tension"):
@@ -294,7 +297,9 @@ class PhaseComparisonResult:
 # ---------------------------------------------------------------------------
 
 
-def _check_phase_request(phases, codes, safety_class):
+def _check_phase_request(pipe, phases, codes, safety_class):
+    if not isinstance(pipe, PipeDefinition):
+        raise TypeError("pipe must be a PipeDefinition")
     if not isinstance(phases, (list, tuple)) or not phases or not all(
         isinstance(p, PipelinePhase) for p in phases
     ):
@@ -303,6 +308,8 @@ def _check_phase_request(phases, codes, safety_class):
         isinstance(c, DesignCode) for c in codes
     ):
         raise ValueError("codes must contain at least one DesignCode and no other types")
+    if len(set(codes)) != len(codes):
+        raise ValueError("codes must be unique")
     if not isinstance(safety_class, SafetyClass):
         raise ValueError("safety_class must be a SafetyClass")
 
@@ -328,7 +335,7 @@ class PhaseAnalysisRunner:
         Returns:
             PhaseComparisonResult with one PhaseResult per combination.
         """
-        _check_phase_request(self.phases, self.codes, self.safety_class)
+        _check_phase_request(self.pipe, self.phases, self.codes, self.safety_class)
         geometry = self.pipe.to_geometry()
         material = self.pipe.to_material()
         factors = DesignFactors(safety_class=self.safety_class)
@@ -529,12 +536,13 @@ def plot_phase_tm_interaction(
 
     Each cell shows filled contour of utilisation with bold unity boundary
     and a red star at the operating point. Envelopes exist for API RP 1111
-    (von Mises screen) and DNV-ST-F101 (combined loading) only; cells for
-    any other code carry a "No T-M envelope implemented" note and no trace.
+    (von Mises screen on the wall less corrosion allowance) and DNV-ST-F101
+    (combined loading) only. Other codes carry a "No T-M envelope implemented"
+    note and no trace.
     """
     from digitalmodel.structural.analysis.wall_thickness_mt_report import end_thrust
 
-    _check_phase_request(phases, codes, safety_class)
+    _check_phase_request(pipe, phases, codes, safety_class)
     _check_grid_size(n_points)
     n_phases = len(phases)
     n_codes = len(codes)
@@ -569,18 +577,24 @@ def plot_phase_tm_interaction(
         cols=n_codes,
         subplot_titles=subplot_titles,
         horizontal_spacing=0.05,
-        vertical_spacing=0.06,
+        vertical_spacing=min(0.06, 0.5 / n_phases),
     )
+
+    if DesignCode.API_RP_1111 in codes:
+        # Keep nominal grid bounds, but use the remaining steel for
+        # stress and the corresponding bore for pressure end thrust.
+        t = pipe.to_geometry().t2
+        d_i = D - 2 * t
+        A = math.pi / 4 * (D**2 - d_i**2)
+        I_val = math.pi / 64 * (D**4 - d_i**4)
+        Z = I_val / (D / 2)
 
     for row_idx, phase in enumerate(phases, start=1):
         for col_idx, code in enumerate(codes, start=1):
             # Compute utilisation grid
             if code == DesignCode.API_RP_1111:
-                # Von Mises approach for API
                 p_net = phase.internal_pressure - phase.external_pressure
                 sigma_h = p_net * d_i / (2 * t)
-                I_val = math.pi / 64 * (D**4 - d_i**4)
-                Z = I_val / (D / 2)
                 sigma_allow = 0.72 * smys
                 # The operating point and grid axes use effective tension.
                 # The axial stress in the von Mises screen uses wall tension.
@@ -755,7 +769,7 @@ def generate_phase_report(
     # Summary table HTML
     # Utilisation keeps the digits that separate it from 1.000 beside a FAIL;
     # a missing value reads "not evaluated" (#5438).
-    table_html = format_result_table(summary_df).to_html(
+    table_html = _format_wall_summary(summary_df).to_html(
         index=False,
         classes="summary-table",
         na_rep=NOT_EVALUATED,
