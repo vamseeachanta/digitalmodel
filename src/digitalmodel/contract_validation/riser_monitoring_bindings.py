@@ -11,6 +11,8 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from .riser_exact_semantics import BASELINE_EQUALITIES
+
 INTERFACE_VERSION = "riser-monitoring-preflight/v1"
 
 
@@ -23,14 +25,9 @@ def _required_equalities(contract: Any) -> list[str] | None:
     fields = graph.get("required_baseline_equalities")
     if not isinstance(fields, list) or not fields:
         return None
-    if not all(
-        isinstance(field, str)
-        and (
-            field in {"HF_commit_sha", "operating_envelope_version"}
-            or re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*_sha256", field)
-        )
-        for field in fields
-    ) or len(fields) != len(set(fields)):
+    if not all(isinstance(field, str) for field in fields):
+        return None
+    if len(fields) != len(BASELINE_EQUALITIES) or set(fields) != set(BASELINE_EQUALITIES):
         return None
     return fields
 
@@ -55,7 +52,8 @@ def _validated_fields(
             {"code": "invalid_mapping", "field": "record", "source_role": role}
         )
         return set()
-    if record.get("schema_version") != INTERFACE_VERSION:
+    version = record.get("schema_version")
+    if not isinstance(version, str) or version != INTERFACE_VERSION:
         diagnostics.append(
             {
                 "code": "unsupported_schema_version",

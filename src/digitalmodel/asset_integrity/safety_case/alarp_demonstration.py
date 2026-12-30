@@ -183,8 +183,10 @@ def classify_risk(
     if thresholds is None:
         thresholds = ALARPThresholds()
     _require_finite(risk=risk)
-    if risk < 0:
-        raise ValueError("risk must be non-negative.")
+    if not 0 <= risk <= 1:
+        raise ValueError("risk must be an annual probability in [0, 1].")
+    if not isinstance(thresholds, ALARPThresholds):
+        raise ValueError("thresholds must be ALARPThresholds.")
 
     if risk >= thresholds.upper_intolerable:
         region = ALARPRegion.INTOLERABLE

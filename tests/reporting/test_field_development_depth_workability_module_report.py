@@ -80,6 +80,19 @@ def test_api_replay_matches_hand_calculation():
     assert_oracle(builder().calculate())
 
 
+def test_report_distinguishes_tieback_capacity_scaling():
+    from digitalmodel.field_development.depth_workability import depth_cost_schedule_envelope
+
+    # capex_estimator.py at 15 km interpolates (0.35 + 0.85) / 2 = USD 0.600 bn.
+    rows = depth_cost_schedule_envelope([1000, 2000], 80_000, 6, ["Subsea_Tieback"], 15)
+    assert [r.capex_usd_bn[1] for r in rows] == [round(0.600 * 0.8**0.4, 3)] * 2
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    method = page.split('id="s4"')[1].split('id="s5"')[0]
+    assert "Floating hosts" in method and "(Q / 100,000)<sup>0.6</sup>" in method
+    assert "Subsea tiebacks" in method and "(Q / 100,000)<sup>0.4</sup>" in method
+    assert "distance" in method and "no depth multiplier" in method
+
+
 def test_wrong_value_fails_oracle():
     data = builder().calculate()
     data["map"][1]["status"] = "optimal"  # TLP at 400 m is marginal

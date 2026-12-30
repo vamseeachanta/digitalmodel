@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/water_production.py: public API review of WaterProductionRates, water_rates_at_time and water_volume, worked by hand on one synthetic well (1,000 bbl/day plateau) and a watercut rising linearly from 0 to 0.5 over 1 MMbbl of oil: watercut 0.15, water 176.471 and liquid 1,176.471 bbl/day at 300 days; water volume 386,294.361 bbl over the curve and 172,944.473 bbl from 0.25 to 0.75 MMbbl. No defect found; no code change.",
+    "date": "2026-12-29",
+    "revision": "A"
+  }
+]

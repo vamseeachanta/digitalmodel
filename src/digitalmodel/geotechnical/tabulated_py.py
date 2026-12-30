@@ -26,6 +26,7 @@ remain outside this adapter. Existing axial table scaling is in
 ``py_curves.clay_tz``; its stress output is in kPa.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 import math
 
@@ -61,7 +62,7 @@ class TabulatedPYInputs:
                 raise ValueError(f"{name} must be a positive finite number")
         for name in ("displacement_ratios", "resistance_ratios"):
             value = getattr(self, name)
-            if value is None or isinstance(value, (str, bytes, int, float, complex)):
+            if value is None or isinstance(value, (str, bytes, int, float, complex, Mapping)):
                 raise ValueError(f"{name} must be an array of ratios")
             try:
                 object.__setattr__(self, name, tuple(value))
