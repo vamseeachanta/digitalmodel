@@ -150,6 +150,23 @@ def test_water_surface_sets_seabed_elevation(tmp_path):
     assert top["within_criterion"] is False
 
 
+def test_lateral_anchor_with_raised_water_surface_fails_tension_check(tmp_path):
+    _edit_example(tmp_path, "07_lines.yml", "anchor", [57, 30, 0.1778])
+    path = tmp_path / "includes" / "03_environment.yml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["Environment"].update(WaterSurfaceZ=4, WaterDepth=104)
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+    out = a01.a01_statics_comparison(1.025, example_dir=tmp_path)
+    # A01 with a 30 m lateral offset. At h = 92.3222 m, solving the worked
+    # equations for s - x = 130 - sqrt(55**2 + 30**2) gives H/w in metres.
+    a = 14.0201810765228
+    top = out["quantities"]["top_effective_tension_kN"]
+    assert top["open_source"] == pytest.approx(1.30525938163 * (92.3222 + a), rel=1e-9)
+    assert top["difference_pct"] == pytest.approx(4.85402526)
+    assert top["within_criterion"] is False
+
+
 def test_hang_off_above_water_cannot_pass_as_fully_submerged(tmp_path):
     includes = tmp_path / "includes"
     shutil.copytree(a01.A01_EXAMPLE_DIR / "includes", includes)

@@ -178,9 +178,13 @@ def a01_statics_comparison(seawater_density: float, gravity: float = 9.80665,
                            readback_path: Path | str = A01_READBACK) -> dict:
     """Top effective tension and touchdown of A01: open-source catenary against the readback.
 
-    ``seawater_density`` [te/m^3] is an explicit, assumed input (> 0);
-    ``gravity`` [m/s^2] defaults to standard gravity, also assumed. A
-    quantity the readback lacks is ``"not established"``, never filled.
+    ``seawater_density`` [te/m^3] and ``gravity`` [m/s^2] must be finite
+    positive reals giving positive submerged weight. Both are assumed.
+    ``example_dir`` supplies the A01 includes for `extract_a01_inputs`.
+    The rise and horizontal distance in the XY plane must admit touchdown.
+    ``readback_path`` supplies the JSON record for the hose. Supplied tension
+    must be finite and nonzero, and touchdown distances finite and positive.
+    Missing or null quantities return ``"not established"``.
     """
     rho = validate.positive("seawater_density", seawater_density)
     g = validate.positive("gravity", gravity)
@@ -192,8 +196,9 @@ def a01_statics_comparison(seawater_density: float, gravity: float = 9.80665,
             - area * inputs["outer_diameter_m"] ** 2 * rho)
     if not mass > 0.0:
         raise ValueError("the line floats: submerged weight must be positive")
-    (xa, _, za), (xb, _, zb) = inputs["end_a_m"], inputs["end_b_m"]
-    cat = catenary_with_touchdown(mass * g, za - zb, abs(xb - xa), inputs["total_length_m"])
+    (xa, ya, za), (xb, yb, zb) = inputs["end_a_m"], inputs["end_b_m"]
+    span = math.hypot(xb - xa, yb - ya)
+    cat = catenary_with_touchdown(mass * g, za - zb, span, inputs["total_length_m"])
     s = cat["suspended_length_m"]
     tdp = f"within {TOUCHDOWN_TOLERANCE_PCT_OF_SUSPENDED} % of suspended length (assumed)"
     top = _readback_value(record, "end_a_tension_kN")
