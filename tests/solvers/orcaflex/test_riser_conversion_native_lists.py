@@ -121,6 +121,40 @@ def test_axial_drag_on_scalar_cd_writes_native_list(tmp_path):
     assert "CdAxial" not in emitted
 
 
+@pytest.mark.parametrize("native", ["Cd", "Ca"])
+@pytest.mark.parametrize("cells", [[], [None, None, None], [None, None, 0.02]])
+def test_coefficient_list_requires_normal_value(native, cells):
+    with pytest.raises(ValueError, match=native):
+        upgrade_spec(_a01_with_cells(native, cells), DetectedModelType.RISER)
+
+
+def test_legacy_axial_drag_moves_to_editable_native_cell(tmp_path):
+    spec = _spec("a01_catenary_riser")
+    spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial=0.04)
+    upgraded = upgrade_spec(spec, DetectedModelType.RISER)
+    line_type = upgraded["riser"]["line_types"][0]
+    assert line_type["axial_drag_coefficient"] == 0.04
+    line_type["axial_drag_coefficient"] = 0.02
+    emitted = _generated(upgraded, tmp_path)["20_generic_objects.yml"]["LineTypes"][0]
+    assert emitted["Cd"] == [1.1, None, 0.02]
+    assert "CdAxial" not in emitted
+
+
+def test_stale_legacy_axial_drag_in_upgraded_fallback_is_rejected(tmp_path):
+    upgraded = upgrade_spec(_spec("a01_catenary_riser"), DetectedModelType.RISER)
+    upgraded["generic"]["line_types"][0]["properties"]["CdAxial"] = 0.04
+    upgraded["riser"]["line_types"][0]["axial_drag_coefficient"] = 0.02
+    with pytest.raises(ValueError, match="CdAxial"):
+        _generated(upgraded, tmp_path)
+
+
+def test_conflicting_legacy_axial_drag_is_rejected():
+    spec = _a01_with_cells("Cd", [1.1, None, 0.02])
+    spec["generic"]["line_types"][0]["properties"]["CdAxial"] = 0.04
+    with pytest.raises(ValueError, match="CdAxial"):
+        upgrade_spec(spec, DetectedModelType.RISER)
+
+
 def test_anisotropic_ei_rejected():
     spec = _spec("a01_catenary_riser")
     spec = deepcopy(spec)

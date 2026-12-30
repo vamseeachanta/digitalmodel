@@ -51,6 +51,30 @@ def _riser_line_type(**extra) -> dict:
     return RiserLineTypeBuilder(spec, BuilderContext()).build()["LineTypes"][0]
 
 
+@pytest.mark.parametrize("field", ["seabed_lateral_friction", "seabed_axial_friction"])
+@pytest.mark.parametrize("switch", ["yes", "off"])
+def test_riser_friction_rejects_yaml_switches(field, switch):
+    with pytest.raises(ValueError, match=field):
+        _riser_spec(**yaml.safe_load(f"{field}: {switch}"))
+    assert getattr(_riser_spec(**{field: 0}).riser.line_types[0], field) == 0.0
+
+
+@pytest.mark.parametrize("value", [-0.1, float("nan"), float("inf")])
+@pytest.mark.parametrize("field", ["seabed_lateral_friction", "seabed_axial_friction"])
+def test_riser_friction_edit_rejected(field, value):
+    line_type = _riser_spec().riser.line_types[0]
+    with pytest.raises(ValueError, match=field):
+        setattr(line_type, field, value)
+
+
+@pytest.mark.parametrize("value", [-0.1, float("nan"), float("inf")])
+def test_mooring_friction_edit_rejected(value):
+    segment = MooringSegment(type="chain", grade="R3", diameter=0.076, length=900)
+    with pytest.raises(ValueError, match="seabed_lateral_friction"):
+        segment.seabed_lateral_friction = value
+    assert segment.seabed_lateral_friction is None
+
+
 def test_riser_friction_default_unchanged():
     lt = _riser_line_type()
     assert lt["SeabedLateralFrictionCoefficient"] == 0.5

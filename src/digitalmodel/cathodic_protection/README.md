@@ -19,8 +19,9 @@ and returns exit code 1 for input, YAML, validation or calculation-range errors.
 The fixture uses arbitrary arithmetic inputs: 120 m2, 0.05 A/m2, coating fraction
 0.2, ten years, 1500 Ah/kg and utilisation 0.8. These are test inputs, not material
 or standard values. With the existing 365-day year convention, console output is
-1.2 A mean demand, 105120.0 Ah lifetime charge and 87.6 kg required net mass.
-Results are displayed to one decimal place; small values can round to zero.
+1.2 A mean demand, 105120 Ah lifetime charge and 87.6 kg required net mass.
+The runner displays up to ten significant digits. With only the area changed
+to 3.2 m², it reports 0.032 A, 2803.2 Ah and 2.336 kg.
 
 This is single-zone mean-demand and net-mass screening. The printed limitation
 requires further protection-potential, anode-resistance, current-output, count,

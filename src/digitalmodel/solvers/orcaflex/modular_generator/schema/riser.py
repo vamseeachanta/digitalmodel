@@ -36,7 +36,7 @@ class ConnectionType(str, Enum):
     LINE = "line"
 
 
-class RiserLineType(BaseModel):
+class RiserLineType(BaseModel, validate_assignment=True):
     """
     Line type definition for riser segments.
 
@@ -99,17 +99,25 @@ class RiserLineType(BaseModel):
     # docs/domains/orcaflex/generator-standards.md, "Uncited seabed friction
     # defaults".
     seabed_lateral_friction: float = Field(
-        default=0.5, ge=0,
+        default=0.5, ge=0, allow_inf_nan=False,
         description="Seabed lateral friction coefficient (default 0.5: uncited, "
         "unqualified for design use)",
     )
     seabed_axial_friction: float | None = Field(
-        default=None, ge=0, description="Seabed axial friction coefficient (~ = lateral)"
+        default=None, ge=0, allow_inf_nan=False,
+        description="Seabed axial friction coefficient (~ = lateral)"
     )
 
     # Stress calculation diameters (if different from geometry)
     stress_od: float | None = Field(default=None, gt=0, description="Stress calc OD (m)")
     stress_id: float | None = Field(default=None, ge=0, description="Stress calc ID (m)")
+
+    @field_validator("seabed_lateral_friction", "seabed_axial_friction", mode="before")
+    @classmethod
+    def reject_boolean_friction(cls, value):
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError("Seabed friction cannot be boolean")
+        return value
 
     @model_validator(mode="after")
     def validate_diameters(self) -> "RiserLineType":
@@ -462,13 +470,13 @@ class ClumpType(BaseModel):
     """
 
     name: str = Field(..., min_length=1, description="Clump type name")
-    mass: float = Field(..., ge=0, description="Mass (te)")
-    volume: float = Field(..., gt=0, description="Displaced volume (m3)")
-    height: float = Field(default=1.0, gt=0, description="Height (m)")
+    mass: float = Field(..., ge=0, allow_inf_nan=False, description="Mass (te)")
+    volume: float = Field(..., gt=0, allow_inf_nan=False, description="Displaced volume (m3)")
+    height: float = Field(default=1.0, gt=0, allow_inf_nan=False, description="Height (m)")
     drag_area: list[float] | None = Field(
         default=None, min_length=2, max_length=2, description="Drag area [normal, axial] (m2)"
     )
-    drag_coefficient: list[float] = Field(
+    drag_coefficient: list[Annotated[float, Field(ge=0)]] = Field(
         default=[0.6, 1.0], min_length=2, max_length=2, description="Cd [normal, axial]"
     )
     added_mass_coefficient: list[float] = Field(

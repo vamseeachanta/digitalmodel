@@ -115,6 +115,8 @@ def run_example(
     """
     if not all(math.isfinite(value) for value in (epsilon0, kappa)):
         raise ValueError("Imposed strain and curvature must be finite")
+    if not math.isfinite(mesh_area) or mesh_area <= 0:
+        raise ValueError("mesh_area must be finite and positive")
     output = Path(output_dir)
     steel = Material("Steel", 210_000.0, 0.3, 300.0, 1.0, "steelblue")
     concrete = Material("Concrete", 35_000.0, 0.2, 30.0, 1.0, "lightgrey")

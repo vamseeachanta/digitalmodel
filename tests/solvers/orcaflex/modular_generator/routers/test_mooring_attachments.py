@@ -99,6 +99,20 @@ def test_coefficients_are_the_cited_example_values(mooring):
         assert ct["added_mass_coefficient"] == [module["Ca"][0], module["Ca"][2]]
 
 
+@pytest.mark.parametrize("cell", [0, 1])
+def test_clump_rejects_negative_drag_coefficient(mooring, cell):
+    mooring["clump_types"][0]["drag_coefficient"][cell] = -0.1
+    with pytest.raises(ValidationError, match="drag_coefficient"):
+        _route(mooring)
+
+
+@pytest.mark.parametrize("field", ["mass", "volume", "height"])
+def test_clump_rejects_infinite_properties(mooring, field):
+    mooring["clump_types"][0][field] = float("inf")
+    with pytest.raises(ValidationError, match=field):
+        _route(mooring)
+
+
 def test_unknown_clump_type_rejected(mooring):
     data = copy.deepcopy(mooring)
     data["lines"][0]["attachments"][0]["clump_type"] = "Missing"

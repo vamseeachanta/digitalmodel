@@ -100,6 +100,8 @@ def _extract_scalars(obj: dict, fields: dict[str, str]) -> dict[str, Any]:
         value = effective[native]
         if field in _CELL_FIELDS and isinstance(value, list):
             _, index, width = _CELL_FIELDS[field]
+            if native in ("Cd", "Ca") and (not value or value[0] is None):
+                raise ValueError(f"{native} list requires a normal coefficient")
             if len(value) > width:
                 raise ValueError(f"Invalid {native} list: {value}")
             _check_isotropic(native, value)
@@ -114,6 +116,13 @@ def _extract_scalars(obj: dict, fields: dict[str, str]) -> dict[str, Any]:
         for generic_field, generic_native in TYPED_FIELD_MAP.items():
             if generic_native == native:
                 obj.pop(generic_field, None)
+    if "axial_drag_coefficient" in fields and "CdAxial" in properties:
+        legacy = properties.pop("CdAxial")
+        if "drag_coefficient" not in extracted:
+            raise ValueError("CdAxial requires a normal Cd")
+        if extracted.get("axial_drag_coefficient", legacy) != legacy:
+            raise ValueError("CdAxial conflicts with the axial Cd cell")
+        extracted["axial_drag_coefficient"] = legacy
     return extracted
 
 
@@ -192,6 +201,8 @@ def _restore_scalars(obj: dict, typed: Any, fields: dict[str, str]) -> None:
     than emitted as ``[~, ~, axial]``.
     """
     properties = obj.setdefault("properties", {})
+    if "axial_drag_coefficient" in fields and "CdAxial" in properties:
+        raise ValueError("Legacy CdAxial in riser fallback: upgrade the original generic input")
     obj["name"] = typed.name
     for field, native in fields.items():
         if field not in typed.model_fields_set:

@@ -44,7 +44,7 @@ class ChainGrade(str, Enum):
     R5 = "R5"
 
 
-class MooringSegment(BaseModel):
+class MooringSegment(BaseModel, validate_assignment=True):
     """Mooring line segment definition.
 
     Attributes:
@@ -71,7 +71,7 @@ class MooringSegment(BaseModel):
     axial_stiffness: float | None = Field(default=None, gt=0, description="EA override (kN)")
     segment_length: float = Field(default=5.0, gt=0, le=50, description="FE segment length (m)")
     seabed_lateral_friction: float | None = Field(
-        default=None, ge=0,
+        default=None, ge=0, allow_inf_nan=False,
         description="Seabed lateral friction; None uses the material default "
         "(chain 1.0, wire 0.5, polyester 0.3: uncited, unqualified for design use; #3989)",
     )
