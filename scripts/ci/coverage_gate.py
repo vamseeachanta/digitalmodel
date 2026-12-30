@@ -393,41 +393,39 @@ COMPARE_INPUTS = ("before", "after", "required-envs", "required-modules", "touch
 COMPARE_OPTIONS = (*COMPARE_INPUTS, "report", "commit", "kind", "help")
 
 
-def option_like(token):
-    """Mirror argparse: '-5', '-', '' and text with spaces are values, not options."""
-    return (token.startswith("-") and len(token) > 1 and " " not in token
-            and not re.fullmatch(r"-\d+|-\d*\.\d+", token))
-
-
 def locate(argv):
     """Return every value given to each compare option in argv, without exiting.
 
     Accepts any list of strings. An exact name or a unique abbreviation is read,
-    as argparse reads it; an ambiguous or unknown option and a bare option add
+    as argparse reads it. An ambiguous or unknown option and a bare option add
     nothing, so they neither stop recovery nor erase an earlier value.
     """
-    found, index = defaultdict(list), 0
-    while index < len(argv):
-        token = argv[index]
-        index += 1
+    found = defaultdict(list)
+    pending = None
+    for token in argv:
         if token == "--":
             break
-        if not token.startswith("--") or not option_like(token):
-            continue
-        name, equals, value = token[2:].partition("=")
-        matches = [name] if name in COMPARE_OPTIONS else [o for o in COMPARE_OPTIONS if o.startswith(name)]
-        if not equals:
-            if index == len(argv) or option_like(argv[index]):
+        if token.startswith("--"):
+            name, equals, value = token[2:].partition("=")
+            matches = [option for option in COMPARE_OPTIONS if option.startswith(name)]
+            if matches:
+                pending = matches[0] if len(matches) == 1 else None
+                if equals and pending:
+                    found[pending].append(value)
+                    pending = None
                 continue
-            value = argv[index]
-            index += 1
-        if len(matches) == 1 and name:
-            found[matches[0]].append(value)
+        # argparse recognizes attached options before treating spaced text as a value.
+        if pending and (not token.startswith("-") or token == "-" or " " in token
+                        or re.fullmatch(r"-\d+|-\d*\.\d+", token)):
+            found[pending].append(token)
+        pending = None
     return found
 
 
 def write_report(args, text):
-    """Write report text, protecting input paths supplied as strings or Paths.
+    """Write a string to args.report (Path), protecting string or Path inputs.
+
+    Optional paths may be absent. Selection directories supply only a shard list.
 
     Besides each current value, every value recorded in args.supplied (from
     locate) is protected, so a later repeated input cannot hide an earlier one.
@@ -440,13 +438,25 @@ def write_report(args, text):
             inputs.append(path)
             if name in ("before", "after") and path.is_dir():
                 inputs.append(path / "selected-shards.json")
+                if getattr(args, "kind", None) == "selection":
+                    continue
                 for env in path.iterdir():
                     if env.is_dir():
                         inputs.extend(env / filename for filename in EVIDENCE_FILES)
     report = args.report.resolve()
     exists = report.exists()
     for path in inputs:
-        if path.resolve() == report or (exists and path.exists() and report.samefile(path)):
+        conflict = path.resolve() == report
+        if exists and not conflict:
+            try:
+                conflict = report.samefile(path)
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            except PermissionError:
+                # A distinct, inaccessible path could still be a hard link.
+                if report.stat().st_nlink != 1:
+                    raise
+        if conflict:
             raise ValueError(f"--report conflicts with input {path}")
     args.report.write_text(text, encoding="utf-8")
 
@@ -540,7 +550,7 @@ def main():
             found = locate(sys.argv[2:])
             known = argparse.Namespace(supplied=found, report=Path(found["report"][-1]) if found["report"] else None,
                                        commit=(found["commit"] or ["unknown"])[-1],
-                                       **{n.replace("-", "_"): None for n in COMPARE_INPUTS})
+                                       kind=(found["kind"] or [None])[-1])
             if known.report:
                 try:
                     write_report(known, f"Coverage gate at {known.commit[:8]}: FAIL (invalid usage)\n")

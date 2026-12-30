@@ -231,6 +231,87 @@ def test_ambiguous_option_replaces_pass(tmp_path, extra, report_option):
     assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: FAIL (invalid usage)"
 
 
+@pytest.mark.parametrize("error", ["ambiguous", "bare", "preceding"])
+def test_attached_report_with_spaces_replaces_pass(tmp_path, error):
+    folder = FIXTURES / "saving"
+    report = tmp_path / "gate result.md"
+    args = ["compare", "--kind", "selection", "--before", folder / "before.json",
+            "--after", folder / "after.json", "--closure", folder / "closure.json",
+            "--commit", SHA, f"--report={report}"]
+    assert run(*args) == 0
+    assert report.read_text().splitlines()[0].endswith(": PASS")
+    if error == "preceding":
+        args.insert(-1, "--mapping")
+    else:
+        args.extend(["--required", "x"] if error == "ambiguous" else ["--mapping"])
+    assert run(*args) == 2
+    assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: FAIL (invalid usage)"
+
+
+@pytest.mark.parametrize("extra", [[], ["--kind", "typo"]])
+def test_attached_repeated_input_with_spaces_is_protected(tmp_path, extra):
+    folder = FIXTURES / "saving"
+    original = (folder / "closure.json").read_bytes()
+    earlier = tmp_path / "old closure.json"
+    earlier.write_bytes(original)
+    code = run("compare", f"--closure={earlier}", "--kind", "selection",
+               "--before", folder / "before.json", "--after", folder / "after.json",
+               "--closure", folder / "closure.json", "--report", earlier, "--commit", SHA, *extra)
+    assert earlier.read_bytes() == original
+    assert code == 2
+
+
+@pytest.mark.parametrize("extra", [[], ["--mapping"]])
+def test_selection_does_not_list_environments(tmp_path, monkeypatch, extra):
+    folder = FIXTURES / "saving"
+    report = tmp_path / "result.md"
+    args = [str(GATE), "compare", "--kind", "selection", "--before", str(folder / "before.json"),
+            "--after", str(folder / "after.json"), "--closure", str(folder / "closure.json"),
+            "--commit", SHA, "--report", str(report)]
+    monkeypatch.setattr(sys, "argv", args)
+    assert gate.main() == 0
+    assert report.read_text().splitlines()[0].endswith(": PASS")
+
+    blocked = tmp_path / "blocked"
+    blocked.mkdir()
+    iterdir = Path.iterdir
+
+    def deny_listing(path):
+        if path == blocked:
+            raise PermissionError(path)
+        return iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", deny_listing)
+    args[args.index("--before") + 1] = str(blocked)
+    args.extend(extra)
+    if extra:
+        with pytest.raises(SystemExit) as exc:
+            gate.main()
+        assert exc.value.code == 2
+    else:
+        assert gate.main() == 2
+    reason = "invalid usage" if extra else "invalid input"
+    assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: FAIL ({reason})"
+
+
+def test_selection_cannot_stat_shard_list(tmp_path, monkeypatch):
+    blocked = tmp_path / "blocked"
+    blocked.mkdir()
+    report = tmp_path / "result.md"
+    report.write_text("PASS\n")
+    stat = Path.stat
+
+    def deny_stat(path, *args, **kwargs):
+        if path == blocked / "selected-shards.json":
+            raise PermissionError(path)
+        return stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", deny_stat)
+    args = SimpleNamespace(kind="selection", before=blocked, report=report)
+    gate.write_report(args, "FAIL (invalid input)\n")
+    assert report.read_text() == "FAIL (invalid input)\n"
+
+
 @pytest.mark.parametrize("repeat", [["--before"], ["--before", ""], ["--before="], ["--bef", ""]])
 @pytest.mark.parametrize("complete", [False, True])
 def test_missing_repeated_input_preserves_evidence(tmp_path, repeat, complete):
