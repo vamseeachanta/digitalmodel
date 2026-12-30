@@ -379,6 +379,7 @@ def read_aqwa_basis(
     notes: list[str] = []
     several = len(present) > 1
     block: int | None = None
+    block_name: str | None = None
 
     for raw in lines:
         line = raw.rstrip()
@@ -386,9 +387,11 @@ def read_aqwa_basis(
         header = _block_structure(raw)
         if header is not False:
             block = header
+            named = _BLOCK_HEADER.match(raw.rstrip("\r\n"))
+            block_name = named.group(1) if named else None
             continue
         if _is_block_end(raw):
-            block = None
+            block = block_name = None
             continue
         if body.startswith("*"):
             if "Unit System" in line:
@@ -454,7 +457,11 @@ def read_aqwa_basis(
             if stray:
                 refuse()
             waterline = v[-1] if v else None
-        elif keyword in ("HRTZ", "FREQ", "PERD", "DIRN") and mine and raw[20:].strip():
+        # The grid is Deck 6 (FDRn). A Deck 7 (WFSn) record that names a
+        # frequency refers to an existing one (AQWA Reference Manual 2025 R2,
+        # section 11.5.1) and must not extend the grid.
+        elif (keyword in ("HRTZ", "FREQ", "PERD", "DIRN") and mine and raw[20:].strip()
+              and block_name in (None, "FDR")):
             if stray:
                 refuse()
             if keyword == "DIRN":

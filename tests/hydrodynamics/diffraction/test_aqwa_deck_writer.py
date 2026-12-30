@@ -226,3 +226,12 @@ def test_refuse_nonpositive_grid(tmp_path, keyword, value):
     deck.write_text(f"          FDR1\n     1{keyword}    1    1{value:10}\n END\n")
     with pytest.raises(ValueError, match="positive"):
         read_aqwa_basis(deck)
+
+
+def test_deck7_frequency_reference_keeps_grid(tmp_path):
+    from math import pi
+
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n     1HRTZ    1    1       0.1\n END\n"
+                    "          WFS1\n      HRTZ         1       0.1\n END\n")
+    assert read_aqwa_basis(deck).frequencies_rad_s == pytest.approx([2 * pi * 0.1])
