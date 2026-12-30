@@ -239,7 +239,6 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         if not isinstance(data, dict) or "records" not in data:
             raise ValueError(f"{relative}: has no records array")
         records = array(data["records"], selector)
-        count = inventory.record_count(path)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = record_fields(schema)
@@ -268,14 +267,21 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 if unresolved:
                     raise ValueError(f"{relative}: {name} citation_ids {unresolved} are not in sources.yml")
             provenance = "citation_ids per row resolved in sources.yml"
+        # Preserve the row-specific citation errors before checking catalogue shape.
+        count = inventory.record_count(path)
     elif selector == "rules":
         data = read_json(root, relative)
         records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        if not isinstance(sources, dict) or not isinstance(sources.get("citations"), dict):
+            raise ValueError(f"{relative}: sources.yml citations must be a mapping")
+        schema = read_json(root, str(Path(relative).with_name("schema.json")))
+        citation = Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/citation"})
         for row in records:
-            if row["citation_id"] not in sources["citations"]:
-                raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
+            key = row.get("citation_id")
+            if not isinstance(key, str) or not citation.is_valid(sources["citations"].get(key)):
+                raise ValueError(f"{relative}: {row['id']} citation_id {key!r} has no valid citation in sources.yml")
         provenance = "citation_id per row resolved in sources.yml"
     elif selector == "regions":
         records = array(read_json(root, relative)[selector], selector)
@@ -696,8 +702,11 @@ def render(register: dict) -> dict[str, bytes]:
 def main(argv: list[str], root: Path = ROOT) -> int:
     outputs = render(build_register(root))  # Validate every input before replacing outputs.
     for name in outputs:
-        if not (root / name).resolve().is_relative_to(root.resolve()):
+        path = root / name
+        if not path.resolve().is_relative_to(root.resolve()):
             raise ValueError(f"{name}: path resolves outside the repository")
+        if path.is_symlink() or (path.exists() and path.stat().st_nlink > 1):
+            raise ValueError(f"{name}: refusing linked register output")
     if "--check" in argv:
         stale = [name for name, content in outputs.items() if not (root / name).is_file() or (root / name).read_bytes() != content]
         for name in stale:

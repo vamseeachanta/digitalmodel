@@ -430,3 +430,45 @@ def test_missing_module_value_is_a_mismatch(monkeypatch):
     result = fp.tool_check([case])
     assert result["numbers_compared"] == 4
     assert len(result["mismatches"]) == 1
+
+
+@pytest.mark.parametrize("duration", [np.timedelta64(500, "ns"), np.timedelta64(500, "s"),
+                                      np.timedelta64("NaT")])
+def test_duration_is_neither_depth_nor_iteration_count(duration):
+    with pytest.raises(ValueError, match="depth_m"):
+        fp.cell(20, 450, 1, duration)
+    with pytest.raises(ValueError, match="iters"):
+        fp.dt_below_crossing(lambda x: 6 / x, iters=duration)
+
+
+@pytest.mark.parametrize("axis", [b"1000", bytearray(b"1000"), memoryview(b"1000")])
+def test_binary_axis_cannot_give_a_shallow_water_pass(axis):
+    # Table 4. At 1000 m the water pressure exceeds the DNV design resistance.
+    assert fp.cell(20, 450, 1, 1000)["dnv_arrestor_needed"]
+    with pytest.raises(ValueError, match="depth_m"):
+        fp.build_table([20], [450], [1], axis, refine=False)
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).eps == np.finfo(float).eps,
+                    reason="longdouble has no extra precision")
+@pytest.mark.parametrize("axis,value", [("alpha_fab", np.nextafter(np.longdouble(1), 2)),
+                                        ("depth_m", np.nextafter(np.longdouble(0), -1))])
+def test_wide_inputs_cannot_round_into_range(axis, value):
+    point = dict(D_t=20, smys_mpa=450, alpha_fab=1, depth_m=500)
+    with pytest.raises(ValueError, match=axis):
+        fp.cell(**{**point, axis: value})
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).eps == np.finfo(float).eps,
+                    reason="longdouble has no extra precision")
+def test_wide_diameter_ratio_inside_open_interval():
+    for limit in (15, 45):
+        inside = np.nextafter(np.longdouble(limit), 30)
+        assert fp.cell(inside, 450, 1, 500)["in_dnv_dt_range"]
+
+
+@pytest.mark.parametrize("change", [{"in_dnv_dt_range": True}, {"sub_arrestors_required": 1}])
+def test_invalid_propagation_flags_cannot_pass(change):
+    table = fp.build_table([50], [450], [1], [100], refine=False)
+    table[0].update(change)
+    assert not check(table, fp.invariants()).ok
