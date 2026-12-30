@@ -1,0 +1,1 @@
+- F105 soil stiffness rejects NumPy durations. The suction caisson matrix rejects a lid at the waterline and fails the installation screen at exact soil plug contact.
