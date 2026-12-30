@@ -20,3 +20,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_well_barriers_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+A rebuild checks the four existing files and the exact manifest bytes before
+writing. For an incomplete or edited report, choose a fresh output directory.
+
+## Continual improvement
+
+Compare synchronized and independent proof-test intervals for series events.

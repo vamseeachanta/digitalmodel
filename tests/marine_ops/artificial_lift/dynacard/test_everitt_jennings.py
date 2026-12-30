@@ -349,3 +349,21 @@ class TestEffectiveRodDensity:
         assert _effective_density_lb_ft3(
             RodSection(diameter=0.75, length=1000.0)
         ) == pytest.approx(490.0)
+
+
+def test_flat_reversal_across_period_boundary():
+    # Synthetic closed card. The unshifted 50/50 split gives the reference
+    # downstroke force at sample 75. Changing the time origin preserves it.
+    position = 1 - np.cos(np.arange(100) * np.pi / 50)
+    position[49:52] = 2
+    for shift in (0, 50, 49, 51):
+        x = np.roll(position, shift)
+        card = EverittJenningsSolver(n_nodes=101, smooth_window=0).solve(
+            np.r_[x, x[0]], np.full(101, 31103.82), RodString([.02], [1000]),
+            10, .04, .062, 1000, damping=[.1, 1],
+        )
+        if shift == 0:
+            reference = card.diagnostic_load[:-1]
+        np.testing.assert_allclose(np.roll(card.diagnostic_load[:-1], -shift), reference, atol=1e-5)
+        assert card.load[(75 + shift) % 100] == pytest.approx(12520.41, abs=.02)
+        assert card.load[(25 + shift) % 100] == pytest.approx(9747.95, abs=.02)

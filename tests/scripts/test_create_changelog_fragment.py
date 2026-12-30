@@ -101,6 +101,26 @@ def test_checker_failure_leaves_only_original_file(directory: Path) -> None:
     assert invalid.read_bytes() == b"# invalid\n"
 
 
+def test_checker_failure_preserves_concurrent_replacement(directory: Path, monkeypatch) -> None:
+    from scripts.reusable import create_changelog_fragment as creator
+
+    target = directory / "123-sample-check.md"
+    replacement = directory.parent / "approved.md"
+    approved = b"- Another approved note.\n"
+    replacement.write_bytes(approved)
+    (directory / "other.md").write_bytes(b"# invalid\n")
+    read_fragments = creator.checker.read_fragments
+
+    def replace_during_validation(path):
+        replacement.replace(target)
+        return read_fragments(path)
+
+    monkeypatch.setattr(creator.checker, "read_fragments", replace_during_validation)
+    with pytest.raises(creator.checker.FragmentError, match="other.md"):
+        creator.create_fragment(directory.parent, directory.parent / "change.yaml", dry=False)
+    assert target.read_bytes() == approved
+
+
 def test_refuse_redirected_output_directory(directory: Path) -> None:
     outside = directory.rename(directory.parent / "outside")
     directory.symlink_to(outside, target_is_directory=True)
