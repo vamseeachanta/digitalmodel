@@ -66,7 +66,17 @@ def test_module_docstring_states_the_seed_nylon_density():
     assert "1140 kg/m^3" in rope.__doc__
 
 
-# ---- point 2: impossible spread layouts --------------------------------------
+# ---- point 2: spread generator restrictions --------------------------------------
+
+def test_spread_generator_excludes_initial_elastic_extension():
+    segment = rope.rope_segment("polyester", 76, length_m=870)
+    assert math.hypot(860, 190) / 870 - 1 == pytest.approx(0.012343, abs=1e-6)
+    with pytest.raises(ValueError, match="shorter than"):
+        rope.spread_case(segment, water_depth_m=200, fairlead_z_m=-10, **LAYOUT)
+    doc = " ".join(rope.spread_case.__doc__.split())
+    assert "initial elastic extension" in doc
+    assert "impossible" not in doc
+
 
 def test_rope_shorter_than_the_anchor_to_fairlead_distance_is_refused():
     assert math.hypot(860.0, 190.0) == pytest.approx(880.74, abs=0.01)

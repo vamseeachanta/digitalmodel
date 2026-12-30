@@ -755,6 +755,8 @@ def lookup_towline(table: Table, outputs: Optional[Sequence[str]] = None,
     to plain floats. Python and NumPy booleans, None, text and NaN or infinity
     and values outside the physical domain raise a ``ValueError`` naming the
     input. Valid off-grid points are flagged.
+    Between nodes, evaluate gear requirements at the actual pull and capacity
+    and take the beam resultant from the interpolated force components.
     Read verdicts from the result flags. They cannot be interpolated.
     """
     if outputs is not None and (
@@ -767,4 +769,20 @@ def lookup_towline(table: Table, outputs: Optional[Sequence[str]] = None,
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
         clean[a] = _input(a, point[a])
-    return lookup(table, clean, outputs)
+    name = table.meta.get("table")
+    requested = outputs or table.outputs
+    beam_resultant = name == "drift_beam" and "resultant_n" in requested
+    columns = [*requested, "towline_load_n", "side_force_n"] if beam_resultant else outputs
+    result = lookup(table, clean, columns)
+    if beam_resultant:
+        values = result.values
+        values["resultant_n"] = math.hypot(values["towline_load_n"], values["side_force_n"])
+        result.values = {key: values[key] for key in requested}
+    elif name in ("gear", "gear_check") and not result.outside_grid:
+        # The factor times pull is piecewise quadratic. Interpolating the
+        # product can undersize the line, and utilisation varies as 1/capacity.
+        if any(clean[a] not in table.axes[a] for a in table.inputs):
+            cell = gear_cell if name == "gear" else gear_check_cell
+            exact = cell(**clean)
+            result.values = {key: exact[key] for key in result.values}
+    return result

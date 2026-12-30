@@ -82,6 +82,7 @@ class HullSpec(_DerivedDisplacement):
         gt=0,
         description="Displacement (t); derived from hull geometry if not given",
     )
+    midship_coefficient: Optional[StrictFloat] = Field(None, gt=0, le=1)
     displacement_derived: bool = Field(
         False,
         description="True when displacement_tonnes was computed, not supplied",
@@ -246,6 +247,7 @@ class PassingShipDimensions(_DerivedDisplacement):
         gt=0,
         description="Displacement (t); derived if not given",
     )
+    midship_coefficient: Optional[StrictFloat] = Field(None, gt=0, le=1)
     displacement_derived: bool = Field(
         False,
         description="True when displacement_tonnes was computed, not supplied",

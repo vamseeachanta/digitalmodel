@@ -562,3 +562,58 @@ def test_published_summary_matches_the_independent_grid_and_sample_counts():
     assert probes["rows_with_in_line_window"] == 3 * 3 * 3 * 200
     assert probes["module_limit_longer_than_check"] == 0
     assert 0 <= probes["finite_module_limit_at_tangency"] <= 27
+
+
+def test_decimal_span_at_frequency_boundary():
+    # 49,784 mm / 355.6 mm = 140. The length screen passes independently.
+    row = fs.free_span_cell(49.784, .3556, 0, 1.5, .05, 0)
+    assert row["pass_pp"] and row["L_over_D"] == 140
+    assert row["beyond_L_D_140"]
+    assert not fs.free_span_cell(49.783, .3556, 0, 1.5, .05, 0)["beyond_L_D_140"]
+
+
+def test_half_precision_gap_keeps_cross_flow_root():
+    # As in spot 4, with psi = (4 + 1.25 * .5)/5 and D = 1 m.
+    EI, mass, _ = _section(1., .5)
+    a = 9.87 / (2 * math.pi) * math.sqrt(EI / mass)
+    # NumPy 1.26 offers the NumPy 2 scalar rules as an opt-in.
+    previous = np._get_promotion_state() if hasattr(np, "_get_promotion_state") else None
+    try:
+        if previous is not None:
+            np._set_promotion_state("weak")
+        for u in (.001, .00001):
+            expected = math.sqrt(a * 2.3125 / (1.4 * u))
+            result = fs.independent_limits(1., 0, np.float16(.5), u, 0, "pp")
+            assert result["L_CF_check"] == pytest.approx(expected, rel=1e-12)
+    finally:
+        if previous is not None:
+            np._set_promotion_state(previous)
+
+
+def test_empty_flow_rejected_before_caching():
+    with pytest.raises(ValueError, match="Uc"):
+        fs.independent_limits(.3, 0, 1.5, [], 0, "pp")
+
+
+@pytest.mark.parametrize("bad", [None, b"0"])
+def test_grid_and_probe_axes_require_numeric_sequences(bad):
+    grid = {k: [v] for k, v in R3_IL_POINT.items()}
+    with pytest.raises(ValueError, match="Uc"):
+        fs.build_allowable_table(dict(grid, Uc=bad))
+    with pytest.raises(ValueError, match="od_m"):
+        fs.tangency_probes(bad, [1.5], n=1)
+
+
+def test_duration_is_neither_length_nor_count():
+    tick = np.timedelta64(1)
+    assert fs.lookup_check(R3_IL_POINT, {"L_allow_pp": tick})
+    with pytest.raises(ValueError, match="n must"):
+        fs.tangency_probes([.3], [1.5], n=tick)
+    for name in ("max_passes", "max_cells"):
+        with pytest.raises(ValueError, match=name):
+            fs.build_allowable_table({k: [v] for k, v in R3_IL_POINT.items()}, **{name: tick})
+
+
+def test_missing_support_rejected_before_tangency_calculation():
+    with pytest.raises(ValueError, match="key"):
+        fs.il_tangency_speed(.3, 1.5, "")
