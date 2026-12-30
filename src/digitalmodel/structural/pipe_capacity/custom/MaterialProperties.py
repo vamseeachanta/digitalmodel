@@ -19,15 +19,25 @@ class MaterialProperties:
     def __init__(self, cfg):
         self.cfg = cfg
 
-    def evaluate_material_properties(self):
-        # Check both pipes before setup or mass evaluation can write to cfg.
-        for pipe_flag in ("Outer_Pipe", "Inner_Pipe"):
-            if self.cfg[pipe_flag] is None:
-                continue
-            for condition in self.cfg["Design"]:
-                for codes in condition["Code"]:
+    def check_temperature_routes(self):
+        """Require a routed Code string for each active pipe in every design row."""
+        design = self.cfg.get("Design") if isinstance(self.cfg, dict) else None
+        if not isinstance(design, (list, tuple)) or not design:
+            raise ValueError("Design must contain load conditions with Code entries")
+        pipes = [key for key in ("Outer_Pipe", "Inner_Pipe") if self.cfg.get(key) is not None]
+        for condition in design:
+            rows = condition.get("Code") if isinstance(condition, dict) else None
+            if not isinstance(rows, (list, tuple)) or not rows:
+                raise ValueError("Each design condition requires Code entries")
+            for codes in rows:
+                for pipe_flag in pipes:
+                    if not isinstance(codes, dict) or pipe_flag not in codes:
+                        raise ValueError(f"Missing Code for {pipe_flag}")
                     self.temperatureDerating({"Code": codes[pipe_flag]})
 
+    def evaluate_material_properties(self):
+        """Evaluate the configured pipes only after all design codes pass routing."""
+        self.check_temperature_routes()
         if self.cfg["Outer_Pipe"] is not None:
             self.get_material_properties(pipe_flag="Outer_Pipe")
             self.set_up_temperature_derating(pipe_flag="Outer_Pipe")
@@ -56,7 +66,12 @@ class MaterialProperties:
             )
 
     def temperatureDerating(self, data):
-        code = data["Code"]
+        """Set a unit factor for a dict with a supported, non-DNV Code string.
+
+        The router has no DNV temperature correction. Even a mixed selector
+        can activate the downstream DNV wall checks, so refuse it here.
+        """
+        code = data.get("Code") if isinstance(data, dict) else None
         if not isinstance(code, str):
             raise ValueError(f"Code {code!r} must be a string")
         if code == "Other":
@@ -66,7 +81,7 @@ class MaterialProperties:
                 "former curve has no documented source; see DNV-OS-F101 (October 2013), "
                 "Figure 2 for C-Mn de-rating. No replacement calculation is provided."
             )
-        if not any(family in code for family in ROUTED_FAMILIES):
+        if "DNV" in code.upper() or not any(family in code for family in ROUTED_FAMILIES):
             raise ValueError(f"no temperature de-rating route for Code {code!r}")
         data["temperature_derating"] = 1
         return data

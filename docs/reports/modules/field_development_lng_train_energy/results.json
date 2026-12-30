@@ -22,6 +22,8 @@
     "overflow_fuel_rate": "ValueError: fuel mass rate must be finite, got inf",
     "overflow_lng_rate": "ValueError: LNG rate must be finite, got inf",
     "overflow_storage": "ValueError: storage hours must be finite, got inf",
+    "run_inputs_bare_value": "ValueError: cargo_m3 must be an object with 'value' and 'source', got 173000.0",
+    "run_inputs_missing_keys": "ValueError: input set is missing: tanks, cargo_m3",
     "run_inputs_source_none": "TypeError: source must be text, got NoneType",
     "source_none": "TypeError: source must be text, got NoneType",
     "stream_days_367": "ValueError: stream_days cannot exceed a year"

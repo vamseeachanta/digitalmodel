@@ -126,6 +126,9 @@ def coating_breakdown_factor(
     float
         Coating breakdown factor at time t (dimensionless).
     """
+    for name, fraction in (("fc_i", fc_i), ("fc_f", fc_f)):
+        if isinstance(fraction, bool) or not 0 <= fraction <= 1:
+            raise ValueError(f"{name} must be a fraction in [0, 1]")
     if T_design_years <= 0.0:
         raise ValueError(f"T_design_years must be positive, got {T_design_years!r}")
     if fc_f < fc_i:
@@ -156,6 +159,9 @@ def pipeline_current_demand(
     float
         Protection current demand [A].
     """
+    for name, dimension in (("D", D), ("L", L)):
+        if isinstance(dimension, bool) or not math.isfinite(dimension) or dimension <= 0:
+            raise ValueError(f"{name} must be finite and positive")
     return kernel.current_demand(math.pi * D * L, ic_mA_m2 / _MA_PER_A, fc)
 
 
@@ -290,6 +296,8 @@ def check_protection_potential(
         {"pass": bool, "potential": float, "criterion_min": float,
          "criterion_max": float}
     """
+    if not isinstance(anaerobic, bool):
+        raise ValueError("anaerobic must be boolean")
     minimum = PROTECTION_POTENTIAL_MIN_ANAEROBIC if anaerobic else PROTECTION_POTENTIAL_MIN
     if ReferenceElectrode(reference_electrode) in TABLE_1_ELECTRODES:
         criterion_min, criterion_max = minimum, PROTECTION_POTENTIAL_MAX
@@ -301,7 +309,7 @@ def check_protection_potential(
         criterion_max = convert_potential(
             PROTECTION_POTENTIAL_MAX, "Ag/AgCl/seawater", reference_electrode, **options,
         )
-    if not math.isfinite(measured_V_AgAgCl):
+    if isinstance(measured_V_AgAgCl, bool) or not math.isfinite(measured_V_AgAgCl):
         raise ValueError("measured potential must be finite volts")
     is_protected = within_limit(criterion_max, measured_V_AgAgCl) and within_limit(
         measured_V_AgAgCl, criterion_min

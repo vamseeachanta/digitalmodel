@@ -337,7 +337,8 @@ def test_negative_ac_voltage_rejected_at_input():
 
 
 def _ac(**kw: float) -> StrayCurrentInput:
-    return StrayCurrentInput(interference_type=InterferenceType.AC_POWERLINE, **kw)
+    return StrayCurrentInput(interference_type=InterferenceType.AC_POWERLINE,
+                             cathodically_protected=True, protection_potentials_satisfied=True, **kw)
 
 
 def test_ac_low_density_passes():
@@ -415,3 +416,70 @@ def test_drainage_bond_ohms_law():
 def test_drainage_bond_input_validation(args, match):
     with pytest.raises(ValueError, match=match):
         design_drainage_bond(*args, experimental=True)
+
+
+def _coupon(**changes):
+    inputs = dict(interference_type="ac_powerline", soil_resistivity_ohm_m=30,
+                  ac_voltage_V=14, dc_current_density_A_m2=2,
+                  cathodically_protected=True, protection_potentials_satisfied=True)
+    return StrayCurrentInput(**(inputs | changes))
+
+
+@pytest.mark.parametrize("missing", ["cathodically_protected", "protection_potentials_satisfied"])
+def test_ac_scope(missing):
+    p = _coupon(dc_current_density_A_m2=0, **{missing: False})
+    with pytest.raises(ValueError, match="protection"):
+        assess_stray_current(p, experimental=True)
+
+
+def test_ac_reference_coupon():
+    p = _coupon(holiday_diameter_m=0.05, pipeline_od_m=0.5)
+    result = assess_stray_current(p, experimental=True)
+    # Brenna et al., section 3. Use the 1 cm² coupon for acceptance.
+    assert not result.passes
+    assert result.ac_current_density_A_m2 == pytest.approx(105.315, abs=0.001)
+    assert result.ac_dc_ratio == pytest.approx(52.658, abs=0.001)
+    assert result.holiday_current_density_A_m2 == pytest.approx(23.767, abs=0.001)
+
+
+def test_ac_threshold():
+    p = _coupon(ac_voltage_V=3.9880211645374106, dc_current_density_A_m2=0.5)
+    result = assess_stray_current(p, experimental=True)
+    assert result.ac_current_density_A_m2 == pytest.approx(30)
+    assert result.ac_dc_ratio == pytest.approx(60)
+    assert not result.passes
+
+
+@pytest.mark.parametrize("bad", [float("nan"), -1])
+def test_updated_measurement(bad):
+    p = _coupon()
+    with pytest.raises(ValueError):
+        p.dc_current_density_A_m2 = bad
+    with pytest.raises(ValueError):
+        assess_stray_current(p.model_copy(update={"dc_current_density_A_m2": bad}),
+                             experimental=True)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("dc_current_density_A_m2", float("inf")), ("measured_shift_mV", -float("inf")),
+    ("allowable_shift_mV", float("inf")), ("dc_current_density_A_m2", False),
+])
+def test_real_measurement(field, value):
+    with pytest.raises(ValueError):
+        _coupon(**{field: value})
+
+
+def test_bond_current():
+    with pytest.raises(ValueError):
+        sc.design_drainage_bond(True, 2, 0.1, experimental=True)
+
+
+@pytest.mark.parametrize("offset,current", [(float("inf"), 10), (0, float("nan")), (0, None)])
+def test_signed_source_inputs(offset, current):
+    with pytest.raises(ValueError):
+        sc.point_source_shift_mV(offset, current, 100, 100, 0.0001, experimental=True)
+
+
+def test_bond_opt_in():
+    with pytest.raises(ExperimentalModelError):
+        sc.design_drainage_bond(5, 2, 0.1, experimental="false")
