@@ -278,6 +278,17 @@ def test_report_records_revision_f():
     assert "<td>F</td>" in text and "[H13]" in text and "F16, open" in text
 
 
+def test_barge_summary_qualifies_box_assumptions():
+    # A centred flooded opening changes displacement but preserves KB and the waterplane.
+    volume = 60 * 50 * 10 - 10 * 50 * 3
+    barge = hand_barge(cb=volume / (60 * 50 * 10))
+    assert barge["KB_m"] == (30000 * 5 - 1500 * 5) / volume
+    assert barge["BM_m"] * volume == pytest.approx(625000)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    summary = page.split("Revision F adds the barge.")[1].split("</p>")[0]
+    assert "exact for a box" in summary and "assumptions for other hulls" in summary
+
+
 def assert_revision_g(data):
     """Revision G: two sweep rows worked by hand (H14) and the F17-F19 refusals."""
     base = hand_lcoe(0.05)

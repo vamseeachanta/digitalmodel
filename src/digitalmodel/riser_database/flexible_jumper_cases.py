@@ -162,6 +162,10 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     if any(wave.get("WaveType") != "Dean stream" for wave in env["WaveTrains"]):
         raise ValueError("extract_row reads Dean stream wave trains only")
     vessel_a, buoy_b = line[_CONNECTION]
+    # A03 vessel and buoy rows end at ConnectionReleaseStage. A missing
+    # coordinate would otherwise shift an angle into the position slice.
+    if any(not isinstance(end, list) or len(end) != 8 for end in (vessel_a, buoy_b)):
+        raise ValueError("A03 jumper connections require eight fields at each end")
     vessel = _named(_include(source_dir, "06_vessels.yml")["Vessels"], vessel_a[0])
     buoy = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], buoy_b[0])
     if any(float(v) != 0.0 for v in buoy["InitialAttitude"]):
