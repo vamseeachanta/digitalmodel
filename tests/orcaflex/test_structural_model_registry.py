@@ -154,3 +154,40 @@ def test_mapping_keys_are_not_box_coordinates():
     entry = _tripod()
     entry["bounding_box_m"] = [dict.fromkeys(corner) for corner in entry["bounding_box_m"]]
     assert any("bounding_box_m" in p for p in verify_entry(entry))
+
+
+@pytest.mark.parametrize("key", ["plate_mass_t", "applied_vertical_load_kn"])
+def test_negative_quantity_cannot_match_zero(key):
+    # The synthetic WF deck has no PLATE or LOAD cards. Both sums are zero.
+    entry = get_entry("sacs-wf-local")
+    assert entry[key] == 0.0
+    entry[key] = -0.0001
+    assert any(key in problem for problem in verify_entry(entry))
+
+
+def test_blank_checks_report_missing_tally():
+    entry = get_entry("sacs-wf-local")
+    entry["checks"] = None
+    assert any("matched_case" in problem for problem in verify_entry(entry))
+
+
+@pytest.mark.parametrize("key", [None, "sacinp", "orcaflex_yml"])
+def test_blank_file_reference_is_a_mismatch(key):
+    entry = get_entry("sacs-wf-local")
+    if key is None:
+        entry["files"] = None
+    else:
+        entry["files"][key] = None
+    assert any((key or "files") in problem for problem in verify_entry(entry))
+
+
+@pytest.mark.parametrize("key, value", [("source", None), ("id", []), ("id", None)])
+def test_registry_rejects_malformed_source_or_id(tmp_path, key, value):
+    import yaml
+
+    entry = get_entry("sacs-wf-local")
+    entry[key] = value
+    path = tmp_path / "registry.yml"
+    path.write_text(yaml.safe_dump({"models": [entry]}))
+    with pytest.raises(ValueError, match=key):
+        load_registry(path)

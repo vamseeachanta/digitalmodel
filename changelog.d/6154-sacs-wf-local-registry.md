@@ -1,0 +1,1 @@
+- `sacs_matched_case` checks SECT WF groups converted in General mode (EA, mass per metre, GJ, Poisson ratio, and the bending stiffnesses as a pair), and the structural model registry lists the `wf_local` General conversion as `sacs-wf-local` with 21 of 21 checks passing (#6154).

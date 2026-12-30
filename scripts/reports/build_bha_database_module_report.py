@@ -21,8 +21,23 @@ CHANGES = [{
         "the three synthetic teaching assemblies and a mud-weight sweep. The "
         "available weight-on-bit sum stopped only at HWDP, so an assembly with "
         "no HWDP counted its drill pipe as weight on bit (bit, collar and drill "
-        "pipe gave 15 634 N against the collar-only 7 945 N). The sum now stops "
+        "pipe gave 15 634 N against 7 945 N for the bit and collar). The sum now stops "
         "at the first HWDP or drill pipe."
+    ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "The pendulum advisory includes the bit and collar (31 ft). "
+        "Mud weights in lb/bbl now use 42 US gallons per oilfield barrel [B]. "
+        "The worked example uses lb/gal and its results are unchanged."
+    ),
+}, {
+    "revision": "C", "date": "2026-12-28",
+    "change": (
+        "The catalogue now converts bbl, bbls, barrel and barrels as 42 US "
+        "gallons in either direction [B]. Mixing lb/bbl and lb/bbls used to "
+        "overstate available weight on bit and pass the 1 820 lbf test case. "
+        "R7 now reports EXCEEDED."
     ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
@@ -33,6 +48,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "data/bha_database/manifest.yaml",
     "scripts/reports/build_bha_database_module_report.py",
     "tests/reporting/test_bha_database_module_report.py",
+    "tests/bha_database/test_database.py",
     "tests/bha_database/test_wob_weight_scope.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
@@ -150,8 +166,8 @@ nav a {{ margin-right: 1em; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the synthetic pendulum assembly (bit 1 ft, collar 30 ft, HWDP 30 ft, drill pipe 30 ft, all at an assumed 80 lbf/ft), the public API gives a length of {p['total_length_m']:.4f} m, an air weight of {p['air_weight_N']:.1f} N (7 280 lbf) and a buoyed weight of {p['buoyed_weight_N']:.1f} N in 10 lb/gal mud [H, S]. The available weight on bit, collar weight below the HWDP buoyed and reduced by the assumed 15 % margin, is {p['available_wob_N']:.1f} N (1 786.2 lbf) [H, S]. The planned 100 lbf is within that assumed limit. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed (F1). The weight-on-bit sum stopped only at HWDP, so an assembly with collars directly under drill pipe counted the drill pipe as weight on bit: the pendulum without its HWDP gave 15 634 N against the collar-only 7 945 N. The sum now stops at the first HWDP or drill pipe. Five further findings are recorded in section 8 without a change in method. Every catalogue value is a synthetic assumption; the module is a data and bookkeeping layer, not a drill-string design check.</p>
+<p>For the synthetic pendulum assembly (bit 1 ft, collar 30 ft, HWDP 30 ft, drill pipe 30 ft, all at an assumed 80 lbf/ft), the public API gives a length of {p['total_length_m']:.4f} m, an air weight of {p['air_weight_N']:.1f} N (7 280 lbf) and a buoyed weight of {p['buoyed_weight_N']:.1f} N in 10 lb/gal mud [H, S]. The available weight on bit includes the bit and collar below the HWDP. After buoyancy and the assumed 15 % margin it is {p['available_wob_N']:.1f} N (1 786.2 lbf) [H, S]. The planned 100 lbf is within that assumed limit. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The weight-on-bit sum now stops at the first HWDP or drill pipe (F1). The catalogue also uses 42 US gallons for both singular and plural oilfield barrels (F7). In the mixed-unit check, the planned 1 820 lbf exceeds the assumed limit. Five findings remain open in section 8. All catalogue values are synthetic assumptions. Screening result. Verify with a qualified engineer before use.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -180,6 +196,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Assembly</th><th>Components, bit up</th><th>Distance from bit [m]</th></tr></thead><tbody>{sec_rows}</tbody></table>
 <p class="caption">Table 4. Section positions from the public API.</p>
 <h2 id="s6">6. Checks</h2>
+<p>In <code>tests/bha_database/test_database.py</code>, the synthetic pendulum uses 420 lb/bbl mud and 2 751 lb/bbls material. Dividing both by 42 gives 10 and 65.5 lb/gal [B]. With the same 15 % margin, 1 820 lbf × 4.4482216152605 N/lbf = 8 095.76 N exceeds the available {p['available_wob_N']:,.2f} N from section 5. The test reloads the catalogue with the two spellings exchanged and checks conversion back to the original units [T].</p>
 <p><code>tests/bha_database/test_wob_weight_scope.py</code> asserts the pendulum available weight on bit from the hand value above and builds the pendulum without its HWDP to show the drill pipe is not counted; on the unfixed code it failed with 15 634.2 N against 7 945.3 N. <code>tests/reporting/test_bha_database_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The existing <code>tests/bha_database</code> suite covers rules R1 to R6, tamper and provenance checks and the Table 14 loader. The comparator is hand arithmetic; no measured or cross-solver comparison exists for this module.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Assembly</th><th>Length [m]</th><th>Air weight [N]</th><th>Buoyed weight [N]</th><th>Available WOB [N]</th><th>R7</th></tr></thead><tbody>{asm_rows}</tbody></table>
@@ -189,12 +206,13 @@ nav a {{ margin-right: 1em; }}
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> The R7 weight-on-bit sum stopped only at the first HWDP. An assembly without HWDP counted its drill pipe as weight on bit (15 634 N against 7 945 N for the pendulum without HWDP). The sum now stops at HWDP or drill pipe, and the formula label reads <code>below_HWDP_or_drill_pipe_air_weight</code> [S, T].</li>
+<li><b>F1, fixed.</b> The R7 weight-on-bit sum stopped only at the first HWDP. An assembly without HWDP counted its drill pipe as weight on bit (15 634 N against 7 945 N for the bit and collar). The sum now stops at HWDP or drill pipe, and the formula label reads <code>below_HWDP_or_drill_pipe_air_weight</code> [S, T].</li>
 <li><b>F2, open.</b> HWDP is always excluded from the weight on bit. Some directional practice runs HWDP in compression; whether to allow it is a design decision, not a defect [S].</li>
 <li><b>F3, open.</b> One material density is applied to the whole string; a string with non-magnetic collars or other alloys needs a per-component density [S].</li>
 <li><b>F4, open.</b> <code>max_od_m</code> includes the bit, so it always equals the hole size for a valid assembly; it does not give the largest OD above the bit [S].</li>
 <li><b>F5, open.</b> ISO 10424-1:2004 Table 14 comparison coverage is {audit['counts']['recorded']} of {audit['counts']['total']} cells recorded ({audit['counts']['pending']} pending, {audit['counts']['unspecified']} unspecified); status {esc(audit['status'])}. The stored collar weight is an assumed computation, not a published value [S].</li>
 <li><b>F6, open.</b> No neutral point, buckling, tensile, torsional or connection capacity check is made. The 15 % margin is an assumption, not a criterion from a cited standard.</li>
+<li><b>F7, fixed.</b> The catalogue used 42 US gallons for bbl and 31.5 for bbls. This gave 8 303.17 N of available weight on bit in the mixed-unit check. Both now use the oilfield barrel [B, S, T].</li>
 <li>NOT_EVALUATED: drill-string buckling, neutral point, connection make-up and fatigue, stabilizer placement mechanics, directional tendency, hydraulics and any code acceptance check.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -205,12 +223,15 @@ nav a {{ margin-right: 1em; }}
 <li>[H] Hand arithmetic in sections 4 and 5 and the assumed sweep values.</li>
 <li>[C] Committed synthetic catalogue <code>data/bha_database/examples.yml</code>.</li>
 <li>[U] 1 lbf = 0.45359237 kg × 9.80665 m/s² = 4.4482216152605 N, from the exact definitions of the pound and of standard gravity; <a href="https://www.nist.gov/pml/special-publication-811">NIST SP 811</a>, appendix B.</li>
+<li>[B] <a href="https://glossary.slb.com/en/terms/b/bbl_or_bbl">SLB Energy Glossary, BBL or bbl</a> and <a href="https://www.sec.gov/Archives/edgar/data/1404973/000114420417010398/v459327_10kt.htm">Form 10-K, Industry Terms, Bbls</a> both give 42 US gallons.</li>
 <li>[O] <a href="https://github.com/Open-Source-Drilling-Community/DrillString">Open Source Drilling Community DrillString</a>, terminology only.</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h2>Continual improvement</h2>
+<p>Future catalogue revisions should record material density per component for strings that combine alloys (F3).</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -220,9 +241,9 @@ README = """# BHA database module report
 
 The [module report](index.html) reviews `src/digitalmodel/bha_database`,
 works the three synthetic teaching assemblies by hand and sweeps mud weight
-on the pendulum assembly. It records one fixed defect (drill pipe counted as
-weight on bit when no HWDP is run) and five open findings. Every catalogue
-value is synthetic; the module is not a drill-string design check.
+on the pendulum assembly. The weight-on-bit check excludes drill pipe even
+without HWDP and uses 42 U.S. gallons for singular and plural oilfield barrels.
+Five findings remain open. Every catalogue value is synthetic.
 
 Rebuild from the repository root:
 
@@ -234,6 +255,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_bha_database_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+For strings that combine alloys, record material density per component (F3).
 """
 
 

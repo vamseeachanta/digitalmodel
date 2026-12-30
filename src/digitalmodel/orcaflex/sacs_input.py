@@ -21,10 +21,11 @@ MEMBER     offsets 7; joints 8-11, 12-15; MEMB2 flag 16; group 17-19;
            gap 22; end releases 23-28 and 29-34; roll 36-41 (flag 2      deg
            only, blank or zero); density 65-70
 MEMBER     OFFSETS: end A X, Y, Z 36-53, end B X, Y, Z 54-71          cm
-SECT       WF only: name 6-12; type 15-16; A 19-24; J 25-32;            cm2, cm4,
+SECT       WF only: name 6-12; type 16-18; A 19-24; J 25-32;            cm2, cm4,
            Iy 33-40; Iz 41-48; flange width 50-55, flange thickness     cm
-           56-60, depth 61-66, web thickness 67-71. A given A, J, Iy and
-           Iz take precedence; otherwise three rectangles (#6154)
+           56-60, depth 61-66, web thickness 67-71, fillet radius 72-76.
+           Explicit A, J, Iy and Iz take precedence. Three rectangles
+           require a blank or zero radius (#6154).
 PGRUP      id 7-9; thickness 11-16; density 73-80. Refused: z offset   cm, t/m3
            generation 10, group z offset 36-41, stiffeners 42-48, 58-64
 PLATE      id 7-10; joints 12-15 .. 24-27; group 28-30; thickness
@@ -204,6 +205,8 @@ class UnifSpan:
         """Distance of the resultant from member end A [m]."""
         span = self.end_m - self.start_m
         total = self.w_start + self.w_end
+        if total == 0.0:
+            raise SacsInputError("UNIF centroid is undefined for zero resultant force")
         return self.start_m + span * (self.w_start + 2.0 * self.w_end) / (3.0 * total)
 
 
@@ -473,6 +476,9 @@ def _wf_section(line: str, where: str) -> dict[str, float]:
     elif any(v is not None for v in explicit):
         raise SacsInputError(f"{where}: SECT WF gives some of A, J, Iy, Iz (columns 19-48); all or none")
     else:
+        radius = _num(_cols(line, 72, 76), f"{where}: SECT WF fillet radius", default=0.0)
+        if radius != 0:
+            raise SacsInputError(f"{where}: nonzero WF fillet radius requires explicit A, J, Iy, Iz")
         bf, tf, d, tw = (_req(_cols(line, a, b), where) for a, b in ((50, 55), (56, 60), (61, 66), (67, 71)))
         if not (bf > 0 and tf > 0 and tw > 0 and d > 2 * tf):
             raise SacsInputError(f"{where}: SECT WF dimensions must give a positive web height")
@@ -487,6 +493,8 @@ def _wf_section(line: str, where: str) -> dict[str, float]:
 
 def parse_sacinp(source: str | Path) -> SacsModel:
     """Parse a sacinp file path, or its text when ``source`` has newlines."""
+    if not isinstance(source, (str, Path)) or not str(source).strip():
+        raise SacsInputError("source must be a non-empty sacinp path or deck")
     text = source if isinstance(source, str) and "\n" in source else Path(source).read_text(encoding="latin-1")
     model = SacsModel()
     case = ""
@@ -544,11 +552,15 @@ def parse_sacinp(source: str | Path) -> SacsModel:
             model.fixity[jid] = _support_code(_cols(line, 55, 60), where)
         elif line.startswith("SECT "):
             sid = _cols(line, 6, 12).strip()
-            if _cols(line, 15, 17).strip() != "WF":
-                raise SacsInputError(f"{where}: SECT {sid} type {_cols(line, 15, 17).strip()!r}; WF only")
+            # The synthetic wf_local deck shifts WF one column left.
+            if _cols(line, 16, 18).strip() != "WF" and _cols(line, 15, 18) != "WF  ":
+                raise SacsInputError(f"{where}: SECT {sid} type {_cols(line, 15, 18).strip()!r}; WF only")
             if not sid or sid in sections:
                 raise SacsInputError(f"{where}: blank or duplicate SECT {sid}")
-            sections[sid] = _wf_section(line, where)
+            try:
+                sections[sid] = _wf_section(line, where)
+            except OverflowError as exc:
+                raise SacsInputError(f"{where}: SECT WF {sid} dimensions out of range") from exc
         elif line.startswith("GRUP "):
             gid = _cols(line, 6, 8).strip()
             _blank(line, 9, 9, "tapered GRUP", where)
@@ -681,6 +693,7 @@ def _parse_load(line: str, case: str, where: str) -> Load:
         return Load(case, label, kind, (_cols(line, 8, 11).strip(),), force_kn=tuple(vals[:3]),  # type: ignore[arg-type]
                     moment_knm=tuple(vals[3:]))  # type: ignore[arg-type]
     if kind == "UNIF":
+        _blank(line, 45, 45, "data beyond LOAD UNIF final intensity", where)
         direction = line[5].strip().upper() or "Z"
         if direction not in "XYZ":
             raise SacsInputError(f"{where}: UNIF direction {direction!r}; X, Y or Z only")

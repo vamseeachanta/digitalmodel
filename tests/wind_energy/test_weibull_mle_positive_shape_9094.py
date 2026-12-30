@@ -192,3 +192,11 @@ def test_list_of_unmasked_row_drops_nan_like_a_list():
     rows = [np.ma.array([5.0, np.nan, 10.0], mask=[0, 0, 0])]
     w = resource.fit_weibull_mle(rows)
     assert (w.k, w.A) == pytest.approx(_FIT_5_10, rel=1e-7)
+
+
+@pytest.mark.parametrize("fit", [resource.fit_weibull_mle, resource.fit_weibull_moments])
+def test_unmasked_object_array_drops_fully_missing_column(fit):
+    speeds = np.ma.array(
+        [[np.int32(5), None], [np.int32(10), np.nan]], dtype=object, mask=False
+    )
+    assert fit(speeds) == fit([5, 10])

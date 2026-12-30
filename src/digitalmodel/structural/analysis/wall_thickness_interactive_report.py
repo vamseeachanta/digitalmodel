@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
+from html import escape
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -23,6 +24,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
     DesignFactors,
@@ -32,7 +34,8 @@ from digitalmodel.structural.analysis.wall_thickness import (
     SafetyClass,
     WallThicknessAnalyzer,
 )
-from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
+from digitalmodel.structural.analysis.wall_thickness_lookup import _validate_grid_inputs
+from digitalmodel.structural.analysis.wall_thickness_comparison import _utilisation
 from digitalmodel.structural.analysis.wall_thickness_parametric import (
     API_5L_GRADES,
     ParametricSweep,
@@ -46,6 +49,9 @@ from digitalmodel.structural.analysis.wall_thickness_phases import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Marks an omitted sweep bound; the bound is then derived from the diameter.
+_DIAMETER_DEFAULT = object()
 
 # Consistent color palette for codes
 CODE_COLORS = {
@@ -83,53 +89,60 @@ class InteractiveReportBuilder:
         external_pressure: float,
         codes: List[DesignCode],
         safety_class: SafetyClass = SafetyClass.MEDIUM,
-        wt_min: float = 0.010,
-        wt_max: float = 0.040,
+        wt_min: float = _DIAMETER_DEFAULT,
+        wt_max: float = _DIAMETER_DEFAULT,
         wt_steps: int = 15,
     ):
         """Add a utilisation vs wall thickness overlay chart.
 
         One trace per (code, check) combination.
         Color = code, dash pattern = check type.
-        """
-        self._code_values = [c.value for c in codes]
-        fig = go.Figure()
 
+        Accepted inputs: ``wt_min`` and ``wt_max`` are finite positive reals
+        (m) below half the outer diameter; omit them for the default (None is
+        refused); the
+        pressures are finite non-negative reals (Pa); ``wt_steps`` is a
+        positive integer. Booleans, NaN, text, timedelta and datetime values
+        are refused.
+
+        Default sweep (m): ``wt_max = min(0.040, 0.45 * OD)`` and
+        ``wt_min = min(0.010, wt_max / 4)``. For OD >= 88.9 mm this is the
+        former 10-40 mm range; a 60.3 mm OD gives 6.784-27.135 mm.
+        """
+        geometry, material = _validate_grid_inputs(geometry, material, codes, safety_class, wt_steps=wt_steps)
+        if wt_max is _DIAMETER_DEFAULT:
+            wt_max = min(0.040, 0.45 * geometry.outer_diameter)
+        wt_max = positive("wt_max", wt_max)
+        if wt_min is _DIAMETER_DEFAULT:
+            wt_min = min(0.010, wt_max / 4)
+        wt_min = positive("wt_min", wt_min)
+        if max(wt_min, wt_max) >= geometry.outer_diameter / 2:
+            raise ValueError("wt_min and wt_max must be below half the outer diameter")
+        loads = DesignLoads(
+            internal_pressure=non_negative("internal_pressure", internal_pressure),
+            external_pressure=non_negative("external_pressure", external_pressure),
+        )
         wt_values = np.linspace(wt_min, wt_max, wt_steps)
+        wt_mm = [w * 1000 for w in wt_values]
         factors = DesignFactors(safety_class=safety_class)
+        fig = go.Figure()
 
         for code in codes:
             code_color = CODE_COLORS.get(code.value, "#999")
-
-            # Run sweep for this code
             check_data: Dict[str, List[float]] = {}
-            valid_wts: List[float] = []
 
             for wt in wt_values:
-                if wt >= geometry.outer_diameter / 2 or wt <= 0:
-                    continue
-                try:
-                    geom = PipeGeometry(
-                        outer_diameter=geometry.outer_diameter,
-                        wall_thickness=wt,
-                        corrosion_allowance=geometry.corrosion_allowance,
-                        fabrication_tolerance=geometry.fabrication_tolerance,
-                    )
-                    loads = DesignLoads(
-                        internal_pressure=internal_pressure,
-                        external_pressure=external_pressure,
-                    )
-                    analyzer = WallThicknessAnalyzer(geom, material, loads, factors, code)
-                    result = analyzer.perform_analysis()
+                geom = PipeGeometry(
+                    outer_diameter=geometry.outer_diameter,
+                    wall_thickness=wt,
+                    corrosion_allowance=geometry.corrosion_allowance,
+                    fabrication_tolerance=geometry.fabrication_tolerance,
+                )
+                analyzer = WallThicknessAnalyzer(geom, material, loads, factors, code)
+                result = analyzer.perform_analysis()
+                for check_name, util_val in result.checks.items():
+                    check_data.setdefault(check_name, []).append(util_val)
 
-                    if not valid_wts or wt != valid_wts[-1]:
-                        valid_wts.append(wt)
-                    for check_name, util_val in result.checks.items():
-                        check_data.setdefault(check_name, []).append(util_val)
-                except (ValueError, ZeroDivisionError):
-                    continue
-
-            wt_mm = [w * 1000 for w in valid_wts]
             for check_name, utils in check_data.items():
                 dash = CHECK_DASHES.get(check_name, "solid")
                 fig.add_trace(go.Scatter(
@@ -154,6 +167,7 @@ class InteractiveReportBuilder:
             height=600,
         )
 
+        self._code_values = [c.value for c in codes]
         self._charts.append({
             "id": "chart-util-vs-wt",
             "title": "Utilisation vs Wall Thickness",
@@ -165,11 +179,23 @@ class InteractiveReportBuilder:
         comparison: PhaseComparisonResult,
     ):
         """Add a phase comparison bar chart with per-code grouping."""
+        if not isinstance(comparison, PhaseComparisonResult) or not comparison.results:
+            raise ValueError("comparison requires phase results")
         codes = comparison.codes
+        phase_names = [p.name for p in comparison.phases]
+        # Filtering and reindexing must never discard a failed run.
+        expected = {(name, code) for name in phase_names for code in codes}
+        actual = {(r.phase_name, r.code) for r in comparison.results}
+        if (actual != expected or len(actual) != len(comparison.results)
+                or len(expected) != len(phase_names) * len(codes)):
+            raise ValueError("comparison requires one result per distinct phase and code")
+        for result in comparison.results:
+            checks = result.wt_result.checks
+            if not checks or any(_utilisation(u) is None for u in checks.values()):
+                raise ValueError("phase check utilisation is missing")
         self._code_values = list(set(self._code_values) | {c.value for c in codes})
 
         df = comparison.to_dataframe()
-        phase_names = [p.name for p in comparison.phases]
 
         fig = go.Figure()
 
@@ -223,6 +249,17 @@ class InteractiveReportBuilder:
         chart_html_parts = []
         for i, chart in enumerate(self._charts):
             include_js = "cdn" if i == 0 else False
+            # Plotly serialises infinity as null. Identify every unbounded
+            # failure alongside the plot without inventing a finite ordinate.
+            failures = []
+            for trace in chart["fig"].data:
+                for x, y in zip(trace.x, trace.y):
+                    if y == np.inf:
+                        point = f"{x:.3f} mm" if trace.type == "scatter" else str(x)
+                        failures.append(
+                            f"<p><strong>FAIL — {escape(trace.name)} at {escape(point)}"
+                            " (unbounded utilisation)</strong></p>"
+                        )
             chart_div = chart["fig"].to_html(
                 full_html=False,
                 include_plotlyjs=include_js,
@@ -231,6 +268,7 @@ class InteractiveReportBuilder:
             chart_html_parts.append(f"""
                 <div class="chart-section">
                     <h2>{chart["title"]}</h2>
+                    {''.join(failures)}
                     {chart_div}
                 </div>
             """)

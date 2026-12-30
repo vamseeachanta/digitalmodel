@@ -83,6 +83,19 @@ def test_touchdown_clay_case_matches_touchdown_embedment():
     assert out["clause_locator"] == "not established"
 
 
+def test_documented_load_concentration_matches_the_lay_factor():
+    case = by_id(cases(), "od324-test_clay-operation")
+    results = {m: case_embedment(case, method=m, **WATER_KW)
+               for m in ("static", "touchdown", "method1")}
+    assert [m for m, result in results.items() if "lay_factor" in result] == ["touchdown"]
+    assert results["touchdown"]["lay_factor"] == pytest.approx(1.863285253)
+    assert results["touchdown"]["penetration_m"] == pytest.approx(0.062429859)
+    assert results["static"]["penetration_m"] == pytest.approx(0.014476923)
+    doc = " ".join(case_embedment.__doc__.split())
+    assert "Only ``touchdown`` includes touchdown load concentration" in doc
+    assert "All three methods exclude dynamic lay effects" in doc
+
+
 def test_touchdown_sand_case_matches_touchdown_embedment():
     case = by_id(cases(), "od324-test_sand-operation")
     out = case_embedment(case, method="touchdown", **WATER_KW)

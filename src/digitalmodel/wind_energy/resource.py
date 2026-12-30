@@ -6,6 +6,7 @@ table that the farm energy calculation integrates over.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from math import gamma
 
@@ -19,6 +20,10 @@ class Weibull:
 
     k: float  # shape
     A: float  # scale, m/s
+
+    def __post_init__(self) -> None:
+        _v.positive("k", self.k)
+        _v.positive("A", self.A)
 
     @property
     def mean(self) -> float:
@@ -38,44 +43,33 @@ class Weibull:
         return Weibull(self.k, self.A * factor)
 
 
-def _is_missing(cell) -> bool:
-    """True for a missing record: None or a float NaN (never a bool or time value)."""
-    if cell is None:
-        return True
-    return isinstance(cell, (float, np.floating)) and cell != cell
+def _rows(speeds) -> np.ndarray:
+    """Read unmasked real speed rows, preserving missing records for `_clean`.
+
+    Validate each array or pandas frame before combining it with other rows.
+    Otherwise NumPy can turn a time column into integer ticks or lose a mask.
+    """
+    if isinstance(speeds, (bytearray, memoryview)):
+        # Keep the buffer as a single byte string so it cannot become uint8 speeds.
+        speeds = bytes(speeds)
+    elif isinstance(speeds, Sequence) and not isinstance(speeds, (str, bytes)):
+        speeds = [
+            _rows(row) if isinstance(row, Sequence) or getattr(row, "ndim", 0) else row
+            for row in speeds
+        ]
+    return _v.real_values("speeds", speeds)
 
 
 def _clean(speeds) -> np.ndarray:
-    """Finite speeds of a record, with missing entries (NaN, None) dropped.
+    """Flatten real speeds in m/s from sequences, NumPy arrays or pandas objects.
 
-    Accepted input: a sequence or a 1-D or wider array of real numbers (Python
-    or NumPy integers, including ``int32``, and floats), in which None and NaN
-    mark a missing entry; an object-dtype array is filtered cell by cell the
-    same way as a list. The kept entries are checked by
-    :func:`digitalmodel.common.validate.finite_values`, so booleans, masked
-    entries (a masked array, or a list holding masked rows or
-    ``np.ma.masked``), infinities, time values (``timedelta64``,
-    ``datetime64``, ``datetime``), complex values and text are refused, not
-    cast. At least two finite entries must remain.
+    Accept real observations, including NumPy integers, with None or NaN
+    marking missing entries. At least two finite speeds must remain.
+    Reject masked entries, booleans, time values, text, complex numbers
+    and infinities. An array with no masked entries is ordinary data.
     """
-    if isinstance(speeds, (list, tuple)) and any(np.ma.isMaskedArray(row) for row in speeds):
-        # The object cast below would drop each row's mask and read the hidden
-        # value, so a masked entry in any row is refused here, before the cast.
-        # A row with nothing masked is read as plain data (its NaN is dropped
-        # as missing and its values go through finite_values below).
-        if any(np.ma.getmaskarray(row).any() for row in speeds if np.ma.isMaskedArray(row)):
-            raise ValueError("speeds must not hold masked entries")
-        speeds = [np.ma.getdata(row) if np.ma.isMaskedArray(row) else row for row in speeds]
-    if np.ma.isMaskedArray(speeds) or (hasattr(speeds, "dtype") and speeds.dtype.kind not in "fO"):
-        kept = speeds  # a masked, boolean, time or text array is refused whole
-    else:
-        cells = np.asarray(speeds) if hasattr(speeds, "dtype") else np.asarray(speeds, dtype=object)
-        cells = cells.ravel()
-        if cells.dtype.kind == "f":
-            kept = cells[~np.isnan(cells)]
-        else:
-            kept = cells[np.array([not _is_missing(c) for c in cells], dtype=bool)]
-    u = _v.finite_values("speeds", kept).ravel()
+    u = _rows(speeds)
+    u = _v.finite_values("speeds", u[~np.isnan(u)])
     if u.size < 2:
         raise ValueError("need at least two finite wind speeds")
     return u
@@ -103,8 +97,8 @@ def fit_weibull_moments(speeds) -> Weibull:
 def fit_weibull_mle(speeds) -> Weibull:
     """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped.
 
-    Accepted input: what :func:`_clean` accepts, with at least two positive
-    speeds that are not all equal. A negative speed is refused. For identical
+    Accept non-negative speeds in m/s as described by :func:`_clean`.
+    At least two distinct positive speeds must remain. For identical
     positive speeds the shape equation reduces to g(k) = -1/k, which has no
     finite root, so such a record raises ValueError.
 
@@ -114,7 +108,7 @@ def fit_weibull_mle(speeds) -> Weibull:
     variance of ln u plus 1/k**2) is positive. A Newton step that would reach
     k <= 0 is halved until k stays positive, so a wide record cannot settle
     on the negative root (#9094). Powers are taken of ``u / max(u)``, which
-    leaves the ratios s1/s0 and s2/s0 unchanged and keeps ``u**k`` finite.
+    leaves the ratios s1/s0 and s2/s0 unchanged and bounds the powers by one.
     """
     u = _v.non_negative_values("speeds", _clean(speeds))
     u = u[u > 0.0]
@@ -168,7 +162,13 @@ def joint_frequency(speed, direction_deg, speed_edges, n_sectors: int = 12) -> n
     ok = np.isfinite(u) & np.isfinite(d)
     u, d = u[ok], d[ok]
     s = sector_index(d, n_sectors)
-    b = np.clip(np.digitize(u, speed_edges) - 1, 0, len(speed_edges) - 2)
+    edges = np.asarray(speed_edges, dtype=float)
+    if edges.ndim != 1 or edges.size < 2 or not np.all(edges[1:] > edges[:-1]):
+        raise ValueError("speed_edges must be strictly increasing")
+    if np.any((u < edges[0]) | (u > edges[-1])):
+        raise ValueError("speed outside speed_edges")
+    # Interior edges start a bin. The last bin includes the upper endpoint.
+    b = np.searchsorted(edges[1:-1], u, side="right")
     table = np.zeros((n_sectors, len(speed_edges) - 1))
     np.add.at(table, (s, b), 1.0)
     return table / table.sum()
