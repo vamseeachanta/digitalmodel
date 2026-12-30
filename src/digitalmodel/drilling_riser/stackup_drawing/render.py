@@ -1864,13 +1864,16 @@ class _Renderer:
             + self._ref("stackup_length_m", 2, " m")
         )
         if "closure_residual_m" in rt:
-            # An adapter-computed residual restates the data; it is not an
-            # independent source, so the drawing must not call it one.
+            # An adapter-computed, assumed or derived residual has no
+            # establishing source, so the drawing must not call it one.
             tail = {
                 "adapter": " (not established: adapter-derived, string incomplete).",
-                "assumed": " (assumed).",
-                "derived": " (derived).",
-            }.get(rt["closure_residual_m"].basis, " (source-flagged).")
+                "assumed": " (not established: assumed).",
+                "derived": " (not established: derived).",
+            }.get(
+                self.s.unestablished_basis("closure_residual_m") or "",
+                " (source-flagged).",
+            )
             closure += (
                 [_txt("; residual ")]
                 + self._ref("closure_residual_m", 2, " m", signed=True)
