@@ -1,7 +1,7 @@
 # Code sensitivity module report
 
 The [module report](index.html) reviews the entry point and the comparison
-rules of `src/digitalmodel/code_sensitivity` and works ten comparisons by hand: the towline (three
+rules of `src/digitalmodel/code_sensitivity` and works eleven comparisons by hand: the towline (three
 class rules at a 60 t bollard pull and a 150 t line, one verdict that changes),
 the splash-zone corrosion allowance (NORSOK M-001 and the DNV-OS-J101 rate
 bounds for a 25-year structure and an 8 mm allowance) and a tubular column
@@ -22,7 +22,9 @@ method for an 800 x 15.000 mm plate at 200 MPa, one verdict that changes; spread
 1.1 and 1.2, the onset safety factors. F8 is fixed), and the corroded pipe allowable
 pressure (original and modified B31G and DNV-RP-F101 Part B for a 508 x 12.700 mm
 pipe with a defect at d/t 0.4; spread 1.0315; at MAOP 11.4 MPa only the DNV row
-fails). The sweeps show how the results and their spread
+fails), and the mooring line tension fatigue (API RP 2SK and DNV-OS-E301 2008/2009
+for one 76 mm stud-link chain at a 100 kN range, 2e7 cycles; API 0.608 passes, DNV
+1.116 fails; spread 1.8355). The sweeps show how the results and their spread
 change with pull, design life, effective length, gross mass, water depth, fluid temperature and plate thickness.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 

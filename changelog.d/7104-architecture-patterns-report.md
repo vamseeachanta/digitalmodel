@@ -1,0 +1,1 @@
+- `field_development.architecture_patterns`: `layout_distribution` and `equipment_stats_by_concept` merge concept spellings ("FPSO" and "fpso") as `benchmarks.concept_probability_matrix` does (F1), and a module report (`docs/reports/modules/field_development_architecture_patterns/`) works four synthetic records by hand (part of #7104).

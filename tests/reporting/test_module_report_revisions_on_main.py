@@ -100,3 +100,50 @@ def test_foam_rebind_preserves_criteria_library_revision():
     entries = {row["revision"]: row["change"] for row in changes}
     assert "criteria_library" in entries["F"]
     assert "31423c7e" in entries["G"]
+
+
+@pytest.mark.parametrize("report", [
+    "assessment", "hipps", "jacket_topside", "on_bottom_stability", "pipelay",
+    "plate_capacity", "process_diagrams", "subsea_trees_connectors",
+])
+def test_reviewed_baseline_survives_squash(report):
+    """Check ancestry even when a build includes corrections not yet on main."""
+    git = kit()._git
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+        pytest.skip("shallow checkout cannot prove ancestry")
+    if git("rev-parse", "--verify", "--quiet", MAIN).returncode:
+        pytest.skip("origin/main is unavailable")
+    manifest = json.loads((ROOT / f"docs/reports/modules/{report}/manifest.json").read_text(encoding="utf-8"))
+    revision = manifest["reviewed_source_revision"]
+    assert git("merge-base", "--is-ancestor", revision, MAIN).returncode == 0, revision
+    sources = {**package_sources(manifest), **manifest.get("dependencies", {})}
+    # Prove both the reviewed baseline and the exact bytes used for the build.
+    if report in {"plate_capacity", "process_diagrams"}:
+        changed = "src/digitalmodel/common/validate.py"
+    elif report == "on_bottom_stability":
+        changed = "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py"
+        # The public wrappers also changed when the F109 references were qualified.
+        # Check the build bytes first, then verify the reviewed bytes at the pin.
+        for name, reviewed_digest in {
+            "__init__.py": "42ab6093c70d7d8a4b3791f74f1530d278c3822c9cb66ec77d17241be6f943ff",
+            "simplified.py": "b540e83a8d2de82e86837ef5ed42833305403eb1b16f1e01b4817fd07a7d6da7",
+        }.items():
+            path = f"src/digitalmodel/subsea/on_bottom_stability/{name}"
+            assert sources[path] == hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+            sources[path] = reviewed_digest
+    else:
+        changed = "src/digitalmodel/common/limits.py"
+    assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
+    # Pin the reviewed dependencies independently of the rebuilt manifests.
+    # Process diagrams was reviewed again after the validator correction (#9383).
+    sources[changed] = {
+        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+        "src/digitalmodel/common/validate.py": (
+            "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835"
+            if report == "process_diagrams" else
+            "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62"
+        ),
+        "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py":
+            "b62485b7be6ce18673a90687f7239d50c95f235a7e5ab9ba70ff1828b2fd84b0",
+    }[changed]
+    assert holds(git, revision, sources)

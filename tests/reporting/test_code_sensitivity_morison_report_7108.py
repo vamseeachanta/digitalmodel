@@ -9,6 +9,7 @@ DNV-RP-C205 chosen. The closed forms are written out here from the dispersion
 relation and the integrals of tests/code_sensitivity/test_morison_codes.py; no
 module output is used as the oracle.
 """
+import copy
 import json
 import math
 from pathlib import Path
@@ -100,14 +101,36 @@ def test_api_replay_matches_morison_hand_calculation():
     assert_morison_oracle(builder().calculate()["morison"])
 
 
-def test_reported_inertia_matches_integrated_airy_acceleration():
+@pytest.fixture(scope="module")
+def rebuilt_morison(tmp_path_factory):
+    output = tmp_path_factory.mktemp("morison")
+    builder().build(output)
+    return json.loads((output / "results.json").read_text(encoding="utf-8"))["morison"]
+
+
+def test_reported_inertia_matches_integrated_airy_acceleration(rebuilt_morison):
     # At peak acceleration the depth integral is g a tanh(k d). Table 18
     # stores the corresponding inertia force to 13 significant digits.
-    for case in (results()["morison"], builder().calculate_morison()):
+    for case in (results()["morison"], rebuilt_morison):
         rows = {row["code"]: row["inertia_only_n"] for row in case["codes"]}
         for code, cm, fk in ((DNV, CM_DNV, 1.0), (API, 1.2, 0.95), (ISO, 1.2, 0.95)):
             force = RHO * cm * math.pi * D**2 / 4 * fk * SI
             assert rows[code] == float(f"{force:.13g}")
+
+
+def test_morison_report_ignores_last_bit_roundoff(tmp_path, monkeypatch):
+    report = builder()
+    raw = report.calculate()
+    monkeypatch.setattr(report, "calculate", lambda: copy.deepcopy(raw))
+    report.build(tmp_path / "first")
+    mo = raw["morison"]
+    for row in [*mo["codes"], mo["highest"], mo["lowest"], mo]:
+        for key in ("value", "drag_only_n", "inertia_only_n", "ratio_to_chosen", "spread_ratio"):
+            if key in row:
+                row[key] = row[key] + 6 * math.ulp(row[key])
+    report.build(tmp_path / "second")
+    for name in ("results.json", "index.html", "manifest.json"):
+        assert (tmp_path / "first" / name).read_bytes() == (tmp_path / "second" / name).read_bytes(), name
 
 
 def test_wrong_morison_value_fails_oracle():
@@ -122,18 +145,23 @@ def test_report_shows_revision_g():
     assert "5.6 Morison base shear" in text and "Table 18." in text
 
 
-def test_morison_precision_follows_the_worked_examples():
+def test_towline_caution_follows_morison_precision_and_worked_examples():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    revisions = [row for row in changes if row["revision"] in {"I", "J", "K", "L"}]
-    assert [row["revision"] for row in revisions] == ["I", "J", "K", "L"]
-    for row, subject in zip(revisions, ("plate_buckling", "viv", "corroded_pipe", "Morison inertia")):
-        assert subject in row["change"]
+    subjects = {
+        "I": "plate_buckling", "J": "viv", "K": "corroded_pipe", "L": "S460",
+        "M": "mooring_line_fatigue", "N": "Cap chi", "O": "Morison shears",
+        "P": "shackle pin caution",
+    }
+    revisions = [row for row in changes if row["revision"] in subjects]
+    assert [row["revision"] for row in revisions] == list(subjects)
+    for row in revisions:
+        assert subjects[row["revision"]] in row["change"]
 
 
-def test_morison_drag_peaks_and_ratios_use_report_precision():
+def test_morison_drag_peaks_and_ratios_use_report_precision(rebuilt_morison):
     dnv_peak = peak(CD_DNV, CM_DNV, 1.0, 1.0)
     api_peak = peak(1.05, 1.2, 0.95, 0.80)
-    for case in (results()["morison"], builder().calculate_morison()):
+    for case in (results()["morison"], rebuilt_morison):
         for row in case["codes"]:
             cd, fk, b, force = ((CD_DNV, 1.0, 1.0, dnv_peak) if row["code"] == DNV
                                 else (1.05, 0.95, 0.80, api_peak))

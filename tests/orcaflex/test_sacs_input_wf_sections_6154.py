@@ -47,6 +47,37 @@ def test_explicit_wf_properties_take_precedence(model):
     assert model.groups["PRP"].young_kpa == pytest.approx(2e8)
 
 
+def _user_wf_deck(radius: str, *, explicit: bool = False) -> str:
+    """Bentley SACS v26 SECT type 16–18, properties 19–48 and root radius 72–76."""
+    deck = _plain_member_deck()
+    card = next(line for line in deck.splitlines() if line.startswith("SECT USER"))
+    properties = card[18:48] if explicit else " " * 30
+    return deck.replace(card, f"{card[:14]} WF {properties}{card[48:71]}{radius:>5}")
+
+
+@pytest.mark.parametrize("radius", ["1.20", "-1.20", "NaN"])
+def test_derived_wf_refuses_unsupported_fillet(radius):
+    # Four 1.20 cm fillets add (4 - pi) * 1.20**2 cm² to the three rectangles.
+    with pytest.raises(SacsInputError, match="fillet"):
+        parse_sacinp(_user_wf_deck(radius))
+
+
+def test_zero_fillet_and_complete_overrides():
+    sharp = parse_sacinp(_user_wf_deck("0.00"))
+    # Two flanges and the clear web, in cm², at 7.85 t/m³.
+    area = 2 * 10 * 0.85 + (20 - 2 * 0.85) * 0.56
+    assert sharp.groups["PRP"].mass_per_m_t == pytest.approx(area * 1e-4 * 7.85)
+    explicit = parse_sacinp(_user_wf_deck("1.20", explicit=True))
+    assert explicit.groups["PRP"].mass_per_m_t == pytest.approx(0.0223725)
+
+
+@pytest.mark.parametrize("kind", ["WFC", "WFX"])
+def test_sect_type_includes_column_18(kind):
+    deck = _plain_member_deck().replace("SECT BUILT    WF  ", f"SECT BUILT     {kind}")
+    with pytest.raises(SacsInputError, match=kind):
+        parse_sacinp(deck)
+
+
 def test_steel_mass_of_plain_member_deck(model):
     # 0.044745 t/m x 5 m (101-102 without offsets) + 0.0223725 t/m x 4 m
     total = sum(model.member_mass_t(m) for m in model.members)
@@ -113,3 +144,9 @@ def test_member2_with_global_offsets_card_differs_from_flag_1():
     # The same six numbers read in global axes (flag 1) give other end points.
     flag1 = parse_sacinp(_deck_with("MEMBER1 101 102 DIM"))
     assert flag1.find_member("101", "102").offset_a_m == pytest.approx((0.20, 0.10, 0.05), abs=1e-12)
+
+
+def test_overflowing_flange_inertia_is_an_input_error():
+    # The width fits the card but its cube exceeds the floating point range.
+    with pytest.raises(SacsInputError, match="SECT WF"):
+        parse_sacinp(_plain_member_deck().replace(" 12.00", " 1e110"))

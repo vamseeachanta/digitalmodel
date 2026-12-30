@@ -1,0 +1,1 @@
+- Asset integrity screens reject invalid crack inputs and reverse bending in the collapse calculation. The depth search tests the cap and finds the deepest interval inside the failure assessment diagram even when shallower flaws fail or the cap has nonpositive stress intensity. FE growth preserves arrest at threshold equality.
