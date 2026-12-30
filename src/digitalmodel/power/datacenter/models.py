@@ -44,6 +44,8 @@ class PowerComponent:
     name: str = ""
 
     def __post_init__(self) -> None:
+        if not math.isfinite(self.rated_kva):
+            raise ValueError("rated_kva must be finite")
         if not self.name:
             self.name = f"{self.component_type}_{self.rated_kva:.0f}kVA"
 

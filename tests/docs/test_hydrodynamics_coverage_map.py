@@ -38,9 +38,13 @@ def ids(cell):
     return re.findall(r"(?<!R3 )\bH\d+\b", cell)
 
 
-def r2_ids():
+def r2_keys():
     blocks = re.findall(r"^```json\n(.*?)\n```$", R2.read_text(), flags=re.M | re.S)
-    return {json.loads(b)["id"] for b in blocks}
+    return {entry["id"]: entry["key"] for entry in map(json.loads, blocks)}
+
+
+def r2_ids():
+    return set(r2_keys())
 
 
 def test_map_rows_cite_known_sources(text):
@@ -93,6 +97,16 @@ def test_wiki_checklist_uses_primary_sources(text):
     for item in items:
         assert ids(item) and set(ids(item)) <= r2, item
         assert "linkedin" not in item.lower(), item
+
+
+def test_drift_checklist_primary_sources(text):
+    checklist = section(text, "llm-wiki ingestion checklist")
+    keys = r2_keys()
+    drift = {
+        topic: [keys[ref] for ref in ids(refs)]
+        for topic, refs in re.findall(r"^- \[ \] (.*drift.*?) — (.+)$", checklist, re.M)
+    }
+    assert drift == {"Mean drift (far-field)": ["newman1967"], "Slow drift": ["pinkster1979"]}
 
 
 def test_relative_links_resolve(text):

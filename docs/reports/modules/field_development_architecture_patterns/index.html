@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: subsea architecture pattern statistics</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: subsea architecture pattern statistics</h1>
+<p>Layout, tieback, equipment and flowline statistics over project records the caller supplies, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For four synthetic project records, the FPSO pair (labelled "FPSO" and "fpso") has a mean tieback of 25 km in the 800-1500 m band. It has 5 trees and 1.5 manifolds per project, and both flowline depth bands have a mean diameter of 11 in. Every value equals the hand count or mean in section 5 [H, S, T].</p>
+<p>Fix F1: <code>layout_distribution</code> and <code>equipment_stats_by_concept</code> grouped the raw concept text, so "FPSO" and "fpso" were two rows while <code>benchmarks.concept_probability_matrix</code> counts them as one concept. Both functions now use the same concept labels. F2 stays open: a metric with no data reports count 0 with a min, max and mean of 0 [S, T].</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-29</td><td>Initial module report for field_development/architecture_patterns.py: public API review of layout_distribution, tieback_stats_segmented, equipment_stats_by_concept and flowline_trends_by_depth, worked by hand on four synthetic project records. Fixes F1: layout_distribution and equipment_stats_by_concept grouped the raw concept text, so &#x27;FPSO&#x27; and &#x27;fpso&#x27; were separate rows while benchmarks.concept_probability_matrix merges them; both now use the same concept labels. Open finding F2: a metric with no data reports count 0 with min, max and mean 0.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>architecture_patterns.py</code> in <code>src/digitalmodel/field_development</code>, one of the subsea modules issue #7104 lists as not yet in a report. It summarises <code>SubseaProject</code> records from <code>benchmarks.py</code>; the depth bands, <code>_classify_depth</code>, <code>_describe</code> and the concept labels come from that module [S]. <code>benchmarks.py</code> itself is outside this report.</p>
+<h2 id="s3">3. Input basis</h2>
+<table><thead><tr><th>Record</th><th>Concept</th><th>Layout</th><th>Depth [m]</th><th>Tieback [km]</th><th>Fluid; region</th><th>Trees; manifolds</th><th>Flowline [in]; material</th></tr></thead><tbody><tr><td>P1</td><td>FPSO</td><td>cluster</td><td>1200</td><td>20.0</td><td>oil; Region A</td><td>4; 1</td><td>10; CRA</td></tr><tr><td>P2</td><td>fpso</td><td>cluster</td><td>1300</td><td>30.0</td><td>oil; Region A</td><td>6; 2</td><td>12; carbon steel</td></tr><tr><td>P3</td><td>Subsea tieback</td><td>daisy chain</td><td>500</td><td>10.0</td><td>gas; Region B</td><td>2; -</td><td>8; carbon steel</td></tr><tr><td>P4</td><td>Semi</td><td>cluster</td><td>300</td><td>-</td><td>-; -</td><td>-; 3</td><td>14; carbon steel</td></tr></tbody></table>
+<p class="caption">Table 2. Synthetic project records, chosen for arithmetic only [H]; they are not SubseaIQ or field data.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Depth bands are 0-300, 300-800, 800-1500 and 1500 m and deeper, each closed below and open above, so 300 m falls in 300-800 m. Statistics are count, min, max and arithmetic mean of the records that carry the field. Concept labels are merged ignoring case and separators, as in <code>concept_probability_matrix</code>; layout, fluid, region and material labels are used verbatim [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>layout_distribution</code></td><td>projects (SubseaProject list).</td><td>Count of layout types per concept label; records missing either label are skipped. [S]</td></tr><tr><td><code>tieback_stats_segmented</code></td><td>projects; tieback_distance_km [km], water_depth_m [m], fluid_type, region.</td><td>count, min, max and mean tieback distance [km] by depth band, by fluid type and by region, each partition independent. [S]</td></tr><tr><td><code>equipment_stats_by_concept</code></td><td>projects; num_trees, num_manifolds per record.</td><td>count, min, max and mean trees and manifolds per project by concept label. [S]</td></tr><tr><td><code>flowline_trends_by_depth</code></td><td>projects; water_depth_m [m], flowline_diameter_in [in], flowline_material.</td><td>Diameter statistics [in] and material counts by depth band, in band order. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Top-level public names of architecture_patterns.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Layouts: FPSO (P1 "FPSO", P2 "fpso") 2 cluster; Subsea Tieback (P3) 1 daisy chain; Semi (P4) 1 cluster. Tieback by depth band: 800-1500 m holds P1 and P2, (20 + 30) / 2 = 25 km; 300-800 m holds P3, 10 km; P4 has no tieback. By fluid: oil 20 and 30 km, mean 25; gas 10 km. By region: Region A 25 km mean; Region B 10 km. Trees: FPSO (4 + 6) / 2 = 5; Subsea Tieback 2; Semi has no tree count (count 0). Manifolds: FPSO (1 + 2) / 2 = 1.5; Semi 3; Subsea Tieback has none (count 0). Flowlines: 300-800 m holds P3 (8 in) and P4 (300 m, 14 in), mean 11 in, carbon steel 2; 800-1500 m holds P1 (10 in, CRA) and P2 (12 in, carbon steel), mean 11 in [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_architecture_patterns_module_report.py</code> writes these counts and means out independently and checks them against the API replay and the committed <a href="results.json">results.json</a>. A result that splits the FPSO pair again must fail the oracle. The report must rebuild byte for byte, and the manifest digests must match [T]. <code>tests/field_development/test_architecture_patterns_concept_labels_7104.py</code> pins F1, and it failed on the unfixed code [T]. The comparator is counting by hand; no SubseaIQ record is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Statistic</th><th>Group</th><th>API value (count; min; max; mean)</th></tr></thead><tbody><tr><td>layout_distribution</td><td>FPSO</td><td>cluster 2</td></tr><tr><td>layout_distribution</td><td>Subsea Tieback</td><td>daisy chain 1</td></tr><tr><td>layout_distribution</td><td>Semi</td><td>cluster 1</td></tr><tr><td>tieback by_depth_band</td><td>800-1500m</td><td>2; 20; 30; 25 km</td></tr><tr><td>tieback by_depth_band</td><td>300-800m</td><td>1; 10; 10; 10 km</td></tr><tr><td>tieback by_fluid_type</td><td>oil</td><td>2; 20; 30; 25 km</td></tr><tr><td>tieback by_fluid_type</td><td>gas</td><td>1; 10; 10; 10 km</td></tr><tr><td>tieback by_region</td><td>Region A</td><td>2; 20; 30; 25 km</td></tr><tr><td>tieback by_region</td><td>Region B</td><td>1; 10; 10; 10 km</td></tr><tr><td>trees per project</td><td>FPSO</td><td>2; 4; 6; 5</td></tr><tr><td>manifolds per project</td><td>FPSO</td><td>2; 1; 2; 1.5</td></tr><tr><td>trees per project</td><td>Semi</td><td>0; 0; 0; 0</td></tr><tr><td>manifolds per project</td><td>Semi</td><td>1; 3; 3; 3</td></tr><tr><td>trees per project</td><td>Subsea Tieback</td><td>1; 2; 2; 2</td></tr><tr><td>manifolds per project</td><td>Subsea Tieback</td><td>0; 0; 0; 0</td></tr><tr><td>flowline diameter</td><td>300-800m</td><td>2; 8; 14; 11 in</td></tr><tr><td>flowline materials</td><td>300-800m</td><td>carbon steel 2</td></tr><tr><td>flowline diameter</td><td>800-1500m</td><td>2; 10; 12; 11 in</td></tr><tr><td>flowline materials</td><td>800-1500m</td><td>CRA 1, carbon steel 1</td></tr></tbody></table>
+<p class="caption">Table 4. Statistics of the synthetic records through the public API.</p>
+<p><a href="results.json">results.json</a> keeps the unrounded API outputs and the matching <code>concept_probability_matrix</code>.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>layout_distribution</code> and <code>equipment_stats_by_concept</code> keyed rows on the raw <code>concept_type</code>. "FPSO" and "fpso" were two concepts, and a blank label was a concept of its own, while <code>concept_probability_matrix</code> merges spellings and treats blank text as missing. Both functions now call the same <code>_concept_label</code> [S, T].</li>
+<li><b>F2, open.</b> <code>_describe</code> of an empty list returns count 0 with min, max and mean 0.0, so "Semi trees per project" reads as zero trees, although no tree count was given. The count shows the gap; changing the shared helper of <code>benchmarks.py</code> is left to its own review [S].</li>
+<li>Layout, fluid, region and material labels are used verbatim, so spelling variants of these split rows [S].</li>
+<li>NOT_EVALUATED: any SubseaIQ or field record set, sample-size adequacy, and any trend fit. The outputs are descriptive counts and means of the records supplied.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 should be settled together with the review of <code>benchmarks.py</code>. The remaining #7104 groups include <code>subsea_bridge.py</code>, the layout and schematic modules, <code>benchmarks.py</code> and <code>fdp_summary</code>.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for field_development/architecture_patterns.py: public API review of layout_distribution, tieback_stats_segmented, equipment_stats_by_concept and flowline_trends_by_depth, worked by hand on four synthetic project records. Fixes F1: layout_distribution and equipment_stats_by_concept grouped the raw concept text, so &#x27;FPSO&#x27; and &#x27;fpso&#x27; were separate rows while benchmarks.concept_probability_matrix merges them; both now use the same concept labels. Open finding F2: a metric with no data reports count 0 with min, max and mean 0.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic records and the arithmetic in section 5.</li>
+<li>[S] Module source and benchmarks.py; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/architecture_patterns.py</code>; SHA-256: <code>1954757069dbaca499634bad65fd44f103c070d54133a35c93d6fd69922fe5f9</code></li><li><code>src/digitalmodel/field_development/benchmarks.py</code>; SHA-256: <code>ef8e91735393ff6401be7a1ddd1c83e181f8eddbbb087ed132adfa167b6c7d20</code></li><li><code>tests/field_development/test_architecture_regions.py</code>; SHA-256: <code>f4bf03400f335ba6cd43ffd63f7e2bfa57005adc1abf6e003c68438868a99b26</code></li><li><code>tests/field_development/test_architecture_patterns_concept_labels_7104.py</code>; SHA-256: <code>ea7b7e18809f822ae4e34995957cc15ea0d256896aa71298ba73cc6afb417770</code></li><li><code>scripts/reports/build_field_development_architecture_patterns_module_report.py</code>; SHA-256: <code>aa0be392b9c9bde4072396f75a44835b727414604ab9216dc3b34d36c42d6ae0</code></li><li><code>tests/reporting/test_field_development_architecture_patterns_module_report.py</code>; SHA-256: <code>9be92ef7d9513bec60aeb5999583b190678c84a4fe1c20835457f8a59ee82220</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"concept_probability_matrix": {"0-300m": {}, "1500m+": {}, "300-800m": {"Semi": 0.5, "Subsea Tieback": 0.5}, "800-1500m": {"FPSO": 1.0}}, "equipment": {"FPSO": {"manifolds_per_project": {"count": 2, "max": 2, "mean": 1.5, "min": 1}, "trees_per_project": {"count": 2, "max": 6, "mean": 5.0, "min": 4}}, "Semi": {"manifolds_per_project": {"count": 1, "max": 3, "mean": 3.0, "min": 3}, "trees_per_project": {"count": 0, "max": 0.0, "mean": 0.0, "min": 0.0}}, "Subsea Tieback": {"manifolds_per_project": {"count": 0, "max": 0.0, "mean": 0.0, "min": 0.0}, "trees_per_project": {"count": 1, "max": 2, "mean": 2.0, "min": 2}}}, "flowline": {"300-800m": {"diameter": {"count": 2, "max": 14.0, "mean": 11.0, "min": 8.0}, "materials": {"carbon steel": 2}}, "800-1500m": {"diameter": {"count": 2, "max": 12.0, "mean": 11.0, "min": 10.0}, "materials": {"CRA": 1, "carbon steel": 1}}}, "inputs": {"records": [{"concept_type": "FPSO", "flowline_diameter_in": 10.0, "flowline_material": "CRA", "fluid_type": "oil", "layout_type": "cluster", "name": "P1", "num_manifolds": 1, "num_trees": 4, "region": "Region A", "tieback_distance_km": 20.0, "water_depth_m": 1200.0}, {"concept_type": "fpso", "flowline_diameter_in": 12.0, "flowline_material": "carbon steel", "fluid_type": "oil", "layout_type": "cluster", "name": "P2", "num_manifolds": 2, "num_trees": 6, "region": "Region A", "tieback_distance_km": 30.0, "water_depth_m": 1300.0}, {"concept_type": "Subsea tieback", "flowline_diameter_in": 8.0, "flowline_material": "carbon steel", "fluid_type": "gas", "layout_type": "daisy chain", "name": "P3", "num_trees": 2, "region": "Region B", "tieback_distance_km": 10.0, "water_depth_m": 500.0}, {"concept_type": "Semi", "flowline_diameter_in": 14.0, "flowline_material": "carbon steel", "layout_type": "cluster", "name": "P4", "num_manifolds": 3, "water_depth_m": 300.0}]}, "layout_distribution": {"FPSO": {"cluster": 2}, "Semi": {"cluster": 1}, "Subsea Tieback": {"daisy chain": 1}}, "tieback": {"by_depth_band": {"300-800m": {"count": 1, "max": 10.0, "mean": 10.0, "min": 10.0}, "800-1500m": {"count": 2, "max": 30.0, "mean": 25.0, "min": 20.0}}, "by_fluid_type": {"gas": {"count": 1, "max": 10.0, "mean": 10.0, "min": 10.0}, "oil": {"count": 2, "max": 30.0, "mean": 25.0, "min": 20.0}}, "by_region": {"Region A": {"count": 2, "max": 30.0, "mean": 25.0, "min": 20.0}, "Region B": {"count": 1, "max": 10.0, "mean": 10.0, "min": 10.0}}}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/architecture_patterns.py: public API review of layout_distribution, tieback_stats_segmented, equipment_stats_by_concept and flowline_trends_by_depth, worked by hand on four synthetic project records. Fixes F1: layout_distribution and equipment_stats_by_concept grouped the raw concept text, so 'FPSO' and 'fpso' were separate rows while benchmarks.concept_probability_matrix merges them; both now use the same concept labels. Open finding F2: a metric with no data reports count 0 with min, max and mean 0.", "date": "2026-12-29", "revision": "A"}]</script></body></html>

@@ -14,7 +14,7 @@ infinity raise TypeError or ValueError.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from digitalmodel.power.datacenter.abs_fire_safety import _real
 
@@ -89,7 +89,7 @@ def bilge_pumps_ok(
     """
     if not isinstance(cooling_water_below_deck, bool):
         raise TypeError("cooling_water_below_deck must be a bool")
-    if isinstance(pump_capacities_m3h, (str, bytes)) or not isinstance(
+    if isinstance(pump_capacities_m3h, (str, bytes, Mapping)) or not isinstance(
         pump_capacities_m3h, Iterable
     ):
         raise TypeError("pump_capacities_m3h must be a sequence of numbers")

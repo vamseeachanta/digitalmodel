@@ -32,7 +32,7 @@ settings = test_mooring_response.settings
 spec = test_response_analysis.spec
 
 CONFIG = """
-moored_vessel: &ship {length: 200, beam: 30, draft: 10, block_coefficient: 0.8}
+moored_vessel: &ship {length: 200, beam: 30, draft: 10, block_coefficient: 0.6}
 passing_vessel: *ship
 environment: {}
 calculation: {lateral_separation: 60, passing_velocity: !var speed, stagger_distance: 0}
@@ -41,7 +41,7 @@ calculation: {lateral_separation: 60, passing_velocity: !var speed, stagger_dist
 
 @pytest.fixture
 def calc():
-    ship = VesselConfig(length=200, beam=30, draft=10, block_coefficient=0.8)
+    ship = VesselConfig(length=200, beam=30, draft=10, block_coefficient=2 * 0.8 / 3, midship_coefficient=0.8)
     return PassingShipCalculator(ship, ship, EnvironmentalConfig(), CalculationConfig())
 
 
@@ -261,3 +261,42 @@ def test_csv_failure_preserves_file(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         ResultExporter([dict(surge=1, sway=2, yaw=3)]).to_csv(path)
     assert path.read_text() == "prior"
+
+
+def test_parabolic_midship_area():
+    # Integral of 1 - (2x/L)² is 2L/3. The volume is Cb L B T.
+    a = VesselConfig(length=160, beam=20, draft=8, block_coefficient=0.6)
+    b = VesselConfig(length=120, beam=15, draft=6, block_coefficient=0.6)
+    assert a.midship_area == pytest.approx(144)
+    assert b.midship_area == pytest.approx(81)
+    result = PassingShipCalculator(a, b, EnvironmentalConfig()).calculate_forces(48, 0, 4)
+    # Report closed form at abeam, I0 = 1/1875 m^-2.
+    assert result["sway"] == pytest.approx(1025 * 4**2 * 144 * 81 / (1875 * np.pi))
+    a.block_coefficient = 0.8
+    with pytest.raises(ValueError, match="midship"):
+        _ = a.midship_area
+
+
+@pytest.mark.parametrize("force", [
+    formulations.calculate_surge_force_infinite,
+    formulations.calculate_sway_force_infinite,
+    formulations.calculate_yaw_moment_infinite,
+])
+def test_distinct_hull_needs_area(force):
+    with pytest.raises(ValueError, match="A2"):
+        force(L1=120, A1=72, L2=160, U=4, y=48)
+
+
+@pytest.mark.parametrize("y", [15, 20])
+def test_legacy_hulls_need_clearance(y):
+    with pytest.raises(ValueError, match="beam"):
+        formulations.calculate_forces_with_depth(
+            dict(L=160, B=20, T=8, Cb=0.6), dict(U=4, y=y, x=0)
+        )
+
+
+def test_missing_speed_is_not_stationary():
+    hull = dict(L=160, B=20, T=8, Cb=0.6)
+    with pytest.raises(ValueError, match="U"):
+        formulations.calculate_forces_with_depth(hull, dict(y=48, x=0))
+    assert formulations.calculate_forces_with_depth(hull, dict(U=0, y=48, x=0)) == (0, 0, 0)

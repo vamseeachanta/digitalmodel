@@ -14,6 +14,7 @@ supplied design factor of safety, and writes a JSON summary sidecar.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ from digitalmodel.geotechnical.pile_capacity import (
     alpha_method_capacity_multilayer,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 
 
 def _resolve_dir(cfg: dict[str, Any], value: str | Path) -> Path:
@@ -77,6 +79,10 @@ class GeotechnicalWorkflow:
                 (float(layer["thickness_m"]), float(layer["Su_kpa"]), float(layer["sigma_v_kpa"]))
                 for layer in layers
             ]
+            if "embedded_length_m" in pile:
+                length = positive("embedded_length_m", pile["embedded_length_m"])
+                if not math.isclose(math.fsum(row[0] for row in tuple_layers), length):
+                    raise ValueError("soil layer thicknesses must sum to embedded_length_m")
             result = alpha_method_capacity_multilayer(
                 D=float(pile["diameter_m"]), layers=tuple_layers, Nc=nc, **tip
             )
@@ -91,7 +97,7 @@ class GeotechnicalWorkflow:
                 **tip,
             )
 
-        fos = float(design.get("factor_of_safety", 2.0))
+        fos = positive("factor_of_safety", design.get("factor_of_safety", 2.0))
         applied_load_kn = design.get("applied_load_kn")
         allowable_kn = result.total_capacity_kn / fos
         summary = {
@@ -104,7 +110,7 @@ class GeotechnicalWorkflow:
             },
         }
         if applied_load_kn is not None:
-            applied = float(applied_load_kn)
+            applied = non_negative("applied_load_kn", applied_load_kn)
             summary["design"]["applied_load_kn"] = applied
             summary["design"]["utilization"] = applied / allowable_kn
             summary["design"]["status"] = "PASS" if within_limit(applied, allowable_kn) else "FAIL"
@@ -125,11 +131,11 @@ class GeotechnicalWorkflow:
         anchor = params["anchor"]
         design = params.get("design", {})
         result = drag_anchor_capacity(
-            anchor_weight_kn=float(anchor["weight_kn"]),
+            anchor_weight_kn=anchor["weight_kn"],
             soil_type=str(anchor["soil_type"]),
             anchor_type=str(anchor["anchor_type"]),
         )
-        fos = float(design.get("factor_of_safety", 1.5))
+        fos = positive("factor_of_safety", design.get("factor_of_safety", 1.5))
         allowable_kn = result.holding_capacity_kn / fos
         summary = {
             "calculation": "drag_anchor",
@@ -142,7 +148,7 @@ class GeotechnicalWorkflow:
         }
         required = design.get("required_holding_kn")
         if required is not None:
-            req = float(required)
+            req = non_negative("required_holding_kn", required)
             summary["design"]["required_holding_kn"] = req
             summary["design"]["utilization"] = req / allowable_kn
             summary["design"]["status"] = "PASS" if within_limit(req, allowable_kn) else "FAIL"
@@ -171,7 +177,7 @@ class GeotechnicalWorkflow:
             nc=float(soil.get("Nc", 9.0)),
             wall_thickness_m=float(caisson.get("wall_thickness_m", 0.04)),
         )
-        fos = float(design.get("factor_of_safety", 1.5))
+        fos = positive("factor_of_safety", design.get("factor_of_safety", 1.5))
         allowable_kn = result.total_capacity_kn / fos
         summary = {
             "calculation": "suction_anchor",
