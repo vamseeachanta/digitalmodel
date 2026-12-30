@@ -1,0 +1,1 @@
+- Refuse NaN and zero edge inputs with clear errors in the prismatic-tank frequency, CFD grid-uncertainty, JBC stern-uncertainty and NOAA nearest-buoy helpers (#6339).
