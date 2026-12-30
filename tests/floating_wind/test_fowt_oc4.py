@@ -7,6 +7,7 @@ in OpenFAST/r-test (periods recorded in basis.yml by the extraction script).
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib.util
 import json
 import os
@@ -262,6 +263,87 @@ def test_oc4_protects_index_before_case_writes(tmp_path, written_packages, exist
     with pytest.raises(FileExistsError, match="index.json"):
         module.main(["x", str(out)])
     assert index.read_bytes() == original
+
+
+@pytest.mark.parametrize("filename", ["index.json", ".oc4-index.sha256"])
+def test_oc4_edit_after_second_read_survives(tmp_path, written_packages, monkeypatch, filename):
+    module = _package_writer("oc4_concurrent_edit")
+    out = shutil.copytree(written_packages, tmp_path / "packages")
+    monkeypatch.setattr(module, "COMMIT", "changed-reference")
+    target = out / filename
+    notes = b'{"user_run_notes":"keep"}'
+    read = Path.read_bytes
+    reads = 0
+
+    def save_after_read(path):
+        nonlocal reads
+        content = read(path)
+        if path == target:
+            reads += 1
+            if reads == 2:
+                target.write_bytes(notes)
+        return content
+
+    monkeypatch.setattr(Path, "read_bytes", save_after_read)
+    with pytest.raises(FileExistsError, match="index.json"):
+        module.main(["x", str(out)])
+    assert reads >= 2
+    for name in ("index.json", ".oc4-index.sha256"):
+        expected = notes if name == filename else read(written_packages / name)
+        assert read(out / name) == expected
+
+
+def test_oc4_receipt_created_during_publication_wins(tmp_path, written_packages, monkeypatch):
+    module = _package_writer("oc4_receipt_race")
+    out = shutil.copytree(written_packages, tmp_path / "packages")
+    monkeypatch.setattr(module, "COMMIT", "changed-reference")
+    receipt = out / ".oc4-index.sha256"
+    link = os.link
+
+    def competing_save(src, dst, **kwargs):
+        if Path(dst) == receipt and not receipt.exists():
+            receipt.write_bytes(b"other writer")
+        return link(src, dst, **kwargs)
+
+    monkeypatch.setattr(os, "link", competing_save)
+    with pytest.raises(FileExistsError):
+        module.main(["x", str(out)])
+    assert receipt.read_bytes() == b"other writer"
+    assert (out / "index.json").read_bytes() == (written_packages / "index.json").read_bytes()
+    backup, = out.glob(".oc4-previous-*/.oc4-index.sha256")
+    assert backup.read_bytes() == (written_packages / receipt.name).read_bytes()
+
+
+def test_oc4_changed_index_preserves_open_files(tmp_path, written_packages, monkeypatch):
+    module = _package_writer("oc4_changed")
+    out = shutil.copytree(written_packages, tmp_path / "packages")
+    monkeypatch.setattr(module, "COMMIT", "changed-reference")
+    index = out / "index.json"
+    receipt = out / ".oc4-index.sha256"
+    with index.open("ab") as editor:
+        assert module.main(["x", str(out)]) == 0
+        editor.write(b"late save")
+    content = index.read_bytes()
+    assert json.loads(content)["reference_commit"] == module.COMMIT
+    assert receipt.read_bytes() == hashlib.sha256(content).hexdigest().encode("ascii")
+    backups = list(out.glob(".oc4-previous-*/index.json"))
+    assert len(backups) == 1
+    assert backups[0].read_bytes() == (written_packages / index.name).read_bytes() + b"late save"
+    old_receipt = backups[0].parent / receipt.name
+    assert old_receipt.read_bytes() == (written_packages / receipt.name).read_bytes()
+
+
+@pytest.mark.parametrize("position", [0, 1])
+def test_oc4_requires_text_arguments(tmp_path, monkeypatch, position):
+    module = _package_writer("oc4_arguments")
+    monkeypatch.setattr(module, "_check_index", lambda *_: pytest.fail("accessed output"))
+    for invalid in (True, np.bool_(False), np.ma.masked, np.nan, None, np.int64(1),
+                    np.uint32(1), np.timedelta64(1, "s"), np.datetime64("NaT"),
+                    1j, np.full((3, 1), np.nan), "", "bad\0path"):
+        argv = ["x", str(tmp_path)]
+        argv[position] = invalid
+        with pytest.raises(ValueError, match="argv"):
+            module.main(argv)
 
 
 def test_run_package_rerun_keeps_saved_results(tmp_path, written_packages):

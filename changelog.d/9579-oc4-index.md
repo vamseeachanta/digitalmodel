@@ -1,0 +1,1 @@
+- The OC4 run-package writer refuses concurrent edits to the index or receipt and keeps the previous pair in a `.oc4-previous-*` directory when replacing them.
