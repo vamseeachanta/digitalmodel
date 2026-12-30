@@ -142,3 +142,26 @@ def test_jansen_uses_squared_differences(curve):
         "sn": 1 - 611.0905737476936 / denominator,
         "stress": 1 - 61.38564638765469 / denominator,
     })
+
+
+@pytest.mark.parametrize("method, expected", [
+    # N(300) = 10^12 / 300^3 = 37,037.037; n/N = 40,000 / 37,037.037 = 1.08.
+    ("marco_starkey", 1.08 ** .9),  # alpha = .4 + .5 * 300/300; 1.071720110
+    ("corten_dolan", 1.08),  # one damaging level, no interaction
+])
+@pytest.mark.parametrize("dtype", [
+    pd.SparseDtype("int16", 0), "int16", np.int32, "float16",
+])
+def test_grouped_counts_keep_full_width(curve, method, expected, dtype):
+    # Summing two int16 counts of 20,000 wrapped to -25,536 and the level
+    # dropped out, giving zero damage and a PASS. float16 failed to group.
+    rows = pd.DataFrame({
+        "range": pd.Series([300, 300, 100], dtype=dtype),
+        "count": pd.Series([20000, 20000, 0], dtype=dtype),
+    })
+    result = NonlinearDamageAccumulation(method).calculate_damage(rows, curve)
+    assert result["cycles_processed"] == 40000
+    assert result["total_damage"] == pytest.approx(expected, rel=1e-9)
+    report = DesignCodeReport("DNV", dict(result, sn_curve=curve)).generate()
+    assert "<strong>FAIL</strong>" in report
+    assert "<strong>PASS</strong>" not in report

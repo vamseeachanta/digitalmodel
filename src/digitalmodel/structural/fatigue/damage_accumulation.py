@@ -65,9 +65,14 @@ class DamageState:
 
 
 def _checked(cycles_df: pd.DataFrame) -> pd.DataFrame:
-    """Refuse a negative or non-finite range or count; skipping it would hide damage."""
+    """Refuse a negative or non-finite range or count; skipping it would hide damage.
+
+    The checked float64 values replace the columns, so a narrow integer or
+    sparse column cannot wrap when counts of one level are summed, and a
+    float16 column can be grouped.
+    """
     for column in ('range', 'count'):
-        non_negative_values(f"cycle {column}", cycles_df[column])
+        cycles_df[column] = non_negative_values(f"cycle {column}", cycles_df[column])
     return cycles_df
 
 
