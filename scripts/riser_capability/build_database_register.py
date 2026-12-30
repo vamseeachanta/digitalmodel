@@ -669,7 +669,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |",
              "| 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |",
              "| 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |",
-             "| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |", "",
+             "| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |",
+             "| 47 | 2026-12-26 | Recount the five flexible jumpers after adding A03 Product N In and Product S In (#7302). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

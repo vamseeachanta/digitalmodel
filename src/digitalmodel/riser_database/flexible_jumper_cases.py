@@ -5,7 +5,10 @@ configurations read from public examples, one citation per row. The first
 rows are the production, gas injection and water injection jumpers of the
 public OrcaFlex example A03 "Jumper to high tower" (Orcina, OrcaFlex 11.6b):
 flexible jumpers from a spread-moored FPSO to the top buoyancy can of a
-riser tower in 1350 m of water. The converted copy is held in
+riser tower in 1350 m of water. A03 includes/07_lines.yml has three
+uniform production lines (Product N Out, Product N In and Product S In)
+with distinct connections. Product S Out has slug flow and is excluded.
+The converted copy is held in
 ``docs/domains/orcaflex/examples/modular/A03/``. ``extract_row`` reads a row
 back from those files (SI units, converted from te, kN and kN.m2 to kg, N and
 N.m2), and a test keeps each catalogue row equal to its extraction.
@@ -130,18 +133,22 @@ def _drag_table(pairs: Any) -> list[list[float]]:
 
 def _end_fixity(stiffness: Any) -> str:
     """OrcaFlex end bending stiffness 0 is pinned and Infinity is fixed."""
-    value = float(stiffness)
+    if stiffness == "Infinity":
+        return "fixed"
+    value = validate.finite("connection bending stiffness", stiffness)
     if value == 0.0:
         return "pinned"
-    if math.isinf(value):
-        return "fixed"
     raise ValueError("finite non-zero end bending stiffness is not supported")
 
 
 def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     """Read the catalogue fields of one example jumper line, in SI units.
 
-    End A must be on a vessel and End B on a 6D buoy, as in A03.
+    Supply the converted A03 directory and a non-empty uniform line name.
+    End A must be on a vessel and End B on a level 6D buoy. Each connection
+    must have all eight fields through release stage, including three finite
+    real coordinates in metres, azimuth in [0, 360] degrees and declination
+    in [0, 180] degrees. The release stage itself may be null.
     """
     source_dir = Path(source_dir)
     if not isinstance(line_name, str) or not line_name:
@@ -168,7 +175,7 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
         raise ValueError("A03 jumper connections require eight fields at each end")
     vessel = _named(_include(source_dir, "06_vessels.yml")["Vessels"], vessel_a[0])
     buoy = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], buoy_b[0])
-    if any(float(v) != 0.0 for v in buoy["InitialAttitude"]):
+    if any(_point("InitialAttitude", buoy["InitialAttitude"])):
         raise ValueError("End B buoy must start level")
     fixity_a, fixity_b = (_end_fixity(pair[0]) for pair in line[_STIFFNESS])
 
@@ -201,29 +208,31 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
             "seabed_lateral_friction": float(lt["SeabedLateralFrictionCoefficient"]),
         }
     return {
-        "water_depth_m": float(env["SeabedOriginDepth"]),
+        "water_depth_m": validate.positive("water_depth_m", env["SeabedOriginDepth"]),
         "line_types": line_types,
-        "sections": [{"line_type": name, "length_m": float(length)}
+        "sections": [{"line_type": name, "length_m": validate.positive("length_m", length)}
                      for name, length, _segment in line[_SECTIONS]],
         "end_a": {
             "host_name": vessel["Name"],
-            "host_position_m": [float(v) for v in vessel["InitialPosition"]],
-            "host_heading_deg": float(vessel["Orientation"][2]),
-            "position_on_host_m": [float(v) for v in vessel_a[1:4]],
-            "azimuth_deg": float(vessel_a[4]),
-            "declination_deg": float(vessel_a[5]),
+            "host_position_m": _point("host_position_m", vessel["InitialPosition"]),
+            "host_heading_deg": validate.in_range("host_heading_deg", vessel["Orientation"][2], 0, 360),
+            "position_on_host_m": _point("position_on_host_m", vessel_a[1:4]),
+            "azimuth_deg": validate.in_range("azimuth_deg", vessel_a[4], 0, 360),
+            "declination_deg": validate.in_range("declination_deg", vessel_a[5], 0, 180),
             "fixity": fixity_a,
         },
         "end_b": {
             "buoy_name": buoy["Name"],
-            "buoy_initial_position_m": [float(v) for v in buoy["InitialPosition"]],
-            "position_on_buoy_m": [float(v) for v in buoy_b[1:4]],
-            "azimuth_deg": float(buoy_b[4]),
-            "declination_deg": float(buoy_b[5]),
+            "buoy_initial_position_m": _point("buoy_initial_position_m", buoy["InitialPosition"]),
+            "position_on_buoy_m": _point("position_on_buoy_m", buoy_b[1:4]),
+            "azimuth_deg": validate.in_range("azimuth_deg", buoy_b[4], 0, 360),
+            "declination_deg": validate.in_range("declination_deg", buoy_b[5], 0, 180),
             "fixity": fixity_b,
         },
-        "contents": {"density_kg_m3": float(line["ContentsDensity"]) * 1000.0,
-                     "pressure_pa": float(line["ContentsPressure"]) * 1000.0},
+        "contents": {
+            "density_kg_m3": validate.non_negative("ContentsDensity", line["ContentsDensity"]) * 1000,
+            "pressure_pa": validate.non_negative("ContentsPressure", line["ContentsPressure"]) * 1000,
+        },
         "seabed": {"normal_stiffness_n_m_m2": float(env["SeabedNormalStiffness"]) * 1000.0,
                    "shear_stiffness_n_m_m2": float(env["SeabedShearStiffness"]) * 1000.0},
         "source_environment": {
@@ -609,6 +618,10 @@ def load_jumper_rows(directory: str | Path = DATABASE_DIR, *,
                      allow_synthetic: bool = False) -> list[dict[str, Any]]:
     """Return validated rows, each with its resolved ``citation``.
 
+    Row ids must be unique, and so must each (source folder, line name) pair,
+    with the line name compared ignoring case because OrcaFlex object names
+    are case-insensitive.
+
     Raises:
         CatalogueValidationError: files, schema, references or citations fail.
     """
@@ -636,12 +649,19 @@ def load_jumper_rows(directory: str | Path = DATABASE_DIR, *,
         raise CatalogueValidationError("cannot read catalogue files or schema") from None
     citations = sources["citations"]
     seen: set[str] = set()
+    source_lines: set[tuple[str, str]] = set()
     used: set[str] = set()
     result = []
     for row in data["records"]:
         if row["id"] in seen:
             raise CatalogueValidationError("duplicate row id")
         seen.add(row["id"])
+        # Several physical jumpers share the same production line type.
+        # OrcaFlex object names are case-insensitive, so the key is casefolded.
+        source_line = (row["source_dir"], row["line_name"].casefold())
+        if source_line in source_lines:
+            raise CatalogueValidationError(f"duplicate source line {row['line_name']!r}")
+        source_lines.add(source_line)
         if row["citation_id"] not in citations:
             raise CatalogueValidationError("unresolved row citation")
         used.add(row["citation_id"])
@@ -720,6 +740,16 @@ def _point(name: str, values: Any) -> list[float]:
     return [float(v) for v in point]
 
 
+def _checked_length_m(geometry: dict[str, Any]) -> float:
+    """Validate end angles and return the total unstretched section length."""
+    for end in (geometry["end_a"], geometry["end_b"]):
+        validate.in_range("azimuth_deg", end["azimuth_deg"], 0, 360)
+        validate.in_range("declination_deg", end["declination_deg"], 0, 180)
+    length = sum(validate.positive("section length_m", s["length_m"])
+                 for s in geometry["sections"])
+    return validate.positive("total_length_m", length)
+
+
 def end_positions_m(row: dict[str, Any]) -> tuple[list[float], list[float]]:
     """Global End A and End B positions, m.
 
@@ -795,6 +825,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
     names; a parametric train has a real, finite height and period > 0 and a
     real, finite direction (deg). Each row's section lengths are real,
     finite and > 0, and its end positions are as in ``end_positions_m``.
+    End azimuths lie in [0, 360] and declinations in [0, 180] degrees.
     Booleans, NumPy booleans, NaN, None, text, complex, time values
     (np.timedelta64, datetime) and masked entries are refused
     (``digitalmodel.common.validate``). Case ids are unique: a repeat is
@@ -818,13 +849,14 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
     cases = []
     for row in rows:
         env = row["source_environment"]
-        length = sum(validate.positive("section length_m", s["length_m"])
-                     for s in row["sections"])
+        # Validate before shifting. Adding even a zero offset turns True into 1.0.
+        host = _point("host_position_m", row["end_a"]["host_position_m"])
+        length = _checked_length_m(row)
         for sea_state in sea_states:
             trains, wave_source = _trains(sea_state, row)
             for offset in offsets:
                 end_a = json.loads(json.dumps(row["end_a"]))
-                end_a["host_position_m"][0] += offset
+                end_a["host_position_m"][0] = host[0] + offset
                 shifted = {**row, "end_a": end_a}
                 chord = validate.positive("chord_length_m", math.dist(*end_positions_m(shifted)))
                 criteria = {name: {
@@ -844,7 +876,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                  "sections": [dict(s) for s in row["sections"]],
                                  "total_length_m": length,
                                  "chord_length_m": chord,
-                                 "slack_ratio": length / chord,
+                                 "slack_ratio": validate.positive("slack_ratio", length / chord),
                                  "layout_basis": "initial positions, not static equilibrium"},
                     "materials": {"line_types": json.loads(json.dumps(row["line_types"])),
                                   "contents": dict(row["contents"])},
@@ -988,6 +1020,7 @@ def to_modular_spec(case: dict[str, Any], *,
             entry["allowable_tension"] = props["allowable_tension_n"] / 1000.0
         line_types.append(entry)
     end_a, end_b = geometry["end_a"], geometry["end_b"]
+    _checked_length_m(geometry)
     _, b_global = end_positions_m(geometry)
     stiffness = {"pinned": 0.0, "fixed": math.inf}
     jumper_end_b: dict[str, Any] = {"type": "fixed", "position": b_global}
@@ -1135,17 +1168,24 @@ def to_modular_spec_shared_can(cases: list[dict[str, Any]], *,
     named by the row's source line name. Only supplied jumpers contribute
     loads. The original A03 catalogue covers three of eight jumpers (Product
     N Out, Gas and Water). The other five loads are absent from that case.
+    Product N In and Product S In are now catalogued, so five of eight can be
+    supplied; Control N, Control S and Product S Out remain absent.
     The lumped-can equivalence and its stated zeros are unchanged.
 
     The cases must share the host (name, position after offset, heading), the
     environment and seabed, the load case and the End B can. Jumper line
-    names must be unique, and a line type name must carry one property set.
+    names must be non-empty text and unique ignoring case (OrcaFlex names are
+    case-insensitive), and a line type name must carry one property set.
     """
     if not cases:
         raise ValueError("cases must not be empty")
+    # OrcaFlex object names are case-insensitive.
     names = [case["sources"]["line_name"] for case in cases]
-    for name in names:
-        if names.count(name) > 1:
+    if any(not isinstance(name, str) or not name for name in names):
+        raise TypeError("jumper line names must be non-empty text")
+    folded = [name.casefold() for name in names]
+    for name, key in zip(names, folded):
+        if folded.count(key) > 1:
             raise ValueError(f"duplicate jumper {name!r}: each jumper is written once")
     first = cases[0]
     host_keys = ("host_name", "host_position_m", "host_heading_deg")
