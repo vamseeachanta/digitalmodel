@@ -45,6 +45,14 @@ from .residual_curvature import OperatingLoads, RCLayout, RCPipe, Seabed, _eps0
 _BLOCK = re.compile(r"displacements \(vx,vy,vz\) for set NALL and time\s+\S+")
 
 
+def _case_input(name, value, cls):
+    if value is None:
+        return cls()
+    if not isinstance(value, cls):
+        raise ValueError(f"{name} must be a {cls.__name__} or None")
+    return value
+
+
 def _grid(value: float, h: float, what: str) -> int:
     k = round(value / h)
     if not math.isclose(k * h, value, rel_tol=1e-9, abs_tol=1e-9 * h):
@@ -76,8 +84,10 @@ def calculix_deck(pipe: RCPipe | None = None, seabed: Seabed | None = None,
     whose ends and the route end lie on the element grid (floats within
     rel 1e-9 count as on it); friction mobilisation below 1000 m.  ``lay_only`` stops after the lay step.
     """
-    pipe, seabed = pipe or RCPipe(), seabed or Seabed()
-    layout, loads = layout or RCLayout(), loads or OperatingLoads()
+    pipe = _case_input("pipe", pipe, RCPipe)
+    seabed = _case_input("seabed", seabed, Seabed)
+    layout = _case_input("layout", layout, RCLayout)
+    loads = _case_input("loads", loads, OperatingLoads)
     h = positive("element_length_m", element_length_m)
     period = positive("period_s", period_s)
     stab = positive("stabilisation", stabilisation)
@@ -155,8 +165,9 @@ def screen_displacements(u: np.ndarray, pipe: RCPipe | None = None,
     2 n + 1 rows of finite values at h/2 spacing; the layout domain is the deck's.  Strain is the solver's
     ``|kappa - kappa_0| r_o - N / EA`` with N = S_eff + p_i A_i - p_e A_o.
     """
-    pipe, layout = pipe or RCPipe(), layout or RCLayout()
-    loads = loads or OperatingLoads()
+    pipe = _case_input("pipe", pipe, RCPipe)
+    layout = _case_input("layout", layout, RCLayout)
+    loads = _case_input("loads", loads, OperatingLoads)
     h = positive("element_length_m", element_length_m)
     u = finite_values("u", u)
     n = _layout_grid(layout, h)[0]
@@ -165,6 +176,8 @@ def screen_displacements(u: np.ndarray, pipe: RCPipe | None = None,
     xs = np.arange(2 * n + 1) * h / 2
     x, y = xs + u[:, 0], u[:, 1]
     ds = np.hypot(np.diff(x), np.diff(y))
+    if np.any(ds == 0):
+        raise ValueError("u collapses a pipe segment to zero length")
     ang = np.unwrap(np.arctan2(np.diff(y), np.diff(x)))
     kap = np.empty_like(xs)
     kap[1:-1] = np.diff(ang) / (0.5 * (ds[1:] + ds[:-1]))
