@@ -28,8 +28,9 @@ def aggregate(basis: dict, reading: str) -> dict:
     system = basis["system"]
     tower = np.asarray(system["tower_table"]["value"], dtype=float)
     if (tower.ndim != 2 or len(tower) < 2 or tower.shape[1] < 5
-            or not np.isfinite(tower[:, 0]).all() or not np.all(np.diff(tower[:, 0]) > 0)):
-        raise ValueError("Tower requires at least two strictly increasing elevations")
+            or not np.all(np.diff(tower[:, 0]) > 0)):
+        raise ValueError("tower_table requires at least two strictly increasing elevations")
+    finite_all("tower_table", tower[:, [0, 3, 4]].ravel())
     nodes, weights = np.polynomial.legendre.leggauss(3)
     tower_integrals = np.zeros(4)
     for left, right in zip(tower[:-1], tower[1:]):

@@ -77,10 +77,10 @@ that report prints ``h/D < 0.5`` over both coefficient columns, so only the
 first column, ``0 < h/D < 0.5``, is applied; deeper trenches are not
 established.
 
-``typical_hang_off_angle_screen`` assumes a range of 8 to 24 deg and a
-vertical reference axis. Neither is established from MMS TA&R project 572,
-section 7.2. The screen flags the Orcina A05 semisubmersible rows (7 deg,
-vessel axes) as 1 deg below the assumed range.
+``typical_hang_off_angle_screen`` uses the typical SCR range of 8 to 24 deg
+from vertical in MMS TA&R project 572 (2007, page 24, section 7.2). The
+Orcina A05 semisubmersible rows (7 deg, vessel axes) lie 1 deg below the
+range. The screen sets no design limit.
 
 Not covered (see #7289): as-built field configurations, TLP hosts,
 site soil at a named field, ranges wider than those design bases, and in the modular writer
@@ -458,6 +458,8 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         raise ValueError(f"row {row_id!r} holds its flex-joint table at End {flex['end']}, not End A")
     table = {"name": flex["source_name"], "angle_deg": list(flex["angle_deg"]),
              "moment_kn_m": [m / 1000.0 for m in flex["moment_n_m"]]}
+    if "normal_drag" not in row:
+        raise ValueError(f"row {row_id!r} has no normal_drag block")
     drag = row["normal_drag"]
     cdn = {item["line_type"]: item["cdn"] for item in drag["line_type_cdn"]}
     sources = {"flex_joint": section["line_type"], "straked": straked["line_type"],
@@ -686,9 +688,9 @@ TYPICAL_HANG_OFF_ANGLE_RANGE: dict[str, Any] = {
     "minimum_deg": 8.0,
     "maximum_deg": 24.0,
     "axes": "from vertical",
-    "status": "assumed",
-    "axes_status": "assumed",
-    "basis": "Screening assumption only. The cited range and axis are not established.",
+    "status": "cited",
+    "axes_status": "cited",
+    "basis": "The report describes typical practice and sets no design limit for this screen.",
     "citation": {
         "title": "Deepwater Riser Design, Fatigue Life and Standards Study Report",
         "publisher": "J P Kenny, Inc., prepared for the US Department of the Interior, "
@@ -703,11 +705,11 @@ TYPICAL_HANG_OFF_ANGLE_RANGE: dict[str, Any] = {
 
 
 def typical_hang_off_angle_screen(angles_deg) -> dict[str, Any]:
-    """Flag SCR hang-off angles outside an assumed range (#7289).
+    """Flag SCR hang-off angles outside the cited typical range (#7289).
 
     ``angles_deg`` are hang-off angles from vertical, in degrees, each in
-    ``[0, 90)``. Both the vertical axis and the inclusive range of 8 to 24 deg
-    are assumed pending verification of MMS TA&R project 572, section 7.2.
+    ``[0, 90)``. MMS TA&R project 572 (page 24, section 7.2) gives a typical
+    range of 8 to 24 deg from vertical. The screen includes both bounds.
     Each entry of ``angles`` holds the angle, ``within_typical_range`` and
     ``outside_by_deg`` (0 inside, else the distance to the nearer bound);
     ``outside`` lists the angles outside, in input order. The screen sets no
@@ -734,8 +736,7 @@ def typical_hang_off_angle_screen(angles_deg) -> dict[str, Any]:
         "axes": TYPICAL_HANG_OFF_ANGLE_RANGE["axes"],
         "angles": angles,
         "outside": [a["angle_deg"] for a in angles if not a["within_typical_range"]],
-        "source": "Range and axis assumed pending verification of MMS TA&R 572, "
-                  + TYPICAL_HANG_OFF_ANGLE_RANGE["citation"]["locator"],
+        "source": "MMS TA&R 572, " + TYPICAL_HANG_OFF_ANGLE_RANGE["citation"]["locator"],
     }
 
 

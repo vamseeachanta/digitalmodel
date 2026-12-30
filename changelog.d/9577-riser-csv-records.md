@@ -1,0 +1,1 @@
+- The riser inventory and database register skip CSV records whose fields are all empty or whitespace.

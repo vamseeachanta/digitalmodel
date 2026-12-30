@@ -469,21 +469,31 @@ def wind_force_on_equipment(
 
 
 def _shortlist(catalog_path, z_req_in3: float, fy_ksi: float, count: int) -> dict:
+    import re
+    from numbers import Integral
+
     from digitalmodel.section_catalog import load_shapes, normalize_designation
 
+    if isinstance(count, bool) or not isinstance(count, Integral) or count < 1:
+        raise ValueError("shortlist_count must be a positive integer")
     shapes = load_shapes(catalog_path)
     lam_f = 0.38 * math.sqrt(E_STEEL_KSI / fy_ksi)
     lam_w = 3.76 * math.sqrt(E_STEEL_KSI / fy_ksi)
     ok, excluded = [], []
     for name, row in shapes.items():
         name = normalize_designation(str(name))
-        weight = float(name.split("x")[1])
+        match = re.fullmatch(r"W([0-9]+)x([0-9]+(?:\.[0-9]+)?)", name)
+        if not match or float(match[1]) <= 0:
+            raise ValueError(f"invalid W-shape designation {name!r}")
+        weight = _num(f"designation {name} weight", float(match[2]), positive=True)
         if not isinstance(row, dict):
             raise ValueError(f"catalogue row {name} must be a mapping")
         bf, tf, d, k_des, tw, zx = (
             _num(f"{name} {key}", row.get(key), positive=True)
             for key in ("bf", "tf", "d", "k_des", "tw", "Zx")
         )
+        if not tf <= k_des < d / 2 or tw >= bf:
+            raise ValueError(f"catalogue row {name} needs tf <= k_des < d/2 and tw < bf")
         flange = bf / (2.0 * tf)
         web = (d - 2.0 * k_des) / tw
         entry = {"designation": name, "weight_lb_per_ft": weight, "zx_in3": zx,

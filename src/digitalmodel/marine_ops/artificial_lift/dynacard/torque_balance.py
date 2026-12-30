@@ -145,6 +145,10 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         load = np.asarray(self.ctx.surface_card.load, dtype=float)
         if not np.isfinite(position).all() or not np.isfinite(load).all():
             raise ValidationError("Surface card samples must be finite", field="surface_card")
+        # A wrap from the last sample to the first is not a recorded stroke.
+        travel = np.diff(position)
+        if not (np.any(travel > 0) and np.any(travel < 0)):
+            raise ValidationError("Surface card requires both strokes", field="surface_card")
         bottom = int(np.argmin(position))
         position = np.roll(position, -bottom) - position[bottom]
         self._load = np.roll(load, -bottom)

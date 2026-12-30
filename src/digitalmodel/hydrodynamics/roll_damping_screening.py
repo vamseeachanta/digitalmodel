@@ -400,6 +400,7 @@ def _target_amplitude(hull, p, target, reference_pct, citation_root) -> float:
 
 def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
     """Run every study the input asks for and return the results mapping."""
+    _check_keys("input", data, _SECTIONS)
     hull, base = build_hull(data)
     out: dict[str, Any] = {"schema": RESULTS_SCHEMA, "title": data.get("title", ""),
                            "calculation_input_sha256": calculation_input_digest(data)}

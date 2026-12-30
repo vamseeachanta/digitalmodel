@@ -1,0 +1,1 @@
+- `scripts/reusable/find_script.py` finds example commands by task, returns JSON for agents and checks reusable script records.

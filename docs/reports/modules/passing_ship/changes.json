@@ -23,5 +23,10 @@
     "change": "Corrected deep-water force coefficients and the yaw integral. The finite-depth placeholder remains unqualified.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Use independent midship areas with volume-matched block coefficients. Require speed and complete separated hulls.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]

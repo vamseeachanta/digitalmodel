@@ -84,7 +84,7 @@ __all__ = [
 
 
 def _require_finite_non_negative(name: str, value: float) -> None:
-    if not (math.isfinite(value) and value >= 0):
+    if isinstance(value, bool) or not (math.isfinite(value) and value >= 0):
         raise ValueError(f"{name} must be finite and >= 0, got {value}")
 
 
@@ -147,7 +147,7 @@ class WellCosts:
         ):
             value = getattr(self, name)
             # ``value < 0`` is False for NaN, so test finiteness first (#6278).
-            if not (math.isfinite(value) and value >= 0):
+            if isinstance(value, bool) or not (math.isfinite(value) and value >= 0):
                 raise ValueError(f"{name} must be finite and >= 0, got {value}")
 
 
@@ -174,7 +174,7 @@ class WorkoverCase:
         # ``value < 0`` is False for NaN, so test finiteness first (F30, #7109).
         _require_finite_non_negative("cost_usd", self.cost_usd)
         _require_finite_non_negative("uplift_bopd", self.uplift_bopd)
-        if not 0.0 <= self.success_probability <= 1.0:
+        if isinstance(self.success_probability, bool) or not 0.0 <= self.success_probability <= 1.0:
             raise ValueError("success_probability must be in [0, 1]")
         if self.incremental_decline_rate_per_yr is not None:
             _require_finite_non_negative(
@@ -222,16 +222,17 @@ class MarginalWellInput:
         # first; a NaN price or discount rate gave NaN NPVs and a decision (F29).
         for name in ("oil_rate_bopd", "water_rate_bwpd", "decline_rate_per_yr"):
             _require_finite_non_negative(name, getattr(self, name))
-        if not 0.0 <= self.b_factor <= 1.0:
+        if isinstance(self.b_factor, bool) or not 0.0 <= self.b_factor <= 1.0:
             raise ValueError(f"b_factor must be in [0, 1], got {self.b_factor}")
         for name in ("royalty_fraction", "severance_tax_fraction", "working_interest_fraction"):
             v = getattr(self, name)
-            if not 0.0 <= v <= 1.0:
+            if isinstance(v, bool) or not 0.0 <= v <= 1.0:
                 raise ValueError(f"{name} must be in [0, 1], got {v}")
         for name in ("oil_price_usd_per_bbl", "price_differential_usd_per_bbl"):
-            if not math.isfinite(getattr(self, name)):
+            if isinstance(getattr(self, name), bool) or not math.isfinite(getattr(self, name)):
                 raise ValueError(f"{name} must be finite, got {getattr(self, name)}")
-        if not (math.isfinite(self.discount_rate_per_yr) and self.discount_rate_per_yr > -1.0):
+        if isinstance(self.discount_rate_per_yr, bool) or not (
+                math.isfinite(self.discount_rate_per_yr) and self.discount_rate_per_yr > -1.0):
             raise ValueError(
                 f"discount_rate_per_yr must be finite and > -1, got {self.discount_rate_per_yr}")
         # bool is an int subclass: True would be a one-month horizon (F31).
@@ -301,7 +302,7 @@ class WellEconomicsResult:
     @property
     def deferral_value_usd(self) -> float:
         """What postponing the P&A bill to the economic limit is worth today."""
-        return self.npv_keep_usd - self.npv_plug_now_usd
+        return self.pv_plugging_deferred_usd - self.npv_plug_now_usd
 
 
 # ---------------------------------------------------------------------------
@@ -330,7 +331,7 @@ def monthly_rate(
         ("b_factor", b_factor),
         ("month", month),
     ):
-        if not (math.isfinite(value) and value >= 0):
+        if isinstance(value, bool) or not (math.isfinite(value) and value >= 0):
             raise ValueError(f"{name} must be finite and >= 0, got {value}")
     if initial_rate <= 0:
         return 0.0
@@ -534,11 +535,10 @@ def evaluate_well(inp: MarginalWellInput) -> WellEconomicsResult:
     else:
         warnings.append(
             "No cash-positive month at the current price and cost deck, so "
-            "'keep producing' is not offered as an option — the choice is "
-            "between shutting in and plugging."
+            "'keep producing' is not offered as an option."
         )
 
-    if npv_workover is not None:
+    if npv_workover is not None and wo_flows:
         options[Decision.WORKOVER] = npv_workover
 
     decision = max(options, key=lambda d: options[d])
@@ -600,9 +600,10 @@ def _rationale(
             f"by ${margin:,.0f}."
         )
     if decision is Decision.SHUT_IN:
+        plug_margin = options[decision] - options[Decision.PLUG_NOW]
         return (
-            f"Shut in: production does not cover its own costs, but holding the "
-            f"well beats plugging by ${margin:,.0f} because the P&A bill is deferred."
+            f"Shut in: {life}. Holding the well beats plugging by "
+            f"${plug_margin:,.0f} because the P&A bill is deferred."
         )
     return (
         f"Plug now: producing destroys value ({life}) and the deferral benefit "

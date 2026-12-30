@@ -107,7 +107,7 @@ def line_results(system: mp.System, position: np.ndarray, basis: dict,
     """Evaluate tensions, grounded length, anchor angle and factored utilisation."""
     forces(system, position)
     key = "damaged_tension_factor" if damaged else "intact_tension_factor"
-    factor = basis["analysis"][key]["value"]
+    factor = positive(key, basis["analysis"][key]["value"])
     breaking = positive("minimum_breaking_load", basis["mooring"]["minimum_breaking_load"]["value"])
     rows = []
     for line in system.lineList:

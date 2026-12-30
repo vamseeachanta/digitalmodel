@@ -196,13 +196,17 @@ def should_escalate_to_level3(
         )
 
     l2_verdict = level2_result.get("verdict")
-    if "verdict" in level2_result and l2_verdict != "ACCEPT" and not numeric_fail:
+    if "verdict" in level2_result and not numeric_fail and (
+        not isinstance(l2_verdict, str) or l2_verdict != "ACCEPT"
+    ):
         reasons.append(
             f"Level 2 verdict is {l2_verdict!r}, not ACCEPT — the closed-form "
             "result does not qualify continued service."
         )
     l1_verdict = level1_result.get("verdict")
-    if "verdict" in level1_result and l1_verdict not in ("ACCEPT", "FAIL_LEVEL_1"):
+    if "verdict" in level1_result and (
+        not isinstance(l1_verdict, str) or l1_verdict not in ("ACCEPT", "FAIL_LEVEL_1")
+    ):
         reasons.append(
             f"Level 1 verdict {l1_verdict!r} is not a recognised screening "
             "outcome — the screening basis is not established."
@@ -222,7 +226,7 @@ def should_escalate_to_level3(
 
 def _finite(value) -> float | None:
     """A finite float, or ``None`` for a missing, nonnumeric or non-finite value."""
-    if isinstance(value, bool) or not isinstance(value, Real):
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
         return None
     value = float(value)
     return value if math.isfinite(value) else None

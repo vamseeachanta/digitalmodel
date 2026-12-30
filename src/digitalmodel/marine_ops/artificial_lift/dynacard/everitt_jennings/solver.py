@@ -232,6 +232,7 @@ class Simulation:
     x: np.ndarray = field(default_factory=lambda: np.empty(0))
     t: np.ndarray = field(default_factory=lambda: np.empty(0))
     up_dn: int = 0
+    dn_up: int = 0
     boundary: np.ndarray = field(default_factory=lambda: np.empty(0))
     cumulative_buoyant: np.ndarray = field(default_factory=lambda: np.empty(0))
     interfaces: np.ndarray = field(default_factory=lambda: np.empty(0, dtype=int))
@@ -315,6 +316,21 @@ def max_stable_intervals(
     dx = rods.total_length / (n_nodes - 1)
     slowest = float(np.min(np.sqrt(rods.moduli / rods.densities)))
     return int(np.floor(period * slowest / dx))
+
+
+def stroke_turns(position: np.ndarray) -> tuple[int, int]:
+    """Top and bottom indices on a closed card, excluding the duplicate end."""
+    cycle = position[:-1]
+
+    def midpoint(value):
+        indices = np.flatnonzero(cycle == value)
+        # Cut the circle at the largest gap between tied samples. A flat
+        # reversal at n-1, 0, 1 then has its midpoint at zero.
+        gaps = np.diff(indices, append=indices[0] + len(cycle))
+        start = indices[(np.argmax(gaps) + 1) % len(indices)]
+        return int((start + (len(cycle) - gaps.max()) // 2) % len(cycle))
+
+    return midpoint(cycle.max()), midpoint(cycle.min())
 
 
 def build_simulation(
@@ -443,8 +459,7 @@ def build_simulation(
             sim.buoyant_rho_a[i] * gravity * remaining_length
         )
 
-    # Top of stroke. Exclude the duplicate closing sample.
-    sim.up_dn = int(np.mean(np.where(sim.u[:-1] == np.min(sim.u[:-1]))[0]))
+    sim.up_dn, sim.dn_up = stroke_turns(position)
 
     # Boundary forcing at the polished rod.
     #
@@ -476,17 +491,15 @@ def build_coefficients(sim: Simulation, survey: Survey) -> Coefficients:
             matrix[mask, :] = values[i]
         setattr(coeff, name, matrix)
 
-    # Positive-down displacement is largest at bottom dead centre.
-    # The upstroke can straddle the recording boundary.
-    bottom = int(np.argmax(sim.u[:-1]))
-    phase = (np.arange(n_t) - bottom) % (n_t - 1)
-    upstroke = phase < (sim.up_dn - bottom) % (n_t - 1)
+    # The upstroke runs from bottom to top, possibly across the time origin.
+    elapsed = (np.arange(n_t) - sim.dn_up) % (n_t - 1)
+    up = elapsed < (sim.up_dn - sim.dn_up) % (n_t - 1)
     damping = np.reshape(sim.damping, (2, sim.n_tap)).T
     coeff.damping = np.empty((n_x, n_t), dtype=np.float64)
     for i in range(len(cuts) - 1):
         lo = np.searchsorted(sim.x, cuts[i])
         hi = np.searchsorted(sim.x, cuts[i + 1], side="right")
-        coeff.damping[lo:hi] = np.where(upstroke, damping[i, 0], damping[i, 1])
+        coeff.damping[lo:hi] = np.where(up, damping[i, 0], damping[i, 1])
 
     phi = survey.phi(sim.x)
     d_phi = survey.d_phi(sim.x)
@@ -768,7 +781,12 @@ class EverittJenningsSolver:
         dh_load[sim.n_t - 1] = dh_load[0]
         dh_position[sim.n_t - 1] = dh_position[0]
 
+        # Roundoff across the two marches can separate tied peak samples by
+        # one representable value and move the detected reversal by a step.
+        top = dh_position.max()
+        dh_position[dh_position == np.nextafter(top, -np.inf)] = top
         full_position = -u
+        full_position[-1] = dh_position
         full_load = _full_load(u, coeff.moduli, coeff.areas, sim.dx)
         full_load = full_load + sim.cumulative_buoyant.reshape(-1, 1)
         full_load[0, :] = sim.f
@@ -783,12 +801,6 @@ class EverittJenningsSolver:
             full_load[interfaces, :] = (
                 full_load[interfaces - 1, :] + full_load[interfaces + 1, :]
             ) / 2.0
-
-        # Roundoff in the march can move the first maximum of a flat pump
-        # stroke by one sample. Preserve ties within a few machine epsilons.
-        top = np.max(dh_position)
-        dh_position[top - dh_position <= 4 * np.finfo(float).eps * np.ptp(dh_position)] = top
-        full_position[-1] = dh_position
 
         validate_stroke(position, dh_position, dh_load, "everitt_jennings")
         flags, maximum = deviation_metadata(

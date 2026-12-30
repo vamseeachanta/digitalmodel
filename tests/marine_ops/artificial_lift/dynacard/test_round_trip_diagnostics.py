@@ -5,6 +5,7 @@ Seeds are test inputs, not engineering constants. Expected labels are the input
 generator names; preservation is checked separately from physical validity.
 """
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -396,3 +397,29 @@ def test_load_basis_survives_beside_optional_diagnostic_card(use_diagnostic_card
     assert restored.downhole_load_basis.validation_status in html
     assert restored.downhole_load_basis.limitations in html
     assert ("unsmoothed solver strain card" in html) is use_diagnostic_card
+
+
+@pytest.mark.parametrize("damage", ["load", "position", "empty", "unpaired"])
+def test_saved_rod_parting_rejects_invalid_diagnostic_card(tmp_path, damage):
+    pump = ALL_GENERATORS["ROD_PARTING"](seed=0)
+    ctx = context_for(pump)
+    ctx.surface_card = surface_card_from_pump_card(pump, ctx)
+    result = EverittJenningsContextSolver(ctx, use_diagnostic_card=True).solve()
+    diag = PumpDiagnostics().classify_with_context(result)
+    assert diag.classification == "ROD_PARTING"
+    payload = result.model_dump()
+    card = payload["diagnostic_card"]
+    if damage == "empty":
+        card["position"], card["load"] = [], []
+    elif damage == "unpaired":
+        card["position"].pop()
+    else:
+        card[damage][1] = "NaN" if damage == "load" else "Infinity"
+    restored = AnalysisResults.model_validate_json(json.dumps(payload))
+    with pytest.raises(ValueError, match="diagnostic card"):
+        PumpDiagnostics().classify_with_context(restored)
+    with pytest.raises(ValueError, match="diagnostic card"):
+        DynacardWorkflow(ctx)._write_html_report(
+            {"Analysis": {"result_folder": str(tmp_path)}}, restored, diag, {}, {},
+        )
+    assert not list(tmp_path.glob("*.html"))
