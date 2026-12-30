@@ -133,3 +133,17 @@ def test_torque_rejects_non_measurements(cycle, bad):
         axis[3] = saved
     with pytest.raises(DynacardException):
         calculate_torque_objective(cycle, bad)
+
+
+@pytest.mark.parametrize("start,stop,shift", [
+    (0, 52, 0), (0, 65, 0), (0, 80, 0), (0, 80, 23), (35, 100, 0),
+])
+def test_partial_stroke_cannot_balance_peaks(cycle, start, stop, shift):
+    card = cycle.surface_card
+    card.position = np.roll(card.position[start:stop], shift).tolist()
+    card.load = np.roll(card.load[start:stop], shift).tolist()
+    with pytest.raises(DynacardException, match="both strokes"):
+        estimate_optimal_counterbalance(cycle)
+    with pytest.raises(DynacardException, match="both strokes"):
+        calculate_torque_objective(cycle, np.int32(400))
+    assert "both strokes" in calculate_torque_balance(cycle).warning_message

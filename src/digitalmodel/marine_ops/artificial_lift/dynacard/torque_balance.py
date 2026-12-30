@@ -146,7 +146,11 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         return math.acos(max(-1.0, min(1.0, x)))
 
     def _calculate_torque_parameters(self, geometry: dict) -> None:
-        """Use paired finite vectors in recording order and validated linkage geometry."""
+        """Require paired finite vectors covering a regularly sampled cycle.
+
+        Use the validated linkage and both recorded stroke branches. Include
+        the closing interval in the gap check so a shift cannot hide a cut.
+        """
         try:
             position = finite_values("position", self.ctx.surface_card.position)
             load = finite_values("load", self.ctx.surface_card.load)
@@ -174,8 +178,13 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         stroke_length = float(np.max(position))
 
         top = int(np.argmax(position))
-        if not 0 < top < n - 1 or not np.any(position[top + 1:] < stroke_length):
-            raise ValidationError("Surface card requires both strokes", field="surface_card")
+        # Assume regular sampling. For sinusoidal motion the largest step
+        # is at most pi/2 times the mean. Allow twice the mean step of
+        # the better sampled stroke, but never skip half a stroke.
+        mean_step = stroke_length / max(top, n - top)
+        largest_gap = np.max(np.abs(np.diff(position, append=0.0)))
+        if largest_gap >= stroke_length / 2 or largest_gap > 2 * mean_step:
+            raise ValidationError("Surface card must cover both strokes", field="surface_card")
         self._transition_index = top
         self.result.stroke_transition_index = (bottom + top) % n
 
