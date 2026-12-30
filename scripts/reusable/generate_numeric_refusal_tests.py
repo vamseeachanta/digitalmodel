@@ -8,9 +8,11 @@ applies to NaN, both infinities and both booleans unless boolean_raises is set.
 List valid boundaries (including null if allowed) in accept. Map exception
 names to additional forbidden values in reject. optional tests omission of a
 keyword separately from explicit null. No other limits are inferred.
-Cases compare values by type and text, so 4 and 4.0 are separate cases. Plain
-YAML numbers may use decimal (including +.5 and -.5) or scientific notation.
-Sexagesimal (12:30), octal, hex, underscores and yes/no/on/off are refused.
+Cases compare values by type and text, so 4 and 4.0 are separate cases.
+Use finite decimal numbers, including scientific notation such as 1e-3.
+Numbers must fit in a float without overflowing or rounding nonzero to zero.
+Quote numeric text in reject to test a string. Unquoted times, leading zeros,
+base prefixes such as 0o, underscores in numbers and yes/no/on/off are refused.
 """
 
 import argparse
@@ -26,6 +28,8 @@ from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
+
+from digitalmodel.common.validate import finite
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = "python scripts/reusable/generate_numeric_refusal_tests.py examples/numeric_refusal_tests/input_contracts.yml --output test_numeric_refusals.py"
@@ -74,31 +78,14 @@ class Loader(yaml.SafeLoader):
 # Accept only plain decimal numbers and true/false; refuse the rest by name.
 PLAIN = {
     "int": r"[-+]?(?:0|[1-9][0-9]*)",
-    "float": r"[-+]?(?:(?:(?:0|[1-9][0-9]*)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?|\.(?:inf|Inf|INF))"
-    r"|\.(?:nan|NaN|NAN)",
+    "float": r"[-+]?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?"
+    r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)",
     "bool": r"true|True|TRUE|false|False|FALSE",
 }
 
 
-# PyYAML leaves some plain numbers as strings. Route them through the
-# checked constructors too. Match underscores here so PLAIN can reject
-# them before a numeric rejection case silently becomes a string test.
-Loader.add_implicit_resolver(
-    "tag:yaml.org,2002:float", re.compile(r"^[-+]\.[0-9][0-9_]*$"), list("+-")
-)
-Loader.add_implicit_resolver(
-    "tag:yaml.org,2002:float",
-    re.compile(r"^[-+]?(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)[eE][-+]?[0-9_]+$"),
-    list("+-0123456789."),
-)
-Loader.add_implicit_resolver(
-    "tag:yaml.org,2002:int",
-    re.compile(r"^[-+]?(?:0[oO][0-9_]+|0[0-9_]+|[0-9]+(?::[0-9]+)+)$"),
-    list("+-0123456789"),
-)
-
-
 def _plain(kind, pattern):
+    """Register a decimal integer, finite decimal float or true/false constructor."""
     tag = f"tag:yaml.org,2002:{kind}"
     base = yaml.SafeLoader.yaml_constructors[tag]
 
@@ -108,13 +95,39 @@ def _plain(kind, pattern):
                 f"ambiguous {kind} {node.value!r} at {node.start_mark}: "
                 "write a plain decimal number, true/false, or quote the text"
             )
-        return base(loader, node)
+        value = base(loader, node)
+        if kind != "bool":
+            finite(f"YAML {kind} at {node.start_mark}", value)
+        if kind == "float" and value == 0:
+            mantissa = node.value.lower().partition("e")[0]
+            if re.search(r"[1-9]", mantissa):
+                raise ValueError(
+                    f"float underflow for {node.value!r} at {node.start_mark}"
+                )
+        return value
 
     Loader.add_constructor(tag, construct)
 
 
 for _kind, _pattern in PLAIN.items():
     _plain(_kind, _pattern)
+
+
+# SafeLoader leaves some plain numbers (including 1e-3 and 0o5) as strings.
+# Route numeric candidates through the stricter constructors above. Implicit
+# resolution skips quoted text and applies only to this Loader subclass.
+Loader.add_implicit_resolver(
+    "tag:yaml.org,2002:int",
+    re.compile(r"[-+]?(?:[0-9][0-9_]*(?::[0-9_]+)*|0[bBoOxX][0-9a-fA-F_]+)\Z"),
+    "+-0123456789",
+)
+Loader.add_implicit_resolver(
+    "tag:yaml.org,2002:float",
+    re.compile(
+        r"[-+]?(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)(?:[eE][-+]?[0-9_]*)?\Z"
+    ),
+    "+-.0123456789",
+)
 
 
 def same(value):

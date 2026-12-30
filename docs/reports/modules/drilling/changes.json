@@ -48,5 +48,10 @@
     "change": "F3 adds cementing. PrimaryCementing plan, top_of_cement_ft and placement_pressures for the D_p × D_pi body run as casing to TD with an 80 ft shoe track are checked by hand [H12] from 231 in³/US gal, 42 US gal/bbl and 12/231 psi per ppg·ft: 166.483 bbl of slurry, 309.613 bbl of displacement, a 1 677.922 psi fracture margin at the shoe and a 390.026 psi static bump differential. Fix F8: a NumPy Boolean (np.True_) passed the scalar check and became a 100 % annular excess; it is now refused with ValueError, as a Python bool is. Six modules remain.",
     "date": "2026-12-29",
     "revision": "I"
+  },
+  {
+    "change": "Part fix of F6: WellboreHydraulics takes an optional measured_depth (flow length along the hole, at least tvd, default tvd) and pressure_drop_annulus multiplies the friction gradient by it; ECD still divides by TVD. The vertical results H8 are unchanged. The flow-regime check and the 120 ft/min cleaning velocity stay open.",
+    "date": "2026-12-29",
+    "revision": "J"
   }
 ]
