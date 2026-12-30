@@ -210,12 +210,23 @@ def load_series(path: str | Path | None = None) -> tuple:
 
 
 def _read_series(path: str | Path) -> tuple:
-    """Read hourly ISO timestamps and positive finite Hs and Tp or blank fields."""
+    """Read an hourly ASCII CSV from a nonempty string or Path.
+
+    Require one column each for time_utc, hs_m and tp_s and at least one row.
+    ISO timestamps must be consecutive UTC hours. Hs and Tp must be positive
+    finite numbers or empty fields for missing readings.
+    """
     if not isinstance(path, (str, Path)) or not path:
         raise ValueError("path must name an hourly CSV")
     times, hs, tp = [], [], []
     with open(path, newline="", encoding="ascii") as fh:
-        for row in csv.DictReader(fh):
+        reader = csv.DictReader(fh)
+        # DictReader keeps only the last value for a repeated column name.
+        headers = reader.fieldnames or []
+        for name in ("time_utc", "hs_m", "tp_s"):
+            if headers.count(name) != 1:
+                raise ValueError(f"hourly CSV requires exactly one {name} column")
+        for row in reader:
             stamp = row.get("time_utc")
             # A parser can supply today's date or midnight for an incomplete stamp.
             if not stamp or not re.fullmatch(
@@ -808,7 +819,8 @@ def lookup_weather(table: Table, outputs: Optional[Sequence[str]] = None, **poin
     Coordinates are finite real scalars, including NumPy numbers. Limits and
     durations are positive, contingency is nonnegative and 0 < alpha <= 1.
     Read scatter tables at bin edges. Use the direct cell for window counts
-    between weather limits and whenever result.trusted is false.
+    between weather limits, for mean window length between height limits
+    and whenever result.trusted is false.
     """
     if not isinstance(table, Table):
         raise ValueError("lookup_weather needs a weather table")
@@ -827,11 +839,12 @@ def lookup_weather(table: Table, outputs: Optional[Sequence[str]] = None, **poin
     # At fixed weather limits, workable hours also step with task length.
     if result.trusted:
         exact = {a for a in table.inputs if clean[a] in table.axes[a]}
-        counts = {"num_viable_windows", "num_windows", "usable_window_count", "window_count"}
-        steps = counts | {"first_window_start_h", "first_window_start_strict_h",
-                          "longest_window_h", "mean_window_h", "mean_wait_h"}
-        # Relaxing a limit can join existing runs as well as create new ones.
-        # Only at fixed limits are counts monotone in the required duration.
+        # Relaxing a limit can join runs or create new ones. Neither their
+        # count nor their mean length is monotone as the height limit rises.
+        nonmonotone = {"num_viable_windows", "num_windows", "usable_window_count",
+                       "window_count", "mean_window_h"}
+        steps = nonmonotone | {"first_window_start_h", "first_window_start_strict_h",
+                               "longest_window_h", "mean_wait_h"}
         fixed_limits = set(table.inputs) - exact <= {"duration_h", "contingency_h", "task_h"}
         if fixed_limits:
             steps.update(("workability_pct", "usable_window_pct"))
@@ -840,7 +853,7 @@ def lookup_weather(table: Table, outputs: Optional[Sequence[str]] = None, **poin
         rows = [table[table.index[table.key(c)]] for c in result.cell
                 if all(c[a] == clean[a] for a in exact)]
         for col in result.values:
-            if (col in counts and not fixed_limits) or (
+            if (col in nonmonotone and not fixed_limits) or (
                 col in steps and len({r[col] for r in rows}) > 1
             ):
                 result.flag_boundary.append(col)

@@ -407,6 +407,33 @@ def test_interpolated_height_cannot_invent_window_statistics():
         assert not result.trusted and col in result.flag_boundary
 
 
+def test_equal_mean_windows_do_not_certify_interpolation_between_heights():
+    grid = {"hs_limit_m": [1.18, 1.32], "duration_h": [3], "contingency_h": [0]}
+    table = wl.build_table("persistence_tool", grid, refine=False)
+    col = "mean_window_h"
+    task = dict(duration_h=np.int32(3), contingency_h=np.int32(0))
+    for limit, expected in zip(grid["hs_limit_m"], (18 / 2, 72 / 8), strict=True):
+        node = wl.lookup_weather(table, [col], hs_limit_m=limit, **task)
+        assert node.trusted and node.values[col] == expected
+
+    # Six runs in the bundled three-hour excerpt at the intermediate limit.
+    runs = [3, 3, 6, 6, 12, 3]
+    assert wl.tool_cell(1.23, **task)[col] == sum(runs) / len(runs)
+    result = wl.lookup_weather(table, [col], hs_limit_m=1.23, **task)
+    assert result.values[col] == pytest.approx(9)
+    assert not result.trusted and result.flag_boundary == [col]
+
+
+@pytest.mark.parametrize("header,extra", [
+    ("time_utc", "2019-01-01T01:00"), ("hs_m", "3"), ("tp_s", "12"),
+])
+def test_hourly_record_rejects_duplicate_required_headers(tmp_path, header, extra):
+    path = tmp_path / "hourly.csv"
+    path.write_text(f"{header},time_utc,hs_m,tp_s\n{extra},2019-01-01T00:00,1,5\n")
+    with pytest.raises(ValueError, match=header):
+        wl.load_series(path)
+
+
 def test_reload_replaced_hourly_record(tmp_path):
     path = tmp_path / "hourly.csv"
     for h in (1, 3):
