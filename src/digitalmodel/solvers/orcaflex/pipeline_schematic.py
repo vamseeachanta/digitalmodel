@@ -18,6 +18,7 @@ import base64
 import re
 import numpy as np
 import plotly.graph_objects as go
+import yaml
 from plotly.subplots import make_subplots
 
 from digitalmodel.common import fast_yaml
@@ -36,6 +37,52 @@ ORCAFLEX_AVAILABLE = _orcaflex_available()
 OrcFxAPI = _lazy_orcaflex_api() if ORCAFLEX_AVAILABLE else None
 if not ORCAFLEX_AVAILABLE:
     logger.debug("OrcFxAPI not available - API screenshot mode disabled")
+
+
+class _SchematicLoader(yaml.SafeLoader):
+    """Keep OrcaFlex's literal default token distinct from YAML null."""
+
+
+class _ModelMapping(dict):
+    """Expose the original sequence of YAML setters as well as ordinary lookup."""
+
+    pairs: list[tuple[Any, Any]]
+
+
+def _model_mapping(loader: yaml.SafeLoader, node: yaml.MappingNode) -> _ModelMapping:
+    """Construct a safe YAML mapping without discarding repeated named edits."""
+    loader.flatten_mapping(node)
+    mapping = _ModelMapping()
+    mapping.pairs = loader.construct_pairs(node)
+    mapping.update(mapping.pairs)
+    return mapping
+
+
+_SchematicLoader.add_constructor("tag:yaml.org,2002:map", _model_mapping)
+_SchematicLoader.add_constructor(
+    "tag:yaml.org,2002:null", lambda loader, node: "~" if node.value == "~" else None
+)
+
+
+_SECTION_COLUMNS = {"Length", "TargetSegmentLength", "NumberOfSegments"}
+
+
+def _pipeline_edits(model: _ModelMapping):
+    """Yield pipeline mappings in file order from a model with named or list-form Lines."""
+    for key, value in model.pairs:
+        if key == "pipeline":
+            yield value
+        elif key == "Lines":
+            if isinstance(value, list):
+                for line in value:
+                    if isinstance(line, dict) and line.get("Name") == "pipeline":
+                        yield line
+            elif isinstance(value, _ModelMapping):
+                for name, line in value.pairs:
+                    if name == "pipeline":
+                        yield line
+            else:
+                raise TypeError("Lines must be a mapping or list")
 
 
 class BoundaryConditionType(Enum):
@@ -120,7 +167,10 @@ class PipelineSchematicGenerator:
 
     def parse_model(self) -> PipelineData:
         """
-        Parse the YAML model file and extract pipeline and BC data.
+        Parse an SI model mapping with a named pipeline and optional BaseFile.
+
+        Marker placement requires a starting shape and matching section data
+        as specified by _node_reference_arcs.
 
         Returns:
             PipelineData object with parsed information.
@@ -128,12 +178,7 @@ class PipelineSchematicGenerator:
         if self._model_data is not None:
             return self._model_data
 
-        # Load YAML
-        with open(self.yaml_file, "r", encoding="utf-8") as f:
-            self._raw_yaml = fast_yaml.safe_load(f)
-
-        # Load base file if present and merge data
-        self._load_base_file()
+        self._raw_yaml = self._load_model()
 
         general = self._raw_yaml.get("General", {})
         if general.get("UnitsSystem", "SI") != "SI" or general.get("LengthUnits", "m") != "m":
@@ -162,46 +207,72 @@ class PipelineSchematicGenerator:
 
         return self._model_data
 
-    def _load_base_file(self) -> None:
-        """Load and merge base file data if BaseFile is specified."""
-        base_file_name = self._raw_yaml.get("BaseFile")
-        if not base_file_name:
-            return
+    def _load_model(self) -> Dict:
+        """Read a YAML mapping and optionally one local BaseFile mapping.
 
-        # Resolve base file path relative to main file
-        base_file_path = self.yaml_file.parent / base_file_name
-        if not base_file_path.exists():
-            # Try without extension changes
-            return
+        Orcina Text data files, Ordering issues. Apply named pipeline setters
+        in order. A new section table supersedes the prior table and all its
+        indexed edits. Numeric fields are checked when computing node arcs.
+        """
+        model = fast_yaml.safe_load(self.yaml_file.read_text(encoding="utf-8-sig"), loader=_SchematicLoader)
+        if not isinstance(model, _ModelMapping):
+            raise TypeError("model must be a YAML mapping")
+        sources = [model]
+        if "BaseFile" in model:
+            name = model["BaseFile"]
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("BaseFile must be a file name")
+            path = self.yaml_file.parent / name
+            base = fast_yaml.safe_load(path.read_text(encoding="utf-8-sig"), loader=_SchematicLoader)
+            if not isinstance(base, _ModelMapping) or "BaseFile" in base:
+                raise ValueError("BaseFile must be a standalone model mapping")
+            sources.insert(0, base)
+            self._merge_yaml(base, model)
 
-        try:
-            with open(base_file_path, "r", encoding="utf-8") as f:
-                base_yaml = fast_yaml.safe_load(f)
-
-            # Merge base file data into main YAML
-            # Base file data is overridden by main file where conflicts exist
-            self._merge_yaml(base_yaml, self._raw_yaml)
-
-        except Exception as e:
-            print(f"Warning: Could not load base file {base_file_path}: {e}")
+        pipeline = {}
+        sections = {}
+        for source in sources:
+            for edit in _pipeline_edits(source):
+                if not isinstance(edit, _ModelMapping):
+                    raise TypeError("pipeline must be a YAML mapping")
+                parallel = False
+                for key, value in edit.pairs:
+                    if not isinstance(key, str):
+                        raise TypeError("pipeline property names must be text")
+                    columns = {name.strip() for name in key.split(",")}
+                    if "," in key and columns & _SECTION_COLUMNS:
+                        sections = {key: value}
+                        parallel = False
+                    elif key in _SECTION_COLUMNS:
+                        if not parallel:
+                            sections = {}
+                            parallel = True
+                        sections[key] = value
+                    elif key.partition("[")[0].strip() in _SECTION_COLUMNS:
+                        sections[key] = value
+                    else:
+                        pipeline[key] = value
+        pipeline.update(sections)
+        model["Lines"] = {"pipeline": pipeline}
+        return model
 
     def _merge_yaml(self, base: Dict, overlay: Dict) -> None:
         """Fill missing keys in the overlay from a base model, both YAML mappings.
 
-        A variation replaces coordinate vectors and table rows as complete lists.
+        Pipeline setters are handled separately in file order. A variation
+        replaces coordinate vectors and table rows as complete lists.
         Numeric values are checked by the consumers of the merged model.
         """
         if not isinstance(base, dict) or not isinstance(overlay, dict):
             raise TypeError("base and overlay must be YAML mappings")
         for key, value in base.items():
+            if key in ("Lines", "pipeline"):
+                continue  # Applied in source order by _load_model.
             if key not in overlay:
                 overlay[key] = value
             elif key == "6DBuoys":
                 # Special handling for 6DBuoys which can be list or dict
                 self._merge_6dbuoys(value, overlay)
-            elif key == "Lines":
-                # Special handling for Lines which can be list or dict
-                self._merge_lines(value, overlay)
             elif isinstance(value, dict) and isinstance(overlay.get(key), dict):
                 self._merge_yaml(value, overlay[key])
             elif isinstance(value, list) and isinstance(overlay[key], list):
@@ -210,35 +281,6 @@ class PipelineSchematicGenerator:
                 for item in value:
                     if isinstance(item, dict) and item not in overlay[key]:
                         overlay[key].append(item)
-
-    def _merge_lines(self, base_lines, overlay: Dict) -> None:
-        """Merge Lines from base file into overlay, handling list/dict formats."""
-        overlay_lines = overlay.get("Lines", {})
-
-        # Convert base list format to dict if needed
-        base_dict = {}
-        if isinstance(base_lines, list):
-            for line in base_lines:
-                if isinstance(line, dict) and "Name" in line:
-                    name = line["Name"]
-                    base_dict[name] = line
-        elif isinstance(base_lines, dict):
-            base_dict = base_lines
-
-        # Ensure overlay Lines is a dict
-        if not isinstance(overlay_lines, dict):
-            overlay["Lines"] = {}
-            overlay_lines = overlay["Lines"]
-
-        # Merge each line from base into overlay
-        for name, line_data in base_dict.items():
-            if name not in overlay_lines:
-                overlay_lines[name] = line_data
-            elif isinstance(line_data, dict) and isinstance(overlay_lines.get(name), dict):
-                # Merge line properties (preserves overlay values, adds missing from base)
-                for prop_key, prop_value in line_data.items():
-                    if prop_key not in overlay_lines[name]:
-                        overlay_lines[name][prop_key] = prop_value
 
     def _merge_6dbuoys(self, base_buoys, overlay: Dict) -> None:
         """Merge 6DBuoys from base file into overlay, handling list/dict formats."""
@@ -529,7 +571,8 @@ class PipelineSchematicGenerator:
         when the target is ``~``; consecutive sections share their boundary node.
         The pipeline mapping must supply positive finite section lengths and a
         positive finite target or positive whole segment count per row. LineType
-        is optional. One-based edits to these quantities use the same domains.
+        is optional. One-based edits use the same domains. Only a literal
+        target of "~" selects explicit counts in place of a numeric target.
         The positive whole row count must equal the total segment count plus one.
         """
         if not isinstance(pipeline, dict):
@@ -548,18 +591,18 @@ class PipelineSchematicGenerator:
             if not isinstance(key, str) or "[" not in key:
                 continue
             column = key.partition("[")[0].strip()
-            if column not in ("Length", "NumberOfSegments", "TargetSegmentLength"):
+            if column not in _SECTION_COLUMNS:
                 continue
             match = re.fullmatch(rf"{column}\[([1-9][0-9]*)\]", key)
             if not match or int(match[1]) > len(sections):
                 raise ValueError(f"unresolved section edit {key!r}")
-            sections[int(match[1]) - 1][column] = positive(key, value)
+            sections[int(match[1]) - 1][column] = value
 
         arcs = [0.0]
         for index, section in enumerate(sections, 1):
             length = positive(f"section {index} Length (m)", section["Length"])
-            target = section.get("TargetSegmentLength")
-            if target is not None and not (isinstance(target, str) and target == "~"):
+            target = section.get("TargetSegmentLength", "~")
+            if not (isinstance(target, str) and target == "~"):
                 if f"NumberOfSegments[{index}]" in pipeline:
                     raise ValueError("cannot edit a section count controlled by TargetSegmentLength")
                 target = positive(f"section {index} TargetSegmentLength (m)", target)

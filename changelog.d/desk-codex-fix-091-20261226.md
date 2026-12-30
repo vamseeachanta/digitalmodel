@@ -1,1 +1,1 @@
-- Protect OrcaFlex simulation evidence and source files, reject invalid results and model edits, and correct pipeline markers, length and depth calculations, fatigue counts and operation timing.
+- Protect OrcaFlex simulation evidence and source files, reject invalid results and model edits, and correct pipeline markers, length and depth calculations, fatigue counts and operation timing. Pipeline schematics apply named edits in file order, replace section tables even when columns move and accept `~` for explicit segmentation.

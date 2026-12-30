@@ -790,3 +790,56 @@ def test_missing_segmentation_and_conflicting_count_are_refused():
                   {"Length, TargetSegmentLength": [[100, 25]], "NumberOfSegments[1]": 2}):
         with pytest.raises((ValueError, TypeError)):
             PipelineSchematicGenerator._node_reference_arcs(table, 5)
+
+
+@pytest.mark.parametrize("edits", [
+    "pipeline:\n  Length[1]: 120",
+    "Lines:\n  pipeline:\n    Length[1]: 120\n  pipeline: {EndBX: 120}",
+    "Lines:\n  pipeline:\n    Length[1]: 100\npipeline:\n  Length[1]: 120",
+    "Lines:\n  pipeline:\n    LineType, Length, NumberOfSegments: [[pipe, 120, 4]]",
+    "Lines:\n  pipeline:\n    Length[1]: 100\n    Length, NumberOfSegments: [[120, 4]]",
+], ids=["named", "repeated", "mixed", "replace-base-edit", "replace-inline-edit"])
+def test_pipeline_edits_follow_file_order(straight_pipe, edits):
+    # Orcina Text data files, Ordering issues. Four 30 m intervals put node 4 at 90 m.
+    for k in range(1, 5):
+        _rewrite(straight_pipe, f"[{25 * k}, 0, -20, 0, 90, 0]", f"[{30 * k}, 0, -20, 0, 90, 0]")
+    _rewrite(straight_pipe, "Fixed, 100,", "Fixed, 120,")
+    _rewrite(straight_pipe, "25, End B", "90, End A")
+    if "LineType, Length, NumberOfSegments" in edits:
+        _rewrite(straight_pipe, "[pipe, 100, 4]", "[pipe, 90, 4]\n    Length[1]: 100")
+    path = straight_pipe.yaml_file.with_name("variation.yml")
+    path.write_text(f"BaseFile: pipe.yml\n{edits}\n")
+    variation = PipelineSchematicGenerator(str(path))
+    for zone in ("Start", "Middle", "End"):
+        assert _marker(variation, f"Buoyancy Zone {zone}").position == (90, 0, -20)
+
+
+@pytest.mark.parametrize("edit", [
+    "Length, TargetSegmentLength, LineType: [[100, 25, pipe]]",
+    "TargetSegmentLength[1]: ~\n    NumberOfSegments[1]: 4",
+    "TargetSegmentLength[1]: '~'\n    NumberOfSegments[1]: 4",
+], ids=["reordered", "plain-default", "quoted-default"])
+def test_replacement_and_explicit_segmentation(straight_pipe, edit):
+    # Orcina Line data, Structure. 100 / 25 = 4 segments, node 4 at 3 * 25 = 75 m.
+    _rewrite(straight_pipe, "LineType, Length, NumberOfSegments:\n      - [pipe, 100, 4]",
+             "LineType, Length, TargetSegmentLength: [[pipe, 100, 25]]")
+    _rewrite(straight_pipe, "25, End B", "75, End A")
+    path = straight_pipe.yaml_file.with_name("variation.yml")
+    path.write_text(f"BaseFile: pipe.yml\nLines:\n  pipeline:\n    {edit}\n")
+    variation = PipelineSchematicGenerator(str(path))
+    for zone in ("Start", "Middle", "End"):
+        assert _marker(variation, f"Buoyancy Zone {zone}").position == (75, 0, -20)
+
+
+def test_explicit_segmentation_requires_a_valid_count():
+    pipeline = {"Length, TargetSegmentLength": [[100, 25]], "TargetSegmentLength[1]": "~"}
+    arcs = PipelineSchematicGenerator._node_reference_arcs(
+        {**pipeline, "NumberOfSegments[1]": np.int32(4)}, np.int32(5)
+    )
+    assert arcs.tolist() == [0, 25, 50, 75, 100]
+    with pytest.raises((TypeError, ValueError), match="NumberOfSegments"):
+        PipelineSchematicGenerator._node_reference_arcs(pipeline, 5)
+    for count in (np.nan, None, True, np.bool_(True), np.ma.masked, np.timedelta64(4, "s"),
+                  np.datetime64("2026-01-01"), 4 + 0j, "4", 4.5, 0, -1):
+        with pytest.raises((TypeError, ValueError), match="NumberOfSegments"):
+            PipelineSchematicGenerator._node_reference_arcs({**pipeline, "NumberOfSegments[1]": count}, 5)
