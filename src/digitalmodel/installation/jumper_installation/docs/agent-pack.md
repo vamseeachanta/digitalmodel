@@ -16,6 +16,13 @@ Citations refer to the code revision above, except all implementation-map YAML c
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+**2026-12-26 update to the pinned review below**
+
+The sweep now uses unrounded phase ratios (F4). Static lowering includes
+submerged rigging assuming solid steel at 7850 kg/m³ (F6). The self-weight
+flag requires a boolean (F2), and an ERROR row stops export with its cause
+(F3). See `tests/installation/test_review_findings_8000.py`.
+
 ## Revision history
 
 | Revision | Date | Change and reason |

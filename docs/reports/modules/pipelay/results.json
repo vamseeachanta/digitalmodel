@@ -7,7 +7,6 @@
     "utilisation": 0.6478
   },
   "inputs": {
-    "bottom_tension_N": 200000.0,
     "coated_diameter_m": 0.4239,
     "concrete_crushing_strain": 0.002,
     "crushing_factor_of_safety": 1.0,
@@ -42,8 +41,8 @@
   },
   "overbend_minimum_radius_m": 87.64352941176,
   "route": {
-    "factor_of_safety": 2.953489384364,
-    "minimum_radius_m": 338.5825611204
+    "factor_of_safety": 0.8333333333333,
+    "minimum_radius_m": 1200.0
   },
   "sagbend": {
     "allowable_stress_MPa": 324.0,

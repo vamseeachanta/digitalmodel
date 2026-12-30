@@ -66,6 +66,7 @@ class BeamState:
     moment_end: np.ndarray
     axial: np.ndarray
     contact: np.ndarray  # normal force per node, N
+    stinger_contact: np.ndarray  # arc or roller only, N
     iterations: int
     residual: float
 
@@ -157,7 +158,9 @@ class StaticBeam:
         last = math.floor(sup.exit_angle_rad / step + 1e-9)
         centre = step * np.clip(np.round(psi / step), 0, last)
         u = np.clip((psi - centre) / half, -1, 1) * math.pi / 2
-        return np.cos(u) ** 2, -np.sin(2 * u) * math.pi / (2 * half)
+        inside = np.abs(psi - centre) < half
+        return (np.where(inside, np.cos(u) ** 2, 0),
+                np.where(inside, -np.sin(2 * u) * math.pi / (2 * half), 0))
 
     def _gap(self, x: np.ndarray, y: np.ndarray):
         """Distance from the support curve, outward normal and its radius.
@@ -229,8 +232,8 @@ class StaticBeam:
             kxx += 2 * slide * nx * ny
             kyy -= 2 * slide * nx * ny
             kxy += slide * (ny * ny - nx * nx)
-        reaction -= k * g
-        return energy, fx, fy, (kxx, kxy, kyy), reaction
+        stinger = -k * g
+        return energy, fx, fy, (kxx, kxy, kyy), (reaction + stinger, stinger)
 
     def _system(self, p: np.ndarray, chord: np.ndarray, tangent: bool):
         e, fe, ke, internal = self._elements(p, chord, tangent)
@@ -274,7 +277,7 @@ class StaticBeam:
             residual = float(np.abs(g).max()) / scale
             if residual < tolerance:
                 axial, m1, m2 = internal
-                return BeamState(p[0::3], p[1::3], p[2::3], -m1, m2, axial, reaction,
+                return BeamState(p[0::3], p[1::3], p[2::3], -m1, m2, axial, *reaction,
                                  iteration, residual)
             diagonal = np.abs(ab[_BAND])
             while True:

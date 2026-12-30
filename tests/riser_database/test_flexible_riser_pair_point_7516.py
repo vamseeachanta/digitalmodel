@@ -1,4 +1,4 @@
-"""An upper line and its lower line must meet the buoy at one point (#7516 after-merge read).
+"""Catalogue pairs must share buoy-frame x and y (#7516 after-merge read).
 
 Source: the converted public OrcaFlex examples held in
 docs/domains/orcaflex/examples/modular/: A02 Steep S and A02 Pliant S
@@ -15,12 +15,15 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.riser_database import flexible_riser_cases as cases
 from digitalmodel.riser_database.flexible_riser_cases import extract_row
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "docs/domains/orcaflex/examples/modular"
+LAZY = EXAMPLES / "A02/A02 Lazy S detailed"
 STEEP = EXAMPLES / "A02/A02 Steep S"
 PLIANT = EXAMPLES / "A02/A02 Pliant S"
 
@@ -33,7 +36,7 @@ PLIANT = EXAMPLES / "A02/A02 Pliant S"
     ('10" upper East', 'Umb lower'),        # (0, -2) against (0, 0)
 ])
 def test_lower_line_from_another_point_on_the_buoy_is_refused(source, upper, lower):
-    with pytest.raises(ValueError, match="different risers"):
+    with pytest.raises(ValueError, match="unsupported connection geometry"):
         extract_row(source, upper, lower_line_name=lower)
 
 
@@ -56,10 +59,38 @@ def test_true_pairs_meet_at_one_buoy_frame_x_y(source, upper, lower, z_gap):
     assert abs(up[2] - down[2]) == pytest.approx(z_gap, abs=1e-9)
 
 
+def test_a02_converted_line_order_matches_original():
+    for source in (LAZY, STEEP):
+        path = EXAMPLES.parent / "raw/A02" / f"{source.name}.yml"
+        original = yaml.safe_load(path.read_text(encoding="utf-8"))["Lines"]
+        lines = cases._include(source, "07_lines.yml")["Lines"]
+        assert [line["Name"] for line in lines] == [line["Name"] for line in original]
+        if source == STEEP:
+            # The unnamed-line regression removes the last Steep S name.
+            assert lines[-1]["Name"] == '10" lower West'
+
+
+def test_lazy_s_detailed_north_set_connections():
+    groups = cases._include(LAZY, "01_general.yml")["Groups"]["Structure"]
+    assert groups['10" N set'] == "Risers and umbilicals"
+    members = {name for name, group in groups.items() if group == '10" N set'}
+    assert members == {'10" up N', '10" down N'}
+
+    lines = cases._include(LAZY, "07_lines.yml")["Lines"]
+    upper, lower = lines[0], lines[4]
+    assert (upper["Name"], lower["Name"]) == ('10" up N', '10" down N')
+    end_b = upper[cases._CONNECTION][1]
+    end_a = lower[cases._CONNECTION][0]
+    assert end_b[0] == end_a[0] == "Arch"
+    # Finite arch-frame coordinates in metres, allowing for export rounding.
+    assert validate.finite_values("End B", end_b[1:4]) == pytest.approx([-0.5, -3, 0.19], abs=1e-12)
+    assert validate.finite_values("End A", end_a[1:4]) == pytest.approx([0.5, -3, 0.19], abs=1e-12)
+
+
 def test_lazy_s_detailed_gutter_pair_is_refused():
-    # Up and down lines meet the arch 1 m apart in x (-0.5, +0.5): refused,
-    # as the extract_row docstring states; no such row is catalogued.
-    with pytest.raises(ValueError, match="different risers"):
+    # 01_general.yml groups both lines in 10" N set. Their arch connections
+    # are 1 m apart along the gutter, outside the catalogue geometry.
+    with pytest.raises(ValueError, match="unsupported connection geometry"):
         extract_row(EXAMPLES / "A02/A02 Lazy S detailed", '10" up N',
                     lower_line_name='10" down N')
 
@@ -96,9 +127,71 @@ def test_empty_names_are_refused(name):
         extract_row(STEEP, name)
 
 
+@pytest.mark.parametrize("move_first", [False, True])
+def test_unrelated_unnamed_line_does_not_hide_east_pair(monkeypatch, move_first):
+    original = cases._include
+
+    def patched(source_dir, name):
+        data = original(source_dir, name)
+        if name == "07_lines.yml":
+            lines = data["Lines"]
+            removed = lines[-1].pop("Name")
+            assert removed == '10" lower West'
+            if move_first:
+                lines.insert(0, lines.pop())
+        return data
+
+    monkeypatch.setattr(cases, "_include", patched)
+    row = extract_row(STEEP, '10" upper East', lower_line_name='10" lower East')
+    assert row["lower_line"]["line_name"] == '10" lower East'
+    with pytest.raises(ValueError, match="no line named"):
+        extract_row(STEEP, '10" upper East', lower_line_name='10" lower West')
+
+
 def test_unknown_lower_line_is_a_value_error():
     with pytest.raises(ValueError, match="no line named 'missing'"):
         extract_row(STEEP, '10" upper East', lower_line_name="missing")
+
+
+def test_null_end_a_cannot_select_an_unnamed_vessel(monkeypatch):
+    original = cases._include
+    upper, lower = '10" upper East', '10" lower East'
+    expected = extract_row(STEEP, upper, lower_line_name=lower)
+    lines = original(STEEP, "07_lines.yml")
+    vessels = original(STEEP, "06_vessels.yml")
+    vessels["Vessels"].insert(0, {"InitialPosition": [150, 30, 0], "Orientation": [0, 0, 90]})
+
+    def patched(source_dir, name):
+        if name == "06_vessels.yml":
+            return vessels
+        if name == "07_lines.yml":
+            return lines
+        return original(source_dir, name)
+
+    monkeypatch.setattr(cases, "_include", patched)
+    assert extract_row(STEEP, upper, lower_line_name=lower) == expected
+    line = next(item for item in lines["Lines"] if item["Name"] == upper)
+    line[cases._CONNECTION][0][0] = None  # YAML ~
+    with pytest.raises(ValueError, match="name"):
+        extract_row(STEEP, upper, lower_line_name=lower)
+
+
+@pytest.mark.parametrize("name", BAD_TEXT + [None, "", "  ", np.int32(1),
+                                            np.datetime64("2026-01-01")], ids=repr)
+def test_invalid_reference_cannot_match_an_equally_invalid_name(name):
+    with pytest.raises(ValueError, match="name"):
+        cases._named([{"Name": name}], name)
+
+
+def test_missing_name_column_is_a_lookup_error():
+    with pytest.raises(ValueError, match="FPSO"):
+        cases._named([{}, {}], "FPSO")
+
+
+@pytest.mark.parametrize("items", [None, "FPSO", [np.ma.masked], [None], {"Name": "FPSO"}])
+def test_named_requires_a_list_of_records(items):
+    with pytest.raises(TypeError, match="items"):
+        cases._named(items, "FPSO")
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), "1:30", True, None, 1 + 2j],

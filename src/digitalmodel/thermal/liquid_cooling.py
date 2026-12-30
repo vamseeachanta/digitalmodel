@@ -80,6 +80,13 @@ def _real(name: str, value) -> float:
     return x
 
 
+def _temperature(name: str, value: float) -> float:
+    t = _real(name, value)
+    if t < -273.15:
+        raise ValueError(f"{name} must be finite and at or above absolute zero")
+    return t
+
+
 def _finite_result(name: str, value: float) -> float:
     """Refuse a result that overflowed or lost meaning from finite inputs (#7116, F10)."""
     if not isfinite(value):
@@ -103,7 +110,7 @@ def coolant_flow(
 ) -> CoolantFlow:
     """Mass and volume flow that carry ``heat_load_w`` from supply to return temperature."""
     q = _positive("heat_load_w", heat_load_w)
-    dt = _finite_result("temperature rise", _real("return_c", return_c) - _real("supply_c", supply_c))
+    dt = _finite_result("temperature rise", _temperature("return_c", return_c) - _temperature("supply_c", supply_c))
     if dt <= 0:
         raise ValueError(f"return_c must be above supply_c, got a rise of {dt!r} K")
     m = _finite_result("mass flow", q / (_positive("cp_j_kgk", cp_j_kgk) * dt))
@@ -126,8 +133,8 @@ def log_mean_temperature_difference(
     with both terminal differences positive (cold outlet above hot outlet, e.g.
     hot 40 -> 30, cold 25 -> 35: both ends 5 K) is valid and is screened.
     """
-    th_i, th_o = _real("hot_in_c", hot_in_c), _real("hot_out_c", hot_out_c)
-    tc_i, tc_o = _real("cold_in_c", cold_in_c), _real("cold_out_c", cold_out_c)
+    th_i, th_o = _temperature("hot_in_c", hot_in_c), _temperature("hot_out_c", hot_out_c)
+    tc_i, tc_o = _temperature("cold_in_c", cold_in_c), _temperature("cold_out_c", cold_out_c)
     if th_o >= th_i:
         raise ValueError("hot_out_c must be below hot_in_c")
     if tc_o <= tc_i:

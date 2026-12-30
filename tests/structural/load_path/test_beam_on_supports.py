@@ -133,3 +133,28 @@ def test_invalid_settlement():
 def test_no_moment_arm():
     with pytest.raises(ValueError):
         two_support_reactions([Strip(0, 10, -100)], 1, 1)
+
+
+@pytest.mark.parametrize("split_at_midspan", [False, True])
+def test_uniform_load_near_mesh_node(split_at_midspan):
+    # Same 10 kN/m UDL even with two strip boundaries only 0.010 mm apart.
+    cuts = [0, 5, 5.00001, 10] if split_at_midspan else [0, 5.00001, 10]
+    strips = [Strip(a, b, -10 * (b - a)) for a, b in zip(cuts, cuts[1:])]
+    r = solve_beam_on_supports(strips, [Support(0), Support(10)], 2e5)
+    assert r.w[r.x == 5].item() == pytest.approx(-5 * 10 * 10**4 / (384 * 2e5))
+
+
+def test_empty_reaction_load_is_not_a_zero_strip():
+    with pytest.raises(ValueError, match="strips"):
+        two_support_reactions([], 0, 10)
+    assert two_support_reactions([Strip(0, 10, 0)], 0, 10) == (0, 0)
+
+
+@pytest.mark.parametrize("bad", [None, True, "bad", [None]])
+def test_invalid_beam_records(bad):
+    with pytest.raises(ValueError, match="strips"):
+        two_support_reactions(bad, 0, 10)
+    with pytest.raises(ValueError, match="strips"):
+        solve_beam_on_supports(bad, [Support(0), Support(10)], 2e5)
+    with pytest.raises(ValueError, match="supports"):
+        solve_beam_on_supports([Strip(0, 10, -100)], bad, 2e5)

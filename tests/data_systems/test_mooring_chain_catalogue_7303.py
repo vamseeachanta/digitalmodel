@@ -283,3 +283,26 @@ def test_row_diameter_range_is_applied(tmp_path):
         == pytest.approx(0.0199 * 8100)
     with pytest.raises(ValueError, match=r"\[80.0, 100.0\]"):
         chain.chain_properties("R4", 76.0, "studless", directory)
+
+
+def test_audit_diameter_change_requires_new_properties():
+    case, = chain.expand_cases(water_depths_m=[500], diameters_mm=[100], grades=["R4"],
+                               constructions=["studless"], line_length_m=[1000])
+    case["geometry"]["nominal_diameter_mm"] = 84
+    with pytest.raises(ValueError, match="diameter"):
+        chain.to_modular_segment(case)
+
+
+def test_audit_router_distinguishes_chain_constructions():
+    from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router import MooringRouter
+
+    cases = chain.expand_cases(water_depths_m=[500], diameters_mm=[100], grades=["R4"],
+                               constructions=["studless", "studlink"], line_length_m=[1000])
+    segments = [MooringSegment(**chain.to_modular_segment(case)) for case in cases]
+    router = MooringRouter()
+    # Orcina Chain mass coefficients at d = 0.1 m.
+    for segment, mass in zip(segments, (0.199, 0.219)):
+        props = router._segment_to_linetype(segment)["properties"]
+        assert props["MassPerUnitLength"] == pytest.approx(mass)
+    other = segments[0].model_copy(update={"chain_construction": "studlink"})
+    assert router._linetype_name(segments[0]) != router._linetype_name(other)
