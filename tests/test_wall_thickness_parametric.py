@@ -293,15 +293,30 @@ class TestExcelExport:
         assert len(df_read) == 12
 
 
+def test_sweep_grade_strengths_in_pa():
+    """Pin the six materials.grades yield and PSL2 tensile pairs in sweep units."""
+    assert API_5L_GRADES == {
+        "X42": {"smys": 290e6, "smts": 415e6},
+        "X52": {"smys": 360e6, "smts": 460e6},
+        "X60": {"smys": 415e6, "smts": 520e6},
+        "X65": {"smys": 450e6, "smts": 535e6},
+        "X70": {"smys": 485e6, "smts": 570e6},
+        "X80": {"smys": 555e6, "smts": 625e6},
+    }
+
+
 def test_sweep_unsigned_external_pressure():
     config = SweepConfig([.020], outer_diameters=[.5],
                          internal_pressures=[np.uint32(0)],
                          external_pressures=[np.uint32(1_000_000)])
     row = ParametricSweep(config).run().iloc[0]
     # Hand check, existing F101 propagation model, X65 seamless, medium.
-    resistance = 35 * .96 * 448e6 * (.020 / .5)**2.5 / (1.15 * 1.14)
+    resistance = 35 * .96 * 450e6 * (.020 / .5)**2.5 / (1.15 * 1.14)
     assert row.max_utilisation == pytest.approx(1e6 / resistance)
     assert row.is_safe
+
+    config.external_pressures = [resistance, resistance * 1.000001]
+    assert ParametricSweep(config).run().is_safe.tolist() == [True, False]
 
 
 @pytest.mark.parametrize("name,value", [

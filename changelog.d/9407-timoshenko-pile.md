@@ -1,0 +1,1 @@
+- Add optional Timoshenko shear rigidity to lateral pile analyses and compare both beam models with the Dunkirk C1 and C4 loads in Burd et al. (2020), Table 7.

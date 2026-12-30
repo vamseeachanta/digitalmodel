@@ -49,7 +49,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from numbers import Real
 from typing import Optional
 
 from digitalmodel.common.limits import within_limit
@@ -62,8 +61,10 @@ from digitalmodel.common import validate as _v
 # ---------------------------------------------------------------------------
 def lr_max(sigma_y_mpa: float, sigma_u_mpa: float) -> float:
     """Plastic-collapse cutoff Lr_max = flow/yield (BS 7910 Cl. 7.3.2)."""
-    _v.positive("sigma_y_mpa", sigma_y_mpa)
-    _v.positive("sigma_u_mpa", sigma_u_mpa)
+    sigma_y_mpa = _v.positive("sigma_y_mpa", sigma_y_mpa)
+    sigma_u_mpa = _v.positive("sigma_u_mpa", sigma_u_mpa)
+    if sigma_u_mpa < sigma_y_mpa:
+        raise ValueError("sigma_u_mpa cannot be below sigma_y_mpa.")
     return (sigma_y_mpa + sigma_u_mpa) / (2.0 * sigma_y_mpa)
 
 
@@ -82,12 +83,11 @@ def fad_curve_option1(
     Returns 0.0 beyond the Lr_max cutoff.  ``e_mpa`` must be in the same
     units as ``sigma_y_mpa`` (only the ratio enters).
     """
-    _v.positive("sigma_y_mpa", sigma_y_mpa)
-    _v.positive("sigma_u_mpa", sigma_u_mpa)
-    _v.positive("e_mpa", e_mpa)
+    lr = _require_finite(lr, "lr")
     if lr < 0:
         raise ValueError("Lr must be >= 0.")
     cutoff = lr_max(sigma_y_mpa, sigma_u_mpa)
+    e_mpa = _v.positive("e_mpa", e_mpa)
     if lr > cutoff:
         return 0.0
     mu = min(0.001 * e_mpa / sigma_y_mpa, 0.6)
@@ -113,8 +113,7 @@ def fad_curve_api579_level2(
     material-independent (only the cutoff depends on sigma_y, sigma_u); it is
     NOT the BS 7910:2013 Option 1 curve.
     """
-    _v.positive("sigma_y_mpa", sigma_y_mpa)
-    _v.positive("sigma_u_mpa", sigma_u_mpa)
+    lr = _require_finite(lr, "lr")
     if lr < 0:
         raise ValueError("Lr must be >= 0.")
     if lr > lr_max(sigma_y_mpa, sigma_u_mpa):
@@ -125,6 +124,16 @@ def fad_curve_api579_level2(
 # ---------------------------------------------------------------------------
 # Newman-Raju (1981) surface flaw K — membrane + bending, finite plate
 # ---------------------------------------------------------------------------
+def _plate_inputs(a_mm, c_mm, t_mm, sigma_m_mpa, sigma_b_mpa):
+    a = _require_positive(a_mm, "a_mm")
+    c = _require_positive(c_mm, "c_mm")
+    t = _require_positive(t_mm, "t_mm")
+    if a >= t:
+        raise ValueError("require 0 < a < t.")
+    return (a, c, t, _require_finite(sigma_m_mpa, "sigma_m_mpa"),
+            _require_finite(sigma_b_mpa, "sigma_b_mpa"))
+
+
 def newman_raju_k(
     a_mm: float,
     c_mm: float,
@@ -148,11 +157,13 @@ def newman_raju_k(
         width_mm: plate half-width b (finite-width correction; default ~inf).
         phi_deg: parametric angle around the crack front.
     """
-    if width_mm is not None:
-        _v.positive("width_mm", width_mm)
-    if not (0 < a_mm < t_mm):
-        raise ValueError("require 0 < a < t.")
-    if c_mm <= 0 or a_mm / c_mm > 1.0 + 1e-9:
+    a_mm, c_mm, t_mm, sigma_m_mpa, sigma_b_mpa = _plate_inputs(
+        a_mm, c_mm, t_mm, sigma_m_mpa, sigma_b_mpa)
+    width_mm = _require_positive(width_mm, "width_mm")
+    phi_deg = _require_finite(phi_deg, "phi_deg")
+    if not 0 <= phi_deg <= 180:
+        raise ValueError("phi_deg must lie on the surface half-ellipse [0, 180].")
+    if a_mm / c_mm > 1.0 + 1e-9:
         raise ValueError("this form requires a/c <= 1 (a <= c).")
     if c_mm / width_mm >= 0.5:
         raise ValueError("Newman-Raju validity: c/b < 0.5.")
@@ -202,8 +213,12 @@ def reference_stress_surface_flaw(
     alpha'' = (a/t) / (1 + t/c)  (wide-plate form).
     Pb = 0 reduces to the net-section membrane amplification Pm / (1-alpha).
     """
-    if not (0 < a_mm < t_mm) or c_mm <= 0:
-        raise ValueError("require 0 < a < t and c > 0.")
+    a_mm, c_mm, t_mm, sigma_m_mpa, sigma_b_mpa = _plate_inputs(
+        a_mm, c_mm, t_mm, sigma_m_mpa, sigma_b_mpa)
+    # This branch assumes opening bending. Reverse pure bending would
+    # cancel Pb against sqrt(Pb**2) and erase the entire collapse load.
+    if sigma_b_mpa < 0:
+        raise ValueError("sigma_b_mpa must be nonnegative for this reference stress.")
     alpha = (a_mm / t_mm) / (1.0 + t_mm / c_mm)
     one_minus = 1.0 - alpha
     return (
@@ -223,11 +238,12 @@ def kmat_from_charpy(
     K_mat = (12 sqrt(CVN) - 20) (25/B)^0.25 + 20 — the transition-region
     lower-bound correlation.  Use measured toughness whenever available.
     """
-    if cvn_joules <= 0 or thickness_mm <= 0:
-        raise ValueError("CVN and thickness must be positive.")
-    return (12.0 * math.sqrt(cvn_joules) - 20.0) * (
+    cvn_joules = _require_positive(cvn_joules, "cvn_joules")
+    thickness_mm = _require_positive(thickness_mm, "thickness_mm")
+    k_mat = (12.0 * math.sqrt(cvn_joules) - 20.0) * (
         25.0 / thickness_mm
     ) ** 0.25 + 20.0
+    return _require_positive(k_mat, "k_mat (Annex J correlation)")
 
 
 # ---------------------------------------------------------------------------
@@ -274,8 +290,8 @@ def assess_crack_like_flaw(
 
     Raises ``ValueError`` before the FAD is evaluated when toughness, yield,
     tensile strength (must exceed yield), modulus, width or the flaw
-    dimensions are not finite and positive, a stress is non-finite, or the
-    governing K is not positive (compressive / unsupported load signs)
+    dimensions are not finite and positive, a stress is non-finite, bending
+    is negative, or the governing K is not positive (unsupported load signs)
     (#3279 A26).
     """
     for name, value in (("a_mm", a_mm), ("c_mm", c_mm), ("t_mm", t_mm),
@@ -294,7 +310,6 @@ def assess_crack_like_flaw(
             raise ValueError("supply k_mat or cvn_joules.")
         _require_positive(cvn_joules, "cvn_joules")
         k_mat = kmat_from_charpy(cvn_joules, thickness_mm=t_mm)
-        _require_positive(k_mat, "k_mat (Annex J correlation)")
         notes.append(
             f"K_mat={k_mat:.1f} MPa*sqrt(m) from CVN={cvn_joules:.0f} J "
             "(BS 7910 Annex J lower bound)."
@@ -306,7 +321,7 @@ def assess_crack_like_flaw(
                            width_mm=width_mm, phi_deg=0.0)
     k_applied = max(k_deep, k_surf)
     if not math.isfinite(k_applied) or k_applied <= 0.0:
-        raise ValueError(
+        raise _NonPositiveK(
             "The governing stress intensity is not positive; compressive or "
             "unsupported load signs are outside this FAD assessment."
         )
@@ -346,6 +361,8 @@ def inside_fad(result: CrackFlawAssessment) -> bool:
     """
     _v.non_negative("result.lr", result.lr)
     _v.non_negative("result.kr", result.kr)
+    _v.positive("result.lr_max", result.lr_max)
+    _v.non_negative("result.f_lr", result.f_lr)
     return result.lr <= result.lr_max and result.kr <= result.f_lr
 
 
@@ -365,51 +382,107 @@ def critical_flaw_depth_mm(
 ) -> float:
     """Deepest acceptable depth for a surface flaw of the given total length.
 
-    Bisects :func:`assess_crack_like_flaw` — the fracture analogue of the
-    metal-loss acceptance envelope (feeds the weld region of the riser-joint
-    Level-1 chart).  Returns 0.0 when even a vanishing depth is unacceptable.
-    Depth is additionally capped so a/c stays within Newman-Raju validity.
+    Test the inclusive Newman-Raju cap, then search deeper intervals first.
+    Return a tested depth inside the FAD within ``tol_mm`` of the upper
+    boundary (or at float resolution), or zero if none is resolved. A
+    nonpositive K excludes that depth. Loads with no opening raise ValueError.
+
+    Inputs are finite real scalars. Length, thickness, tolerance, modulus
+    and strengths are positive, with ultimate above yield. Total length must
+    be below the default plate half-width. Membrane stress is signed,
+    bending nonnegative and the depth fraction strictly between zero and one.
+    Supply positive measured toughness or positive Charpy energy giving
+    positive toughness. None denotes an omitted alternative only. Measured
+    toughness takes precedence. Boolean, masked, nonfinite, complex, text
+    and date/time values raise ValueError.
     """
-    _require_positive(length_mm, "length_mm")
-    _require_positive(t_mm, "t_mm")
-    _require_positive(tol_mm, "tol_mm")
-    if not (0.0 < max_depth_fraction < 1.0):
-        raise ValueError("max_depth_fraction must lie in (0, 1).")
+    try:
+        length_mm = _v.positive("length_mm", length_mm)
+        t_mm = _v.positive("t_mm", t_mm)
+        tol_mm = _v.positive("tol_mm", tol_mm)
+        sigma_m_mpa = _v.finite("sigma_m_mpa", sigma_m_mpa)
+        sigma_b_mpa = _v.non_negative("sigma_b_mpa", sigma_b_mpa)
+        sigma_y_mpa = _v.positive("sigma_y_mpa", sigma_y_mpa)
+        sigma_u_mpa = _v.positive("sigma_u_mpa", sigma_u_mpa)
+        e_mpa = _v.positive("e_mpa", e_mpa)
+        if k_mat is not None:
+            k_mat = _v.positive("k_mat", k_mat)
+        if cvn_joules is not None:
+            cvn_joules = _v.positive("cvn_joules", cvn_joules)
+        max_depth_fraction = _v.in_range("max_depth_fraction", max_depth_fraction,
+                                         0.0, 1.0, low_inclusive=False,
+                                         high_inclusive=False)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     c_mm = length_mm / 2.0
-    hi_cap = min(max_depth_fraction * t_mm, c_mm)  # a <= c validity
-    kwargs = dict(c_mm=c_mm, t_mm=t_mm, sigma_m_mpa=sigma_m_mpa,
-                  sigma_b_mpa=sigma_b_mpa, sigma_y_mpa=sigma_y_mpa,
-                  sigma_u_mpa=sigma_u_mpa, k_mat=k_mat,
-                  cvn_joules=cvn_joules, e_mpa=e_mpa)
+    cap = min(max_depth_fraction * t_mm, c_mm)  # a <= c validity
 
-    def ok(a: float) -> bool:
-        return inside_fad(assess_crack_like_flaw(a_mm=a, **kwargs))
+    def trial(a: float) -> Optional[CrackFlawAssessment]:
+        try:
+            return assess_crack_like_flaw(
+                a_mm=a, c_mm=c_mm, t_mm=t_mm, sigma_m_mpa=sigma_m_mpa,
+                sigma_b_mpa=sigma_b_mpa, sigma_y_mpa=sigma_y_mpa,
+                sigma_u_mpa=sigma_u_mpa, k_mat=k_mat,
+                cvn_joules=cvn_joules, e_mpa=e_mpa,
+            )
+        except _NonPositiveK:
+            if sigma_m_mpa + sigma_b_mpa <= 0:
+                raise  # Neither front point opens even at vanishing depth.
+            return None
 
-    lo = tol_mm
-    if not ok(lo):
-        return 0.0
-    hi = hi_cap - tol_mm
-    if hi <= lo:
-        return 0.0
-    if ok(hi):
-        return hi
-    while hi - lo > tol_mm:
+    upper = trial(cap)
+    if upper is not None and inside_fad(upper):
+        return cap
+
+    # Kr can fall back inside the FAD. Keep both halves until a bound
+    # excludes one, visiting the deeper half first. Zero is a sentinel.
+    pending = [(0.0, cap, None, upper)]
+    while pending:
+        lo, hi, left, right = pending.pop()
+        # For x=a/c, y=a/t in (0,1], Kr/a**6 decreases wherever K>0.
+        # In Newman-Raju, H1 and H2 decrease and Q increases. For the
+        # positive factor M=m1+m2*y²+m3*y⁴, a*M'-4*M <= -4*1.13+3*.09
+        # + x/(.65+x)² < 0. Each of g, f_phi, fw and sqrt(a) grows at
+        # most as sqrt(a) (a*fw'/fw = z*tan(z)/4, z < pi/4).
+        # Thus the right endpoint bounds Kr below throughout the interval,
+        # while increasing reference stress bounds FAD height above at lo.
+        if (left is not None and right is not None
+                and right.kr * (lo / hi) ** 6 > left.f_lr):
+            continue
+        # A small interval with two rejected ends may still contain a
+        # passing depth. Stop only on a tested lower bound or adjacent floats.
         mid = 0.5 * (lo + hi)
-        if ok(mid):
-            lo = mid
-        else:
-            hi = mid
-    return lo
+        adjacent = mid == lo or mid == hi
+        if hi - lo <= tol_mm or adjacent:
+            if left is None or inside_fad(left):
+                return lo
+            if adjacent:
+                continue
+
+        point = trial(mid)
+        pending.append((lo, mid, left, point))
+        # Closure and plastic collapse, unlike fracture rejection, persist
+        # at all greater depths.
+        if point is not None and point.lr <= point.lr_max:
+            pending.append((mid, hi, point, right))
+    return 0.0
+
+
+class _NonPositiveK(ValueError):
+    """The governing stress intensity is not positive at the trial depth."""
 
 
 def _require_finite(value, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number; got {value!r}")
-    return float(value)
+    # digitalmodel.common.validate refuses bool, NumPy bool, None, text,
+    # complex, datetime and timedelta; this module reports them as ValueError.
+    try:
+        return _v.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _require_positive(value, name: str) -> float:
-    value = _require_finite(value, name)
-    if value <= 0.0:
-        raise ValueError(f"{name} must be positive; got {value!r}")
-    return value
+    try:
+        return _v.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
