@@ -24,11 +24,12 @@ closure; this correction does not establish product qualification. Non-API produ
 null. Aliases, including the distinct API and hull Grade A names, follow
 <code>grades.get</code>.</p>
 <p>Each record retains its existing citation, repository-relative locator,
-normalized SHA-256 and UTC retrieval date. The pin is digest-only because
-#1147 updated the historical pipeline adapter documentation. The null
-<code>repository_revision</code> is assigned after merge
-(<a href="https://github.com/vamseeachanta/digitalmodel/issues/2778">#2778</a>).
-The provenance tests require a matching revision reachable from main once merged.
+normalized SHA-256 and UTC retrieval date. The source revision in
+<code>repository_revision</code> is <code>719a0ec22005bec2d00ef5e60e30b3dfdf2df507</code>, the PR #9385 merge
+(<a href="https://github.com/vamseeachanta/digitalmodel/issues/2778">#2778</a>),
+at which #1147 updated the historical pipeline adapter documentation.
+The provenance tests check that this revision is reachable from main and that
+its normalized grade source matches the digest.
 The normalized digest is
 <code>be616ff1ac2f01702c4d5504735c50b3f0c72b293608b9edf43158e87db66fd2</code>.
 Normalization decodes UTF-8, replaces CRLF and lone CR with LF, and encodes UTF-8
