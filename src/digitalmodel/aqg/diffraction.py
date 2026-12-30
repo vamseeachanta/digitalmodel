@@ -220,6 +220,8 @@ class Check:
         if self.applicable is False and self.check_id not in {"G4.1b", "G4.7b"}:
             raise ValueError("this required row cannot be excluded")
         snapshot = dict(self.observed)
+        if self.status != Status.NOT_RUN and self.check_id not in _COMPUTED:
+            _text(snapshot.get("reviewer_role"), "reviewer role")
         self._validate_exclusion(snapshot)
         if any(type(v) not in (int, float, str, bool) for v in snapshot.values()):
             raise ValueError("observations must be JSON scalars")
@@ -719,6 +721,14 @@ class Assessment:
             c.check_id for c in rows
         ) != tuple(CRITERIA):
             raise ValueError("assessment requires the complete ordered G4 inventory")
+        lid, removal = (c for c in rows if c.check_id in {"G4.7a", "G4.7b"})
+        if Status.NOT_RUN not in (lid.status, removal.status):
+            # Both calculators place the independent estimate first.
+            if lid.evidence[0] != removal.evidence[0] or any(
+                lid.observed[key] != removal.observed[key]
+                for key in ("maximum_rad_s", "first_irregular_rad_s")
+            ):
+                raise ValueError("G4.7 rows must share frequency inputs and estimate")
         record = (
             Status.FAIL
             if any(c.status == Status.FAIL for c in rows)

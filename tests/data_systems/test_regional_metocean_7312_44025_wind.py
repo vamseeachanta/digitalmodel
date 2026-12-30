@@ -88,6 +88,46 @@ def _script():
     return mod
 
 
+def _archive(path, speed=12):
+    with gzip.open(path, "wt") as handle:
+        handle.write(f"#YY MM DD hh mm WDIR WSPD\n2020 01 01 00 00 90 {speed}\n")
+    return str(path)
+
+
+def test_script_refuses_mixed_stations(tmp_path):
+    out = tmp_path / "out.csv.gz"
+    first = _archive(tmp_path / "44025h2020.txt.gz")
+    second = _archive(tmp_path / "44017h2020.txt.gz", 3)
+    with pytest.raises(ValueError, match="station"):
+        _script().main([str(out), first, second])
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("alias", ["same", "symlink", "hardlink"])
+def test_script_preserves_input_archive(tmp_path, alias):
+    source = tmp_path / "44025h2020.txt.gz"
+    _archive(source)
+    original = source.read_bytes()
+    out = tmp_path / "out.csv.gz"
+    if alias == "symlink":
+        out.symlink_to(source)
+    elif alias == "hardlink":
+        out.hardlink_to(source)
+    else:
+        out = source
+    with pytest.raises(ValueError, match="input"):
+        _script().main([str(out), str(source)])
+    assert source.read_bytes() == original
+
+
+def test_station_id_with_internal_h(tmp_path):
+    out = tmp_path / "out.csv.gz"
+    source = _archive(tmp_path / "4h394h2020.txt.gz")
+    assert _script().main([str(out), source]) == 0
+    with gzip.open(out, "rt") as handle:
+        assert handle.readlines()[1] == "2020-01-01T00:00:00Z,12.0,90\n"
+
+
 def test_script_keeps_nearest_record_and_drops_missing_values():
     mod = _script()
     lines = [

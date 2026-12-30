@@ -28,6 +28,15 @@ def topic(product, name, text):
     }
 
 
+def test_guide_distinguishes_converted_help_from_private_retrieval():
+    guide = ROOT / "docs/domains/orcaflex/MANUALS_AND_REFERENCES.md"
+    text = guide.read_text(encoding="utf-8")
+    index = "../orcawave/reference/INDEX.md"
+    assert f"({index})" in text
+    assert "data-environment.md" in (guide.parent / index).read_text(encoding="utf-8")
+    assert "never copied into this repository" not in text
+
+
 def test_section_chunking_respects_fenced_headings_and_source():
     r = retriever()
     sections = r.chunk_sections(topic("orcaflex", "yaml", (

@@ -96,6 +96,16 @@ def test_power_in_integrates_both_crossings():
     assert energy == pytest.approx(30 * (0.8**4 - 0.4**4) / 4)
 
 
+def test_power_in_requires_one_speed_per_depth():
+    z = np.array([0, 20, 50, 100])
+    u = np.full(4, 0.6)
+    # Reduced velocity is 6 everywhere, so the integral is 100 * 0.6**3.
+    assert long_riser.power_in(0.5, 0.2, z, u) == pytest.approx((1, 21.6))
+    for depths, speeds in ((z, u[:-1]), (z[:-1], u)):
+        with pytest.raises(ValueError, match="speed.*depth"):
+            long_riser.power_in(0.5, 0.2, depths, speeds)
+
+
 def test_exact_power_in_crossing_changes_verdict(tmp_path):
     cfg = _riser(tmp_path, [(15.002, 2), (21.003, 6), (27.004, 2)])
     result = router(cfg)["viv_screening"]["long_riser_result"]
