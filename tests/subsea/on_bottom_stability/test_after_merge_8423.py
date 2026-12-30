@@ -112,6 +112,8 @@ PAGE = 'page: "Page 14, Sec. 3.4.6 (soil resistance, Coulomb friction coefficien
 @pytest.mark.parametrize("page", [
     'page: "Page 18, Sec. 3.6.4"',
     'page: "Page 14, Sec. 3.4.5"',
+    'page: "Page 14, Sec. 3.4.60"',
+    'page: "Page 14, Sec. 3.4.6.1"',
     'page: "Sec. 3.4.6"',
 ])
 def test_a_conflicting_friction_locator_is_refused(tmp_path, page):
@@ -120,6 +122,11 @@ def test_a_conflicting_friction_locator_is_refused(tmp_path, page):
         load_f109_soil_friction(copy)
     with pytest.raises(CatalogueValidationError):
         friction_coefficient_from_catalogue("sand", directory=copy)
+
+
+def test_friction_accepts_the_exact_clause_without_a_description(tmp_path):
+    copy = _friction_copy(tmp_path, page=(PAGE, 'page: "Page 14, Sec. 3.4.6"'))
+    assert friction_coefficient_from_catalogue("sand", directory=copy)["value"] == 0.6
 
 
 def test_a_friction_citation_naming_a_table_is_refused(tmp_path):

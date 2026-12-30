@@ -34,3 +34,21 @@ def test_negative_zero_flow_returns_positive_zero():
     result = water_injection_pump_power(-0.0, 1e6, 0.5)
     assert result.hydraulic_power_kw == 0.0 and math.copysign(1.0, result.hydraulic_power_kw) == 1.0
     assert math.copysign(1.0, result.shaft_power_kw) == 1.0
+
+
+@pytest.mark.parametrize("bad", [True, "1.0", None])
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_non_numeric_input_raises_type_error(bad, position):
+    """F3: a boolean, text or None input raises TypeError, not ValueError."""
+    args = [0.25, 12e6, 0.75]
+    args[position] = bad
+    with pytest.raises(TypeError):
+        water_injection_pump_power(*args)
+
+
+def test_docstring_names_the_type_error():
+    """F3: the Raises section listed ValueError only."""
+    raises = water_injection_pump_power.__doc__.split("Raises:", 1)[1]
+    assert "TypeError" in raises
+    for word in ("boolean", "text", "None"):
+        assert word in raises

@@ -100,3 +100,26 @@ def test_report_renders_with_tested_inputs():
     assert not any(a["unusual"] for a in input_assessments(res))
     html = render_report(res)
     assert "Sign-off" in html and "Appendix" in html and "RSTRENG" in html
+
+
+def test_tensile_ceiling_reverses_both_verdicts():
+    # PRCI PR-244-18702-R01 section 4.2.1, same geometry as the hand case.
+    res = run(smys_mpa=450, smts_mpa=480, maop_mpa=14.1)
+    for method, area, factor in [(ORIG, .4 * 2 / 3, 3), (MOD, .34, math.sqrt(6.9375))]:
+        result = row(res, method)
+        expected = .72 * 2 * 480 / 40 * (1 - area) / (1 - area / factor)
+        assert result["value"] == pytest.approx(expected)
+        assert result["verdict"] is False
+
+
+def test_long_defect_comparison_keeps_pressure():
+    result = row(run(defect_length_mm=508), ORIG)
+    assert result["value"] == pytest.approx(.72 * 19.8 * .6)
+    assert "bulging factor" not in result["steps"]
+
+
+def test_original_at_z_twenty_after_unit_conversion():
+    # 508² / (1016 * 12.7) = 20, so M = sqrt(17).
+    result = row(run(outside_diameter_mm=1016, defect_length_mm=508), ORIG)
+    area = .4 * 2 / 3
+    assert result["value"] == pytest.approx(.72 * 9.9 * (1 - area) / (1 - area / math.sqrt(17)))

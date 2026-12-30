@@ -1,0 +1,1 @@
+- Vessel current screening now varies surge and sway continuously with heading, preserving head surge and beam sway. Omit water density to use the default. Explicit density must be finite and positive.

@@ -40,10 +40,14 @@ class TestInstrumentTags:
         assert position_tag.variable_modifier is None
         assert not position_tag.is_safety_function
 
-    def test_high_high_and_low_low_are_trips(self):
-        assert parse_tag("PZHH-401").is_trip
-        assert parse_tag("LSLL-102").is_trip
-        assert not parse_tag("LAH-102").is_trip
+    def test_review_282_threshold_does_not_establish_trip(self):
+        for raw in ("LAHH-101", "LSHH-102"):
+            tag = parse_tag(raw)
+            assert tag.has_hh_ll
+            assert tag.is_trip is None
+        assert parse_tag("PZHH-401").has_hh_ll
+        assert parse_tag("LSLL-102").has_hh_ll
+        assert not parse_tag("LAH-102").has_hh_ll
         assert parse_tag("LAH-102").function_modifier == "H"
 
     @pytest.mark.parametrize(
@@ -142,3 +146,23 @@ class TestLineNumbers:
     def test_rejects_malformed_line_numbers(self, bad):
         with pytest.raises(TagError):
             parse_line_number(bad)
+
+
+class TestNonTextInputs:
+    """#8459: a non-text tag was an AttributeError from ``.strip()``."""
+
+    NON_TEXT = [float("nan"), None, b"PT-101", 101, 1.5]
+
+    @pytest.mark.parametrize("bad", NON_TEXT, ids=repr)
+    def test_instrument_tag_refuses_non_text(self, bad):
+        with pytest.raises(TagError, match="instrument tag must be text"):
+            parse_tag(bad)
+
+    @pytest.mark.parametrize("bad", NON_TEXT, ids=repr)
+    def test_line_number_refuses_non_text(self, bad):
+        with pytest.raises(TagError, match="line number must be text"):
+            parse_line_number(bad)
+
+    def test_numpy_str_is_text(self):
+        np = pytest.importorskip("numpy")
+        assert parse_tag(np.str_("PT-101")).letters == "PT"

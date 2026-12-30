@@ -33,6 +33,11 @@ CHANGES = [{
         "with the vessel limit. Distinguish the force at 8.45 m from the "
         "balance at the unrounded root and correct the vessel table reference."
     ),
+}, {
+    "revision": "C", "date": "2026-12-26",
+    "change": "Use UTC peak-period forecasts and combined structure limits in the live "
+              "monitor. Reject ambiguous vessels and boolean masses, handle single points "
+              "and correct the DP references.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
