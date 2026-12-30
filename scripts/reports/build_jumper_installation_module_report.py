@@ -32,6 +32,9 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-29",
     "change": "Require finite, nonnegative rigging mass in the workflow and lowering calculation. Check numeric inputs before conversion.",
+}, {
+    "revision": "D", "date": "2026-12-30",
+    "change": "Bending requires finite positive mass per metre and gravity. Rigging cannot substitute for jumper mass. Splash requires positive jumper mass and gravity, and permits zero lowering speed.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "calculations.py", "workflow.py")
@@ -51,11 +54,11 @@ INVENTORY = {
         "Static mass [kg], hook load [te], DAF and its basis, utilisation of the crane SWL.",
     ),
     "calc_phase_2_inair_bending": (
-        "Air weight per length [N/m]; OD [m]; second moment I [m⁴]; SMYS [Pa]; horizontal span [m]; lift-span model.",
+        "Finite positive air mass per length [kg/m] and gravity [m/s²]; OD [m]; second moment I [m⁴]; SMYS [Pa]; horizontal span [m]; lift-span model.",
         "Lift span [m], moment [kN·m], bending stress and allowable [MPa], utilisation.",
     ),
     "calc_phase_3_splash": (
-        "As phase 1, plus OD [m], Hs [m], slamming and drag coefficients, lowering speed [m/s], water density [kg/m³], splash DAF.",
+        "Positive length and OD [m], air mass [kg/m], gravity [m/s²], Hs [m], period coefficient, water density [kg/m³], splash DAF and crane SWL [te]. Nonnegative rigging mass [kg], submerged length [m], slamming and drag coefficients and lowering speed [m/s].",
         "Slamming and drag force [kN], wave and relative velocity [m/s], hook load [te], utilisation of the crane SWL.",
     ),
     "calc_phase_4_lowering": (
@@ -67,7 +70,7 @@ INVENTORY = {
         "Unsupported span [m], line load [N/m], deflection [mm], utilisation of the tolerance.",
     ),
     "governing_phase": ("Phase utilisations.", "Name of the phase with the largest utilisation."),
-    "hs_to_tp": ("Hs [m], finite and positive; Tp coefficient.", "Peak period Tp = c √Hs [s]."),
+    "hs_to_tp": ("Finite positive Hs [m] and Tp coefficient.", "Peak period Tp = c √Hs [s]."),
     "run_parametric_sweep": (
         "Vessel and jumper catalogues; depths [m]; Hs values [m]; screen settings.",
         "Every case result, and a table of status, maximum utilisation and governing phase.",
@@ -232,7 +235,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic 20 m jumper at 1000 m water depth and Hs 2.0 m, the public API gives phase utilisations of {p1['utilisation']:.4f} (lift-off), {p2['utilisation']:.4f} (in-air bending), {p3['utilisation']:.4f} (splash zone), {p4['utilisation']:.4f} (lowering) and {p5['utilisation']:.4f} (tie-in). The governing phase is {esc(w['governing_phase'])} and the screen status is {esc(w['overall_status'])} against the MARGINAL threshold 0.85 and the NO_GO threshold 1.0 that the synthetic settings supply [H, S]. Every phase value agrees with the hand calculation in section 5 within the module's own display rounding [T].</p>
-<p>The code review found one defect, now fixed (F1): a negative water depth gave a negative wire self-weight, so the lowering tension fell and the phase could read GO; a zero Hs divided by a zero peak period; booleans were read as 1. Section 8 records the rigging and export corrections and five open findings. The screen is a set of closed-form estimates; it is not a dynamic lift analysis, and no code acceptance is established by it.</p>
+<p>The code review found one defect, now fixed (F1): a negative water depth gave a negative wire self-weight, so the lowering tension fell and the phase could read GO; a zero Hs divided by a zero peak period; booleans were read as 1. Phase 2 uses the same mass per metre as lift-off. The splash calculation requires a nonnegative lowering speed. Section 8 records the rigging and export corrections and four open findings. The screen is a set of closed-form estimates; it is not a dynamic lift analysis, and no code acceptance is established by it.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -282,7 +285,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <ul>
 <li><b>F1, fixed.</b> <code>calc_phase_4_lowering</code> accepted a negative water depth; the wire term w<sub>wire</sub> × depth then reduced the static tension (depth −1000 m removed 50 kN in the synthetic case), so the lowering phase could read GO. Hs = 0 divided by a zero Tp in the splash phase; NaN or infinite depth and boolean depth or Hs were accepted. Depth must now be finite and non-negative, and Hs finite and positive, in <code>hs_to_tp</code>, the splash and the lowering phases; booleans are refused [S, T].</li>
 <li><b>F2, fixed.</b> The submerged weight of 1000 kg of solid steel rigging adds 8.526 kN to the static tension [H, S].</li>
-<li><b>F3, open.</b> Phase 2 reads the air weight per length from the input, while phases 1 and 3 build the weight from mass per length and g. Inconsistent inputs are not detected; the synthetic case sets air weight = mass × g [S].</li>
+<li><b>F3, fixed.</b> Phase 2 derives air weight per metre from mass per metre times g. A separate air weight entry cannot reduce bending demand [S].</li>
 <li><b>F4, open.</b> The splash drag uses the lowering speed alone, while the slamming term uses lowering plus wave velocity; the drag term on the relative velocity is NOT_EVALUATED [S].</li>
 <li><b>F5, open.</b> The module defaults (DAF<sub>splash</sub> 1.30, C<sub>s</sub> = π, C<sub>d</sub> 1.2, C<sub>a</sub> 1.0, wire factor 0.85, bending factor 0.6, Tp = 4 √Hs, 5000 kg rigging) carry no cited source in the module [S]. Callers should supply project values; this report supplies every setting.</li>
 <li><b>F6, fixed.</b> The router stops before writing the sweep if a case returns ERROR and reports the calculation error [S].</li>
@@ -296,12 +299,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[G] <a href="https://physics.nist.gov/cgi-bin/cuu/Value?gn">NIST, standard acceleration of gravity</a>, g = 9.80665 m/s² (exact).</li>
+<li>[G] <a href="https://physics.nist.gov/cuu/Constants/Table/allascii.txt">NIST, standard acceleration of gravity</a>, g = 9.80665 m/s² (exact).</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The two test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare predicted lift loads and bending stresses with instrumented lifts across a range of spans.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -312,7 +317,8 @@ README = """# Jumper installation module report
 The [module report](index.html) reviews the load screen of
 `src/digitalmodel/installation/jumper_installation` (`calculations.py`),
 works one synthetic 20 m jumper by hand through the five installation phases,
-and sweeps Hs and water depth. It records three corrections and five open findings. It is a closed-form screen, not
+and sweeps Hs and water depth. It records the input checks and the
+common mass basis for the lift and bending calculations. It is a closed-form screen, not
 a dynamic lift analysis or a code acceptance.
 
 Rebuild from the repository root:
@@ -325,6 +331,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_jumper_installation_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare predicted lift loads and bending stresses with instrumented lifts across a range of spans.
 """
 
 
