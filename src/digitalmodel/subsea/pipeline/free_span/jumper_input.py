@@ -69,8 +69,9 @@ def _section_key(key: Any) -> bool:
 
 def _sections(line: Mapping[str, Any]) -> list[Any]:
     # Check the whole line before returning the table. Edits can follow it.
+    # OrcaFlex data names are case-insensitive, so length[2] is an edit too.
     for key in line:
-        if re.match(r"\s*Length\s*\[", str(key)):
+        if re.match(r"\s*Length\s*\[", str(key), re.IGNORECASE):
             raise ValueError(f"apply {key} to the section table before screening")
     for key, rows in line.items():
         if _section_key(key) and isinstance(rows, list) and rows:
@@ -121,7 +122,8 @@ def build_jumper_span_input(
                  ``MassPerUnitLength`` [te/m] > 0, and ``E`` [kPa] > 0 or,
                  without ``E``, ``EIx`` [kN m^2] > 0 (a list takes its first
                  value). Each section length [m] must be finite and > 0.
-                 Indexed edits such as ``Length[2]`` are refused.
+                 Indexed length edits such as ``Length[2]`` are refused in
+                 any letter case; other indexed edits are not checked.
     line_name    ``Name`` of exactly one entry of ``Lines``.
     environment  ``PipeSpanInput`` fields the model does not hold. Required:
                  current_velocity_ms [m/s] >= 0, seabed_gap_m [m] >= 0,
