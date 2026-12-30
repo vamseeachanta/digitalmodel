@@ -216,18 +216,52 @@ def test_missing_input_value_replaces_pass(tmp_path, name):
     assert report.read_text().splitlines()[0] == f"Coverage gate at {revision}: FAIL (invalid usage)"
 
 
-def test_missing_repeated_input_preserves_evidence(tmp_path):
+@pytest.mark.parametrize("extra", [["--required", "envs.json"], ["--required=envs.json"], ["--re", "x"]])
+@pytest.mark.parametrize("report_option", ["--report", "--rep"])
+def test_ambiguous_option_replaces_pass(tmp_path, extra, report_option):
+    folder = FIXTURES / "saving"
+    report = tmp_path / "report.md"
+    args = ["compare", "--kind", "selection", "--before", folder / "before.json",
+            "--after", folder / "after.json", report_option, report, "--commit", SHA,
+            "--closure", folder / "closure.json"]
+    assert run(*args) == 0
+    assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: PASS"
+    assert run(*args, *extra) == 2
+    # "--re" is itself ambiguous with --report, so only its abbreviation-free path is recovered.
+    assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: FAIL (invalid usage)"
+
+
+@pytest.mark.parametrize("repeat", [["--before"], ["--before", ""], ["--before="], ["--bef", ""]])
+@pytest.mark.parametrize("complete", [False, True])
+def test_missing_repeated_input_preserves_evidence(tmp_path, repeat, complete):
     before = tmp_path / "before"
     shutil.copytree(FIXTURES / "reference", before / "py")
     evidence = before / "py/junit.xml"
     report = tmp_path / "report.md"
     report.hardlink_to(evidence)
     original = evidence.read_bytes()
-    result = fixture_process([sys.executable, GATE, "compare", "--before", before,
-                              "--before", "--report", report], capture_output=True, text=True)
+    rest = []
+    if complete:
+        if repeat == ["--before"]:
+            pytest.skip("a bare option cannot pass argparse")
+        shutil.copytree(FIXTURES / "reference", tmp_path / "after/py")
+        rest = ["--after", tmp_path / "after", "--kind", "consolidation", "--commit", SHA,
+                "--touched-modules", FIXTURES / "defaults/touched-modules.json"]
+    result = fixture_process([sys.executable, GATE, "compare", "--before", before, *repeat,
+                              "--report", report, *rest], capture_output=True, text=True, cwd=tmp_path)
     assert result.returncode == 2
     assert evidence.read_bytes() == original
     assert "--report conflicts with input" in result.stderr
+
+
+@pytest.mark.parametrize("argv, expected", [
+    (["--rep", "r", "--required", "e", "--report=s"], {"report": ["r", "s"]}),
+    (["--before", "--after", "a", "--before", ""], {"after": ["a"], "before": [""]}),
+    (["--before", "-5", "--commit", "-", "--", "--report", "r"], {"before": ["-5"], "commit": ["-"]}),
+    (["--re", "x", "--=y", "--bogus", "--mapping", "m"], {"mapping": ["m"]}),
+])
+def test_locate(argv, expected):
+    assert dict(gate.locate(argv)) == expected
 
 
 def test_teardown_after_passing_call():

@@ -390,20 +390,59 @@ COMPARE_INPUTS = ("before", "after", "required-envs", "required-modules", "touch
                   "closure", "pr-path-nodes", "nightly-path-nodes", "mapping")
 
 
-def write_report(args, text):
-    """Write report text, protecting input paths supplied as strings or Paths."""
-    inputs = []
-    for name in COMPARE_INPUTS:
-        value = getattr(args, name.replace("-", "_"))
-        if value is None:
+COMPARE_OPTIONS = (*COMPARE_INPUTS, "report", "commit", "kind", "help")
+
+
+def option_like(token):
+    """Mirror argparse: '-5', '-', '' and text with spaces are values, not options."""
+    return (token.startswith("-") and len(token) > 1 and " " not in token
+            and not re.fullmatch(r"-\d+|-\d*\.\d+", token))
+
+
+def locate(argv):
+    """Return every value given to each compare option in argv, without exiting.
+
+    Accepts any list of strings. An exact name or a unique abbreviation is read,
+    as argparse reads it; an ambiguous or unknown option and a bare option add
+    nothing, so they neither stop recovery nor erase an earlier value.
+    """
+    found, index = defaultdict(list), 0
+    while index < len(argv):
+        token = argv[index]
+        index += 1
+        if token == "--":
+            break
+        if not token.startswith("--") or not option_like(token):
             continue
-        path = Path(value)
-        inputs.append(path)
-        if name in ("before", "after") and path.is_dir():
-            inputs.append(path / "selected-shards.json")
-            for env in path.iterdir():
-                if env.is_dir():
-                    inputs.extend(env / filename for filename in EVIDENCE_FILES)
+        name, equals, value = token[2:].partition("=")
+        matches = [name] if name in COMPARE_OPTIONS else [o for o in COMPARE_OPTIONS if o.startswith(name)]
+        if not equals:
+            if index == len(argv) or option_like(argv[index]):
+                continue
+            value = argv[index]
+            index += 1
+        if len(matches) == 1 and name:
+            found[matches[0]].append(value)
+    return found
+
+
+def write_report(args, text):
+    """Write report text, protecting input paths supplied as strings or Paths.
+
+    Besides each current value, every value recorded in args.supplied (from
+    locate) is protected, so a later repeated input cannot hide an earlier one.
+    """
+    inputs = []
+    supplied = getattr(args, "supplied", None) or {}
+    for name in COMPARE_INPUTS:
+        values = [*supplied.get(name, []), getattr(args, name.replace("-", "_"), None)]
+        for path in {Path(value) for value in values if value is not None}:
+            inputs.append(path)
+            if name in ("before", "after") and path.is_dir():
+                inputs.append(path / "selected-shards.json")
+                for env in path.iterdir():
+                    if env.is_dir():
+                        inputs.extend(env / filename for filename in EVIDENCE_FILES)
     report = args.report.resolve()
     exists = report.exists()
     for path in inputs:
@@ -498,20 +537,18 @@ def main():
     except SystemExit as exc:
         # Replace a previous verdict even if argparse rejects the comparison.
         if exc.code == 2 and sys.argv[1:2] == ["compare"]:
-            locator = argparse.ArgumentParser(add_help=False)
-            # A bare input must neither stop recovery nor erase a previous path.
-            # Defer Path conversion so Python 3.11 leaves SUPPRESS intact.
-            for name in COMPARE_INPUTS:
-                locator.add_argument("--" + name, nargs="?", const=argparse.SUPPRESS)
-            locator.add_argument("--report", type=Path)
-            locator.add_argument("--commit", nargs="?", const=argparse.SUPPRESS, default="unknown")
-            known, _ = locator.parse_known_args(sys.argv[2:])
+            found = locate(sys.argv[2:])
+            known = argparse.Namespace(supplied=found, report=Path(found["report"][-1]) if found["report"] else None,
+                                       commit=(found["commit"] or ["unknown"])[-1],
+                                       **{n.replace("-", "_"): None for n in COMPARE_INPUTS})
             if known.report:
                 try:
                     write_report(known, f"Coverage gate at {known.commit[:8]}: FAIL (invalid usage)\n")
                 except (OSError, ValueError) as error:
                     parser.exit(2, f"{error}\n")
         raise
+    if args.action == "compare":
+        args.supplied = locate(sys.argv[2:])
     try:
         return collect(args) if args.action == "collect" else compare(args)
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:

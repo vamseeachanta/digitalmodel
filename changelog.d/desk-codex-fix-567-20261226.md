@@ -1,1 +1,1 @@
-- The coverage gate detects fixture errors that hide assertion failures, protects input files from report writes and replaces a stale PASS when a comparison option lacks its value.
+- The coverage gate detects fixture errors that hide assertion failures, protects input files from report writes (including every earlier value of a repeated input) and replaces a stale PASS when a comparison option lacks its value or is an ambiguous abbreviation.
