@@ -170,7 +170,7 @@ def _sea_states(states: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _tag(value: float) -> str:
-    return f"{value:g}".replace(".", "p")
+    return repr(value).removesuffix(".0").replace(".", "p")
 
 
 def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
@@ -214,4 +214,6 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                     "sources": {"row_id": row["id"], "vessel_record": row["vessel_record"],
                                 "citation_ids": list(row["citation_ids"])},
                 })
+    if len({case["case_id"] for case in cases}) != len(cases):
+        raise ValueError("duplicate case identifier")
     return cases

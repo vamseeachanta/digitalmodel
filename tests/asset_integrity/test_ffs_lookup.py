@@ -291,3 +291,34 @@ def test_unknown_demand_cannot_select_a_lower_default():
 def test_invalid_ffs_selector(domain, case, field, bad):
     with pytest.raises(ValueError, match=field):
         evaluate_query(domain, **{**case, field: bad})
+
+
+@pytest.mark.parametrize("stress", [0, 150])
+def test_plate_decimal_losses_consume_full_wall(stress):
+    # 10.000 - 9.700 - 0.300 = 0.000 mm. No section remains at any load.
+    case = dict(_PLATE, thickness_mm=10, metal_loss_mm=9.7, fca_mm=0.3,
+                sigma_x_mpa=stress)
+    with pytest.raises(ValueError, match="remaining thickness"):
+        evaluate_query("plate_metal_loss", **case)
+
+
+@pytest.mark.parametrize("stress,expected", [(0.005, 2.65146795565e-5), (188.58, 1.00002765415)])
+def test_plate_index_preserves_utilization(stress, expected):
+    # Simply supported AH36, aspect ratio 3. Euler plate stress
+    # 4*pi²*206000/(12*(1-0.3²))*(14/800)² = 228.076435 MPa.
+    # Johnson-Ostenfeld gives 355*(1-355/(4*228.076435)) = 216.861003 MPa.
+    # Utilization = stress * 1.15 / 216.861003.
+    case = dict(_PLATE, sigma_x_mpa=stress)
+    record = evaluate_query("plate_metal_loss", **case)
+    hit = query_index(build_lookup([record]), "plate_metal_loss", **case)
+    assert hit["metric"] == pytest.approx(expected, rel=1e-9)
+    assert hit["acceptable"] is (expected <= 1)
+
+
+def test_plate_lookup_preserves_small_positive_ligament_and_capacity():
+    # AH36 as above. At 16.000 mm, Euler stress 297.895752 MPa gives
+    # Johnson-Ostenfeld stress 249.237330 MPa. At 16 - 15.9746 = 0.0254 mm
+    # the elastic ratio is 297.895752*(0.0254/16)² / 249.237330.
+    record = evaluate_query("plate_metal_loss", **dict(_PLATE, metal_loss_mm=15.9746))
+    assert record["capacity_retained_frac"] == pytest.approx(3.01216451e-6)
+    assert record["remaining_thickness_mm"] == pytest.approx(0.0254)

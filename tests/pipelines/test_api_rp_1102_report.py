@@ -5,6 +5,8 @@ S_FG = 12,000 psi and S_FL = 21,000 psi, F * SMYS = 37,440 psi,
 F * S_FG = 8,640 psi and F * S_FL = 15,120 psi.
 """
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -58,6 +60,39 @@ def test_verdict_needs_both_checks():
         design_factor=0.72)
     assert _rows(_report())["Verdict"] == "PASS"
     assert _rows(_report(fatigue=over))["Verdict"] == "FAIL"
+
+
+def test_reusing_scalar_buffers_cannot_change_a_frozen_report_verdict():
+    # Girth demand 4,320 psi / (0.72 * 4,800 psi) = 1.25, a failure.
+    ratio = np.array(1.25)
+    principal = np.array(STRESS.s1)
+    stress = replace(STRESS, s1=principal)
+    fatigue = replace(FATIGUE, girth_weld_allowable_stress=3456,
+                      girth_weld_utilisation=ratio)
+    ratio[...] = 0
+    principal[...] = np.nan
+    rows = _rows(_report(stress=stress, fatigue=fatigue))
+    assert rows["Verdict"] == "FAIL"
+    assert stress.s1 == 26060
+    assert fatigue.girth_weld_utilisation == 1.25
+
+
+@pytest.mark.parametrize("changes,field", [
+    # Principal differences 40,130, 10,870 and -51,000 give 46,527.27 psi
+    # effective > 37,440 psi, despite the stored 23,585.13 psi.
+    (dict(s1=50000), "effective_stress"),
+    # At p = 1,000 psi the radial stress is -p and Barlow is
+    # 16,500 + p/2 = 17,000 psi > 14,976 psi (joint factor 0.4).
+    (dict(s3=1000), "s3"),
+    (dict(barlow_hoop_stress=0, hoop_allowable_stress=14976, hoop_utilisation=0),
+     "barlow_hoop_stress"),
+    # 23,585.13 / 37,440 = 0.629945 and 17,000 / 37,440 = 0.454060.
+    (dict(effective_utilisation=0), "effective_utilisation"),
+    (dict(hoop_utilisation=0), "hoop_utilisation"),
+])
+def test_inconsistent_stress_record_cannot_report_pass(changes, field):
+    with pytest.raises(ValueError, match=field):
+        _report(stress=replace(STRESS, **changes))
 
 
 def test_exactly_on_limit_passes():

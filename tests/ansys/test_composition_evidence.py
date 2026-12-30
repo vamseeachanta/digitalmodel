@@ -40,6 +40,7 @@ def test_status_after_summary_does_not_govern_it():
     ON + 'ELEMENT SHAPE CHECKING IS ON WITH MODIFIED LIMITS\n' + SUMMARY,  # issue case 2
     ON + 'ELEMENT SHAPE CHECKING IS OFF\n' + SUMMARY,
     'ELEMENT SHAPE CHECKING IS ALREADY ON\n' + SUMMARY,   # limits never stated
+    'SHPP FAILED - EXPECTED ' + ON + SUMMARY,
     SUMMARY, ON, ON + SUMMARY + SUMMARY, '',
 ])
 def test_superseding_unknown_or_incomplete_settings_refuse(text):
