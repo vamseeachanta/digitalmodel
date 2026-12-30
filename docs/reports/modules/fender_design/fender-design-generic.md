@@ -171,8 +171,11 @@ stay secondary.
 - ROM 2.0-11: Table 4.6.4.36 (with tugs) and 4.6.4.37 (without), by displacement and
   climate class. With tugs, the module holds the favourable and moderate speeds at
   0.08 and 0.15 m/s from 40,000 to 100,000 t. The unfavourable speed falls from 0.21
-  to 0.20 m/s over that range. The 0.21 m/s reading at 40,000 t is assumed pending
-  independent confirmation from the graph.
+  to 0.20 m/s over that range. At 40,000 t the module assumes 0.21 m/s. The
+  [dashed curve in Table 4.6.4.36](https://www.puertos.es/system/files/2024-04/ROM%202.0-11.pdf#page=417)
+  lies about a quarter of the way from 0.2 to 0.3 m/s at that displacement,
+  giving a graphical estimate of 0.225 m/s. Check this difference before using
+  the model speed for design.
 - UFC 4-152-01: Figs. 5-3 and 5-4 by displacement in long tons, sheltered, moderate and
   exposed; digitized from the gridlines and converted to SI. Two independent readings of
   each figure differ by up to 0.015 ft/s, which is the stated limit (±0.015 ft/s). Fig. 5-3
