@@ -267,7 +267,8 @@ def test_header_only_csv_requires_columns_even_without_rows(tmp_path):
         strict.validate(empty, "wall.json")
     with pytest.warns(UserWarning, match="wall"):
         assert not SchemaValidator(tmp_path).validate(empty, "wall.json")
-    assert strict.validate(pd.DataFrame(columns=["name", "wall"]), "wall.json")
+    with pytest.raises(SchemaValidationError, match="measurement"):
+        strict.validate(pd.DataFrame(columns=["name", "wall"]), "wall.json")
     with pytest.raises(SchemaValidationError):
         strict.validate(pd.DataFrame({"wall": [np.nan, np.nan]}), "wall.json")
     assert strict.validate(pd.DataFrame({"wall": [np.int32(10)]}), "wall.json")
@@ -292,8 +293,12 @@ def test_header_only_composed_requirements(tmp_path, contract):
     with pytest.warns(UserWarning, match="wall"), pytest.raises(SchemaValidationError):
         catalog.load("wall", validate=True)
     path.write_text("name,wall\n")
-    assert strict.validate(pd.read_csv(path), "wall.json")
-    assert catalog.load("wall", validate=True).empty
+    with pytest.raises(SchemaValidationError, match="measurement"):
+        strict.validate(pd.read_csv(path), "wall.json")
+    with pytest.warns(UserWarning, match="measurement"), pytest.raises(SchemaValidationError):
+        catalog.load("wall", validate=True)
+    path.write_text("name,wall\nA,10\n")
+    assert catalog.load("wall", validate=True).wall.item() == 10
 
 
 @pytest.mark.parametrize("keyword,invalid", [
@@ -319,8 +324,12 @@ def test_header_only_alternative_requirements(tmp_path, keyword, invalid, nested
         valid.append("name,wall_mm,wall_in")
     for header in valid:
         path.write_text(header + "\n")
-        assert strict.validate(pd.read_csv(path), "wall.json")
-        assert catalog.load("wall", validate=True).empty
+        with pytest.raises(SchemaValidationError, match="measurement"):
+            strict.validate(pd.read_csv(path), "wall.json")
+        with pytest.warns(UserWarning, match="measurement"), pytest.raises(SchemaValidationError):
+            catalog.load("wall", validate=True)
+        path.write_text(header + "\nA" + ",10" * header.count(",") + "\n")
+        assert len(catalog.load("wall", validate=True)) == 1
 
     path.write_text(invalid + "\n")
     with pytest.raises(SchemaValidationError, match=keyword):
@@ -346,6 +355,9 @@ def test_header_only_forbidden_column(tmp_path, ban):
     catalog = DataCatalog(tmp_path / "catalog.yml", schema_dir=tmp_path)
     catalog.add_entry(CatalogEntry("wall", "wall.csv", "csv", "1", "Wall", schema="wall.json"))
     path.write_text("name,wall_mm\n")
+    with pytest.raises(SchemaValidationError, match="measurement"):
+        strict.validate(pd.read_csv(path), "wall.json")
+    path.write_text("name,wall_mm\nA,10\n")
     assert strict.validate(pd.read_csv(path), "wall.json")
     for row in ("", "A,10,2\n"):
         path.write_text("name,wall_mm,wall_in\n" + row)
@@ -353,6 +365,28 @@ def test_header_only_forbidden_column(tmp_path, ban):
             strict.validate(pd.read_csv(path), "wall.json")
         with pytest.warns(UserWarning), pytest.raises(SchemaValidationError):
             catalog.load("wall", validate=True)
+
+
+def test_empty_frame_distinguishes_optional_and_required_measurements(tmp_path):
+    schema = {"type": "object", "properties": {
+        "name": {"type": "string"}, "wall": {"$ref": "#/$defs/count"},
+    }, "$defs": {"count": {"type": "integer"}}, "required": ["name"]}
+    (tmp_path / "optional.json").write_text(json.dumps(schema))
+    strict = SchemaValidator(tmp_path, strict=True)
+    header = pd.DataFrame(columns=["name", "wall"])
+    assert strict.validate(header, "optional.json")
+    with pytest.raises(SchemaValidationError, match="name"):
+        strict.validate(header[["wall"]], "optional.json")
+
+    schema["required"].append("wall")
+    (tmp_path / "required.json").write_text(json.dumps(schema))
+    with pytest.raises(SchemaValidationError, match="measurement"):
+        strict.validate(header, "required.json")
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2025-01-01"), 1j, "garbage"):
+        with pytest.raises(SchemaValidationError):
+            strict.validate(pd.DataFrame({"name": ["A"], "wall": [bad]}), "required.json")
+    assert strict.validate(pd.DataFrame({"name": ["A"], "wall": [np.int32(10)]}), "required.json")
 
 
 def test_alternatives_require_records_and_a_schema_name(tmp_path):
@@ -382,7 +416,9 @@ def test_header_checks_names_without_inventing_extra_cells(tmp_path, keyword):
     schema = {"type": "object", "required": ["wall"], keyword: {"type": "number"}}
     (tmp_path / "wall.json").write_text(json.dumps(schema))
     strict = SchemaValidator(tmp_path, strict=True)
-    assert strict.validate(pd.DataFrame(columns=["wall"]), "wall.json")
+    with pytest.raises(SchemaValidationError, match="measurement"):
+        strict.validate(pd.DataFrame(columns=["wall"]), "wall.json")
+    assert strict.validate(pd.DataFrame({"wall": [np.int32(10)]}), "wall.json")
     with pytest.raises(SchemaValidationError):
         strict.validate(pd.DataFrame({"wall": ["bad"]}), "wall.json")
     schema[keyword] = False

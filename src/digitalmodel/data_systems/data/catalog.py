@@ -156,7 +156,8 @@ class SchemaValidator:
             data: JSON object, JSON array of objects or DataFrame. Numeric
                 fields must be finite reals. Missing cells require a nullable
                 schema. An empty frame must satisfy column requirements, including
-                alternatives and explicit column bans, without supplying cell values.
+                alternatives and explicit column bans. A required number or
+                integer measurement needs at least one row.
             schema_name: Nonblank name of a JSON schema file.
 
         Returns:
@@ -173,17 +174,28 @@ class SchemaValidator:
         cls.check_schema(schema)
         header_only = isinstance(data, pd.DataFrame) and data.empty
         if header_only:
-            # None marks an absent cell only in this header-only validator.
-            # Skip value checks there. Keep name matching and references so
-            # jsonschema still encounters (and rejects) false schemas.
+            # Give each absent cell a distinct marker. Let jsonschema resolve
+            # references and column patterns, without inventing cell values.
+            header = {column: object() for column in data.columns}
+            measurements = set()
+            check_type = cls.VALIDATORS["type"]
+
+            def column_type(validator, types, instance, subschema):
+                if type(instance) is not object:
+                    return check_type(validator, types, instance, subschema)
+                choices = [types] if isinstance(types, str) else types
+                if set(choices) <= {"number", "integer"}:
+                    measurements.add(instance)
+                return ()
+
             cls = extend(cls, {
                 key: lambda v, rule, obj, schema, check=check: (
-                    () if obj is None else check(v, rule, obj, schema)
+                    () if type(obj) is object else check(v, rule, obj, schema)
                 )
                 for key, check in cls.VALIDATORS.items()
-                if key not in {"$ref", "$dynamicRef", "$recursiveRef"}
-            })
-            records = [dict.fromkeys(data.columns)]
+                if key not in {"$ref", "$dynamicRef", "$recursiveRef", "type"}
+            } | {"type": column_type})
+            records = [header]
         elif isinstance(data, pd.DataFrame):
             # Represent missing cells as JSON null and let the schema decide.
             records = data.astype(object).where(data.notna(), None).to_dict(orient="records")
@@ -204,6 +216,13 @@ class SchemaValidator:
                             except (TypeError, ValueError) as exc:
                                 raise ValidationError(str(exc)) from exc
                 validator.validate(record)
+                if header_only and measurements:
+                    # Check names first, then ask whether the remaining fields
+                    # alone can satisfy the same required/alternative rules.
+                    metadata = {k: v for k, v in header.items() if v not in measurements}
+                    if not validator.is_valid(metadata):
+                        raise ValidationError("Required measurements need at least one data row",
+                                              validator="required")
             except ValidationError as e:
                 location = f"header ({e.validator})" if header_only else f"row {index}"
                 message = f"Validation failed at {location}: {e.message}"
