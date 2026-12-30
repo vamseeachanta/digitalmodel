@@ -730,3 +730,83 @@ def test_morison_numpy_integer_base_matches_yaml_fingerprint():
     model.data["MorisonElementTypes"]["Tube"]["NormalDragDiameter"] = np.int32(0)
     assert extract(model).spec == expected
     assert verify_round_trip(model).ok
+
+
+EXPANSION_HEADER = "ExpansionTableTemperature, ExpansionTablePressure, ExpansionTableExpansionFactor"
+
+
+@pytest.mark.parametrize("case", ["walking", "lateral buckling"])
+def test_repository_expansion_factors_round_trip(case):
+    model = load_model(REPO / f"docs/domains/orcaflex/examples/raw/M01/M01 Pipeline {case}.yml")
+    result = verify_round_trip(model)
+    assert result.ok
+    ext = result.extraction
+    rows = ext.spec["expansion_tables"]["Expansion table steel"]["factors"]
+    assert rows == [{"factor": 1}, {"factor": 1.00106}, {"factor": 1.00212}]
+    cov = ext.coverage["ExpansionTables"]
+    assert (cov.objects, cov.keys_in_spec, cov.keys) == (1, 1, 3)
+    assert cov.residual == {
+        f"{EXPANSION_HEADER} :: ExpansionTable{axis}": 1 for axis in ("Temperature", "Pressure")
+    }
+    for row, value in zip(rows, [1 - 0.1, 1 + 3 * 0.1, np.int32(2)], strict=True):
+        row["factor"] = value
+    edited = parse_model_text(render(model, ext.spec)).data["ExpansionTables"]
+    assert edited[0][EXPANSION_HEADER] == [[0, "N/A", 0.9], [100, "N/A", 1.3], [200, "N/A", 2]]
+    rows.pop()
+    with pytest.raises(SpecApplicationError, match="row count"):
+        apply_spec(model, ext.spec)
+
+
+@pytest.mark.parametrize("bad", [*INVALID_WING_CELLS, "N/A", np.ma.array(1, mask=True)])
+def test_invalid_expansion_factor_is_refused(bad):
+    model = parse_model_text(f"ExpansionTables:\n  Steel:\n    {EXPANSION_HEADER}: [[0, N/A, 1]]")
+    spec = extract(model).spec
+    row = model.data["ExpansionTables"]["Steel"][EXPANSION_HEADER][0]
+    row[-1] = bad
+    with pytest.raises(ModelTextError, match="ExpansionTableExpansionFactor"):
+        extract(model)
+    with pytest.raises(SpecApplicationError, match="ExpansionTableExpansionFactor"):
+        apply_spec(model, spec)
+    row[-1] = 1
+    spec["expansion_tables"]["Steel"]["factors"][0]["factor"] = bad
+    with pytest.raises(SpecApplicationError, match="factor"):
+        apply_spec(model, spec)
+
+
+@pytest.mark.parametrize("missing", EXPANSION_HEADER.split(", "))
+def test_incomplete_expansion_header_stays_residual(missing):
+    key = ", ".join(c for c in EXPANSION_HEADER.split(", ") if c != missing)
+    model = parse_model_text(f"ExpansionTables:\n  Steel:\n    {key}: [[1, 2]]")
+    ext = extract(model)
+    assert ext.spec["expansion_tables"] == {"Steel": {}}
+    assert ext.coverage["ExpansionTables"].residual == {key: 1}
+    assert verify_round_trip(model).ok
+
+
+def test_expansion_factor_first_with_pressure_and_extra_column():
+    key = "ExpansionTableExpansionFactor, ExpansionTablePressure, ExpansionTableTemperature, Tag"
+    model = parse_model_text(f"ExpansionTables:\n  Steel:\n    {key}: [[1e-3, 5, N/A, keep]]")
+    spec = extract(model).spec
+    assert apply_spec(model, spec) == model.data
+    factors = spec["expansion_tables"]["Steel"]["factors"]
+    assert factors == [{"factor": 0.001}]
+    factors[0]["factor"] = np.int32(2)
+    assert apply_spec(model, spec)["ExpansionTables"]["Steel"][key] == [[2, 5, "N/A", "keep"]]
+    model.data["ExpansionTables"]["Steel"][key] = [[1, 5]]
+    with pytest.raises(ModelTextError, match="incomplete"):
+        extract(model)
+    with pytest.raises(SpecApplicationError, match="incomplete"):
+        apply_spec(model, spec)
+
+
+@pytest.mark.parametrize("index", [0, 1])
+@pytest.mark.parametrize("bad", [*INVALID_WING_CELLS, "N/A"])
+def test_invalid_or_partly_missing_expansion_axis_is_refused(index, bad):
+    model = parse_model_text(f"ExpansionTables:\n  Steel:\n    {EXPANSION_HEADER}: [[0, 5, 1], [1, 5, 2]]")
+    spec = extract(model).spec
+    model.data["ExpansionTables"]["Steel"][EXPANSION_HEADER][1][index] = bad
+    axis = EXPANSION_HEADER.split(", ")[index]
+    with pytest.raises(ModelTextError, match=axis):
+        extract(model)
+    with pytest.raises(SpecApplicationError, match=axis):
+        apply_spec(model, spec)

@@ -11,7 +11,7 @@ An OrcaFlex text model is split into two parts:
 
 * the **spec**: a small, named set of engineering parameters for the object
   types in scope (environment and its wave trains and currents, line types,
-  vessels, wing types, Morison element types, 6D and 3D buoys, lines).
+  vessels, wing types, expansion tables, Morison element types, 6D and 3D buoys, lines).
   Objects are keyed by their OrcaFlex ``Name``;
 * the **base model**: the parsed source model. It carries everything the
   spec does not represent. The keys it carries are reported as the
@@ -531,6 +531,16 @@ LINE_SCOPE = ObjectScope(
 _WING_COLUMNS = {"Angle": "angle", "Lift": "lift", "Drag": "drag", "Moment": "moment"}
 _WING_TABLE = TableScope("coefficients", frozenset(_WING_COLUMNS), _WING_COLUMNS, finite_rows=True)
 WING_TYPE_SCOPE = ObjectScope(scalars={}, tables=(_WING_TABLE,))
+_EXPANSION_TABLE = TableScope(
+    spec_key="factors",
+    identifying=frozenset({
+        "ExpansionTableTemperature", "ExpansionTablePressure", "ExpansionTableExpansionFactor",
+    }),
+    # Keep the grid in the residual so factor edits cannot resize or replace it.
+    columns={"ExpansionTableExpansionFactor": "factor"},
+    finite_rows=True,
+)
+EXPANSION_TABLE_SCOPE = ObjectScope(scalars={}, tables=(_EXPANSION_TABLE,))
 MORISON_ELEMENT_SCOPE = ObjectScope(
     scalars={
         "NormalDragDiameter": "normal_drag_diameter",
@@ -547,6 +557,7 @@ SECTION_SCOPES: dict[str, tuple[str, ObjectScope, bool]] = {
     "LineTypes": ("line_types", LINE_TYPE_SCOPE, False),
     "Vessels": ("vessels", VESSEL_SCOPE, False),
     "WingTypes": ("wing_types", WING_TYPE_SCOPE, False),
+    "ExpansionTables": ("expansion_tables", EXPANSION_TABLE_SCOPE, False),
     "MorisonElementTypes": ("morison_element_types", MORISON_ELEMENT_SCOPE, False),
     "6DBuoys": ("buoys_6d", BUOY_6D_SCOPE, False),
     "3DBuoys": ("buoys_3d", BUOY_3D_SCOPE, False),
@@ -628,7 +639,12 @@ def _extract_object(
     obj: dict[str, Any], scope: ObjectScope, type_name: str,
     coverage: dict[str, TypeCoverage], findings: list[str], where: str,
 ) -> dict[str, Any]:
-    """Extract YAML properties with finite wing cells and finite nonnegative diameters."""
+    """Extract properties from a parsed model object.
+
+    Wing coefficients and expansion factors must be finite reals, Morison
+    diameters finite and nonnegative. Each fixed expansion axis must contain
+    finite reals throughout or N/A throughout.
+    """
     cov = coverage.setdefault(type_name, TypeCoverage())
     cov.objects += 1
     params: dict[str, Any] = {}
@@ -656,22 +672,31 @@ def _extract_object(
                     raise ModelTextError(f"{where}: {table.spec_key} must be a list")
                 if len(set(columns)) != len(columns):
                     raise ModelTextError(f"{where}: duplicate column in {key!r}")
+            # Each fixed grid axis is either numeric throughout or entirely N/A.
+            grid = table.identifying - table.columns.keys() if table.finite_rows else set()
+            inactive: dict[str, bool] = {}
             rows_out = []
             for row in value or []:
                 if not isinstance(row, list):
                     raise ModelTextError(f"{where}: table {key!r} row is not a list")
                 cells: dict[str, Any] = {}
                 for column, cell in zip(columns, row):
+                    if column in grid:
+                        missing = isinstance(cell, str) and cell == "N/A"
+                        if inactive.setdefault(column, missing) != missing:
+                            raise ModelTextError(f"{where}: mixed N/A and numeric values in {column}")
+                        if missing:
+                            continue
+                    if table.finite_rows and column in table.identifying:
+                        if isinstance(cell, str) and _EXPONENT.fullmatch(cell):
+                            cell = float(cell)
+                        try:
+                            finite(column, cell)
+                        except (TypeError, ValueError) as exc:
+                            raise ModelTextError(f"{where}[{len(rows_out)}]: {exc}") from exc
                     if column in table.columns:
-                        if table.finite_rows:
-                            if isinstance(cell, str) and _EXPONENT.fullmatch(cell):
-                                cell = float(cell)
-                            try:
-                                finite(column, cell)
-                            except (TypeError, ValueError) as exc:
-                                raise ModelTextError(f"{where}[{len(rows_out)}]: {exc}") from exc
                         _set_once(cells, table.columns[column], copy.deepcopy(cell), f"{where}.{key}")
-                if table.finite_rows and len(cells) != len(table.columns):
+                if table.finite_rows and not table.identifying.issubset(columns[:len(row)]):
                     raise ModelTextError(f"{where}: incomplete {table.spec_key} row")
                 if len(row) > len(columns):
                     raise ModelTextError(f"{where}: table {key!r} row is longer than its header")
@@ -856,8 +881,9 @@ def _apply_object(obj: dict[str, Any], params: dict[str, Any], scope: ObjectScop
 def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: ObjectScope, where: str) -> None:
     """Apply a list of spec mappings to a matching table of base row lists.
 
-    Each wing row needs four finite real coefficients in both inputs. Base
-    rows may also contain named residual cells and source exponent tokens.
+    Wing coefficients and expansion factors must be finite reals in both
+    inputs. Each base expansion axis must contain finite reals throughout
+    or N/A throughout. Source exponent tokens are accepted in the base.
     """
     keys = [k for k in obj if _match_table(k, scope) is table]
     if len(keys) != 1:
@@ -867,26 +893,11 @@ def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: Obje
     if table.finite_rows:
         if not isinstance(rows, list) or not isinstance(obj[key], list):
             raise SpecApplicationError(f"{where}: expected a list of rows")
-        if len(set(columns)) != len(columns):
-            raise SpecApplicationError(f"{where}: duplicate column in {key!r}")
-        # A saved spec can outlive its base. Check even rows a resize removes.
-        for index, old in enumerate(obj[key]):
-            if not isinstance(old, list):
-                raise SpecApplicationError(f"{where}[{index}]: base row is not a list")
-            if len(old) > len(columns):
-                raise SpecApplicationError(f"{where}[{index}]: base row is longer than its header")
-            for position, column in enumerate(columns):
-                if column not in table.columns:
-                    continue
-                if position >= len(old):
-                    raise SpecApplicationError(f"{where}[{index}]: missing base {column}")
-                cell = old[position]
-                if isinstance(cell, str) and _EXPONENT.fullmatch(cell):
-                    cell = float(cell)
-                try:
-                    finite(column, cell)
-                except (TypeError, ValueError) as exc:
-                    raise SpecApplicationError(f"{where}[{index}]: {exc}") from exc
+        # Validate the saved spec's current base, including rows a resize removes.
+        try:
+            _extract_object({key: obj[key]}, scope, where, {}, [], where)
+        except ModelTextError as exc:
+            raise SpecApplicationError(str(exc)) from exc
     old_rows = obj[key] or []
     residual_columns = [c for c in columns if c not in table.columns]
     if len(rows) != len(old_rows) and residual_columns:
