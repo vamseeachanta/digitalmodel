@@ -4176,33 +4176,33 @@ families:
     body_sha256: 49d76c2b5485fd852375c4260a82cf02cd3e3af8819ab63ab2bb01054adde08c
   - path: &a40d72a877a src/digitalmodel/structural/analysis/wall_thickness_parametric.py
     symbol: ParametricSweep.run
-    line: 84
+    line: 87
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: c52e5a175ca3ddf923cde82b4c698260dcad327b690a872e6cdba17fc3616825
-    body_sha256: fa67571ea5980e9265c7022fddab7fbfa274961112dd20f0d52ec5c63b0d873d
+    file_sha256: eabe72574831af5abcb0673f7199c6560c3787c135e62424953cdf9258a3b1c3
+    body_sha256: f355daf876e88640312cff3d03be375cde8be8f555dd865ff3c9249f1f6e8cca
   - path: &a0fb54ac2b4 src/digitalmodel/structural/analysis/wall_thickness_phases.py
     symbol: PipelinePhase.to_design_loads
-    line: 153
+    line: 156
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: ef4392a714e75ba1a653e983a7c019e4090a78baea941b453da722e102bcfb8f
+    file_sha256: 6c97c98a285f9e177c9991a31ef93321ebf7fcaeded3e07759ec454943ec96b5
     body_sha256: f432c7badf817526cb34cb88a74d0f628127e41e7db37f6e5d53f2cba6929cfc
   - path: *a0fb54ac2b4
     symbol: create_standard_phases
-    line: 168
+    line: 171
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: ef4392a714e75ba1a653e983a7c019e4090a78baea941b453da722e102bcfb8f
+    file_sha256: 6c97c98a285f9e177c9991a31ef93321ebf7fcaeded3e07759ec454943ec96b5
     body_sha256: afe1d549ea20a5a83e7598c715083ae094806c93f3db6d1d8ed056e0f360d29f
   - path: src/digitalmodel/structural/fatigue_apps/examples/load_scaling_runner.py
     symbol: LoadScalingProcessor.process_all_conditions
@@ -24743,18 +24743,18 @@ families:
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: c52e5a175ca3ddf923cde82b4c698260dcad327b690a872e6cdba17fc3616825
+    file_sha256: eabe72574831af5abcb0673f7199c6560c3787c135e62424953cdf9258a3b1c3
     table_name: API_5L_GRADES
   - path: *a40d72a877a
     symbol: ParametricSweep.run
-    line: 84
+    line: 87
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: c52e5a175ca3ddf923cde82b4c698260dcad327b690a872e6cdba17fc3616825
-    body_sha256: fa67571ea5980e9265c7022fddab7fbfa274961112dd20f0d52ec5c63b0d873d
+    file_sha256: eabe72574831af5abcb0673f7199c6560c3787c135e62424953cdf9258a3b1c3
+    body_sha256: f355daf876e88640312cff3d03be375cde8be8f555dd865ff3c9249f1f6e8cca
   - path: &aa5bba57b53 src/digitalmodel/subsea/catenary_riser/models.py
     symbol:
     line: 57
@@ -52643,35 +52643,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: plot_utilisation_vs_wall_thickness
-  line: 179
+  line: 184
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: plot_utilisation_heatmap
-  line: 215
+  line: 220
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: _von_mises_utilisation_grid
-  line: 312
+  line: 317
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a0fb54ac2b4
   symbol: _dnv_combined_utilisation_grid
-  line: 390
+  line: 397
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a0fb54ac2b4
   symbol: plot_phase_utilisation_comparison
-  line: 452
+  line: 459
   families:
   - *a794c4a707f
   disposition: needs_review
