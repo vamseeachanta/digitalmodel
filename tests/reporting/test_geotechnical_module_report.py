@@ -91,7 +91,7 @@ def assert_cpt_oracle(data):
 
 
 def assert_normalise_oracle(data):
-    """Revision F: normalise_cpt on the revision E rows, R09 eqs. 5-7 by hand."""
+    """Revision F: normalise_cpt on the revision E rows, R09 eqs. 2 and 5-7 by hand."""
     nc = data["cpt_normalise"]
     pa = 1.0e5
     hand = [(950e3, 20e3, 40e3), (1880e3, 30e3, 80e3)]
@@ -1543,6 +1543,15 @@ def test_report_records_revision_y_and_f49_to_f51():
         assert marker in page
 
 
+def test_anchor_table_limits_hard_group_and_qualifies_source():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    section = page.split("<h3>Drag anchors and suction caissons")[1].split("Table 4ah.")[0]
+    assert "Eq. 7-2 and Table 7.5-1" in section and "assumed" in section
+    assert "The hard group (assumed: sand or very stiff to hard clay)" in section
+    assert "The hard group covers" not in section
+    assert "hard group (API key stiff_clay) [kN]</td><td>933.692" in section
+
+
 def assert_spudcan_oracle(data):
     """Revision AB: Hu (2015) Eq. 5 at zero sand thickness and the circular-plate sand pressure."""
     sp = data["spudcan"]
@@ -1697,3 +1706,8 @@ def test_gross_circle_area_fails_gravity_base_oracle():
     data["gravity_base"]["circle"]["effective_area_m2"] = math.pi * 9.0
     with pytest.raises(AssertionError):
         assert_gravity_base_oracle(data)
+
+
+def test_friction_ratio_equation_source():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "R09 Eq. 2 for F<sub>r</sub> and Eqs. 5-7" in page

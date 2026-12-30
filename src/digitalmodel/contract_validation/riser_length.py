@@ -5,11 +5,25 @@
 import math
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+
+
+def _reject_boolean(value: object) -> object:
+    if isinstance(value, (bool, np.bool_)) or (
+        isinstance(value, np.ndarray) and value.dtype.kind == "b"
+    ):
+        raise ValueError("a boolean is not a length")
+    return value
+
 
 # Mathematical positivity/finiteness constraints, not engineering design limits.
-PositiveLength = Annotated[float, Field(strict=True, allow_inf_nan=False, gt=0)]
-AbsoluteTolerance = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=0)]
+PositiveLength = Annotated[
+    float, Field(strict=True, allow_inf_nan=False, gt=0), BeforeValidator(_reject_boolean)
+]
+AbsoluteTolerance = Annotated[
+    float, Field(strict=True, allow_inf_nan=False, ge=0), BeforeValidator(_reject_boolean)
+]
 
 
 class RiserLengthContract(BaseModel):

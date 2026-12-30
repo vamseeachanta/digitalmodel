@@ -232,7 +232,8 @@ class ConfigurationManager:
                 "S": material.get('SMYS'),
                 "U": material.get('SMUS'),
                 "CorrosionAllowance": method_data.get(
-                    'CorrosionAllowance', geometry.get('CorrosionAllowance', 0)),
+                    'CorrosionAllowance', geometry.get('CorrosionAllowance', 0)
+                ),
                 "designFactors": design_factors,
                 "externalPressure": method_data.get('ExternalPressure', 0),
                 "internalPressure": method_data.get('InternalPressure', 0),

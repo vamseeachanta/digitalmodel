@@ -26,8 +26,8 @@ All values are public, published data. Sources:
   Chemistry WebBook, saturation properties of ammonia (CAS 7664-41-7):
 
   - NBP temperature 239.82 K (-33.33 degC)
-  - saturated liquid density ~682 kg/m3 (published values span
-    ~681.9-682.8 kg/m3 across equation-of-state formulations)
+  - saturated liquid density ~682 kg/m3 (the NIST WebBook fluid table at
+    0.101325 MPa gives 681.635 kg/m3 at 239.834 K; 682.0 is 0.054 % above it)
   - latent heat of vaporization ~23.33 kJ/mol = ~1370 kJ/kg
     (commonly quoted 1370-1371 kJ/kg)
 
@@ -43,14 +43,18 @@ All values are public, published data. Sources:
     Physics, 0.7914 g/cm3 at 20 degC; ~786.5 kg/m3 at 25 degC -- the value
     is temperature-sensitive at the 0.5 % level across ambient conditions)
   - lower heating value 19.9 MJ/kg, derived from the NIST Chemistry WebBook
-    standard enthalpy of combustion of liquid methanol (dcH ~= -726.1
-    kJ/mol, HHV basis) minus the vaporization enthalpy of the 2 mol product
-    water: (726.1 - 2 x 44.0) / 32.04 g/mol = 19.92 MJ/kg. FLAGGED:
+    standard enthalpy of combustion of liquid methanol (dcH -725.7 kJ/mol,
+    Chao and Rossini 1965; NIST also lists -726.34 and -726.5 kJ/mol; HHV
+    basis) minus the vaporization enthalpy of the 2 mol product water
+    (285.830 - 241.826 = 44.004 kJ/mol, CODATA):
+    (725.7 - 2 x 44.004) / 32.0419 g/mol = 19.90 MJ/kg (19.92 with
+    -726.34). FLAGGED:
     published LHVs span ~19.9-20.1 MJ/kg (e.g. the DOE Alternative Fuels
     Data Center Btu/gal figure converts to ~20.1); the thermochemically
     derived 19.9 is used here.
   - latent heat of vaporization ~35.2 kJ/mol = ~1100 kJ/kg at the NBP
-    (337.8 K), NIST Chemistry WebBook. FLAGGED: rounded from ~1099 kJ/kg;
+    (337.8 K), NIST Chemistry WebBook. FLAGGED: 35.2 kJ/mol gives ~1099
+    kJ/kg; the NIST fluid table at 0.101325 MPa gives 1101.07 kJ/kg;
     the 25 degC value is higher (~37.4 kJ/mol = ~1170 kJ/kg). Methanol is
     stored as an ambient liquid, so this constant is not exercised by the
     boil-off model in normal use (see the preset validity notes).
@@ -86,7 +90,8 @@ H2_LOWER_HEATING_VALUE_MJ_PER_KG = 119.96
 NH3_LIQUID_DENSITY_KG_PER_M3 = 682.0
 """Saturated liquid ammonia density at the NBP (239.82 K, 101.325 kPa).
 
-Published values span ~681.9-682.8 kg/m3 across EOS formulations; valid for
+The NIST WebBook fluid table at 0.101325 MPa gives 681.635 kg/m3 (0.054 %
+below this value; constants review, module report revision G); valid for
 *fully refrigerated* storage only -- pressurized ambient-temperature storage
 (~8.6 bar(a) at 20 degC) has a markedly lower liquid density (~610 kg/m3,
 not provided as a constant here).
@@ -116,7 +121,8 @@ METHANOL_HEAT_OF_VAPORIZATION_KJ_PER_KG = 1100.0
 """Latent heat of vaporization of methanol at the NBP (337.8 K), ~35.2
 kJ/mol (NIST Chemistry WebBook).
 
-FLAGGED: rounded from ~1099 kJ/kg; ~1170 kJ/kg at 25 degC. Not exercised by
+FLAGGED: ~1099 kJ/kg from 35.2 kJ/mol; the NIST fluid table at 0.101325 MPa
+gives 1101.07 kJ/kg; ~1170 kJ/kg at 25 degC. Not exercised by
 the boil-off model for ambient-liquid storage (see the methanol preset).
 """
 
@@ -126,8 +132,8 @@ NIST Chemistry WebBook."""
 
 METHANOL_LOWER_HEATING_VALUE_MJ_PER_KG = 19.9
 """Methanol lower heating value, derived from the NIST standard enthalpy of
-combustion of the liquid (~-726.1 kJ/mol HHV) minus product-water
-vaporization: 19.92 MJ/kg.
+combustion of the liquid (-725.7 kJ/mol HHV, Chao and Rossini 1965) minus
+product-water vaporization (44.004 kJ/mol, CODATA): 19.90 MJ/kg.
 
 FLAGGED: published values span ~19.9-20.1 MJ/kg (DOE AFDC converts to
 ~20.1); the thermochemically derived 19.9 is used here.

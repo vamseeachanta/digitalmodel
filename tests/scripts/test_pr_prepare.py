@@ -162,3 +162,39 @@ def test_numeric_change_requires_reason_on_tip(repo):
     assert "Numbers-changed:\n" in result.stdout and "data.json" in result.stdout
     assert "declaration missing" in result.stdout
     assert not (repo / FRAGMENT).exists()
+
+
+def test_nested_fragment_is_ignored_by_release(repo):
+    nested = repo / "changelog.d/feature/9195-fix.md"
+    nested.parent.mkdir()
+    nested.write_bytes(b"- Fix the report.\n")
+    commit(repo, "add nested fragment")
+    result = prepare(repo, "--dry")
+    assert result.returncode != 0 and "supply --fragment" in result.stderr
+
+
+@pytest.mark.parametrize("change", ["edit", "commit", "none"])
+def test_in_place_gate_requires_unchanged_checkout(repo, change):
+    (repo / FRAGMENT).write_bytes(b"- Fix the report.\n")
+    gate = GATE.replace('["page.py"]', '[]')  # No builders, so prepare runs in place.
+    gate = gate.replace('== "true"', '== "false"')  # The report stays at its base value.
+    if change == "edit":
+        gate += """
+    if args[1] == "run":
+        Path("case.txt").write_bytes(b"changed during tests")
+"""
+    elif change == "commit":
+        gate += """
+    if args[1] == "run":
+        import subprocess
+        subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@invalid",
+                        "commit", "--allow-empty", "-qm", "move HEAD"], check=True)
+"""
+    (repo / "scripts/ci/fast_gate.py").write_text(gate, encoding="utf-8")
+    commit(repo, "prepare in place")
+    result = prepare(repo)
+    if change == "none":
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode != 0 and "changed during" in result.stderr
+        assert "Fast gate pass" not in result.stdout

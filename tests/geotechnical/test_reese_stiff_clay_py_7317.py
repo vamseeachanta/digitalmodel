@@ -201,3 +201,11 @@ def test_com624p_access_and_rights():
     source = yaml.safe_load(path.read_text(encoding="utf-8"))["sources"]["fhwa-sa-91-048"]
     assert "rosap.ntl.bts.gov" in source["url"]
     assert "approval" in source["licence"] and "p. 2" in source["licence"]
+
+
+def test_static_factor_outside_figure_3_7():
+    # FHWA-SA-91-048, Fig. 3.7. At 5 m, pc = min(1655, 1100) kN/m.
+    with pytest.raises(ValueError, match="a_s"):
+        reese_1975_stiff_clay_static_py(
+            ReeseStiffClay(100, 8, 0.005, 3, 271447),
+            depth_m=5, diameter_m=1, displacements_m=[0, 0.03])

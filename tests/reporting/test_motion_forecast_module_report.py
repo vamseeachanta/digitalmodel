@@ -248,6 +248,17 @@ def test_reference_compare_hand_cases_and_refusals():
     assert "amplitude" in rc["infinite_amplitude_refusal"] and "amplitude" in rc["bool_amplitude_refusal"]
 
 
+@pytest.mark.parametrize("path", [
+    REPORT / "README.md", ROOT / "changelog.d/7107-reference-compare-report-h.md",
+])
+def test_boolean_amplitude_history(path):
+    if path.parent.name == "changelog.d" and not path.exists():
+        path = ROOT / "CHANGELOG.md"  # Fragments are folded at release.
+    summary = " ".join(path.read_text(encoding="utf-8").split())
+    assert "`amplitude=True` was read as 1 m" in summary
+    assert "infinite amplitude returned NaN" in summary
+
+
 def test_committed_reference_compare_results_match_hand_case():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert data["reference_compare"]["cases"]["negative"]["nrmse"] == pytest.approx([2.0, 2.0], abs=1e-12)
@@ -413,3 +424,60 @@ def test_doubled_dof_fails_irf_oracle():
     ir = dict(data["irf"], heave_peak_m=2 * data["irf"]["heave_peak_m"])
     with pytest.raises(AssertionError):
         assert_irf_oracle(ir)
+
+
+def assert_cummins_oracle(cu):
+    # Revision O, step load: a constant kernel kappa makes the memory integral
+    # int_0^t kappa x'(s) ds = kappa x(t), an added stiffness. (1000 + 1000) x''
+    # + (6000 + 2000) x = 8000 gives wn = 2 rad/s and x = 1 - cos(2 t) m.
+    assert cu["wn_rad_s"] == pytest.approx(math.sqrt((6000.0 + 2000.0) / (1000.0 + 1000.0)))
+    assert cu["step_peak_m"] == pytest.approx(2.0, abs=1e-5)
+    assert cu["step_peak_time_s"] == pytest.approx(math.pi / 2.0, abs=0.01)
+    # Trapezoid memory over Newmark velocities equals the displacement increment.
+    assert cu["constant_kernel_vs_stiffness_within_1e_12_m"] is True
+    # Newmark period elongation (wn dt)^2 / 12 over 4 periods: 8.4e-4 rad.
+    assert cu["step_max_error_vs_closed_form_m"] <= 4 * 2 * math.pi * 0.02 ** 2 / 12
+    # B = 500 on [0, 3] rad/s: K(t) = (2 b0 / pi) sin(3 t) / t, K(0) = 2 b0 W / pi.
+    close(cu["kernel_0_s"], 2 * 500.0 * 3.0 / math.pi, rel=1e-12)
+    assert cu["kernel_1_s"] == pytest.approx(1000.0 / math.pi * math.sin(3.0), rel=1e-6)
+    assert cu["kernel_2_s"] == pytest.approx(1000.0 / math.pi * math.sin(6.0) / 2.0, rel=1e-6)
+    # Ogilvie with A(w) = A_inf - (b0 / (pi w)) ln((W + w) / (W - w)), A_inf = 2000.
+    assert cu["a_inf_ogilvie"] == pytest.approx(2000.0, rel=5e-4)
+    assert cu["coupled_diagonal_vs_single_within_1e_12_m"] is True
+    # Flat 1000 N/m force RAO and a 0.5 m wave: F(0) = 500 N, a quarter period on 0.
+    assert cu["forecast_force_0_N"] == pytest.approx(500.0, rel=1e-12)
+    assert cu["forecast_force_2_5_s_N"] == pytest.approx(0.0, abs=1e-9)
+    assert cu["forecast_starts_at_rest"] is True
+
+
+def test_cummins_hand_case():
+    assert_cummins_oracle(builder().calculate_cummins())
+
+
+def test_committed_cummins_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_cummins_oracle(data["cummins"])
+
+
+def test_kernel_dropped_fails_cummins_oracle():
+    # Without the memory term the step peak is 2 x 8000 / 6000 = 2.667 m.
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    cu = dict(data["cummins"], step_peak_m=2 * 8000.0 / 6000.0)
+    with pytest.raises(AssertionError):
+        assert_cummins_oracle(cu)
+
+
+def test_group_arrival_spread_does_not_establish_a_prediction_horizon():
+    from digitalmodel.motion_forecast.models import WaveComponent
+    from digitalmodel.motion_forecast.wave_forecast import dpz_horizon
+
+    # At the downstream edge the fastest group crosses the observed interval first.
+    waves = [WaveComponent(w, 1.0, 0.0, 0.0) for w in (0.5, 1.25)]
+    fastest_transit = 1000 * 2 * 0.5 / 9.80665
+    assert dpz_horizon(waves, aperture=1000) == pytest.approx(1.5 * fastest_transit)
+    for name in ("index.html", "changes.json", "README.md"):
+        text = (REPORT / name).read_text(encoding="utf-8")
+        assert "group-arrival time spread" in text
+        assert "predictable-zone width" not in text
+    section = (REPORT / "index.html").read_text(encoding="utf-8").split("<h3>5.4")[1].split("</p>")[0]
+    assert "prediction horizon" in section and "NOT_EVALUATED" in section

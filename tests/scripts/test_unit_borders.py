@@ -19,9 +19,6 @@ REVIEWED = {
     ("src/digitalmodel/asset_integrity/riser_joint_ffs.py", "sigma_m",
      "_max_acceptable_crack_length_in", "sigma_m_mpa"):
         "sigma_m is the membrane stress in MPa; the suffix _m means membrane, not metres",
-    ("src/digitalmodel/naval_architecture/workflow_calculations.py", "frequency_rad_s",
-     "simple_heave_rao", "wave_freq_rad"):
-        "wave_freq_rad is a circular frequency in rad/s; only the ratio to the natural frequency is used",
     ("src/digitalmodel/naval_architecture/workflow_calculations.py", "frequency_step_rad_s",
      "significant_motion", "freq_step_rad"):
         "freq_step_rad is the step in rad/s of the spectrum it integrates",
