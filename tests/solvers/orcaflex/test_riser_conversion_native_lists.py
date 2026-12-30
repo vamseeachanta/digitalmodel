@@ -10,8 +10,10 @@ public OrcaFlex example risers under docs/domains/orcaflex/library/model_library
 from __future__ import annotations
 
 from copy import deepcopy
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -128,12 +130,33 @@ def test_coefficient_list_requires_normal_value(native, cells):
         upgrade_spec(_a01_with_cells(native, cells), DetectedModelType.RISER)
 
 
-def test_legacy_axial_drag_moves_to_editable_native_cell(tmp_path):
+@pytest.mark.parametrize("value", [
+    yaml.safe_load("yes"), yaml.safe_load("off"), yaml.safe_load(".inf"),
+    -float("inf"), float("nan"), -0.1, None, "", "bad", 1 + 0j,
+    datetime(2026, 1, 1), timedelta(days=1), np.bool_(True), np.ma.masked,
+    np.datetime64("2026-01-01"), np.timedelta64(1, "s"),
+])
+def test_invalid_legacy_axial_drag_is_rejected_before_migration(value):
     spec = _spec("a01_catenary_riser")
-    spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial=0.04)
+    spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial=value)
+    with pytest.raises(ValueError, match="CdAxial must"):
+        upgrade_spec(spec, DetectedModelType.RISER)
+
+
+def test_legacy_axial_drag_cannot_hide_a_boolean_native_cell():
+    spec = _a01_with_cells("Cd", [1.1, None, False])
+    spec["generic"]["line_types"][0]["properties"]["CdAxial"] = 0
+    with pytest.raises(ValueError, match="CdAxial"):
+        upgrade_spec(spec, DetectedModelType.RISER)
+
+
+@pytest.mark.parametrize("legacy", [0.04, np.int32(0)])
+def test_legacy_axial_drag_moves_to_editable_native_cell(tmp_path, legacy):
+    spec = _spec("a01_catenary_riser")
+    spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial=legacy)
     upgraded = upgrade_spec(spec, DetectedModelType.RISER)
     line_type = upgraded["riser"]["line_types"][0]
-    assert line_type["axial_drag_coefficient"] == 0.04
+    assert line_type["axial_drag_coefficient"] == legacy
     line_type["axial_drag_coefficient"] = 0.02
     emitted = _generated(upgraded, tmp_path)["20_generic_objects.yml"]["LineTypes"][0]
     assert emitted["Cd"] == [1.1, None, 0.02]

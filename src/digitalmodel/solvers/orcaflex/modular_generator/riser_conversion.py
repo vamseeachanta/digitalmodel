@@ -89,6 +89,8 @@ def _extract_scalars(obj: dict, fields: dict[str, str]) -> dict[str, Any]:
     List-valued native data in ``_CELL_FIELDS`` stay in ``properties`` as a
     layout template; only the mapped cell is extracted. ``EI``, ``Cd`` and
     ``Ca`` lists must be isotropic (y cell ``~`` or equal to the x cell).
+    Legacy ``CdAxial`` requires a normal ``Cd`` and a finite, nonnegative real
+    scalar. An explicit axial cell must be a real coefficient of equal value.
     """
     properties = obj.setdefault("properties", {})
     effective = dict(properties)
@@ -119,11 +121,19 @@ def _extract_scalars(obj: dict, fields: dict[str, str]) -> dict[str, Any]:
             if generic_native == native:
                 obj.pop(generic_field, None)
     if "axial_drag_coefficient" in fields and "CdAxial" in properties:
-        legacy = properties.pop("CdAxial")
         if "drag_coefficient" not in extracted:
             raise ValueError("CdAxial requires a normal Cd")
-        if extracted.get("axial_drag_coefficient", legacy) != legacy:
-            raise ValueError("CdAxial conflicts with the axial Cd cell")
+        try:
+            legacy = validate.non_negative("CdAxial", properties["CdAxial"])
+            if "axial_drag_coefficient" in extracted:
+                axial = validate.non_negative(
+                    "axial Cd cell alongside CdAxial", extracted["axial_drag_coefficient"]
+                )
+                if axial != legacy:
+                    raise ValueError("CdAxial conflicts with the axial Cd cell")
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        del properties["CdAxial"]
         extracted["axial_drag_coefficient"] = legacy
     return extracted
 
