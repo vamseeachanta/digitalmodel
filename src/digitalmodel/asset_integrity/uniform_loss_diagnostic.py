@@ -184,6 +184,23 @@ def plot_preliminary_pressure_study(result: dict, output: Path) -> None:
         raise ValueError('Invalid pressure study cases') from exc
     if actual != expected or len(cases) != len(expected):
         raise ValueError('Plot requires complete pressure study cases')
+    # Every point shares the panel demand and the 80% study depth bound.
+    for row in cases:
+        inputs = row['inputs']
+        nominal = inputs['nominal_wall_in']
+        demand = .70 * 2 * SMYS_PSI['X52'] * .72 * nominal / inputs['od_in']
+        censored = row['status'] == 'LOWER_BOUND_CENSORED'
+        try:
+            pressure = positive('pressure_psi', inputs.get('pressure_psi'))
+            wall = positive('remaining_wall_in', row['passing_bracket']['remaining_wall_in']
+                            if censored else row.get('preliminary_remaining_wall_in'))
+        except (KeyError, TypeError) as exc:
+            raise ValueError('Invalid pressure study wall or demand') from exc
+        if not math.isclose(pressure, demand):
+            raise ValueError('Unexpected pressure demand for study geometry')
+        at_floor = math.isclose(wall, .20 * nominal)
+        if wall > nominal or (not at_floor and (censored or wall < .20 * nominal)):
+            raise ValueError('Remaining wall outside pressure study bounds')
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -192,6 +209,7 @@ def plot_preliminary_pressure_study(result: dict, output: Path) -> None:
         for method in methods:
             rows = [row for row in cases
                     if row['inputs']['od_in'] == diameter and row['method'] == method]
+            rows.sort(key=lambda row: row['inputs']['axial_length_in'])
             line, = ax.plot([r['inputs']['axial_length_in'] for r in rows],
                     [r['preliminary_remaining_wall_in']
                      if r['status'] == 'PRELIMINARY_THRESHOLD' else float('nan')
