@@ -104,6 +104,33 @@ def test_weibull_rejects_pandas_time_rows_beside_speeds(fit, case):
 
 
 @pytest.mark.parametrize("fit", [resource.fit_weibull_mle, resource.fit_weibull_moments])
+@pytest.mark.parametrize("container", [list, deque])
+@pytest.mark.parametrize("kind", ["timestamp", "duration", "nat"])
+def test_weibull_rejects_time_dataframes_beside_speeds(fit, container, kind):
+    pd = pytest.importorskip("pandas")
+    when = {
+        "timestamp": pd.to_datetime(["2026-01-01", "2026-01-02"]),
+        "duration": pd.to_timedelta([3, 7], unit="s"),
+        "nat": pd.to_datetime([None, None]),
+    }[kind]
+    frame = pd.DataFrame({"when": when, "speed": [5., 10.]})
+    rows = container([frame[["when"]], frame[["speed"]]])
+    # Reject the time column before either solver can use its nanosecond counts.
+    with np.errstate(all="raise"), pytest.raises(ValueError, match="speeds"):
+        fit(rows)
+
+
+@pytest.mark.parametrize("fit", [resource.fit_weibull_mle, resource.fit_weibull_moments])
+def test_weibull_numeric_dataframes_drop_only_missing_speeds(fit):
+    pd = pytest.importorskip("pandas")
+    missing = pd.DataFrame({"speed": [np.nan, None]})
+    speeds = pd.DataFrame({"speed": np.array([5, 10], dtype=np.int32)})
+    with pytest.raises(ValueError, match="speeds"):
+        fit(missing)
+    assert fit(deque([missing, speeds])) == fit([5., 10.])
+
+
+@pytest.mark.parametrize("fit", [resource.fit_weibull_mle, resource.fit_weibull_moments])
 @pytest.mark.parametrize("wrap", [
     lambda row: deque([row]),
     lambda row: [deque([row])],

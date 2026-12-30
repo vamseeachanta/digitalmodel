@@ -43,32 +43,31 @@ class Weibull:
         return Weibull(self.k, self.A * factor)
 
 
-def _rows(speeds):
-    """Rebuild buffered sequences (a deque, a range) as lists, refusing time and byte rows.
+def _rows(speeds) -> np.ndarray:
+    """Read unmasked real speed rows, preserving missing records for `_clean`.
 
-    The shared validator looks for masks inside lists and tuples only, and
-    NumPy turns datetime64 and timedelta64 rows, NumPy or pandas, into integer
-    ticks when it combines them with numeric rows, even with dtype=object.
+    Validate each array or pandas frame before combining it with other rows.
+    Otherwise NumPy can turn a time column into integer ticks or lose a mask.
     """
     if isinstance(speeds, (bytearray, memoryview)):
-        # NumPy reads raw bytes as uint8 speeds; as one object cell the validator refuses them.
-        cell = np.empty(1, dtype=object)
-        cell[0] = speeds
-        _v.real_values("speeds", cell)
-    if isinstance(speeds, Sequence) and not isinstance(speeds, (str, bytes)):
-        return [_rows(row) for row in speeds]
-    if getattr(getattr(speeds, "dtype", None), "kind", None) in ("m", "M"):
-        _v.finite_values("speeds", speeds)  # refuses the time dtype
-    return speeds
+        # Keep the buffer as a single byte string so it cannot become uint8 speeds.
+        speeds = bytes(speeds)
+    elif isinstance(speeds, Sequence) and not isinstance(speeds, (str, bytes)):
+        speeds = [
+            _rows(row) if isinstance(row, Sequence) or getattr(row, "ndim", 0) else row
+            for row in speeds
+        ]
+    return _v.real_values("speeds", speeds)
 
 
 def _clean(speeds) -> np.ndarray:
-    """Flatten unmasked real speeds in m/s, requiring two finite observations.
+    """Flatten real speeds in m/s from sequences, NumPy arrays or pandas objects.
 
     Missing records (None or NaN) and infinities do not enter the fit.
+    At least two finite observations must remain.
     """
-    u = _v.real_values("speeds", _rows(speeds))
-    u = u[np.isfinite(u)]
+    u = _rows(speeds)
+    u = _v.finite_values("speeds", u[np.isfinite(u)])
     if u.size < 2:
         raise ValueError("need at least two finite wind speeds")
     return u
