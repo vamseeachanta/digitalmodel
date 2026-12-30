@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Literal
+from collections.abc import Iterator
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     ValidatorFunctionWrapHandler,
@@ -57,10 +59,34 @@ VOLTAGE_UNITS = {"kV", "V"}
 TOLERANCE = 1e-6
 
 
-class UnitValue(BaseModel):
-    """Scalar engineering value with an explicit controlled unit string."""
+def value_must_be_finite(value: Any) -> Any:
+    """Check a real scalar or numeric fixture string before Pydantic coerces it."""
+    try:
+        validate.finite("value", float(value) if isinstance(value, str) else value)
+    except TypeError as exc:
+        # Pydantic reports ValueError at the field path and propagates TypeError.
+        raise ValueError("expected a real scalar excluding booleans, dates and durations") from exc
+    # Preserve integer counts exactly for the field's own parser.
+    return value
+
+
+class _SectionInput(BaseModel):
+    """Recheck edited instances at every level when validating a section."""
 
     model_config = ConfigDict(extra="forbid", revalidate_instances="always")
+
+    @field_validator("radial_layers", "packed_components", "provenance", "derived_from",
+                     mode="before", check_fields=False)
+    @classmethod
+    def require_reusable_collection(cls, value: Any) -> Any:
+        """List fields accept reusable collections, including deques and views."""
+        if isinstance(value, Iterator):
+            raise ValueError("materialize the iterator before validating or saving")
+        return value
+
+
+class UnitValue(_SectionInput):
+    """Scalar engineering value with an explicit controlled unit string."""
 
     value: float
     unit: AllowedUnit
@@ -88,10 +114,8 @@ class UnitValue(BaseModel):
             raise ValueError(f"{field_name} must be non-negative")
 
 
-class Provenance(BaseModel):
+class Provenance(_SectionInput):
     """Traceability record for fixture data and derived values."""
-
-    model_config = ConfigDict(extra="forbid")
 
     source_id: str
     source_type: SourceType
@@ -114,10 +138,8 @@ class Provenance(BaseModel):
         return self
 
 
-class RadialLayer(BaseModel):
+class RadialLayer(_SectionInput):
     """Recheck a layer's unit values before geometry, even for an existing layer."""
-
-    model_config = ConfigDict(extra="forbid", revalidate_instances="always")
 
     name: str
     role: str
@@ -207,16 +229,14 @@ class RadialLayer(BaseModel):
         return None
 
 
-class PackedComponent(BaseModel):
+class PackedComponent(_SectionInput):
     """Non-radial packed component used in umbilical bundle schemas."""
-
-    model_config = ConfigDict(extra="forbid")
 
     name: str
     component_type: str
     service_role: str
     material: str
-    count: int = Field(ge=1)
+    count: Annotated[int, BeforeValidator(value_must_be_finite)] = Field(ge=1)
     diameter: UnitValue | None = None
     wall_thickness: UnitValue | None = None
     pressure_rating: UnitValue | None = None
@@ -238,6 +258,13 @@ class PackedComponent(BaseModel):
                 if value.unit not in LENGTH_UNITS:
                     raise ValueError(f"{field_name} must use a length unit")
                 value.require_positive(field_name)
+        if self.diameter and self.wall_thickness:
+            # Wall thickness is radial. A tube needs positive ID = OD - 2t.
+            mm = {"m": 1000, "mm": 1, "inch": 25.4}
+            diameter = self.diameter.value * mm[self.diameter.unit]
+            wall = self.wall_thickness.value * mm[self.wall_thickness.unit]
+            if diameter <= 2 * wall:
+                raise ValueError("packed tube bore must be positive")
         if self.pressure_rating is not None:
             if self.pressure_rating.unit not in PRESSURE_UNITS:
                 raise ValueError("pressure_rating must use bar or MPa")
@@ -249,10 +276,8 @@ class PackedComponent(BaseModel):
         return self
 
 
-class DesignMetadata(BaseModel):
+class DesignMetadata(_SectionInput):
     """Optional design metadata attached to a cross-section definition."""
-
-    model_config = ConfigDict(extra="forbid")
 
     water_depth: UnitValue | None = None
     design_temperature: UnitValue | None = None
@@ -270,6 +295,9 @@ class DesignMetadata(BaseModel):
         if self.design_temperature is not None:
             if self.design_temperature.unit not in TEMPERATURE_UNITS:
                 raise ValueError("design_temperature must use degC")
+            # NIST SI temperature conversion, T/K = t/°C + 273.15.
+            if self.design_temperature.value < -273.15:
+                raise ValueError("design_temperature is below absolute zero")
         if self.design_pressure is not None:
             if self.design_pressure.unit not in PRESSURE_UNITS:
                 raise ValueError("design_pressure must use bar or MPa")
@@ -303,10 +331,8 @@ class ValidationReport(BaseModel):
     summary: str
 
 
-class CrossSectionDefinition(BaseModel):
+class CrossSectionDefinition(_SectionInput):
     """Complete source-backed cross-section definition."""
-
-    model_config = ConfigDict(extra="forbid")
 
     id: str
     name: str

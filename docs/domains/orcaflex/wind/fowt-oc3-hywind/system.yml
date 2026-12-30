@@ -33,7 +33,7 @@ system:
       - 0.0
     - - 24270834.08215508
       - 0.0
-      - 189343013.88698635
+      - 189343013.886986
     unit: kg m^2
     source: aggregation of the components listed under system.components; M=sum(m), CG=sum(m r)/M, I_CG=sum(I_i
       + m_i((d.d)I - d d^T))

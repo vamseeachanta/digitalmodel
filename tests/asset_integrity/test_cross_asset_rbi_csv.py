@@ -33,6 +33,25 @@ def test_csv_round_trip_matches_frame_ranking():
     assert list(out["funded"]) == [True, True, False, True]
 
 
+def test_csv_preserves_risk_overdue_and_funding_at_decimal_edges():
+    # Hand check: rating below 4 gives PoF 5, class D gives CoF 4.
+    # The inspection is past 3 years and the cost exceeds the budget by 1.
+    row = "A,pipe,3.9999999999999999,D,3.0000000000000001,3,9007199254740993"
+    out = prioritize_backlog(load_asset_register(_csv([row])), budget=9007199254740992)
+    assert out.loc[0, "risk_score"] == 5 * 4
+    assert out.loc[0, "statutory_overdue"]
+    assert not out.loc[0, "funded"]
+
+
+@pytest.mark.parametrize("row,field", [
+    ("A,pipe,9.0000000000000001,D,1,3,10", "condition_rating"),
+    ("A,pipe,4,D,1,3,-1e-400", "est_cost"),
+])
+def test_csv_rounding_cannot_hide_invalid_measurements(row, field):
+    with pytest.raises(ValueError, match=field):
+        prioritize_backlog(load_asset_register(_csv([row])))
+
+
 def test_path_source_and_numeric_dtypes(tmp_path):
     path = tmp_path / "register.csv"
     path.write_text(_csv().getvalue())
