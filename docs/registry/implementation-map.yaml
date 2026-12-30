@@ -10987,7 +10987,7 @@ families:
     signals: *a968cdae6e9
     relation: independent
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: 'no'
@@ -11001,7 +11001,7 @@ families:
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: 'yes'
@@ -11015,7 +11015,7 @@ families:
     signals: *aa78a02b006
     relation: independent
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: 'no'
@@ -11029,7 +11029,7 @@ families:
     signals: *a968cdae6e9
     relation: caller
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: 'no'
@@ -11045,7 +11045,7 @@ families:
     signals: *aa78a02b006
     relation: caller
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: 'no'
@@ -11060,25 +11060,25 @@ families:
     signals: *a84c9fb2c69
     relation: independent
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: 'yes'
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L275-L325'
-    body_sha256: e914edb61e31fa32e941f9b4f0e4f133206009ae771bcb669a8a2e6612191f45
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L275-L336'
+    body_sha256: bf656b4b62f2a881314c880675fdaff754cec91f3972a2c08c29660465ca41a3
   - path: *af596d56e68
     symbol: AQWALISParser.parse_all
-    line: 333
+    line: 344
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: wrapper
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L333-L445'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L344-L456'
     delegates_to:
     - {path: *af596d56e68, symbol: *a15b452ea9d}
     - {path: *af596d56e68, symbol: *aa72ac7dfc8}
@@ -11087,87 +11087,87 @@ families:
     body_sha256: bacce231409b00b69c92d5b2dec7308b62bbda8b3881206d925da53a5febec48
   - path: *af596d56e68
     symbol: parse_aqwa_lis_file
-    line: 502
+    line: 513
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L502-L530'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L513-L541'
     body_sha256: 1b32d99d3c2f440fb905eafc1723b52a174c70017da813cf285942aab189587a
   - path: *af596d56e68
     symbol: extract_aqwa_frequencies
-    line: 533
+    line: 544
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L533-L536'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L544-L547'
     body_sha256: 5ea9e8494ef6620b67e550c52c07279e1420f945aabe5409c594c0cea9146f31
   - path: *af596d56e68
     symbol: extract_aqwa_headings
-    line: 539
+    line: 550
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L539-L542'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L550-L553'
     body_sha256: 43383da7903fe3880204740b1b6514b8bc15244e1129f72b7bfb0abf0137de81
   - path: *af596d56e68
     symbol: extract_aqwa_added_mass
-    line: 545
+    line: 556
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L545-L548'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L556-L559'
     body_sha256: bdad8a764edd00b09ada04620b90a931c4d83202ab434b3b759cd9aed60eec8a
   - path: *af596d56e68
     symbol: extract_aqwa_damping
-    line: 551
+    line: 562
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L551-L554'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L562-L565'
     body_sha256: 594244bdd7e57f2139d08d286e893b381ad8b361cdba42d42e12b0101afab854
   - path: *af596d56e68
     symbol: extract_aqwa_raos
-    line: 557
+    line: 568
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a37c5301771
-    file_sha256: 70cf685b2f99053704b4c31cc2e5d03b3497ac214e6872b80e032ba94520b8e9
+    file_sha256: d6a2063f217f0f8b913de6aac2df22541575043a759095eda7b1d35b33823222
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L557-L560'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L568-L571'
     body_sha256: f4f7658fac79192a642b68900c4a22b33c62b242b0f20dde8c9dd7f72b487cba
   - path: &aa0ce050d00 src/digitalmodel/hydrodynamics/diffraction/aqwa_result_extractor.py
     symbol: &a0078e154ab AQWAResultExtractor.extract
@@ -30439,37 +30439,37 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
 - path: *af596d56e68
   symbol: AQWALISParser.parse_all
-  line: 333
+  line: 344
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *af596d56e68
   symbol: parse_aqwa_lis_file
-  line: 502
+  line: 513
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *af596d56e68
   symbol: extract_aqwa_frequencies
-  line: 533
+  line: 544
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *af596d56e68
   symbol: extract_aqwa_headings
-  line: 539
+  line: 550
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *af596d56e68
   symbol: extract_aqwa_added_mass
-  line: 545
+  line: 556
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *af596d56e68
   symbol: extract_aqwa_damping
-  line: 551
+  line: 562
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *af596d56e68
   symbol: extract_aqwa_raos
-  line: 557
+  line: 568
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *aa0ce050d00
