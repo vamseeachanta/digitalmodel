@@ -58,5 +58,10 @@
     "change": "Fix F9 in dual_gradient: the open-hole grid began one step below the mud line and kept only the supplied profile depths at or below that point, so a pore or fracture point inside the first step was never screened. Supplied depths below the mud line are now on the grid. The rest of dual_gradient stays under F3.",
     "date": "2026-12-30",
     "revision": "K"
+  },
+  {
+    "change": "F3 adds pore_pressure, reviewed at main b326acd1. eaton_pore_pressure (resistivity and sonic), bowers_pore_pressure and combine_methods are checked by hand [H13] at one assumed depth: 14.473137, 13.6752 and 12.477412 ppg, P50 13.541916 ppg. F10 (open): bowers_pore_pressure has no lower bound, so a velocity of 20 000 ft/s gives a negative pore pressure (−19.001 ppg). No module change. Five modules remain.",
+    "date": "2026-12-30",
+    "revision": "L"
   }
 ]
