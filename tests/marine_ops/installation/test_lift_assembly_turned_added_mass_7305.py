@@ -5,8 +5,11 @@ local buoy axis directions" (``docs/domains/orcaflex/reference/
 6d-buoys-lumped-properties.md``, "Fluid inertia specified by diagonal values",
 lines 49-53). A part turned by its ``InitialAttitude`` therefore carries the
 added-mass tensor ``A_local = diag(Ca x hydrodynamic mass)`` along its own
-axes. In the parent axes the force for a parent-axes acceleration ``a`` is
-``B A_local B^T a``, with ``B`` the buoy axes (columns) in the parent axes.
+axes. With the buoy axes as columns of ``B`` in the parent frame, the
+added-mass tensor is ``A = B A_local B^T``. For buoy acceleration ``a`` in
+that frame, ``A a`` goes on the inertia side of the equation. The fluid
+reaction on the buoy due to that acceleration is ``F_reaction = -B A_local B^T a``
+(Orcina, "Lumped buoy added mass, damping and drag", "Specified by diagonal values").
 
 The comparator builds ``B`` by turning the axes one step at a time as the
 manual words the attitude (``6d-buoys-common-data.md`` lines 29-34), with
@@ -26,8 +29,12 @@ import pytest
 import yaml
 
 from digitalmodel.marine_ops.installation.lift_structure_cases import (
+    airy_surface_elevation,
     assembly_lumped_hydrodynamics,
+    assembly_wave_inertia,
+    assembly_wave_kinematics,
 )
+from digitalmodel.wave_loads.theory import AiryWave
 
 ROOT = Path(__file__).resolve().parents[3]
 MANIFOLD = ROOT / "docs/domains/orcaflex/examples/modular/F01/F01 Manifold block"
@@ -98,6 +105,27 @@ def test_block_b_with_unequal_ca_turned_90_30_matches_hand_turns(tmp_path):
     assert hydro["turned_lumped_parts"] == ["Block B"]
     # Block B has no drag or slam area here, so those sums stand.
     assert hydro["drag_cd_area_m2"] == pytest.approx([0.0, 0.0, 56 * 1.3125 * 1.14], rel=1e-12)
+
+
+def test_turned_block_b_reaction_to_unit_x_acceleration(tmp_path):
+    copy = _edited_copy(tmp_path, {"Block B": {
+        "InitialAttitude": [90, 30, 0],
+        "AddedMassCoefficient": [0.2, 0.5, 1.1],
+    }})
+    wave = AiryWave(height=2.0, period=8.0, depth=100.0, stretching="none")
+    hydro = assembly_lumped_hydrodynamics(
+        copy, "Main Buoy", parent_depth_m=10.0, surface_elevation_m=airy_surface_elevation(wave))
+    assert hydro["proportion_wet_by_part"]["Block B"] == 1.0
+    kin = assembly_wave_kinematics(hydro, wave)
+    still = assembly_wave_inertia(hydro, kin)
+    moving = assembly_wave_inertia(hydro, kin, structure_acceleration_m_s2=np.array([1, 0, 0]))
+    delta_n = np.subtract(moving["force_by_part_n"]["Block B"], still["force_by_part_n"]["Block B"])
+
+    # Fixed wave kinematics cancel the fluid acceleration load. The reaction
+    # is minus the first column of A, with A_yx = (1640 - 9020) sin 30 cos 30.
+    expected_n = [-3485.0, (9020 - 1640) * math.sqrt(3) / 4, 0.0]
+    assert delta_n == pytest.approx(expected_n, rel=1e-12, abs=1e-9)
+    assert "F_reaction = -B A_local B^T a" in __doc__
 
 
 def test_turned_part_with_drag_area_turns_its_drag(tmp_path):

@@ -281,6 +281,26 @@ def test_fresh_build_matches_committed_outputs(tmp_path):
     build(DATA, tmp_path)
     assert_committed_outputs(tmp_path, DATA)
 
+    # Closed-form abeam sway at 3 kn for two 100 m hulls (areas 68.625825
+    # and 75.668880 m²), with the ten-term placeholder depth multiplier.
+    # Rows are separations in m, columns are h/T = 1.108, 1.324, 3.919.
+    sway_at_three_kn = {
+        30: (6682.087809, 6256.583821, 5964.172389),
+        40: (3775.985861, 3535.534011, 3347.966345),
+        60: (1472.302730, 1378.547603, 1302.396764),
+    }
+    cases = json.loads((tmp_path / "force_samples.json").read_bytes())["cases"]
+    page = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert len(cases) == 18
+    for case in cases:
+        ratio = round(case["depth_to_draft"], 3)
+        column = (1.108, 1.324, 3.919).index(ratio)
+        sway = sway_at_three_kn[case["separation_m"]][column] * (case["speed_knots"] / 3) ** 2
+        assert case["stagger_m"][1] == 0
+        assert case["sway_n"][1] == pytest.approx(sway, rel=1e-9)
+        assert (f'<tr><td>{case["name"]}</td><td>{ratio:.3f}</td>'
+                f'<td>0.0</td><td>{sway:.1f}</td><td>0.0</td></tr>') in page
+
 
 @pytest.mark.parametrize("direction", [-math.inf, math.inf])
 def test_campaign_bytes_ignore_last_bit_catenary_roundoff(tmp_path, monkeypatch, direction):
@@ -384,3 +404,36 @@ def test_preparation_readback_rejects_tampered_bytes(tmp_path, name):
         stream.write(b" ")
     with pytest.raises(AssertionError):
         assert_committed_outputs(tmp_path, DATA)
+
+
+def test_report_uses_supplied_and_inferred_midship_coefficients(tmp_path, monkeypatch):
+    from digitalmodel.hydrodynamics.passing_ship import preparation_report as report
+
+    read = report._read
+    model = read(DATA / "model.json")
+    model["moored_vessel"]["hull"]["midship_coefficient"] = 0.98
+    passing = model["passing_ship"]["dimensions"]
+    passing.pop("midship_coefficient")
+    passing["block_coefficient"] = 0.5
+    monkeypatch.setattr(report, "_read", lambda path: model if path.name == "model.json" else read(path))
+    report.build(DATA, tmp_path)
+    basis = (tmp_path / "report.html").read_text().split("3. Input basis")[1].split("</section>")[0]
+    assert "Moored hull Cm = 0.98 (supplied)" in basis
+    assert "Passing hull Cm = 0.75 (inferred from Cb)" in basis
+
+
+@pytest.mark.parametrize("field", ["block_coefficient", "midship_coefficient"])
+def test_report_rejects_invalid_hull_coefficients(tmp_path, monkeypatch, field):
+    import numpy as np
+    from digitalmodel.hydrodynamics.passing_ship import preparation_report as report
+
+    read = report._read
+    model = read(DATA / "model.json")
+    hull = model["moored_vessel"]["hull"]
+    hull["block_coefficient"] = 0.5
+    monkeypatch.setattr(report, "_read", lambda path: model if path.name == "model.json" else read(path))
+    for bad in (None, True, np.bool_(True), np.ma.masked, math.nan, math.inf,
+                np.datetime64("2026-01-01"), np.timedelta64(1, "D"), 1j, "bad", "0.5", 0, 2):
+        hull[field] = bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            report.build(DATA, tmp_path)
