@@ -51,7 +51,7 @@ def arps_cumulative(
         return 0.0
     x = _log_decline(days, decline, b)
     if x == 0:
-        return qi * days
+        return float(qi) * float(days)
     if limit:
         x = min(x, math.log(qi / limit))
     integral = x if b == 1 else -math.expm1(-(1 - b) * x) / (1 - b)

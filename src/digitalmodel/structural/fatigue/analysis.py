@@ -38,6 +38,9 @@ from datetime import datetime
 import warnings
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import (
+    finite_values, non_negative, non_negative_values, positive, real_values,
+)
 from digitalmodel.reporting.display import NOT_EVALUATED
 
 # np.trapezoid was added in NumPy 2.0; fall back to np.trapz for 1.x
@@ -56,7 +59,6 @@ from .frequency_domain import (
     FrequencyDomainBase, DirlikMethod, TovoBenasciuttiMethod,
     NarrowBandMethod, ResponsePSDCalculator
 )
-from digitalmodel.common.validate import finite_values, non_negative_values, positive
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -196,45 +198,59 @@ class MultislopeSNCurve(SNCurveBase):
         Parameters
         ----------
         name : str
-            Curve identifier
+            Nonempty curve identifier.
         slopes : list of float
-            Slope values (m1, m2, m3, m4)
+            Nonempty vector of positive finite exponents.
         constants : list of float
-            Fatigue constants (A1, A2, A3, A4)
+            One positive finite power-law coefficient per slope.
         transition_cycles : list of float
-            Cycle points where slopes change
+            Strictly increasing positive finite counts, one per slope change
+            with an optional endpoint for the last law.
         fatigue_limit : float, default=0.0
-            Constant amplitude fatigue limit
+            Finite nonnegative constant amplitude fatigue limit in MPa.
         material : MaterialProperties, optional
             Material properties
         """
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("name must be a nonempty string")
+        if material is not None and not isinstance(material, MaterialProperties):
+            raise ValueError("material must be MaterialProperties or None")
         super().__init__(name, material)
 
-        slopes = finite_values("slopes", slopes)
-        constants = finite_values("constants", constants)
-        knees = finite_values("transition_cycles", transition_cycles)
-        if slopes.ndim != 1 or not slopes.size or slopes.shape != constants.shape:
-            raise ValueError("One constant is required per slope")
-        if np.any(slopes <= 0) or np.any(constants <= 0):
+        # Validate every law before computing knees. A NaN root would otherwise
+        # fail the comparison with the fatigue limit and imply infinite life.
+        exponents = finite_values("slopes", slopes)
+        coefficients = finite_values("constants", constants)
+        transitions = finite_values("transition_cycles", transition_cycles)
+        if exponents.ndim != 1 or not exponents.size or coefficients.shape != exponents.shape:
+            raise ValueError("slopes and constants must be matching nonempty vectors")
+        if np.any(exponents <= 0) or np.any(coefficients <= 0):
             raise ValueError("slopes and constants must be positive")
-        # A final endpoint can mark the end of the last known interval (#5433).
-        if (knees.ndim != 1 or knees.size not in (slopes.size - 1, slopes.size)
-                or np.any(np.diff(knees, prepend=0) <= 0)):
+        if (
+            transitions.ndim != 1
+            or transitions.size not in (exponents.size - 1, exponents.size)
+            or np.any(np.diff(transitions, prepend=0) <= 0)
+        ):
             raise ValueError("transition_cycles must increase from zero and cover each slope change")
-        self.slopes = slopes.tolist()
-        self.constants = constants.tolist()
-        self.transition_cycles = knees.tolist()
-        self.fatigue_limit = float(non_negative_values("fatigue_limit", fatigue_limit))
+        try:
+            self.fatigue_limit = non_negative("fatigue_limit", fatigue_limit)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
-        # Calculate transition stresses for continuity
-        self.transition_stresses = []
-        for i, cycles in enumerate(self.transition_cycles):
-            if i < len(self.constants):
-                stress = (self.constants[i] / cycles) ** (1/self.slopes[i])
-                self.transition_stresses.append(stress)
+        self.slopes = exponents.tolist()
+        self.constants = coefficients.tolist()
+        self.transition_cycles = transitions.tolist()
+        self.transition_stresses = [
+            (constant / cycles) ** (1 / slope)
+            for constant, slope, cycles in zip(self.constants, self.slopes, self.transition_cycles)
+        ]
 
     def get_allowable_cycles(self, stress_range: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
-        """Calculate allowable cycles using appropriate slope"""
+        """Return life for finite nonnegative real stress ranges in MPa.
+
+        Accept a scalar or array without missing or masked entries. Ranges
+        at or below the fatigue limit have infinite life.
+        """
         S = non_negative_values("stress_range", stress_range)
         scalar_input = S.ndim == 0
         if scalar_input:
@@ -273,32 +289,49 @@ class MultislopeSNCurve(SNCurveBase):
         return float(N[0]) if scalar_input else N
 
     def get_stress_range(self, cycles: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
-        """Return the largest stress range whose allowable life is at least N.
+        """Return the largest range meeting each positive real cycle count.
 
-        ``cycles`` is a real scalar or array of positive counts; ``+inf`` is
-        allowed and gives the fatigue limit. NaN, zero, negatives, ``-inf``,
-        booleans, masked entries, time, text, complex and object arrays are
-        refused (``ValueError``). Ranges at or below the fatigue limit have
-        infinite life, so the result is never below the fatigue limit.
+        Accept a scalar or array of positive real counts, including an empty
+        array. Positive infinity requests the fatigue limit. Object arrays
+        must be finite. Missing and masked counts are invalid.
+
+        At a jump in life, a knee can qualify even without an exact inverse.
+        If no law qualifies above the fatigue limit, return that limit.
         """
-        try:
-            N = finite_values("cycles", cycles)
-        except ValueError as exc:
-            # A cause means not real numbers (masked, boolean, time, text, complex).
-            if exc.__cause__ is not None or np.asarray(cycles).dtype.kind not in "iuf":
-                raise
-            # Real numbers with a non-finite entry: only +inf passes the check below.
-            N = np.asarray(cycles, dtype=float)
+        N = real_values("cycles", cycles)
+        if np.isposinf(N).any() and np.asarray(cycles).dtype.kind == "O":
+            raise ValueError("cycles in object arrays must be finite")
         if not np.all(N > 0):
             raise ValueError("cycles must be positive or +inf")
-        # The last interval is the entire curve when there are no knees.
-        S = np.full_like(N, self.fatigue_limit, dtype=float)
-        branch = np.searchsorted(self.transition_cycles[:len(self.slopes) - 1], N)
-        for i, (constant, slope) in enumerate(zip(self.constants, self.slopes)):
-            mask = np.isfinite(N) & (branch == i)
-            S[mask] = (constant / N[mask]) ** (1 / slope)
-        S = np.maximum(S, self.fatigue_limit)
-        return float(S) if N.ndim == 0 else S
+
+        # Each law applies on (lower, upper]. A jump in life can leave no
+        # exact inverse, or give two, so consider the best range on each law.
+        knees = self.transition_stresses
+        if len(knees) < len(self.slopes) - 1 or any(a <= b for a, b in zip(knees, knees[1:])):
+            raise ValueError("inverse requires decreasing transition stresses")
+        best = np.full_like(N, self.fatigue_limit)
+        upper = np.inf
+        for i, (constant, slope) in enumerate(zip(self.constants, self.slopes, strict=True)):
+            # These public lists can be edited after construction.
+            constant = positive("constants", constant)
+            slope = positive("slopes", slope)
+            lower = knees[i] if i < len(knees) else self.fatigue_limit
+            candidate = np.minimum(upper, (constant / N) ** (1 / slope))
+            # A rounded root can fall just above the allowable range. Step
+            # down within this interval only, checking the actual forward law.
+            for _ in range(16):
+                eligible = candidate > np.maximum(lower, best)
+                if not np.any(eligible):
+                    break
+                life = self.get_allowable_cycles(candidate)
+                best = np.where(eligible & (life >= N), candidate, best)
+                if not np.any(eligible & (life < N)):
+                    break
+                candidate = np.nextafter(candidate, 0.0)
+            else:
+                raise ValueError("could not verify inverse stress against allowable cycles")
+            upper = lower
+        return float(best) if N.ndim == 0 else best
 
 
 class FatigueAnalysisEngine:

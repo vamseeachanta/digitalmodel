@@ -26,6 +26,17 @@ def test_single_slope_inverse():
     np.testing.assert_allclose(curve.get_stress_range(np.array([1e6, 8e6])), [100, 50])
 
 
+def test_inverse_keeps_each_integer_request_in_its_stress_interval():
+    # At 100 MPa life jumps from 10^12 / 100^3 to 1.2*10^16 / 100^5.
+    # The last law stops at 50 MPa (38.4 million cycles), so only the
+    # endurance limit qualifies for the 200 million cycle request.
+    curve = MultislopeSNCurve("synthetic", [3, 5], [1e12, 1.2e16], [1e6, 38.4e6], 20)
+    cycles = np.array([[125_000, 1_050_000], [1_100_000, 200_000_000]], dtype=np.int32)
+    stress = curve.get_stress_range(cycles)
+    np.testing.assert_allclose(stress, [[200, 100], [100, 20]], rtol=1e-12)
+    assert np.all(curve.get_allowable_cycles(stress) >= cycles)
+
+
 @pytest.mark.parametrize("slopes,constants,knees", [
     ([], [], []), ([3, 5], [1e12, 1e16], []),
     ([0], [1e12], []), ([3], [np.nan], []), ([3, 5], [1e12, 1e16], [0]),
