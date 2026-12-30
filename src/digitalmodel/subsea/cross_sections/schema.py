@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+import math
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+    model_validator,
+)
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common import validate
 
 LengthUnit = Literal["mm", "m", "inch"]
 AllowedUnit = Literal[
@@ -52,7 +61,7 @@ TOLERANCE = 1e-6
 def value_must_be_finite(value: Any) -> Any:
     """Check a real scalar or numeric fixture string before Pydantic coerces it."""
     try:
-        finite("value", float(value) if isinstance(value, str) else value)
+        validate.finite("value", float(value) if isinstance(value, str) else value)
     except TypeError as exc:
         # Pydantic reports ValueError at the field path and propagates TypeError.
         raise ValueError("expected a real scalar excluding booleans, dates and durations") from exc
@@ -67,10 +76,24 @@ class _SectionInput(BaseModel):
 
 
 class UnitValue(_SectionInput):
-    """Finite real scalar or numeric text with an explicit controlled unit."""
+    """Scalar engineering value with an explicit controlled unit string."""
 
-    value: Annotated[float, BeforeValidator(value_must_be_finite)]
+    value: float
     unit: AllowedUnit
+
+    @field_validator("value", mode="wrap")
+    @classmethod
+    def value_must_be_finite(cls, value: Any, handler: ValidatorFunctionWrapHandler) -> float:
+        """Accept finite real scalars and the schema's existing numeric text format."""
+        # Only text needs parsing. Coercing other inputs first would hide NumPy
+        # booleans, masked entries and the imaginary part of complex values.
+        if isinstance(value, str):
+            value = handler(value)
+        try:
+            return validate.finite("value", value)
+        except TypeError as exc:
+            # Pydantic propagates TypeError outside the field validation error.
+            raise ValueError("value must be a real scalar, excluding booleans") from exc
 
     def require_positive(self, field_name: str) -> None:
         if self.value <= 0:
@@ -106,7 +129,7 @@ class Provenance(_SectionInput):
 
 
 class RadialLayer(_SectionInput):
-    """Ordered radial layer in a cable or pipeline stack."""
+    """Recheck a layer's unit values before geometry, even for an existing layer."""
 
     name: str
     role: str
@@ -126,6 +149,11 @@ class RadialLayer(_SectionInput):
 
     @model_validator(mode="after")
     def validate_geometry(self) -> "RadialLayer":
+        """Require two or three lengths in one unit, consistent to 1e-6 of wall thickness.
+
+        Bore may be zero. Outer diameter, thickness and optional density
+        (kg/m^3) must be positive when supplied.
+        """
         geometry = [self.inner_diameter, self.outer_diameter, self.thickness]
         if sum(item is not None for item in geometry) < 2:
             raise ValueError(
@@ -138,15 +166,15 @@ class RadialLayer(_SectionInput):
             if value.unit not in LENGTH_UNITS:
                 raise ValueError(f"{field_name} must use a length unit")
             if field_name == "inner_diameter":
-                value.require_nonnegative(field_name)
+                validate.non_negative(field_name, value.value)
             else:
-                value.require_positive(field_name)
+                validate.positive(field_name, value.value)
         # Two given dimensions in different units were combined without
         # conversion (review finding F2, #7866).
         self._require_same_length_units(geometry)
         if self.inner_diameter and self.outer_diameter and self.thickness:
-            expected = self.inner_diameter.value + 2 * self.thickness.value
-            if abs(self.outer_diameter.value - expected) > TOLERANCE:
+            implied_thickness = (self.outer_diameter.value - self.inner_diameter.value) / 2
+            if not math.isclose(implied_thickness, self.thickness.value, rel_tol=1e-6):
                 raise ValueError("outer_diameter must equal inner_diameter + 2 * thickness")
         if self.inner_diameter and self.outer_diameter:
             if self.inner_diameter.unit == self.outer_diameter.unit:
@@ -159,7 +187,7 @@ class RadialLayer(_SectionInput):
         if self.density is not None:
             if self.density.unit not in DENSITY_UNITS:
                 raise ValueError("density must use kg/m^3")
-            self.density.require_positive("density")
+            validate.positive("density", self.density.value)
         return self
 
     @staticmethod

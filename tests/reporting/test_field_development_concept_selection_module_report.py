@@ -110,6 +110,18 @@ def test_rebuild_is_byte_identical(tmp_path):
 
 def test_manifest_binds_artifacts_and_sources():
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    # An independent inventory catches omissions even after regenerating the manifest.
+    assert set(manifest["artifacts"]) == set(ARTIFACTS) - {"manifest.json"}
+    assert set(manifest["sources"]) == {
+        "docs/api/_assets/brand.css",
+        "docs/api/cfd/turbulent-flat-plate-verification.html",
+        "src/digitalmodel/field_development/benchmarks.py",
+        "src/digitalmodel/field_development/capex_estimator.py",
+        "src/digitalmodel/field_development/concept_selection.py",
+        "tests/field_development/test_concept_selection.py",
+        SCRIPT.relative_to(ROOT).as_posix(),
+        Path(__file__).resolve().relative_to(ROOT).as_posix(),
+    }
     for name, digest in manifest["artifacts"].items():
         assert hashlib.sha256((REPORT / name).read_bytes()).hexdigest() == digest, name
     for path, digest in manifest["sources"].items():
@@ -121,3 +133,25 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_distance_step_applies_only_to_depth_feasible_hosts():
+    probes = builder().calculate()["probes"]
+    before = probes["distance_9p99_km"]["scores"]
+    after = probes["distance_10_km"]["scores"]
+    for host in ("TLP", "FPSO", "Semi"):
+        assert after[host] - before[host] == pytest.approx(0.20 * (80 - 60))
+    assert before["Spar"] == after["Spar"] == 0
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    finding = page.split("<b>F2, open.</b>")[1].split("</li>")[0]
+    assert "TLP, FPSO and Semi each gain 4.00 points" in finding
+    assert "Spar stays at 0.00" in finding
+
+
+def test_input_basis_cites_function_example():
+    from digitalmodel.field_development.concept_selection import concept_selection
+
+    assert 'concept_selection(896, 100, 50, "oil")' in concept_selection.__doc__
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    basis = page.split('<h2 id="s3">')[1].split('<h2 id="s4">')[0]
+    assert "docstring of the <code>concept_selection</code> function" in basis

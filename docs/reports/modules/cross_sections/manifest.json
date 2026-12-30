@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "cfeba11d66b76c2d957700eaa6dc83bb4c649726fbfd7810733d67626841a8c9",
-    "changes.json": "402de129c9ec9e9c87c63d6aac9388b704a7a4b1d04c0aba09f8a7410ec45ec0",
-    "index.html": "39a6c27dc8f1c83006982ed3c3408dd76b8bfc388b0c1e5872e4f14585ca7c03",
+    "changes.json": "4aad7daf7e43f481ab8a2f3964de03021cf12aaddc6091d4fb27fe5978b32de6",
+    "index.html": "6606506af5186bc1541ab95e171a2f91d5bfef86e588bea85ee7933ca5ef1d23",
     "results.json": "4de254c1a9a07f93febf2b7ca2399eda87f3cbf43d71685c4ecf77ded0f241ab"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,14 +10,14 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_cross_sections_module_report.py": "0d107d128b2b1b8b89e5b2d6346e725a617a54b3b3e7e15d55bab2e702b061ce",
+    "scripts/reports/build_cross_sections_module_report.py": "0958487c8160196283636dd020b9559773ff2707aae44c9dca45e26bea9c04fd",
     "src/digitalmodel/subsea/cross_sections/__init__.py": "672637bc64c707cd040f80b5663cacb36cf2fa315ebe8a0c5d2f766438965408",
     "src/digitalmodel/subsea/cross_sections/calculations.py": "b2338ec53f73861b50a8307b5386cacd58cb3a2c9eecd207c4c4713dcff89960",
     "src/digitalmodel/subsea/cross_sections/io.py": "f2046b0f47b6655b83afe9b0b77553b3a4ce1c68e6de651acddf6fc846291f9d",
     "src/digitalmodel/subsea/cross_sections/reporting.py": "a2644995057ad0634ebb8503afb8071b1a67c9118124b277a6292547af25ce0e",
-    "src/digitalmodel/subsea/cross_sections/schema.py": "b80b6ee3ee0d9b189dd61125199e4a8e76f920201b1357574d8c635717982812",
+    "src/digitalmodel/subsea/cross_sections/schema.py": "4b1145d2e11d1d71c0a0d7c2e5a01da197eecf91b5c6a093fbc8bf3b79e3af9f",
     "src/digitalmodel/subsea/cross_sections/validation.py": "166b1dc10b664aa9f0ef40d702d3d892f21edb8d47ae53ecbbfc1c8a0b4e380c",
-    "tests/reporting/test_cross_sections_module_report.py": "e71fd8d27ee10542bdfbd2e19b7a559e27aef3248c1a881bbd17c5e9d7339685",
-    "tests/subsea/cross_sections/test_schema_review_7866.py": "e7518a283dc988e3253155b85b5d9106c153c383439eb118165538275f62dbbd"
+    "tests/reporting/test_cross_sections_module_report.py": "b623273518ae8b276bad4e272d214ee77f4844cbb6f371d8bf2303f35b83da3e",
+    "tests/subsea/cross_sections/test_schema_review_7866.py": "e2b35a043acea0b7051a0946133bf06b2474ffb1416bf59ed735b92d8187eec3"
   }
 }

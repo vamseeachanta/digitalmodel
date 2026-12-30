@@ -211,3 +211,100 @@ def test_wrong_trade_study_value_fails_oracle():
     data["cube_law_kw"][3] = 950.0 * 1.2  # linear, not the cube law
     with pytest.raises(AssertionError):
         assert_trade_study_oracle(data)
+
+
+# Revision G: the constants re-read from the NIST Chemistry WebBook (SRD 69).
+# Fluid values: "Thermophysical Properties of Fluid Systems", isobaric data at
+# 0.101325 MPa, default reference state; enthalpy of vaporization is the vapour
+# minus the liquid enthalpy at the saturation point. Formation and combustion
+# enthalpies: the gas and liquid thermochemistry pages (CODATA, Cox et al. 1984;
+# methanol combustion, Chao and Rossini 1965). Molar masses from the same pages.
+H2O_VAP_KJ_PER_MOL = 285.830 - 241.826
+NIST_CONSTANTS = {
+    "LH2_DENSITY_KG_PER_M3": 70.8281,
+    "LH2_HEAT_OF_VAPORIZATION_KJ_PER_KG": 446.065,
+    "LH2_NBP_K": 20.2713,
+    "H2_LOWER_HEATING_VALUE_MJ_PER_KG": 241.826 / 2.01588,
+    "NH3_LIQUID_DENSITY_KG_PER_M3": 681.635,
+    "NH3_HEAT_OF_VAPORIZATION_KJ_PER_KG": 1564.07 - 194.405,
+    "NH3_NBP_K": 239.834,
+    "NH3_LOWER_HEATING_VALUE_MJ_PER_KG": (1.5 * 241.826 - 45.94) / 17.0305,
+    "METHANOL_DENSITY_KG_PER_M3": 791.012,
+    "METHANOL_HEAT_OF_VAPORIZATION_KJ_PER_KG": 1101.07,
+    "METHANOL_NBP_K": 337.632,
+    "METHANOL_LOWER_HEATING_VALUE_MJ_PER_KG": (725.7 - 2 * H2O_VAP_KJ_PER_MOL) / 32.0419,
+}
+
+
+def assert_constants_oracle(rows):
+    from digitalmodel.alt_fuel_ship_sizing import constants
+
+    assert [r["name"] for r in rows] == list(NIST_CONSTANTS)
+    for r in rows:
+        module, nist = getattr(constants, r["name"]), NIST_CONSTANTS[r["name"]]
+        assert r["module_value"] == module, r["name"]
+        close(r["nist_value"], nist, rel=1e-6)
+        close(r["relative_difference_percent"], 100.0 * (module - nist) / nist, rel=1e-6)
+        assert abs(r["relative_difference_percent"]) < 0.1, r["name"]
+        assert r["locator"], r["name"]
+
+
+def test_constants_review_matches_nist_reread():
+    assert_constants_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["constants_review"])
+    assert_constants_oracle(builder().calculate()["constants_review"])
+
+
+def test_stated_constants_bound_matches_largest_difference():
+    rows = builder().calculate()["constants_review"]
+    worst = max(rows, key=lambda r: abs(r["relative_difference_percent"]))
+    assert worst["name"] == "METHANOL_HEAT_OF_VAPORIZATION_KJ_PER_KG"
+    close(worst["relative_difference_percent"], 100.0 * (1100.0 - 1101.07) / 1101.07, rel=1e-6)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "0.06 %" not in page and "within 0.1 %" in page
+    assert f"{worst['relative_difference_percent']:+.3f} %" in page
+
+
+def test_wrong_constant_fails_oracle():
+    rows = builder().calculate()["constants_review"]
+    rows[4]["module_value"] = 610.0  # pressurised ambient NH3, not the NBP liquid
+    with pytest.raises(AssertionError):
+        assert_constants_oracle(rows)
+
+
+def assert_workflow_oracle(wf):
+    """Revision H: 200 nm at 10 kn, 950 kW shaft, 100 kW hotel, eta 0.95 and
+    0.5, LHV 119.96 MJ/kg, 10 % margin, one sea leg, consumed BOG, 6 per kg."""
+    mdot = (950.0 / 0.95 + 100.0) / 0.5 * 3.6 / 119.96
+    mass = mdot * 200.0 / 10.0 * 1.10
+    s = wf["summary"]
+    close(s["endurance_hours"], 20.0)
+    close(s["voyage_fuel_kg"], mass)
+    assert s["bog_lost_kg"] == 0.0
+    close(s["required_fuel_mass_kg"], mass)
+    close(wf["direct_required_fuel_mass_kg"], mass)
+    close(s["gross_tank_volume_m3"], wf["direct_gross_tank_volume_m3"])
+    close(s["fuel_cost"], 6.0 * mass)
+    assert wf["f14_nan_text_price"].startswith("ValueError")
+    assert wf["f14_negative_price"].startswith("ValueError")
+    assert wf["f15_list_economics"] == "ValueError: alt_fuel_ship_sizing economics must be a mapping"
+
+
+def test_workflow_matches_hand_calculation():
+    assert_workflow_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["workflow"])
+    assert_workflow_oracle(builder().calculate()["workflow"])
+
+
+def test_wrong_workflow_cost_fails_oracle():
+    wf = builder().calculate()["workflow"]
+    wf["summary"]["fuel_cost"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_workflow_oracle(wf)
+
+
+def test_f5_side_force_is_signed_to_windward():
+    """Revision I: CL -1.0, CD 0.1, q A = 6125 N at 60 deg gives Y < 0 (F5)."""
+    f5 = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["f5_side_sign"]
+    y = -6125.0 * 0.5 + 612.5 * math.sqrt(3.0) / 2.0
+    close(f5["side_force_n"], y)
+    close(f5["heeling_moment_nm"], 30.0 * y)
+    close(f5["thrust_n"], -6125.0 * math.sqrt(3.0) / 2.0 - 612.5 * 0.5)

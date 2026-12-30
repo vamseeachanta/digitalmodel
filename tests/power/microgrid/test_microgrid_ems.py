@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from digitalmodel.power.microgrid.bess_controller import BESSController
@@ -125,3 +126,85 @@ class TestBlackStart:
         assert ems.mode == MicrogridMode.BLACK_START
         ems.reconnect()
         assert ems.mode == MicrogridMode.ISLANDED
+
+
+def test_unix_time_islanding_trip():
+    result = IslandDetector().detect([1700000000., 1700000001.], [60, 58], 0, 0)
+    assert result.rocof_value == pytest.approx(-2)
+    assert result.tripped
+
+
+def test_black_start_requires_known_soc():
+    ems = _make_ems()
+    ems.bess.soc = float("nan")
+    with pytest.raises(ValueError, match="SOC"):
+        ems.black_start()
+
+
+@pytest.mark.parametrize("rating,served", [(10, 20), (40, 50)])
+def test_dispatch_respects_individual_and_shared_limits(rating, served):
+    assets = [DERAsset(tag, DERType.BESS, rating, 0, 1) for tag in ("A", "B")]
+    ems = MicrogridEMS(assets, BESSController(100, 50), IslandDetector())
+    state = ems.update(100, [0, 1], [60, 58], 0, 0)
+    assert state.total_generation_kw == served
+    assert state.unserved_load_kw == 100 - served
+
+
+def test_text_battery_obeys_reserve():
+    asset = DERAsset("A", "bess", 100, 0, 1)
+    ems = MicrogridEMS([asset], BESSController(100, 100, .1), IslandDetector())
+    assert ems.update(100, [0, 1], [60, 58], 0, 0).unserved_load_kw == 100
+
+
+@pytest.mark.parametrize("times,hz", [
+    ([0, 1], []), ([0, 0], [60, 60]), ([0, 1], [60, float("nan")]),
+    ([0, float("inf")], [60, 60]),
+])
+def test_invalid_frequency_evidence_blocks_dispatch(times, hz):
+    with pytest.raises(ValueError):
+        _make_ems().update(100, times, hz, 0, 0)
+
+
+@pytest.mark.parametrize("rating", [float("nan"), float("inf"), 0.0, -5.0, True, "50", None,
+                                    np.timedelta64(50, "s"), np.bool_(True), 50 + 0j])
+def test_unknown_battery_rating_cannot_supply_power(rating):
+    # min(50, nan) is 50, so a NaN rating used to serve the whole 50 kW load.
+    with pytest.raises((TypeError, ValueError), match="capacity_kw"):
+        DERAsset("A", DERType.BESS, rating, 0, 1)
+
+
+def test_numpy_integer_rating_is_accepted():
+    asset = DERAsset("A", DERType.BESS, np.int32(20), 0, 1)
+    ems = MicrogridEMS([asset], BESSController(100, 50), IslandDetector())
+    state = ems.update(50, [0, 1], [60, 58], 0, 0)
+    assert asset.capacity_kw == 20.0 and type(asset.capacity_kw) is float
+    assert state.total_generation_kw == 20.0 and state.unserved_load_kw == 30.0
+
+
+@pytest.mark.parametrize("bad", [
+    np.nan, np.inf, -np.inf, True, np.bool_(False), None, "bad", 1j,
+    np.ma.masked, np.timedelta64(1, "s"), np.datetime64("2026-12-24"),
+])
+def test_dispatch_requires_known_soc_and_discharge(bad, monkeypatch):
+    assets = [DERAsset(tag, DERType.BESS, 40, 0, 1) for tag in ("A", "B")]
+    ems = MicrogridEMS(assets, BESSController(100, 50), IslandDetector())
+    ems.bess.soc = bad
+    with pytest.raises((ValueError, TypeError), match="SOC"):
+        ems.update(100, [0, 1], [60, 58], 0, 0)
+
+    ems.bess.soc = 0.5
+    assert ems.merit_order_dispatch(np.int32(100)) == {"A": 40, "B": 10}
+    monkeypatch.setattr(ems.bess, "max_discharge_kw", lambda island_mode: bad)
+    with pytest.raises((ValueError, TypeError), match="discharge"):
+        ems.merit_order_dispatch(100)
+
+
+def test_dispatch_validates_mode_load_and_budget():
+    ems = _make_ems()
+    with pytest.raises(TypeError, match="island_mode"):
+        ems.merit_order_dispatch(600, island_mode="False")
+    with pytest.raises(ValueError, match="load_kw"):
+        ems.merit_order_dispatch(np.timedelta64(600, "ns"))
+    ems.bess.max_power_kw = -1
+    with pytest.raises(ValueError, match="discharge"):
+        ems.merit_order_dispatch(600)

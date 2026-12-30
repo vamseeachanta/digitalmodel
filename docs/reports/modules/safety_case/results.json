@@ -110,8 +110,8 @@
         "tolerable": 0.0001
       },
       {
-        "message": "risk reduction 1.5 needed, below the SIL 1 band (RRF 10 to 100); SIF PFDavg must be <= 0.6666666666666665",
-        "required_pfd": 0.6666666666666665,
+        "message": "risk reduction 1.5 needed, below the SIL 1 band (RRF 10 to 100); SIF PFDavg must be <= 0.6666666666666664",
+        "required_pfd": 0.6666666666666664,
         "sif_needed": true,
         "sil": 0,
         "tolerable": 1e-05
@@ -124,8 +124,8 @@
         "tolerable": 1e-06
       },
       {
-        "message": "SIL 2 band; SIF PFDavg must be <= 0.006666666666666664",
-        "required_pfd": 0.006666666666666664,
+        "message": "SIL 2 band; SIF PFDavg must be <= 0.0066666666666666645",
+        "required_pfd": 0.0066666666666666645,
         "sif_needed": true,
         "sil": 2,
         "tolerable": 1e-07

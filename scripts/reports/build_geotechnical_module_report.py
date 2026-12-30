@@ -78,7 +78,7 @@ CHANGES = [{
     "revision": "F", "date": "2026-12-25",
     "change": (
         "Adds a hand check of normalise_cpt on the revision E rows: Qtn, Fr "
-        "and Ic by R09 eqs. 5-7 with the 1990 fixed exponent n = 1 and the "
+        "and Ic by R09 eqs. 2 and 5-7 with the 1990 fixed exponent n = 1 and the "
         "2009 iterated exponent, whose fixed point is confirmed by bisection "
         "in the test. The 5 m row lies just above the Ic = 2.60 zone "
         "boundary by both methods (2.602 with n = 1, 2.641 with n = 0.876). No "
@@ -231,8 +231,8 @@ CHANGES = [{
 }, {
     "revision": "T", "date": "2026-12-25",
     "change": (
-        "Adds anchors worked by hand: the NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power "
-        "law for a 10 kip stevpris_mk3 in soft and stiff clay, and the two uplift "
+        "Works the assumed NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power "
+        "law for a 10 kip stevpris_mk3 in the soft and hard groups, and the two uplift "
         "mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall "
         "pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) "
         "as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and "
@@ -345,6 +345,24 @@ CHANGES = [{
         "a load at or beyond the edge with no horizontal load returns a sliding ratio of "
         "0 and a failed sliding check, while the docstring calls a ratio without a load "
         "infinite (F53). No computed value changes."
+    ),
+}, {
+    "revision": "AE", "date": "2026-12-27",
+    "change": (
+        "Marks the Table 4ah hard group (sand or very stiff to hard clay) and its "
+        "source as assumed. Anchor checks reject complex inputs. "
+        "Spring reflection preserves the sign for unsigned force inputs and layer "
+        "interpolation preserves zero at endpoints and at the worked zero crossing."
+    ),
+}, {
+    "revision": "AF", "date": "2026-12-30",
+    "change": (
+        "piles (#9586): skin_friction_clay gives the capped alpha = 1.0 for a "
+        "subnormal Su (it raised ZeroDivisionError when Su/sigma_v' underflowed) "
+        "and keeps the upper-branch alpha when the ratio overflows. axial_capacity "
+        "refuses a Decimal or an int beyond the float range in a layer value or "
+        "sand parameter with a ValueError naming the layer (huge values raised "
+        "OverflowError). Results for finite float inputs are unchanged."
     ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
@@ -2106,8 +2124,8 @@ def render(data):
         f"<tr><td>{label}</td><td>{value:.3f}</td></tr>" for label, value in (
             ("Drag H, stevpris_mk3 10 kips, soft clay [kN]", and_["drag"]["soft_clay"]["holding_capacity_kn"]),
             ("Drag H / W, soft clay [-]", and_["drag"]["soft_clay"]["efficiency"]),
-            ("Drag H, stevpris_mk3 10 kips, stiff clay [kN]", and_["drag"]["stiff_clay"]["holding_capacity_kn"]),
-            ("Drag H / W, stiff clay [-]", and_["drag"]["stiff_clay"]["efficiency"]),
+            ("Drag H, stevpris_mk3 10 kips, hard group (API key stiff_clay) [kN]", and_["drag"]["stiff_clay"]["holding_capacity_kn"]),
+            ("Drag H / W, hard group (API key stiff_clay) [-]", and_["drag"]["stiff_clay"]["efficiency"]),
             ("Caisson plug uplift [kN]", and_sc["plug_uplift_capacity_kn"]),
             ("Caisson wall pull-out [kN]", and_sc["wall_pullout_capacity_kn"]),
             ("Caisson governing capacity [kN]", and_sc["total_capacity_kn"]),
@@ -2323,7 +2341,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Depth [m]</th><th>q<sub>c</sub> [Pa]</th><th>u<sub>2</sub> [Pa]</th><th>q<sub>t</sub> [Pa]</th><th>q<sub>n</sub> [Pa]</th><th>R<sub>f</sub> [%]</th><th>B<sub>q</sub> [-]</th><th>Status</th></tr></thead><tbody>{cpt_rows}</tbody></table>
 <p class="caption">Table 4e. <code>correct_cpt</code> on the synthetic sounding (&sigma;<sub>v</sub> 90, 180 and 270 kPa; u<sub>0</sub> 50, 100 and 150 kPa).</p>
 <h3>CPT normalisation (revision F)</h3>
-<p>The module applies R09 eqs. 5-7 as its docstring cites them: Q<sub>tn</sub> = (q<sub>n</sub> / p<sub>a</sub>) (p<sub>a</sub> / &sigma;'<sub>v</sub>)<sup>n</sup>, F<sub>r</sub> = 100 f<sub>s</sub> / q<sub>n</sub>, I<sub>c</sub> = sqrt((3.47 - log Q<sub>tn</sub>)&sup2; + (log F<sub>r</sub> + 1.22)&sup2;) and n = 0.381 I<sub>c</sub> + 0.05 &sigma;'<sub>v</sub> / p<sub>a</sub> - 0.15 &le; 1, with p<sub>a</sub> = 100 kPa (G22 fig. 22 p. 29) [S]. At 5 m with n = 1: Q = 950 / 40 = 23.750; F<sub>r</sub> = 100 &times; 20 / 950 = 2.105 %; I<sub>c</sub> = sqrt((3.47 - 1.37566)&sup2; + (0.32331 + 1.22)&sup2;) = sqrt(4.38626 + 2.38181) = 2.602. With the 2009 exponent: Q<sub>tn</sub> = 9.5 &times; 2.5<sup>0.876343</sup> = 21.206; I<sub>c</sub> = sqrt(2.14354&sup2; + 1.54331&sup2;) = 2.641; and 0.381 &times; 2.641321 + 0.05 &times; 0.4 - 0.15 = 0.876343, the exponent used, so n is the fixed point [H]. The test finds that fixed point by bisection, independently of the module's iteration, and agrees to 1e-9.</p>
+<p>The module applies R09 Eq. 2 for F<sub>r</sub> and Eqs. 5-7 for I<sub>c</sub>, Q<sub>tn</sub> and n respectively. Q<sub>tn</sub> = (q<sub>n</sub> / p<sub>a</sub>) (p<sub>a</sub> / &sigma;'<sub>v</sub>)<sup>n</sup>, F<sub>r</sub> = 100 f<sub>s</sub> / q<sub>n</sub>, I<sub>c</sub> = sqrt((3.47 - log Q<sub>tn</sub>)&sup2; + (log F<sub>r</sub> + 1.22)&sup2;) and n = 0.381 I<sub>c</sub> + 0.05 &sigma;'<sub>v</sub> / p<sub>a</sub> - 0.15 &le; 1, with p<sub>a</sub> = 100 kPa (G22 fig. 22 p. 29) [S]. At 5 m with n = 1: Q = 950 / 40 = 23.750; F<sub>r</sub> = 100 &times; 20 / 950 = 2.105 %; I<sub>c</sub> = sqrt((3.47 - 1.37566)&sup2; + (0.32331 + 1.22)&sup2;) = sqrt(4.38626 + 2.38181) = 2.602. With the 2009 exponent: Q<sub>tn</sub> = 9.5 &times; 2.5<sup>0.876343</sup> = 21.206; I<sub>c</sub> = sqrt(2.14354&sup2; + 1.54331&sup2;) = 2.641; and 0.381 &times; 2.641321 + 0.05 &times; 0.4 - 0.15 = 0.876343, the exponent used, so n is the fixed point [H]. The test finds that fixed point by bisection, independently of the module's iteration, and agrees to 1e-9.</p>
 <table><thead><tr><th>Depth [m]</th><th>Method</th><th>n [-]</th><th>Q<sub>tn</sub> [-]</th><th>F<sub>r</sub> [%]</th><th>I<sub>c</sub> [-]</th><th>Zone</th><th>Status</th></tr></thead><tbody>{norm_rows}</tbody></table>
 <p class="caption">Table 4f. <code>normalise_cpt</code> on the revision E rows; the 15 m row has no u<sub>2</sub> and stays unavailable.</p>
 <h3>Undrained strength and sand state (revision G)</h3>
@@ -2416,7 +2434,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{ga_refusal_rows}</tbody></table>
 <p class="caption">Table 4ag. Gravity anchor refusals (F37).</p>
 <h3>Drag anchors and suction caissons (revision T)</h3>
-<p><code>anchors</code> holds three public functions. <code>drag_anchor_capacity</code> is the US Navy power law H = m W<sup>b</sup>, H and W in kips, with (m, b) by anchor model and soil group from NAVFAC SP-2209-OCN (February 2012) Eq. 7-2 and Table 7.5-1, as held in the module [S]. By hand for a 10 kip ({and_['drag']['soft_clay']['anchor_weight_kn']:.3f} kN) stevpris_mk3: soft clay (22.7, 0.92) gives 22.7 &times; 10<sup>0.92</sup> = 188.810 kips = {and_['drag']['soft_clay']['holding_capacity_kn']:.3f} kN; stiff clay (24.1, 0.94) gives 24.1 &times; 10<sup>0.94</sup> = 209.902 kips = {and_['drag']['stiff_clay']['holding_capacity_kn']:.3f} kN [H]. The table pairs were not re-read from the handbook for this report; <code>tests/geotechnical/test_anchor_published_checks.py</code> holds the module's own comparison with the handbook figures [T]. <code>suction_anchor_capacity</code> takes the lower of plug uplift &alpha; s<sub>u</sub> &pi; D L + N<sub>c</sub> s<sub>u</sub> &pi;/4 D<sup>2</sup> and wall pull-out &alpha; s<sub>u</sub> &pi; (D + D<sub>i</sub>) L + N<sub>c</sub> s<sub>u</sub> &pi;/4 (D<sup>2</sup> &minus; D<sub>i</sub><sup>2</sup>), D<sub>i</sub> = D &minus; 2t; DNV-RP-E303 is named as its basis and was not re-opened [S]. By hand for a synthetic caisson, D 5 m, L 10 m, t 0.040 m, s<sub>u</sub> 10 kPa, &alpha; 0.65 and N<sub>c</sub> 9 (module defaults): plug uplift {and_sc['plug_uplift_capacity_kn']:.3f} kN and wall pull-out {and_sc['wall_pullout_capacity_kn']:.3f} kN, so wall pull-out governs at {and_sc['total_capacity_kn']:.3f} kN [H]. <code>check_anchor_fos</code> gives {and_sc['total_capacity_kn']:.3f} / 1,000 = {and_['fos']['actual_fos']:.3f} against a synthetic caller ratio of 1.5; that ratio is not a code factor, and the DNV-RP-E301 and DNV-RP-E303 factors are not established here [S].</p>
+<p><code>anchors</code> holds three public functions. <code>drag_anchor_capacity</code> uses H = m W<sup>b</sup> with H and W in kips [S]. The attribution to NAVFAC SP-2209-OCN (February 2012) Eq. 7-2 and Table 7.5-1 and both coefficient pairs are assumed pending publisher verification. The hard group (assumed: sand or very stiff to hard clay) has the API key <code>stiff_clay</code> for the clay case. By hand for a 10 kip ({and_['drag']['soft_clay']['anchor_weight_kn']:.3f} kN) stevpris_mk3: soft clay (22.7, 0.92) gives 22.7 &times; 10<sup>0.92</sup> = 188.810 kips = {and_['drag']['soft_clay']['holding_capacity_kn']:.3f} kN. The hard group (24.1, 0.94) gives 24.1 &times; 10<sup>0.94</sup> = 209.902 kips = {and_['drag']['stiff_clay']['holding_capacity_kn']:.3f} kN [H]. The table pairs were not re-read from the handbook for this report; <code>tests/geotechnical/test_anchor_published_checks.py</code> holds the module's own comparison with the handbook figures [T]. <code>suction_anchor_capacity</code> takes the lower of plug uplift &alpha; s<sub>u</sub> &pi; D L + N<sub>c</sub> s<sub>u</sub> &pi;/4 D<sup>2</sup> and wall pull-out &alpha; s<sub>u</sub> &pi; (D + D<sub>i</sub>) L + N<sub>c</sub> s<sub>u</sub> &pi;/4 (D<sup>2</sup> &minus; D<sub>i</sub><sup>2</sup>), D<sub>i</sub> = D &minus; 2t; DNV-RP-E303 is named as its basis and was not re-opened [S]. By hand for a synthetic caisson, D 5 m, L 10 m, t 0.040 m, s<sub>u</sub> 10 kPa, &alpha; 0.65 and N<sub>c</sub> 9 (module defaults): plug uplift {and_sc['plug_uplift_capacity_kn']:.3f} kN and wall pull-out {and_sc['wall_pullout_capacity_kn']:.3f} kN, so wall pull-out governs at {and_sc['total_capacity_kn']:.3f} kN [H]. <code>check_anchor_fos</code> gives {and_sc['total_capacity_kn']:.3f} / 1,000 = {and_['fos']['actual_fos']:.3f} against a synthetic caller ratio of 1.5; that ratio is not a code factor, and the DNV-RP-E301 and DNV-RP-E303 factors are not established here [S].</p>
 <table><thead><tr><th>Quantity</th><th>Value</th></tr></thead><tbody>{an_rows}</tbody></table>
 <p class="caption">Table 4ah. Drag anchor and suction caisson terms.</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{an_refusal_rows}</tbody></table>
@@ -2598,7 +2616,7 @@ fixes F34. Revision R works `liquefaction` on a synthetic three-layer profile
 by hand, fixes F35 and records F36 (the MSF constant). Revision S works
 `gravity_anchor_sliding` on a synthetic deadweight anchor by hand and fixes F37
 (booleans, huge integers and unchecked inputs). Revision T works `anchors` (the
-NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
+assumed NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
 Revision U works the `tabulated_py` adapter by hand and fixes F39 and F40.
 Revision V works `tabulated_py_curves` (force and depth interpolation, unit
 conversions and the odd spring table) by hand and fixes F41 and F42.
@@ -2615,7 +2633,9 @@ fixes F52 (huge integers raised OverflowError). Revision AC works
 `mudmat_bearing_capacity` (undrained with inclination and eccentricity, drained
 at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found.
 Revision AD works `gravity_base` by hand (rectangle, circle, outside load and the
-width grid) and records F53 as open. The other geotechnical modules are not
+width grid) and records F53 as open. Revision AE qualifies the hard
+group in Table 4ah and corrects complex anchor inputs, unsigned spring
+reflection and zero layer values. The other geotechnical modules are not
 worked yet.
 
 Rebuild from the repository root:

@@ -103,6 +103,16 @@ def test_inventory(inventory):
     validate(inventory)
 
 
+def test_t01_method_1_factor_is_for_combined_loading(inventory):
+    # ApiStd2rdStrategy._check_combined reads COMBINED_DESIGN_FACTOR.
+    # _check_burst sets its own factor independently.
+    comparison = next(c for c in inventory["comparisons"] if c["right"]["designation"] == "API STD 2RD")
+    assert comparison["left"]["limit_state"] == "burst"
+    assert comparison["right"]["limit_state"] == "combined loading"
+    assert comparison["comparable"] is False
+    assert "combined loading" in comparison["rationale"]
+
+
 def test_report():
     report = AUDIT.with_suffix(".md").read_text(encoding="utf-8")
     inventory = json.loads(AUDIT.read_text(encoding="utf-8"))

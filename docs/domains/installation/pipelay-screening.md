@@ -90,6 +90,10 @@ does not replace edition, section, sibling or project metadata validation.
 Table 1. Required edition-specific citation records; each also requires
 `source_sibling: generic`, with `source_project` absent or YAML `null`.
 
+The 2017 and 2013 DNV section numbers in Table 1 are assumed pending
+verification against the licensed editions. The metadata check establishes
+agreement with the configured records only.
+
 The first two records govern the pressure checks and ovality floor; the third
 governs the displacement interaction. Missing pages, mismatched publication,
 edition, section or sibling metadata, unexpected project scope, and resolved
@@ -150,8 +154,9 @@ recorded in `tests/installation/test_pipelay_screening.py`.
 Retain the as-laid ovality survey, measurement condition, Dmax/Dmin, locations,
 wall measurements, dent dimensions and pressure history as operation inputs.
 Initial ovality used here does not predict bending-induced ovality or permanent
-deformation. A measured increase reduces computed collapse capacity; it does
-not quantify fatigue life, dent strain concentration or remaining service life.
+deformation. Increasing the applied ovality reduces computed collapse capacity.
+Measured values at or below 0.005 all use that floor and give the same capacity.
+This check does not quantify fatigue life, dent strain concentration or remaining service life.
 Those assessments require the retained measurements and qualified methods.
 
 The natural catenary neglects bending stiffness and can underestimate touchdown
@@ -188,10 +193,10 @@ source. Explorer/website integration belongs to its owning repository as follow-
   published DNVGL-ST-F101 (2017) collapse, propagation and applicability.
 - [BSEE TAP 434 (2003), Guidance Document on Strain Based Design, External Overpressure](https://www.bsee.gov/sites/bsee.gov/files/tap-technical-assessment-program/434ab.pdf):
   independent public presentation of the collapse cubic and ovality floor.
-- [Anchor Damage Assessment of Subsea Pipelines (2015), p.57, equation (41)](https://hdl.handle.net/11250/1248742):
-  public legacy displacement-control interaction; no project data from that work
-  is used. The persistent identifier replaces the obsolete document URL. Governing
-  current-edition capacity selection remains a required external input.
+- [Anchor Damage Assessment of Subsea Pipelines (2015)](https://hdl.handle.net/11250/1248742)
+  is a candidate source for the legacy interaction. Page 57 and equation (41)
+  are assumed pending verification. Current-edition capacity selection remains
+  a required external input.
 
 ## Lay table and report from one case
 
