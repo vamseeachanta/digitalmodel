@@ -16,18 +16,18 @@ from the top of the bedding upward. The screen reports:
 - flotation in water, DNV-RP-F109 (October 2010) Sec. 3.2, Eq. (3.1).
   The screen checks gamma_W b / (w_s + b) = gamma_W / s_g <= 1.00. It uses
   gamma_W = 1.1, the factor given when a low probability of negative buoyancy
-  is undocumented. If the supplied and weight-derived pipe specific gravities
-  differ by more than 0.1 % of the larger value (assumed tolerance), the
-  water check is not established.
+  is undocumented. Both the supplied and weight-derived pipe specific
+  gravities must pass. A difference over 0.1 % of the larger value (assumed
+  tolerance) leaves water, backfill flotation and sinking not established.
 - flotation in liquefiable backfill, F109 Sec. 3.3. When burial is required,
   the pipe should be at least as heavy per unit volume as the saturated soil.
   The screen assumes full liquefaction and applies Archimedes' principle to
   the area A_i displaced in each layer out of the pipe cross-section A.
-  The effective soil SG is 1 + sum(gamma'_i A_i) / (rho_w g A). Compare pipe
-  SG divided by this SG with 1.00 and with the caller's safety factor, which
-  the screen requires to be at least 1.0.
-- sinking, F109 Sec. 3.3. A pipe lighter than the displaced soil
-  passes the sinking screen. Otherwise sinking depth is not established
+  The effective soil SG is 1 + sum(gamma'_i A_i) / (rho_w g A). Compare the
+  lower of the two pipe-to-soil SG ratios with 1.00 and with the caller's
+  safety factor, which the screen requires to be at least 1.0.
+- sinking, F109 Sec. 3.3. The higher pipe-to-soil SG ratio must be below
+  1.00 to pass. Otherwise sinking depth is not established
   without a bearing check. Equality to 1e-9 relative (common.limits)
   passes the minimum flotation ratio and does not establish sinking.
   Use separate pipe SG and weight cases for maximum content density
@@ -174,14 +174,14 @@ def buried_pipe_cover_screen(
     positive); outside 25 to 75 mm the range is not established, and without
     it the 25 to 75 mm grading is reported as an assumption.
 
-    Accepted domain (``digitalmodel.common.validate``): D, pipe specific
-    gravity, trench depth and bottom width, seawater density, berm crest width
-    and every layer's thickness and unit weight finite and positive; pipe
-    submerged weight, trench and berm side slopes and bedding thickness finite
-    and non-negative, with the bedding no thicker than the trench is deep; the
-    required download finite and positive; the flotation safety factor finite
-    and at least 1.0. Particle size and remoulded shear strength are finite
-    and positive. Jetted clay inputs must be finite even when the model
+    All numeric inputs must be finite real scalars (``digitalmodel.common.validate``).
+    Diameter, pipe specific gravity, seawater density, trench depth and every
+    layer's thickness and submerged unit weight must be positive. Trench bottom
+    and berm crest widths must each be at least the pipe diameter. Submerged
+    pipe weight, trench and berm side slopes and bedding thickness must be
+    non-negative. Bedding cannot exceed the trench depth. Required download,
+    particle size and remoulded shear strength must be positive. The flotation
+    safety factor must be at least 1.0. Jetted clay inputs must be finite even when the model
     does not apply. For a single eligible clay layer the ranges of
     ``jetted_clay_uplift`` also apply.
     ``uplift_friction_angle_deg`` is finite in (0, 90) deg,
@@ -191,10 +191,13 @@ def buried_pipe_cover_screen(
     rock range needs one rock layer holding the springline. Omit unused
     arguments and optional fields. Explicit None, booleans, NaN, complex,
     date, time and timedelta values (Python or NumPy), masked entries and
-    text are refused for every numeric input. When specific gravities differ
-    by more than ``SG_AGREEMENT_REL_TOL`` times the larger value, the screen
-    warns and withholds the water verdict. Soil checks still use the supplied
-    pipe specific gravity and download uses the submerged weight.
+    text are refused for every numeric input. Supply pipe specific gravity
+    and submerged weight for the same content case. The backfill result
+    gives ``ratio_by_sg`` and ``ratio_by_weight``. The lower is the flotation
+    ``ratio`` and the higher is the sinking ``ratio``. When the two pipe specific
+    gravities differ by more than ``SG_AGREEMENT_REL_TOL`` times the larger,
+    the screen reports the ratios for diagnosis, warns and withholds all
+    water, flotation and sinking verdicts. Download uses the submerged weight.
     """
     d = _v.positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
     w_sub = _v.non_negative("pipe_submerged_weight_n_per_m",
@@ -352,17 +355,21 @@ def buried_pipe_cover_screen(
                 "buoyancy_n_per_m": buoyancy,
                 "specific_gravity_from_weight": sg_from_weight,
                 "basis": f"{F109} Sec. 3.2, Eq. (3.1)"}
-    if math.isclose(sg_pipe, sg_from_weight, rel_tol=SG_AGREEMENT_REL_TOL):
+    # Apply comparison rounding to the allowed difference itself.
+    allowed_difference = SG_AGREEMENT_REL_TOL * max(sg_pipe, sg_from_weight)
+    mismatch_reason = None
+    if within_limit(abs(sg_pipe - sg_from_weight), allowed_difference):
         in_water["status"] = ("pass" if within_limit(water_util, 1.0)
                               and within_limit(water_util_weight, 1.0) else "fail")
     else:
-        mismatch = (f"pipe_specific_gravity {sg_pipe:.6g} differs from "
-                    f"(w_s + b) / b = {sg_from_weight:.6g} by more than "
-                    f"{SG_AGREEMENT_REL_TOL:.1%} (b = {buoyancy:.6g} N/m for D = {d:.6g} m)")
-        in_water.update(status="not established",
-                        reason=f"{mismatch}: give both for the same content case")
-        warnings.append(f"{mismatch}; the specific gravity checks use "
-                        "pipe_specific_gravity and the download uses the submerged weight")
+        mismatch_reason = (
+            f"pipe_specific_gravity {sg_pipe:.15g} differs from (w_s + b) / b = "
+            f"{sg_from_weight:.15g} by more than {SG_AGREEMENT_REL_TOL:.1%} of the larger "
+            f"value (b = {buoyancy:.6g} N/m for D = {d:.6g} m). Give both for the same content case"
+        )
+        in_water.update(status="not established", reason=mismatch_reason)
+        warnings.append(f"{mismatch_reason}. Water, flotation and sinking verdicts "
+                        "withheld. Download uses the submerged weight")
 
     sinking = {"status": "not established", "basis": f"{F109} Sec. 3.3",
                "reason": "sinking in liquefied backfill needs a bearing check of the "
@@ -373,20 +380,33 @@ def buried_pipe_cover_screen(
         sinking["reason"] = "the springline lies in the bedding, whose unit weight is not an input"
     else:
         sg_soil = _v.finite("soil_specific_gravity", 1.0 + math.fsum(displaced_weights) / buoyancy)
-        ratio = _v.finite("flotation ratio", sg_pipe / sg_soil)
+        by_sg = _v.finite("ratio_by_sg", sg_pipe / sg_soil)
+        by_weight = _v.finite("ratio_by_weight", sg_from_weight / sg_soil)
+        # Both estimates must support a pass. The lighter one governs
+        # flotation and the heavier one governs sinking.
+        flotation_ratio = min(by_sg, by_weight)
+        sinking_ratio = max(by_sg, by_weight)
         liquefied = {"layer": springline_layer, "soil_specific_gravity": sg_soil,
-                     "ratio": ratio, "f109_minimum_ratio": 1.0,
-                     "f109_status": "pass" if within_limit(1.0, ratio) else "fail",
+                     "ratio_by_sg": by_sg, "ratio_by_weight": by_weight,
+                     "ratio": flotation_ratio, "f109_minimum_ratio": 1.0,
                      "basis": f"{F109} Sec. 3.3"}
-        sinking["soil_specific_gravity"] = sg_soil
-        if strictly_below(ratio, 1.0):
-            sinking.update(status="pass", reason="pipe lighter than the displaced "
-                           "saturated soil under the full liquefaction assumption")
-        if sf is None:
-            liquefied.update(status="not established",
-                             reason="no flotation safety factor supplied")
+        sinking.update(soil_specific_gravity=sg_soil, ratio=sinking_ratio)
+        if sf is not None:
+            liquefied["required_ratio"] = sf
+        if mismatch_reason is not None:
+            liquefied.update(f109_status="not established", status="not established",
+                             reason=mismatch_reason)
+            sinking["reason"] = mismatch_reason
         else:
-            liquefied.update(required_ratio=sf, status="pass" if within_limit(sf, ratio) else "fail")
+            liquefied["f109_status"] = "pass" if within_limit(1.0, flotation_ratio) else "fail"
+            if sf is None:
+                liquefied.update(status="not established",
+                                 reason="no flotation safety factor supplied")
+            else:
+                liquefied["status"] = "pass" if within_limit(sf, flotation_ratio) else "fail"
+            if strictly_below(sinking_ratio, 1.0):
+                sinking.update(status="pass", reason="pipe lighter than the displaced "
+                               "saturated soil under the full liquefaction assumption")
 
     available = _v.finite("available download", w_sub + overburden)
     if req is None:
@@ -527,8 +547,10 @@ def buried_pipe_cover_screen(
             "overburden: vertical block of pipe width above the springline",
             "flotation and sinking assume full liquefaction and weight each layer by "
             "displaced volume. The springline label uses the upper layer at an interface",
-            f"water check requires pipe_specific_gravity and (w_s + b) / b to agree "
-            f"within {SG_AGREEMENT_REL_TOL:.1%} of the larger value (assumed tolerance)",
+            "Water, flotation and sinking checks require both pipe specific gravities. "
+            f"The required agreement is within {SG_AGREEMENT_REL_TOL:.1%} of the larger "
+            "value (assumed tolerance). The lower ratio governs flotation and the "
+            "higher ratio governs sinking",
             "pipe_specific_gravity is one content case. F109 Sec. 3.3 checks sinking "
             "with maximum and flotation with minimum content density",
             "berm: symmetric trapezoid centred over the pipe; each layer above the "

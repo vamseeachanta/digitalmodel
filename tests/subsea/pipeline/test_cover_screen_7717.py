@@ -23,6 +23,7 @@ RHO_W = 1025.0
 # the fixture used to pair SG 2.2 with 1500 N/m, which is SG 1.76).
 BUOYANCY = RHO_W * G * math.pi * 0.25**2
 W_SUB = 1.2 * BUOYANCY
+LIGHT_PIPE = {"pipe_specific_gravity": 1.5, "pipe_submerged_weight_n_per_m": 0.5 * BUOYANCY}
 LAYERS = [
     {"name": "sand backfill", "material": "sand", "thickness_m": 0.8,
      "submerged_unit_weight_n_per_m3": 9000.0},
@@ -94,7 +95,7 @@ def test_liquefied_backfill_flotation_check():
     assert flot["soil_specific_gravity"] == pytest.approx(sg_soil, rel=1e-12)
     assert flot["ratio"] == pytest.approx(2.2 / sg_soil, rel=1e-12)
     assert flot["status"] == "pass"
-    light = screen(pipe_specific_gravity=1.5, flotation_safety_factor=1.1)
+    light = screen(**LIGHT_PIPE, flotation_safety_factor=1.1)
     assert light["liquefied_backfill"]["status"] == "fail"
     assert screen()["liquefied_backfill"]["status"] == "not established"
 
@@ -294,7 +295,7 @@ def test_f109_flotation_in_water_eq_3_1():
 
 def test_f109_sinking_light_pipe_needs_no_further_analysis():
     sg_soil = (9000.0 + RHO_W * G) / (RHO_W * G)  # 1.8954
-    sink = screen(pipe_specific_gravity=1.5)["sinking"]
+    sink = screen(**LIGHT_PIPE)["sinking"]
     assert sink["status"] == "pass"
     assert sink["soil_specific_gravity"] == pytest.approx(sg_soil, rel=1e-12)
     assert sink["basis"] == f"{F109} Sec. 3.3"
@@ -308,7 +309,7 @@ def test_f109_liquefied_backfill_minimum_ratio():
     assert flot["f109_minimum_ratio"] == 1.0
     assert flot["f109_status"] == "pass"
     assert flot["basis"] == f"{F109} Sec. 3.3"
-    assert screen(pipe_specific_gravity=1.5)["liquefied_backfill"]["f109_status"] == "fail"
+    assert screen(**LIGHT_PIPE)["liquefied_backfill"]["f109_status"] == "fail"
 
 
 def test_total_download_includes_pipe_weight():
@@ -413,6 +414,82 @@ def test_denser_lower_sand_prevents_false_flotation_pass(thicknesses):
     force = ((flot["soil_specific_gravity"] - 1) * RHO_W * G * math.pi * 0.3**2
              - case["pipe_submerged_weight_n_per_m"])
     assert force == pytest.approx(212.716027, abs=1e-6)
+
+
+@pytest.mark.parametrize("sg, weight", [
+    (np.int32(2), 2837.5367532206874),
+    (1.9984, SPLIT_CASE["pipe_submerged_weight_n_per_m"]),
+], ids=["lighter-by-weight", "lighter-by-sg"])
+def test_pipe_densities_straddling_soil_cannot_pass_either_screen(sg, weight):
+    # F109 Sec. 3.3. Equal displaced halves give (9000 + 11080) / 2 = 10040 N/m³.
+    # The two pipe SGs differ by 0.08%, but only the lighter one floats.
+    case = dict(SPLIT_CASE, pipe_specific_gravity=sg, pipe_submerged_weight_n_per_m=weight)
+    layers = [_sand("lower", 0.3), dict(UPPER, submerged_unit_weight_n_per_m3=np.int32(11080))]
+    result = screen(**case, layers=layers, flotation_safety_factor=np.int32(1))
+    flot = result["liquefied_backfill"]
+    assert flot["f109_status"] == flot["status"] == "fail"
+    assert result["sinking"]["status"] == "not established"
+    assert result["vertical_stability_in_water"]["status"] == "pass"
+    area = math.pi * 0.3**2
+    buoyancy = RHO_W * G * area
+    displaced = buoyancy + 10040 * area
+    assert flot["ratio_by_sg"] == pytest.approx(sg * buoyancy / displaced, rel=1e-12)
+    assert flot["ratio_by_weight"] == pytest.approx((weight + buoyancy) / displaced, rel=1e-12)
+    assert flot["ratio"] == pytest.approx(0.999787642095323, rel=1e-12)
+    assert result["sinking"]["ratio"] == pytest.approx(1.000588112585392, rel=1e-12)
+    assert (1 - flot["ratio"]) * displaced == pytest.approx(1.206369, abs=1e-6)
+
+
+def test_caller_factor_requires_both_ratios_even_when_f109_passes():
+    # Here the mean is 10000 N/m³. The ratios 1.001782 and 1.002584 straddle 1.002.
+    case = dict(SPLIT_CASE, pipe_submerged_weight_n_per_m=2837.5367532206874,
+                layers=[_sand("lower", 0.3), UPPER])
+    flot = screen(**case, flotation_safety_factor=1.002)["liquefied_backfill"]
+    assert flot["f109_status"] == "pass"
+    assert flot["status"] == "fail"
+    expected = 1.9984 * RHO_W * G / (RHO_W * G + 10000)
+    assert flot["ratio"] == pytest.approx(expected, rel=1e-12)
+    edge = screen(**case, flotation_safety_factor=expected * (1 + 1e-12))
+    assert edge["liquefied_backfill"]["status"] == "pass"
+
+
+@pytest.mark.parametrize("sg, weight", [
+    (2.0, 2614.717361),
+    (1.92, SPLIT_CASE["pipe_submerged_weight_n_per_m"]),
+], ids=["lighter-by-weight", "lighter-by-sg"])
+def test_mismatched_pipe_inputs_withhold_all_stability_verdicts(sg, weight):
+    case = dict(SPLIT_CASE, pipe_specific_gravity=sg, pipe_submerged_weight_n_per_m=weight)
+    layers = [_sand("lower", 0.3), dict(UPPER, submerged_unit_weight_n_per_m3=11080)]
+    result = screen(**case, layers=layers, flotation_safety_factor=1.0,
+                    required_download_n_per_m=np.int32(8000))
+    flot = result["liquefied_backfill"]
+    water = result["vertical_stability_in_water"]
+    assert flot["f109_status"] == flot["status"] == "not established"
+    assert water["status"] == result["sinking"]["status"] == "not established"
+    assert flot["reason"] == result["sinking"]["reason"] == water["reason"]
+    assert "same content case" in flot["reason"]
+    assert flot["required_ratio"] == 1.0
+    assert any("0.1%" in w and "withheld" in w for w in result["warnings"])
+    assert any("required" in s and "0.1%" in s for s in result["assumptions"])
+    # The 1 m block above the springline excludes the top half of the pipe.
+    block = 11080 * (0.6 - math.pi * 0.3**2 / 2)
+    assert result["download"]["available_n_per_m"] == pytest.approx(weight + block, rel=1e-12)
+    assert result["download"]["status"] == "fail"
+
+
+@pytest.mark.parametrize("lighter_by_weight", [True, False])
+def test_stability_agreement_includes_exactly_one_part_in_a_thousand(lighter_by_weight):
+    # The difference 2.0 - 1.998 is exactly 0.1% of 2.0, but subtraction
+    # in binary can give 0.0020000000000000018. Both SGs exceed soil SG 1.994845.
+    buoyancy = RHO_W * G * math.pi * 0.3**2
+    for low, expected in [(1.998, "pass"), (1.998 - 1e-6, "not established")]:
+        sg, from_weight = (2.0, low) if lighter_by_weight else (low, 2.0)
+        case = dict(SPLIT_CASE, pipe_specific_gravity=sg,
+                    pipe_submerged_weight_n_per_m=(from_weight - 1) * buoyancy)
+        result = screen(**case, layers=[_sand("lower", 0.3), UPPER], flotation_safety_factor=1)
+        assert result["vertical_stability_in_water"]["status"] == expected
+        flot = result["liquefied_backfill"]
+        assert flot["f109_status"] == flot["status"] == expected
 
 
 @pytest.mark.parametrize("height, layer, status", [(0.25, "upper", "fail"), (0.35, "lower", "pass")])
