@@ -125,3 +125,18 @@ def test_all_missing_pump_column_refused():
     with pytest.raises(ValueError):
         bilge_pumps_ok(pd.Series([math.nan, math.nan]), True)
     assert bilge_pumps_ok(pd.Series([11, 11], dtype="int64"), True) is True
+
+
+def test_pump_ids_are_not_capacities():
+    with pytest.raises(TypeError):
+        bilge_pumps_ok({101: 5, 102: 6}, True)
+
+
+def test_durations_cannot_establish_flow_or_distance():
+    from digitalmodel.power.datacenter.abs_fire_safety import escape_route_ok
+
+    second = np.timedelta64(1_000_000_000, "ns")
+    with pytest.raises(TypeError):
+        escape_route_ok(second, 0)
+    with pytest.raises(TypeError):
+        bilge_pumps_ok([second, second], True)

@@ -313,11 +313,12 @@ def test_s15_kg_limits_use_the_declared_criteria(tmp_path):
     status, _, result = _run(tmp_path, _settings(
         gz={"heel_deg": list(HEEL), "kn_m": _kn()}, max_kg={"enabled": True},
         criteria={"weather_cfr_170_170": WEATHER, "imo_intact": OFF}))
-    assert [row["key"] for row in result["kg_limits"]] == ["cfr_170_170_weather_gm"]
+    assert [row["key"] for row in result["kg_limits"]] == ["cfr_170_170_weather_gm", "initial_gz"]
     # T = half-freeboard angle 10.3 deg < 14 (#6054): GM required =
     # 0.01*100*5 / (200 tan 10.3 deg), so KG limit = 10 - 0.1376 m.
     required = 5.0 / (W * math.tan(math.radians(10.3)))
-    assert result["governing_kg_limit_m"] == pytest.approx(10.0 - required, abs=2e-4)
+    assert result["kg_limits"][0]["kg_limit_m"] == pytest.approx(10.0 - required, abs=2e-4)
+    assert result["governing_kg_limit_m"] == pytest.approx(_kn()[1]/math.sin(math.radians(10)), abs=1e-4)
     assert status == "pass"
     with pytest.raises(ValueError, match="no criteria to limit the KG"):
         max_kg_screening(list(HEEL), _kn(), 10.0, W, include_imo=False)
@@ -489,3 +490,71 @@ def test_s18_direct_case_without_heel_is_not_a_pass(tmp_path):
     status, reasons, _ = _run(tmp_path, settings)
     assert status == "not_evaluated"
     assert "damaged heel is not supplied" in reasons[0]
+
+
+def test_transverse_load_not_silently_centered(tmp_path):
+    settings = _settings()
+    settings["loading_condition"]["items"][0]["tcg_m"] = .5
+    with pytest.raises(ValueError, match="tcg_m"):
+        _run(tmp_path, settings)
+
+
+def test_weather_only_kg_still_requires_positive_initial_arm(tmp_path):
+    settings = _settings(gz={"heel_deg": list(HEEL), "kn_m": [0, .96, 2, 3, 3.9]},
+                         max_kg={"enabled": True},
+                         criteria={"weather_cfr_170_170": WEATHER, "imo_intact": OFF})
+    result = _run(tmp_path, settings)[2]
+    limit = result["governing_kg_limit_m"]
+    assert limit == pytest.approx(.96 / math.sin(math.radians(10)), abs=1e-4)
+    assert .96 - limit * math.sin(math.radians(10)) > 0
+
+
+def test_damage_range_ends_at_zero_plateau(tmp_path):
+    curve = {"heel_deg": [0, 5, 10, 20, 30], "gz_m": [0, .044, 0, 0, -.05]}
+    case = _direct(0, gz=curve, downflooding_angle_deg=25)
+    damage = _damage(case, {"min_range_beyond_equilibrium_deg": 15})
+    status, _, result = _run(tmp_path, _settings(damage_cases=damage))
+    assert result["damage_case_results"][0]["range_beyond_equilibrium_deg"] == 10
+    assert status == "fail"
+
+
+def test_margin_line_does_not_supply_opening_evidence(tmp_path):
+    case = _direct(5, margin_line_immersion_deg=25)
+    damage = _damage(case, {"min_downflooding_margin_deg": 7})
+    settings = _settings(damage_cases=damage, gz=None, criteria={"imo_intact": OFF})
+    del settings["vessel"]["downflooding_angle_deg"]
+    status, reasons, _ = _run(tmp_path, settings)
+    assert status == "not_evaluated" and "downflooding" in reasons[0]
+    settings["damage_cases"]["cases"][0]["downflooding_angle_deg"] = 10
+    assert _run(tmp_path, settings)[0] == "fail"
+
+
+def test_ocean_example_pressure():
+    import re
+    from digitalmodel.vessel_stability_screening import workflow
+
+    pressure = float(re.search(r"wind_pressure_t_m2: ([\d.]+)", workflow.__doc__)[1])
+    # 46 CFR 170.170(a), 2024, ocean service at LBP 100 m.
+    assert pressure == pytest.approx(.055 + (100/1309)**2, abs=5e-7)
+    assert pressure*600*5/(5000*math.tan(math.radians(14))) == pytest.approx(.1464, abs=1e-5)
+
+
+@pytest.mark.parametrize("field,value", [("heel_deg", False), ("draft_m", -2.6),
+                                         ("downflooding_angle_deg", 0), ("margin_line_immersion_deg", 0)])
+def test_damage_input_domain(tmp_path, field, value):
+    case = _direct(0)
+    target = case["condition"] if field in ("heel_deg", "draft_m") else case
+    target[field] = value
+    with pytest.raises(ValueError, match=field):
+        _run(tmp_path, _settings(damage_cases=_damage(case)))
+
+
+def test_hydrostatics_protected_before_first_write(tmp_path):
+    source = tmp_path / "ship_equilibrium.csv"
+    original = "draft_m,displacement_t,km_m\n1,100,10\n3,300,10\n"
+    source.write_text(original)
+    settings = _settings(hydrostatics={"csv": source.name}, output_dir=str(tmp_path))
+    with pytest.raises(ValueError, match="hydrostatics"):
+        router({"_config_dir_path": tmp_path, "basename": "ship", "vessel_stability_screening": settings})
+    assert source.read_text() == original
+    assert not (tmp_path / "ship_loading_condition.csv").exists()

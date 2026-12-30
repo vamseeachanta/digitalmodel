@@ -27,7 +27,7 @@ Method choice for eddy making, by shape:
   Ikeda; ITTC 7.5-02-07-04.5) is primary; the sectional Ikeda ``C_R`` with a
   zero radius is reported as ``eddy_alternative``;
 * ``rounded``: sectional Ikeda ``C_R`` with the bilge radius (eqs. 18-34),
-  times the length; eq. 35 is reported as ``eddy_alternative`` (upper bound);
+  times the length; eq. 35 is reported as ``eddy_alternative`` for comparison;
 * ``chamfer``: no public eddy formula addresses a chined bilge directly. The
   section is treated as a Lewis form with its true area coefficient and a
   zero bilge radius (``FLAG_CHAMFER_AS_LEWIS``), and eq. 35 is reported as
@@ -363,6 +363,8 @@ def evaluate(
     and the critical damping is still based on the natural frequency.
     """
     amplitude = rdc._amplitude(amplitude, positive=True)
+    rho = rdc._positive("rho", rho)
+    gravity = rdc._positive("gravity", gravity)
     gm = hull.gm()
     if gm <= 0.0:
         raise rdc.RollDampingComponentError(f"{hull.name}: GM {gm!r} is not positive")
@@ -586,10 +588,11 @@ def sweep(
     rows = []
     for hull in hulls:
         for amp in amplitudes_deg:
-            for period in periods or [None]:
+            for period in ([None] if periods is None else periods):
                 try:
-                    omega = None if period is None else 2.0 * math.pi / rdc._positive("period", period)
-                    row = evaluate(hull, math.radians(amp), omega, **kwargs).as_row()
+                    amplitude = math.radians(rdc._positive("amplitude_deg", amp))
+                    omega = None if periods is None else 2.0 * math.pi / rdc._positive("period", period)
+                    row = evaluate(hull, amplitude, omega, **kwargs).as_row()
                     row["error"] = ""
                 except rdc.RollDampingComponentError as exc:
                     row = {"name": hull.name, "amplitude_deg": amp, "period": period, "error": str(exc)}

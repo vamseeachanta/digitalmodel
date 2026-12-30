@@ -4,7 +4,7 @@ The [module report](index.html) reviews
 `src/digitalmodel/field_development/concept_selection.py`: weighted screening
 scores for five offshore host types from water depth, reserves, distance to
 infrastructure and fluid. It works an invented case by hand and through the
-public API. No code change; five open findings are recorded. The thresholds
+public API. Revision B records that PR #8964 closed F3 and narrowed F4. The thresholds
 and weights are not established against a published source.
 
 Rebuild from the repository root:

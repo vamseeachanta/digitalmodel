@@ -1,0 +1,1 @@
+- Damaged ship roll (#9478): second reader of the STAB 2015 DTMB 5415 comparison; the measured 1.518 s damaged period lies between the two roll-inertia bounds (1.445659 s and 1.652792 s), pinned in a test and tabulated in the domain note.

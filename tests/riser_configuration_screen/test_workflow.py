@@ -157,7 +157,8 @@ def test_static_utilisation_with_pressure_matches_hand_stress():
     """One straight station: H = 3000 kN, V = 4000 kN gives T_eff = 5000 kN.
 
     OD 0.30 m, wall 0.025 m: Ai = pi*0.25**2/4, Ao = pi*0.30**2/4, steel area Ao - Ai.
-    Wall force = T_eff + pi*Ai - pe*Ao (Sparks 1984); hoop = (pi - pe)*OD/(2t) and
+    Wall force = T_eff + pi*Ai - pe*Ao (Sparks 1984). Shift axial stress by pe
+    to match the hoop reference (pi - pe)*OD/(2t). The resulting
     von Mises = sqrt(a**2 - a*h + h**2) (Barlow membrane stress). Curvature w*H/T**2
     = 1000*3e6/25e12 = 1.2e-4 1/m, so the outer fibre adds +/- E*OD*k/2 = 3.726 MPa.
     """
@@ -168,7 +169,7 @@ def test_static_utilisation_with_pressure_matches_hand_stress():
     inner, outer = math.pi * 0.25**2 / 4, math.pi * 0.30**2 / 4
     wall = (5.0e6 + 30e6 * inner - 10e6 * outer) / (outer - inner)
     hoop = 20e6 * 0.30 / 0.05
-    fibres = [wall + sign * 3.726e6 for sign in (-1, 1)]
+    fibres = [wall + 10e6 + sign * 3.726e6 for sign in (-1, 1)]
     expected = max(math.sqrt(a**2 - a * hoop + hoop**2) for a in fibres) / 4.5e8
     assert workflow()._utilisation(pipe, {"submerged_weight_n_m": 1000.0}, row) == pytest.approx(
         expected, rel=1e-12)
@@ -177,6 +178,11 @@ def test_static_utilisation_with_pressure_matches_hand_stress():
 @pytest.mark.parametrize("path, value, message", [
     (("riser_type",), "TTR", "SCR or SLWR"),
     (("offsets_m",), [], "offsets_m"),
+    (("offsets_m",), "100", "offsets_m"),
+    (("axes", "hangoff_angle_deg"), "15", "grid values"),
+    (("pipe", "youngs_modulus_pa"), True, "youngs_modulus_pa"),
+    (("water_depth_m",), None, "water_depth_m"),
+    (("offsets_m",), [None], "offsets_m"),
     (("offsets_m",), [float("nan")], "offsets_m"),
     (("offsets_m",), [{"x_m": 1.0}], "x_m and y_m"),
     (("axes",), {"buoyancy_factor": [2.0]}, "axes do not match"),
@@ -195,3 +201,38 @@ def test_invalid_settings_stop_before_any_solve(path, value, message):
     target[path[-1]] = value
     with pytest.raises(ValueError, match=message):
         workflow().screen(data)
+
+
+def test_hydrostatic_invariance():
+    data = settings()
+    data.update(axes={"hangoff_angle_deg": [4]}, offsets_m=[0])
+    data["constraints"]["max_static_utilisation"] = 0.8
+    for pressure in (0, 15e6):
+        data["pipe"].update(wall_thickness_m=0.012, yield_strength_pa=355e6,
+                            internal_pressure_pa=pressure, external_pressure_pa=pressure)
+        row = workflow().screen(data)["ranked_candidates"][0]
+        # H/A + E*D/(2R) at R = 1500 sin(4 deg)/(1-sin(4 deg)).
+        assert row["offset_results"][0]["static_von_mises_utilisation"] == pytest.approx(0.806779)
+        assert not row["feasible"]
+
+
+def test_emerged_hog():
+    data = settings("SLWR")
+    data.update(axes={"hangoff_angle_deg": [10], "buoyancy_factor": [2],
+                      "sag_fraction": [0.1], "hog_fraction": [1.05]}, offsets_m=[0])
+    assert not workflow().screen(data)["ranked_candidates"][0]["feasible"]
+
+
+def test_quoted_negative_bore():
+    data = settings()
+    data["pipe"].update(outer_diameter_m="0.30", wall_thickness_m="0.16")
+    with pytest.raises(ValueError, match="bore"):
+        workflow().screen(data)
+
+
+def test_scr_redundant_buoyancy():
+    data = settings()
+    data.update(axes={"hangoff_angle_deg": [10]}, offsets_m=[0], buoyancy_factor=0)
+    row = workflow().screen(data)["ranked_candidates"][0]
+    assert row["feasible"]
+    assert row["offset_results"][0]["top_tension_n"] == pytest.approx(1815207, abs=1)

@@ -12,12 +12,14 @@ passing_ship:
     length: 200.0
     beam: 32.0
     draft: 12.0
-    block_coefficient: 0.82
+    block_coefficient: 0.5466666666666666  # Volume-matched parabola
+    midship_coefficient: 0.82
   passing_vessel:
     length: 250.0
     beam: 42.0
     draft: 15.0
-    block_coefficient: 0.78
+    block_coefficient: 0.52  # Volume-matched parabola
+    midship_coefficient: 0.78
   environment:
     water_depth: null
     water_density: 1025.0

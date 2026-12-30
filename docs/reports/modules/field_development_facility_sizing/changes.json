@@ -3,5 +3,10 @@
     "change": "Initial module report for field_development/facility_sizing.py: public API review of water_injection_pump_power and WaterInjectionPumpPower, worked by hand on a synthetic duty: 12 MPa x 0.25 m3/s = 3000 kW hydraulic and 4000 kW shaft at efficiency 0.75, with an efficiency sweep. Two fixes: finite inputs whose power overflows returned inf kW (F1) and now raise ValueError; a flow of -0.0 returned -0.0 kW (F2) and now returns 0.0. One open finding (F3).",
     "date": "2026-12-27",
     "revision": "A"
+  },
+  {
+    "change": "F3 fixed: the water_injection_pump_power docstring now names the TypeError that a boolean, text or None input raises from the shared validators; a test pins it for each argument. No result changes.",
+    "date": "2026-12-28",
+    "revision": "B"
   }
 ]
