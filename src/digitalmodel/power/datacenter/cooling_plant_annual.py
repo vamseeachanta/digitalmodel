@@ -39,8 +39,8 @@ Relations, per bin (temperatures in degC, absolute in K, power in kW):
   heat_rejection_kw_per_kw * Q_rej`` (chilled-water pumps, and condenser or
   tower fans with condenser-water pumps).
 * Tower water (water-cooled plants only): evaporation ``E = Q_rej / h_fg``
-  (all heat rejected as latent heat: an upper bound on evaporation for
-  screening), circulating flow ``M = Q_rej / (c_p * range)``, drift
+  (assumes zero sensible heat transfer between air and water),
+  circulating flow ``M = Q_rej / (c_p * range)``, drift
   ``D = drift_fraction * M``, blowdown ``B = E / (C - 1) - D`` (cycles of
   concentration ``C``), make-up ``E + D + B = E C / (C - 1)``.
 
@@ -66,9 +66,9 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from numbers import Real
 from typing import NamedTuple
 
+from digitalmodel.common import validate
 from digitalmodel.power.datacenter._chiller_eir import AIR, WATER
 
 __all__ = [
@@ -111,19 +111,15 @@ NOT_ESTABLISHED = (
 def _finite(
     name: str, value: float, *, positive: bool = False, nonneg: bool = False
 ) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a real number")
+    """Validate a finite real scalar with the requested lower bound."""
     try:
-        v = float(value)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"{name} must be a number, got {value!r}") from exc
-    if not math.isfinite(v):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    if positive and v <= 0.0:
-        raise ValueError(f"{name} must be > 0, got {v}")
-    if nonneg and v < 0.0:
-        raise ValueError(f"{name} must be >= 0, got {v}")
-    return v
+        if positive:
+            return validate.positive(name, value)
+        if nonneg:
+            return validate.non_negative(name, value)
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
 
 
 def _check_bins(
@@ -307,6 +303,13 @@ def _annual(
     water_density_kg_per_m3: float,
     lift_model: _LiftModel | None,
 ) -> dict:
+    """Evaluate a listed plant over nonnegative bin hours totalling (0, 8784].
+
+    Inputs are finite reals. Return exceeds supply. Load, capacity, range,
+    latent heat, specific heat and density are positive. Approaches and
+    auxiliary ratios are nonnegative, cycles exceed one and drift is in [0, 1).
+    A validated lift model selects the Carnot calculation, otherwise use EIR.
+    """
     if not isinstance(plant, str) or plant not in PLANTS:
         raise ValueError(f"plant must be one of {PLANTS}, got {plant!r}")
     bins, total_h = _check_bins(weather_bins)
@@ -372,7 +375,11 @@ def _annual(
         t_econ = inlet + econ_app
         f = 0.0
         if economizer:
-            f = min(max((chwr - t_econ) / (chwr - chws), 0.0), 1.0)
+            # Decimal approaches and bin means can put an endpoint just inside.
+            if t_econ <= chws + 1e-12:
+                f = 1.0
+            elif t_econ < chwr - 1e-12:
+                f = (chwr - t_econ) / (chwr - chws)
         if f >= 1.0:
             full_h += hours
         elif f > 0.0:
@@ -449,8 +456,8 @@ def _annual(
         )
     if water_cooled:
         warnings.append(
-            "evaporation assumes all rejected heat leaves as latent heat: an upper "
-            "bound for screening"
+            "evaporation assumes zero sensible heat transfer. Heat gained from "
+            "hot air can increase evaporation above this estimate."
         )
 
     references = list(METHOD_REFERENCES)
@@ -529,6 +536,8 @@ def bin_hourly_weather(
 ) -> list[dict]:
     """Group hourly records into dry-bulb bins with mean dry and wet bulbs.
 
+    Supply 1 to 8784 paired finite temperatures above absolute zero, with
+    wet bulb at most dry bulb, and a finite positive bin width in K.
     Bin ``k`` spans ``[k w, (k + 1) w)``. It is reported at the mean dry bulb
     and the mean coincident wet bulb of its records, so the bin keeps wet bulb
     <= dry bulb (the bin mid-point would not, for humid records near the top
@@ -536,29 +545,29 @@ def bin_hourly_weather(
     from a public weather file (for example a TMY file).
     """
     w = _finite("bin_width_k", bin_width_k, positive=True)
-    for name, series in (("dry_bulb_c", dry_bulb_c), ("wet_bulb_c", wet_bulb_c)):
-        if (
-            not isinstance(series, Sequence)
-            or isinstance(series, (str, bytes))
-            or not series
-        ):
-            raise ValueError(f"{name} must be a nonempty sequence")
-    if len(dry_bulb_c) > HOURS_PER_LEAP_YEAR:
+    dry = validate.finite_values("dry_bulb_c", dry_bulb_c)
+    wet = validate.finite_values("wet_bulb_c", wet_bulb_c)
+    for name, series in (("dry_bulb_c", dry), ("wet_bulb_c", wet)):
+        if series.ndim != 1 or not series.size:
+            raise ValueError(f"{name} must be a nonempty one-dimensional sequence")
+    if len(dry) > HOURS_PER_LEAP_YEAR:
         raise ValueError("dry_bulb_c exceeds 8784 hourly records")
-    if len(dry_bulb_c) != len(wet_bulb_c):
+    if len(dry) != len(wet):
         raise ValueError("dry_bulb_c and wet_bulb_c must have the same length")
     groups: dict[int, list[tuple[float, float]]] = {}
-    for i, (db, wb) in enumerate(zip(dry_bulb_c, wet_bulb_c)):
-        db = _finite(f"dry_bulb_c[{i}]", db)
-        wb = _finite(f"wet_bulb_c[{i}]", wb)
+    for i, (db, wb) in enumerate(zip(dry.tolist(), wet.tolist())):
         if wb <= -KELVIN_OFFSET or db <= -KELVIN_OFFSET:
             raise ValueError(
                 f"wet_bulb_c and dry_bulb_c at index {i} must exceed absolute zero"
             )
         if wb > db:
             raise ValueError(f"wet_bulb_c[{i}] ({wb}) exceeds dry_bulb_c[{i}] ({db})")
-        index = math.floor(_finite("dry_bulb_c / bin_width_k", db / w))
-        groups.setdefault(index, []).append((db, wb))
+        # Decimal bin edges such as 18.2 / 0.1 can land one ulp below an integer.
+        quotient = _finite("dry_bulb_c / bin_width_k", db / w)
+        nearest = round(quotient)
+        if abs(quotient - nearest) <= 2 * math.ulp(quotient):
+            quotient = nearest
+        groups.setdefault(math.floor(quotient), []).append((db, wb))
     return [
         {
             "hours": float(len(recs)),

@@ -312,3 +312,50 @@ def test_reference_digests_bind_current_sources_inputs_and_outputs():
 def test_cli_refuses_fewer_than_required_samples(tmp_path):
     with pytest.raises(SystemExit):
         load_example().main([str(tmp_path), '--samples', '9999'])
+
+
+@pytest.mark.parametrize("index,field,value", [
+    (1, "top_m", 5), (1, "top_m", math.nan), (1, "top_m", None),
+    (0, "bottom_m", None), (0, "su_kpa", None),
+])
+def test_invalid_nominal_profile_before_realization(hand_case, index, field, value):
+    hand_case["input"]["profile"]["layers"][index][field] = value
+    with pytest.raises(ValueError):
+        monte_carlo(hand_case, n=10, seed=17)
+
+
+def test_missing_preload_preserves_existing_samples(hand_case, tmp_path):
+    path = tmp_path / "samples.csv"
+    path.write_text("previous")
+    layer = hand_case["input"]["profile"]["layers"][1]
+    layer["top_m"] = 0
+    hand_case["input"]["profile"]["layers"] = [layer]
+    hand_case["parameters"] = {"layers.0.su_kpa": hand_case["parameters"]["layers.1.su_kpa"]}
+    hand_case["input"]["preload_kn"] = None
+    with pytest.raises(ValueError, match="preload"):
+        monte_carlo(hand_case, n=10, seed=17, sample_path=path)
+    assert path.read_text() == "previous"
+
+
+def test_failed_sample_preserves_existing_csv(hand_case, tmp_path, monkeypatch):
+    path = tmp_path / "samples.csv"
+    path.write_text("previous")
+
+    def fail(*args):
+        raise OSError("interrupted sampling")
+
+    monkeypatch.setattr(random.Random, "random", fail)
+    with pytest.raises(OSError):
+        monte_carlo(hand_case, n=10, seed=17, sample_path=path)
+    assert path.read_text() == "previous"
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_loss_requires_nonzero_depth_span(hand_case):
+    for name, value in nominal_values(hand_case).items():
+        hand_case["parameters"][name].update(low=value, high=value)
+    hand_case["input"]["tip_interval_m"] = [0, 2]
+    assert monte_carlo(hand_case, n=10, seed=17)["probability"] == 1
+    hand_case["input"]["tip_interval_m"] = [0, 0]
+    with pytest.raises(ValueError, match="tip_interval"):
+        monte_carlo(hand_case, n=10, seed=17)

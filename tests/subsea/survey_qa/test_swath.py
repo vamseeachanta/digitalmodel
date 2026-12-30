@@ -120,3 +120,12 @@ def test_bad_lines_and_noise_are_refused():
         SwathLine(1, (0.0, 1.0), (20.0,))
     with pytest.raises((TypeError, ValueError)):
         SwathLine(True, (0.0, 1.0), (20.0, 20.0))
+
+
+@pytest.mark.parametrize("raw", [bytearray(b"12"), memoryview(b"12")])
+def test_raw_bytes_are_not_soundings(raw):
+    # ASCII 49, 50 are neither measured depths nor offsets in metres.
+    with pytest.raises(ValueError, match="depth_m"):
+        SwathLine(1, [-1, 1], raw)
+    with pytest.raises(ValueError, match="noise_m"):
+        flat_roll_line(20, 0, 1, [-1, 1], 1, noise_m=raw)

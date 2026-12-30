@@ -138,6 +138,13 @@ def test_domain_edges_are_accepted():
     )
 
 
+@pytest.mark.parametrize("buffer", [bytearray(b"0" * 24), memoryview(b"0" * 24)])
+def test_ascii_zero_is_not_48_mwh(buffer):
+    with pytest.raises((ValueError, TypeError)):
+        hourly_cfe_match([10] * 24, buffer)
+    assert hourly_cfe_match([10] * 24, [0] * 24)["matched_mwh"] == 0
+
+
 # F9 (#8241, economics report revision F): the direct sums overflow on long or
 # steeply escalating contracts and returned NaN or inf without an error.
 def test_long_escalating_term_is_finite_by_the_geometric_series():

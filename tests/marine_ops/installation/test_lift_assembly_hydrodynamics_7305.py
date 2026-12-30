@@ -19,10 +19,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
 from digitalmodel.marine_ops.installation.lift_structure_cases import (
+    assembly_drag_moment_nm,
     assembly_lumped_hydrodynamics,
     assembly_rotating_drag,
 )
@@ -168,4 +170,44 @@ def test_rotational_drag_needs_both_vectors(manifold_inputs, key):
     assert result["moment_nm"][0] == pytest.approx(-538.220699)
     del block[key]
     with pytest.raises(ValueError, match=key):
+        assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")
+
+
+@pytest.mark.parametrize("fields", [{}, {"Height": None}, {"Height": float("nan")}])
+def test_full_submergence_needs_no_height(manifold_inputs, fields):
+    _, buoys = manifold_inputs
+    block = next(b for b in buoys if b["Name"] == "Block B")
+    del block["Height"]
+    block.update(fields)
+    hydro = assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")
+    # Block B alone carries x drag, 2357.5 N at (1.7, -1.8, -1) m.
+    assert assembly_drag_moment_nm(hydro, [1, 0, 0]) == pytest.approx([0, -2357.5, 4243.5])
+
+
+@pytest.mark.parametrize("depth, wet, z", [
+    (None, 1.0, -1.0), (-4.0, 0.0, -3.0), (-1.0, 0.5, -2.0), (1.0, 1.0, -1.0),
+])
+def test_f01_block_b_load_point_and_moment(depth, wet, z):
+    # Read the original assembly. Block B is 4 m tall, centred at z = -1 m.
+    # At half immersion its wetted half is centred one metre lower.
+    hydro = assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy", parent_depth_m=depth)
+    assert hydro["lumped_part_count"] == 58
+    block = next(p for p in hydro["lumped_drag_parts"] if p["name"] == "Block B")
+    assert block["proportion_wet"] == pytest.approx(wet, abs=1e-12)
+    assert block["load_point_m"] == pytest.approx([1.7, -1.8, z], abs=1e-12)
+    fx = wet * 0.5 * RHO * 1.15 * 4.0  # only Block B has x drag at 1 m/s
+    assert assembly_drag_moment_nm(hydro, [1, 0, 0]) == pytest.approx(
+        [0.0, z * fx, 1.8 * fx], abs=1e-9)
+
+
+@pytest.mark.parametrize("key", ["CentreOfVolume", "InitialPosition"])
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "bad",
+])
+def test_f01_refuses_invalid_lever_arm(manifold_inputs, key, bad):
+    _, buoys = manifold_inputs
+    block = next(b for b in buoys if b["Name"] == "Block B")
+    block[key][2] = bad
+    with pytest.raises((TypeError, ValueError), match=f"Block B {key}"):
         assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")

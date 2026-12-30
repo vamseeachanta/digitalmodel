@@ -43,5 +43,35 @@
     "change": "Review the plate_buckling adapter and work it by hand: an 800 x 15.000 mm simply supported plate, f_y 355 MPa, 200 MPa longitudinal compression, gamma_M 1.15, DNV-RP-C201 chosen. C201 Sec. 6.2 gives utilisation 0.922 (pass) and the Classification Note 30.1 method as recorded from a legacy workbook 1.057 (fail); the spread of 1.146 is the reduction formula alone, as the two slenderness values differ only by 0.525 against 0.525935. A b/t sweep shows the verdicts agree at 40 and 80; no code change.",
     "date": "2026-12-28",
     "revision": "I"
+  },
+  {
+    "change": "Review the viv adapter and work it by hand on a pinned-pinned 323.9 x 15.9 mm span of 25 m in 0.6 m/s current, gap 0.5 m, damping 0.01, DNV-RP-F105 chosen: EI 37.865 MN m2, m_e 218.632 kg/m, f_n 1.045968 Hz, V_R 1.771014 and K_S 0.255492. In line both rows fail (F105 onset 1.0 / 1.1, utilisation 1.948; C205 onset 1.0, 1.771); cross flow both pass (0.708 and 0.590). The spreads are the onset safety factors alone, 1.1 and 1.2. F8 fixed. Above K_S 1.8 the C205 pure in-line onset is unavailable.",
+    "date": "2026-12-28",
+    "revision": "J"
+  },
+  {
+    "change": "Review the corroded_pipe adapter and work it by hand on a 508 x 12.7 mm pipe with one defect 5.08 mm deep (d/t 0.4) and 254 mm long (z = 10), SMYS 358.5 MPa, SMTS 455 MPa, design factor 0.72, modified B31G chosen: original B31G 11.427 MPa (failure 15.870, M 3), modified 11.661 MPa (failure 16.197, M 2.634), DNV-RP-F101 Part B 11.305 MPa (capacity 17.446, Q 2.025, F1 0.9); spread 1.0315. At MAOP 11.4 MPa only the DNV row fails. At d/t 0.82 both B31G verdicts are withheld (limit 0.80). No defect found; no code change.",
+    "date": "2026-12-28",
+    "revision": "K"
+  },
+  {
+    "change": "Correct the hot-finished S460 curve selection at 440 MPa and document the optional product grade. The S355 example in section 5.3 still uses curve a.",
+    "date": "2026-12-28",
+    "revision": "L"
+  },
+  {
+    "change": "Review the mooring_line_fatigue adapter and work it by hand on one 76 mm stud-link chain, 100 kN tension range, 1e6 cycles a year for 20 years, d_F 0.5, API RP 2SK chosen: API utilisation 0.608 (ORQ breaking strength 4621.447 kN, R 0.021638, N 9.870e7, damage 0.2026, factor 3, pass); DNV-OS-E301 (2008/2009) 1.116 (two-bar area 9072.920 mm2, 11.022 MPa, N 8.962e7, damage 0.2232, gamma_F 5, fail); spread 1.8355, the verdict changes. The 2018 row needs a caller-supplied factor. At d_F 0.9 gamma_F is 6.5. A connecting link has no DNV curve (F202). No defect found; no code change.",
+    "date": "2026-12-29",
+    "revision": "M"
+  },
+  {
+    "change": "Cap chi at 1.0 in Table 2, identify the shell check for the class 4 tube in section 5.3 and correct the EN 1993-1-1 equation references. The calculated utilisations are unchanged.",
+    "date": "2026-12-29",
+    "revision": "N"
+  },
+  {
+    "change": "Separate API tension ratios from E301 stresses when comparing fatigue results. Record Morison shears and their ratios to 13 significant digits for reproducible reports.",
+    "date": "2026-12-29",
+    "revision": "O"
   }
 ]
