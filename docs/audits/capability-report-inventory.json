@@ -48,16 +48,16 @@
       "docs/domains/openfoam/calm-water-resistance-study.html": "c384dafce539fedd11b8f36cece1e231f09adc7a9babfeb067a91a3adbb0c427",
       "docs/reports/padeye-lift-point-analysis.html": "72fa87b7be27807b51dd785441381245bc7ea8398892460154a0ae9163c23959",
       "docs/reports/pipeline-ffs-assessment.html": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
-      "docs/reports/pipeline-ffs-assessment.manifest.json": "3b357ccadbbe47f2def500ce2068a55c66c8189c6129c375567c95eabfacd754",
+      "docs/reports/pipeline-ffs-assessment.manifest.json": "a166764a274889733d3194c4ddce8bd791a7c097996150077fce1fd26cf8660a",
       "docs/subsea/cross_sections/offshore_cross_section_report.html": "2e1a8b71a26797d3a34414e79b6e216b010364d126da79048eadbafb1abfa79b",
       "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
       "examples/workflows/pipeline-ffs-assessment/input.yml": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
       "scripts/cfd/build_calm_water_study.py": "2368f341819b63606155526a892713890a4d0fa91d24ed451b33b63be17509fb",
-      "scripts/reporting/build_pipeline_ffs_report.py": "c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225",
+      "scripts/reporting/build_pipeline_ffs_report.py": "83dc0931a12d588c8e16faa71cf71b978a5142eeb915dd4f325ab4f8ffeb7adc",
       "src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py": "381fc179cec452e7b3cb93a739e372802921e238439f7769d9f9fcf151417695",
       "src/digitalmodel/lifting_lug/report.py": "28e80f9643dd660cdc1e81e9cded3061db0bcb709ab60040939aedad8e3fbdcf",
       "src/digitalmodel/subsea/cross_sections/reporting.py": "a2644995057ad0634ebb8503afb8071b1a67c9118124b277a6292547af25ce0e",
-      "tests/asset_integrity/test_pipeline_ffs_assessment.py": "2c0e4c815341c4c43d2ccb97a8583edcc4c9b41a195ab87794c1efa310c0bc69",
+      "tests/asset_integrity/test_pipeline_ffs_assessment.py": "2b10d6829294fab582741f4fa003d7e7f183752de6a2b43dc556931a2f119bb4",
       "tests/hydrodynamics/diffraction/test_unit_box_benchmark.py": "0de9c11cf8db9e8fa4a156138b3d916f196cff98f36d01c34a66f9f241082e79",
       "tests/hydrodynamics/diffraction/test_unit_box_report_pipeline_labels.py": "43c37403e9b52b2911459ffd2473fdb2dd49dcb449732388a5165bc19325ba55",
       "tests/lifting_lug/test_assessment.py": "ee2d6564528fddbf894022d97baa2b69c825ef0934aa74f8881240ee35265040",
@@ -246,11 +246,11 @@
         "report_path": "docs/reports/pipeline-ffs-assessment.html",
         "source_digests": {
           "docs/reports/pipeline-ffs-assessment.html": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
-          "docs/reports/pipeline-ffs-assessment.manifest.json": "3b357ccadbbe47f2def500ce2068a55c66c8189c6129c375567c95eabfacd754",
+          "docs/reports/pipeline-ffs-assessment.manifest.json": "a166764a274889733d3194c4ddce8bd791a7c097996150077fce1fd26cf8660a",
           "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
           "examples/workflows/pipeline-ffs-assessment/input.yml": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
-          "scripts/reporting/build_pipeline_ffs_report.py": "c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225",
-          "tests/asset_integrity/test_pipeline_ffs_assessment.py": "2c0e4c815341c4c43d2ccb97a8583edcc4c9b41a195ab87794c1efa310c0bc69"
+          "scripts/reporting/build_pipeline_ffs_report.py": "83dc0931a12d588c8e16faa71cf71b978a5142eeb915dd4f325ab4f8ffeb7adc",
+          "tests/asset_integrity/test_pipeline_ffs_assessment.py": "2b10d6829294fab582741f4fa003d7e7f183752de6a2b43dc556931a2f119bb4"
         },
         "test_paths": [
           "tests/asset_integrity/test_pipeline_ffs_assessment.py"
@@ -509,11 +509,11 @@
       "report_path": "docs/reports/pipeline-ffs-assessment.html",
       "source_digests": {
         "docs/reports/pipeline-ffs-assessment.html": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
-        "docs/reports/pipeline-ffs-assessment.manifest.json": "3b357ccadbbe47f2def500ce2068a55c66c8189c6129c375567c95eabfacd754",
+        "docs/reports/pipeline-ffs-assessment.manifest.json": "a166764a274889733d3194c4ddce8bd791a7c097996150077fce1fd26cf8660a",
         "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
         "examples/workflows/pipeline-ffs-assessment/input.yml": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
-        "scripts/reporting/build_pipeline_ffs_report.py": "c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225",
-        "tests/asset_integrity/test_pipeline_ffs_assessment.py": "2c0e4c815341c4c43d2ccb97a8583edcc4c9b41a195ab87794c1efa310c0bc69"
+        "scripts/reporting/build_pipeline_ffs_report.py": "83dc0931a12d588c8e16faa71cf71b978a5142eeb915dd4f325ab4f8ffeb7adc",
+        "tests/asset_integrity/test_pipeline_ffs_assessment.py": "2b10d6829294fab582741f4fa003d7e7f183752de6a2b43dc556931a2f119bb4"
       },
       "test_paths": [
         "tests/asset_integrity/test_pipeline_ffs_assessment.py"

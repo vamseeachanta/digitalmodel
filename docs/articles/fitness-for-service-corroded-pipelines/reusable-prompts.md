@@ -114,19 +114,21 @@ circumferential positions; inspection dates and measurement uncertainty;
 pipe outside diameter, nominal wall, material strengths, design code and
 edition, location class and design factor; design pressure and loads; and
 a corrosion rate, ideally from repeat inspections.
-Reproduce the published measured-scan result first. If my readings are a
-scanned grid, copy scripts/ffs/c3_measured_grid_assessment.py, point it at
-my scan and replace its pipe data, assumptions and rate with mine; keep its
-patch selection, its above-nominal and blank-cell treatment, and the check
-that the blank-cell fill changes no result, and report each. Otherwise copy
-examples/workflows/pipeline-corroded-defect-screen/synthetic.yml, replace
+Reproduce the published measured-scan result first. For a new scan use
+the current scripts/ffs/c3_measured_grid_assessment.py and matching report
+builder. Record the revision. Point a copy at my scan and replace its pipe
+data, assumptions and rate with mine. Report the patch bounds, wall cap
+and whether the fill changes the decision. Count only measured cells for
+sufficiency. For a single column supply an independently measured width
+with --width-mm. For the synthetic workflow, copy
+examples/workflows/pipeline-corroded-defect-screen/synthetic.yml and replace
 its pipe data and grid with mine, keeping the field names and units.
 In examples/workflows/pipeline-ffs-assessment/input.yml set the first
 section's path to the copy and update its sha256_lf with the SHA-256
 digest of the copied bytes after converting CRLF to LF. Set the top-level
 corrosion_rate_in_per_yr in that assessment file to my rate in inches per
-year. The rate applies to both sections. Report allowable pressure separately from failure
-pressure, and state the factor applied to each method. Check the reduced
+year. The rate applies to both sections. Report allowable pressure separately
+from failure pressure and state each method's factor. Check the reduced
 local-loss rating against design pressure and the strength factor against
 its allowable value. Project life at half, one and two times my rate.
 Check the applicability limits of API 579-1 Part 5 for my case, and any
