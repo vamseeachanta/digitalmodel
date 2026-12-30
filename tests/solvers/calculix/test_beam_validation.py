@@ -229,10 +229,10 @@ def test_section_blanks_preserve_existing_deck(tmp_path, shape, target, dims):
 
 @pytest.mark.parametrize("shape", [
     "", " ", " \t ", "\n", None, 1, np.int32(1), True, b"CIRC", float("nan"),
-    "CI,RC", "CIRC\n*STEP", "RECT2",
+    "CI,RC", "CIRC\n*STEP", "RECT2", "CIR", "NaN", " c i r ", "CıRC",
 ])
 def test_empty_or_malformed_shape_rejected_before_section_is_stored(tmp_path, shape):
-    # CalculiX 2.24 manual p. 122: *BEAM SECTION requires SECTION=<shape>.
+    # CalculiX 2.24, §7.3, p. 411 enumerates the five SECTION names.
     writer = mixed_writer()
     destination = tmp_path / "deck.inp"
     destination.write_bytes(b"original deck")
@@ -241,3 +241,61 @@ def test_empty_or_malformed_shape_rejected_before_section_is_stored(tmp_path, sh
         writer.add_beam_section("EBEAM_B32", "MAT", shape, (.05,))
     assert pickle.dumps(vars(writer)) == state
     assert destination.read_bytes() == b"original deck"
+
+
+@pytest.mark.parametrize("field", ["elset", "material", "dimensions", "direction"])
+@pytest.mark.parametrize("value", [
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1+2j, "bad,*STEP",
+])
+def test_bad_beam_field_leaves_writer_unchanged(field, value):
+    writer = mixed_writer()
+    state = pickle.dumps(vars(writer))
+    fields = dict(elset="EBEAM_B32", material="MAT", section_type="CIRC", dimensions=(.05,))
+    if field == "direction":
+        value = (0, value, 1)
+    elif field == "dimensions":
+        value = (value,)
+    fields[field] = value
+    with pytest.raises((TypeError, ValueError)):
+        writer.add_beam_section(**fields)
+    assert pickle.dumps(vars(writer)) == state
+
+
+@pytest.mark.parametrize("invalid", [
+    {"dimensions": ()}, {"dimensions": (-1,)}, {"dimensions": (0,)},
+    {"section_type": "GENERAL", "dimensions": (-1, 2, -1, 3, .8)},
+    {"dimensions": np.ma.masked_all((2, 1))},
+    {"direction": (0, 0)}, {"direction": (0, 0, 0)},
+    {"direction": np.ma.masked_all(3)},
+])
+def test_invalid_beam_arrays_are_rejected(invalid):
+    fields = dict(elset="EBEAM_B32", material="MAT", section_type="CIRC", dimensions=(.05,))
+    with pytest.raises(ValueError):
+        mixed_writer().add_beam_section(**(fields | invalid))
+
+
+def test_normalized_beam_uses_validated_values(tmp_path):
+    writer = mixed_writer()
+    diameter = np.array([2], dtype=np.int32)
+    direction = np.array([0, -1, 0], dtype=np.int32)
+    writer.add_beam_section("EBEAM_B32", "MAT", " cI\trc ", diameter, direction)
+    diameter[0] = 0
+    direction[1] = 0
+    text = writer.write(tmp_path / "deck.inp").read_text()
+    assert "SECTION=CIRC\n2.0\n0.0, -1.0, 0.0\n" in text
+
+
+@pytest.mark.parametrize("shape,dimensions", [
+    ("box", (1, 2, .1, .1, .1, .1)),
+    ("general", (1, 2, -1, 3, .8)),
+])
+def test_recognized_section_names_keep_registered_user_material(shape, dimensions):
+    # Check storage only. GENERAL requires U1 at the solver.
+    writer = mixed_writer()
+    writer.add_user_material("@LIB_MAT", (1,))
+    writer.add_beam_section("GROUP", "@LIB_MAT", shape, dimensions)
+    section = writer._beam_sections[-1]
+    assert section["section_type"] == shape.upper()
+    assert section["material"] == "@LIB_MAT"
+    assert section["dimensions"] == dimensions

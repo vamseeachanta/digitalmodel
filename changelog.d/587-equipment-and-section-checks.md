@@ -1,1 +1,1 @@
-- Reject ambiguous equipment ratings, coarse fillets, masked signal samples and incompatible or empty beam section shapes. Show bend radii only on rendered arcs and document how riser pressure affects tension and hydrostatic head.
+- Require at least eight points per rounded corner. Reject ambiguous equipment ratings, masked signal samples and unknown or incompatible beam sections. Show bend radii only on rendered arcs and document how riser pressure affects tension and hydrostatic head.

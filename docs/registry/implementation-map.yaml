@@ -46630,35 +46630,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/inp_writer.py
   symbol: INPWriter._write_solid_sections
-  line: 451
+  line: 478
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/inp_writer.py
   symbol: INPWriter._validate_element_types
-  line: 457
+  line: 484
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/inp_writer.py
   symbol: INPWriter._validate_solid_sections
-  line: 469
+  line: 496
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/inp_writer.py
   symbol: INPWriter._validate_shell_sections
-  line: 511
+  line: 538
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/inp_writer.py
   symbol: INPWriter._validate_pressures
-  line: 552
+  line: 579
   families:
   - *a7fa80f5c67
   disposition: needs_review

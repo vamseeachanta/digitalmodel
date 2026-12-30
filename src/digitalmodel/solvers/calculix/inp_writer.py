@@ -275,12 +275,15 @@ class INPWriter:
         """Add a beam section definition.
 
         Args:
-            elset: Element set name for the beam elements.
-            material: Material name (must match an add_material call).
-            section_type: Cross-section shape — RECT, CIRC, PIPE, etc.
-            dimensions: Section dimensions tuple (depends on section_type).
+            elset: Beam element set identifier (letters, digits and underscores,
+                starting with a letter).
+            material: Identifier in the same format or a registered user material.
+            section_type: RECT, CIRC, PIPE, BOX or GENERAL in ASCII letters.
+                Whitespace is removed and case is ignored.
+            dimensions: Nonempty vector of finite real section parameters.
+                Physical dimensions must be positive. GENERAL allows signed I12.
                 RECT: (width, height), CIRC: (diameter,), PIPE: (outer_r, thickness).
-            direction: Normal direction vector for the beam cross-section.
+            direction: Three finite real components of a nonzero direction vector.
 
         CIRC takes a diameter, not a radius; values are serialized unchanged.
         PIPE retains outer radius and wall thickness. Issue #1676's approved
@@ -289,22 +292,36 @@ class INPWriter:
         compatibility policy. PIPE requires B32R: construct the writer with
         quadratic_beam_type="B32R" and quadratic beam elements.
 
-        section_type must be text naming a shape in ASCII letters; blanks are
-        removed and case is ignored. Empty, blank-only, non-text or other text
-        is refused here, before anything is stored, because the CalculiX 2.24
-        manual (*BEAM SECTION, p. 122) requires SECTION=<shape>.
+        Shape names follow CalculiX 2.24, §7.3, pp. 411–412. The caller supplies
+        the parameters for that shape and a compatible element type (U1 for
+        GENERAL). Only CIRC and PIPE have element checks at write time.
         """
-        shape = ("".join(section_type.split()).upper()
-                 if isinstance(section_type, str) else "")
-        if not re.fullmatch(r"[A-Z]+", shape):
+        name = "".join(section_type.split()) if isinstance(section_type, str) else ""
+        shape = name.upper()
+        if not name.isascii() or shape not in {"RECT", "CIRC", "PIPE", "BOX", "GENERAL"}:
             raise ValueError(
-                f"Beam section shape must be letters such as RECT, CIRC or PIPE; got {section_type!r}")
+                f"Unknown beam section shape {section_type!r}. Expected RECT, CIRC, PIPE, BOX or GENERAL"
+            )
+        values = finite_values("dimensions", dimensions)
+        if values.ndim != 1 or not values.size:
+            raise ValueError("dimensions must be a nonempty vector")
+        # The third GENERAL parameter is the signed product of inertia I12.
+        nonpositive = values <= 0
+        if shape == "GENERAL" and values.size >= 3:
+            nonpositive[2] = False
+        if nonpositive.any():
+            raise ValueError("Section dimensions must be positive")
+        vector = finite_values("direction", direction)
+        if vector.shape != (3,) or not vector.any():
+            raise ValueError("direction must be a nonzero three-component vector")
+        if not isinstance(material, str) or material not in {m["name"] for m in self._materials}:
+            _name(material)
         self._beam_sections.append({
-            "elset": elset,
+            "elset": _name(elset),
             "material": material,
             "section_type": shape,
-            "dimensions": dimensions,
-            "direction": direction,
+            "dimensions": tuple(values.tolist()),
+            "direction": tuple(vector.tolist()),
         })
 
     def add_step(self, step_type: str = "static", description: str = "", *,

@@ -14,9 +14,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from functools import cache
 from inspect import signature
-from math import isfinite
-from numbers import Integral, Real
+from numbers import Integral
 from typing import Optional
+
+from digitalmodel.common.validate import finite, non_negative, positive
 
 
 @cache
@@ -74,10 +75,12 @@ def compute_section_properties(
 ) -> SectionProperties:
     """Dispatch explicit shape selectors with plain millimetre numbers or Pint quantities.
 
-    Dimensions and options match the selected compute_* wrapper. Mesh size is
-    an area in mm^2; n/n_r must be integers, excluding booleans.
-    Rounded corners require at least four points per quarter circle.
-    The input mapping is copied.
+    Supply a mapping with the selected wrapper's dimensions and options.
+    Lengths and mesh area (mm^2) are positive, radii are nonnegative and
+    polygon coordinates may have either sign. All must be finite real scalars.
+    Point counts are integers. Rounded corners require at least eight points
+    per quarter circle. Sharp corners allow zero. Omit label or use nonblank
+    text. The input mapping is copied.
     Pint lengths and areas are converted. Elastic sx/sy use positive fibres,
     which need not govern for asymmetric sections. See the sections API guide.
 
@@ -99,33 +102,40 @@ def compute_section_properties(
     signature(wrapper).bind(**arguments)
     for name, value in arguments.items():
         if name == "label":
-            if value is not None and not isinstance(value, str):
-                raise TypeError("label must be a string or None")
+            if not isinstance(value, str) or not value.strip():
+                raise TypeError("label must be a nonblank string")
         elif section_type == "custom" and name in {"points", "holes"}:
             continue  # compute_custom checks every coordinate.
-        elif name in {"n", "n_r"} and not isinstance(value, Integral):
-            raise TypeError(f"{name} must be an integer point count")
-        else:
-            value = arguments[name] = _in_mm(value, name, "mm^2" if name == "mesh_size" else "mm")
+        elif name in {"n", "n_r"}:
+            if not isinstance(value, Integral):
+                raise TypeError(f"{name} must be an integer point count")
             try:
-                valid_number = (
-                    not isinstance(value, bool) and not hasattr(value, "units")
-                    and isinstance(value, Real) and isfinite(value)
-                )
-            except OverflowError:
-                valid_number = False
-            if not valid_number:
-                raise TypeError(
-                    f"{name} must be a finite plain number (mm; mesh_size in mm^2) "
-                    "or a Pint quantity"
-                )
+                finite(name, value)
+            except ValueError as exc:
+                raise TypeError(f"{name} must be a finite integer point count") from exc
+            arguments[name] = int(value)
+        else:
+            unit = "mm^2" if name == "mesh_size" else "mm"
+            value = _in_mm(value, name, unit)
+            try:
+                check = non_negative if name in {"r", "r_out", "r_r", "r_t"} else positive
+                arguments[name] = check(name, value)
+            except ValueError as exc:
+                raise TypeError(str(exc)) from exc
     return wrapper(**arguments)
 
 
 def _check_fillet_points(n_r: int, *radii: float) -> None:
-    # Fewer than three segments can distort even the gross area and moduli.
-    if n_r < 4 and any(radii):
-        raise ValueError("n_r must be at least 4 for a nonzero radius")
+    """Require a nonnegative integer count and finite nonnegative radii in mm."""
+    if not isinstance(n_r, Integral):
+        raise TypeError("n_r must be an integer point count")
+    count = non_negative("n_r", n_r)
+    # Check every radius, even when the first one is already nonzero.
+    largest = max(non_negative("radius", radius) for radius in radii)
+    # Use the lowest rounded-section default. Four points overstate Sx by
+    # 1.65% for the 20 mm I-section fillets in test_sections_dispatch.
+    if largest > 0 and count < 8:
+        raise ValueError("n_r must be at least 8 for a nonzero radius")
 
 
 def _analyze_section(geom, label: str, section_type: str, mesh_size: float) -> SectionProperties:
@@ -354,14 +364,18 @@ def compute_tee(
 
 
 def _in_mm(value: object, name: str, unit: str) -> object:
-    """Return a Pint quantity as its magnitude in ``unit``; pass anything else through."""
+    """Convert a real Pint length or area, or pass through a unitless value."""
     import pint
 
     if not isinstance(value, pint.Quantity):
+        if hasattr(value, "units"):
+            raise TypeError(f"{name} must be a plain number or a Pint quantity")
         return value
     try:
+        # Scaling can turn a NumPy boolean into an ordinary float.
+        finite(name, value.magnitude)
         return value.to(unit).magnitude
-    except pint.DimensionalityError as error:
+    except (ValueError, pint.DimensionalityError) as error:
         raise TypeError(f"{name} must be convertible to {unit}: {error}") from error
 
 
@@ -372,14 +386,14 @@ def _ring(points: object, name: str) -> list[tuple[float, float]]:
         raise TypeError(message)
     ring = []
     for point in points:
-        if not isinstance(point, Sequence) or isinstance(point, str) or len(point) != 2:
+        if (not isinstance(point, Sequence) or isinstance(point, (str, bytes, bytearray))
+                or len(point) != 2):
             raise TypeError(message)
-        point = [_in_mm(value, name, "mm") for value in point]
-        for value in point:
-            if (isinstance(value, bool) or hasattr(value, "units")
-                    or not isinstance(value, Real) or not isfinite(value)):
-                raise TypeError(message)
-        ring.append((float(point[0]), float(point[1])))
+        try:
+            x, y = (finite(name, _in_mm(value, name, "mm")) for value in point)
+        except (TypeError, ValueError) as exc:
+            raise TypeError(message) from exc
+        ring.append((x, y))
     return ring
 
 
