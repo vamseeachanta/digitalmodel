@@ -77,6 +77,8 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field
+from itertools import combinations
+from numbers import Integral
 from typing import Dict, List, Sequence, Tuple
 
 from digitalmodel.common import validate
@@ -538,28 +540,6 @@ class CapResult:
         return records
 
 
-def _contains_coplanar_loop(outer: BoundaryLoop, inner: BoundaryLoop, tol: float) -> bool:
-    """Test one inner vertex in the dominant projection of two planar rims."""
-    points = outer.vertices
-    normal = _newell_normal(points)
-    norm = math.hypot(*normal)
-    if not norm:
-        return False  # triangulate_loop reports the degenerate rim
-    for point in (*points, *inner.vertices):
-        distance = sum(n * (v - o) for n, v, o in zip(normal, point, points[0]))
-        if abs(distance) > tol * norm:
-            return False
-    axis = max(range(3), key=lambda k: abs(normal[k]))
-    i, j = (axis + 1) % 3, (axis + 2) % 3
-    x, y = inner.vertices[0][i], inner.vertices[0][j]
-    inside = False
-    for a, b in zip(points, points[1:] + points[:1]):
-        if (a[j] > y) != (b[j] > y):
-            if x < a[i] + (b[i] - a[i]) * (y - a[j]) / (b[j] - a[j]):
-                inside = not inside
-    return inside
-
-
 def cap_boundary_loops(
     tris: Sequence[Tri],
     *,
@@ -568,6 +548,12 @@ def cap_boundary_loops(
     quantise: int = DEFAULT_QUANTISE,
 ) -> CapResult:
     """Close every open boundary of ``tris``, above the waterline only.
+
+    Supply triangles of three finite real XYZ points in metres, a finite real
+    waterline in metres, a Boolean opt-in and a nonnegative integer number of
+    decimal places for edge matching. Independent caps require axis-aligned
+    bounds separated by more than one matching step on at least one axis.
+    This can exclude disjoint openings with overlapping bounds.
 
     ``waterline_z`` is required, not optional. A capper that did not know where
     the water is could not enforce the one rule that keeps the reported
@@ -579,10 +565,17 @@ def cap_boundary_loops(
     was used, because from that point on the reported displacement includes
     volume the client's surface did not describe.
     """
-    tris = [tuple(tri) for tri in tris]  # type: ignore[misc]
     waterline_z = validate.finite("waterline_z", waterline_z)
     if not isinstance(allow_below_waterline, bool):
         raise ValueError("allow_below_waterline must be boolean")
+    validate.non_negative("quantise", quantise)
+    if not isinstance(quantise, Integral):
+        raise ValueError("quantise must be an integer")
+    quantise = int(quantise)
+    vertices = validate.finite_values("tris", tris)
+    if vertices.shape != (0,) and vertices.shape[1:] != (3, 3):
+        raise ValueError("tris must contain triangles of three XYZ points")
+    tris = [tuple(map(tuple, tri)) for tri in vertices.tolist()]
     loops = find_boundary_loops(tris, quantise=quantise)
     if not loops:
         return CapResult(
@@ -610,12 +603,20 @@ def cap_boundary_loops(
             "includes volume the source surface did not describe."
         )
 
+    # Float32 rounding can put a moonpool rim on both sides of the deck
+    # plane. Every triangle stays within its rim's box, even on a sloping
+    # deck. Require separation before making any independent lids.
+    step = 10.0 ** -quantise
+    for (lo, hi), (low, high) in combinations((loop.bbox for loop in loops), 2):
+        if all(max(a, c) - min(b, d) <= step for a, b, c, d in zip(lo, hi, low, high)):
+            raise CapTriangulationError(
+                "cannot separate the rim bounding boxes. Repair nested loops "
+                "with a cap that preserves holes."
+            )
+
     cap: List[Tri] = []
     per_loop: List[int] = []
     for loop in loops:
-        for other in loops:
-            if other is not loop and _contains_coplanar_loop(loop, other, 10.0 ** -quantise):
-                raise CapTriangulationError("nested coplanar loops require a cap with holes")
         piece = triangulate_loop(loop)
         cap.extend(piece)
         per_loop.append(len(piece))
