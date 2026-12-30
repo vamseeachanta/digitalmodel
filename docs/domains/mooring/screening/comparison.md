@@ -24,6 +24,7 @@ no original figure is promoted to an engineering result.
 | R14 | 2026-12-24 | The source pin of the simplified catenary module is refreshed for #6473: its solvers now refuse NaN, infinite, boolean and non-numeric input. This record passes only finite force, weight and depth values; the five static line solutions and acceptance criteria are unchanged. Python 3.12.16 replaces 3.12.15 as run metadata only. |
 | R15 | 2026-12-27 | The source pin of the simplified catenary module is refreshed for #7846 (finding F2): solve_catenary_dict now refuses a q or X given with F that the force route does not reproduce within 0.0005 m. This record calls the force-based solver directly with no q or X; the five static line solutions and acceptance criteria are unchanged. Python 3.12.3 replaces 3.12.16 as run metadata only. |
 | R16 | 2026-12-29 | The simplified catenary solver now checks both supplied angles against the force solution (#7846). The five static lines use force, weight and depth alone. Their results and criteria are unchanged. The run used Python 3.12.14. |
+| R17 | 2026-12-30 | The simplified catenary solver validates angles before converting their datum. The five static lines use the force route and their solutions and criteria are unchanged. The run used Python 3.12.15. |
 
 | Source row or quantity | Original illustrative value | Computed replacement or removal | Reason |
 | --- | --- | --- | --- |
