@@ -59,8 +59,8 @@ def checkout(root, head):
 def fragment(root, changed, name, entry):
     from scripts import changelog_fragments as fragments
 
-    existing = sorted(p for p in changed if p.startswith("changelog.d/")
-                      and Path(p).name not in fragments.NOT_FRAGMENTS and (root / p).is_file())
+    candidates = fragments.fragment_paths(root / "changelog.d")
+    existing = sorted(set(changed).intersection(p.relative_to(root).as_posix() for p in candidates))
     if name is None and entry is None and existing:
         for path in existing:
             fragments.read_fragment(root / path)
@@ -270,6 +270,8 @@ def prepare(args, work):
                "--selection", selection, "--junit", work / "junit.xml", "--out", result, check=False)
     if gate.returncode:
         print(gate.stdout, gate.stderr, file=sys.stderr)
+    if root == ROOT and (git(ROOT, "status", "--porcelain") or resolve("HEAD") != head):
+        raise ValueError("checkout changed during fast gate")
     outcome = json.loads(result.read_bytes())
     print(f"- Fast gate {outcome['verdict']}, JUnit " + json.dumps(outcome["junit"], sort_keys=True))
     if outcome["selected_count"] != len(plan["selected"]):

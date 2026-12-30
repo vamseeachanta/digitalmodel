@@ -277,9 +277,7 @@ def assert_commissioning_oracle(cm):
     assert cm["below_limit"] == {"passed": 0, "failed": 1, "not_run": 5, "errors": []}
     assert cm["below_limit_punch"] == [
         "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"]
-    # F20 (open): two results for one step are both counted, with no error.
-    assert cm["f20_duplicate"] == {"passed": 1, "failed": 1, "not_run": 5, "errors": []}
-    assert sum(cm["f20_duplicate"][k] for k in ("passed", "failed", "not_run")) == 7
+    assert cm["f20_duplicate"] == "ValueError: duplicate result for FAT-001"
 
 
 def test_commissioning_oracle_on_committed_and_replayed_results():
@@ -317,8 +315,8 @@ def assert_ems_oracle(em):
     assert up["unserved_kw"] == pytest.approx(180.0, rel=1e-12)
     assert em["f21_nan_load"] == em["f21_negative_load"] == "ValueError: load_kw must be finite and >= 0"
     assert em["f21_boolean_load"] == "ValueError: load_kw must be a real number"
-    # F22 (open): the 30 kW BESS asset rating is not used; the 50 kW controller limit governs.
-    assert em["inputs"]["f22_bess_asset_kw"] == 30.0 and em["f22_bess_dispatch_kw"] == 50.0
+    # F22: min(600 - 300 remaining, 50 controller, 30 asset) = 30 kW.
+    assert em["inputs"]["f22_bess_asset_kw"] == 30.0 and em["f22_bess_dispatch_kw"] == 30.0
 
 
 def test_ems_oracle_on_committed_and_replayed_results():
@@ -338,7 +336,7 @@ def test_report_records_revision_q():
     q = next(c for c in changes if c["revision"] == "Q")
     assert "F21" in q["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "<b>F21, fixed in revision Q.</b>" in text and "<b>F22, open.</b>" in text
+    assert "<b>F21, fixed in revision Q.</b>" in text and "<b>F22, fixed in revision U.</b>" in text
     assert "[H22]" in text and "Table 5f." in text
     assert "Revision Q reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
 
@@ -458,7 +456,7 @@ def assert_goose_oracle(go):
     issues = go["bind_app_id_and_missing"]["issues"]
     assert len(issues) == 3 and issues[0].startswith("app_id mismatch")
     assert issues[1:] == [missing, f"input 't' is not an attribute of dataset '{ref}'"]
-    assert go["app_id_above_range"] == "ValueError: app_id must be in range 0x0000–0x3FFF, got 0x4000"
+    assert go["app_id_above_range"] == "ValueError: app_id must be an integer in range 0x0000–0x3FFF"
     # F23 (open): retransmission times are not checked.
     assert go["f23_min_above_max"] == go["f23_zero_min"] == "accepted"
 
@@ -563,7 +561,10 @@ def test_lolp_counting_one_unit_out_fails_oracle():
 
 def test_report_records_revision_t():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "T" and "critical_power_capacity" in changes[-1]["change"]
+    (rev_t,) = [c for c in changes if c["revision"] == "T"]
+    assert "critical_power_capacity" in rev_t["change"]
+    (rev_u,) = [c for c in changes if c["revision"] == "U"]
+    assert "F20" in rev_u["change"] and "F22" in rev_u["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "[H25]" in text and "Table 5i." in text
     assert "Revision T reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
