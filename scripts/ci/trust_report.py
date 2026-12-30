@@ -30,6 +30,7 @@ CRITERIA = ("At least 20 eligible merged PRs", "No P1 at a frozen head",
 PROVIDERS = r"Codex|Claude|Gemini|Agy|Hermes"
 TRAILER = re.compile(rf"^Co-Authored-By:\s*({PROVIDERS})\b", re.I | re.M)
 BYLINE = re.compile(rf"^(?:Implemented by\s+|Provider:\s*)({PROVIDERS})\b", re.I | re.M)
+FENCE_PLACEHOLDER = "[fenced block removed]"
 VERDICT = re.compile(r"^([\w-]+) review \((first provider|second provider|post-merge)\) at "
                      r"([a-f0-9]{7,40}):\s*(FAIL|CHANGES[- ]REQUESTED|PASS)\b", re.I)
 
@@ -136,18 +137,22 @@ def judgments(pr, as_of):
 
 
 def outside_fences(text):
-    """Ignore literal Markdown blocks, including unclosed and longer fences."""
+    """Ignore literal Markdown blocks, including unclosed and longer fences.
+
+    Each removed block leaves a placeholder line, so a byline label before
+    the block cannot reach a provider name after it across whitespace.
+    """
     closing = None
     lines = []
     for line in text.splitlines():
         if closing:
             if closing.fullmatch(line):
                 closing = None
-        elif match := re.match(r"^ {0,3}(`{3,}(?!`)|~{3,})(.*)$", line):
-            fence, info = match.groups()
-            if fence[0] == "`" and "`" in info:
-                continue
-            closing = re.compile(r" {0,3}" + fence + fence[0] + r"*[ \t]*")
+        elif (match := re.match(r"^ {0,3}(`{3,}(?!`)|~{3,})(.*)$", line)) and not (
+            match[1][0] == "`" and "`" in match[2]
+        ):
+            closing = re.compile(r" {0,3}" + match[1] + match[1][0] + r"*[ \t]*")
+            lines.append(FENCE_PLACEHOLDER)
         else:
             lines.append(line)
     return "\n".join(lines)

@@ -238,3 +238,16 @@ def test_fenced_provider_examples_are_not_evidence(fence):
     assert tool.normalize_pulls(data)[0]["provider"] == "Codex"
     pr.update(body="", commits=[[head, "Work\n\n" + example]])
     assert tool.normalize_pulls(data)[0]["provider"] is None
+
+
+@pytest.mark.parametrize("body", [
+    "Provider:\n```text\nUnknown\n```\nCodex reviewed the change.",
+    "Implemented by\n~~~\nnobody\n~~~\nCodex reviewed the change.",
+    "Provider:\n```Unknown```\nCodex reviewed the change.",
+])
+def test_removed_fence_does_not_join_a_label_to_later_text(body):
+    head = "a" * 40
+    pr = dict(number=1, author="author", head=head, ref="ci/fix", base="main",
+              body=body, updated=day(3), opened=day(1), merged=day(4),
+              commits=[[head, "Work"]], reviews=[], comments=[])
+    assert tool.normalize_pulls(dict(as_of=day(10), pulls=[pr]))[0]["provider"] is None

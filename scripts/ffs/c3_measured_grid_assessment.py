@@ -46,6 +46,7 @@ from digitalmodel.asset_integrity.corroded_pipe import (
     ASME_B318_CLASS1_SAFETY_FACTOR,
 )
 from digitalmodel.asset_integrity.dnv_rp_f101 import SMTS_PSI
+from digitalmodel.common.validate import non_negative_values, real_values
 
 MM_PER_IN = 25.4
 PSI_PER_MPA = 145.0377
@@ -120,10 +121,38 @@ def prepare(grid_mm, window, blank="row-minimum"):
     return patch, blanks, above
 
 
-def section_inputs(patch_mm, name, width_mm):
-    positions_in = [i * AXIAL_PITCH_MM / MM_PER_IN for i in range(patch_mm.shape[0])]
-    # Both ends must include a measured row outside the selected loss run.
+def length_confirmed(raw_mm):
+    """True when measured readings bound the loss run at both window ends.
+
+    ``raw_mm`` is the window as scanned, at least two rows by one column:
+    NaN marks an unmeasured cell; every other entry must be a finite reading
+    of at least zero millimetres. Booleans, complex, time, text, masked and
+    infinite entries are refused, and so is an object array, because its
+    None cells would read as blanks. At each end, every measured reading of the
+    end row must be at or above the flaw threshold, and each column whose
+    neighbouring row inside the run holds a measured flaw reading must hold a
+    measured reading in the end row. A reading elsewhere in the end row does
+    not stand in for the cell directly beyond the loss.
+    """
+    if np.asarray(raw_mm).dtype == object:
+        raise TypeError("raw_mm must be a numeric array; mark blanks with NaN")
+    raw = real_values("raw_mm", raw_mm)
+    if raw.ndim != 2 or raw.shape[0] < 2 or raw.shape[1] < 1:
+        raise ValueError("raw_mm must be a window of at least two rows")
+    measured = ~np.isnan(raw)
+    non_negative_values("raw_mm readings", raw[measured])
     threshold = NOMINAL_WT_IN * MM_PER_IN * (1 - FLAW_LOSS)
+    for end, inner in ((0, 1), (-1, -2)):
+        if not measured[end].any() or (raw[end][measured[end]] < threshold).any():
+            return False
+        flaw_inside = measured[inner] & (np.where(measured[inner], raw[inner], np.inf) < threshold)
+        if (flaw_inside & ~measured[end]).any():
+            return False
+    return True
+
+
+def section_inputs(patch_mm, name, width_mm, confirmed):
+    positions_in = [i * AXIAL_PITCH_MM / MM_PER_IN for i in range(patch_mm.shape[0])]
     return {
         "component_id": name,
         "data_origin": "measured UT C-scan, anonymized; see the fixture README",
@@ -138,7 +167,8 @@ def section_inputs(patch_mm, name, width_mm):
         "axial_design_factor": ASME_B318_CLASS1_DESIGN_FACTOR,
         "axial_positions_in": positions_in,
         "circumferential_width_in": width_mm / MM_PER_IN,
-        "length_confirmed": bool((patch_mm[[0, -1]] >= threshold).all()),
+        # From the scan as measured, not the filled patch (length_confirmed).
+        "length_confirmed": bool(confirmed),
         "grid": (patch_mm / MM_PER_IN).tolist(),
     }
 
@@ -239,8 +269,15 @@ def main():
             parser.error("--width-mm applies only to a single-column defect")
         width_mm = (right - left) * math.pi * NOMINAL_OD_IN * MM_PER_IN / CIRC_STATIONS
 
+    raw_window = grid_mm[top : bottom + 1, left : right + 1]
+    try:
+        # A one-row window lies on both scan edges, so its length is open.
+        confirmed = raw_window.shape[0] > 1 and length_confirmed(raw_window)
+    except ValueError as error:
+        parser.error(str(error))
+
     def evaluate(patch):
-        data = section_inputs(patch, "Measured section", width_mm)
+        data = section_inputs(patch, "Measured section", width_mm, confirmed)
         return summary(run(builder, data, RATE_MM_PER_YR, measured_mask))
 
     patch, blanks, above = prepare(grid_mm, window)

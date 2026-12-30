@@ -13,6 +13,7 @@ from functools import lru_cache
 from html.parser import HTMLParser
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -900,7 +901,50 @@ def test_adaptation_uses_assessment_rate_and_input_digest(tmp_path):
 def test_article_distinguishes_pressure_factors_from_capacity():
     note = (ARTICLE / "method-and-data.md").read_text().split("5. DNV-RP-F101,")[1].split("\n6.")[0]
     assert "capacity" in note and "January 2015" in note
-    assert "October 2010" in note and "8.2" in note and "assumed" in note
+    assert "October 2010" in note and "8.2" in note
+    assert "Section 8.2; that clause is assumed" in note
+    assert "Equivalence to January 2015 is also assumed" in note
     method = next(row for row in builder.evaluate(ROOT)["sections"][0]["strength"]["methods"]
                   if row["method"] == "DNV-RP-F101")
     assert method["allowable_pressure_psi"] == pytest.approx(0.648 * method["capacity_pressure_psi"])
+
+
+@pytest.mark.parametrize("cells", [[(254, 57)], [(254, 57), (250, 57)]])
+def test_missing_reading_beyond_the_loss_does_not_confirm_length(assess_scan, cells):
+    grid, assess = assess_scan
+    grid = grid.iloc[:255].copy()
+    for cell in cells:
+        grid.iloc[cell] = np.nan
+    result = assess(grid)["measured"]
+    assert result["decision"] == "escalate"
+    assert "DEFECT_LENGTH_UNCONFIRMED" in result["applicability"]["flags"]
+
+
+def test_full_scan_length_bounded_by_measured_readings(assess_scan):
+    grid, assess = assess_scan
+    result = assess(grid)["measured"]
+    assert result["decision"] == "accept"
+    assert result["rsf"] == pytest.approx(0.934325, abs=1e-6)
+
+
+def test_length_confirmed_input_domain():
+    from scripts.ffs.c3_measured_grid_assessment import length_confirmed
+
+    sound = np.full((3, 2), 22.0)
+    sound[1, 0] = 15.0
+    assert length_confirmed(sound)
+    assert length_confirmed(sound.astype(np.int32))
+    gap = sound.copy()
+    gap[0, 0] = np.nan
+    assert not length_confirmed(gap)
+    gap[0, 1] = np.nan
+    assert not length_confirmed(gap)
+    for bad in (np.where(sound > 0, True, False), sound.astype(complex),
+                np.ma.masked_array(sound, mask=sound < 20), sound[:1],
+                np.array([[np.inf, 22.0], [15.0, 22.0], [22.0, 22.0]]),
+                np.array([[-1.0, 22.0], [15.0, 22.0], [22.0, 22.0]]),
+                np.array([[None, 22.0], [15.0, 22.0], [22.0, 22.0]]),
+                np.array([["22", "22"], ["15", "22"], ["22", "22"]]),
+                np.full((3, 2), np.timedelta64(1, "s"))):
+        with pytest.raises((TypeError, ValueError)):
+            length_confirmed(bad)
