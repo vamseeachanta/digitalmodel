@@ -536,10 +536,11 @@ def test_group_arrival_spread_does_not_establish_a_prediction_horizon():
     # At the downstream edge the fastest group crosses the observed interval first.
     waves = [WaveComponent(w, 1.0, 0.0, 0.0) for w in (0.5, 1.25)]
     fastest_transit = 1000 * 2 * 0.5 / 9.80665
-    assert dpz_horizon(waves, aperture=1000) == pytest.approx(1.5 * fastest_transit)
+    assert dpz_horizon(waves, aperture=1000) == pytest.approx(fastest_transit)
     for name in ("index.html", "changes.json", "README.md"):
         text = (REPORT / name).read_text(encoding="utf-8")
         assert "group-arrival time spread" in text
         assert "predictable-zone width" not in text
     section = (REPORT / "index.html").read_text(encoding="utf-8").split("<h3>5.4")[1].split("</p>")[0]
+    assert "upstream aperture ending at the target" in section
     assert "prediction horizon" in section and "NOT_EVALUATED" in section
