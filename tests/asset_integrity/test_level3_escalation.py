@@ -3,6 +3,7 @@
 """Tests for digitalmodel.asset_integrity.assessment.level3_escalation."""
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.asset_integrity.applicability import Applicability
@@ -203,6 +204,25 @@ def test_numpy_flaw_indicators_match_python_booleans(field, limit, expected):
 def test_applicability_requires_true_boolean_and_no_flags(record, ok, flags, expected):
     result = {**l2(), "applicability": record(ok=ok, flags=flags)}
     assert should_escalate_to_level3(l1(), result)[0] is expected
+
+
+@pytest.mark.parametrize("duration", [np.timedelta64(1, "ns"), np.timedelta64("NaT")])
+def test_duration_cannot_establish_strength_or_a_floor(duration):
+    # 0.95 >= 0.90 clears the numeric screen only with two known fractions.
+    assert should_escalate_to_level3(l1(), l2(rsf=duration))[0]
+    assert should_escalate_to_level3(l1(), l2(rsf=1.0, rsf_a=duration))[0]
+    with pytest.raises(ValueError, match="rsf_floor"):
+        should_escalate_to_level3(l1(), l2(), rsf_floor=duration)
+
+
+@pytest.mark.parametrize("level", [1, 2])
+@pytest.mark.parametrize("verdict", [pd.NA, np.array([]), np.array(["ACCEPT"])])
+def test_present_verdict_requires_one_string(level, verdict):
+    results = [l1(), l2()]
+    results[level - 1]["verdict"] = verdict
+    triggered, reasons = should_escalate_to_level3(*results)
+    assert triggered
+    assert any(f"Level {level} verdict" in reason for reason in reasons)
 
 
 def test_rerating_floor_cannot_exceed_full_strength():
