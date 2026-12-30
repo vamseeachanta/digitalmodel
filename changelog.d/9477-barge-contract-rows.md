@@ -1,0 +1,1 @@
+- Pin the box barge wave bending moment and midship deflection that the Deckhand tool `barge_longitudinal_strength` ports in `tests/contracts/mcp_ported_functions.yaml`, each checked against the cosine-wave closed form (#9477).
