@@ -9,11 +9,11 @@ Density is caller-supplied; geometry and density provenance remain on the layer.
 
 from dataclasses import dataclass
 import math
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-from digitalmodel.subsea.cross_sections.schema import Provenance, RadialLayer
+from digitalmodel.subsea.cross_sections.schema import Provenance, RadialLayer, value_must_be_finite
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,7 @@ def calculate_annular_layer(layer: RadialLayer) -> AnnularLayerProperties:
     derive a missing diameter. Missing density raises rather than assuming a
     material property. Zero bore denotes a solid circular layer.
     """
+    layer = RadialLayer.model_validate(layer.model_dump())
     if layer.density is None:
         raise ValueError("density is required to calculate mass per length")
     _, _, area = _annular_geometry(layer)
@@ -72,7 +73,9 @@ class BondedAxialLayer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     layer: RadialLayer
-    youngs_modulus_pa: float = Field(gt=0, allow_inf_nan=False)
+    youngs_modulus_pa: Annotated[float, BeforeValidator(value_must_be_finite)] = Field(
+        gt=0, allow_inf_nan=False
+    )
     modulus_unit: Literal["Pa"]
     modulus_provenance: Provenance
 

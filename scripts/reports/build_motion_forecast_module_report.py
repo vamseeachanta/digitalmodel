@@ -194,6 +194,9 @@ CHANGES = [{
         "samples. Two open findings: F26, an empty config runs a built-in sea (48 components, "
         "90 s); F27, the generic RAO ignores the heading. No code change."
     ),
+}, {
+    "revision": "Q", "date": "2026-12-28",
+    "change": "Differentiate each wave component at strictly increasing sample times. Require complete velocity histories and finite, ordered thresholds on direct criterion construction.",
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
@@ -221,6 +224,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/reporting/test_motion_forecast_module_report.py",
     "tests/motion_forecast/test_rao_file.py",
     "tests/motion_forecast/test_reconstruct.py",
+    "tests/motion_forecast/test_derived.py",
     "tests/motion_forecast/test_decision.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
@@ -251,7 +255,7 @@ INVENTORY = {
     "Criterion": ("Key, label, governing, caution, limit, unit, alpha, basis, point.", "One go/no-go criterion; warning_factor = caution / limit."),
     "load_criteria": ("YAML path or None (bundled defaults).", "Criteria by key; 0 < caution <= limit enforced."),
     "RollingDecision": ("-", "State now, current value, lead times to caution and limit [s], per-sample states."),
-    "rolling_decision": ("MotionForecast; Criterion; optional point [m].", "RollingDecision; a non-finite value anywhere gives NO-GO now."),
+    "rolling_decision": ("MotionForecast; Criterion; optional point [m].", "RollingDecision; invalid velocity histories raise before classification. Any non-finite governing result that reaches classification gives NO-GO now."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a vessel, site or operation.
 INPUTS = {
@@ -951,7 +955,7 @@ nav a {{ margin-right: 1em; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For one synthetic 0.5 m, 10 s wave component phased 50 m up-wave of the vessel, the hand calculation gives a crane-tip vertical velocity amplitude of 0.3926 m/s at the 55 m outreach of the bundled <code>crane_lift</code> criterion, and the public API a sampled peak of {data['crane_tip_velocity_peak_ms']:.4f} m/s. The decision now is {esc(d['state_now'])} at {d['current_value_ms']:.4f} m/s (hand 0.0570 m/s, within 1% using the second-order endpoint derivative, F8); the caution level of {c['caution']:.2f} m/s is reached {fmt(d['lead_time_to_caution_s'], '.1f')} s ahead (hand 1.52 s on a continuous record), and the {c['limit']:.2f} m/s limit is not reached within the 60 s horizon [H, S]. By hand the limit is first reached at a wave amplitude of 0.637 m; the sweep in section 7 crosses it between 0.60 and 0.65 m. The sampled peak leaves {c['limit'] - data['crane_tip_velocity_peak_ms']:.4f} m/s to the indicative limit. The governing threshold basis is not established (F2). Screening result. Verify with a qualified engineer before use.</p>
+<p>For one synthetic 0.5 m, 10 s wave component phased 50 m up-wave of the vessel, the hand calculation gives a crane-tip vertical velocity amplitude of 0.3926 m/s at the 55 m outreach of the bundled <code>crane_lift</code> criterion, and the public API a sampled peak of {data['crane_tip_velocity_peak_ms']:.4f} m/s. The decision now is {esc(d['state_now'])} at {d['current_value_ms']:.4f} m/s (hand 0.0570 m/s, using the harmonic derivative, F8); the caution level of {c['caution']:.2f} m/s is reached {fmt(d['lead_time_to_caution_s'], '.1f')} s ahead (hand 1.52 s on a continuous record), and the {c['limit']:.2f} m/s limit is not reached within the 60 s horizon [H, S]. By hand the limit is first reached at a wave amplitude of 0.637 m; the sweep in section 7 crosses it between 0.60 and 0.65 m. The sampled peak leaves {c['limit'] - data['crane_tip_velocity_peak_ms']:.4f} m/s to the indicative limit. The governing threshold basis is not established (F2). Screening result. Verify with a qualified engineer before use.</p>
 <p>The original grid query had a defect. <code>GridRAO.H</code> held the edge value outside the RAO grid. A component at 180 deg on a 0-90 deg grid took the 90 deg beam-sea transfer, and a 20 s component on a 5-10 s grid took the 10 s transfer, with no warning. It now raises ValueError; a heading one turn away (360 deg) wraps onto the grid. Section 8 records the numeric input and velocity fixes and the remaining limitations. The module screens a forecast; it sets no operational limit and approves no lift.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
@@ -972,13 +976,13 @@ nav a {{ margin-right: 1em; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Each component is propagated from the reference point to the asset with the linear dispersion relation omega2 = g k tanh(k h) (deep water k = omega2 / g) and transferred through the RAO: x(t) = sum a |H| cos(omega t + phi - k (d . dx) + arg H), with d the unit propagation vector [S]. Rotations are in degrees. A point on the vessel moves vertically by z = heave - rx pitch + ry roll (small angles, radians); rz is not used [S]. The governing velocity is |dz/dt| from <code>numpy.gradient</code>. The rolling decision classifies the first sample (GO at or below caution, CAUTION up to the limit, NO-GO above it, equality to 1e-9 relative) and gives the time to the first sample beyond each level; a non-finite value anywhere gives NO-GO now [S]. Times outside the predictable zone raise; RAO queries outside the grid now raise too.</p>
+<p>Each component is propagated from the reference point to the asset with the linear dispersion relation omega2 = g k tanh(k h) (deep water k = omega2 / g) and transferred through the RAO: x(t) = sum a |H| cos(omega t + phi - k (d . dx) + arg H), with d the unit propagation vector [S]. Rotations are in degrees. A point on the vessel moves vertically by z = heave - rx pitch + ry roll (small angles, radians); rz is not used [S]. The governing velocity is |dz/dt| from the sum of the harmonic derivatives −omega a |H| sin(phase) at each sample. Sample-only histories use <code>numpy.gradient</code>. The rolling decision classifies the first sample (GO at or below caution, CAUTION up to the limit, NO-GO above it, equality to 1e-9 relative) and gives the time to the first sample beyond each level; invalid velocity histories raise before classification. Any non-finite governing result that reaches classification gives NO-GO now [S]. Times outside the predictable zone raise; RAO queries outside the grid now raise too.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public top-level names of the seven core modules.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Dispersion: omega = 2 pi / 10 = 0.628319 rad/s; deep water k = 0.394784 / 9.80665 = 0.0402568 1/m (API {data['wavenumber_deep_per_m']:.7f}). At 20 m depth the API gives k = {data['wavenumber_finite_depth_per_m']:.7f} 1/m; kh = 1.03675, tanh(kh) = 0.776599 and g k tanh(kh) = 0.394784 using unrounded values, which agrees with omega2 [H].</p>
 <p>Propagation: the asset is 50 m down-wave, so the spatial phase is -k x 50 = -2.012839 rad. Heave = 0.5 x 0.80 cos(omega t - 2.012839 + 0.523599) = 0.4 cos(omega t - 1.489240) m, so heave at t = 0 is 0.4 x cos(-1.489240) = 0.03259 m (API {data['heave_at_t0_m']:.5f}). Pitch = 0.5 x 1.5 cos(omega t - 2.012839 + 1.570796) = 0.75 cos(omega t - 0.442043) deg, 0.6779 deg at t = 0 (API {data['pitch_at_t0_deg']:.4f}) [H].</p>
-<p>Crane tip at rx = 55 m: the complex amplitude is 0.5 x (0.80 e^(i 30 deg) - 55 x 1.5 x pi / 180 x e^(i 90 deg)) = 0.5 x (0.692820 - 1.039897 i), modulus 0.624777 m. The vertical velocity amplitude is omega x 0.624777 = 0.392559 m/s, above the 0.35 m/s caution and below the 0.50 m/s limit. With phase psi = atan2(-1.039897, 0.692820) - 2.012839 = -2.995929 rad, v(t) = -0.392559 sin(omega t + psi); at t = 0 |v| = 0.05698 m/s, GO. |v| first exceeds 0.35 m/s when |sin| exceeds 0.891586, at omega t + psi = -pi + 1.100835 rad, t = 1.520 s. The API samples every 0.2 s and differentiates by central differences, which scale a sinusoid by sin(omega dt) / (omega dt) = 0.997370; its first sample beyond caution is at {fmt(d['lead_time_to_caution_s'], '.1f')} s and its peak is {data['crane_tip_velocity_peak_ms']:.4f} m/s. At t = 0 <code>numpy.gradient</code> uses (-3 z0 + 4 z1 - z2) / (2 dt), and the API gives {data['crane_tip_velocity_at_t0_ms']:.4f} m/s against the hand 0.05698 m/s (F8) [H, S]. The continuous velocity equals the limit at a = 0.50 / 0.785118 = 0.637 m. Only an exceedance gives NO-GO [H].</p>
+<p>Crane tip at rx = 55 m: the complex amplitude is 0.5 x (0.80 e^(i 30 deg) - 55 x 1.5 x pi / 180 x e^(i 90 deg)) = 0.5 x (0.692820 - 1.039897 i), modulus 0.624777 m. The vertical velocity amplitude is omega x 0.624777 = 0.392559 m/s, above the 0.35 m/s caution and below the 0.50 m/s limit. With phase psi = atan2(-1.039897, 0.692820) - 2.012839 = -2.995929 rad, v(t) = -0.392559 sin(omega t + psi); at t = 0 |v| = 0.05698 m/s, GO. |v| first exceeds 0.35 m/s when |sin| exceeds 0.891586, at omega t + psi = -pi + 1.100835 rad, t = 1.520 s. The API samples every 0.2 s and differentiates the harmonic components analytically. Its first sample beyond caution is at {fmt(d['lead_time_to_caution_s'], '.1f')} s and its peak is {data['crane_tip_velocity_peak_ms']:.4f} m/s. At t = 0 the API gives {data['crane_tip_velocity_at_t0_ms']:.4f} m/s against the hand 0.05698 m/s (F8) [H, S]. The continuous velocity equals the limit at a = 0.50 / 0.785118 = 0.637 m. Only an exceedance gives NO-GO [H].</p>
 <p>Refusal: <code>GridRAO.H</code> at 180 deg on the 0-90 deg grid now raises "{esc(data['rao_refusals']['heading'])}"; at a 20 s period it raises "{esc(data['rao_refusals']['period'])}" [S].</p>
 <h3>5.2 Measured-motion loop: skill and feedback</h3>
 <p>Revision C covers <code>skill</code> (<code>SkillRecord</code>, <code>error_vs_lead_time</code>, <code>AggregateSkill</code>, <code>aggregate_skill</code>) and <code>feedback</code> (<code>OperabilitySummary</code>, <code>operability_summary</code>). Two synthetic records of 11 samples over 0 to 10 s each forecast zero motion. The measured heave is +0.5 m in the first and -0.25 m in the second, and yaw is not recorded (NaN) [H].</p>
@@ -1029,10 +1033,10 @@ nav a {{ margin-right: 1em; }}
 <li><b>F2, open.</b> The <code>criteria_defaults.yml</code> thresholds are called indicative in the file itself; the basis strings name DNV-ST-N001, DNV-RP-N103, DNV-ST-0358 and CAP 437 with no edition or clause. The thresholds are not established as code values; no edition or clause has been verified here [S].</li>
 <li><b>F3, open.</b> <code>Criterion.alpha</code> is loaded (0.85 for the crane lift) but <code>rolling_decision</code> never applies it, so the forecast is compared with the full limit. Whether alpha should reduce the limit, as <code>subsea.rov.seastate_limits</code> does with alpha x limit, is a method decision [S].</li>
 <li><b>F4, fixed.</b> The YAML loader now rejects booleans, text and non-finite numbers in thresholds, offsets and alpha [S, T].</li>
-<li><b>F5, fixed.</b> A single time is valid for displacement. Velocity requires at least two strictly increasing sample times and raises ValueError for a shorter grid [S, T].</li>
+<li><b>F5, fixed.</b> One harmonic sample gives both displacement and velocity. Sample-only velocity requires at least two strictly increasing times. Both forecast paths reject unordered or repeated times and require one finite value per governing component at each time. Measured dropouts propagate to the measured status check [S, T].</li>
 <li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The fixture assumes a phase lead in degrees relative to a crest. Check the source file conventions before applying this assumption to an OrcaFlex export [S].</li>
 <li><b>F7, fixed (revision F).</b> A half-symmetric RAO (0-180 deg) was not mirrored for headings strictly between 180 and 360 deg, and those queries raised. <code>GridRAO(..., mirror_xz=True)</code> now mirrors it by the xz-plane sign rule of section 5.5; without the option the queries still raise [S, T].</li>
-<li><b>F8, fixed.</b> The first-order difference gave 0.08120 m/s at t = 0. The three-point endpoint gives {data['crane_tip_velocity_at_t0_ms']:.5f} m/s against 0.05698 m/s analytically, a 0.86% difference. With only two times the derivative is the secant slope [H, S, T].</li>
+<li><b>F8, fixed.</b> The harmonic derivative gives {data['crane_tip_velocity_at_t0_ms']:.5f} m/s at t = 0. At amplitude 0.65 m with 1 s spacing it gives 0.50310 m/s at 2 s, above the limit of 0.50 m/s. The central difference gave 0.47064 m/s. Peaks between samples may still be missed [H, S, T].</li>
 <li><b>F9, fixed.</b> <code>aggregate_skill</code> reported RMSE 0.0 and bias 0.0 for a DOF with no finite residual, such as an unrecorded MRU channel: a perfect skill from zero samples. Both are now None, with <code>n_samples</code> 0 [S, T].</li>
 <li><b>F10, fixed.</b> <code>operability_summary</code> counted any value other than <code>DecisionState.GO</code> as not operable, so the text "GO" gave an operable fraction of 0 with no error. A value that is not a <code>DecisionState</code> now raises ValueError [S, T].</li>
 <li><b>F11, fixed.</b> <code>error_vs_lead_time</code> returned an empty curve for <code>n_bins</code> 0, raised a numpy message for a negative count and read True as one bin. It now refuses any value that is not a positive integer [S, T].</li>
@@ -1067,6 +1071,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare sampled crossing times with higher-rate measurements to quantify missed peaks.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -1079,7 +1085,7 @@ The [module report](index.html) reviews the core of `{PACKAGE}`
 criteria and the rolling decision). It works one synthetic wave component by
 hand through a two-period RAO test file to the crane-tip vertical velocity and
 the go/no-go lead times, and sweeps the wave amplitude. It covers grid bounds,
-finite criteria and endpoint derivatives. Three limitations remain open.
+finite criteria and harmonic derivatives. Section 8 lists the unresolved limitations.
 
 Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
 carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
@@ -1161,6 +1167,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_motion_forecast_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare sampled crossing times with higher-rate measurements to quantify missed peaks.
 """
 
 
