@@ -28,7 +28,6 @@ checks, and environments without an AQWA license.
 
 from __future__ import annotations
 
-import filecmp
 import logging
 import os
 import platform
@@ -752,36 +751,50 @@ class AQWARunner:
         output_dir: Path,
         spec_dir: Path | None = None,
     ) -> list[Path]:
-        """Copy mesh files referenced in the spec to the output directory.
+        """Package a DiffractionSpec's meshes in an existing output directory.
 
-        Resolves mesh paths relative to *spec_dir* (the directory containing
-        the spec YAML file) when the mesh path is relative. Destination names
+        output_dir is a Path. Resolve relative mesh paths against spec_dir
+        (a Path to the spec directory) or the working directory if omitted.
+        Reuse existing files only for identical bytes. Destination names
         come from :meth:`_planned_mesh_destinations`, so two bodies whose
         meshes share a basename in different folders are both kept (#5004).
 
         Returns list of destination paths.
         """
+        if not isinstance(spec, DiffractionSpec):
+            raise TypeError("spec must be a DiffractionSpec")
+        if not isinstance(output_dir, Path):
+            raise TypeError("output_dir must be a Path")
+        if spec_dir is not None and not isinstance(spec_dir, Path):
+            raise TypeError("spec_dir must be a Path or None")
+
         copied: list[Path] = []
         for body_name, mesh_source, dest in self._planned_mesh_destinations(
             spec, output_dir, spec_dir=spec_dir
         ):
-            if mesh_source.exists():
-                if not dest.exists() or not dest.samefile(mesh_source):
-                    try:
-                        with mesh_source.open("rb") as source, dest.open("xb") as target:
-                            shutil.copyfileobj(source, target)
-                    except FileExistsError:
-                        if not filecmp.cmp(mesh_source, dest, shallow=False):
+            if not mesh_source.exists():
+                continue
+            if not dest.exists() or not dest.samefile(mesh_source):
+                try:
+                    with mesh_source.open("rb") as source, dest.open("xb") as target:
+                        shutil.copyfileobj(source, target)
+                except FileExistsError:
+                    # Size and mtime can survive a coordinate change.
+                    with mesh_source.open("rb") as source, dest.open("rb") as existing:
+                        while chunk := source.read(shutil.COPY_BUFSIZE):
+                            if existing.read(len(chunk)) != chunk:
+                                raise
+                        if existing.read(1):
                             raise
-                if dest.name != mesh_source.name:
-                    logger.info(
-                        "Mesh '%s' for body '%s' packaged as '%s' "
-                        "(basename shared with another body's mesh)",
-                        mesh_source,
-                        body_name,
-                        dest.name,
-                    )
-                copied.append(dest)
+            if dest.name != mesh_source.name:
+                logger.info(
+                    "Mesh '%s' for body '%s' packaged as '%s' "
+                    "(basename shared with another body's mesh)",
+                    mesh_source,
+                    body_name,
+                    dest.name,
+                )
+            copied.append(dest)
 
         return copied
 

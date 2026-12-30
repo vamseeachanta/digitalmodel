@@ -16,7 +16,7 @@ Deck 3 ``MATE``    structure mass
 Deck 4 ``GEOM PMAS``  the six inertia values, ordered Ixx Ixy Ixz Iyy Iyz Izz
 Deck 1 ``COOR``    the coordinates of the node the mass is attached to
 Deck 5 ``GLOB``    water depth, density, gravitational acceleration
-Deck 6 ``FDR1``    frequencies (HRTZ, FREQ or PERD) and headings
+Deck 6 ``FDRn`` or ``FDnn``    frequencies (HRTZ, FREQ or PERD) and headings
 Deck 2 ``ELM1``    the waterline z from ``ZLWL``
 Deck 7 ``WFS1``    additional damping and stiffness, if any
 
@@ -347,9 +347,9 @@ def read_aqwa_basis(
         and text are refused through :mod:`digitalmodel.common.validate`.
 
     Frequencies come only from ``HRTZ``, ``FREQ`` and ``PERD`` cards inside
-    ``FDRn`` blocks (Deck 6); every such card, including one with a blank
-    required field, is checked by position. The block number selects the
-    structure regardless of the user identifier in columns 5-6. Deck 7 records with
+    Deck 6 blocks (``FDRn`` or ``FDnn``). Each required field is checked by
+    position, including blank fields. The block number selects the structure
+    regardless of the user identifier in columns 5-6. Deck 7 records with
     the same names cross-check an existing frequency and are not read here.
     """
     path = Path(path)
@@ -388,8 +388,8 @@ def read_aqwa_basis(
     notes: list[str] = []
     several = len(present) > 1
     block: int | None = None
-    # Deck 6 frequency declarations live only in FDRn blocks (AQWA Reference
-    # Manual 2025 R1, section 10.3); Deck 7 HRTZ/FREQ/PERD cross-check them.
+    # AQWA Reference Manual 2025 R1, chapter 10: the four-character Deck 6
+    # keyword shortens FDR to FD for two-digit structure numbers.
     in_fdr = False
 
     for raw in lines:
@@ -402,16 +402,15 @@ def read_aqwa_basis(
         header = _block_structure(raw)
         if header is not False:
             block = header
-            in_fdr = header is not None and raw[10:13].upper() == "FDR"
+            in_fdr = bool(re.fullmatch(r"FD[R0-9][0-9]", raw[10:14], re.I))
             continue
         if _is_block_end(raw):
             block = None
             in_fdr = False
             continue
         # END in columns 2-4 closes the block after this last data card.
-        closes = raw[1:4].upper() == "END"
         fdr_card = in_fdr
-        if closes:
+        if raw[1:4].upper() == "END":
             in_fdr = False
         if body.startswith("OPTIONS"):
             options.extend(body.split()[1:])
@@ -468,8 +467,6 @@ def read_aqwa_basis(
             waterline = v[0] if v else None
         elif keyword in ("HRTZ", "FREQ", "PERD") and mine and fdr_card:
             # Blank values go on too, so the shared reader refuses them.
-            if stray:
-                refuse()
             frequency_cards.append(raw)
         elif keyword == "DIRN" and mine:
             # Two five-column index fields, then the value in columns 21-30.

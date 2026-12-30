@@ -11,6 +11,7 @@ TDD test suite for AQWARunner, covering:
 
 from __future__ import annotations
 
+import os
 import subprocess
 from dataclasses import fields as dataclass_fields
 from pathlib import Path
@@ -939,3 +940,34 @@ def test_mesh_copy_preserves_existing_suffixed_deck(tmp_path, ship_raos_spec_pat
     with pytest.raises(FileExistsError):
         runner.prepare(spec)
     assert previous.read_bytes() == b"other deck"
+
+
+def test_mesh_copy_rechecks_bytes_with_unchanged_metadata(tmp_path, ship_raos_spec_path):
+    spec = _load_spec(ship_raos_spec_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    mesh = tmp_path / "mesh.gdf"
+    mesh.write_bytes(b"10.0 0.0 0.0\n")
+    spec.vessel.geometry.mesh_file = str(mesh)
+    runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+    dest = out / mesh.name
+    assert runner._copy_mesh_files(spec, out) == [dest]
+    assert runner._copy_mesh_files(spec, out) == [dest]
+
+    stat = mesh.stat()
+    mesh.write_bytes(b"20.0 0.0 0.0\n")
+    os.utime(mesh, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    with pytest.raises(FileExistsError):
+        runner._copy_mesh_files(spec, out)
+    assert dest.read_bytes() == b"10.0 0.0 0.0\n"
+
+
+@pytest.mark.parametrize("argument", ["spec", "output_dir", "spec_dir"])
+def test_mesh_copy_refuses_invalid_arguments(tmp_path, ship_raos_spec_path, argument):
+    spec = _load_spec(ship_raos_spec_path)
+    spec.vessel.geometry.mesh_file = str(tmp_path / "mesh.gdf")
+    runner = AQWARunner(AQWARunConfig(output_dir=tmp_path, dry_run=True))
+    args = dict(spec=spec, output_dir=tmp_path, spec_dir=None)
+    args[argument] = float("nan")
+    with pytest.raises(TypeError, match=argument):
+        runner._copy_mesh_files(**args)

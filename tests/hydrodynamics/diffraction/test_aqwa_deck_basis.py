@@ -346,6 +346,34 @@ def test_frequency_header_uses_keyword_columns(tmp_path, header):
     assert read_aqwa_basis(deck).frequencies_rad_s == pytest.approx([math.tau / 10])
 
 
+@pytest.mark.parametrize("header, structure", [
+    ("          FD10", np.int32(10)),
+    ("    01    fd11    Title", 11),
+    ("          FD50", 50),
+])
+def test_two_digit_frequency_block_owns_its_grid(tmp_path, header, structure):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    " END  FREQ    1    1       0.3\n"
+                    f"{header}\n"
+                    "      HRTZ    1    1       0.1\n"
+                    "      DIRN    1    1      -180\n"
+                    "      DIRN    2    2         0\n"
+                    " END  DIRN    3    3       180\n")
+    basis = read_aqwa_basis(deck, structure=structure)
+    assert basis.frequencies_rad_s == pytest.approx([math.tau / 10])
+    assert basis.headings_deg == (-180, 0, 180)
+    assert read_aqwa_basis(deck, structure=1).frequencies_rad_s == (0.3,)
+
+
+@pytest.mark.parametrize("value", ["", "NaN", "bad"])
+def test_two_digit_frequency_block_refuses_invalid_values(tmp_path, value):
+    deck = tmp_path / "grid.dat"
+    deck.write_text(f"          FD10\n END01HRTZ    1    1{value:>10}\n")
+    with pytest.raises(ValueError, match="Deck-6 card"):
+        read_aqwa_basis(deck, structure=10)
+
+
 def test_lowercase_end_stops_frequency_readback(tmp_path):
     deck = tmp_path / "grid.dat"
     deck.write_text("          FDR1\n"
