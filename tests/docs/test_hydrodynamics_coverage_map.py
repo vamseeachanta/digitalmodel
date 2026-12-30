@@ -38,9 +38,13 @@ def ids(cell):
     return re.findall(r"(?<!R3 )\bH\d+\b", cell)
 
 
-def r2_ids():
+def r2_keys():
     blocks = re.findall(r"^```json\n(.*?)\n```$", R2.read_text(), flags=re.M | re.S)
-    return {json.loads(b)["id"] for b in blocks}
+    return {entry["id"]: entry["key"] for entry in map(json.loads, blocks)}
+
+
+def r2_ids():
+    return set(r2_keys())
 
 
 def test_map_rows_cite_known_sources(text):
@@ -74,7 +78,7 @@ def test_standard_editions_match_r1(text):
 
 def test_every_gap_issue_is_complete(text):
     named = {g for r in rows(section(text, "Coverage map")) for g in re.findall(r"G\d+", r[6])}
-    issues = section(text, "Gap issues to open")
+    issues = section(text, "Gap issues")
     blocks = dict(re.findall(r"^### (G\d+) — .*?\n(.*?)(?=^### |\Z)", issues, re.M | re.S))
     assert named and named <= set(blocks)
     r2 = r2_ids()
@@ -95,6 +99,32 @@ def test_wiki_checklist_uses_primary_sources(text):
         assert "linkedin" not in item.lower(), item
 
 
+def test_drift_checklist_primary_sources(text):
+    checklist = section(text, "llm-wiki ingestion checklist")
+    keys = r2_keys()
+    drift = {
+        topic: [keys[ref] for ref in ids(refs)]
+        for topic, refs in re.findall(r"^- \[ \] (.*drift.*?) — (.+)$", checklist, re.M)
+    }
+    assert drift == {"Mean drift (far-field)": ["newman1967"], "Slow drift": ["pinkster1979"]}
+
+
 def test_relative_links_resolve(text):
     for link in re.findall(r"\]\((\.\./[^)#]+)", text):
         assert (MAP.parent / link).is_file(), link
+
+
+def test_every_gap_issue_is_opened(text):
+    """Each gap block names its opened issue, and the map row links the same issue."""
+    issues = section(text, "Gap issues")
+    blocks = dict(re.findall(r"^### (G\d+) — .*?\n(.*?)(?=^### |\Z)", issues, re.M | re.S))
+    assert blocks
+    opened = {}
+    for gid, body in blocks.items():
+        m = re.search(r"^- \*\*Issue:\*\* #(\d+)$", body, re.M)
+        assert m, gid
+        opened[gid] = m.group(1)
+    assert len(set(opened.values())) == len(opened)
+    for row in rows(section(text, "Coverage map")):
+        for gid in re.findall(r"G\d+", row[6]):
+            assert f"{gid} (#{opened[gid]})" in row[6], (row[0], gid)

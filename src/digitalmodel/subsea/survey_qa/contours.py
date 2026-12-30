@@ -9,8 +9,7 @@ On a plane the interpolation is exact. Ends and the inside test use depths
 only, so moving all lines 500 km along track changes no shift beyond float
 spacing (the origin review point on #2955).
 
-Import from this module: the package ``__init__`` and its pinned module report
-are left unchanged.
+The package ``__init__`` re-exports ``slope_samples``.
 """
 
 from math import isclose
@@ -50,14 +49,14 @@ def _position(depth: float, x: np.ndarray, z: np.ndarray) -> float | None:
     if z[0] > z[-1]:
         x, z = x[::-1], z[::-1]
     low, high = float(z[0]), float(z[-1])
-    # A depth on an end counts as on it, though the decimal inputs round.
+    # Interpolate inside first so the end tolerance cannot move a real sounding.
+    if low <= depth <= high:
+        return float(np.interp(depth, z, x))
     if isclose(depth, low, rel_tol=1e-9):
         return float(x[0])
     if isclose(depth, high, rel_tol=1e-9):
         return float(x[-1])
-    if not low < depth < high:
-        return None
-    return float(np.interp(depth, z, x))
+    return None
 
 
 def slope_samples(fast, slow, reverse) -> tuple[SlopeSample, ...]:

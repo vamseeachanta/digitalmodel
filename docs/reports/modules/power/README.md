@@ -43,6 +43,11 @@ Revision J fixes F14: the interrupting-rating check uses `within_limit`, so a
 rating equal to the computed fault current within 1e-9 relative is satisfied.
 The reported margin is unchanged.
 
+Revision N: a rating between the equal-angle estimate and the infinite-bus
+bound is unresolved, because the utility angle is unknown. The assumed
+30,000 A rating lies between 26,835 A and 31,378 A, so the check reports null;
+the margin is unchanged.
+
 Revision L reviews `microgrid/island_detector`: a four-sample least-squares ROCOF of
 -0.95 Hz/s and a 350 to 10 degree vector shift of 20 degrees are worked by
 hand. It fixes F15 (ROCOF from time and frequency lists of unequal length) and
@@ -55,6 +60,43 @@ negative or NaN required margin, which passed a pair whose upstream relay
 trips first) and F18 (NaN, infinite or negative differential settings and a
 non-positive instantaneous pickup were stored); both are now refused with
 ValueError.
+
+Revision O reviews `protection/arc_flash`: the Lee case at 34.5 kV, 20 kA, 0.1 s and
+914.4 mm is worked by hand (176.765 J/cm2, boundary 5425.60 mm) and agrees
+with the Inshaw and Wilson (2004) cal/cm2 form to 1e-4. F19 is open: the Lee
+interface accepts a working distance below 305 mm. The IEEE 1584-2018 VCB path
+is not evaluated.
+
+Revision P reviews `commissioning/test_sequence_validator`: the FAT sequence with one subsystem
+(six chained steps) and the inclusive FAT-001 limit of 100 MOhm are worked by
+hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
+fail with a critical punch item. Revision U closes F20 by rejecting duplicate
+results before counting steps. Each prerequisite must pass and its entire
+timestamp period must end by the dependent step's start. Two date-only
+entries on the same day leave the dependent step unrun.
+
+Revision Q reviews `microgrid/microgrid_ems`: the merit-order dispatch of a PV, BESS and
+diesel fleet is worked by hand (600 kW as 300, 50 and 250 kW grid-connected;
+300, 20 and 280 kW islanded) and one islanded cycle at 900 kW leaves 180 kW
+unserved. It fixes F21 (a NaN, infinite, negative or boolean load was taken;
+NaN was dispatched to every asset). Revision U closes F22 by applying each
+battery rating and sharing one discharge limit across the fleet.
+
+Revision R reviews `protocols/iec61850_goose`: the SCL structure of one publisher is
+worked by hand (appID 0x1, two FCDA entries) with three binding cases. It
+fixes F24 (a subscriber input the dataset does not carry passed
+`validate_binding`). F23 is open: retransmission times are not checked.
+
+Revision S reviews `datacenter/topology` and `datacenter/validator`: a three-component path
+is worked by hand (cascaded efficiency 0.3, effective capacity 30 kVA
+against a propagated 80 kVA), with SPOF cases and local tier levels. It
+fixes F25 (a component listed twice in one path was reported as shared by
+two paths).
+
+Revision T reviews `datacenter/critical_power_capacity`: an N+1 screen of four 500 kW modules
+derated 0.8 at and over its limit, and the capacity-outage table of three
+500 kW units at q 0.02 (LOLP 0.001184 at 900 kW), both worked by hand. No
+defect found.
 
 Rebuild from the repository root:
 

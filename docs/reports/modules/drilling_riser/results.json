@@ -1080,6 +1080,18 @@
     }
   },
   "tool": {
+    "check_oversize": {
+      "clearance_mm": -5.0,
+      "margin_mm": -5.0,
+      "passes": false,
+      "required_clearance_mm": 0.0
+    },
+    "check_pass": {
+      "clearance_mm": 15.0,
+      "margin_mm": 2.3000000000000007,
+      "passes": true,
+      "required_clearance_mm": 12.7
+    },
     "clearance_mm": 15.0,
     "f10_minimum_id": "ValueError: minimum riser ID is not finite: the inputs overflow the float range",
     "f10_spacing": "ValueError: spacing requirement is not finite: the inputs overflow the float range",

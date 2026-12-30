@@ -73,6 +73,8 @@ def overbend_check(name: str, *, bending_strain: float, tension_n: float,
     _v.positive("dynamic_factor", dynamic_factor)
     if grade not in OVERBEND_STRAIN_LIMITS:
         raise ValueError(f"grade must be one of {', '.join(OVERBEND_STRAIN_LIMITS)}")
+    if section.smys_pa != GRADE_SMYS_PA[grade]:
+        raise ValueError(f"Section SMYS does not match grade {grade}")
     if analysis not in ("static", "dynamic"):
         raise ValueError("analysis must be static or dynamic")
     strain = bending_strain + tension_n / section.axial_stiffness_n
@@ -81,7 +83,8 @@ def overbend_check(name: str, *, bending_strain: float, tension_n: float,
 
 
 def sagbend_stress(*, bending_strain: float, effective_tension_n: float, depth_m: float,
-                   section: PipeSection) -> float:
+                   section: PipeSection, seawater_weight_n_per_m3: float = SEAWATER_WEIGHT_N_PER_M3
+                   ) -> float:
     """Largest von Mises stress at the outer fibres of an empty pipe, Pa.
 
     Wall force is the effective tension less the external pressure on the outer
@@ -92,7 +95,7 @@ def sagbend_stress(*, bending_strain: float, effective_tension_n: float, depth_m
     _v.finite("effective_tension_n", effective_tension_n)
     _v.non_negative("depth_m", depth_m)
     d, t = section.outer_diameter_m, section.wall_thickness_m
-    pressure = SEAWATER_WEIGHT_N_PER_M3 * max(depth_m, 0.0)
+    pressure = _v.positive("seawater_weight_n_per_m3", seawater_weight_n_per_m3) * depth_m
     axial = (effective_tension_n - pressure * math.pi / 4 * d**2) / section.steel_area_m2
     hoop = -pressure * d / (2 * t)
     bending = float(section.stress(bending_strain)[0])
@@ -101,7 +104,8 @@ def sagbend_stress(*, bending_strain: float, effective_tension_n: float, depth_m
 
 
 def sagbend_check(name: str, *, bending_strain: float, effective_tension_n: float,
-                  depth_m: float, section: PipeSection, dynamic_factor: float = 1.0) -> Check:
+                  depth_m: float, section: PipeSection, dynamic_factor: float = 1.0,
+                  seawater_weight_n_per_m3: float = SEAWATER_WEIGHT_N_PER_M3) -> Check:
     """Equivalent stress against 87 % of SMYS.
 
     ``dynamic_factor`` multiplies the bending strain. As in
@@ -112,7 +116,7 @@ def sagbend_check(name: str, *, bending_strain: float, effective_tension_n: floa
     _v.positive("dynamic_factor", dynamic_factor)
     stress = sagbend_stress(bending_strain=bending_strain * dynamic_factor,
                             effective_tension_n=effective_tension_n, depth_m=depth_m,
-                            section=section)
+                            section=section, seawater_weight_n_per_m3=seawater_weight_n_per_m3)
     return Check(name, stress / 1e6, SAGBEND_STRESS_FRACTION * section.smys_pa / 1e6, "MPa")
 
 

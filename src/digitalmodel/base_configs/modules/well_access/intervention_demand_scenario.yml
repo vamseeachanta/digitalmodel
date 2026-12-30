@@ -16,13 +16,14 @@ meta:
     (https://www.data.bsee.gov/Production/Files/ogora2025delimit.zip, served
     2026-12-15, sha256 ad63ed38d8acac68839f54e76b293851c621027f76cf5cc6ff96abd44da08330),
     built by python -m digitalmodel.well_access.bsee_inventory. A well is active
-    when any 2025 month has days, oil or gas above zero; its first-production year
-    is the earliest FIRST_PROD_DATE over its completions.
+    when any 2025 row in the listed areas has days, oil or gas above zero. Its
+    first-production year comes from the earliest FIRST_PROD_DATE across all
+    its rows, including other areas.
   inventory_note: >-
     870 active deepwater-area wellbores (12-digit API). The decade counts posted
-    on digitalmodel#891 on 2026-06-20 (859; no file or method given) are
-    replaced; they may come from an earlier 2025 file and a different counting
-    rule [assumed].
+    on digitalmodel#891 on 2026-06-20 total 859. The comment names the planning
+    areas and year but gives no source file or counting rule. The difference may
+    reflect an earlier 2025 file and a different counting rule [assumed].
   wells_by_min_water_depth_ft:
     note: >-
       Same wells with BSEE borehole WATER_DEPTH (BoreholeRawData.zip, retrieved

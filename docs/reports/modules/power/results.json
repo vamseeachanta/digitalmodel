@@ -1,4 +1,26 @@
 {
+  "arc_flash": {
+    "dispatcher_voa": {
+      "arcing_current_ka": null,
+      "incident_energy_j_per_cm2": 176.76493686320705
+    },
+    "f19_dispatcher_100_mm": "ValueError: working_distance_mm must be at least 305 mm",
+    "f19_lee_100_mm_j_per_cm2": 14779.8,
+    "inputs": {
+      "bolted_fault_current_ka": 20.0,
+      "clearing_time_s": 0.1,
+      "system_voltage_kv": 34.5,
+      "working_distance_mm": 914.4
+    },
+    "lee": {
+      "arc_flash_boundary_mm": 5425.60056504308,
+      "boundary_energy_j_per_cm2": 5.0208,
+      "incident_energy_cal_per_cm2": 42.24783385831908,
+      "incident_energy_j_per_cm2": 176.76493686320705,
+      "ppe_category": null,
+      "within_ieee_1584_voltage_range": false
+    }
+  },
   "bess": {
     "f11_nan_soc": "ValueError: soc (nan) must be in [0.1, 0.9]",
     "f11_zero_capacity": "ValueError: capacity_kwh (0.0) must be finite and positive",
@@ -99,6 +121,281 @@
       "soc_after": 0.25
     }
   },
+  "commissioning": {
+    "at_limit": {
+      "errors": [],
+      "failed": 0,
+      "not_run": 5,
+      "passed": 1
+    },
+    "below_limit": {
+      "errors": [],
+      "failed": 1,
+      "not_run": 5,
+      "passed": 0
+    },
+    "below_limit_punch": [
+      "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"
+    ],
+    "f20_duplicate": "ValueError: duplicate result for FAT-001",
+    "fat_001_criterion": "R >= 100 MOhm",
+    "fat_dependencies": [
+      [],
+      [
+        "FAT-001"
+      ],
+      [
+        "FAT-002"
+      ],
+      [
+        "FAT-003"
+      ],
+      [
+        "FAT-004"
+      ],
+      [
+        "FAT-005"
+      ]
+    ],
+    "fat_step_ids": [
+      "FAT-001",
+      "FAT-002",
+      "FAT-003",
+      "FAT-004",
+      "FAT-005",
+      "FAT-006"
+    ],
+    "inputs": {
+      "at_limit": "0.1 GOhm",
+      "below_limit": "99.9 MOhm",
+      "subsystems": [
+        "UPS"
+      ]
+    }
+  },
+  "critical_power": {
+    "availability": {
+      "availability": 0.998816,
+      "capacity_outage_table": [
+        {
+          "capacity_out": 0.0,
+          "cumulative_probability": 1.0,
+          "probability": 0.941192
+        },
+        {
+          "capacity_out": 500.0,
+          "cumulative_probability": 0.058808,
+          "probability": 0.057624
+        },
+        {
+          "capacity_out": 1000.0,
+          "cumulative_probability": 0.001184,
+          "probability": 0.001176
+        },
+        {
+          "capacity_out": 1500.0,
+          "cumulative_probability": 8e-06,
+          "probability": 8e-06
+        }
+      ],
+      "installed_kw": 1500.0,
+      "load_kw": 900.0,
+      "loss_of_load_h_per_yr": 10.371839999999999,
+      "loss_of_load_probability": 0.001184,
+      "meets_n_plus_k": true,
+      "review": [],
+      "units_installed": 3,
+      "units_required_n": 2,
+      "warnings": [
+        "Independent two-state units assumed. Common-cause failure, repair crews and switching are outside this capacity screen."
+      ]
+    },
+    "inputs": {
+      "availability_load_kw": 900.0,
+      "derating": 0.8,
+      "forced_outage_rates": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "load_at_limit_kw": 1200.0,
+      "load_over_limit_kw": 1300.0,
+      "module_kw": [
+        500.0,
+        500.0,
+        500.0,
+        500.0
+      ],
+      "unit_kw": [
+        500.0,
+        500.0,
+        500.0
+      ]
+    },
+    "screen_at_limit": {
+      "concurrently_maintainable": true,
+      "derating_product": 0.8,
+      "design_it_load_kw": 1200.0,
+      "fault_tolerant": false,
+      "installed_kw": 1600.0,
+      "maintenance_unit": null,
+      "normal_shortfall_kw": 0.0,
+      "path_load_kw": [
+        300.0,
+        300.0,
+        300.0,
+        300.0
+      ],
+      "review": [],
+      "single_points_of_failure": [
+        "parallel bus: the common output bus of the paralleled modules is shared by all of them (assumed from the topology; not modelled)"
+      ],
+      "topology": "N+1",
+      "usable_kw": 1600.0,
+      "usable_kw_per_path": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "utilisation": 0.75,
+      "warnings": [
+        "capacity view only: switchgear, transfer switches, cables, controls, transfer time and ride-through are not checked"
+      ],
+      "worst_single_failure": {
+        "remaining_kw": 1200.0,
+        "shortfall_kw": 0.0,
+        "unit": "module 1"
+      }
+    },
+    "screen_over_limit": {
+      "concurrently_maintainable": false,
+      "derating_product": 0.8,
+      "design_it_load_kw": 1300.0,
+      "fault_tolerant": false,
+      "installed_kw": 1600.0,
+      "maintenance_unit": null,
+      "normal_shortfall_kw": 0.0,
+      "path_load_kw": [
+        325.0,
+        325.0,
+        325.0,
+        325.0
+      ],
+      "review": [],
+      "single_points_of_failure": [
+        "module 1: its loss leaves 100 kW of load not carried",
+        "module 2: its loss leaves 100 kW of load not carried",
+        "module 3: its loss leaves 100 kW of load not carried",
+        "module 4: its loss leaves 100 kW of load not carried",
+        "parallel bus: the common output bus of the paralleled modules is shared by all of them (assumed from the topology; not modelled)"
+      ],
+      "topology": "N+1",
+      "usable_kw": 1600.0,
+      "usable_kw_per_path": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "utilisation": 0.8125,
+      "warnings": [
+        "declared N+1 fails: loss of the 1 largest modules leaves 100 kW unserved",
+        "capacity view only: switchgear, transfer switches, cables, controls, transfer time and ride-through are not checked"
+      ],
+      "worst_single_failure": {
+        "remaining_kw": 1200.0,
+        "shortfall_kw": 100.0,
+        "unit": "module 1"
+      }
+    }
+  },
+  "datacenter": {
+    "bottleneck_kva": 100.0,
+    "cascaded_efficiency": 0.30000000000000004,
+    "effective_capacity_kva": 30.000000000000004,
+    "f25_spofs_repeated_in_one_path": [],
+    "inputs": {
+      "efficiencies": [
+        0.5,
+        0.75,
+        0.8
+      ],
+      "ratings_kva": [
+        400.0,
+        200.0,
+        100.0
+      ],
+      "sts_kva": 500.0,
+      "switchgear_kva": 2000.0,
+      "ups_kva": 500.0
+    },
+    "spofs_independent": [],
+    "spofs_shared": [
+      "switchgear"
+    ],
+    "tier_empty": 1,
+    "tier_independent": 3,
+    "tier_shared": 2
+  },
+  "ems": {
+    "f21_boolean_load": "ValueError: load_kw must be a real number",
+    "f21_nan_load": "ValueError: load_kw must be finite and >= 0",
+    "f21_negative_load": "ValueError: load_kw must be finite and >= 0",
+    "f22_bess_dispatch_kw": 30.0,
+    "grid_dispatch_kw": {
+      "bess": 50.0,
+      "diesel": 250.0,
+      "pv": 300.0
+    },
+    "inputs": {
+      "assets": [
+        [
+          "diesel",
+          "genset",
+          400.0,
+          0.25,
+          2
+        ],
+        [
+          "bess",
+          "bess",
+          50.0,
+          0.05,
+          1
+        ],
+        [
+          "pv",
+          "pv",
+          300.0,
+          0.0,
+          1
+        ]
+      ],
+      "bess": {
+        "capacity_kwh": 100.0,
+        "max_power_kw": 50.0,
+        "soc": 0.32,
+        "soc_max": 0.9,
+        "soc_min": 0.1
+      },
+      "dispatch_load_kw": 600.0,
+      "f22_bess_asset_kw": 30.0,
+      "update_load_kw": 900.0
+    },
+    "island_dispatch_kw": {
+      "bess": 19.99999999999996,
+      "diesel": 280.00000000000006,
+      "pv": 300.0
+    },
+    "island_update": {
+      "frequency_hz": 59.7,
+      "generation_kw": 720.0,
+      "grid_import_kw": 0.0,
+      "mode": "islanded",
+      "unserved_kw": 180.0
+    }
+  },
   "fault": {
     "infinite_bus": {
       "fault_current_a": 31377.732021175314,
@@ -124,11 +421,79 @@
       "fault_current_infinite_source_a": 31377.732021175314,
       "full_load_current_a": 1804.2195912175807,
       "rating_margin_a": 3165.1202368665618,
-      "rating_satisfied": true,
+      "rating_satisfied": null,
       "short_circuit_kva": 154097.09624778785,
       "source_percent_impedance": 0.9734122423617917,
       "total_percent_impedance": 6.723412242361792,
       "x_over_r": null
+    }
+  },
+  "goose": {
+    "app_id_above_range": "ValueError: app_id must be an integer in range 0x0000–0x3FFF",
+    "bind_app_id_and_missing": {
+      "issues": [
+        "app_id mismatch: subscriber=153, publisher=1",
+        "input 'mag' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'",
+        "input 't' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'"
+      ],
+      "pass": false
+    },
+    "bind_carried": {
+      "issues": [],
+      "pass": true
+    },
+    "bind_missing": {
+      "issues": [
+        "input 'mag' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'"
+      ],
+      "pass": false
+    },
+    "f23_min_above_max": "accepted",
+    "f23_zero_min": "accepted",
+    "inputs": {
+      "access_point": "AP1",
+      "app_id": 1,
+      "attributes": [
+        [
+          "stVal",
+          "BOOLEAN",
+          true
+        ],
+        [
+          "q",
+          "QUALITY",
+          "good"
+        ]
+      ],
+      "cb_ref": "IED1/LLN0$GO$gcb01",
+      "conf_rev": 1,
+      "dataset_ref": "IED1/LLN0$DS_GOOSE1",
+      "f23_times_ms": [
+        2000,
+        0
+      ],
+      "ied": "IED1",
+      "logical_device": "LD0",
+      "max_time_ms": 1000,
+      "min_time_ms": 4
+    },
+    "scl_fcda": [
+      {
+        "daName": "stVal",
+        "daType": "BOOLEAN"
+      },
+      {
+        "daName": "q",
+        "daType": "QUALITY"
+      }
+    ],
+    "scl_goose_control": {
+      "appID": "0x1",
+      "cbRef": "IED1/LLN0$GO$gcb01",
+      "confRev": 1,
+      "datSet": "IED1/LLN0$DS_GOOSE1",
+      "maxTime": 1000,
+      "minTime": 4
     }
   },
   "grading": {

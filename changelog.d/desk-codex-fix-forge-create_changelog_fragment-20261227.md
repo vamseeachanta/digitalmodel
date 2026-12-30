@@ -1,0 +1,1 @@
+- Add `create_changelog_fragment` to turn an approved release note in YAML into one checked Markdown list item and refuse filename collisions.

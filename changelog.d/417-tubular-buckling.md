@@ -1,0 +1,1 @@
+- Correct the tubular column report’s reduction factor limit, class 4 shell verification guidance and Eurocode equation references.

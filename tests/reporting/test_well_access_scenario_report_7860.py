@@ -1,8 +1,8 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Revisions I and K of the well_access report: H8, scenario_rig_days on the shipped YAML (#7860, F5).
+"""Revisions I and M of the well_access report: H8, scenario_rig_days on the shipped YAML (#7860, F5).
 
-Revision I checked the four decade rows (859 wells). Revision K checks the 36
+Revision I checked the four decade rows (859 wells). Revision M checks the 36
 yearly rows (870 wells) that #7331 put in the YAML. The hand values are written
 out here from the YAML's inventory, rates, durations and new wells; they are not
 read back from the module.
@@ -77,14 +77,16 @@ def test_fresh_run_matches_h8():
     check({case: [asdict(r) for r in scenario_rig_days(case=case)] for case in ("low", "central", "high")})
 
 
-def test_report_binds_the_scenario_yaml_as_revisions_i_and_k():
+def test_report_binds_the_scenario_yaml_as_revisions_i_and_m():
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     assert ("src/digitalmodel/base_configs/modules/well_access/intervention_demand_scenario.yml"
             in manifest["sources"])
     assert "[H8]" in (REPORT / "index.html").read_text(encoding="utf-8")
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    revisions = [entry["revision"] for entry in changes]
-    assert "I" in revisions and "K" in revisions
+    by_revision = {entry["revision"]: entry["change"] for entry in changes}
+    assert len(by_revision) == len(changes)
+    assert "H8" in by_revision["I"]
+    assert "H8" in by_revision["M"] and "870 wells" in by_revision["M"]
 
 
 def test_delivered_curve_matches_the_committed_yaml_curve_every_year():
@@ -100,6 +102,7 @@ def test_delivered_curve_matches_the_committed_yaml_curve_every_year():
 def test_rendered_h8_states_the_yearly_inventory_values():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     h8 = page.split("[H8]", 1)[1].split("[H9]", 1)[0]
+    assert "(revision M)" in h8
     for text in ("870 × 0.10 × 37 = 3219.0", "116.37 × 55 = 6400.35", "122.69 interventions and 6747.95",
                  "(870 + 55) × 0.20 × 74 = 13 690.0", "(870 + 550) × 0.20 × 74 = 21 016.0"):
         assert text in h8, text

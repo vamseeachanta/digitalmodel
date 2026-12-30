@@ -103,3 +103,11 @@ def test_report_renders_one_page_and_appendix():
     assert not any(a["unusual"] for a in input_assessments(res))
     html = render_report(res)
     assert "Sign-off" in html and "Appendix" in html and "BS 6349-4:2014" in html
+
+
+def test_missing_pretension_with_interval():
+    from digitalmodel.code_sensitivity.report import InputReference
+
+    doc = render_report(run(pretension_percent_mbl=None),
+                        references={"pretension_percent_mbl": InputReference((5, 10), "trial", interval=True)})
+    assert "input not supplied" in doc

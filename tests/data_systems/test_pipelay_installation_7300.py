@@ -13,9 +13,11 @@ steel mass 138.1044 kg/m).
 """
 
 import json
+import math
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -27,14 +29,15 @@ ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / "data/pipelay_installation"
 EXAMPLES = ROOT / "docs/domains/orcaflex/examples/modular"
 TE, KN = 1000.0, 1000.0
-# row id -> (model folder, pipe line type, tensioner winch or None)
+# row id -> (model folder, pipe line type, has a winch file); the tension is the
+# sum over every winch with a connection on the line Pipe (#7418 after-merge read).
 SOURCES = {
     "e01-simple-stinger": ("E01/E01 Simple geometry stinger",
                            "250mm OD x 15mm WT Steel Pipe", None),
     "e02-hinged-stinger-piggyback": ("E02/E02 Rigid hinged stinger with piggyback line",
-                                     "Laypipe", "Pipe Tensioner1"),
+                                     "Laypipe", True),
     "e03-detailed-hinged-stinger": ("E03/E03 Detailed hinged stinger",
-                                    "250mm OD x 15mm WT Steel Pipe", "Tensioner"),
+                                    "250mm OD x 15mm WT Steel Pipe", True),
     "e04-articulated-stinger": ("E04/E04 Articulated stinger",
                                 "250mm OD x 15mm WT Steel Pipe", None),
     "e01-explicit-stinger": ("E01/E01 Explicit geometry stinger",
@@ -78,9 +81,14 @@ def _expected(row_id):
         stinger = {"radius_m": None, "curved_length_m": None, "straight_length_m": None}
     tension = None
     if winch:
-        stages = _named(_model(folder, "12_winches.yml")["Winches"], winch)["StageMode, StageValue"]
-        assert stages[-1][0] == "Specified tension"
-        tension = stages[-1][1] * KN
+        tension = 0.0
+        for item in _model(folder, "12_winches.yml")["Winches"]:
+            (key,) = [k for k in item if k.startswith("Connection,")]
+            if not any(c[0] == "Pipe" for c in item[key]):
+                continue
+            stages = item["StageMode, StageValue"]
+            assert stages[-1][0] == "Specified tension"
+            tension += stages[-1][1] * KN
     return {
         "water_depth_m": env["WaterDepth"],
         "seawater_density_kg_m3": env["Density"] * TE,
@@ -100,7 +108,10 @@ def _expected(row_id):
                    "lateral_friction": pipe["SeabedLateralFrictionCoefficient"]},
         "source_environment": {
             "wave": {"type": wave["WaveType"], "hs_m": wave["WaveHs"], "tz_s": wave["WaveTz"],
-                     "direction_deg": wave["WaveDirection"]},
+                     "direction_deg": wave["WaveDirection"],
+                     "spectral_directions": wave["WaveNumberOfSpectralDirections"],
+                     "spreading_exponent": wave.get("WaveDirectionSpreadingExponent"),
+                     "jonswap_parameters": wave["WaveJONSWAPParameters"]},
             "current_reference_speed_m_s": env["RefCurrentSpeed"],
             "current_direction_deg": env["RefCurrentDirection"]},
     }
@@ -168,7 +179,8 @@ def test_spot_values(rows):
                               "radius_m": 150.0}
     assert e01["tensioner_set_tension_n"] is None
     assert e01["line_length_m"] == 595.0  # 120 + 205 + 50 + 220
-    assert rows["e02-hinged-stinger-piggyback"]["tensioner_set_tension_n"] == 240_000.0
+    # E02 12_winches.yml: Pipe Tensioner1 and Pipe Tensioner2, 240 kN each on the pipe.
+    assert rows["e02-hinged-stinger-piggyback"]["tensioner_set_tension_n"] == 480_000.0
     # E02 08_buoys.yml, "Stinger Buoy": one 50 m support-path section, bend radius 124 m.
     assert rows["e02-hinged-stinger-piggyback"]["stinger"] == {
         "straight_length_m": 0.0, "curved_length_m": 50.0, "radius_m": 124.0}
@@ -185,9 +197,14 @@ def test_spot_values(rows):
     assert e04["contents_density_kg_m3"] is None
     assert e04["tensioner_set_tension_n"] is None
     assert e04["stinger"]["radius_m"] is None
-    # E04 03_environment.yml: JONSWAP Hs 1.5 m, Tz 8 s from 180 deg; current 0.5 m/s at 180 deg.
+    # OrcaFlex Direction conventions and E04 03_environment.yml give propagation
+    # towards 180 degrees, so the wave approaches from 0 degrees.
+    wave_from_deg = 0.0
+    assert (wave_from_deg + 180) % 360 == e04["source_environment"]["wave"]["direction_deg"]
     assert e04["source_environment"]["wave"] == {
-        "type": "JONSWAP", "hs_m": 1.5, "tz_s": 8.0, "direction_deg": 180.0}
+        "type": "JONSWAP", "hs_m": 1.5, "tz_s": 8.0, "direction_deg": 180.0,
+        "spectral_directions": 1, "spreading_exponent": None,
+        "jonswap_parameters": "Automatic"}
     assert e04["source_environment"]["current_reference_speed_m_s"] == 0.5
 
 
@@ -328,3 +345,86 @@ def test_rejects_unresolved_citation_and_bad_units(tmp_path):
 def test_unknown_row_is_refused():
     with pytest.raises(ValueError, match="no pipelay row"):
         pipelay_cases.pipelay_row("j-lay-example", DIRECTORY)
+
+
+def test_matrix_recomputes_section_after_variation():
+    # E01 steel and modulus, synthetic 260 mm OD and fresh water.
+    (case,) = pipelay_cases.expand_matrix("e01-simple-stinger", {
+        "line_types.0.outer_diameter_m": [0.26], "environment.seawater_density_kg_per_m3": [1000]})
+    pipe = case["line_types"][0]
+    area = math.pi * (0.26**2 - 0.22**2) / 4
+    assert pipe["wall_thickness_m"] == pytest.approx(0.020)
+    assert pipe["steel_mass_kg_per_m"] == pytest.approx(7850 * area)
+    assert pipe["axial_stiffness_n"] == pytest.approx(212e9 * area)
+    assert pipe["bending_stiffness_n_m2"] == pytest.approx(212e9 * math.pi * (0.26**4 - 0.22**4) / 64)
+    assert pipe["displaced_mass_kg_per_m"] == pytest.approx(1000 * math.pi * 0.26**2 / 4)
+
+
+@pytest.mark.parametrize("bore", [-0.22, 0.25, 0.26])
+def test_invalid_pipe_bore(bore):
+    row = pipelay_cases.pipelay_row("e01-simple-stinger")
+    row["pipe"]["inner_diameter_m"] = bore
+    with pytest.raises(ValueError):
+        pipelay_cases.line_type(row)
+
+
+def test_unmodelled_coating_cannot_omit_displacement():
+    row = pipelay_cases.pipelay_row("e01-simple-stinger")
+    row["pipe"]["coating_thickness_m"] = 0.01
+    # The 270 mm coated diameter displaces 58.687 kg/m, but coating mass is unknown.
+    with pytest.raises(ValueError, match="coating"):
+        pipelay_cases.line_type(row)
+
+
+@pytest.mark.parametrize("path,value", [("water_depth_m", -10), ("water_depth_m", 0),
+                                        ("wave.hs_m", -3), ("wave.tz_s", -4), ("wave.tz_s", 0)])
+def test_impossible_environment_axis(path, value):
+    with pytest.raises(ValueError):
+        pipelay_cases.expand_matrix("e01-simple-stinger", {"environment." + path: [value]})
+
+
+def test_matrix_cannot_override_derived_thickness():
+    with pytest.raises(ValueError, match="derived"):
+        pipelay_cases.expand_matrix("e01-simple-stinger", {"line_types.0.wall_thickness_m": [0.1]})
+
+
+def test_density_cases_own_their_lines_and_refuse_derived_axes():
+    row_id = "e01-simple-stinger"
+    line = pipelay_cases.line_type(pipelay_cases.pipelay_row(row_id))
+    line["smys_pa"] = 355e6
+    line.pop("smys_note")
+    density = "environment.seawater_density_kg_per_m3"
+    axes = {density: [np.int32(1025), np.int32(1000)]}
+    with pytest.raises(ValueError, match="derived"):
+        pipelay_cases.expand_matrix(row_id, {"line_types.0": [line], **axes})
+
+    sea, fresh = pipelay_cases.expand_matrix(row_id, axes)
+    first, second = sea["line_types"][0], fresh["line_types"][0]
+    assert first is not second
+    area = math.pi * 0.25**2 / 4  # E01 outside diameter in metres
+    assert first["displaced_mass_kg_per_m"] == pytest.approx(1025 * area)
+    assert second["displaced_mass_kg_per_m"] == pytest.approx(1000 * area)
+
+
+def test_e04_matrix_switch_to_uniform_removes_flooding_note():
+    case, = pipelay_cases.expand_matrix("e04-articulated-stinger", {
+        "structure.contents_method": ["uniform"],
+        "structure.contents_density_kg_per_m3": [0.0],
+    })
+    structure = case["structure"]
+    assert structure["contents_density_kg_per_m3"] == 0
+    assert "contents_note" not in structure
+
+
+@pytest.mark.parametrize("field,value", [("contents_method", "uniform"),
+                                         ("contents_method", "unknown"),
+                                         ("contents_density_kg_per_m3", 1025)])
+def test_e04_matrix_refuses_inconsistent_contents(field, value):
+    with pytest.raises(ValueError, match="contents"):
+        pipelay_cases.expand_matrix("e04-articulated-stinger", {f"structure.{field}": [value]})
+
+
+def test_uniform_matrix_refuses_negative_contents_density():
+    with pytest.raises(ValueError, match="contents_density"):
+        pipelay_cases.expand_matrix("e01-simple-stinger", {
+            "structure.contents_density_kg_per_m3": [-1.0]})

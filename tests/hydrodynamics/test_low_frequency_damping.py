@@ -133,3 +133,26 @@ def test_page_matches_the_script(tmp_path):
     assert new[0] == old[0] and len(new) == len(old)
     for a, b in zip(new[1:], old[1:]):
         assert [float(x or 0) for x in a] == pytest.approx([float(x or 0) for x in b], rel=1e-4)
+
+
+def test_clearance_coefficient_ratio():
+    # B(shallow)/B(deep) = 1910.332 / 155.169. Force also depends on period.
+    assert "damping coefficient grows 12.3 times" in report.markdown()
+
+
+def test_drag_resolution():
+    assert lf.crossflow_damping_with_current(SHIP, 1, 1, 60, 0, points=2) == pytest.approx(41000)
+    with pytest.raises(ValueError, match="points"):
+        lf.crossflow_damping_with_current(SHIP, 1, 1, 60, 1, points=2)
+
+
+@pytest.mark.parametrize("bank", [5, math.nan])
+def test_bank_inside_hull(bank):
+    with pytest.raises(ValueError, match="bank"):
+        lf.long_wave_sway(SHIP, 60, bank_m=bank)
+
+
+@pytest.mark.parametrize("current", [True, math.inf, math.nan])
+def test_current_input(current):
+    with pytest.raises((TypeError, ValueError), match="current"):
+        lf.crossflow_damping_with_current(SHIP, 1, 1, 60, current)

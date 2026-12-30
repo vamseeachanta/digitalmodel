@@ -35,11 +35,7 @@ reference = _load("bench_moored_vessel_loads_reference", BENCH / "reference_wang
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "ocimf-wind-315deg-port-quarter": "#5974: port heading keeps the starboard sign of C_Y",
-    "ocimf-wind-270deg-port-beam": "#5974: port heading keeps the starboard sign of C_Y",
-    "ocimf-wind-minus45-port-quarter": "#5974: port heading keeps the starboard sign of C_Y",
-}
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation", "api_expectation"}
 

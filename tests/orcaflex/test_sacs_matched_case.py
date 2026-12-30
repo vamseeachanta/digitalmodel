@@ -177,7 +177,8 @@ def test_numpy_and_nan_masses(tmp_path):
     [
         ("LDOPT +Y", "vertical axis"),
         ("GRUP LEG W24X55 120.00 3.500 20.00 8.00", "named section"),
-        ("MEMBER2 101 201 LEG", "local axes"),
+        # Flag-2 local offsets are read (#6154); a roll angle on them is not.
+        ("MEMBER2 101 201 LEG".ljust(35) + "  30.0", "roll angle"),
         ("LOAD    201       0.000  0.000-500.00                       LOCL JOIN   TOPS", "GLOB only"),
     ],
 )
@@ -611,3 +612,55 @@ def test_single_end_at_position_limit_and_just_outside():
         checks = check_model(model, doc)
         assert next(c for c in checks if c.name.startswith("line end positions")).passed is expected
         assert next(c for c in checks if c.name.startswith("node count")).passed is expected
+
+
+@pytest.mark.parametrize("doc", [None, False, "", {}, {"Lines": [None]}, {"LineTypes": [{}]}])
+def test_unusable_model_has_no_line_mass(doc):
+    with pytest.raises(ValueError, match="model|Lines|LineTypes"):
+        converted_line_mass_t(doc)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("AdditionalEI", 4350383.16), ("CoatingThickness", 0.1), ("LiningThickness", float("nan")),
+])
+def test_bare_pipe_conversion_refuses_section_modifiers(field, value):
+    # The LEG tube alone has EI = E pi (OD^4 - ID^4)/64 = 4,350,383.16 kN m^2.
+    model = parse_sacinp(TEXT.split("LOADCN   3")[0] + "END\n")
+    assert model.groups["LEG"].section["I"] * 2e8 == pytest.approx(4350383.16)
+    doc = load_orcaflex_yml(YML)
+    _depth45(doc)
+    doc["LineTypes"][0][field] = value
+    assert any(c.name.startswith("GRUP LEG") and not c.passed for c in check_model(model, doc))
+    if field != "AdditionalEI":
+        assert math.isnan(converted_line_mass_t(doc))
+
+
+def test_frame_refuses_implicit_joint_inside_cantilever():
+    pytest.importorskip("Pynite")
+    from digitalmodel.orcaflex.sacs_frame_analysis import run_analysis
+
+    tube = next(line for line in TEXT.splitlines() if line.startswith("GRUP HOR"))
+    deck = f"""OPTIONS      MN
+{tube}
+JOINT  101    0.00   0.00   0.00                      111111
+JOINT  102   10.00   0.00   0.00
+MEMBER  101 102 HOR
+LOADCN   1
+LOAD    102       0.000 90.000  0.000                       GLOB JOIN
+END
+"""
+    # Tip sway PL^3/(3EI). A fixed node belonging to no member cannot halve L.
+    inertia = math.pi * (0.6**4 - 0.565**4) / 64
+    sway = run_analysis(parse_sacinp(deck))["1"]["max_horizontal_displacement_free_joint_m"]
+    assert sway == pytest.approx(90 * 10**3 / (3 * 2e8 * inertia), abs=5e-7)
+    extra = "JOINT  103    5.00   0.00   0.00                      111111\n"
+    with pytest.raises(SacsInputError, match="101-102"):
+        run_analysis(parse_sacinp(deck.replace("MEMBER", extra + "MEMBER")))
+
+
+def test_ambiguous_line_type_cannot_reduce_reported_mass():
+    doc = load_orcaflex_yml(YML)
+    assert converted_line_mass_t(doc) == pytest.approx(199.88278532)
+    doc["LineTypes"].append(dict(doc["LineTypes"][0], MaterialDensity=0.7849))
+    with pytest.raises(ValueError, match="LineTypes"):
+        converted_line_mass_t(doc)
