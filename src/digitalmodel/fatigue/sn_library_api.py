@@ -95,8 +95,9 @@ class SNCurve(_CurveParameters):
         Cycle count at slope change (N_D); ``None`` for a single-slope
         curve with no knee.
     endurance_limit : float | None
-        CAFL in MPa as the standard states it (DNV-RP-C203: the fatigue
-        limit at 1e7 cycles). Not the slope-change stress.
+        Positive stress in MPa when supplied. ABS E and F use it to switch
+        branches. DNV-RP-C203 uses the knee count for the switch and gives
+        the fatigue limit at 1e7 cycles here.
     thickness_ref : float
         Reference thickness for correction (mm).
     thickness_exponent : float

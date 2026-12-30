@@ -727,6 +727,11 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
         "held in a cited source; the former values (log a = 11.88, m = 3) were "
         "derived from class D. Use an S1 curve only with the Table 20 row."
     )
+    # The public API exposes the note without the catalogue source.
+    class_e_source = (
+        "BS 7608 Class E in air. The design intercept comes from Im and Choung "
+        "(2021), Table 9. BS 7608:2014+A1:2015, clause 16.2, Table 18 (locator assumed)."
+    )
     out: List[SNCurveRecord] = []
     for cls, p in raw.items():
         sd = _sd(p["log_a1"], p["m1"], p.get("n_limit", ND))
@@ -739,9 +744,7 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
             source=(
                 "BS 7608:2014+A1:2015, clause 16.2, Table 18 (design curve); clause 16.4"
                 if cls == "C" else
-                "Im and Choung (2021), Table 9 (value); BS 7608:2014+A1:2015, clause 16.2, "
-                "Table 18 (locator assumed, not checked against the official edition)"
-                if cls == "E" else
+                class_e_source if cls == "E" else
                 "BS 7608:2014+A1:2015, clause 16.2, Table 18; Im and Choung (2021), Table 9"
                 if cls in {"W1", "S1"} else
                 "BS 7608:2014, clause 16.2, Table 18 (design curve, first segment; "
@@ -760,8 +763,7 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
             note=("BS 7608:2014+A1:2015, clause 16.2, Table 18, Class C; "
                   "clause 16.4, variable-amplitude loading"
                   if cls == "C" else
-                  "BS 7608:2014+A1:2015, clause 16.2, Table 18, Class E (locator assumed)"
-                  if cls == "E" else
+                  class_e_source if cls == "E" else
                   f"BS 7608:2014+A1:2015, clause 16.2, Table 18, Class {cls}"
                   if cls in {"W1", "S1"} else f"BS 7608:2014, clause 16.2, Table 18, Class {cls}"),
         ))

@@ -420,15 +420,19 @@ def test_ec3_note_cites_clause_7_1():
 
 
 def test_bs_e_clause_locator_marked_assumed():
-    assert "locator assumed" in library.get_library_curve("BS7608:E:air").source
-    assert "locator assumed" in api.get_curve("BS7608:E:air").note
+    record = library.get_library_curve("BS7608:E:air")
+    note = api.get_curve(record.curve_id).note
+    for text in (record.source, note):
+        assert "locator assumed" in text
+        assert "Im and Choung (2021), Table 9" in text
 
 
 @pytest.mark.parametrize("model", [library.SNCurveRecord, api.SNCurve])
 @pytest.mark.parametrize("name,c", [("ABS:E:air", 2.30e15), ("ABS:F:seawater_cp", 9.97e14)])
 @pytest.mark.parametrize("field", ["m2", "log_a2"])
 def test_abs_second_segment_is_a_pair(model, name, c, field):
-    data = library.get_library_curve(name).model_dump()
+    get_curve = library.get_library_curve if model is library.SNCurveRecord else api.get_curve
+    data = get_curve(name).model_dump()
     curve = model(**dict(data, m2=np.int32(5)))
     stress = np.int32(20)
     life = (curve.cycles(stress) if model is library.SNCurveRecord
@@ -438,7 +442,7 @@ def test_abs_second_segment_is_a_pair(model, name, c, field):
         with pytest.raises((ValueError, TypeError), match=field):
             model(**{**data, field: missing})
     data.pop(field)
-    with pytest.raises(ValueError, match=field):
+    with pytest.raises(ValueError, match="m2 and log_a2 must be supplied together"):
         model(**data)
     # Pydantic's model_copy(update=...) bypasses construction checks.
     curve = curve.model_copy(update={field: None})
