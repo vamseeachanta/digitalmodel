@@ -35,8 +35,18 @@
     "revision": "G"
   },
   {
-    "change": "parse_tag and parse_line_number refuse non-text inputs with TagError (#8459). Previously None, NaN, numbers and booleans raised AttributeError and bytes raised TypeError. check_sheet reports a non-text item tag as invalid-tag (None stays missing-tag, while 0, False and b'' were previously missing-tag). Non-text index entries and line numbers produce invalid-tag and invalid-line findings respectively. The worked results are unchanged. The reviewed revision is e31bf588, the merge commit of the pull request branch that combines these checks with revision G.",
+    "change": "Pin the reviewed package on main and record the shared validator used to rebuild it. Worked values are unchanged.",
     "date": "2026-12-28",
     "revision": "H"
+  },
+  {
+    "change": "Fix #8459: parse_tag and parse_line_number refuse a non-text input (None, NaN, bytes, numbers) with TagError instead of AttributeError, and check_sheet reports a non-text item tag or index entry as invalid-tag. Binds branch commit 4ba15edf, to be rebound to its main merge. Worked values are unchanged.",
+    "date": "2026-12-29",
+    "revision": "I"
+  },
+  {
+    "change": "Bind revision I to its squash commit 8d0064e4 on main. Worked values are unchanged.",
+    "date": "2026-12-29",
+    "revision": "J"
   }
 ]

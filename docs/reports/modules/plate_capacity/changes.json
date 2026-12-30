@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "F1 fixed: the scalar checks of elastic_buckling, classical_elastic_buckling and perry_robertson refuse booleans, so plate_buckling_coefficient(True) raises ValueError instead of returning 4.0. The tests in test_plate_capacity_bool_inputs.py fail on revision A. No reported value changes.",
+    "change": "F1 fixed: the scalar checks of elastic_buckling, classical_elastic_buckling and perry_robertson refuse Python booleans, so plate_buckling_coefficient(True) raises ValueError instead of returning 4.0. The tests in test_plate_capacity_bool_inputs.py fail on revision A. No reported value changes.",
     "date": "2026-12-25",
     "revision": "B"
   },
@@ -28,5 +28,10 @@
     "change": "Use shared scalar validation for plate and strut inputs, including NumPy booleans, and retain series precision.",
     "date": "2026-12-27",
     "revision": "F"
+  },
+  {
+    "change": "Pin the reviewed package on main and record the shared validator used to rebuild it. Worked values are unchanged.",
+    "date": "2026-12-28",
+    "revision": "G"
   }
 ]

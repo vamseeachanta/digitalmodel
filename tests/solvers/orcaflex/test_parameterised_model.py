@@ -8,10 +8,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.solvers.orcaflex.parameterised_model import (
     SPEC_SCHEMA,
+    ModelText,
     ModelTextError,
     SpecApplicationError,
     apply_spec,
@@ -544,4 +546,187 @@ def test_blank_3d_buoy_section_is_empty(value):
     ext = extract(model)
     assert ext.spec["buoys_3d"] == {}
     assert apply_spec(model, ext.spec) == model.data
+    assert verify_round_trip(model).ok
+
+
+def test_repository_wing_coefficients_round_trip():
+    model = load_model(REPO / "docs/domains/orcaflex/examples/raw/I01/I01 Streamer array.yml")
+    result = verify_round_trip(model)
+    assert result.ok
+    ext = result.extraction
+    rows = ext.spec["wing_types"]["Prandtl199"]["coefficients"]
+    assert rows[0] == {"angle": -90, "lift": 0, "drag": 1, "moment": 0}
+    assert rows[-1]["angle"] == 90
+    coverage = ext.coverage["WingTypes"]
+    assert (coverage.objects, coverage.keys_in_spec, coverage.keys) == (1, 4, 7)
+    assert coverage.residual == {"UAEnabled": 1, "PenMode": 1, "ShadedDrawingCullingMode": 1}
+    assert "WingTypes" not in ext.out_of_scope_sections
+
+
+def test_wing_edits_preserve_column_order_and_residual():
+    key = "Drag, Angle, Extra, Moment, Lift"
+    model = parse_model_text(f"WingTypes:\n  Foil:\n    {key}: [[0.1, 0, keep, -100e-6, 1]]")
+    assert verify_round_trip(model).ok
+    ext = extract(model)
+    rows = ext.spec["wing_types"]["Foil"]["coefficients"]
+    assert rows[0]["moment"] == -0.0001
+    rows[0]["lift"] = np.int32(2)
+    edited = parse_model_text(render(model, ext.spec))
+    assert edited.data["WingTypes"]["Foil"][key] == [[0.1, 0, "keep", "-100e-6", 2]]
+    assert ext.coverage["WingTypes"].residual == {f"{key} :: Extra": 1}
+    rows.append(rows[0])
+    with pytest.raises(SpecApplicationError, match="residual"):
+        apply_spec(model, ext.spec)
+
+
+def test_wing_table_without_moment_stays_residual():
+    key = "Angle, Lift, Drag"
+    model = parse_model_text(f"WingTypes:\n  Foil:\n    {key}: [[0, 1, 2]]")
+    assert extract(model).coverage["WingTypes"].residual == {key: 1}
+    assert verify_round_trip(model).ok
+
+
+@pytest.mark.parametrize("prefix", ["", "[0, 0.1, 0.02, 0], "], ids=["edited", "removed"])
+def test_saved_wing_spec_refuses_overlong_base_row(prefix):
+    key = "Angle, Lift, Drag, Moment"
+    header = f"WingTypes:\n  Foil:\n    {key}: "
+    spec = extract(parse_model_text(header + "[[0, 0.1, 0.02, 0]]")).spec
+    spec["wing_types"]["Foil"]["coefficients"][0]["lift"] = 0.15
+
+    valid = parse_model_text(header + f"[{prefix}[0, 0.1, 0.02, 0]]")
+    assert apply_spec(valid, spec)["WingTypes"]["Foil"][key] == [[0, 0.15, 0.02, 0]]
+
+    overlong = parse_model_text(header + f"[{prefix}[0, 0.1, 0.02, 0, 0.7]]")
+    with pytest.raises(SpecApplicationError, match="longer than its header"):
+        render(overlong, spec)
+
+
+@pytest.mark.parametrize("row", ["[0, 1, 2]", "~"])
+def test_wing_resize_refuses_malformed_base_row(row):
+    header = "WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: "
+    spec = extract(parse_model_text(header + "[]")).spec
+    with pytest.raises(SpecApplicationError, match="coefficients"):
+        apply_spec(parse_model_text(header + f"[{row}]"), spec)
+
+
+INVALID_WING_CELLS = [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, 1j,
+    np.timedelta64(1), np.datetime64("NaT"), "bad", "1e999",
+]
+
+
+@pytest.mark.parametrize("bad", INVALID_WING_CELLS)
+def test_saved_wing_spec_refuses_invalid_base_cells(bad):
+    key = "Angle, Lift, Drag, Moment"
+    model = parse_model_text(f"WingTypes:\n  Foil:\n    {key}: [[0, 1, 2, 3]]")
+    spec = extract(model).spec
+    row = model.data["WingTypes"]["Foil"][key][0]
+    for index, column in enumerate(key.split(", ")):
+        original = row[index]
+        row[index] = bad
+        with pytest.raises(SpecApplicationError, match=column):
+            apply_spec(model, spec)
+        row[index] = original
+
+
+@pytest.mark.parametrize("row", ["[0, 1, 2]", "[.nan, 1, 2, 3]", "[0, 1, ~, 3]", "[0, 1, 2, bad]"])
+def test_invalid_wing_source_row_is_refused(row):
+    with pytest.raises(ModelTextError, match="WingTypes"):
+        extract(parse_model_text(f"WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: [{row}]"))
+
+
+@pytest.mark.parametrize("bad", INVALID_WING_CELLS)
+def test_invalid_wing_edits_are_refused(bad):
+    model = parse_model_text("WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: [[0, 1, 2, 3]]")
+    spec = extract(model).spec
+    row = spec["wing_types"]["Foil"]["coefficients"][0]
+    for column in row:
+        original = row[column]
+        row[column] = bad
+        with pytest.raises(SpecApplicationError, match=column):
+            apply_spec(model, spec)
+        row[column] = original
+
+
+@pytest.mark.parametrize("table", ["0", "{}", "~", "false"])
+def test_invalid_wing_table_is_refused(table):
+    with pytest.raises(ModelTextError, match="WingTypes"):
+        extract(parse_model_text(f"WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: {table}"))
+
+
+def test_repository_morison_diameters_round_trip():
+    model = load_model(REPO / "docs/domains/orcaflex/examples/raw/L02/L02 OC4 Semi-sub.yml")
+    result = verify_round_trip(model)
+    assert result.ok
+    ext = result.extraction
+    types = ext.spec["morison_element_types"]
+    assert [p["normal_drag_diameter"] for p in types.values()] == [12, 24, 6.5, 1.6]
+    assert types["Pontoon morison"]["normal_hydrodynamic_diameter"] == 1.6
+    cov = ext.coverage["MorisonElementTypes"]
+    assert (cov.objects, cov.keys_in_spec, cov.keys) == (4, 8, 32)
+    assert cov.residual == dict.fromkeys(
+        ["AxialDragDiameter", "AxialHydrodynamicDiameter", "Ca", "Cd", "Cm", "Pen"], 4
+    )
+    types["UC morison"]["normal_drag_diameter"] = np.int32(0)
+    types["Pontoon morison"]["normal_hydrodynamic_diameter"] = 3 * 0.1
+    edited = parse_model_text(render(model, ext.spec)).data["MorisonElementTypes"]
+    first, *middle, last = model.data["MorisonElementTypes"]
+    assert edited == [
+        {**first, "NormalDragDiameter": 0}, *middle,
+        {**last, "NormalHydrodynamicDiameter": 3 * 0.1},
+    ]
+
+
+@pytest.mark.parametrize("key", ["NormalDragDiameter", "NormalHydrodynamicDiameter"])
+@pytest.mark.parametrize("partial", [False, True], ids=["full", "port-only"])
+def test_morison_edit_is_independent_with_shared_properties(key, partial):
+    props = {key: 1.6, "AxialDragDiameter": 0}
+    base = {"MorisonElementTypes": dict.fromkeys(["Port", "Starboard"], props)}
+    model = ModelText(base, [])
+    spec = extract(model).spec
+    types = spec["morison_element_types"]
+    if partial:
+        del types["Starboard"]
+    diameter, = types["Port"]
+    types["Port"][diameter] = 2.4
+
+    edited = apply_spec(base, spec)["MorisonElementTypes"]
+    assert edited["Port"] == {key: 2.4, "AxialDragDiameter": 0}
+    assert edited["Starboard"] == {key: 1.6, "AxialDragDiameter": 0}
+    assert props[key] == 1.6
+
+
+@pytest.mark.parametrize("key", ["NormalDragDiameter", "NormalHydrodynamicDiameter"])
+def test_morison_single_diameter(key):
+    model = parse_model_text(f"MorisonElementTypes:\n  Tube:\n    {key}: 1e-3")
+    spec = extract(model).spec
+    params = spec["morison_element_types"]["Tube"]
+    assert list(params.values()) == [0.001]
+    assert verify_round_trip(model).ok
+    params[next(iter(params))] = np.int32(0)
+    assert parse_model_text(render(model, spec)).data["MorisonElementTypes"]["Tube"] == {key: 0}
+
+
+@pytest.mark.parametrize("key", ["NormalDragDiameter", "NormalHydrodynamicDiameter"])
+@pytest.mark.parametrize("bad", [*INVALID_WING_CELLS, -0.1])
+def test_invalid_morison_diameter(key, bad):
+    model = parse_model_text(f"MorisonElementTypes:\n  Tube:\n    {key}: 0")
+    spec = extract(model).spec
+    model.data["MorisonElementTypes"]["Tube"][key] = bad
+    with pytest.raises(ModelTextError, match=key):
+        extract(model)
+    with pytest.raises(SpecApplicationError, match=key):
+        apply_spec(model, spec)
+    model.data["MorisonElementTypes"]["Tube"][key] = 0
+    params = spec["morison_element_types"]["Tube"]
+    params[next(iter(params))] = bad
+    with pytest.raises(SpecApplicationError, match="diameter"):
+        apply_spec(model, spec)
+
+
+def test_morison_numpy_integer_base_matches_yaml_fingerprint():
+    model = parse_model_text("MorisonElementTypes:\n  Tube:\n    NormalDragDiameter: 0")
+    expected = extract(model).spec
+    model.data["MorisonElementTypes"]["Tube"]["NormalDragDiameter"] = np.int32(0)
+    assert extract(model).spec == expected
     assert verify_round_trip(model).ok

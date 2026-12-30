@@ -115,3 +115,11 @@ def test_non_text_tag_is_an_invalid_tag_finding(value):
 @pytest.mark.parametrize("value", [None, "", "   ", np.str_("")])
 def test_none_or_blank_tag_stays_a_missing_tag_finding(value):
     assert found(items={"a": Item("instrument", value, 3)}, index=[]) == [("missing-tag", "a")]
+
+
+@pytest.mark.parametrize("bad", [float("nan"), 101, b"PT-101"], ids=repr)
+def test_non_text_tag_is_reported_invalid_not_a_crash(bad):
+    # #8459: a NaN item tag raised AttributeError and a NaN index entry
+    # escaped the TagError handler; both are now invalid-tag findings.
+    assert found(items={"a": Item("instrument", bad)}) == [("invalid-tag", "a")]
+    assert found(index=[bad]) == [("invalid-tag", bad)]

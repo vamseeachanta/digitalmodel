@@ -27,16 +27,19 @@ def _first_wave_train(wave_trains: object) -> object:
 
     OrcaFlex text models write ``WaveTrains`` either as a list of trains
     (each with a ``Name``) or as a mapping keyed by train name (#9068).
-    The first train is taken in file order for both.  ``None`` or an
-    empty list/mapping gives ``None``; any other type raises
-    ``ValueError`` naming the field.
+    Take the first train in file order, skipping variation directives.
+    An empty collection or directives alone give ``None``.
+    Other non-null types raise ``ValueError`` naming the field.
     """
     if wave_trains is None:
         return None
     if isinstance(wave_trains, list):
         return wave_trains[0] if wave_trains else None
     if isinstance(wave_trains, dict):
-        return next(iter(wave_trains.values()), None)
+        for name, train in wave_trains.items():
+            if name not in {"New", "Deleted", "Order"}:
+                return train
+        return None
     raise ValueError(
         "Environment.WaveTrains must be a list or a mapping of wave trains, "
         f"not {type(wave_trains).__name__}"

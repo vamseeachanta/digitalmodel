@@ -57,6 +57,13 @@ Limits
   travelling-block or top-drive weight in the hook load.
 * Friction factors are caller inputs (calibrated or assumed); no default is
   supplied.
+* A survey interval whose dogleg exceeds ``MAX_INTERVAL_DOGLEG_DEG`` (179 deg)
+  is rejected: the plane of the minimum-curvature arc is set only by the
+  station tangents' departure from antiparallel, so it is undetermined at
+  180 deg and ill-conditioned near it (with a 1 deg departure, a 1 deg change
+  in one station tangent turns the arc plane by about 45 deg). Add
+  intermediate survey stations. The 179 deg limit is a conditioning choice
+  of this module, not a value from a standard.
 
 Units: SI. Depth in m, linear weight in N/m, diameters in m, density in
 kg/m3; forces returned in kN, torques in kN.m.
@@ -86,11 +93,14 @@ METHOD_REFERENCE = (
     "(soft-string element balance)"
 )
 
+MAX_INTERVAL_DOGLEG_DEG = 179.0
+
 LIMITS = (
     "soft string: no bending stiffness",
     "no buckling check: compression is treated as wall contact",
     "no hydraulic drag, no block weight in hook load",
     "friction factors are caller inputs",
+    f"survey interval dogleg at most {MAX_INTERVAL_DOGLEG_DEG:g} deg",
 )
 
 
@@ -263,6 +273,17 @@ class _Path:
         self.md = [s.measured_depth_m for s in stations]
         self.t = [_tangent(s.inclination_deg, s.azimuth_deg) for s in stations]
         self.beta = [_angle(a, b) for a, b in zip(self.t, self.t[1:])]
+        limit = math.radians(MAX_INTERVAL_DOGLEG_DEG)
+        for k, beta in enumerate(self.beta):
+            if beta > limit:
+                raise ValueError(
+                    f"survey interval {k} to {k + 1} (measured depth "
+                    f"{self.md[k]:g} to {self.md[k + 1]:g} m) has a dogleg of "
+                    f"{math.degrees(beta):.3f} deg, over the "
+                    f"{MAX_INTERVAL_DOGLEG_DEG:g} deg limit: the "
+                    "minimum-curvature arc is undetermined near 180 deg; "
+                    "add intermediate survey stations"
+                )
 
     def _interval(self, md: float) -> int:
         for k in range(len(self.md) - 1):
@@ -308,8 +329,11 @@ def _elements(path, sections, bf, shoe_md, mu_cased, mu_open, max_len):
     # section boundaries as measured depths (from the bit upward)
     bounds = []  # (top_md, bottom_md, section)
     bottom = bit_md
-    for sec in sections:
-        top = max(0.0, bottom - sec.length_m)
+    for i, sec in enumerate(sections):
+        # The top section ends at the surface: bit_md is the sum of the
+        # lengths, but subtracting them one by one can leave a rounding
+        # residue (about 5e-15 m for 200 + 0.2157052) that no section covers.
+        top = 0.0 if i == len(sections) - 1 else max(0.0, bottom - sec.length_m)
         bounds.append((top, bottom, sec))
         bottom = top
     breaks = {0.0, bit_md}

@@ -225,3 +225,23 @@ def test_revision_f_names_the_reviewed_commit_truthfully():
     except (OSError, subprocess.CalledProcessError) as error:
         pytest.skip(f"reviewed revision not readable from git: {error}")
     assert says_merge == (len(parents) > 1), (sha, parents)
+
+
+class TestNonTextInputs:
+    """#8459: a non-text tag was an AttributeError from ``.strip()``."""
+
+    NON_TEXT = [float("nan"), None, b"PT-101", 101, 1.5]
+
+    @pytest.mark.parametrize("bad", NON_TEXT, ids=repr)
+    def test_instrument_tag_refuses_non_text(self, bad):
+        with pytest.raises(TagError, match="instrument tag must be text"):
+            parse_tag(bad)
+
+    @pytest.mark.parametrize("bad", NON_TEXT, ids=repr)
+    def test_line_number_refuses_non_text(self, bad):
+        with pytest.raises(TagError, match="line number must be text"):
+            parse_line_number(bad)
+
+    def test_numpy_str_is_text(self):
+        np = pytest.importorskip("numpy")
+        assert parse_tag(np.str_("PT-101")).letters == "PT"

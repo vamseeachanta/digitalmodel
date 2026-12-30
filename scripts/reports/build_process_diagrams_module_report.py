@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed standard text or table is used.
 """
+import dataclasses
 from pathlib import Path
 import sys
 
@@ -18,12 +19,11 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="e31bf5882b6d002d3731431606948117fbbd0983",
+    reviewed_revision="8d0064e4232f7497c1bd0917328f3da1f5b9cd73",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
-             ("__init__", "tags", "geometry", "check", "sheet", "symbols")]
-            + ["src/digitalmodel/common/validate.py"],
+             ("__init__", "tags", "geometry", "check", "sheet", "symbols")],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7985: public API inventory, a synthetic tag, line-number, "
               "pipe-run, connected-sheet and sheet-lint example checked against hand derivations, "
@@ -50,16 +50,23 @@ SPEC = kit.ReportSpec(
              {"revision": "G", "date": "2026-12-27", "change":
               "Distinguish HH/LL thresholds from trip logic and validate sheet dimensions and zone counts."},
              {"revision": "H", "date": "2026-12-28", "change":
-              "parse_tag and parse_line_number refuse non-text inputs with TagError (#8459). "
-              "Previously None, NaN, numbers and booleans raised AttributeError and bytes raised "
-              "TypeError. check_sheet reports a non-text item tag as invalid-tag (None stays "
-              "missing-tag, while 0, False and b'' were previously missing-tag). Non-text index "
-              "entries and line numbers produce invalid-tag and invalid-line findings respectively. "
-              "The worked results are unchanged. The reviewed revision is e31bf588, the merge commit of the pull request "
-              "branch that combines these checks with revision G."}],
+              "Pin the reviewed package on main and record the shared validator used to rebuild it. Worked values are unchanged."},
+             {"revision": "I", "date": "2026-12-29", "change":
+              "Fix #8459: parse_tag and parse_line_number refuse a non-text input (None, NaN, bytes, "
+              "numbers) with TagError instead of AttributeError, and check_sheet reports a non-text "
+              "item tag or index entry as invalid-tag. Binds branch commit 4ba15edf, to be rebound "
+              "to its main merge. Worked values are unchanged."},
+             {"revision": "J", "date": "2026-12-29", "change":
+              "Bind revision I to its squash commit 8d0064e4 on main. Worked values are unchanged."},
+             {"revision": "K", "date": "2026-12-30", "change":
+              "The tag and line-number text check of revision I uses the shared validator "
+              "digitalmodel.common.validate.text, and section 2 names the NumPy dependency it loads. "
+              "The worked results are unchanged. The reviewed revision is MERGESHA, the merge commit of the pull request "
+              "branch that combines this check with revision J."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
-                  "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
+                  "hand derivations and records fixes F1, F2 and F4, the refusal of non-text tags (#8459)\n"
+                  "and open findings F3 and F5. All inputs\n"
                   "are synthetic; agreement of the letter tables and symbols with ISA-5.1-2009 is `NOT_EVALUATED`."),
     inventory_modules=[],
 )
@@ -217,7 +224,9 @@ def sections(data):
 def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
-    kit.build(SPEC, data, sections(data), output_dir)
+    # The shared validator is a build dependency outside the reviewed package.
+    build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, "src/digitalmodel/common/validate.py"])
+    kit.build(build_spec, data, sections(data), output_dir)
 
 
 if __name__ == "__main__":

@@ -74,13 +74,6 @@ class TagError(ValueError):
     """
 
 
-def _as_text(name: str, value: object) -> str:
-    try:
-        return validate.text(name, value)
-    except TypeError as exc:
-        raise TagError(str(exc)) from exc
-
-
 @dataclass(frozen=True)
 class Tag:
     """A parsed ISA-5.1 instrument tag."""
@@ -139,6 +132,18 @@ class Tag:
         return self.raw
 
 
+def _tag_text(name: str, text: object) -> str:
+    """Refuse a non-text tag (None, NaN, bytes, numbers) with :class:`TagError`.
+
+    Nothing is coerced; a NumPy ``str_`` is a ``str`` and passes (#8459).
+    The check is the shared :func:`digitalmodel.common.validate.text`.
+    """
+    try:
+        return validate.text(name, text)
+    except TypeError as exc:
+        raise TagError(str(exc)) from exc
+
+
 def parse_tag(text: str) -> Tag:
     """Parse an ISA-5.1 instrument tag.
 
@@ -166,7 +171,7 @@ def parse_tag(text: str) -> Tag:
 
     Accepts a ``str`` only; any other type raises :class:`TagError`.
     """
-    text = _as_text("tag", text)
+    text = _tag_text("instrument tag", text)
     m = _TAG_RE.match(text.strip().upper())
     if not m:
         raise TagError(f"not a well-formed ISA-5.1 tag: {text!r}")
@@ -246,7 +251,7 @@ def parse_line_number(text: str) -> LineNumber:
 
     Accepts a ``str`` only; any other type raises :class:`TagError`.
     """
-    text = _as_text("line number", text)
+    text = _tag_text("line number", text)
     m = _LINE_RE.match(text.strip().upper())
     if not m:
         raise TagError(f"not a well-formed line number: {text!r}")

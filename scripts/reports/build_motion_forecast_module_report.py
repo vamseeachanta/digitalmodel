@@ -63,9 +63,9 @@ CHANGES = [{
     "revision": "E", "date": "2026-12-27",
     "change": (
         "Review wave_forecast, the short-crested phased forecast and its horizons, and "
-        "work the predictable-zone width by hand: two equal components at 0.5 and "
+        "calculate the group-arrival time spread. Two equal components at 0.5 and "
         "1.0 rad/s have deep-water group velocities g and g / 2, so a 1000 m aperture "
-        "gives 1000 / g = 101.971621 s. Three fixes: n_freq 0 returned a forecast with "
+        "gives 1000 / g = 101.971621 s. Prediction horizon NOT_EVALUATED. Three fixes: n_freq 0 returned a forecast with "
         "no components (F14); a NaN or infinite mean heading was put on every component "
         "or reported as a degenerate spread (F15); dpz_horizon returned NaN for a NaN "
         "aperture and 0 s for an energetic fraction of 0 (F16). All are now refused "
@@ -184,12 +184,23 @@ CHANGES = [{
         "Ogilvie's relation returns A_inf = 2000 within 0.012 %. The coupled solver "
         "with diagonal matrices equals the one-DOF solver. No defect is found."
     ),
+}, {
+    "revision": "P", "date": "2026-12-28",
+    "change": (
+        "Work workflow by hand. generic_vessel_rao at resonance has amplitude 1 / (2 zeta) times its "
+        "roll-off and wave-number factors: heave 1.979656 m/m at 10 s, pitch 3.126409 deg/m "
+        "at 12 s and roll 11.910291 deg/m at 13 s, each lagging by 90 deg; heave tends to "
+        "1 m/m in long waves. A router run of 16 components over 60 s at dt 0.5 s gives 121 "
+        "samples. Two open findings: F26, an empty config runs a built-in sea (48 components, "
+        "90 s); F27, the generic RAO ignores the heading. No code change."
+    ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "top_tension.py", "irf.py", "cummins.py", "measured.py", "measured_source.py", "reference_compare.py", "recalibrate.py", "criteria_defaults.yml",
+    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "top_tension.py", "irf.py", "cummins.py", "workflow.py", "measured.py", "measured_source.py", "reference_compare.py", "recalibrate.py", "criteria_defaults.yml",
     "docs/agent-pack.md")] + [
     "tests/motion_forecast/test_skill.py",
+    "tests/reporting/test_motion_forecast_workflow_report_7107.py",
     "tests/motion_forecast/test_feedback.py",
     "tests/motion_forecast/test_skill_feedback_inputs_7107.py",
     "tests/motion_forecast/test_wave_source_inputs_7107.py",
@@ -331,6 +342,7 @@ def calculate():
         "top_tension": calculate_top_tension(),
         "irf": calculate_irf(),
         "cummins": calculate_cummins(),
+        "workflow": calculate_workflow(),
     }
 
 
@@ -421,6 +433,41 @@ def calculate_irf():
         "n_samples": int(len(x)),
         "resonance_refusal": refusal,
         "f25_repeated_dof_refusal": repeated,
+    }
+
+
+# [H] synthetic router run; the generic RAO is the module's demo vessel, not a real one.
+WORKFLOW = {"sea": {"hs": 2.0, "tp": 10.0, "n_components": 16, "horizon": 60.0, "seed": 1},
+            "rao": {"source": "analytic"}, "asset": {"dt": 0.5},
+            "resonance_periods_s": {"heave": 10.0, "pitch": 12.0, "roll": 13.0}}
+
+
+def calculate_workflow():
+    """Report the fixed revision P demo case, including F26 and F27."""
+    from digitalmodel.motion_forecast.workflow import generic_vessel_rao, router
+
+    w, rao = WORKFLOW, generic_vessel_rao()
+
+    # As for the mirrored RAOs, drop platform-dependent last bits only in the report.
+    at_res = {}
+    for dof, period in w["resonance_periods_s"].items():
+        h = rao.H(dof, 2.0 * math.pi / period, 0.0)
+        at_res[dof] = {"amplitude": round(abs(h), 12),
+                       "phase_deg": math.degrees(math.atan2(h.imag, h.real))}
+    cfg = {"motion_forecast": {k: dict(w[k]) for k in ("sea", "rao", "asset")}}
+    res = router(cfg)["motion_forecast"]["results"]
+    empty = router({})["motion_forecast"]["results"]
+    roll_w = 2.0 * math.pi / w["resonance_periods_s"]["roll"]
+    return {
+        "inputs": w,
+        "generic_rao_at_resonance": at_res,
+        "heave_at_0_01_rad_s": abs(rao.H("heave", 0.01, 0.0)),
+        "router_run": {"n_components": res["n_components"], "horizon": res["horizon"],
+                       "n_samples": len(res["t"]), "t_first": res["t"][0], "t_last": res["t"][-1],
+                       "significant": {d: round(v, 12) for d, v in res["significant"].items()}},
+        "f26_empty_config": {"n_components": empty["n_components"], "horizon": empty["horizon"],
+                             "n_samples": len(empty["t"])},
+        "f27_roll_head_over_beam": abs(rao.H("roll", roll_w, 180.0)) / abs(rao.H("roll", roll_w, 90.0)),
     }
 
 
@@ -864,6 +911,7 @@ def render(data):
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
     esc = html.escape
     i, c, d = data["inputs"], data["criterion"], data["decision"]
+    wkf = data["workflow"]
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
@@ -908,7 +956,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M), <code>irf</code> (section 5.11, revision N) and <code>cummins</code> (section 5.12, revision O) are worked by hand; <code>workflow</code> is left to a follow-up report. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M), <code>irf</code> (section 5.11, revision N) <code>cummins</code> (section 5.12, revision O) and <code>workflow</code> (section 5.13, revision P) include hand checks. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -934,12 +982,12 @@ nav a {{ margin-right: 1em; }}
 <p>Refusal: <code>GridRAO.H</code> at 180 deg on the 0-90 deg grid now raises "{esc(data['rao_refusals']['heading'])}"; at a 20 s period it raises "{esc(data['rao_refusals']['period'])}" [S].</p>
 <h3>5.2 Measured-motion loop: skill and feedback</h3>
 <p>Revision C covers <code>skill</code> (<code>SkillRecord</code>, <code>error_vs_lead_time</code>, <code>AggregateSkill</code>, <code>aggregate_skill</code>) and <code>feedback</code> (<code>OperabilitySummary</code>, <code>operability_summary</code>). Two synthetic records of 11 samples over 0 to 10 s each forecast zero motion. The measured heave is +0.5 m in the first and -0.25 m in the second, and yaw is not recorded (NaN) [H].</p>
-<p>Pooled over 22 samples, the heave bias is (11 x 0.5 - 11 x 0.25) / 22 = 0.125 m (API {lp['heave']['bias_m']:.6f} m). The RMSE is sqrt((11 x 0.25 + 11 x 0.0625) / 22) = sqrt(0.15625) = 0.395285 m (API {lp['heave']['rmse_m']:.6f} m). The pooled RMSE is not the mean of the two record RMSEs, (0.5 + 0.25) / 2 = 0.375 m. The residuals are constant, so no correlation is defined, and the median is {'None' if lp['heave']['correlation_median'] is None else lp['heave']['correlation_median']}. Yaw has {lp['yaw']['n_samples']} finite samples, so its RMSE and bias are None (F9) [H, S, T].</p>
+<p>Pooled over 22 samples, the heave bias is (11 x 0.5 - 11 x 0.25) / 22 = 0.125 m (API {lp['heave']['bias_m']:.6f} m). The RMSE is sqrt((11 x 0.25 + 11 x 0.0625) / 22) = sqrt(0.15625) = 0.395285 m (API {lp['heave']['rmse_m']:.6f} m). The pooled RMSE is not the mean of the two record RMSEs, (0.5 + 0.25) / 2 = 0.375 m. The forecast and measured heave are both constant within each record, so the correlation is undefined and the median is {'None' if lp['heave']['correlation_median'] is None else lp['heave']['correlation_median']}. Yaw has {lp['yaw']['n_samples']} finite samples, so its RMSE and bias are None (F9) [H, S, T].</p>
 <p>The state sequence {esc(" ".join(lp['states']))} has 5 GO in 8, so 0.625 is operable with a longest run of 3 samples. With MARGINAL counted as operable it is 7 / 8 = 0.875, and the longest run is GO GO GO MARGINAL, 4 samples (Table 5) [H]. The text form of the same states now raises "{esc(lp['text_state_refusal'][:90])}" (F10). A lead-time curve with zero bins raises "{esc(lp['zero_bins_refusal'])}" (F11) [S].</p>
 <h3>5.3 Synthetic phased sea: wave_source</h3>
 <p>Revision D covers <code>wave_source</code> (<code>jonswap_spectrum</code>, <code>bin_spectrum</code>, <code>synthesize_forecast</code>). Each component has amplitude a = (2 S d&omega;)<sup>0.5</sup>, and the bins are scaled so that the sum of a<sup>2</sup> / 2 is Hs<sup>2</sup> / 16. One bin from 0.5 to 1.0 rad/s therefore holds all of it: for Hs = 2 m the component is at the bin centre, 0.75 rad/s (API {ws['one_bin']['omega_rad_s']:.6f} rad/s), with a = (2 x 4 / 16)<sup>0.5</sup> = 0.707107 m (API {ws['one_bin']['amplitude_m']:.6f} m). For Hs = 3 m, Tp = 10 s over the default {ws['default_bins']['n_components']} bins the sum is 9 / 16 = 0.5625 m<sup>2</sup> (API {ws['default_bins']['variance_m2']:.6f} m<sup>2</sup>) [H, T]. Zero components are now refused ("{esc(ws['zero_components_refusal'])}"), and so is a NaN heading ("{esc(ws['nan_heading_refusal'])}") [T].</p>
 <h3>5.4 Short-crested forecast and horizons: wave_forecast</h3>
-<p>Revision E covers <code>wave_forecast</code> (<code>coherence_horizon</code>, <code>dpz_horizon</code>, <code>directional_spread</code>, <code>synthesize_directional_forecast</code>, <code>surface_elevation</code>). <code>dpz_horizon</code> takes the deep-water group velocity c<sub>g</sub> = g / (2 &omega;), so 1 / c<sub>g</sub> = 2 &omega; / g. Two equal components at 0.5 and 1.0 rad/s both fall in the default 0.9 energetic fraction, and a 1000 m aperture gives &tau; = 1000 x (2 x 1.0 - 2 x 0.5) / 9.80665 = 101.971621 s (API {wf['dpz_two_components']['horizon_s']:.6f} s) [H, T]. Zero frequency bins are now refused ("{esc(wf['zero_frequencies_refusal'])}"), and so are a NaN mean heading ("{esc(wf['nan_mean_heading_refusal'])}"), a NaN aperture ("{esc(wf['nan_aperture_refusal'][:80])}") and an energetic fraction of 0 ("{esc(wf['zero_fraction_refusal'])}") [T].</p>
+<p>Revision E covers <code>wave_forecast</code> (<code>coherence_horizon</code>, <code>dpz_horizon</code>, <code>directional_spread</code>, <code>synthesize_directional_forecast</code>, <code>surface_elevation</code>). <code>dpz_horizon</code> takes the deep-water group velocity c<sub>g</sub> = g / (2 &omega;), so 1 / c<sub>g</sub> = 2 &omega; / g. Two equal components at 0.5 and 1.0 rad/s both fall in the default 0.9 energetic fraction, and a 1000 m aperture gives a group-arrival time spread &tau; = 1000 x (2 x 1.0 - 2 x 0.5) / 9.80665 = 101.971621 s (API {wf['dpz_two_components']['horizon_s']:.6f} s) [H, T]. The prediction horizon is NOT_EVALUATED because the position of the observed interval relative to the target is unspecified. Zero frequency bins are now refused ("{esc(wf['zero_frequencies_refusal'])}"), and so are a NaN mean heading ("{esc(wf['nan_mean_heading_refusal'])}"), a NaN aperture ("{esc(wf['nan_aperture_refusal'][:80])}") and an energetic fraction of 0 ("{esc(wf['zero_fraction_refusal'])}") [T].</p>
 <h3>5.5 Port-starboard mirror of a half-symmetric RAO: GridRAO</h3>
 <p>Revision F fixes F7 with the option <code>mirror_xz</code> of <code>GridRAO</code>. For a hull symmetric about its xz plane, with the RAO origin on the centreline, the reflection y &rarr; -y sends the wave heading &beta; to -&beta;. Surge, heave and pitch keep their sign; sway, roll and yaw change it, so H(&omega;, -&beta;) = -H(&omega;, &beta;) for those three (derived here, not a cited clause). A grid from 0 to 180 deg is then extended to -180 to 180 deg, and 180 to 360 deg is reached by the existing 360 deg shift [S].</p>
 <p>On a 0, 90 and 180 deg grid with sway 0.6 at 40 deg and yaw 0.2 at 100 deg at 90 deg, the mirrored transfer at 270 deg is sway {rm['sway_270']['amplitude']:.6f} at {rm['sway_270']['phase_deg']:.6f} deg (hand 0.6 at 40 - 180 = -140 deg) and yaw {rm['yaw_270']['amplitude']:.6f} at {rm['yaw_270']['phase_deg']:.6f} deg (hand 0.2 at -80 deg). Heave keeps {rm['heave_270']['amplitude']:.6f} at {rm['heave_270']['phase_deg']:.6f} deg [H, T]. Without the option the 270 deg query still raises "{esc(rm['unmirrored_270_refusal'][:80])}". A 0 to 90 deg grid is refused for mirroring ("{esc(rm['quarter_grid_refusal'][:72])}"), because its mirror would leave 90 to 270 deg uncovered [T]. The symmetry of the hull is the caller's statement and is not checked.</p>
@@ -953,7 +1001,7 @@ nav a {{ margin-right: 1em; }}
 <p>Revision I covers <code>fit_correction</code>, which fits x<sub>corr</sub> = gain x + bias per DOF by least squares over the pooled finite overlaps, gain = cov(x, m) / var(x) and bias = mean(m) - gain mean(x), with gain 1 when the forecast variance is at most 1e-12 [S]. A forecast x = sin(2&pi;t/10), sampled at 0.5 s from 0 to 19.5 s ({rk['samples']} samples, two whole periods), against a measured heave of 2x + 0.5 gives gain {rk['affine_heave']['gain']:.6f} and bias {rk['affine_heave']['bias']:.6f}, as by hand (2 and 0.5); surge, measured equal to the forecast, gives gain {rk['affine_surge']['gain']:.6f} and bias {rk['affine_surge']['bias']:.6f} [H]. A constant forecast of 0.25 m against 1.25 m falls back to gain {rk['constant_forecast_heave']['gain']:.1f} and bias {rk['constant_forecast_heave']['bias']:.6f} [H].</p>
 <p>A DOF whose overlaps hold no finite measured and forecast pair is now refused ("{esc(rk['no_finite_overlap_refusal'][:80])}") (F21) [T]. The module's own caveat stands: an affine correction leaves the correlation unchanged, so a lower RMSE after it is not evidence of a better forecast.</p>
 <h3>5.9 Measured against forecast: reconcile</h3>
-<p>Revision J covers <code>seam_offset</code>, <code>overlap_residuals</code> and <code>overlap_error</code>. The forecast is linearly resampled onto the measured time stamps inside the overlap of the two records, with no extrapolation, and the per-DOF RMSE, bias and correlation are taken on the residual measured minus forecast [S]. A forecast on the even nodes 0 to 10 s (heave t, roll t<sup>2</sup>, other DOFs zero) is compared with a measured record at 1 s from 2 to 8 s (heave 2t + 0.5, roll t<sup>2</sup>). The overlap holds 7 samples (API {rr['overlap_samples']}). The heave seam offset at now = 8 s is 16.5 &minus; 8 = 8.5 m (API {rr['seam_offset_heave']:.6f} m). The heave residual t + 0.5 runs from 2.5 to 8.5 m, so the bias is 5.5 m (API {rr['heave']['bias']:.6f} m) and the RMSE is &radic;(239.75 / 7) = 5.852350 m (API {rr['heave']['rmse']:.6f} m), with correlation 1 [H, T]. Linear resampling of t<sup>2</sup> at an odd t gives ((t &minus; 1)<sup>2</sup> + (t + 1)<sup>2</sup>) / 2 = t<sup>2</sup> + 1, for example 10 at 3 s (API {rr['roll_forecast_at_3_s']:.6f}). The roll residual is therefore &minus;1 at 3, 5 and 7 s and 0 elsewhere: bias &minus;3/7 = &minus;0.428571 (API {rr['roll']['bias']:.6f}) and RMSE &radic;(3/7) = 0.654654 (API {rr['roll']['rmse']:.6f}) [H, T]. Surge is zero in both records, so its correlation is not defined (None) and its RMSE is 0. A measured now at 12 s, outside the forecast, is refused ("{esc(rr['seam_outside_refusal'][:80])}") [T].</p>
+<p>Revision J covers <code>seam_offset</code>, <code>overlap_residuals</code> and <code>overlap_error</code>. The forecast is linearly resampled onto the measured time stamps inside the overlap of the two records, with no extrapolation, and the per-DOF RMSE and bias use measured minus forecast. Correlation compares the paired measured and forecast series [S]. A forecast on the even nodes 0 to 10 s (heave t, roll t<sup>2</sup>, other DOFs zero) is compared with a measured record at 1 s from 2 to 8 s (heave 2t + 0.5, roll t<sup>2</sup>). The overlap holds 7 samples (API {rr['overlap_samples']}). The heave seam offset at now = 8 s is 16.5 &minus; 8 = 8.5 m (API {rr['seam_offset_heave']:.6f} m). The heave residual t + 0.5 runs from 2.5 to 8.5 m, so the bias is 5.5 m (API {rr['heave']['bias']:.6f} m) and the RMSE is &radic;(239.75 / 7) = 5.852350 m (API {rr['heave']['rmse']:.6f} m), with correlation 1 [H, T]. Linear resampling of t<sup>2</sup> at an odd t gives ((t &minus; 1)<sup>2</sup> + (t + 1)<sup>2</sup>) / 2 = t<sup>2</sup> + 1, for example 10 at 3 s (API {rr['roll_forecast_at_3_s']:.6f}). The roll residual is therefore &minus;1 at 3, 5 and 7 s and 0 elsewhere: bias &minus;3/7 = &minus;0.428571 (API {rr['roll']['bias']:.6f}) and RMSE &radic;(3/7) = 0.654654 (API {rr['roll']['rmse']:.6f}) [H, T]. Surge is zero in both records, so its correlation is not defined (None) and its RMSE is 0. A measured now at 12 s, outside the forecast, is refused ("{esc(rr['seam_outside_refusal'][:80])}") [T].</p>
 <p><code>min_overlap_samples</code> of True, 0, NaN or text is now refused, for example "{esc(rr['min_overlap_refusals']['zero'])}" (F22) [T]. F23 was left open in this revision and is fixed in revision K.</p>
 <p>Revision L covers <code>measured_status</code>, which classifies the latest measured governing value with the same strict boundaries as the forecast mode: above the limit NO-GO, above the caution MARGINAL, NaN NO-GO [S]. A record at 1 s from 0 to 4 s with roll 0, 1, 2, 3, 3 deg and pitch 0, 0, 0, 4, 4 deg gives a helideck inclination of 0, 1, 2, 5 and 5 deg; against caution 3 and limit 4 deg the state now is {esc(ms['inclination_over_limit']['state'])} at {ms['inclination_over_limit']['current_value']:.6f} deg [H, T]. With pitch zero the latest 3 deg equals the caution and stays {esc(ms['inclination_at_caution']['state'])}; a latest 3.5 deg is {esc(ms['inclination_in_band']['state'])}. Heave of 0, 0, 0, 0.6 and 1.4 m has the one-sided second-order derivative (3 &times; 1.4 &minus; 4 &times; 0.6 + 0) / 2 = 0.9 m/s at 4 s (API {ms['heave_velocity']['current_value']:.6f} m/s) and central values 0.3 and 0.7 m/s at 2 and 3 s; against caution 0.5 and limit 1.0 m/s it is {esc(ms['heave_velocity']['state'])} [H, T]. A NaN roll at 4 s gives {esc(ms['latest_dropout']['state'])}, and a record of one sample is refused ("{esc(ms['one_sample_refusal'][:80])}") [T]. A NaN roll at 1 s with a finite latest 2 deg leaves the state {esc(ms['earlier_dropout']['state'])}, although that sample is classified {esc(ms['earlier_dropout']['states'][1])} (F24).</p>
 <h3>5.10 Lumped dynamic top tension: top_tension</h3>
@@ -963,7 +1011,11 @@ nav a {{ margin-right: 1em; }}
 <p>Revision N covers <code>motion_irf</code> and <code>reconstruct_motion_irf</code>: h(tau) = (1/pi) &int;<sub>0</sub><sup>omega_max</sup> Re[H(omega) e<sup>i omega tau</sup>] d omega by the trapezoid rule, then x(t) = &int; h(tau) eta(t &minus; tau) d tau, issued only where the whole &plusmn;tau_max window lies inside the predictable zone [S]. All inputs are assumed. For a flat heave RAO H = 0.5 m/m up to omega_max = 6 rad/s the integral is 0.5 sin(6 tau) / (pi tau), so h(0) = 3 / pi = 0.954930 and h(1 s) = 0.5 sin 6 / pi = &minus;0.044470 per second; the API gives {ir['h_0_per_s']:.6f} and {ir['h_1_s_per_s']:.6f} [H, T]. A 0.5 m wave of 10 s period convolved over tau_max = 60 s at dt = 0.2 s starts at t = {ir['first_time_s']:.1f} s, six periods in, where a |H| cos(omega t) = 0.25 m; the API gives {ir['heave_at_60_s_m']:.6f} m, peak {ir['heave_peak_m']:.6f} m over {ir['n_samples']} samples, and a discrete-transfer error of {ir['transfer_error']:.6f} of max|H| against the 0.01 tolerance [H, T]. A lightly damped resonance, H = 1 / (1 &minus; (omega/0.8)<sup>2</sup> + 0.02 i omega/0.8), has not decayed within 60 s (e<sup>&minus;0.008 &times; 60</sup> = 0.62), and the call is refused: &quot;{esc(ir['resonance_refusal'])}&quot; [T]. F25 is fixed (section 8). The windowed sinc ripple near omega_max, other window and step choices, are NOT_EVALUATED; the Cummins radiation-memory path is section 5.12.</p>
 <h3>5.12 Radiation memory: cummins</h3>
 <p>Revision O covers <code>retardation_kernel</code>, <code>added_mass_infinite</code>, <code>simulate_cummins</code>, <code>simulate_cummins_coupled</code> and <code>cummins_forecast</code>: (M + A<sub>inf</sub>) x&#x27;&#x27; + &int;<sub>0</sub><sup>t</sup> K(t &minus; s) x&#x27;(s) ds + C x = F(t), with K(t) = (2/pi) &int; B(omega) cos(omega t) d omega and Ogilvie&#x27;s A<sub>inf</sub> = A(omega) + (1/omega) &int; K(t) sin(omega t) dt, integrated by Newmark average acceleration with the memory by the trapezoid rule [S]. All inputs are assumed. A kernel that stays at kappa = 2000 N/m makes the memory integral kappa x(t), an added stiffness, so 2000 x&#x27;&#x27; + 8000 x = 8000 N from rest gives wn = sqrt(8000 / 2000) = {cu['wn_rad_s']:.6f} rad/s and x = 1 &minus; cos(2 t) m [H]. At dt = 0.01 s over 4 pi s the API peaks at {cu['step_peak_m']:.6f} m at {cu['step_peak_time_s']:.2f} s (pi/2 = 1.5708 s); it equals a run with stiffness 8000 N/m and no kernel within 10<sup>&minus;12</sup> m ({cu['constant_kernel_vs_stiffness_within_1e_12_m']}), because the trapezoid memory over Newmark velocities equals the displacement step; and it differs from the closed form by {cu['step_max_error_vs_closed_form_m']:.6f} m, within the Newmark period elongation (wn dt)<sup>2</sup> / 12 over four periods, 8.4 &times; 10<sup>&minus;4</sup> m [H, T]. A flat damping B = 500 up to 3 rad/s has K(t) = (1000/pi) sin(3 t) / t: K(0) = 2 &times; 500 &times; 3 / pi = 954.929659, K(1 s) = 44.919894 and K(2 s) = &minus;44.470358; the API gives {cu['kernel_0_s']:.6f}, {cu['kernel_1_s']:.6f} and {cu['kernel_2_s']:.6f} [H, T]. The same kernel, since &int;<sub>0</sub><sup>&infin;</sup> sin(3 t) sin(omega t) / t dt = (1/2) ln((3 + omega) / (3 &minus; omega)), belongs to A(omega) = A<sub>inf</sub> &minus; (500 / (pi omega)) ln((3 + omega) / (3 &minus; omega)); with A<sub>inf</sub> = 2000 at omega 0.5, 1.0 and 1.5 rad/s and the kernel to 400 s, Ogilvie&#x27;s relation returns {cu['a_inf_ogilvie']:.3f}, 0.012 % above, from the kernel cut at 400 s [H, T]. The coupled solver with diagonal matrices equals the one-DOF solver for each DOF within 10<sup>&minus;12</sup> m ({cu['coupled_diagonal_vs_single_within_1e_12_m']}). A flat 1000 N/m force RAO under a 0.5 m, 10 s wave gives F(0) = {cu['forecast_force_0_N']:.3f} N and F(2.5 s) = {cu['forecast_force_2_5_s_N']:.1e} N, a quarter period on, and the forecast is flagged to start at rest [T]. No defect is found. A kernel from a diffraction run, a state-space fit and a comparison with a solver time series are NOT_EVALUATED.</p>
+<h3>5.13 Config entry point: workflow</h3>
+<p>Revision P covers <code>router</code> and <code>generic_vessel_rao</code>. The generic RAO is a demonstration vessel, not a real one: each DOF is 1 / (1 &minus; r² + 2 i &zeta; r) with r = &omega; / &omega;<sub>n</sub>, times exp(&minus;(k l)²) for heave (T<sub>n</sub> 10 s, &zeta; 0.2, l 12 m) and pitch (12 s, 0.15, 15 m), and times k &times; 40 (pitch) or k &times; 60 (roll, 13 s, 0.06), with k = &omega;² / g [S]. At resonance r = 1 and the response is 1 / (2 i &zeta;). Heave at 10 s: k = 0.040256 1/m, so 2.5 &times; exp(&minus;(0.483 07)²) = {wkf['generic_rao_at_resonance']['heave']['amplitude']:.6f} m/m. Pitch at 12 s: k = 0.027956 1/m, so 0.027956 &times; 3.3333 &times; exp(&minus;(0.419 34)²) &times; 40 = {wkf['generic_rao_at_resonance']['pitch']['amplitude']:.6f} deg/m. Roll at 13 s: k = 0.023821 1/m, so 0.023821 &times; 8.3333 &times; 60 = {wkf['generic_rao_at_resonance']['roll']['amplitude']:.6f} deg/m. Each phase is {wkf['generic_rao_at_resonance']['heave']['phase_deg']:.1f} deg, a 90 deg lag. At 0.01 rad/s, heave is {wkf['heave_at_0_01_rad_s']:.6f} m/m, tending to 1 in long waves [H, S].</p>
+<p>A router run with Hs 2 m, Tp 10 s, 16 components, a 60 s horizon, seed 1 and dt 0.5 s returns {wkf['router_run']['n_components']} components and {wkf['router_run']['n_samples']} samples from {wkf['router_run']['t_first']:g} to {wkf['router_run']['t_last']:g} s, which equals 60 / 0.5 + 1. Surge, sway and yaw are 0 because the generic RAO has no such term. The significant heave, {wkf['router_run']['significant']['heave']:.4f} m, depends on the random phases and is not checked by hand [H, S]. F26 and F27 are in section 8.</p>
 <h2 id="s6">6. Checks</h2>
+<p>Revision P: <code>tests/reporting/test_motion_forecast_workflow_report_7107.py</code> repeats section 5.13 from the closed form on the delivered results and on a fresh run; it failed on the revision O builder (4 failed) [T].</p>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. Revision J: <code>tests/motion_forecast/test_reconcile_inputs_7107.py</code> holds the reconcile hand cases and the F22 refusals; it failed on the unfixed code (8 failed, 6 passed). The report test repeats the seam offset, both biases and both RMSE values from the equations; it failed on the revision I builder (4 failed, 18 passed) [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Wave amplitude [m]</th><th>Sampled peak velocity [m/s]</th><th>State now</th><th>Lead time to caution [s]</th><th>Lead time to NO-GO [s]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
@@ -998,6 +1050,8 @@ nav a {{ margin-right: 1em; }}
 <li><b>F23, fixed (revision K).</b> A NaN measured or forecast sample in the overlap gave NaN RMSE and bias from <code>overlap_error</code> without a warning. Such a sample is now dropped from its DOF, as <code>aggregate_skill</code> drops dropouts (F9), and counted in <code>dropped_samples</code>; a DOF with fewer than <code>min_overlap_samples</code> finite pairs gets None RMSE, bias and correlation. With the heave sample at 5 s lost, the heave bias is 33 / 6 = 5.5 m (API {rr['heave_dropout_at_5_s']['bias']:.6f} m) and the RMSE &radic;(209.5 / 6) = 5.909033 m (API {rr['heave_dropout_at_5_s']['rmse']:.6f} m), with {rr['heave_dropout_at_5_s']['dropped_samples']} sample dropped [H, T].</li>
 <li><b>F21, fixed (revision I).</b> <code>fit_correction</code> and <code>holdout_report</code> pooled the finite overlap pairs of each DOF but did not check that any were left. With every sample a dropout, the gain, bias and RMSE were NaN with only a NumPy warning. The DOF is now refused by name [T].</li>
 <li><b>F25, fixed (revision N).</b> <code>reconstruct_motion</code> and <code>reconstruct_motion_irf</code> summed each listed DOF into one output key, so <code>dofs=("heave", "heave")</code> returned twice the heave: 0.5 m for the 0.25 m case of section 5.11. A repeated DOF is now refused: <code>{esc(ir['f25_repeated_dof_refusal'])}</code> [S, T].</li>
+<li><b>F26, open (revision P).</b> <code>router</code> fills every sea input it is not given: Hs 2.5 m, Tp 9 s, gamma 3.3, 48 components, a 90 s horizon and a fixed seed, and the analytic generic RAO. An empty config therefore returns a forecast ({wkf['f26_empty_config']['n_components']} components over {wkf['f26_empty_config']['horizon']:g} s, {wkf['f26_empty_config']['n_samples']} samples) for a sea that nobody stated. Refusing a missing Hs or Tp would break the smoke runs that rely on them, so the change is a method decision [S, T].</li>
+<li><b>F27, open (revision P).</b> <code>generic_vessel_rao</code> ignores the heading. With <a href="https://www.orcina.com/webhelp/OrcaFlex/Content/html/Directionconventions.htm">wave travel measured from +x</a>, roll in head seas (180 deg) equals roll in beam seas (90 deg), ratio {wkf['f27_roll_head_over_beam']:g}. The docstring states it is not a real vessel, so it is not a defect in the demonstration. A heading-dependent result from it is not established, and a file RAO is needed [S, T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -1031,9 +1085,9 @@ Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
 carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
 (F12: zero or non-integer component counts; F13: a non-finite heading).
 
-Revision E reviews `wave_forecast`: the predictable-zone width of two equal
-components is worked by hand (1000 / g = 101.971621 s for a 1000 m aperture),
-and three input faults are fixed (F14: zero frequency bins; F15: a non-finite
+Revision E checks the group-arrival time spread from `wave_forecast` for two
+equal components (1000 / g = 101.971621 s for a 1000 m aperture). The prediction
+horizon is NOT_EVALUATED. Three input faults are fixed (F14: zero frequency bins; F15: a non-finite
 mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
 
 Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
@@ -1047,9 +1101,10 @@ input faults are fixed (F17: an infinite time stamp; F18: a NaN or boolean
 window length; F19: a negative, NaN or infinite `noise_std`).
 
 Revision H reviews `reference_compare`: a 1 m, 10 s cosine against s times
-itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
-fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
-refused instead of returning NaN in a bin with samples).
+itself gives nrmse = |1 - s| in each 20 s bin. Before F20, a NaN phase or
+heading or an infinite amplitude returned NaN in populated bins.
+`amplitude=True` was read as 1 m and could give zero error against the
+matching cosine. The comparator now rejects all these inputs.
 
 Revision `I` reviews `recalibrate`: a measured heave of 2 x + 0.5 against the
 forecast x gives gain 2 and bias 0.5, worked by hand, and F21 is fixed (a DOF
@@ -1087,6 +1142,14 @@ added stiffness, so a step of 8000 N on 2000 kg and 6000 N/m gives
 x = 1 - cos(2 t) m, peak 2 m. A flat damping of 500 to 3 rad/s gives
 K(0) = 3000 / pi, and Ogilvie's relation returns A_inf = 2000 within 0.012 %.
 No defect is found.
+
+Revision P works `workflow` by hand: the generic RAO at resonance has
+amplitude 1 / (2 zeta), lagging by 90 deg, times its roll-off and wave-number
+factors (heave 1.979656 m/m,
+pitch 3.126409 deg/m, roll 11.910291 deg/m). The report rounds resonance
+amplitudes and significant motions to 12 decimal places so that differences
+in the last binary digits do not affect a rebuild. Two findings are open: F26, an
+empty config runs a built-in sea, and F27, the generic RAO ignores the heading.
 
 Rebuild from the repository root:
 

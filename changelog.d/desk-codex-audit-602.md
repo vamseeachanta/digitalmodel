@@ -1,0 +1,1 @@
+- Subsea screening now preserves interior survey contour matches and rejects ambiguous jumper geometry, invalid route profiles, malformed CalculiX inputs and collapsed beam segments.

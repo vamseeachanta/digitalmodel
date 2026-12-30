@@ -48,8 +48,8 @@ def hull_profile_to_vessel_config(profile: object) -> object:
     Raises
     ------
     ValueError
-        If the profile has no block coefficient. The passing-ship forces scale
-        with Cb, so no value is assumed (HL-20).
+        If the profile has no block coefficient. The force model needs
+        midship area and uses Cb to infer it only for a parabolic hull (HL-20).
     """
     if profile.block_coefficient is None:
         raise ValueError(
@@ -63,6 +63,7 @@ def hull_profile_to_vessel_config(profile: object) -> object:
         beam=profile.beam,
         draft=profile.draft,
         block_coefficient=profile.block_coefficient,
+        midship_coefficient=getattr(profile, "midship_coefficient", None),
         name=profile.name,
     )
 
