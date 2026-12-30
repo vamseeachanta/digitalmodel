@@ -431,7 +431,7 @@ def intact_stability(
     )
 
     notes = [imo["reason"]] if imo["reason"] else []
-    if limit is None or limit < IMO_MAX_CRITERION_ANGLE_DEG:
+    if limit is None or not within_limit(IMO_MAX_CRITERION_ANGLE_DEG, limit):
         reason = (
             "wall-sided GZ validity limit is not established"
             if limit is None else
