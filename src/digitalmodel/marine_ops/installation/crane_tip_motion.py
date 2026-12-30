@@ -24,6 +24,7 @@ from __future__ import annotations
 import numpy as np
 
 from digitalmodel._jonswap import normalising_factor
+from digitalmodel.common import validate
 from .models import Vessel, CraneTipConfig
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -210,7 +211,7 @@ def crane_tip_significant_motion(
     float
         Significant single-amplitude motion [m].
     """
-    _validate_amplitudes(tip_rao_amplitude)
+    tip_rao_amplitude, frequencies = _validate_amplitudes(tip_rao_amplitude, frequencies)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
 
     # Response spectrum
@@ -230,7 +231,7 @@ def crane_tip_significant_velocity(
 
     v_sig = 2 * sqrt(m2) where m2 = integral of w^2 * RAO^2 * S(w) dw.
     """
-    _validate_amplitudes(tip_rao_amplitude)
+    tip_rao_amplitude, frequencies = _validate_amplitudes(tip_rao_amplitude, frequencies)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
     m2 = _trapezoid(frequencies**2 * tip_rao_amplitude**2 * S, frequencies)
     return 2.0 * np.sqrt(m2)
@@ -248,7 +249,7 @@ def crane_tip_significant_acceleration(
 
     a_sig = 2 * sqrt(m4) where m4 = integral of w^4 * RAO^2 * S(w) dw.
     """
-    _validate_amplitudes(tip_rao_amplitude)
+    tip_rao_amplitude, frequencies = _validate_amplitudes(tip_rao_amplitude, frequencies)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
     m4 = _trapezoid(frequencies**4 * tip_rao_amplitude**2 * S, frequencies)
     return 2.0 * np.sqrt(m4)
@@ -282,11 +283,15 @@ def response_statistics(
         short_term_statistics,
     )
 
-    if not np.isfinite(duration_s) or duration_s <= 0:
-        raise ValueError("duration_s must be finite and positive")
-    omega = np.asarray(frequencies, dtype=float)
-    rao = np.abs(np.asarray(rao_amplitude))
-    s_wave = np.asarray(wave_spectrum, dtype=float)
+    duration_s = validate.positive("duration_s", duration_s)
+    # A complex RAO is reduced to its modulus; np.abs keeps a numpy.ma mask,
+    # so a hidden entry is still refused by the check below.
+    if np.iscomplexobj(rao_amplitude):
+        rao_amplitude = np.abs(rao_amplitude)
+    rao, omega = _validate_amplitudes(rao_amplitude, frequencies)
+    s_wave = validate.non_negative_values("wave_spectrum", wave_spectrum)
+    if s_wave.shape != omega.shape:
+        raise ValueError("wave_spectrum must match frequencies")
     moments = {f"m{k}": float(_trapezoid(omega**k * rao**2 * s_wave, omega))
                for k in (0, 2, 4)}
     out = {"moments": moments, "duration_s": float(duration_s),
@@ -312,21 +317,35 @@ def point_motion_statistics(
     gamma: float = 3.3,
 ) -> dict:
     """``response_statistics`` for a JONSWAP or PM sea on the RAO frequency grid."""
-    _validate_amplitudes(tip_rao_amplitude)
+    tip_rao_amplitude, frequencies = _validate_amplitudes(tip_rao_amplitude, frequencies)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
     return response_statistics(tip_rao_amplitude, frequencies, S, duration_s)
 
 
-def _validate_amplitudes(tip_rao_amplitude: np.ndarray) -> None:
-    if not np.all(np.isfinite(tip_rao_amplitude) & (tip_rao_amplitude >= 0)):
-        raise ValueError("tip_rao_amplitude must contain finite values >= 0")
+def _validate_amplitudes(tip_rao_amplitude, frequencies):
+    """Return (amplitudes, frequencies) as float arrays after domain checks.
+
+    Accepted domain: amplitudes finite and >= 0, frequencies finite, >= 0 and
+    strictly increasing, both 1-D of the same length (at least two). The
+    checks go through ``digitalmodel.common.validate`` so a masked entry,
+    boolean, complex, time or text value is refused before any cast drops it.
+    """
+    tip_rao_amplitude = validate.non_negative_values("tip_rao_amplitude", tip_rao_amplitude)
+    frequencies = validate.non_negative_values("frequencies", frequencies)
+    if (frequencies.ndim != 1 or frequencies.size < 2 or tip_rao_amplitude.shape != frequencies.shape
+            or np.any(np.diff(frequencies) <= 0)):
+        raise ValueError("RAOs need at least two matching, increasing nonnegative frequencies")
+    return tip_rao_amplitude, frequencies
 
 
 def _wave_spectrum(
     frequencies: np.ndarray, hs_m: float, tp_s: float, spectrum_type: str, gamma: float
 ) -> np.ndarray:
-    if not np.isfinite(tp_s) or tp_s <= 0:
-        raise ValueError("tp_s must be finite and positive")
+    hs_m = validate.non_negative("hs_m", hs_m)
+    tp_s = validate.positive("tp_s", tp_s)
+    gamma = validate.positive("gamma", gamma)
+    if not isinstance(spectrum_type, str):
+        raise TypeError(f"spectrum_type must be text, got {spectrum_type!r}")
     name = spectrum_type.lower()
     if name == "pm":
         gamma = 1.0

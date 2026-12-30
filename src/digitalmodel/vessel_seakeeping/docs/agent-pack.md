@@ -4,7 +4,8 @@ Engineering calculations (EC) · source revision `a4f93b328` · screening
 
 ## 1. Purpose and scope
 
-Determine whether every requested motion meets the required operability.
+Determine whether the vessel meets the required operability, counting a sea
+state as operable only when every requested motion meets its criterion in it.
 When the available response amplitude operators (RAOs) leave a sea state
 unresolved, report the range of possible operability before drawing a conclusion.
 
@@ -12,25 +13,51 @@ unresolved, report the range of possible operability before drawing a conclusion
 
 | Public symbol | Inputs and result | Source |
 | --- | --- | --- |
-| `router` | RAOs, weighted sea states and criteria to operability bounds, status and CSV paths | [src/digitalmodel/vessel_seakeeping/workflow.py:L31-L128] |
+| `router` | RAOs, weighted sea states and criteria to operability bounds, status and CSV paths | [src/digitalmodel/vessel_seakeeping/workflow.py:L40-L155] |
 
 Table 1. Public definitions and their implementation.
 
 Call `digitalmodel.vessel_seakeeping.workflow.router` with a `vessel_seakeeping`
-block. Provide increasing angular frequencies (rad/s), one amplitude per frequency
-for each motion, its response unit and criterion, and `required_operability_pct`.
-Each sea state supplies significant height (m), peak period (s) and a relative
-weight. The returned configuration replaces the block with per-motion summaries
-and repeats `screening_status` at the top level. The two CSVs hold sea-state
+block. Supply at least two strictly increasing positive angular frequencies
+(rad/s) and one nonnegative RAO magnitude per frequency for each named motion.
+Use a positive `required_operability_pct` and a positive `gamma` (1 to 7 for
+JONSWAP). Each sea state needs positive significant height (m) and peak period
+(s). Relative weights default to one and must be nonnegative with a positive
+total. All numbers and the weight total must be finite. Omit unused options
+instead of setting them to null.
+
+The returned configuration replaces the block with per-motion summaries
+and repeats `screening_status` at the top level. `joint_operability_pct` and
+`joint_operability_upper_pct` give the joint bounds and `joint_sea_states` the
+verdict and failing motions of each sea state. `screening_status` compares the
+joint bounds with the requirement. The two CSVs hold sea-state
 responses and summaries respectively.
+
+A motion may set `limit: <axis>` in place of a positive `criterion` when the block has
+`motion_limits: {vessel_class, operation}` and, optionally, a project `file`.
+The packaged file cites NORDFORSK (1987) via Stevens and Parsons (2002),
+Tables 7 and 8. Its values are RMS and are doubled to the significant amplitude.
+Axes are `vertical_acceleration`, `lateral_acceleration` (g) and `roll` (deg).
+The motion unit must match the limit unit. For the packaged Table 7 limits,
+supply acceleration RAOs at the bridge. Table 8 names no location. For those
+limits the workflow assumes acceleration RAOs at the work or passenger
+location for the selected operation.
+
+Project files must name a source and supply positive values. The workflow
+doubles `rms` values and uses `significant` values directly. The result records
+the file, source, statistic and original limit by motion name under `motion_limits`.
+Use distinct names to retain each record. Repeated names keep the last record
+for that name, while all motions contribute to joint operability.
+A limits file with a repeated mapping key, or with a time-formatted number such
+as an unquoted `12:30` (YAML 1.1 base 60, read as 750), is refused.
 
 ## 3. Method and governing sources
 
-[src/digitalmodel/vessel_seakeeping/workflow.py:L1-L15] describes the linear
+[src/digitalmodel/vessel_seakeeping/workflow.py:L1-L18] describes the linear
 transfer. Multiply wave spectral density by squared RAO magnitude, then compare
 twice the square root of the response variance with the amplitude criterion.
 The lower percentage counts only confirmed operable weight. The upper adds
-unresolved weight. See [src/digitalmodel/hydrodynamics/seakeeping.py:L248-L341].
+unresolved weight. See [src/digitalmodel/hydrodynamics/seakeeping.py:L152-L343].
 
 ## 4. Worked examples and regression examples
 

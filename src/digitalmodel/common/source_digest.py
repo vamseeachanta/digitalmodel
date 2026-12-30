@@ -35,3 +35,27 @@ def source_text_sha256(path: str | os.PathLike[str]) -> str:
     if isinstance(path, (bytes, bytearray)) or not isinstance(path, (str, os.PathLike)):
         raise TypeError(f"path must be str or os.PathLike, got {type(path).__name__}")
     return text_sha256(Path(path).read_bytes())
+
+
+def read_text_artifact(path: str | os.PathLike[str], label: str) -> tuple[str, dict]:
+    """Read a UTF-8 text artifact once; return its text and its digest record.
+
+    ``path`` must be a nonempty ``str`` or ``os.PathLike`` (a ``bytes``
+    ``os.DirEntry`` is decoded with ``os.fsdecode``) naming a readable
+    regular file of UTF-8 text. The record holds ``path``, the byte count and
+    ``text_sha256`` of the same bytes that give the text, so a result built
+    from the text names the bytes it came from. The digest names an
+    artifact; it does not prove which run produced it. ``label`` names the
+    artifact in messages. Raises ``ValueError`` otherwise (issue #5281).
+    """
+    if isinstance(path, (bytes, bytearray)) or not isinstance(path, (str, os.PathLike)):
+        raise ValueError(f"{label} path must be str or os.PathLike")
+    path = os.fsdecode(os.fspath(path))
+    if not path:
+        raise ValueError(f"{label} path is empty")
+    try:
+        raw = Path(path).read_bytes()
+        text = raw.decode("utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"{label} is unreadable or not UTF-8 text") from error
+    return text, {"path": path, "bytes": len(raw), "sha256": text_sha256(raw)}

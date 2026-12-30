@@ -1,0 +1,1 @@
+- OrcaFlex SACS checks now flag missing axial loads, altered pipe properties and incorrect wide-flange diameters. The frame solver refuses implicit intermediate joints and unsupported wide flanges. Invalid decks, undefined load centroids and missing line data give input errors.

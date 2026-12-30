@@ -20,6 +20,7 @@ from typing import Optional
 
 from digitalmodel.naval_architecture._checks import finite, positive
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.reference_constants import IMO_AREA_30_40_MIN
 
 
@@ -311,11 +312,14 @@ def compute_wind_heel(
     gm_m: float,
     *,
     deck_edge_immersion_deg: Optional[float] = None,
+    gz_curve: Optional[list[tuple[float, float]]] = None,
 ) -> WindHeelResult:
     """Compute steady wind heel angle.
 
     Wind heeling moment = p * A * l
-    Righting moment = W * GM * sin(heel)
+    Righting moment = W * GZ, using GM * sin(heel) only without a curve.
+    All inputs are finite reals. Pressure, area and arm are nonnegative.
+    Displacement, GM and any supplied deck angle are positive.
 
     Args:
         wind_pressure_kpa: design wind pressure
@@ -327,35 +331,41 @@ def compute_wind_heel(
             When given, the limit is the lesser of 16 deg and 80 % of this
             angle (2008 IS Code, Part A 2.3.1.2). None applies 16 deg only:
             the deck-edge part of the limit is then not evaluated.
+        gz_curve: optional finite (heel in degrees, GZ in metres) pairs at
+            strictly increasing heels. Use the first rising intersection at
+            nonnegative heel (MSC.267(85), Part A, figure 2.3.1).
 
     Returns:
-        WindHeelResult with heel angle and pass/fail.
+        WindHeelResult with heel angle and pass/fail. As for an overloaded
+        GM curve, 90 degrees denotes failure if no equilibrium is covered.
     """
-    # NA-05: a negative load term or GM gives a negative heel that passes the
-    # 16 deg limit; inputs are checked for finiteness and sign first.
-    for name, value in (
-        ("wind_pressure_kpa", wind_pressure_kpa),
-        ("projected_area_m2", projected_area_m2),
-        ("heeling_arm_m", heeling_arm_m),
-    ):
-        if not math.isfinite(value) or value < 0.0:
-            raise ValueError(f"{name} must be finite and non-negative, got {value}")
-    for name, value in (("displacement_t", displacement_t), ("gm_m", gm_m)):
-        if not math.isfinite(value) or value <= 0.0:
-            raise ValueError(f"{name} must be finite and positive, got {value}")
+    wind_pressure_kpa = validate.non_negative("wind_pressure_kpa", wind_pressure_kpa)
+    projected_area_m2 = validate.non_negative("projected_area_m2", projected_area_m2)
+    heeling_arm_m = validate.non_negative("heeling_arm_m", heeling_arm_m)
+    displacement_t = validate.positive("displacement_t", displacement_t)
+    gm_m = validate.positive("gm_m", gm_m)
+    if deck_edge_immersion_deg is not None:
+        deck_edge_immersion_deg = validate.positive("deck_edge_immersion_deg", deck_edge_immersion_deg)
 
-    wind_load_n = wind_pressure_kpa * projected_area_m2 * 1e3  # convert kPa to N
-    heeling_moment_nm = wind_load_n * heeling_arm_m
-
-    # Righting moment at equilibrium: W * g * GM * sin(heel)
-    displacement_n = displacement_t * 1000.0 * 9.81
-
-    # sin(heel) = M_wind / (W * GM)
-    sin_heel = heeling_moment_nm / (displacement_n * gm_m)
-
-    # Clamp to valid range
-    sin_heel = max(-1.0, min(1.0, sin_heel))
-    heel_deg = math.degrees(math.asin(sin_heel))
+    # kPa times m² gives kN, and a tonne times m/s² gives kN.
+    lever = validate.finite(
+        "wind lever", wind_pressure_kpa * projected_area_m2 * heeling_arm_m / (displacement_t * 9.81)
+    )
+    if gz_curve is None:
+        heel_deg = math.degrees(math.asin(min(1.0, lever / gm_m)))
+    else:
+        curve = validate.finite_values("gz_curve", gz_curve)
+        if curve.ndim != 2 or curve.shape[1] != 2 or len(curve) < 2:
+            raise ValueError("gz_curve needs at least two (heel, GZ) pairs")
+        if (curve[1:, 0] <= curve[:-1, 0]).any():
+            raise ValueError("gz_curve heel angles must be strictly increasing")
+        heel_deg = 90.0
+        for (h0, g0), (h1, g1) in zip(curve, curve[1:]):
+            if g0 <= lever <= g1 and g1 > g0:
+                angle = h0 + (h1 - h0) * (lever - g0) / (g1 - g0)
+                if angle >= 0:
+                    heel_deg = float(angle)
+                    break
 
     # 2008 IS Code Part A 2.3.1.2: steady wind heel not more than 16 deg or
     # 80 % of the deck-edge immersion angle, whichever is less (#6239).

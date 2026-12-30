@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 from typing import List
 
+import numpy as np
+
 from digitalmodel.structural.analysis.wall_thickness import (
-    DesignCode,
     DesignFactors,
     DesignLoads,
     PipeGeometry,
@@ -25,11 +27,14 @@ from digitalmodel.structural.analysis.wall_thickness import (
 )
 from digitalmodel.structural.analysis.wall_thickness_comparison import (
     CodeComparisonResult,
+    _shown,
+    _utilisation,
     _verdict,
     compare_codes,
+    governing,
     generate_comparison_report,
 )
-from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, is_missing
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio
 
 logger = logging.getLogger(__name__)
 
@@ -45,24 +50,22 @@ def run_wall_thickness_compare(cfg: dict) -> dict:
     wc = cfg["wall_thickness_compare"]
     g = wc["geometry"]
     m = wc["material"]
-    ld = wc.get("loads", {})
+    ld = wc.get("loads")
+    if not isinstance(ld, Mapping) or not ld:
+        raise ValueError("loads must specify at least one load, even for zero demand")
 
     geometry = PipeGeometry(**g)
     material = PipeMaterial.from_config(m)
-    loads = DesignLoads(
-        internal_pressure=ld.get("internal_pressure", 0.0),
-        external_pressure=ld.get("external_pressure", 0.0),
-        bending_moment=ld.get("bending_moment", 0.0),
-        effective_tension=ld.get("effective_tension", 0.0),
-    )
-    factors = DesignFactors(
-        safety_class=_SAFETY_CLASS[wc.get("safety_class", "medium").lower()]
-    )
-    codes = [DesignCode(c) for c in wc["codes"]]
-    if not codes:
-        raise ValueError("At least one design code is required for comparison")
-
-    results = compare_codes(geometry, material, loads, codes, factors)
+    loads = DesignLoads(**ld)
+    safety_class = wc.get("safety_class", "medium")
+    if not isinstance(safety_class, str) or safety_class.lower() not in _SAFETY_CLASS:
+        raise ValueError("safety_class must be low, medium or high")
+    factors = DesignFactors(safety_class=_SAFETY_CLASS[safety_class.lower()])
+    if not isinstance(wc.get("codes"), (list, tuple)) or not wc["codes"]:
+        raise ValueError("codes must contain at least one design code")
+    codes = wc["codes"]
+    zone = wc.get("zone", "pipeline")
+    results = compare_codes(geometry, material, loads, codes, factors, zone=zone)
 
     worst, overall = _envelope(results)
 
@@ -89,7 +92,7 @@ def run_wall_thickness_compare(cfg: dict) -> dict:
 
     generate_comparison_report(
         geometry, material, loads, codes, title=title,
-        factors=factors, output_path=str(out_dir / f"{label}_calcnote.html"),
+        factors=factors, zone=zone, output_path=str(out_dir / f"{label}_calcnote.html"),
     )
     (out_dir / f"{label}_calcnote.md").write_text(
         build_compare_note(geometry, material, loads, results, title), encoding="utf-8"
@@ -109,9 +112,15 @@ def _envelope(results: List[CodeComparisonResult]):
     headline is FAIL when any code fails, NOT EVALUATED when a code has no
     result, and PASS only when every code was evaluated and passes.
     """
+    for row in results:
+        if not isinstance(row.is_safe, (bool, np.bool_)):
+            raise TypeError("is_safe must be a boolean")
     verdicts = [_verdict(r)[0] for r in results]
-    evaluated = [r for r, v in zip(results, verdicts) if v != "NOT EVALUATED"]
-    worst = max(evaluated, key=lambda r: r.max_utilisation) if evaluated else None
+    evaluated = [
+        r for r, v in zip(results, verdicts)
+        if v != "NOT EVALUATED" and governing(r)[0] is not None
+    ]
+    worst = max(evaluated, key=lambda r: governing(r)[0]) if evaluated else None
     if "FAIL" in verdicts:
         overall = "FAIL"
     elif "NOT EVALUATED" in verdicts or not verdicts:
@@ -149,8 +158,8 @@ def build_compare_note(
     if worst:
         lines.append(
             f"**Cross-code envelope:** {worst.code_label} governs at "
-            f"utilisation {format_ratio(worst.max_utilisation, 3)} "
-            f"(check `{worst.governing_check}`)"
+            f"utilisation {format_ratio(governing(worst)[0], 3)} "
+            f"(check `{governing(worst)[1] or NOT_EVALUATED}`)"
         )
     lines.append("")
 
@@ -177,8 +186,8 @@ def build_compare_note(
     for check in all_checks:
         row = f"| {check} |"
         for r in results:
-            util = r.checks.get(check)
-            row += f" {NOT_EVALUATED} |" if is_missing(util) else f" {format_ratio(util, 4)} |"
+            util = _utilisation(r.checks.get(check))
+            row += f" {format_ratio(util, 4)} |"
         lines.append(row)
     lines.append("")
 
@@ -187,13 +196,10 @@ def build_compare_note(
     lines.append("| Code | Governing check | Max utilisation | Verdict |")
     lines.append("|---|---|---|---|")
     for r in results:
-        verdict, verdict_class = _verdict(r)
-        util_text = (
-            NOT_EVALUATED if verdict_class == "na" else format_ratio(r.max_utilisation, 3)
-        )
+        verdict = _verdict(r)[0]
         lines.append(
-            f"| {r.code_label} | {r.governing_check or NOT_EVALUATED} | "
-            f"{util_text} | {verdict} |"
+            f"| {r.code_label} | {governing(r)[1] or NOT_EVALUATED} | "
+            f"{format_ratio(_shown(r), 3)} | {verdict} |"
         )
     lines.append("")
     lines.append("Generated by digitalmodel structural analysis - "

@@ -8,6 +8,8 @@ import pytest
 from digitalmodel.weather_window.workflow import (
     assess_weather_window,
     calm_hours_pct,
+    router,
+    window_lengths_hours,
     window_spans,
     window_workability,
 )
@@ -67,3 +69,36 @@ def test_workability_target_refuses_booleans_and_non_reals(bad):
 def test_workability_target_accepts_real_percentages(value):
     result = assess_weather_window(HS, **ARGS, required_workability_pct=value)
     assert result["required_workability_pct"] == value
+
+
+def test_step_does_not_wrap():
+    result = assess_weather_window([1]*10 + [3]*86, 1.5, 12, np.int8(3), 90)
+    assert type(result["time_step_hours"]) is float
+    assert result["record_hours"] == 288
+    assert result["workability_pct"] == pytest.approx(100 * 30 / 288)
+    assert result["screening_status"] == "fail"
+    assert window_lengths_hours([1]*96, 1.5, np.int8(3)) == [288]
+
+
+@pytest.mark.parametrize("field", ["hs_timeseries_m", "time_step_hours", "hs_limit_m",
+                                   "required_duration_hours", "required_workability_pct"])
+def test_router_preserves_validation(tmp_path, field):
+    operation = dict(hs_limit_m=1.5, required_duration_hours=3)
+    metocean = dict(hs_timeseries_m=[1, 1, 1], time_step_hours=1)
+    if field in metocean:
+        metocean[field] = [1, False, 1] if field == "hs_timeseries_m" else True
+    else:
+        operation[field] = True
+    with pytest.raises((ValueError, TypeError), match="Hs|hours|limit|pct"):
+        router({"_config_dir_path": tmp_path, "weather_window": {
+            "operation": operation, "metocean": metocean}})
+
+
+@pytest.mark.parametrize("windows", [[True, True], [3, 3]])
+@pytest.mark.parametrize("helper", [calm_hours_pct, window_workability])
+def test_valid_window_totals(windows, helper):
+    with pytest.raises(ValueError, match="windows"):
+        if helper is window_workability:
+            helper(windows, 1, 4)
+        else:
+            helper(windows, 4)

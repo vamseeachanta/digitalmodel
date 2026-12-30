@@ -119,3 +119,50 @@ def test_bad_pressure_profiles_are_refused(pressure):
         restrained_force_profile(_pipe(), _profile([0.0, 10000.0]),
                                  installation_temperature_c=4.0,
                                  internal_pressure_pa=pressure)
+
+
+@pytest.mark.parametrize("temps", [[90, False], [90, None], [90, "52"], None,
+                                   {0: 90, 10000: 52}])
+def test_temperatures_must_be_ordered_readings(temps):
+    profile = _profile([0, 10000])
+    profile["temperature_c"] = temps
+    with pytest.raises(ValueError, match="temperature_c"):
+        restrained_force_profile(_pipe(), profile, installation_temperature_c=0)
+
+
+@pytest.mark.parametrize("distances", [[0], [0, math.nan], [0, True], [10000, 0], None])
+def test_force_needs_a_valid_station_for_each_temperature(distances):
+    profile = _profile([0, 10000])
+    profile["distance_m"] = distances
+    with pytest.raises(ValueError, match="distance_m"):
+        restrained_force_profile(_pipe(), profile, installation_temperature_c=0)
+
+
+@pytest.mark.parametrize("profile", [None, {}, {"temperature_c": [90], "distance_m": [0]}])
+def test_missing_profile_data_is_refused(profile):
+    with pytest.raises(ValueError, match="temperature_profile"):
+        restrained_force_profile(_pipe(), profile, installation_temperature_c=0)
+
+
+@pytest.mark.parametrize("key", ["distance_m", "temperature_c", "internal_pressure_pa"])
+def test_encoded_digits_are_not_route_readings(key):
+    profile = _profile([0, 10000])
+    kwargs = {}
+    target = kwargs if key == "internal_pressure_pa" else profile
+    target[key] = bytearray(b"12")  # byte codes 49 and 50
+    with pytest.raises(ValueError, match=key):
+        restrained_force_profile(_pipe(), profile, installation_temperature_c=0, **kwargs)
+
+
+@pytest.mark.parametrize("key", ["ambient_temperature_c", "inlet_temperature_c"])
+def test_route_temperature_below_absolute_zero(key):
+    inputs = dict(FLOW, ambient_temperature_c=4, inlet_temperature_c=90)
+    inputs[key] = -999  # -725.85 K
+    with pytest.raises(ValueError, match=key):
+        steady_temperature_profile([0, 10000], **inputs)
+
+
+def test_force_rejects_impossible_absolute_temperatures():
+    profile = _profile([0, 10000])
+    with pytest.raises(ValueError, match="installation_temperature_c"):
+        restrained_force_profile(_pipe(), profile, installation_temperature_c=-999)

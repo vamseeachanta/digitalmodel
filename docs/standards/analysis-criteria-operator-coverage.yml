@@ -271,12 +271,11 @@ rows:
     class: gap
     follow_up: 7057
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
-    line: 77
+    line: 54
     operator: >-
-      abs(tension_diff_percent) <= tolerance * 100 (local relative error in %; also
-      line 121)
-    class: gap
-    follow_up: 8226
+      Criterion(operator=relative_error, comparator=<=) via line_converged, used at
+      lines 112 and 166 (closed #8226 in #8230)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/fender_forces.py
     line: 135
     operator: >-
@@ -284,9 +283,9 @@ rows:
       (overload); util >= warning_utilization * 100 (line 130)
     class: signed-by-design
     reason: >-
-      Demand-versus-capacity check: fender force over a capacity refused unless
-      positive (line 115). A fender carries compression only, so a negative force is
-      no load and must not count as an overload; a magnitude would be wrong here.
+      The force-to-capacity ratio assumes positive compression and a positive
+      capacity (line 115). Convert signed forces to this convention before
+      selecting the peak. A negative component can represent compression.
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py
     line: 177
     operator: >-
@@ -314,7 +313,7 @@ rows:
       the module. The deck test checks the signed error only, at the reference and at
       1.02 times it (tests/ansys/test_nafems_le1_deck.py:101-102).
   - module: src/digitalmodel/solvers/orcaflex/mooring_tension_iteration/tension_analyzer.py
-    line: 130
+    line: 134
     operator: >-
       Criterion(operator=relative_error, comparator=<=) or
       Criterion(operator=absolute_residual, comparator=<=) per line (closed #8173 in #8179)
@@ -326,11 +325,12 @@ rows:
       tension_diff_percent against 0 % (closed #8293 in #8313)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/__init__.py
-    line: 192
+    line: 240
     operator: >-
-      relative_error(quantity, measured) <= tolerance (local relative error, line 185; a zero reference returns abs(measured), line 189)
-    class: gap
-    follow_up: 8261
+      within_tolerance passes on the status of Criterion(operator=relative_error,
+      comparator=<=, limit tolerance) from ValidationCase.criterion; no denominator
+      floor, so a zero reference is NOT_EVALUATED (#8261)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/cylinder_stats.py
     line: 99
     operator: >-
@@ -350,11 +350,11 @@ rows:
     class: gap
     follow_up: 2122
   - module: src/digitalmodel/solvers/openfoam/validation/free_surface_closed_form.py
-    line: 178
+    line: 130
     operator: >-
-      abs(dev) <= tolerance, dev = (y2 - y2_ref) / y2_ref (local relative error; also line 248)
-    class: gap
-    follow_up: 8266
+      Criterion(operator=relative_error, comparator=<=).evaluate(solved, reference) in _relative_check,
+      for the jump depth (m, compare_jump) and each weir discharge (m^2/s, compare_weir) (#8266)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/kcs_step1.py
     line: 248
     operator: >-
@@ -463,7 +463,7 @@ rows:
       lines 777, 952 and 989 (#8425, #8436)
     class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py
-    line: 468
+    line: 474
     operator: "tension_value > capacity_kn gives FAIL (tensioner capacity check, kN)"
     class: signed-by-design
     reason: >-
@@ -493,11 +493,12 @@ rows:
       limit tolerance_pct / 100; the record is returned as volume_criterion (#8980)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/phase_volume_gate.py
-    line: 258
+    line: 297
     operator: >-
-      max drift <= tol, drift = abs(f - f_ref) / f_ref * 100 (local relative error, line 252)
-    class: gap
-    follow_up: 8981
+      Criterion(operator=relative_error, comparator=<=).evaluate(f, f_ref) per step in unit 1,
+      limit tolerance_pct / 100; the record at the step of maximum drift is returned as
+      criterion (#8981)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/convergence_guard.py
     line: 139
     operator: >-
