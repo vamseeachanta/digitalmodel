@@ -314,8 +314,9 @@ def orient_consistently(
     its outward direction independently. An edge with more than two incident
     faces can join separate hulls. Follow only two-face edges and require each
     hull to contribute one opposite pair at every contact it touches.
-    Match collinear subdivisions of a shared edge at the vertex precision
-    without changing the triangles. Refuse open or inconsistent surfaces.
+    Match collinear subdivisions of every edge, contact edges included, at
+    the vertex precision before counting faces, without changing the
+    triangles. Refuse open, odd-count or inconsistent edges.
 
     Accept an empty sequence or finite real coordinates of shape (n, 3, 3).
     ``quantise`` is the integer number of decimal places for matching vertices.
@@ -342,21 +343,30 @@ def orient_consistently(
                 raise ValueError("tris have a collapsed edge at this precision")
             edges[min(a, b), max(a, b)].append((n, a < b))
 
-    # Only single-face edges need matching. Group by straight line using
-    # exact ratios of the rounded decimal coordinates. Lexicographic order
-    # along each line then gives the same segments on both sides of a seam.
+    # Match subdivisions before counting faces: refining one face at a
+    # contact edge leaves three faces on the long edge and one on each half.
+    # Group every edge by straight line. Scale each rounded vertex to exact
+    # integers; a line is then its primitive direction d and the moment p x d,
+    # which every point p on it shares. Lexicographic order along each line
+    # gives the same segments on both sides of a seam.
+    scale = Fraction(10) ** quantise
+    grid = {}
+    for p in {p for edge in edges for p in edge}:
+        grid[p] = tuple(round(Fraction(str(x)) * scale) for x in p)
     lines = defaultdict(list)
-    for (a, b), incident in edges.items():
-        if len(incident) > 2 and len(incident) % 2:
-            raise ValueError(f"tris have an unpaired non-manifold edge {(a, b)}")
-        if len(incident) != 1:
-            continue
-        start = tuple(Fraction(str(x)) for x in a)
-        delta = tuple(Fraction(str(y)) - x for x, y in zip(start, b))
-        axis = next(i for i, d in enumerate(delta) if d)
-        slope = tuple(d / delta[axis] for d in delta)
-        intercept = tuple(x - start[axis] * d for x, d in zip(start, slope))
-        lines[slope, intercept].append((a, b))
+    for a, b in edges:
+        p, q = grid[a], grid[b]
+        d = [y - x for x, y in zip(p, q)]
+        g = math.gcd(*d)
+        if not g:
+            raise ValueError("tris have a collapsed edge at this precision")
+        d = tuple(x // g for x in d)
+        moment = (
+            p[1] * d[2] - p[2] * d[1],
+            p[2] * d[0] - p[0] * d[2],
+            p[0] * d[1] - p[1] * d[0],
+        )
+        lines[d, moment].append((a, b))
     for seam in lines.values():
         points = sorted({p for edge in seam for p in edge})
         position = {p: i for i, p in enumerate(points)}
@@ -372,6 +382,8 @@ def orient_consistently(
     for edge, incident in edges.items():
         if len(incident) == 1:
             raise ValueError(f"tris have an open edge {edge}")
+        if len(incident) % 2:
+            raise ValueError(f"tris have an unpaired non-manifold edge {edge}")
         if len(incident) > 2:
             for n, forward in incident:
                 contacts[n].append((edge, forward))

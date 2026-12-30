@@ -646,3 +646,53 @@ def test_unmatched_bottom_edge_refuses_hydrostatics():
     hull = _box(0, 100, -10, 10, 1, 11)
     with pytest.raises(ValueError, match="open edge"):
         hydrostatics_at(hull[1:], draft_m=5)
+
+
+def _touching_wedges() -> List[Tri]:
+    return [
+        tuple((x, y + offset, z) for x, y, z in tri)
+        for offset in (-5, 5)
+        for tri in _wedge(100, 10, 10)
+    ]
+
+
+def _split_at_contact(hull: List[Tri], k: int) -> None:
+    """Split face ``k`` at (50, 0, 10) on the contact edge y = 0, z = 10."""
+    face = hull[k]
+    i = next(j for j, p in enumerate(face)
+             if p[1:] == (0, 10) and face[(j + 1) % 3][1:] == (0, 10))
+    a, b, c = face[i], face[(i + 1) % 3], face[(i + 2) % 3]
+    m = (50, 0, 10)
+    hull[k:k + 1] = [(a, m, c), (m, b, c)]
+
+
+@pytest.mark.parametrize("split", [2, 5, 9, 12])
+@pytest.mark.parametrize("flip", [None, 0, 7])
+def test_refined_face_at_a_contact_edge_keeps_both_volumes(split, flip):
+    # Faces 2, 5, 9 and 12 of the two wedges meet at the contact edge
+    # (0, 0, 10)-(100, 0, 10). Split one of them at its midpoint (50, 0, 10).
+    hull = _touching_wedges()
+    _split_at_contact(hull, split)
+    if flip is not None:
+        hull[flip] = hull[flip][::-1]
+    # Splitting a face leaves the solid unchanged: 2 x 100 x 5 x 5 / 2 m3.
+    result = hydrostatics_at(hull, draft_m=np.int32(5))
+    assert result.displaced_volume_m3 == pytest.approx(2500)
+
+
+def test_refined_contact_face_with_an_unpaired_face_is_refused():
+    hull = _touching_wedges()
+    _split_at_contact(hull, 5)
+    # A duplicated half leaves five faces on its contact half-edge.
+    hull.append(hull[5])
+    with pytest.raises(ValueError, match="unpaired non-manifold"):
+        hydrostatics_at(hull, draft_m=5)
+
+
+def test_refined_contact_faces_on_both_hulls_keep_both_volumes():
+    # One face of each wedge is split at (50, 0, 10). The long edge keeps one
+    # face per hull and each half keeps the other two.
+    hull = _touching_wedges()
+    for k in (12, 5):  # Highest index first keeps the lower index valid.
+        _split_at_contact(hull, k)
+    assert hydrostatics_at(hull, draft_m=5).displaced_volume_m3 == pytest.approx(2500)
