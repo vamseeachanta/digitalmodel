@@ -88,3 +88,34 @@ def test_midship_between_stations_equals_split_strip():
     b = hull_girder_deflection(still_water_from_strips(split), **kwargs)
     assert a.midship_deflection_m == pytest.approx(b.midship_deflection_m, rel=1e-12)
     assert a.midship_deflection_m != 0.0
+
+
+def _asymmetric_strips(n_split=1):
+    # Website #815 review case: net load 14, -28/3, 2/3 t/m over 0-10, 10-30,
+    # 30-100 m (weight minus buoyancy; buoyancy 10 t/m). Force and moment balance.
+    spans = [(0.0, 10.0, 14.0), (10.0, 30.0, -28 / 3), (30.0, 100.0, 2 / 3)]
+    strips = []
+    for x0, x1, net in spans:
+        for k in range(1, n_split + 1):
+            strips.append(LoadStrip(x0 + (x1 - x0) * k / n_split, 10.0 + net, 10.0))
+    return still_water_from_strips(strips)
+
+
+def test_max_deflection_between_stations_matches_subdivided_strips():
+    """The largest deflection lies inside a segment, not at a station.
+
+    The same loading split into 100 sub-strips per strip samples the curve
+    finely; the true maximum of the coarse model must agree with it and lie
+    at a point of zero slope relative to the end chord (website #815 review:
+    station sampling gave the 50 m value, over 5 % below the 39.8 m value).
+    """
+    kwargs = dict(youngs_modulus_pa=2.0e11, second_moment_m4=1.0)
+    coarse = hull_girder_deflection(_asymmetric_strips(), **kwargs)
+    fine = hull_girder_deflection(_asymmetric_strips(100), **kwargs)
+    assert coarse.midship_deflection_m == pytest.approx(fine.midship_deflection_m, rel=1e-10)
+    assert abs(fine.max_deflection_m) > 1.05 * abs(coarse.midship_deflection_m)
+    assert coarse.max_deflection_m == pytest.approx(fine.max_deflection_m, rel=1e-6)
+    assert coarse.x_max_deflection_m == pytest.approx(fine.x_max_deflection_m, abs=0.5)
+    assert coarse.x_max_deflection_m not in coarse.x_m
+    # Every station value stays within the reported maximum.
+    assert max(abs(d) for d in fine.deflection_m) <= abs(coarse.max_deflection_m) * (1 + 1e-12)

@@ -32,6 +32,8 @@ def test_force_route_refuses_a_conflicting_q_or_x(extra):
 @pytest.mark.parametrize("extra", [{"X": X_HAND}, {"X": round(X_HAND, 3)}, {"q": 30.0},
                                    {"angle_from_vertical_deg": 30.0},
                                    {"q": 60.0, "q_reference_axis": "horizontal"},
+                                   {"angle_from_vertical_deg": 30.0, "q": 30.0},
+                                   {"angle_from_vertical_deg": 30.0, "q": 60.0, "q_reference_axis": "horizontal"},
                                    {"q": 30.0, "X": X_HAND},
                                    {"q": None, "X": None}])
 def test_force_route_keeps_a_consistent_q_or_x(extra):
@@ -39,6 +41,16 @@ def test_force_route_keeps_a_consistent_q_or_x(extra):
     assert out["X"] == pytest.approx(X_HAND, rel=1e-12)
     assert out["S"] == pytest.approx(100.0 * math.sqrt(3.0), rel=1e-12)
     assert out["THorizontal"] == pytest.approx(5000.0, rel=1e-12)
+
+
+@pytest.mark.parametrize("extra", [
+    {"q": 10.0},
+    {"q": 30.0, "q_reference_axis": "horizontal"},
+    {"q": math.nan},
+])
+def test_force_route_checks_q_even_with_explicit_vertical_angle(extra):
+    with pytest.raises(ValueError):
+        solve_catenary_dict({**BASE, "angle_from_vertical_deg": 30.0, **extra})
 
 
 def test_force_route_record_can_be_solved_again():

@@ -36,6 +36,33 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
 )
 
 _CASE_SIGN = {"still": 0.0, "hogging": 1.0, "sagging": -1.0}
+# Trapezoidal integration of the cosine buoyancy needs a fine grid; 20 stations
+# per wave length is the floor below which a wave case is refused.
+_STATIONS_PER_WAVE = 20
+
+
+def _draft_extrema(
+    mean_draft: float, trim_slope: float, amplitude: float, k: float, mid: float
+) -> np.ndarray:
+    """Local drafts at the ends and every interior stationary point (#9495 review).
+
+    d(u) = T + theta u + a cos(k u), u = x - mid in [-mid, mid]. Stationary
+    where sin(k u) = theta / (a k); the stations alone can miss a trough.
+    """
+    u = [-mid, mid]
+    if amplitude != 0.0:
+        r = trim_slope / (amplitude * k)
+        if abs(r) <= 1.0:
+            period = 2.0 * pi / k
+            for base in (np.arcsin(r) / k, (pi - np.arcsin(r)) / k):
+                n0 = int(np.floor((-mid - base) / period))
+                n1 = int(np.ceil((mid - base) / period))
+                u.extend(
+                    base + n * period for n in range(n0, n1 + 1)
+                    if -mid <= base + n * period <= mid
+                )
+    uu = np.asarray(u)
+    return mean_draft + trim_slope * uu + amplitude * np.cos(k * uu)
 
 
 @dataclass(frozen=True)
@@ -68,7 +95,9 @@ def box_barge_wave_bending(
     and length are the caller's (a wave as long as the barge is the usual
     choice); the still case ignores them after validation. Stations are
     paired at each weight step and spaced evenly inside each strip; the
-    cosine buoyancy converges with ``stations_per_strip`` (trapezoidal rule).
+    cosine buoyancy converges with ``stations_per_strip`` (trapezoidal rule);
+    a wave case with fewer than 20 stations per wave length is refused. The
+    bottom and deck checks use the continuous waterline, not only the stations.
     ``equilibrium`` holds the case, wave, mean draft at midlength, trim slope
     and the least and greatest local drafts. The result feeds
     ``hull_girder_deflection`` directly.
@@ -106,6 +135,11 @@ def box_barge_wave_bending(
 
     length = float(x[-1])
     mid = 0.5 * length
+    if case != "still" and float(np.max(np.diff(x))) > wave_length_m / _STATIONS_PER_WAVE:
+        raise ValueError(
+            f"stations are too far apart to resolve the wave; give at least "
+            f"{_STATIONS_PER_WAVE} stations per wave length (raise stations_per_strip)"
+        )
     rho_b = water_density_t_m3 * breadth_m
     sign = _CASE_SIGN[case]
     eta = sign * 0.5 * wave_height_m * np.cos(2.0 * pi * (x - mid) / wave_length_m)
@@ -116,7 +150,9 @@ def box_barge_wave_bending(
     linear = _linear_closure(x, _cumtrapz(rest, x)[-1], _cumtrapz(_cumtrapz(rest, x), x)[-1])
     mean_draft = float(np.interp(mid, x, linear) / rho_b)
     trim_slope = float((linear[-1] - linear[0]) / (rho_b * length))
-    draft = linear / rho_b + eta
+    draft = _draft_extrema(
+        mean_draft, trim_slope, sign * 0.5 * wave_height_m, 2.0 * pi / wave_length_m, mid
+    )
     if float(np.min(draft)) <= 0.0:
         raise ValueError("the waterline uncovers the bottom; a box on a wave is not valid here")
     if float(np.max(draft)) > depth_m:

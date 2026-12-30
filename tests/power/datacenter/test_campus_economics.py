@@ -150,3 +150,39 @@ def test_irr_edge_cases():
 def test_bad_inputs_are_rejected(bad):
     with pytest.raises(ValueError):
         simple(**bad)
+
+
+def test_distinct_discount_rates(inputs):
+    report = ce.run(dict(inputs, discount_rates=(.08, .084)))
+    # Sum the annual net flows discounted at mid-year in the cited CSV case.
+    assert report["base"]["npv_usd_bn"] == pytest.approx({"8%": -4.146404, "8.4%": -4.704629})
+    for case in (report, report["late_2026_prices"]):
+        assert set(case["breakeven_revenue_mm_per_mw_year"]) == {"8%", "8.4%"}
+
+
+@pytest.mark.parametrize("key", [
+    "it_life_years", "it_generations", "amortisation_years", "block_start_years", "lng_contract_years",
+])
+def test_fractional_years_rejected(inputs, key):
+    value = (3.5, 4) if key == "block_start_years" else 4.5
+    with pytest.raises(ValueError, match=key):
+        ce.run({**inputs, key: value})
+
+
+def test_nonfinite_breakeven(base):
+    with pytest.raises(ValueError, match="finite"):
+        ce.breakeven_revenue(base, float("nan"))
+    with pytest.raises(ValueError, match="finite"):
+        ce._bisect(lambda x: float("nan") if x == 0 else x, -1, 1)
+
+
+def test_later_contract_sensitivity_scales_current_factor(base):
+    case = replace(base, later_revenue_factor=.7)
+    adverse, = ce.sensitivity(case)["Later contracts, 20 % lower"]
+    assert ce.cash_flows(adverse).revenue[-1] == pytest.approx(4850 * .7 * .8)
+
+
+def test_irr_stays_inside_requested_interval():
+    # 110 / 100 - 1 = 10%.
+    assert ce.irr([-100, 110], 0, .096) is None
+    assert ce.irr([-100, 110], 0, .10) == pytest.approx(.10)
