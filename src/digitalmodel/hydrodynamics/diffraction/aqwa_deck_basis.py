@@ -207,9 +207,9 @@ def _is_block_end(raw: str) -> bool:
 #: reported fourteen structures in a deck that defines one.
 _BODY_KEYWORDS = frozenset({"PMAS", "FIDP", "FISK", "SSTF"})
 
-#: Records read per structure. A blank-owner one of these that no block
-#: assigns cannot be credited to a body in a multi-structure deck.
-_PER_STRUCTURE = _BODY_KEYWORDS | {"HRTZ", "FREQ", "PERD", "DIRN"}
+# Deck 6 grid records take their structure from the block header.
+_GRID_KEYWORDS = frozenset({"HRTZ", "FREQ", "PERD", "DIRN"})
+_OMITTED = object()
 
 
 def _keyword_of(raw: str) -> str:
@@ -323,7 +323,7 @@ def _find_node_coordinates(
 
 
 def read_aqwa_basis(
-    path: str | Path, structure: int | None = None
+    path: str | Path, structure: int | object = _OMITTED
 ) -> AqwaBasis:
     """Read one structure's physical basis from an AQWA deck.
 
@@ -342,27 +342,22 @@ def read_aqwa_basis(
         coordinates, additional damping -- is per structure, and assembling
         them across bodies produces a basis that looks valid and is not.
         Use :func:`structures_in_deck` to see what a deck offers.
-        Accepted: ``None`` or a positive whole number (Python or NumPy
-        integer, or a whole-valued float). Booleans, NaN, complex, timedelta
-        and text are refused through :mod:`digitalmodel.common.validate`.
+        Omit for automatic selection. An explicit value must be a finite
+        positive whole number, including NumPy integers. Explicit ``None``
+        and nonnumeric values are invalid.
 
-    Frequencies come only from ``HRTZ``, ``FREQ`` and ``PERD`` cards inside
-    Deck 6 blocks (``FDRn`` or ``FDnn``). Each required field is checked by
-    position, including blank fields. The block number selects the structure
-    regardless of the user identifier in columns 5-6. Deck 7 records with
-    the same names cross-check an existing frequency and are not read here.
+    Deck 6 blocks (``FDRn`` or ``FDnn``) supply the grid. The block number
+    selects the structure regardless of the user identifier in columns 5-6.
+    The shared parser checks every required field, expands generated ranges
+    and requires positive HRTZ, FREQ and PERD values and finite DIRN headings
+    in [-180, 180] degrees. Deck 7 cross-checks do not add grid values.
     """
     path = Path(path)
     text = path.read_text(errors="replace")
     lines = text.splitlines()
 
     present = structures_in_deck(path)
-    if structure is not None:
-        number = validate.positive("structure", structure)
-        if not number.is_integer():
-            raise ValueError(f"structure must be a whole number, got {structure!r}")
-        structure = int(number)
-    if structure is None:
+    if structure is _OMITTED:
         if len(present) > 1:
             raise AmbiguousDeck(
                 f"{path.name} defines {len(present)} structures {present}; "
@@ -370,7 +365,12 @@ def read_aqwa_basis(
                 f"structure=<n> to say which body to read"
             )
         structure = present[0] if present else 1
-    elif present and structure not in present:
+    else:
+        number = validate.positive("structure", structure)
+        if not number.is_integer():
+            raise ValueError(f"structure must be a whole number, got {structure!r}")
+        structure = int(number)
+    if present and structure not in present:
         raise AmbiguousDeck(
             f"{path.name} defines structures {present}, not "
             f"structure={structure}"
@@ -379,8 +379,7 @@ def read_aqwa_basis(
     mass = inertia = cog = cog_node = None
     depth = density = gravity = waterline = None
     unit_system = None
-    frequency_cards: list[str] = []
-    headings: list[float] = []
+    grid_cards: list[str] = []
     options: list[str] = []
     damping_cards: dict[int, list[float]] = {}
     stiffness_cards: dict[int, list[float]] = {}
@@ -412,6 +411,11 @@ def read_aqwa_basis(
         fdr_card = in_fdr
         if raw[1:4].upper() == "END":
             in_fdr = False
+        keyword = _keyword_of(raw)
+        if keyword in _GRID_KEYWORDS:
+            if fdr_card and block == structure:
+                grid_cards.append(raw)
+            continue
         if body.startswith("OPTIONS"):
             options.extend(body.split()[1:])
             continue
@@ -420,18 +424,13 @@ def read_aqwa_basis(
             continue
 
         token = body.split()[0] if body.split() else ""
-        keyword = _keyword_of(raw)
-        # Deck 6 columns 5-6 are a user label even when both are digits.
         owner = block if fdr_card else _structure_of(raw)
         # A record with a blank structure field belongs to the structure whose
         # block it sits in (WFS2, FDR1, ...), not to whichever body was asked
         # for. With one body in the deck there is no one else it can belong to.
         if owner is None:
             owner = block
-        # Unassignable: blank owner, no numbered block, several bodies. Only an
-        # error if the record carries a value that would be applied -- a bare
-        # keyword such as the Deck 13 spectrum-units flag ``HRTZ`` is not data.
-        stray = owner is None and several and keyword in _PER_STRUCTURE
+        stray = owner is None and several and keyword in _BODY_KEYWORDS
         mine = owner is None or owner == structure
 
         def refuse() -> None:
@@ -465,21 +464,6 @@ def read_aqwa_basis(
         elif token == "ZLWL":  # nosec B105 # Input-deck grammar keyword, not authentication data.
             v = _floats(body)
             waterline = v[0] if v else None
-        elif keyword in ("HRTZ", "FREQ", "PERD") and mine and fdr_card:
-            # Blank values go on too, so the shared reader refuses them.
-            frequency_cards.append(raw)
-        elif keyword == "DIRN" and mine:
-            # Two five-column index fields, then the value in columns 21-30.
-            chunk = raw[20:30].strip()
-            if chunk:
-                try:
-                    value = float(chunk.replace("d", "e").replace("D", "E"))
-                except ValueError:
-                    value = None
-                if value is not None:
-                    if stray:
-                        refuse()
-                    headings.append(value)
         # SSTF: AQWA Reference Manual 2025 R1, section 11.7.1. Retain
         # legacy FISK readback for existing repository evidence only.
         elif keyword in ("FIDP", "FISK", "SSTF") and mine:
@@ -554,7 +538,7 @@ def read_aqwa_basis(
     # Share Deck 6 validation, including every value on generated cards.
     from digitalmodel.hydrodynamics.aqwa.dat_frequency import parse_frequency_records
 
-    freqs, _ = parse_frequency_records(frequency_cards)
+    freqs, headings = parse_frequency_records(grid_cards)
     return AqwaBasis(
         mass=mass, inertia=inertia, centre_of_gravity=cog, cog_node=cog_node,
         water_depth=depth, water_density=density, gravity=gravity,

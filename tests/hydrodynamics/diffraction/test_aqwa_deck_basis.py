@@ -388,3 +388,30 @@ def test_overflow_in_hertz_conversion_is_refused(tmp_path):
     deck.write_text("          FDR1\n      HRTZ    1    1     1e308\n END\n")
     with pytest.raises(ValueError, match="HRTZ"):
         read_aqwa_basis(deck)
+
+
+@pytest.mark.parametrize("second", ["", "NaN", "None", "bad", "QPPL", "180.1"])
+def test_labelled_dirn_checks_second_field(tmp_path, second):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    f" END06DIRN    1    2         0{second:>10}\n")
+    with pytest.raises(ValueError, match="DIRN"):
+        read_aqwa_basis(deck)
+
+
+def test_generated_directions_belong_only_to_selected_block(tmp_path):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    " END10DIRN    1    1        45\n"
+                    "          FD10\n"
+                    " END01DIRN    0    3      -180       180\n"
+                    "          WFS1\n"
+                    "    10DIRN    1    1        90\n END\n")
+    assert read_aqwa_basis(deck, np.int32(10)).headings_deg == (-180, 0, 180)
+
+
+def test_explicit_null_structure_is_refused(tmp_path):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n END06DIRN    1    1         0\n")
+    with pytest.raises(TypeError, match="structure"):
+        read_aqwa_basis(deck, structure=None)

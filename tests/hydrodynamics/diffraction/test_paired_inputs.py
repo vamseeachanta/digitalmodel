@@ -241,6 +241,31 @@ def unit_box(row):
             "radii_of_gyration_m": [0.4, 0.4, 0.4]}
 
 
+@pytest.mark.parametrize("include_45", [False, True])
+def test_labelled_dirn_compares_every_heading(unit_box, tmp_path, include_45):
+    unit_box.update(periods_s=[10], headings_deg=[0, 90, 180, 270])
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    before, grid = aq.read_text().split("          FDR1\n")
+    _, after = grid.split(" END\n", 1)
+    aq.write_text(before + "          FDR1\n"
+                  "      HRTZ    1    1       0.1\n"
+                  "    06DIRN    1    1      -180\n"
+                  "    06DIRN    2    2       -90\n"
+                  "    06DIRN    3    4         0        45\n"
+                  "    06DIRN    5    5        90\n"
+                  " END06DIRN    6    6       180\n" + after)
+    if include_45:
+        model = yaml.safe_load(ow.read_text())
+        model["WaveHeading"] = [0, 45, 90, 180, 270]
+        ow.write_text(yaml.safe_dump(model))
+
+    report = compare_models(aq, ow)
+    assert report["consistent"] is include_45
+    assert report["differences"] == ([] if include_45 else ["headings_deg"])
+    assert report["aqwa"]["headings_deg"] == [0, 45, 90, 180, 270]
+
+
 def test_buoyancy_passes_when_mass_equals_displacement(unit_box, tmp_path):
     with warnings.catch_warnings():
         warnings.simplefilter("error", BuoyancyMismatchWarning)
