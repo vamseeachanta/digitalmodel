@@ -374,7 +374,8 @@ def calculate_utilization(
         method: Analysis method ("method1" or "method2")
 
     Returns:
-        Utilization ratio
+        Utilization ratio. At zero reserve, pressure alone gives unity
+        and any nonzero mechanical load gives infinite utilization.
 
     Raises:
         ValueError: If method is not recognized

@@ -207,7 +207,7 @@ class APISTD2RDAnalyzer:
 
         utilization_dfs = []
 
-        for case_index, case_data in enumerate(data_cases):
+        for case_index in range(len(data_cases)):
             logger.debug(f"Processing Method 1 case {case_index + 1}")
 
             # Prepare input data for this case
@@ -215,13 +215,9 @@ class APISTD2RDAnalyzer:
 
             for key in ("OD", "ID", "t", "S", "U"):
                 input_data[key] = _v.positive(key, input_data[key])
-            if "CorrosionAllowance" not in case_data:
-                geometry = self.config.get("geometry", {})
-                input_data["CorrosionAllowance"] = geometry.get(
-                    "CorrosionAllowance", input_data["CorrosionAllowance"]
-                )
+            # The configuration manager falls back to the geometry allowance
+            # when the case omits one; an explicit case value, zero included, wins.
             corrosion = _v.non_negative("CorrosionAllowance", input_data["CorrosionAllowance"])
-            remaining_wall = _v.positive("remaining wall", input_data["t"] - corrosion)
 
             # Calculate geometric properties
             geom_props = calculate_geometric_properties(
@@ -245,16 +241,8 @@ class APISTD2RDAnalyzer:
                 corrosion
             )
 
-            # Calculate collapse pressures
-            collapse_data = self.calculator.calculate_collapse_pressure(
-                input_data['OD'],
-                input_data['ID'],
-                remaining_wall,
-                input_data['S'],
-                input_data['E'],
-                input_data['Poissionsratio'],
-                input_data.get('alphafab', 1.0)
-            )
+            # Pressure resistance uses the remaining wall (Orcina API STD 2RD code check).
+            collapse_data = self._collapse_pressures(input_data)
 
             # Calculate Method 1 limits and interaction curves
             method1_results = self.calculator.calculate_method1_limits(
@@ -382,6 +370,24 @@ class APISTD2RDAnalyzer:
 
         return utilization_results
 
+    def _collapse_pressures(self, input_data):
+        """Collapse resistance on the remaining wall t - CorrosionAllowance.
+
+        Accepts a positive finite nominal wall and a finite nonnegative
+        allowance below it (Orcina API STD 2RD code check uses t_min).
+        """
+        wall = _v.positive("t", input_data["t"])
+        allowance = _v.non_negative("CorrosionAllowance", input_data["CorrosionAllowance"])
+        return self.calculator.calculate_collapse_pressure(
+            input_data['OD'],
+            input_data['ID'],
+            _v.positive("remaining wall", wall - allowance),
+            input_data['S'],
+            input_data['E'],
+            input_data['Poissionsratio'],
+            input_data.get('alphafab', 1.0)
+        )
+
     def run_collapse_analysis(self) -> Dict[str, Any]:
         """
         Run collapse pressure analysis.
@@ -400,17 +406,7 @@ class APISTD2RDAnalyzer:
         # Get input data
         input_data = self.config_manager.get_analysis_input_data()
 
-        # Calculate collapse pressures
-        collapse_results = self.calculator.calculate_collapse_pressure(
-            input_data['OD'],
-            input_data['ID'],
-            input_data['t'],
-            input_data['S'],
-            input_data['E'],
-            input_data['Poissionsratio'],
-            input_data.get('alphafab', 1.0)
-        )
-
+        collapse_results = self._collapse_pressures(input_data)
         self.results['collapse_analysis'] = collapse_results
         logger.info("Collapse analysis completed")
 

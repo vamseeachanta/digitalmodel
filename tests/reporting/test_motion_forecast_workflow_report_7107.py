@@ -72,6 +72,20 @@ def test_api_replay_matches_workflow_hand_calculation():
     assert_workflow_oracle(builder().calculate_workflow())
 
 
+def test_workflow_report_precision():
+    """Last-bit differences in exp and std must not change the delivered bytes."""
+    case = builder().calculate_workflow()
+    amplitudes = case["generic_rao_at_resonance"]
+    assert [amplitudes[d]["amplitude"] for d in ("heave", "pitch", "roll")] == [
+        round(value, 12) for value in (HEAVE, PITCH, ROLL)
+    ]
+    # Twice the population standard deviation of the 121 samples in the seeded run.
+    significant = case["router_run"]["significant"]
+    assert [significant[d] for d in ("heave", "pitch", "roll")] == [
+        1.585050632771, 1.734454611245, 3.659884509969
+    ]
+
+
 def test_roll_off_dropped_fails_workflow_oracle():
     case = builder().calculate_workflow()
     case["generic_rao_at_resonance"]["heave"]["amplitude"] = 1 / (2 * 0.2)

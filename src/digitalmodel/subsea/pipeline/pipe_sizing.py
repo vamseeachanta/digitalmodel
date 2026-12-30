@@ -112,7 +112,7 @@ class PipeSizing:
         )
 
     def system_properties(self):
-        """Sum positive mass and stiffnesses only for pipes with positive radial clearance."""
+        """Sum positive mass and stiffnesses for an inner pipe that fits the outer bore (contact allowed)."""
         outer = self.cfg["Outer_Pipe"]["section_properties"]
         if self.cfg["Inner_Pipe"] is None:
             self.cfg["equivalent_pipe"]["section_properties"] = outer
@@ -121,8 +121,8 @@ class PipeSizing:
         inner = self.cfg["Inner_Pipe"]["section_properties"]["pipe"]
         bore = _v.positive("outer pipe bore", outer["pipe"]["geometry"]["Nominal_ID"])
         od = _v.positive("inner pipe OD", inner["geometry"]["Nominal_OD"])
-        if od >= bore:
-            raise ValueError("concentric pipes require positive clearance between inner OD and outer bore")
+        if od > bore:
+            raise ValueError(f"Inner_Pipe outside diameter {od} exceeds Outer_Pipe bore {bore}")
         self.cfg["equivalent_pipe"]["section_properties"]["pipe"] = {
             key: _v.positive(key, outer["pipe"][key]) + _v.positive(key, inner[key])
             for key in ("MassPerUnitLength", "EI", "EA", "GJ")
@@ -155,7 +155,7 @@ class PipeSizing:
     def insulationSectionProperties(self, cfg):
         """Build the annulus on a positive pipe OD with finite nonnegative coating."""
         bore = _v.positive("NominalOD", cfg["geometry"]["NominalOD"])
-        thickness = _v.non_negative("coating thickness", cfg["geometry"]["ExternalCoating"]["Thickness"])
+        thickness = _v.non_negative("ExternalCoating.Thickness", cfg["geometry"]["ExternalCoating"]["Thickness"])
         cfg["InsulationSection"] = self.sectionProperties({"OD": bore + 2 * thickness, "ID": bore})
         return cfg
 
@@ -163,7 +163,7 @@ class PipeSizing:
         """Build the annulus on a positive insulated OD with finite nonnegative buoyancy thickness."""
         bore = _v.positive("insulated OD", cfg["InsulationSection"]["OD"])
         layer = cfg["LazyWaveCatenaryDefinition"]["UniformBuoyancy"]
-        thickness = _v.non_negative("buoyancy thickness", layer["Thickness"])
+        thickness = _v.non_negative("UniformBuoyancy.Thickness", layer["Thickness"])
         cfg["BuoyancySection"] = self.sectionProperties({"OD": bore + 2 * thickness, "ID": bore})
         return cfg
 

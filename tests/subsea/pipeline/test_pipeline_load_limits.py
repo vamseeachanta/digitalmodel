@@ -75,11 +75,16 @@ def test_concentric_ea():
 
 
 def test_concentric_clearance():
-    # Infer the bore from the wall, and the inner OD from its bore and wall.
-    with pytest.raises(ValueError, match="clearance"):
+    # Infer the bore from the wall, and the inner OD from its bore and wall:
+    # bore 12 - 2(0.5) = 11 in, inner OD 10 + 2(0.75) = 11.5 in overlaps.
+    with pytest.raises(ValueError, match="Inner_Pipe"):
         sizing(pipe(12, None, 0.5), pipe(None, 10, 0.75)).get_pipe_system_properties()
-    with pytest.raises(ValueError, match="clearance"):
-        sizing(pipe(12, 11), pipe(11, 10)).get_pipe_system_properties()
+    with pytest.raises(ValueError, match="Inner_Pipe"):
+        sizing(pipe(12, 11), pipe(math.nextafter(11, 12), 10)).get_pipe_system_properties()
+    # Contact (zero clearance) is a real fit, as on main: EA sums both annuli,
+    # 30e6 * pi/4 * ((144 - 121) + (121 - 100)) = 30e6 * pi * 44 / 4.
+    result = sizing(pipe(12, 11), pipe(11, 10)).get_pipe_system_properties()
+    assert result["section_properties"]["pipe"]["EA"] == pytest.approx(30e6 * math.pi * 44 / 4)
 
 
 @pytest.mark.parametrize("coating", [True, False])
