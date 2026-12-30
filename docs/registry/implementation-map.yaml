@@ -41491,13 +41491,6 @@ rejected_candidates:
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/ci/select_family_tests.py
-  symbol: validate_family_map
-  line: 46
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: scripts/ci/select_family_tests.py
   symbol: validate_revisions
   line: 142
   families:
@@ -44152,14 +44145,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py
   symbol: CausalityChecker.validate
-  line: 164
+  line: 165
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py
   symbol: CausalityChecker.is_valid
-  line: 245
+  line: 253
   families:
   - irregular-frequency-treatment
   disposition: needs_review
