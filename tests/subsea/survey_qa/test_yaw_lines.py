@@ -121,3 +121,16 @@ def test_bad_depth_cells_are_refused(cell):
     grid[1][0] = cell
     with pytest.raises(ValueError):
         FeatureLine(1, (0.0, 0.1, 0.2), (0.0,), grid)
+
+
+def test_raw_bytes_are_not_feature_depths():
+    # A one-byte change would invent a 50 - 49 = 1 m shoal at ping 1.
+    rows = [bytearray(b"22"), bytearray(b"12"), bytearray(b"22")]
+    with pytest.raises(ValueError, match="depth_m"):
+        FeatureLine(1, [0, 1, 2], [-1, 1], rows)
+
+
+@pytest.mark.parametrize("bad", [None, True, "1", []])
+def test_feature_x_requires_a_line(bad):
+    with pytest.raises(ValueError, match="FeatureLine"):
+        feature_x(bad)
