@@ -234,10 +234,11 @@ def test_leading_blank_stations_retain_grid_width(tmp_path, grid, missing, total
     assert placement["verdict"] == "NOT_EVALUATED"
 
 
-@pytest.mark.parametrize("reading", ["NaN", "None", "1_2"])
+@pytest.mark.parametrize("reading", ["NaN", "None", "1_2", '"1"2.7', "12.7\x00ERR"])
 def test_invalid_reading_is_not_an_empty_cell(tmp_path, reading):
     with pytest.raises(ValueError, match="grid"):
         _synthetic_report(tmp_path, "Line A,J,A,10,0\n", grid=f"12.7,{reading}\n")
+    assert not (tmp_path / "riser-joint-ffs.html").exists()
 
 
 def test_report_preserves_joint_id_digits(tmp_path):

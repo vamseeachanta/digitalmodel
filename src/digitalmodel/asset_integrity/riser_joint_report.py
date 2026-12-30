@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import html
 import io
@@ -68,22 +69,23 @@ def _read_source(raw_path, base, sources):
 
 
 def _read_grid(raw_path, base, sources):
-    """Read a headerless CSV relative to base and append its digest to sources.
+    """Read a headerless UTF-8 CSV relative to base and append its digest to sources.
 
+    Require strict CSV quoting, no NUL bytes and at least one reading.
     Readings must be finite, positive millimetres. Empty cells and blank
-    stations are unmeasured. At least one reading is required. Return inches.
+    stations are unmeasured. Return inches.
     """
     data = _read_source(raw_path, base, sources)
+    if b"\x00" in data:
+        raise ValueError("grid must not contain NUL bytes")
     try:
-        # Infer width from the first nonblank record, then count every station.
-        columns = pd.read_csv(io.BytesIO(data), header=None, nrows=1).columns
-        # Only empty fields are missing. Parse as text first so flags cannot
-        # become 1/0 mm and invalid readings cannot silently become gaps.
-        grid = pd.read_csv(
-            io.BytesIO(data), names=columns, dtype=str, skip_blank_lines=False,
-            keep_default_na=False, na_values=[""],
-        ).apply(pd.to_numeric)
-    except ValueError as exc:
+        # Parse once so a permissive second parser cannot join malformed fields.
+        stream = io.StringIO(data.decode("utf-8-sig"), newline="")
+        rows = list(csv.reader(stream, strict=True))
+        width = next((len(row) for row in rows if row), 0)
+        # Keep blank stations, including those before the first reading.
+        grid = pd.DataFrame(rows, columns=range(width)).apply(pd.to_numeric)
+    except (csv.Error, ValueError) as exc:
         raise ValueError("grid must contain numeric wall thickness in mm") from exc
     values = grid.to_numpy()
     measured = finite_values("grid", values[~np.isnan(values)])

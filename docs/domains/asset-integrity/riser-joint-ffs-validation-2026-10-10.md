@@ -69,8 +69,9 @@ including a leading one, counts as a full row of unmeasured cells. Empty cells
 count against coverage but do not enter the wall minimum. By default, incomplete
 coverage changes ACCEPT or RESTRICTED to NOT_EVALUATED. A supplied minimum
 coverage allows either verdict at or above that threshold. The report rejects
-grids with no measurements and any reading that is malformed, nonpositive or
-nonfinite.
+embedded NUL bytes and invalid CSV quoting before converting readings to
+numbers. Each nonempty field must give a finite, positive thickness in
+millimetres. A grid must contain at least one measurement.
 
 Every Line A register row contributing to fleet counts
 shall carry a joint ID and finite nonnegative remaining life; invalid unselected
