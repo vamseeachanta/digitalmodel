@@ -8,7 +8,7 @@ staged=$(mktemp)
 trap 'rm -f -- "$staged"' EXIT
 
 # Disable rename detection so a renamed spec is validated as an added input.
-git diff --cached --name-only --diff-filter=ACM --no-renames -z -- \
+git diff --cached --name-only --diff-filter=ACMT --no-renames -z -- \
     ':(glob)**/spec.yml' ':(glob)**/*.spec.yml' > "$staged"
 if [[ ! -s "$staged" ]]; then
     echo "OK: 0 specs validated"
