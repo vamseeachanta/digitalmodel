@@ -41492,7 +41492,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/ci/select_family_tests.py
   symbol: validate_revisions
-  line: 142
+  line: 69
   families:
   - irregular-frequency-treatment
   disposition: needs_review
