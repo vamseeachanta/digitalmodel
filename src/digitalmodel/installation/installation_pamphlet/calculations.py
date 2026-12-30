@@ -598,6 +598,8 @@ def compute_splashzone_envelope(
         "bottom_area_m2": a_bottom,
         "daf": float(snap_daf),
         "v_lowering_ms": v_low,
+        # Unrounded force balance for the live monitor at arbitrary periods.
+        "snap_model": {"k_qs": k_qs, "k_in": k_in, "v_low": v_low, "target": target},
         "hs_by_tp": hs_by_tp,
         "gov_by_tp": gov_by_tp,
     }
