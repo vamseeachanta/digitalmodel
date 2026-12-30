@@ -7,7 +7,7 @@ sn-curves-and-miner-damage.27: |
     signals: *a799f0be845
     relation: independent
     module: parametric/refresh.py
-    file_sha256: 3d541d827fbd7140f4dc7fea03ef3eb1d6c8a64d9e34fa290bca955cbd143f02
+    file_sha256: aefa1248de2ff215ecba5c9ea232a66b112c471c4b7b76ded847c87d6abf221c
 rejected_candidates.133: |
   - path: *a3b64f2e118
     symbol:

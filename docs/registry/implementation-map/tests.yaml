@@ -785,13 +785,13 @@ effective-tension-riser-stack-up.40: |
     body_sha256: 782d4f6ded19373cbd004a896a787383078c6ac331141939f7896cbe543247f6
   - path: &a70e1f15246 tests/parametric/test_atlas.py
     symbol: _code_check_atlas
-    line: 85
+    line: 86
     kind: function
     what: *a7503bcdb06
     signals: *ab91de4efe6
     relation: test_helper
     module: tests
-    file_sha256: 60e0cb115b890c7dc6cac7e9a04d97cea897e4891d3b7814a0f61557e34ad6ad
+    file_sha256: dc04b9279dd7144acec602fb0643adf94310815474f4f6dbcfaed48c12f5bb78
     body_sha256: 948b5dbb339dc0cd9e96b8cf2251e01b4b5f599d451d426a53246307347e071b
   - path: tests/reporting/test_riser_pipe_comparison.py
     symbol: reference_input
@@ -3242,13 +3242,13 @@ sn-curves-and-miner-damage.44: |
     body_sha256: 99666fc7b81e41fd4f0b32c3af67204cafb1e0f2223257dbfb46313b18bc3849
   - path: *a70e1f15246
     symbol: _small_atlas
-    line: 20
+    line: 21
     kind: function
     what: *a7503bcdb06
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 60e0cb115b890c7dc6cac7e9a04d97cea897e4891d3b7814a0f61557e34ad6ad
+    file_sha256: dc04b9279dd7144acec602fb0643adf94310815474f4f6dbcfaed48c12f5bb78
     body_sha256: 08b28a934294b9beb8ed4445e8d2fdd0b3b06f2df5ab8c88a45e3405bd533c06
   - path: &ae337d484dc tests/signal_processing/signal_analysis/fatigue_analysis_reference/process_fatigue_final.py
     symbol: process_single_test_file

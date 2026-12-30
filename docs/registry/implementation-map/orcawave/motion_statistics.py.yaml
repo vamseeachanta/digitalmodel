@@ -7,7 +7,7 @@ wave-spectra.17: |
     signals: *ad5eef87bc0
     relation: independent
     module: orcawave/motion_statistics.py
-    file_sha256: 5b7696b53ed9082f5134ac1a5b2049b474344d2c0abeda55f0028c918c27df91
+    file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
     defects:
     - issue: 2543
       affected: not_checked
@@ -21,37 +21,37 @@ extreme-statistics.3: |
     what: Derives narrow-band response statistics and duration-dependent peak estimate.
     relation: independent
     module: orcawave/motion_statistics.py
-    file_sha256: 5b7696b53ed9082f5134ac1a5b2049b474344d2c0abeda55f0028c918c27df91
-    body_sha256: b81473ec7a67f6441a94a21e8e7e775c79893c98fff90b8cde3f13fec7f9f13c
+    file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
+    body_sha256: b9b6c8724fbb02c70595c5641ef63c67cf367e38530860ad742565b7f6f9d7bf
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
     symbol: rayleigh_exceedance
-    line: 305
+    line: 318
     kind: function
     what: Evaluates a narrow-band Rayleigh amplitude tail.
     relation: independent
     module: orcawave/motion_statistics.py
-    file_sha256: 5b7696b53ed9082f5134ac1a5b2049b474344d2c0abeda55f0028c918c27df91
+    file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
     body_sha256: 9f8f3b26e71dfeb7c1f4202653de51614ad73c6d81c45b23bf48908396287805
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
     symbol: rayleigh_quantile
-    line: 336
+    line: 349
     kind: function
     what: Inverts the Rayleigh amplitude tail probability.
     relation: independent
     module: orcawave/motion_statistics.py
-    file_sha256: 5b7696b53ed9082f5134ac1a5b2049b474344d2c0abeda55f0028c918c27df91
+    file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
     body_sha256: 1aba482aa9fbd88da59e19d8b1526a5b748ebb61cce01d542f6cabccbe1054f9
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
     symbol: long_term_extreme
-    line: 362
+    line: 375
     kind: function
     what: Combines weighted sea-state response exceedances to estimate a long-term extreme.
     relation: independent
     module: orcawave/motion_statistics.py
-    file_sha256: 5b7696b53ed9082f5134ac1a5b2049b474344d2c0abeda55f0028c918c27df91
+    file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
     body_sha256: 05a2b46dab5d8cc5663cb35ec243a8ff67faa8bcb4559163da61c28ef6f44073
     signals: []
 rejected_candidates.129: |

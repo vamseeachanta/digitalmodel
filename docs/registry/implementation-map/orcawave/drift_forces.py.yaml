@@ -1,13 +1,13 @@
 wind-and-current-force-routes.20: |
   - path: src/digitalmodel/orcawave/drift_forces.py
     symbol: compute_wind_current_drift
-    line: 366
+    line: 374
     kind: function
     what: *a7ae0a82610
     signals: *a786da6059f
     relation: independent
     module: orcawave/drift_forces.py
-    file_sha256: 78811f9b3aee810b6c560a5a1a40c8d1f47f06da3858cf62bb541e75a58be90c
+    file_sha256: e60ce09959f5d6453366177bae5b3f6d0512e9cece3d40a9e51ad9d30980fb71
     body_sha256: f548547c8dc3b067e95846b79386ded63913686de6481fd12793b4b708dcc213
 second-order-slow-drift-response.0: |
   - path: src/digitalmodel/orcawave/drift_forces.py
@@ -17,27 +17,27 @@ second-order-slow-drift-response.0: |
     what: Integrates diagonal drift coefficients against a wave spectrum.
     relation: independent
     module: orcawave/drift_forces.py
-    file_sha256: 78811f9b3aee810b6c560a5a1a40c8d1f47f06da3858cf62bb541e75a58be90c
-    body_sha256: d15def5d4cd236285867b8230c8707516de5ef226b71080120c0c1acfbfd66cb
+    file_sha256: e60ce09959f5d6453366177bae5b3f6d0512e9cece3d40a9e51ad9d30980fb71
+    body_sha256: 43878741ebe9e22514d9729bc0fb96954f1afb9b54404b29bfc0808deb1c4c0d
     signals: []
   - path: src/digitalmodel/orcawave/drift_forces.py
     symbol: newman_approximation
-    line: 215
+    line: 223
     kind: function
     what: Constructs the diagonal-coefficient approximation and positive difference-frequency force spectrum.
     relation: independent
     module: orcawave/drift_forces.py
-    file_sha256: 78811f9b3aee810b6c560a5a1a40c8d1f47f06da3858cf62bb541e75a58be90c
+    file_sha256: e60ce09959f5d6453366177bae5b3f6d0512e9cece3d40a9e51ad9d30980fb71
     body_sha256: 27c087837b1e4f1899d22846e01c53c8c5a9cf4f874728b6855012073f37ffc1
     signals: []
   - path: src/digitalmodel/orcawave/drift_forces.py
     symbol: full_qtf_slowly_varying
-    line: 289
+    line: 297
     kind: function
     what: Accumulates positive-lag complex-QTF contributions to fluctuation variance.
     relation: independent
     module: orcawave/drift_forces.py
-    file_sha256: 78811f9b3aee810b6c560a5a1a40c8d1f47f06da3858cf62bb541e75a58be90c
+    file_sha256: e60ce09959f5d6453366177bae5b3f6d0512e9cece3d40a9e51ad9d30980fb71
     body_sha256: 47bd19bb19eeb82dc95fc8a3015fd9286166e3f427d74e8b3838dd1ae2d0dc1c
     signals: []
 rejected_candidates.249: |
@@ -49,14 +49,14 @@ rejected_candidates.249: |
     reason: Input record for one QTF matrix; no calculation.
   - path: src/digitalmodel/orcawave/drift_forces.py
     symbol: _complete_hermitian_qtf
-    line: 185
+    line: 193
     families:
     - second-order-slow-drift-response
     reason: Input check for a complete Hermitian QTF, used by a mapped method; no force is calculated.
 rejected_candidates.623: |
   - path: src/digitalmodel/orcawave/drift_forces.py
     symbol: _validate_rtol
-    line: 144
+    line: 152
     families:
     - *a7fa80f5c67
     disposition: needs_review

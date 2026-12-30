@@ -1442,8 +1442,8 @@ other_defects:
   family: second-order-slow-drift-response
   path: src/digitalmodel/orcawave/drift_forces.py
   symbol: full_qtf_slowly_varying
-  line: 289
-  evidence: src/digitalmodel/orcawave/drift_forces.py:L289-L358
+  line: 297
+  evidence: src/digitalmodel/orcawave/drift_forces.py:L297-L366
   what: Current source uses positive frequency lags and excludes the constant diagonal. Independent variance acceptance for issue 2617 is NOT_EVALUATED by this inventory change.
   status: not_checked
 - issue: 2618

@@ -7,7 +7,7 @@ wave-spectra.15: |
     signals: *a26117c9aa7
     relation: independent
     module: &aa02574417a motion_forecast/wave_source.py
-    file_sha256: e76c34ffc9fcad39e319bdd96169821928ec4783bc498dffc60b61f41553189f
+    file_sha256: 883cdb890fa8696ad38ffa165da8d0e43f47d2eeb36807d6d3db6d1455b870b2
     defects:
     - issue: 2543
       affected: 'no'
@@ -15,19 +15,19 @@ wave-spectra.15: |
     body_sha256: d0bd1ed328cb0484ee18bfc3cca084963dd25ea267cac8978705ca154de48324
   - path: *ad0007b5cf1
     symbol: synthesize_forecast
-    line: 88
+    line: 90
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: *aa02574417a
-    file_sha256: e76c34ffc9fcad39e319bdd96169821928ec4783bc498dffc60b61f41553189f
+    file_sha256: 883cdb890fa8696ad38ffa165da8d0e43f47d2eeb36807d6d3db6d1455b870b2
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/motion_forecast/wave_source.py:L88-L155'
+      evidence: 'src/digitalmodel/motion_forecast/wave_source.py:L90-L166'
     delegates_to: *a3a9601836e
-    body_sha256: 4f054419af3afd4d8de4bbb7da863e22094bf56340634e9da21d53cec9b3b1d1
+    body_sha256: 7b606fee040dd7d5a9a97f90806505eca9419c5b32d549ef998b4bd673e5d6fa
 rejected_candidates.747: |
   - path: *ad0007b5cf1
     symbol: bin_spectrum

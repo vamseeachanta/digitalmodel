@@ -1,14 +1,14 @@
 rejected_candidates.625: |
   - path: src/digitalmodel/parametric/atlas.py
     symbol: Atlas.validation_unavailable_reason
-    line: 315
+    line: 323
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/parametric/atlas.py
     symbol: Atlas.validation_available
-    line: 358
+    line: 366
     families:
     - *a7fa80f5c67
     disposition: needs_review

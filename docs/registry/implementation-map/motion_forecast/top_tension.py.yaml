@@ -1,7 +1,7 @@
 rejected_candidates.1289: |
   - path: src/digitalmodel/motion_forecast/top_tension.py
     symbol: force_transmissibility
-    line: 92
+    line: 96
     families:
     - dnv-rp-e305-on-bottom-stability
     disposition: needs_review

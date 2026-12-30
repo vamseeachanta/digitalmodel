@@ -1,21 +1,21 @@
 rejected_candidates.399: |
   - path: src/digitalmodel/orcawave/hydro_coefficients.py
     symbol: to_wamit_added_mass
-    line: 249
+    line: 255
     families:
     - *a453a1f09d6
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/orcawave/hydro_coefficients.py
     symbol: to_wamit_damping
-    line: 254
+    line: 260
     families:
     - *a453a1f09d6
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/orcawave/hydro_coefficients.py
     symbol: from_wamit_added_mass
-    line: 259
+    line: 265
     families:
     - *a453a1f09d6
     disposition: needs_review
