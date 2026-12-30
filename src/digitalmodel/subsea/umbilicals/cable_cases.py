@@ -75,9 +75,18 @@ def _schema_path(catalogue: Path) -> Path:
     return catalogue.with_name(catalogue.name.replace(".yaml", ".schema.json"))
 
 
+class _CableLoader(yaml.SafeLoader):
+    """Reject YAML 1.1 base-60 quantities before numeric conversion."""
+
+    def construct_scalar(self, node):
+        if node.tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float") and ":" in node.value:
+            raise ValueError(f"time-form number in power cable catalogue: {node.value!r}")
+        return super().construct_scalar(node)
+
+
 def _load_catalogue(catalogue: str | Path) -> dict[str, Any]:
     catalogue = Path(catalogue)
-    data = yaml.safe_load(catalogue.read_text(encoding="utf-8"))
+    data = yaml.load(catalogue.read_text(encoding="utf-8"), Loader=_CableLoader)
     schema = json.loads(_schema_path(catalogue).read_text(encoding="utf-8"))
     try:
         jsonschema.validate(data, schema)
@@ -175,6 +184,8 @@ def reconcile_reference_cable(catalogue: str | Path = DEFAULT_CATALOGUE) -> dict
     props = ref["properties"]
     expected = {"outer_diameter": "mm", "weight_in_air": "N/m", "axial_stiffness": "MN"}
     for name, unit in expected.items():
+        if name not in props:
+            raise ValueError(f"catalogue lacks reference {name} required for comparison")
         if props[name]["unit"] != unit:
             raise ValueError(f"reference {name} must be in {unit}, not {props[name]['unit']}")
     value_of = {name: validate.positive(f"reference {name}", props[name]["value"])

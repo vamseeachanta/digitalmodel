@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_field_development_architecture_patterns_module_report.py"
 REPORT = ROOT / "docs/reports/modules/field_development_architecture_patterns"
 ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
-EMPTY = {"count": 0, "min": 0.0, "max": 0.0, "mean": 0.0}
+EMPTY = {"count": 0, "min": None, "max": None, "mean": None}  # F2 fixed in revision B (#7104)
 
 
 def builder():

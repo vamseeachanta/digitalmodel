@@ -140,7 +140,9 @@ def buried_pipe_cover_screen(
 
     The required download is given as ``required_download_n_per_m`` or as
     ``required_download`` (``{value, unit}``, as in ``upheaval_buckling.py``),
-    not both. Demand must be positive. A supplied flotation safety factor
+    not both. Both inputs assume total download including submerged pipe
+    weight. Add that weight to a soil resistance requirement before entry.
+    Demand must be positive. A supplied flotation safety factor
     must be at least 1.0. That floor is the screen's assumption; its
     DNV-RP-F109 (October 2010) Sec. 3.3 gives no safety factor.
 
@@ -373,6 +375,8 @@ def buried_pipe_cover_screen(
         else:
             req = _v.positive("required_download_n_per_m", required_download_n_per_m)
         download = {"available_n_per_m": available, "required_n_per_m": req,
+                    "basis": "assumed total download including submerged pipe weight. "
+                             "Do not enter soil resistance alone.",
                     "margin_n_per_m": available - req,
                     "status": "pass" if available >= req else "fail"}
         if expected_weight + overburden < req <= available:

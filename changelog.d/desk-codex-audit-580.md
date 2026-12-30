@@ -1,0 +1,1 @@
+- Asset integrity preserves CSV values at inspection and funding thresholds and rejects invalid temperature inputs, partial design code matches and inconsistent pipe areas.

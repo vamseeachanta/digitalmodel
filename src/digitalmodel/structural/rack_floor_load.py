@@ -15,8 +15,10 @@ Method and locators (values and clause numbers only)
   ``M = q_allow aisle_pitch L^2 / 8``. Utilisation
   ``2 P / (q_allow aisle_pitch L)``. The rack footprint pressure
   ``W / (depth x width)`` is reported for information.
-- Row moment uses the same strip and point loads, with as many adjacent
-  racks as fit fully along the span. The row may shift between supports.
+- Row moment takes the maximum over all positions of a row extending past
+  both supports. Every rack centre inside the span applies its full point
+  load, spaced one rack width from its neighbours. A load at a support
+  contributes zero bending moment.
 - ``live_load_allowance_kpa`` is a user input (for example the uniform live
   load of ASCE 7-16 Table 4.3-1 for the occupancy; not held here).
 - Deflection flag: ACI 318-19 Table 7.3.1.1 minimum thickness of solid
@@ -35,9 +37,11 @@ from __future__ import annotations
 import math
 from typing import Any, Sequence
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite_values, positive
 
 __all__ = ["ACI_318_ONE_WAY_SPAN_DEPTH", "rack_floor_load_screen"]
+
+_OMITTED = object()
 
 #: ACI 318-19 Table 7.3.1.1 divisor of span l for minimum one-way slab thickness.
 ACI_318_ONE_WAY_SPAN_DEPTH = {
@@ -61,17 +65,38 @@ def _exceeds(value: float, limit: float) -> bool:
     return value > limit and not math.isclose(value, limit, rel_tol=1e-9)
 
 
-def _row_moment(weight: float, width: float, span: float, count: int) -> float:
-    """Peak simply supported moment under the middle rack or either central rack."""
-    # For an even row the left central rack starts half a width left of
-    # midspan. Peak moment occurs when it and the row centroid straddle
-    # midspan equally, limited by the clearance to the end of the span.
-    offset = 0.0 if count % 2 else width / 2
-    shift = min(offset / 2, max(0.0, span - count * width) / 2)
-    x = span / 2 - offset + shift
-    reaction = count * weight * (0.5 - shift / span)
-    left = (count - 1) // 2
-    return reaction * x - weight * width * left * (left + 1) / 2
+def _row_moment(weight: float, width: float, span: float) -> float:
+    """Peak simply supported moment (kN m) for a sliding row of equal loads.
+
+    Weight (kN), centre spacing and span (m) must be positive finite reals.
+    """
+    weight = positive("weight", weight)
+    width = positive("width", width)
+    span = positive("span", span)
+
+    # L = n widths + r. From a centred row of n racks, the next centre
+    # enters after (width - r)/2. With n+1 racks an end centre leaves
+    # after r/2. Reflection covers shifts in the opposite direction.
+    whole, remainder = divmod(span, width)
+    n = int(whole)
+    peak = weight * span / 4  # A rack at midspan is always possible.
+    for count, travel in ((n, (width - remainder) / 2), (n + 1, remainder / 2)):
+        if count < 2 or travel == 0:
+            continue
+        # count * travel <= span / 2, so the reaction changes by at
+        # most half a load. Shear changes sign at a central rack.
+        # Its moment peaks when it and the resultant are equally far
+        # from midspan (Udoeyo, Structural Analysis, §9.4.4, Eq. 9.10).
+        # This takes zero shift for odd counts and width / 4 for even
+        # counts, subject to the available travel.
+        offset = 0.0 if count % 2 else width / 2
+        shift = min(offset / 2, travel)
+        x = span / 2 - offset + shift
+        reaction = count * weight * (0.5 - shift / span)
+        left = (count - 1) // 2
+        moment = reaction * x - weight * width * left * (left + 1) / 2
+        peak = max(peak, moment)
+    return peak
 
 
 def rack_floor_load_screen(
@@ -80,23 +105,27 @@ def rack_floor_load_screen(
     aisle_pitch_m: float,
     slab_span_m: float,
     live_load_allowance_kpa: float,
-    slab_thickness_m: float | None = None,
+    slab_thickness_m: float | object = _OMITTED,
     support: str = "simply_supported",
-    fy_mpa: float | None = None,
+    fy_mpa: float | object = _OMITTED,
 ) -> dict[str, Any]:
-    """Uniform and concentrated utilisation of a rack row on a one-way slab.
+    """Uniform, single-rack and peak row utilisation on a one-way slab.
 
-    Accepted domain: every number real, finite and > 0 (bool, NaN, None,
-    complex and text refused); ``footprint_m`` is ``(depth, width)`` with depth
-    not greater than ``aisle_pitch_m``; ``support`` one of
-    :data:`ACI_318_ONE_WAY_SPAN_DEPTH`. ``fy_mpa`` ``None`` means 60 000 psi.
+    Every supplied number must be a positive finite real scalar, including
+    both entries of the one-dimensional ``footprint_m`` pair (depth, width).
+    Depth must not exceed ``aisle_pitch_m``. The ``support`` string must be a key
+    of :data:`ACI_318_ONE_WAY_SPAN_DEPTH`. Omit ``slab_thickness_m`` to report
+    deflection as not established and ``fy_mpa`` to use 60 000 psi. Explicit
+    ``None`` and masked entries are refused.
     """
     w = positive("rack_weight_kn", rack_weight_kn)
-    if isinstance(footprint_m, (str, bytes)) or not hasattr(footprint_m, "__len__") \
-            or len(footprint_m) != 2:
+    if isinstance(footprint_m, (str, bytes, bytearray, memoryview)):
         raise ValueError("footprint_m must be (depth, width)")
-    depth = positive("footprint depth", footprint_m[0])
-    width = positive("footprint width", footprint_m[1])
+    footprint = finite_values("footprint_m", footprint_m)
+    if footprint.shape != (2,):
+        raise ValueError("footprint_m must be (depth, width)")
+    depth = positive("footprint depth", footprint[0])
+    width = positive("footprint width", footprint[1])
     pitch = positive("aisle_pitch_m", aisle_pitch_m)
     span = positive("slab_span_m", slab_span_m)
     q_allow = positive("live_load_allowance_kpa", live_load_allowance_kpa)
@@ -104,17 +133,14 @@ def rack_floor_load_screen(
         raise ValueError("footprint depth must not exceed aisle_pitch_m")
     if not isinstance(support, str) or support not in ACI_318_ONE_WAY_SPAN_DEPTH:
         raise ValueError("support must be one of " + ", ".join(ACI_318_ONE_WAY_SPAN_DEPTH))
-    h = None if slab_thickness_m is None else positive("slab_thickness_m", slab_thickness_m)
-    fy = None if fy_mpa is None else positive("fy_mpa", fy_mpa)
+    h = None if slab_thickness_m is _OMITTED else positive("slab_thickness_m", slab_thickness_m)
+    fy = None if fy_mpa is _OMITTED else positive("fy_mpa", fy_mpa)
 
     q_eq = w / (width * pitch)
     u_uniform = q_eq / q_allow
     u_conc = 2.0 * w / (q_allow * pitch * span)
-    # Include exact fits such as 2.4 / 0.8 rounded just below three.
-    count = math.floor(span / width + 1e-9)
-    u_row = u_conc
-    if count >= 2:
-        u_row = _row_moment(w, width, span, count) / (q_allow * pitch * span**2 / 8)
+    moment = _row_moment(w, width, span)
+    u_row = u_conc if moment == w * span / 4 else moment / (q_allow * pitch * span**2 / 8)
 
     factor = 1.0 if fy is None else 0.4 + fy * 1e6 / PSI_TO_PA / 100000.0
     h_min = span / ACI_318_ONE_WAY_SPAN_DEPTH[support] * factor
@@ -130,7 +156,7 @@ def rack_floor_load_screen(
     reasons = []
     if _exceeds(u_uniform, 1.0):
         reasons.append("uniform load above allowance")
-    elif count >= 2 and _exceeds(u_row, 1.0):
+    elif u_row > u_conc and _exceeds(u_row, 1.0):
         reasons.append("rack row moment above allowance moment")
     if _exceeds(u_conc, 1.0):
         reasons.append("concentrated moment above allowance moment")

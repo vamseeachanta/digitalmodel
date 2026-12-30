@@ -25,6 +25,7 @@ import json
 import math
 import operator
 import re
+import shutil
 import sys
 import tempfile
 from html import escape
@@ -126,6 +127,17 @@ class Loader(yaml.SafeLoader):
         if self.check_event(yaml.AliasEvent):
             raise ValueError("YAML aliases are not supported")
         return super().compose_node(parent, index)
+
+    def construct_scalar(self, node):
+        value = super().construct_scalar(node)
+        # Inspect the token before YAML 1.1 converts 020000 or 3:00:00.
+        if node.tag == "tag:yaml.org,2002:int" and not re.fullmatch(
+            r"[+-]?(?:0|[1-9][0-9]*)", value
+        ):
+            raise ValueError(f"Use a decimal integer at line {node.start_mark.line + 1}")
+        if node.tag == "tag:yaml.org,2002:float" and ":" in value:
+            raise ValueError(f"Use a decimal number at line {node.start_mark.line + 1}")
+        return value
 
     def construct_mapping(self, node, deep=False):
         result = super().construct_mapping(node, deep)
@@ -335,7 +347,9 @@ class Report:
         out = Path(output_dir).absolute()
         if out.resolve() != out or out == ROOT or ".git" in out.parts:
             raise ValueError(f"Unsafe output directory: {out}")
+        original = None
         if out.exists():
+            original = {}
             for file in out.iterdir():
                 if (
                     file.is_symlink()
@@ -343,12 +357,13 @@ class Report:
                     or not file.is_file()
                 ):
                     raise ValueError(f"Refusing unrelated output: {file}")
-            if any(out.iterdir()):
-                if {p.name for p in out.iterdir()} != set(kit.ARTIFACTS):
+                original[file.name] = file.read_bytes()
+            if original:
+                if original.keys() != set(kit.ARTIFACTS):
                     raise ValueError(
                         "Expected an empty directory or a previous module report"
                     )
-                previous = json.loads((out / "manifest.json").read_bytes())
+                previous = json.loads(original["manifest.json"])
                 if (
                     not isinstance(previous, dict)
                     or previous.get("kit") != "scripts/reports/module_report_kit.py"
@@ -364,7 +379,7 @@ class Report:
             return
         out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=out.parent) as directory:
-            stage = Path(directory)
+            stage = Path(directory) / "report"
             kit.build(self.spec, data, sections, stage)
             # The kit's default instructions assume a Python builder per report.
             config = f"examples/reporting/modules/{self.cfg.slug}.yaml"
@@ -386,9 +401,28 @@ class Report:
                 guide.encode()
             ).hexdigest()
             manifest.write_text(kit.json_text(record), encoding="utf-8", newline="\n")
-            out.mkdir(exist_ok=True)
-            for name in kit.ARTIFACTS:
-                (stage / name).replace(out / name)
+            if original is None:
+                stage.rename(out)
+                return
+
+            # Keep the complete old directory until the new one is in place.
+            # Leave the backup outside the temporary stage if recovery fails.
+            if any(not (out / name).stat().st_mode & 0o222 for name in original):
+                raise PermissionError(f"Read-only report file in {out}")
+            stage.chmod(out.stat().st_mode)
+            backup = stage.parent.with_suffix(".previous")
+            out.rename(backup)
+            try:
+                if {p.name for p in backup.iterdir()} != original.keys() or any(
+                    (backup / name).is_symlink() or (backup / name).read_bytes() != content
+                    for name, content in original.items()
+                ):
+                    raise ValueError(f"Report changed during rebuild: {out}")
+                stage.replace(out)
+            except BaseException:
+                backup.rename(out)
+                raise
+            shutil.rmtree(backup)
 
 
 def prose(text, data):
