@@ -17,7 +17,7 @@ Cross-flow amplitude (F105 Sec 4.4.4, Fig 4-5):
 Stress (F105 Feb 2006, clause and equation locators assumed, Sec 6.7 Eq 6.9, Table 6-1, Sec 4.3.3 / 4.4.3):
     A_unit = C4 (1 + CSF) D (D − t) E / L²      unit-diameter stress amplitude
     S      = 2 × A_unit × (A/D)                 stress range (ψ = γ_s = 1)
-CSF is the opt-in PipeSpanInput.concrete_stiffness_factor (default 0, F105 Sec. 6.2.3).
+CSF is the opt-in PipeSpanInput.concrete_stiffness_factor (default 0, F105 Sec. 6.2.3 assumed).
     Valid for screening; FEA mode shapes give accurate values.
 """
 from __future__ import annotations
