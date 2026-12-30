@@ -125,3 +125,15 @@ def test_unequal_components_are_refused():
     v = _noise(6)
     with pytest.raises(ValueError):
         hvsr(DT, v, v, v[:-1], **_kwargs())
+
+
+def test_nonzero_constant_channel_has_zero_spectrum_in_its_window():
+    v = _noise(1, 4000)
+    flat = v.copy()
+    flat[2000:] = 0.1
+    with pytest.raises(ValueError, match="vertical spectrum is zero in window 1"):
+        hvsr(DT, v, v, flat, **_kwargs())
+    with pytest.raises(ValueError, match="horizontal spectrum is zero"):
+        hvsr(DT, flat, v, v, **_kwargs())
+    result = hvsr(DT, flat, v, v, **_kwargs(horizontal_combination="quadratic_mean"))
+    np.testing.assert_allclose(result.window_curves[1], 1 / math.sqrt(2))

@@ -8,6 +8,21 @@ period relationships (Tp, Tz, T01, T02).
 
 Focused on OrcaWave workflows: spectrum discretisation for RAO-based
 response computation and short-term statistics.
+
+This module keeps analytic amplitudes by default (#9110). ``heuristic_two_peak``
+and its deprecated alias ``torsethaugen`` first compute the trapezoidal m0 of
+the unscaled sum on the sampled grid. They scale the sum to m0 = Hs^2/16
+only if m0 > 1e-30 m^2. At or below that threshold they return it unchanged.
+
+Truncation excludes energy, but numerical integration and approximate
+normalisation can put sampled m0 above or below Hs^2/16.
+``hydrodynamics.wave_spectra`` scales the band to Hs^2/16. For the
+same spectral shape on the same grid, this multiplies m0, m2 and m4 by
+k = (Hs^2/16) / m0 and preserves Tz, T01 and bandwidth. The ISSC implementations
+use different shape coefficients. For Hs 4 m, Tp 10 s, gamma 3.3 on 21 points
+from 0.2 to 1.2 rad/s, JONSWAP m0 is 0.94209 m^2 here and 1.0000 m^2 there
+(k = 1.0615). On 400 points from 0.05 to 4.0 rad/s k = 0.9981
+(tests/orcawave/test_spectral_conventions.py).
 """
 
 from typing import Dict, List, Optional
@@ -17,6 +32,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 import warnings
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
+# Default convention and exceptions for individual generators (#9110).
+SPECTRUM_NORMALIZATION = "analytic"
+BAND_NORMALIZED_GENERATORS = frozenset({"heuristic_two_peak", "torsethaugen"})
 
 
 # ---------------------------------------------------------------------------

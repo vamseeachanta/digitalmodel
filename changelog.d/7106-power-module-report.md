@@ -1,0 +1,1 @@
+- `power` adds a worked droop-control report and load sweep. Load sharing rejects invalid inputs and unconverged results, correcting a 7.55 kW shortfall at 1500 kW. Droop recommendations reject infeasible splits and preserve the requested ratio below saturation (#7106).

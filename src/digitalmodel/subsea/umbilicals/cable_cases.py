@@ -16,14 +16,15 @@ The top tension is compared with the source's terminated axial working load
 limit. That ratio compares with a supplied limit; it is not a code criterion.
 
 Not established in this slice (see #7296): bending stiffness and minimum
-bend radius (no value was read for any family, catalogue ``limits``); lazy-wave
+bend radius for these COREWIND sets (see ``array_cable_cases`` for separate
+Task 49 designs); lazy-wave
 buoyancy modules and bend stiffeners; umbilical cross-sections; current, wave
 and vessel-motion loads; axial elasticity (the stored EA is not used); the
 seabed (touchdown is a point).
 
 ``reconcile_reference_cable`` sets the 630 mm2 reference cable of
-Janocha et al. (2024) between the two COREWIND sets on outer diameter and
-weight in air, the only properties both sources print.
+Janocha et al. (2024) between the two COREWIND sets on outer diameter,
+weight in air and axial stiffness, the properties both sources print.
 
 ``to_modular_spec`` writes one case as an OrcaFlex modular-generator
 ``ProjectInputSpec`` dictionary (m, te, kN): the cable from a host at mean
@@ -38,12 +39,14 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 
 import jsonschema
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.marine_ops.marine_analysis.catenary.simplified import SimplifiedCatenarySolver
 
@@ -62,8 +65,7 @@ _UNITS = {"outer_diameter": ("mm", 1e-3), "weight_in_air": ("kg/m", 1.0),
           "weight_in_seawater": ("kg/m", 1.0), "axial_stiffness": ("MN", 1e6),
           "terminated_axial_working_load_limit": ("kN", 1e3)}
 _GAPS = (
-    f"{NOT_ESTABLISHED}: bending stiffness and minimum bend radius (no value read "
-    "for any family, see the catalogue limits)",
+    f"{NOT_ESTABLISHED}: bending stiffness and minimum bend radius for these COREWIND sets",
     f"{NOT_ESTABLISHED}: lazy-wave buoyancy and bend stiffener inputs",
     f"{NOT_ESTABLISHED}: current, wave and vessel-motion loads (static catenary only)",
 )
@@ -73,9 +75,18 @@ def _schema_path(catalogue: Path) -> Path:
     return catalogue.with_name(catalogue.name.replace(".yaml", ".schema.json"))
 
 
+class _CableLoader(yaml.SafeLoader):
+    """Reject YAML 1.1 base-60 quantities before numeric conversion."""
+
+    def construct_scalar(self, node):
+        if node.tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float") and ":" in node.value:
+            raise ValueError(f"time-form number in power cable catalogue: {node.value!r}")
+        return super().construct_scalar(node)
+
+
 def _load_catalogue(catalogue: str | Path) -> dict[str, Any]:
     catalogue = Path(catalogue)
-    data = yaml.safe_load(catalogue.read_text(encoding="utf-8"))
+    data = yaml.load(catalogue.read_text(encoding="utf-8"), Loader=_CableLoader)
     schema = json.loads(_schema_path(catalogue).read_text(encoding="utf-8"))
     try:
         jsonschema.validate(data, schema)
@@ -87,19 +98,22 @@ def _load_catalogue(catalogue: str | Path) -> dict[str, Any]:
 def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
     """Return the dynamic cable property sets in SI units, each with its source.
 
-    Raises ValueError when the catalogue fails its schema or a unit differs.
+    Raises ValueError for schema, unit, source or nonfinite property errors.
     """
     data = _load_catalogue(catalogue)
     sources = {source["id"]: source["source"] for source in data["sources"]}
     rows = []
     for item in data["dynamic_cable_66kv"]["property_sets"]:
         props = item["properties"]
-        out: dict[str, Any] = {"conductor_mm2": item["conductor_mm2"]}
+        validate.positive("conductor_mm2", item["conductor_mm2"])
+        out: dict[str, Any] = {}
         for name, (unit, scale) in _UNITS.items():
             prop = props[name]
             if prop["unit"] != unit:
                 raise ValueError(f"{name} must be in {unit}, not {prop['unit']}")
-            out[name] = prop["value"] * scale
+            out[name] = validate.positive(name, prop["value"]) * scale
+        if item["source_id"] not in sources:
+            raise ValueError(f"power cable catalogue has unresolved source_id {item['source_id']}")
         title = sources[item["source_id"]].split(",")[0]
         year = sources[item["source_id"]].rsplit("(", 1)[-1].rstrip(")")
         rows.append({
@@ -117,7 +131,6 @@ def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[s
 # Properties one source holds and the other does not, so no comparison is made.
 _ONE_SIDED = {
     "weight_in_seawater": "COREWIND D3.1 only; the reference cable prints no submerged weight",
-    "axial_stiffness": "COREWIND D3.1 only; the reference cable prints no axial stiffness",
     "terminated_axial_working_load_limit":
         "COREWIND D3.1 only; the reference cable gives a conductor plastic-limit tension, "
         "a different quantity",
@@ -133,38 +146,60 @@ def reconcile_reference_cable(catalogue: str | Path = DEFAULT_CATALOGUE) -> dict
 
     The reference cable (Janocha et al. 2024, a cross-section model, 630 mm2)
     is set between the two COREWIND D3.1 indicative sets (150 and 800 mm2) on
-    the two properties both sources print: outer diameter and weight in air.
-    The weight in N/m is converted to mass per metre with standard gravity.
+    the three properties both sources print: outer diameter, weight in air
+    and axial stiffness (Janocha section 2.4, EA as the slope of the axial
+    force against strain line). The weight in N/m is converted to mass per
+    metre with standard gravity.
     ``interpolated`` is a straight line in conductor area between the two
     sets, an assumption of this comparison; ``difference_pct`` is the
     reference value against that line.
 
-    Raises ValueError when the reference conductor lies outside the two sets
-    or a unit differs from the catalogue's.
+    Input domain: ``catalogue`` is a str or os.PathLike naming a catalogue
+    that passes its JSON Schema. Every conductor size and property value
+    used must be a finite real number greater than zero
+    (``digitalmodel.common.validate.positive``); NaN, infinity, booleans,
+    None, dates and text are refused (the schema refuses the non-numbers,
+    ``validate.positive`` the NaN and infinity that the schema lets
+    through). The two COREWIND sizes must differ.
+
+    Raises ValueError when an input lies outside that domain, the reference
+    conductor lies outside the two sets or a unit differs from the catalogue's.
     """
+    if isinstance(catalogue, bool) or not isinstance(catalogue, (str, os.PathLike)):
+        raise ValueError(f"catalogue must be a str or os.PathLike path, got {catalogue!r}")
     data = _load_catalogue(catalogue)
     sets = sorted(dynamic_cable_sets(catalogue), key=lambda row: row["conductor_mm2"])
     low, high = sets[0], sets[-1]
     ref = data["reference_cable_66kv"]
-    size = ref["conductor_mm2"]
-    if not low["conductor_mm2"] <= size <= high["conductor_mm2"]:
+    low_size = validate.positive("COREWIND conductor_mm2", low["conductor_mm2"])
+    high_size = validate.positive("COREWIND conductor_mm2", high["conductor_mm2"])
+    size = validate.positive("reference conductor_mm2", ref["conductor_mm2"])
+    if not low_size < high_size:
+        raise ValueError(f"the COREWIND sets need two conductor sizes; {NOT_ESTABLISHED}")
+    if not low_size <= size <= high_size:
         raise ValueError(
             f"reference conductor {size} mm2 lies outside the COREWIND sets "
             f"({low['conductor_mm2']} to {high['conductor_mm2']} mm2); {NOT_ESTABLISHED}"
         )
     props = ref["properties"]
-    expected = {"outer_diameter": "mm", "weight_in_air": "N/m"}
+    expected = {"outer_diameter": "mm", "weight_in_air": "N/m", "axial_stiffness": "MN"}
     for name, unit in expected.items():
+        if name not in props:
+            raise ValueError(f"catalogue lacks reference {name} required for comparison")
         if props[name]["unit"] != unit:
             raise ValueError(f"reference {name} must be in {unit}, not {props[name]['unit']}")
+    value_of = {name: validate.positive(f"reference {name}", props[name]["value"])
+                for name in expected}
     reference = {
-        "outer_diameter_m": props["outer_diameter"]["value"] * 1e-3,
-        "mass_in_air_kg_m": props["weight_in_air"]["value"] / GRAVITY_M_S2,
+        "outer_diameter_m": value_of["outer_diameter"] * 1e-3,
+        "mass_in_air_kg_m": value_of["weight_in_air"] / GRAVITY_M_S2,
+        "axial_stiffness_n": value_of["axial_stiffness"] * 1e6,
     }
-    fraction = (size - low["conductor_mm2"]) / (high["conductor_mm2"] - low["conductor_mm2"])
+    fraction = (size - low_size) / (high_size - low_size)
     compared = {}
     for key, value in reference.items():
-        a, b = low[key], high[key]
+        a = validate.positive(f"COREWIND {key}", low[key])
+        b = validate.positive(f"COREWIND {key}", high[key])
         line = a + fraction * (b - a)
         compared[key] = {
             "reference": value,
@@ -176,7 +211,7 @@ def reconcile_reference_cable(catalogue: str | Path = DEFAULT_CATALOGUE) -> dict
     sources = {source["id"]: source["source"] for source in data["sources"]}
     corewind = data["dynamic_cable_66kv"]["descriptor"]
     return {
-        "reference_conductor_mm2": size,
+        "reference_conductor_mm2": ref["conductor_mm2"],
         "bracket_conductor_mm2": [low["conductor_mm2"], high["conductor_mm2"]],
         "interpolation_fraction": fraction,
         "properties": compared,
@@ -254,6 +289,8 @@ def expand_cases(
                          "source": cable["source"]},
             "method": METHOD,
         })
+    if len({case["case_id"] for case in cases}) != len(cases):
+        raise ValueError("duplicate case_id in cable cases")
     return cases
 
 
@@ -263,9 +300,10 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     The status stays ``incomplete``: bending, buoyancy and dynamic loads are
     not established, so only the static free-hanging tension is screened.
     """
-    depth = case["environment"]["water_depth_m"]
-    horizontal = case["load_case"]["horizontal_tension_n"]
-    w = case["material"]["mass_in_seawater_kg_m"] * GRAVITY_M_S2
+    depth = validate.positive("water_depth_m", case["environment"]["water_depth_m"])
+    horizontal = validate.positive("horizontal_tension_n", case["load_case"]["horizontal_tension_n"])
+    mass = validate.positive("mass_in_seawater_kg_m", case["material"]["mass_in_seawater_kg_m"])
+    w = mass * GRAVITY_M_S2
     top = horizontal + w * depth
     shape = SimplifiedCatenarySolver().solve_from_force(top, w, depth)
     ratio = top / case["criteria"]["working_load_limit_n"]

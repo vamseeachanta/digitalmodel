@@ -166,7 +166,7 @@ def reconstruct_motion(
     xa, ya = asset_location
     dx, dy = xa - xr, ya - yr
 
-    out: Dict[str, np.ndarray] = {d: np.zeros_like(t) for d in dofs}
+    out: Dict[str, np.ndarray] = {d: np.zeros_like(t) for d in _distinct(dofs)}
 
     for comp in forecast.components:
         k = wavenumber(comp.omega, forecast.water_depth)
@@ -213,5 +213,28 @@ def vertical_motion_at(
 
 
 def time_derivative(t: np.ndarray, x: np.ndarray) -> np.ndarray:
-    """Numerical derivative dx/dt on a (possibly non-uniform) grid."""
-    return np.gradient(x, t)
+    """Differentiate on an increasing grid, using three points where possible."""
+    from digitalmodel.common.validate import finite_values
+
+    t = finite_values("time", t)
+    if t.ndim != 1 or t.size < 2 or np.any(t[1:] <= t[:-1]):
+        raise ValueError("time must contain at least two strictly increasing samples")
+    # Preserve NaNs in motion arrays so rolling_decision can issue NO-GO.
+    if type(x) is not np.ndarray or x.dtype.kind not in "iuf":
+        x = finite_values("series", x)
+    if x.shape != t.shape:
+        raise ValueError("series must have one value per time sample")
+    if t.size == 2:
+        return np.gradient(x, t)
+    return np.gradient(x, t, edge_order=2)
+
+
+def _distinct(dofs: Sequence[str]) -> Tuple[str, ...]:
+    """DOF names as a tuple; a repeated name is refused (#7107 F25).
+
+    A repeated DOF summed into one output key gave twice the motion.
+    """
+    names = tuple(dofs)
+    if len(set(names)) != len(names):
+        raise ValueError(f"dofs must be distinct, got {names}")
+    return names

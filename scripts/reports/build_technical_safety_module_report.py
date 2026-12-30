@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle="Ship impact energy, emergency move-off, fire heat load, blowdown need, "
              "wall heat-up to rupture, tubular denting and fender energy",
     package=PACKAGE,
-    reviewed_revision="033f3bfd7fd4088145b7ae2afb5b8446d3c543dc",
+    reviewed_revision="fb8fb83cbdbab6e2c46bde862f5d7c23e2a791d7",
     builder="scripts/reports/build_technical_safety_module_report.py",
     report_test="tests/reporting/test_technical_safety_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -32,7 +32,23 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7117: public API inventory, a synthetic worked "
               "example of every screen checked against hand calculations, fender root "
               "fixes F1 (precision on a near-flat segment) and F2 (domain error at full "
-              "capacity of a falling segment), NOT_EVALUATED limits."}],
+              "capacity of a falling segment), NOT_EVALUATED limits."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 20560854 (the merge "
+              "of #7180), which holds the bound bytes. Revision A named branch commit "
+              "033f3bfd, which the squash merge dropped, so the reviewed-revision test "
+              "failed on main (#8540). No reported value changes."},
+             {"revision": "C", "date": "2026-12-26", "change":
+              "The criteria register now links to the public-source audit (#6208). "
+              "The source digest changed. All calculation results are unchanged."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 188dc6de (the merge "
+              "of #6208), which holds the bound bytes. Revision C named branch commit "
+              "b558a764, which the squash merge dropped, so the reviewed-revision tests "
+              "failed on main (#8783). No reported value changes."},
+             {"revision": "E", "date": "2026-12-29", "change":
+              "Resolve strength knots on the integrated temperature curve and check "
+              "for rupture between samples. The linear example still gives 144.244 s."}],
     readme_intro=("inventories the public screening API of\n"
                   "`src/digitalmodel/technical_safety`, works one synthetic example of each\n"
                   "screen against independent hand calculations and records fixes F1 and F2.\n"

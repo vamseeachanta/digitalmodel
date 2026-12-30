@@ -1,0 +1,1 @@
+- OrcaFlex rejects invalid starting-shape data on named starting guesses even when the same line also fails a geometry check.

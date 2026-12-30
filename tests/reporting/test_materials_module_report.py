@@ -72,8 +72,13 @@ def test_wall_sweep_rows_follow_the_closed_form(results):
 
 def test_grade_counts_and_substring_finding(results):
     assert results["grade_counts"] == {
-        "API 5L": 14, "IACS UR W11": 16, "EN 10025-2": 3,
+        "API 5L": 14, "IACS UR W11": 16, "EN 10025-2": 2,
+        "EN 10025-3/-4 (unresolved)": 1,
         "ASTM A312": 5, "ASTM A790": 2}
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "2 EN 10025-2" in page
+    assert "S420" in page and "unresolved" in page
+    assert "3.000 mm ≤ t ≤ 16.000 mm" in page
     from digitalmodel.materials import by_standard
     assert len(by_standard("")) == 40  # finding F4, recorded open
     assert len(by_standard("A")) == 37
@@ -99,3 +104,20 @@ def test_report_has_ten_sections_and_change_panel():
         assert f'id="s{n}"' in page
     assert 'id="changes-panel"' in page
     assert "Revision history" in page
+
+
+def test_f1_distinguishes_optional_nps_from_required_lookup_size():
+    from digitalmodel.materials import LinePipe, get, od_for_nps
+
+    assert LinePipe(10.75, 0.365, get("X52"), nps=None).nps is None
+    with pytest.raises(TypeError, match="nps"):
+        od_for_nps(None)
+    page = builder().render(builder().calculate())
+    assert "<code>nps=None</code> is valid for explicit dimensions" in page
+
+
+def test_report_states_weight_conversion_tolerance(results):
+    worked = results["worked"]
+    exact = worked["weight_kg_m"] * KG_M_TO_LB_FT
+    assert worked["weight_lb_ft"] == pytest.approx(exact, rel=1e-7)
+    assert "1e-7 for lb/ft" in builder().render(results)

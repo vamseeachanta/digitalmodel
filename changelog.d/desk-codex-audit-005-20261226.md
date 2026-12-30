@@ -1,0 +1,1 @@
+- Asset integrity screens prevent integer wraparound in pipe and plate checks, reject ambiguous inputs and preserve small differences between mooring chain losses and operator limits.

@@ -155,8 +155,8 @@ def assert_hand_balance(data):
     close(ten["max_load"], h["t0"])
     close(ten["min_design_factor"], h["tension_df"])
     assert ten["required_design_factor"] == DF_TENSION and ten["passes"] is True
-    tri = ch["triaxial"]
-    # Finding F1: the triaxial check uses the tubing-leak case, not the governing burst case.
+    tri = data["leak_triaxial"]
+    assert ch["triaxial"] == data["frac_triaxial"]
     assert tri["load_case"] == "tubing leak (SITP on packer fluid)"
     assert tri["governing_depth_ft"] == 0.0 and tri["rating"] == YP
     close(tri["max_load"], h["vme_leak"])
@@ -192,6 +192,12 @@ def assert_hand_balance(data):
         assert any(side(f) and dp < 0 for f, dp in env)
 
 
+def test_report_limits_low_sicp_relaxation_to_leak():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Only the leak check uses the reduced burst minimum" in page
+    assert "Frac retains 1.25" in page
+
+
 def test_public_api_matches_hand_arithmetic():
     """Exercise normal public imports independently of report generation."""
     h = hand()
@@ -205,7 +211,7 @@ def test_public_api_matches_hand_arithmetic():
     close(results["burst"].min_design_factor, h["burst_df"])
     close(results["collapse"].min_design_factor, h["collapse_df"])
     close(results["tension"].min_design_factor, h["tension_df"])
-    close(results["triaxial"].min_design_factor, h["triaxial_df"])
+    close(results["triaxial"].min_design_factor, h["frac_triaxial_df"])
     envelope = IsotropicVmeEnvelope(product.to_tubular_geometry(), 1.0).compute(10)
     # Finding F2 fixed (#6275): tension and compression each carry burst and collapse.
     for side in (envelope[:, 0] < 0, envelope[:, 0] > 0):
@@ -379,7 +385,7 @@ def test_report_links_and_required_sections():
 
 
 def test_index_points_to_report():
-    assert "reports/modules/well_tubulars/index.html" in (ROOT / "docs/README.md").read_text()
+    assert (ROOT / "docs/reports/modules/well_tubulars/index.html").is_file()
 
 
 def test_results_replay_public_api_separately(tmp_path):

@@ -667,3 +667,10 @@ docs/reports/abstracted-hulls/*
 
 # make fast-check output
 .fast-gate/
+# Optional pytest-testmon cross-check (make testmon-check, issue #5806)
+.testmondata*
+.venv-testmon/
+
+# Local lock and retained recovery files from scripts/reusable/mcp_bindings.py
+tests/contracts/.mcp_bindings.lock
+tests/contracts/.mcp_bindings-*/

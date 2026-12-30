@@ -2,9 +2,9 @@
 
 Soft string of Johancsik, Friesen and Dawson (1984), JPT 36(6), SPE-11380-PA,
 rotating off bottom (wall friction goes to torque only): the effective tension
-grows along the measured depth s by the axial weight component only,
+decreases with downward measured depth s by the axial weight component only,
 
-    dTe/ds = w cos(theta(s)),   theta(s) = theta_top + b s,
+    dTe/ds = -w cos(theta(s)),   theta(s) = theta_top + b s,
 
 and the hydrostatic pressures act at the true vertical depth
 tvd(s) = integral of cos(theta) ds. The comparators are written from the
@@ -83,6 +83,10 @@ def test_constant_inclination_hook_load_is_cos_theta_of_the_vertical_weight():
     assert s2["true_vertical_depth_top_m"] == pytest.approx(tvd2, rel=1e-12)
     assert s2["depth_top_m"] == pytest.approx(100 * 31.89 * FT, rel=1e-12)
     assert inclined["axial_ledger"] == "inclined"
+    # Measured depth increases downward, so tension decreases by 524.693 N/m.
+    slope = (s2["effective_tension_top_n"] - s1["effective_tension_top_n"]) / s1["depth_bottom_m"]
+    assert slope == pytest.approx(-_w("DP-6.625-04") * math.cos(math.radians(35.0)))
+    assert "dTe/ds = -W cos(theta)" in inclined["wall_contact"]["method"]
     assert vertical["axial_ledger"] == "vertical"
 
 
@@ -129,6 +133,12 @@ def test_default_ledger_stays_vertical_with_wall_contact():
         "inclination_deg": 35.0, "friction_factor": 0.25}, **INPUTS)
     assert leaning["hook_load_n"] == vertical["hook_load_n"]
     assert leaning["axial_ledger"] == "vertical"
+    first, last = leaning["sections"]
+    c = math.cos(math.radians(35.0))
+    assert first["true_vertical_depth_bottom_m"] == pytest.approx(100 * 31.89 * FT * c)
+    assert last["true_vertical_depth_top_m"] == first["true_vertical_depth_bottom_m"]
+    assert last["true_vertical_depth_bottom_m"] == pytest.approx(1459.6872 * c)
+    assert last["tube_wall_tension_top_n"] == vertical["sections"][-1]["tube_wall_tension_top_n"]
     assert any("axial ledger" in s and "vertical" in s for s in leaning["not_established"])
 
 
@@ -170,3 +180,24 @@ def test_build_stretch_matches_quad_of_the_wall_tension():
                 for s0, s1 in ((0.0, l4), (l4, l4 + l5)))
     expected = total / (2.07e11 * (A_O - A_I))
     assert res["axial_stretch_upper_bound_m"] == pytest.approx(expected, rel=1e-10)
+
+
+@pytest.mark.parametrize("build", [-1.4603321912258329e-16, 0.0, 1.4603321912258329e-16])
+def test_roundoff_in_build_preserves_tension_and_turn_loss(build):
+    # Round trip through acos(cos(55 deg)) can leave this residual build.
+    inputs = INPUTS | {"payload_n": 5.9e6}
+    contact = _contact(55.0, build_rate_deg_per_30m=build)
+    straight = lsj.tension_screen(_stack(100, 50), **inputs, surface_torque_n_m=30000,
+                                  wall_contact=contact)
+    assert straight["sections"][-1]["true_vertical_depth_bottom_m"] == pytest.approx(837.242182)
+    assert straight["hook_load_n"] == pytest.approx(6440131.149)
+    assert straight["governing"]["utilisation"] == pytest.approx(1.018228)
+    # Integrating the sheet weights with a 0.5 deg/30 m turn costs 60969 N m.
+    contact["turn_rate_deg_per_30m"] = 0.5
+    running = lsj.tension_screen(_stack(100, 50), **inputs, surface_torque_n_m=1e5,
+                                 wall_contact=contact)
+    assert 1e5 - running["torque_at_bottom_n_m"] == pytest.approx(60969.01337, abs=0.001)
+    turn = lsj.tension_screen(_stack(100, 50), **inputs, surface_torque_n_m=60000,
+                              wall_contact=contact)
+    assert turn["torque_at_bottom_n_m"] == 0.0
+    assert turn["wall_contact"]["torque_reaches_bottom"] is False

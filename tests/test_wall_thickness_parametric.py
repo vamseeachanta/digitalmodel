@@ -5,6 +5,7 @@
 
 import tempfile
 
+import numpy as np
 import pytest
 import pandas as pd
 
@@ -20,6 +21,7 @@ from digitalmodel.structural.analysis.wall_thickness_parametric import (
     export_to_excel,
     generate_report,
     plot_governing_check,
+    plot_tension_moment_interaction,
     plot_utilisation_heatmap,
     plot_utilisation_vs_wall_thickness,
 )
@@ -289,3 +291,102 @@ class TestExcelExport:
 
         df_read = pd.read_excel(path, sheet_name="Multi-OD Sweep")
         assert len(df_read) == 12
+
+
+def test_sweep_grade_strengths_in_pa():
+    """Pin the six materials.grades yield and PSL2 tensile pairs in sweep units."""
+    assert API_5L_GRADES == {
+        "X42": {"smys": 290e6, "smts": 415e6},
+        "X52": {"smys": 360e6, "smts": 460e6},
+        "X60": {"smys": 415e6, "smts": 520e6},
+        "X65": {"smys": 450e6, "smts": 535e6},
+        "X70": {"smys": 485e6, "smts": 570e6},
+        "X80": {"smys": 555e6, "smts": 625e6},
+    }
+
+
+def test_sweep_unsigned_external_pressure():
+    config = SweepConfig([.020], outer_diameters=[.5],
+                         internal_pressures=[np.uint32(0)],
+                         external_pressures=[np.uint32(1_000_000)])
+    row = ParametricSweep(config).run().iloc[0]
+    # Hand check, existing F101 propagation model, X65 seamless, medium.
+    resistance = 35 * .96 * 450e6 * (.020 / .5)**2.5 / (1.15 * 1.14)
+    assert row.max_utilisation == pytest.approx(1e6 / resistance)
+    assert row.is_safe
+
+    config.external_pressures = [resistance, resistance * 1.000001]
+    assert ParametricSweep(config).run().is_safe.tolist() == [True, False]
+
+
+@pytest.mark.parametrize("name,value", [
+    ("grades", ["X65", "bad"]), ("internal_pressures", None),
+    ("outer_diameters", [True]), ("wall_thicknesses", [.02, None]),
+    ("external_pressures", [0, float("nan")]), ("internal_pressures", [0, -1]),
+    ("internal_pressures", []), ("effective_tensions", [None]),
+    ("corrosion_allowance", False), ("code", "bad"),
+    ("safety_class", "high"), ("fabrication_type", "uoe"),
+])
+def test_sweep_rejects_invalid_request(name, value):
+    with pytest.raises((ValueError, TypeError), match=name):
+        ParametricSweep(make_basic_sweep_config(**{name: value})).run()
+
+
+@pytest.mark.parametrize("name,value", [
+    ("outer_diameter", 0), ("wall_thickness", 0), ("wall_thickness", -.01),
+    ("wall_thickness", .5), ("smys", True), ("smys", 0), ("smts", None),
+    ("smts", 300e6), ("internal_pressure", -1e6), ("external_pressure", float("nan")),
+    ("design_factor", -1), ("design_factor", 0), ("design_factor", 2),
+    ("n_points", True), ("n_points", 0), ("n_points", 1),
+])
+def test_interaction_rejects_invalid_request(name, value):
+    args = dict(outer_diameter=.5, wall_thickness=.02, smys=400e6, smts=500e6,
+                n_points=3)
+    args[name] = value
+    with pytest.raises((ValueError, TypeError), match=name):
+        plot_tension_moment_interaction(**args)
+
+
+def test_wall_tension_grid_unsigned_external_pressure():
+    fig = plot_tension_moment_interaction(
+        .5, .02, 400e6, 500e6, np.uint32(0), np.uint32(1_000_000), n_points=3,
+    )
+    # Zero wall tension and moment, so von Mises reduces to |hoop|.
+    assert fig.data[0].z[1, 1] == pytest.approx(11.5 / 288)
+
+
+def test_pressure_bytes_are_not_a_load_series():
+    # ASCII 54 and 48 Pa cannot represent a 60 MPa design case.
+    cfg = SweepConfig([.02], outer_diameters=[.5], internal_pressures=b"60000000")
+    with pytest.raises(ValueError, match="internal_pressures"):
+        ParametricSweep(cfg).run()
+
+
+def test_missing_sweep_config():
+    with pytest.raises(TypeError, match="config"):
+        ParametricSweep(None).run()
+
+
+@pytest.mark.parametrize("flag", ["False", True])
+def test_summary_cannot_pass_above_unity(flag):
+    df = ParametricSweep(SweepConfig([.02], outer_diameters=[.5],
+                                     internal_pressures=[60e6])).run()
+    assert df.max_utilisation.iloc[0] > 1
+    df["is_safe"] = flag
+    table = generate_report(df).split("<tbody>")[1].split("</tbody>")[0]
+    assert ">FAIL<" in table and ">PASS<" not in table
+
+
+def test_text_verdict_is_not_a_boolean():
+    df = ParametricSweep(SweepConfig([.02], internal_pressures=[0])).run()
+    df["is_safe"] = "False"
+    with pytest.raises(ValueError, match="is_safe"):
+        generate_report(df)
+
+
+@pytest.mark.parametrize("ratio", [True, -.1, "0.2"])
+def test_invalid_ratio_cannot_pass(ratio):
+    df = ParametricSweep(SweepConfig([.02], outer_diameters=[.5], internal_pressures=[0])).run()
+    df["max_utilisation"] = ratio
+    with pytest.raises((TypeError, ValueError), match="max_utilisation"):
+        generate_report(df)

@@ -46,6 +46,8 @@ except ImportError:
     interpolate = DummyModule()
     signal = DummyModule()
 
+from digitalmodel.common.validate import finite_values, non_negative_values
+
 from .sn_curves import BilinearSNCurve, PowerLawSNCurve, SNCurveBase
 from .damage_accumulation import LinearDamageAccumulation
 
@@ -122,22 +124,16 @@ class FrequencyDomainBase(ABC):
         SpectralMoments
             Calculated spectral moments
         """
-        freq = np.asarray(frequency)
-        psd_vals = np.asarray(psd)
-        if (freq.ndim != 1 or freq.size < 2 or freq.dtype.kind not in 'iuf'
-                or not np.all(np.isfinite(freq)) or np.any(freq < 0)
-                or np.any(freq[1:] <= freq[:-1])):
-            raise ValueError("frequency must be finite, non-negative and strictly increasing with at least two bins")
-        if (psd_vals.shape != freq.shape or psd_vals.dtype.kind not in 'iuf'
-                or not np.all(np.isfinite(psd_vals)) or np.any(psd_vals < 0)):
-            raise ValueError("psd must be finite, non-negative and match frequency")
-        # Preserve integer bin widths before floating-point conversion can merge bins.
-        bin_widths = np.diff(freq if np.issubdtype(freq.dtype, np.integer)
-                             else freq.astype(np.float64))
-        # Promote before powers, sums and products, including float32 inputs.
-        freq = freq.astype(np.float64)
-        psd_vals = psd_vals.astype(np.float64)
-        bin_widths = bin_widths.astype(np.float64)
+        freq = non_negative_values("frequency", frequency)
+        psd_vals = non_negative_values("psd", psd)
+        # Preserve integer bin widths before float conversion can merge bins.
+        raw = np.asarray(frequency)
+        grid = raw if np.issubdtype(raw.dtype, np.integer) else freq
+        if grid.ndim != 1 or grid.size < 2 or np.any(grid[1:] <= grid[:-1]):
+            raise ValueError("frequency must be strictly increasing with at least two bins")
+        if psd_vals.shape != freq.shape:
+            raise ValueError("psd must match frequency")
+        bin_widths = np.diff(grid).astype(np.float64)
 
         # Calculate moments using integration
         moments = {}
@@ -155,10 +151,9 @@ class FrequencyDomainBase(ABC):
         # Avoid division by zero
         if m0 <= 0:
             logger.warning("Zero or negative variance in PSD")
-            m0 = 1e-10
 
-        lambda1 = m1 / m0  # Central frequency
-        lambda2 = np.sqrt(m2 / m0)  # RMS frequency
+        lambda1 = m1 / m0 if m0 else 0.0  # Central frequency
+        lambda2 = np.sqrt(m2 / m0) if m0 else 0.0  # RMS frequency
 
         # Bandwidth parameters
         if m2 > 0 and m4 > 0:
@@ -320,7 +315,7 @@ class NarrowBandMethod(FrequencyDomainBase):
         # RMS stress
         sigma_rms = np.sqrt(moments.m0)
 
-        stress_range = 2 * sigma_rms
+        stress_range = 2 * sigma_rms if zero_crossing_rate else 0.0
         damage_rate = (zero_crossing_rate * _range_damage(sn_curve, stress_range)
                        if zero_crossing_rate > 0 else 0.0)
         fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
@@ -503,7 +498,7 @@ class SingleMomentMethod(FrequencyDomainBase):
         if _unrestricted_power_law(sn_curve):
             gamma_factor = gamma(1 + sn_curve.m / 2)
             mean_range_m = stress_range_factor ** sn_curve.m * gamma_factor
-            effective_stress = mean_range_m ** (1 / sn_curve.m)
+            effective_stress = mean_range_m ** (1 / sn_curve.m) if nu else 0.0
             damage_rate = nu * mean_range_m / sn_curve.A
             parameters['gamma_factor'] = gamma_factor
         else:
@@ -549,13 +544,23 @@ class ResponsePSDCalculator:
         Parameters
         ----------
         input_frequency : np.ndarray
-            Input frequency array
+            Nonempty array of distinct input frequencies
         input_psd : np.ndarray
             Input power spectral density
         transfer_function : callable or np.ndarray
-            Transfer function H(f) or array of |H(f)|^2
+            A callable H(f) returns a finite real or complex scalar or one
+            value per response frequency. An array gives the power gain
+            |H(f)|^2 at each input frequency, even when the input and
+            response grids have equal lengths. Both the input PSD and
+            the array gain are interpolated linearly onto the response
+            grid and taken as zero outside the input band.
         response_frequency : np.ndarray, optional
             Desired response frequency array
+
+        Array inputs must be one-dimensional and contain finite real numbers.
+        ``input_psd`` and an array gain are also non-negative, and
+        ``input_psd`` has one value per input frequency. Booleans, complex,
+        masked, NaN, None, time and text entries raise ``ValueError``.
 
         Returns
         -------
@@ -564,11 +569,20 @@ class ResponsePSDCalculator:
         psd_response : np.ndarray
             Response power spectral density
         """
+        input_frequency = finite_values("input_frequency", input_frequency)
+        input_psd = non_negative_values("input_psd", input_psd)
+        if input_frequency.ndim != 1 or input_psd.shape != input_frequency.shape:
+            raise ValueError("input_frequency and input_psd must be matching one-dimensional arrays")
+        if not input_frequency.size or np.unique(input_frequency).size != input_frequency.size:
+            raise ValueError("input_frequency must contain distinct frequencies and cannot be empty")
+
         # Use input frequency if response frequency not specified
         if response_frequency is None:
             freq_response = input_frequency.copy()
         else:
-            freq_response = np.asarray(response_frequency)
+            freq_response = finite_values("response_frequency", response_frequency)
+            if freq_response.ndim != 1:
+                raise ValueError("response_frequency must be one-dimensional")
 
         # Interpolate input PSD to response frequency grid
         psd_interp = interpolate.interp1d(
@@ -580,32 +594,55 @@ class ResponsePSDCalculator:
         # Calculate transfer function values
         if callable(transfer_function):
             H_values = transfer_function(freq_response)
-            # Assume transfer function returns complex values
-            H_squared = np.abs(H_values) ** 2
+            # Preserve booleans in mixed sequences until validation. Taking
+            # abs of the whole list first would coerce them to numbers.
+            if isinstance(H_values, (list, tuple)):
+                H_values = [
+                    np.abs(h) if isinstance(h, (complex, np.complexfloating)) else h
+                    for h in H_values
+                ]
+            elif np.iscomplexobj(H_values):
+                H_values = np.abs(H_values)
+            amplitude = finite_values("transfer_function result", H_values)
+            if amplitude.ndim and amplitude.shape != freq_response.shape:
+                raise ValueError("transfer_function must return a scalar or one value per response frequency")
+            with np.errstate(over="ignore"):
+                H_squared = amplitude ** 2
+            if not np.all(np.isfinite(H_squared)):
+                raise ValueError("transfer_function power gain must be finite")
         else:
             # An array is a power gain |H(f)|^2: real and nonnegative.
-            masked = np.ma.is_masked(transfer_function)
-            transfer_function = np.asarray(transfer_function)
-            if (masked or transfer_function.ndim != 1 or np.iscomplexobj(transfer_function)
-                    or not np.all(np.isfinite(transfer_function))
-                    or np.any(transfer_function < 0)):
+            try:
+                gain = non_negative_values("transfer_function", transfer_function)
+                if gain.ndim != 1:
+                    raise ValueError("transfer_function must be one-dimensional")
+            except ValueError as exc:
                 raise ValueError(
                     "Array transfer_function must be the real, nonnegative, finite, "
                     "unmasked and one-dimensional power gain |H(f)|^2; "
                     "pass np.abs(H)**2 or a callable H(f)"
+                ) from exc
+            if len(gain) != len(input_frequency):
+                raise ValueError(
+                    "Array transfer_function must hold one gain per input frequency; "
+                    "pass a callable H(f) to evaluate it on another grid"
                 )
-            if len(transfer_function) != len(freq_response):
-                # Interpolate transfer function
+            if response_frequency is None:
+                H_squared = gain
+            else:
+                # The gain belongs to the input grid, whatever its length
+                # relative to the response grid (#4275 item U3).
                 tf_interp = interpolate.interp1d(
-                    input_frequency, transfer_function,
+                    input_frequency, gain,
                     kind='linear', bounds_error=False, fill_value=0.0
                 )
                 H_squared = tf_interp(freq_response)
-            else:
-                H_squared = np.asarray(transfer_function)
 
         # Calculate response PSD
-        psd_response = psd_input_interp * H_squared
+        with np.errstate(over="ignore", invalid="ignore"):
+            psd_response = psd_input_interp * H_squared
+        if not np.all(np.isfinite(psd_response)):
+            raise ValueError("input_psd and transfer_function must give a finite response PSD")
 
         # Store calculation for reference
         self.last_calculation = {
@@ -639,6 +676,16 @@ class ResponsePSDCalculator:
         np.ndarray
             Complex transfer function values
         """
+        frequency = finite_values("frequency", frequency)
+        natural_frequency = finite_values("natural_frequency", natural_frequency)
+        damping_ratio = finite_values("damping_ratio", damping_ratio)
+        if frequency.ndim != 1 or not frequency.size:
+            raise ValueError("frequency must be a nonempty vector")
+        if natural_frequency.ndim or natural_frequency <= 0:
+            raise ValueError("natural_frequency must be a positive scalar")
+        if damping_ratio.ndim or not 0 < damping_ratio < 1:
+            raise ValueError("damping_ratio must be a scalar between zero and one (exclusive)")
+
         omega = 2 * np.pi * frequency
         omega_n = 2 * np.pi * natural_frequency
 
@@ -658,20 +705,29 @@ class ResponsePSDCalculator:
         Parameters
         ----------
         frequency : np.ndarray
-            Frequency array
+            Nonempty vector of finite real frequencies (Hz).
         modal_frequencies : list
-            Natural frequencies for each mode
+            Nonempty vector of positive finite natural frequencies (Hz).
         modal_damping : list
-            Damping ratios for each mode
+            One real damping ratio strictly between zero and one per mode.
         mode_shapes : np.ndarray, optional
-            Mode shape participation factors
+            Vector of finite real participation factors. Omitted factors default to one.
 
         Returns
         -------
         np.ndarray
             Complex transfer function values
         """
-        H_total = np.zeros(len(frequency), dtype=complex)
+        modal_frequencies = finite_values("modal_frequencies", modal_frequencies)
+        modal_damping = finite_values("modal_damping", modal_damping)
+        if (modal_frequencies.ndim != 1 or not modal_frequencies.size
+                or modal_damping.shape != modal_frequencies.shape):
+            raise ValueError("Supply one modal_damping per mode and at least one modal frequency")
+        if mode_shapes is not None:
+            mode_shapes = finite_values("mode_shapes", mode_shapes)
+            if mode_shapes.ndim != 1:
+                raise ValueError("mode_shapes must be one-dimensional")
+        H_total = 0j
 
         for i, (fn, zeta) in enumerate(zip(modal_frequencies, modal_damping)):
             # Modal transfer function

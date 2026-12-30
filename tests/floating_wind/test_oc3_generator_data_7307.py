@@ -28,6 +28,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from digitalmodel.common import validate
+
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "docs" / "domains" / "orcaflex" / "wind" / "fowt-oc3-hywind"
 SCRIPT = ROOT / "scripts" / "fowt" / "extract_oc3_generator_data.py"
@@ -227,22 +229,45 @@ def test_heading_zero_matches_the_heading_zero_table(data):
     assert [[r[0], *r[1:3], *r[5:7], *r[9:11]] for r in zero] == _excitation(data)["value"]
 
 
+def test_axisymmetry_does_not_recover_phase(data):
+    entries = _by_heading(data)["value"]
+    # Spar.3 surge at 125.664 s, 0 and 180 deg. Equal magnitudes hide a sign change.
+    first, last = (entry["value"][-1] for entry in (entries[0], entries[-1]))
+    assert first[0] == last[0] == 125.664
+    assert first[1] == pytest.approx(last[1], rel=1e-4)
+    assert first[2] - last[2] == pytest.approx(180.0)
+    sources = (FOLDER / "SOURCES.md").read_text(encoding="utf-8")
+    assert "no independent comparator checks them" in sources
+
+
 def test_heading_table_is_axisymmetric(data):
-    """An axisymmetric spar gives |X1| = |X1(0)| |cos b|, |X2| = |X1(0)| |sin b|,
+    """Each heading in HEADINGS has 100 finite real rows of 13 fields.
+
+    A positive period in seconds precedes six pairs of nonnegative magnitude
+    and phase in [-180, 180] degrees. Yaw magnitude is in [0, 1e-6].
+
+    An axisymmetric spar gives |X1| = |X1(0)| |cos b|, |X2| = |X1(0)| |sin b|,
     |X3| = |X3(0)|, |X4| = |X5(0)| |sin b|, |X5| = |X5(0)| |cos b| and no yaw.
     WAMIT meets this within 1e-4 of the heading-0 amplitude (panel-mesh
     representation tolerance, not an engineering allowable)."""
     entries = _by_heading(data)["value"]
-    zero = {row[0]: row for row in entries[0]["value"]}
-    for entry in entries:
-        b = math.radians(entry["heading_deg"])
+    headings = validate.finite_values("heading_deg", [entry["heading_deg"] for entry in entries])
+    assert headings.tolist() == HEADINGS
+    series = validate.finite_values("wave excitation", [entry["value"] for entry in entries])
+    assert series.shape == (len(HEADINGS), 100, 13)
+    zero = {row[0]: row for row in series[0]}
+    for heading, rows in zip(headings, series, strict=True):
+        b = math.radians(heading)
         c, s = abs(math.cos(b)), abs(math.sin(b))
-        for row in entry["value"]:
+        for row in rows:
+            assert row[0] > 0.0
+            assert (row[1:11:2] >= 0.0).all()
+            assert 0.0 <= row[11] <= 1e-6
+            assert (abs(row[2::2]) <= 180.0).all()
             x1, x3, x5 = zero[row[0]][1], zero[row[0]][5], zero[row[0]][9]
             for got, ref, factor in ((row[1], x1, c), (row[3], x1, s), (row[5], x3, 1.0),
                                      (row[7], x5, s), (row[9], x5, c)):
                 assert abs(got - ref * factor) <= 1e-4 * ref
-            assert row[11] <= 1e-6
 
 
 # --- Strip-theory members (HydroDyn MEMBER JOINTS, CYLINDRICAL PROPERTIES, SIMPLE

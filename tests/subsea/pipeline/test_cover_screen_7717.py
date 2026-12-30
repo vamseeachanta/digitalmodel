@@ -188,6 +188,24 @@ def test_flush_cover_reports_no_berm():
     assert screen(**BERM)["berm"]["height_m"] == 0.0
 
 
+@pytest.mark.parametrize("options", [{}, BERM])
+def test_decimal_flush_stack_has_no_berm(options):
+    result = screen(trench_depth_m=1.2, bedding_thickness_m=0.1,
+                    layers=[dict(LAYERS[0], thickness_m=1.1)], **options)
+    assert result["berm"] == {"status": "none", "height_m": 0.0}
+    q = result["quantities_per_km_m3"]
+    # Trapezoid of depth 1.2 m and widths 1 and 4.6 m.
+    assert q["bedding"] + q["sand backfill"] + q["pipe"] == pytest.approx(3360.0)
+
+
+def test_bedding_stops_at_seabed_even_with_berm():
+    with pytest.raises(ValueError, match="bedding"):
+        screen(trench_depth_m=0.1, layers=LAYERS[:1], **BERM)
+    q = screen(trench_depth_m=0.2, layers=LAYERS[:1], **BERM)["quantities_per_km_m3"]
+    assert q["bedding"] == pytest.approx(260.0)
+    assert q["sand backfill"] + q["pipe"] == pytest.approx(0.8 * (5.2 + 2) / 2 * 1000)
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
@@ -280,3 +298,13 @@ def test_f109_liquefied_backfill_minimum_ratio():
     assert flot["f109_status"] == "pass"
     assert flot["basis"] == f"{F109} Sec. 3.3"
     assert screen(pipe_specific_gravity=1.5)["liquefied_backfill"]["f109_status"] == "fail"
+
+
+def test_total_download_includes_pipe_weight():
+    # Synthetic soil requirement of 8000 N/m plus the submerged pipe.
+    result = screen(required_download={"value": 8000 + 1500, "unit": "N/m"})
+    download = result["download"]
+    assert download["status"] == "fail"
+    assert download["margin_n_per_m"] == pytest.approx(7091.427 - 8000, abs=0.001)
+    assert "assumed total download" in download["basis"]
+    assert "soil resistance" in download["basis"]

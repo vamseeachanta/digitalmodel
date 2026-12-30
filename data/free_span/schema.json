@@ -131,6 +131,27 @@
                 ]
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "factor": {
+                  "enum": [
+                    "eta",
+                    "gamma_f"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "safety_class": {
+                  "not": {
+                    "const": "all"
+                  }
+                }
+              }
+            }
           }
         ]
       }

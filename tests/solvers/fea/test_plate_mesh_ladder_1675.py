@@ -8,10 +8,12 @@ measured on its own.
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.fea.mesh_machine.components.plate_with_hole import (
     MESH_CHANGE_LIMIT_PCT,
+    HoleStudy,
     MeshStudy,
     run_mesh_study,
 )
@@ -41,6 +43,13 @@ def test_mesh_change_and_observed_order_by_hand():
     assert study.observed_order == pytest.approx(2.0)
     assert study.extrapolated_kt == pytest.approx((4 * 3.00 - 2.96) / 3)
     assert study.status == "NUMERICALLY_CONVERGED"
+
+
+def test_equal_decimal_changes_are_indistinguishable_from_zero_order():
+    # 302, 301 and 300 MPa at 100 MPa nominal give equal changes of 0.01.
+    study = MeshStudy((2.5, 1.25, 0.625), (3.02, 3.01, 3.00))
+    assert study.observed_order is None
+    assert study.extrapolated_kt is None
 
 
 def test_unconverged_and_oscillating_ladders():
@@ -124,3 +133,21 @@ def test_receipt_agrees_with_the_screen():
     assert ladder["hole_sxx_mpa"][row] == qual["hole_sxx_mpa"]
     assert ladder["n_nodes"][row] == qual["n_nodes"]
     assert ladder["n_elements"][row] == qual["n_elements"]
+
+
+def test_equal_kt_steps_have_no_richardson_limit():
+    study = MeshStudy((2.5, 1.25, 0.625), (3.06, 3.03, 3.00))
+    assert study.observed_order is None
+    assert study.extrapolated_kt is None
+
+
+@pytest.mark.parametrize("flag", [True, np.bool_(True)])
+def test_boolean_kt_is_not_evidence(flag):
+    with pytest.raises(TypeError):
+        MeshStudy((2, 1), (flag, flag))
+    with pytest.raises(TypeError):
+        HoleStudy((100, 200, 400, 800), (flag, 3, 3, 3))
+
+
+def test_unsigned_change_uses_signed_difference():
+    assert MeshStudy((2, 1), (np.uint8(3), np.uint8(2))).changes_pct == (50,)

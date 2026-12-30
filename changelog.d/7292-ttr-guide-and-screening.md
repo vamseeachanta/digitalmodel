@@ -1,0 +1,1 @@
+- Top-tensioned riser screens reject incomplete inner strings and report how load sharing affects tension during gas compression and expansion. The spar bridge places a node at the guide, checks the riser top and describes off-axis contact. The spring solver preserves fine-mesh reactions, slopes and soft-joint moments and documents the clearance limit.

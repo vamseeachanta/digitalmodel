@@ -11,6 +11,7 @@ the public Orcina E-series models held in this repository, OrcaFlex SI units
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -69,7 +70,9 @@ def test_vessel_block_gives_back_the_source_mass_and_inertia(row_id):
     block = pipelay_cases.slay_vessel(row_id, beam_m=BEAM, draft_m=DRAFT)
     model = Vessel.model_validate(block["vessel"])
     props = model.properties
-    assert props.loa == vessel_type["Length"]
+    assert props.loa == vessel_type["Length"] == 103.0
+    assert any("between perpendiculars" in note and "assumed" in note
+               and "length overall is not established" in note for note in block["notes"])
     assert props.displacement == pytest.approx(draught["Mass"], rel=1e-12)
     assert [props.displacement * r**2 for r in props.gyration_radii] == pytest.approx(
         [tensor[i][i] for i in range(3)], rel=1e-12)
@@ -103,6 +106,15 @@ def test_vessel_block_refuses_a_bad_beam_or_draft(bad):
         pipelay_cases.slay_vessel("e01-simple-stinger", beam_m=bad, draft_m=DRAFT)
     with pytest.raises(ValueError):
         pipelay_cases.slay_vessel("e01-simple-stinger", beam_m=BEAM, draft_m=bad)
+
+
+@pytest.mark.parametrize("dimension", ["beam_m", "draft_m"])
+@pytest.mark.parametrize("flag", [True, np.bool_(True)])
+def test_vessel_block_refuses_boolean_dimensions(dimension, flag):
+    dimensions = {"beam_m": BEAM, "draft_m": DRAFT}
+    dimensions[dimension] = flag
+    with pytest.raises(ValueError, match=dimension):
+        pipelay_cases.slay_vessel("e01-simple-stinger", **dimensions)
 
 
 def test_vessel_block_has_no_default_beam_or_draft():

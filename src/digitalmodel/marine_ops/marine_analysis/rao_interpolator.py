@@ -295,7 +295,10 @@ class RAOInterpolator:
                        x_new: np.ndarray) -> np.ndarray:
         """1D interpolation with extrapolation handling."""
         # Handle extrapolation
-        y_new = np.zeros_like(x_new)
+        x_new = np.asarray(x_new, dtype=float)
+        if not np.isfinite(x_new).all():
+            raise ValueError("target frequencies must be finite")
+        y_new = np.zeros_like(x_new, dtype=float)
         
         # Interpolation region
         mask = (x_new >= x.min()) & (x_new <= x.max())

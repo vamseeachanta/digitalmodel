@@ -1,0 +1,1 @@
+- W4 loadout report: the 3-2-1/7 line names its heading (still-water bending moment and shear force calculations), the 3-2-1/1 line follows the rule's wording (a ratio above about 4 can be specially considered), both lines are also stated when a stage needs negative ballast, and that verdict says the girder checks were not run (follow-up to #7407).

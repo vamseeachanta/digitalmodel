@@ -1,10 +1,11 @@
 """Gross-section tension benchmark for the FEMChain quarter plate."""
 
 from dataclasses import dataclass
-from math import isclose, isfinite
+from math import isclose, isfinite, ulp
 from pathlib import Path
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
 from digitalmodel.verification import GridConvergenceError, observed_order
 from digitalmodel.solvers.calculix import FEMChain
 
@@ -26,9 +27,9 @@ class HoleStudy:
     kt: tuple[float, ...]
 
     def __post_init__(self):
+        object.__setattr__(self, "kt", tuple(positive("Kt", k) for k in self.kt))
         if (
             len(self.kt) != len(self.sides_mm)
-            or any(not isfinite(k) or k <= 0 for k in self.kt)
             or any(not isfinite(w) or w <= 20 for w in self.sides_mm)
             or any(a >= b for a, b in zip(self.sides_mm, self.sides_mm[1:]))
         ):
@@ -78,18 +79,21 @@ class MeshStudy:
     ``digitalmodel.verification.observed_order``) and
     Kt_ext = (r^p Kt1 - Kt2) / (r^p - 1), with mesh 1 the finest. They are
     None for fewer than three meshes, for differences that change sign, and
-    for differences that grow under refinement (p <= 0).
+    for differences that grow under refinement (p <= 0). Leaving out a
+    sign change is this screen's reporting policy: Celik's Eqs. 3a-3c take
+    |e32 / e21| and a sign term and do give an order for oscillatory
+    convergence.
     """
 
     rim_sizes_mm: tuple[float, ...]
     kt: tuple[float, ...]
 
     def __post_init__(self):
+        object.__setattr__(self, "kt", tuple(positive("Kt", k) for k in self.kt))
         sizes, kt = self.rim_sizes_mm, self.kt
         if (
             len(sizes) < 2
             or len(kt) != len(sizes)
-            or any(not isfinite(k) or k <= 0 for k in kt)
             or any(not isfinite(h) or h <= 0 for h in sizes)
             or any(a <= b for a, b in zip(sizes, sizes[1:]))
         ):
@@ -112,7 +116,10 @@ class MeshStudy:
             return None
         kt3, kt2, kt1 = self.kt[-3:]
         e21, e32 = kt2 - kt1, kt3 - kt2
-        if e21 == 0:
+        # The middle Kt enters the second difference twice. Allow half
+        # a unit in the last place for rounding each input.
+        uncertainty = (ulp(kt3) + 2 * ulp(kt2) + ulp(kt1)) / 2
+        if e21 == 0 or abs(e32 - e21) <= uncertainty:
             return None
         r = self.refinement_ratio
         try:

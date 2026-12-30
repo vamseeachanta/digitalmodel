@@ -1,0 +1,26 @@
+{
+  "artifacts": {
+    "README.md": "7e39100d3388e785c858fa065dc517efccb641d93531421b50184218a2b7199e",
+    "changes.json": "2afb4f5c33a31f85a05e2c2b38a48e147af773c14720fb2a1843d65b9cdfebe4",
+    "index.html": "e0c7bae1cdb2d447e3942451087cb7127732470fb0fd2f84fd045aa5ecbd2858",
+    "results.json": "d1af17d844b4a6f94a6a4968ac4d03d2008e1d657a52ef81accc0736267b518e"
+  },
+  "config_sha256": "ef5b2625a50857f4f29eb1c876e345764c2ae3ff9fc2f91047490a382a7d57ce",
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reusable/report_from_config.py",
+  "generator_sha256": "9c3bd6681a2cf492b3cccd9ca958a6b78702f03651e26fff2481d0074954ee17",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "reviewed_source_revision": "a3b4965abd053285951ae8b32270c6c3225a20f1",
+  "schema_version": 1,
+  "slug": "marine_analysis",
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reusable/report_functions/marine_analysis.py": "eb6535c4d383d30a1d0532b00ce78fc997ac10ae6609add4b37164ebb1e8e1a2",
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "38f3090484db6973f0a18b405da6bf7e30f447db6bf52bbd512f9b90f7a16792",
+    "tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py": "ef69e8e62b6a247ef78930e01c9bf0e11b3bf493232ee791bb06ec1975def283",
+    "tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py": "43fadb2163d779bfaa5f05e70e6f8ff17e60639fe261fa48332e1cbd3ca98650",
+    "tests/reporting/test_marine_analysis_module_report.py": "3af8841e884dd79409c588cd49f4e6dfa3c7b2b6146ed86abdf7748e6006365e"
+  }
+}

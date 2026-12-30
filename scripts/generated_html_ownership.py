@@ -81,6 +81,19 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_offshore_container_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_structural_analysis_buckling_module_report.py": (
+        "renders the structural_analysis buckling analysis under "
+        "docs/reports/modules/structural_analysis_buckling, not docs/api; it "
+        "matches only through the DNV-RP-C201 PDF link (rules.dnv.com/docs/...); "
+        "tests/reporting/test_structural_analysis_buckling_module_report.py "
+        "verifies byte-identical rebuilds, digest bindings and hand values"
+    ),
+    "scripts/reports/build_structural_analysis_beams_module_report.py": (
+        "renders the structural_analysis beam-case and section analysis under "
+        "docs/reports/modules/structural_analysis_beams, not docs/api; "
+        "tests/reporting/test_structural_analysis_beams_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_structural_fe_module_report.py": (
         "renders the structural FE workflow analysis under "
         "docs/reports/modules/structural_fe, not docs/api; "
@@ -241,6 +254,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_on_bottom_stability_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_riser_fatigue_module_report.py": (
+        "renders the riser fatigue touchdown-core analysis under "
+        "docs/reports/modules/riser_fatigue, not docs/api; "
+        "tests/reporting/test_riser_fatigue_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_cathodic_protection_module_report.py": (
         "renders the cathodic protection formula-kernel analysis under "
         "docs/reports/modules/cathodic_protection, not docs/api; "
@@ -258,6 +277,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "docs/reports/modules/mooring_analysis, not docs/api; "
         "tests/reporting/test_mooring_analysis_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_motion_forecast_module_report.py": (
+        "renders the motion_forecast analysis under docs/reports/modules/motion_forecast, "
+        "not docs/api; tests/reporting/test_motion_forecast_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_parachute_module_report.py": (
         "renders the parachute analysis under docs/reports/modules/parachute, "
@@ -322,10 +346,109 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_code_checks_module_report.py": (
+        "renders the code_checks analysis under docs/reports/modules/code_checks, "
+        "not docs/api; tests/reporting/test_code_checks_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_code_sensitivity_module_report.py": (
+        "renders the code_sensitivity analysis under docs/reports/modules/code_sensitivity, "
+        "not docs/api; tests/reporting/test_code_sensitivity_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_field_development_module_report.py": (
         "renders the field_development analysis under "
         "docs/reports/modules/field_development, not docs/api; "
         "tests/reporting/test_field_development_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_cost_estimators_module_report.py": (
+        "renders the field_development CAPEX and OPEX estimator analysis under "
+        "docs/reports/modules/field_development_cost_estimators, not docs/api; "
+        "tests/reporting/test_field_development_cost_estimators_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_depth_workability_module_report.py": (
+        "renders the field_development depth workability analysis under "
+        "docs/reports/modules/field_development_depth_workability, not docs/api; "
+        "tests/reporting/test_field_development_depth_workability_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_cost_estimation_module_report.py": (
+        "renders the field_development topsides cost analysis under "
+        "docs/reports/modules/field_development_cost_estimation, not docs/api; "
+        "tests/reporting/test_field_development_cost_estimation_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_facility_sizing_module_report.py": (
+        "renders the field_development water-injection pump power analysis under "
+        "docs/reports/modules/field_development_facility_sizing, not docs/api; "
+        "tests/reporting/test_field_development_facility_sizing_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_architecture_patterns_module_report.py": (
+        "renders the field_development subsea architecture pattern statistics under "
+        "docs/reports/modules/field_development_architecture_patterns, not docs/api; "
+        "tests/reporting/test_field_development_architecture_patterns_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_subsea_architecture_module_report.py": (
+        "renders the field_development manifold selection over supplied candidates under "
+        "docs/reports/modules/field_development_subsea_architecture, not docs/api; "
+        "tests/reporting/test_field_development_subsea_architecture_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_water_production_module_report.py": (
+        "renders the field_development conditional water and liquid rates under "
+        "docs/reports/modules/field_development_water_production, not docs/api; "
+        "tests/reporting/test_field_development_water_production_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_stranded_barrels_module_report.py": (
+        "renders the field_development stranded and deferred barrels range under "
+        "docs/reports/modules/field_development_stranded_barrels, not docs/api; "
+        "tests/reporting/test_field_development_stranded_barrels_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_lng_train_energy_module_report.py": (
+        "renders the field_development LNG train energy and mass balance analysis under "
+        "docs/reports/modules/field_development_lng_train_energy, not docs/api; "
+        "tests/reporting/test_field_development_lng_train_energy_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_concept_selection_module_report.py": (
+        "renders the field_development host concept ranking under "
+        "docs/reports/modules/field_development_concept_selection, not docs/api; "
+        "tests/reporting/test_field_development_concept_selection_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_concept_screening_module_report.py": (
+        "renders the field_development four-axis concept screening under "
+        "docs/reports/modules/field_development_concept_screening, not docs/api; "
+        "tests/reporting/test_field_development_concept_screening_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_economics_module_report.py": (
+        "renders docs/reports/modules/field_development_economics/index.html "
+        "outside docs/api. The economics module report test checks byte reproduction, "
+        "hand calculations and the published NPV and IRR examples."
+    ),
+    "scripts/reports/build_field_development_hp_modu_supply_module_report.py": (
+        "renders the field_development HP-MODU supply analysis under "
+        "docs/reports/modules/field_development_hp_modu_supply, not docs/api; "
+        "tests/reporting/test_field_development_hp_modu_supply_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_rig_capability_module_report.py": (
+        "renders the field_development rig capability analysis under "
+        "docs/reports/modules/field_development_rig_capability, not docs/api; "
+        "tests/reporting/test_field_development_rig_capability_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_screening_module_report.py": (
+        "renders the field_development cable and flowline sizing screens under "
+        "docs/reports/modules/field_development_screening, not docs/api; "
+        "tests/reporting/test_field_development_screening_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_field_development_timeline_module_report.py": (
@@ -363,6 +486,11 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_technical_safety_module_report.py": (
         "renders the technical_safety analysis under docs/reports/modules/technical_safety, "
         "not docs/api; tests/reporting/test_technical_safety_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_power_module_report.py": (
+        "renders the power analysis under docs/reports/modules/power, "
+        "not docs/api; tests/reporting/test_power_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_thermal_module_report.py": (
@@ -419,6 +547,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
         "byte reproduction, digest bindings and independent values"
+    ),
+    "scripts/reports/build_capytaine_module_report.py": (
+        "renders the Capytaine analysis under docs/reports/modules/capytaine, "
+        "not docs/api; tests/reporting/test_capytaine_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_wind_energy_module_report.py": (
         "renders the wind_energy physics-layer analysis under docs/reports/modules/wind_energy, "

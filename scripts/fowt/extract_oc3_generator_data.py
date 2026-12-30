@@ -2,7 +2,9 @@
 
     python scripts/fowt/extract_oc3_generator_data.py <raw_dir> <output_folder>
 
-Writes ``generator_data.yml`` into ``output_folder`` in the layout of the OC4
+Writes ``generator_data.yml`` and ``wave_excitation_all_headings.csv`` (Spar.3 at
+every heading, -180 to 180 deg in 10 deg steps, pinned in the YAML by its
+SHA-256) into ``output_folder``; the YAML is in the layout of the OC4
 folder (``docs/domains/orcaflex/wind/fowt-oc4/generator_data.yml``), so a later
 OC3 builder can share the spec builder. ``basis.yml`` of the OC3 folder is not
 written here; it holds the mass and mooring values.
@@ -157,7 +159,7 @@ def read_wamit3(path: Path, heading: float = 0.0) -> list[list[float]]:
     return [[t, *m[1], *m[3], *m[5]] for t, m in sorted(by_period.items())]
 
 
-#: Headings written to the per-heading table, deg (Spar.3 holds -180 to 180 in 10 deg steps).
+#: Headings written to the per-heading table in generator_data.yml, deg (all headings: ALL_HEADINGS).
 HEADINGS = (0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0)
 
 
@@ -173,6 +175,39 @@ def read_wamit3_all_modes(path: Path, heading: float) -> list[list[float]]:
         raise KeyError(f"heading {heading} not in {path.name}")
     return [[t, *(v for mode in range(1, 7) for v in m[mode])]
             for t, m in sorted(by_period.items())]
+
+
+#: Every heading of the WAMIT .3 files of these cases, deg.
+ALL_HEADINGS = tuple(float(h) for h in range(-180, 181, 10))
+#: Written beside generator_data.yml: the full table there would come to about
+#: 979 kB for the spar, against the 1000 kB pre-commit file limit.
+ALL_HEADINGS_FILE = "wave_excitation_all_headings.csv"
+EXCITATION_COLUMNS = ["period s"] + [c for m in range(1, 7)
+                                     for c in (f"|X{m}|", f"phase{m} deg")]
+
+
+def wamit3_all_headings_csv(path: Path) -> str:
+    """CSV of every heading of a WAMIT .3 file: heading, period, |X| and phase of modes 1 to 6."""
+    found = sorted({float(p.split()[1]) for p in text(path) if len(p.split()) >= 7})
+    if tuple(found) != ALL_HEADINGS:
+        raise ValueError(f"{path.name}: headings {found} are not -180 to 180 deg in 10 deg steps")
+    lines = [",".join(["heading deg", *EXCITATION_COLUMNS])]
+    for h in ALL_HEADINGS:
+        lines += [",".join(repr(v) for v in (h, *row)) for row in read_wamit3_all_modes(path, h)]
+    return "\n".join(lines) + "\n"
+
+
+def all_headings_entry(csv_text: str, source: str) -> dict:
+    """The generator_data.yml entry that pins the all-headings CSV by its SHA-256."""
+    return {
+        "file": ALL_HEADINGS_FILE,
+        "sha256": hashlib.sha256(csv_text.encode("utf-8")).hexdigest(),
+        "columns": ["heading deg", *EXCITATION_COLUMNS],
+        "headings_deg": list(ALL_HEADINGS),
+        "unit": "X/(rho g A L^m), m = 2 forces, 3 moments; A wave amplitude; L=1 m; "
+                "phase in degrees as written by WAMIT",
+        "source": source,
+    }
 
 
 def build(raw: Path) -> dict:
@@ -235,6 +270,9 @@ def build(raw: Path) -> dict:
                 "source": src("wamit3", "rows at headings 0 to 180 deg in 30 deg steps, "
                                         "modes 1 to 6"),
             },
+            "wave_excitation_all_headings_nondimensional": all_headings_entry(
+                wamit3_all_headings_csv(names["wamit3"]),
+                src("wamit3", "rows at headings -180 to 180 deg in 10 deg steps, modes 1 to 6")),
             "member_joints": {
                 "columns": joints, "unit": "m (joint coordinates, z up from SWL)",
                 "value": joint_rows,
@@ -278,6 +316,8 @@ def main(argv: list[str]) -> int:
     raw, out = Path(argv[1]), Path(argv[2])
     data = build(raw)
     out.mkdir(parents=True, exist_ok=True)
+    (out / ALL_HEADINGS_FILE).write_text(wamit3_all_headings_csv(raw / Path(FILES["wamit3"]).name),
+                                         encoding="utf-8", newline="\n")
     (out / "generator_data.yml").write_text(yaml.safe_dump(data, sort_keys=False, width=100),
                                             encoding="utf-8", newline="\n")
     return 0

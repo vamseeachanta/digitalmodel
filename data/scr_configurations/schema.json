@@ -47,7 +47,8 @@
         "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m",
         "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)",
         "flowline_section": "length_m, od_m, id_m and coating_thickness_m in m; coating_density_kg_per_m3 in kg/m^3 (last run of sections at End B)",
-        "straked_section": "start_arc_length_m (from End A), length_m, od_m, id_m and coating_layers thickness_m in m; coating_layers density_kg_per_m3 in kg/m^3, inner layer first; cdn and cdz dimensionless (run of Straked sections after the End A section)"
+        "straked_section": "start_arc_length_m (from End A), length_m, od_m, id_m and coating_layers thickness_m in m; coating_layers density_kg_per_m3 in kg/m^3, inner layer first; cdn and cdz dimensionless (run of Straked sections after the End A section)",
+        "source_sections": "length_m and target_segment_length_m in m, in order from End A to End B"
       }
     },
     "records": {
@@ -89,7 +90,8 @@
           "current_profile",
           "straked_section",
           "flowline_section",
-          "axial_drag"
+          "axial_drag",
+          "source_sections"
         ],
         "properties": {
           "id": {
@@ -552,6 +554,37 @@
                 "$ref": "#/$defs/positive"
               }
             }
+          },
+          "source_sections": {
+            "type": "array",
+            "minItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "line_type",
+                "length_m",
+                "target_segment_length_m"
+              ],
+              "properties": {
+                "line_type": {
+                  "enum": [
+                    "Flexjoint",
+                    "TSJ",
+                    "Straked",
+                    "Riser Pipe",
+                    "Flowline"
+                  ]
+                },
+                "length_m": {
+                  "$ref": "#/$defs/positive"
+                },
+                "target_segment_length_m": {
+                  "$ref": "#/$defs/positive",
+                  "maximum": 50
+                }
+              }
+            }
           }
         }
       }
@@ -575,7 +608,8 @@
         "page",
         "table",
         "source_class",
-        "reuse_terms"
+        "reuse_terms",
+        "retrieved"
       ],
       "properties": {
         "title": {
@@ -661,6 +695,10 @@
           "type": "string",
           "minLength": 1,
           "pattern": "\\S"
+        },
+        "retrieved": {
+          "type": "string",
+          "format": "date"
         }
       },
       "allOf": [

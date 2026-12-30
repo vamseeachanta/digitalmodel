@@ -112,9 +112,9 @@ def test_infinite_cell_is_the_native_string_not_a_yaml_float(tmp_path):
     assert "Infinity" in text
 
 
-def test_finite_stiffness_is_unchanged(tmp_path):
+def test_finite_stiffness_is_written_per_degree(tmp_path):
     emitted = _lines(_spec(lower_end_a_stiffness=12.5), tmp_path / "out")["Umb lower"]
-    assert emitted[EMITTED_STIFFNESS_KEY][0][0] == 12.5
+    assert emitted[EMITTED_STIFFNESS_KEY][0][0] == pytest.approx(12.5 * math.pi / 180)
 
 
 def test_infinite_stiffness_with_a_table_is_refused():

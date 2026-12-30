@@ -22,7 +22,8 @@ from typing import Any
 
 from .calculator import PassingShipCalculator
 from .configuration import CalculationConfig, EnvironmentalConfig, VesselConfig
-from .input_schemas import AnalysisCase, PassingShipSpec
+from .input_schemas import PassingShipSpec
+from .formulations import _require_finite
 
 
 CRITERIA = Path(__file__).resolve().parents[4] / "docs/domains/passing_ship/preparation/criteria.json"
@@ -106,6 +107,7 @@ def size_mooring(spec: PassingShipSpec, layout: dict) -> None:
         line.anchor_x = line.fairlead_x + math.copysign(
             math.sqrt(result.horizontal_distance ** 2 - lateral ** 2), line.fairlead_x)
         line.length = result.arc_length
+        line.horizontal_pretension_n = result.horizontal_tension
 
 
 def prepare_campaign(spec: PassingShipSpec, matrix: dict, *, mooring_layout: dict | None = None) -> list[PassingShipSpec]:
@@ -124,7 +126,12 @@ def prepare_campaign(spec: PassingShipSpec, matrix: dict, *, mooring_layout: dic
         case.passing_ship.track.speed_knots = speed
         case.passing_ship.track.separation_m = separation
         case.environment.water_depth = ratio * spec.moored_vessel.effective_draft()
-        case.analysis_cases = [AnalysisCase(name=case.name)]
+        # The matrix supplies speed and separation. Keep each named load combination.
+        for load_case in case.analysis_cases:
+            if len(case.analysis_cases) == 1 and not load_case.include_wind:
+                load_case.name = case.name
+            load_case.passing_speed_knots = None
+            load_case.separation_m = None
         if mooring_layout is not None:
             size_mooring(case, mooring_layout)
         # Revalidate assignments as well as geometry, since these schema models
@@ -138,7 +145,8 @@ def prepare_campaign(spec: PassingShipSpec, matrix: dict, *, mooring_layout: dic
 def _calculator(spec: PassingShipSpec) -> PassingShipCalculator:
     def vessel(geometry: Any, draft: float) -> VesselConfig:
         return VesselConfig(length=geometry.loa, beam=geometry.beam, draft=draft,
-                            block_coefficient=geometry.block_coefficient)
+                            block_coefficient=geometry.block_coefficient,
+                            midship_coefficient=geometry.midship_coefficient)
     return PassingShipCalculator(
         vessel(spec.moored_vessel.hull, spec.moored_vessel.effective_draft()),
         vessel(spec.passing_ship.dimensions, spec.passing_ship.dimensions.draft),
@@ -169,7 +177,7 @@ def execute_cases(spec: PassingShipSpec, *, staggers_m: list[float],
         wind = (wind_loads or {}).get(case.name) if case.include_wind else [0, 0, 0]
         if wind is None or len(wind) != 3:
             raise ValueError("requested wind requires an explicit three-component SI load vector")
-        _finite(wind)
+        wind = [_require_finite("wind", value) for value in wind]
         speed = track.speed_ms if case.passing_speed_knots is None else case.passing_speed_knots * (track.speed_ms / track.speed_knots)
         separation = track.separation_m if case.separation_m is None else case.separation_m
         values = []

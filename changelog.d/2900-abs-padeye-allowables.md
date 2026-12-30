@@ -1,0 +1,1 @@
+- `lifting_lug` (#2900) adds nominal padeye plate limits from the superseded August 2014 ABS lifting guide. Weld resistance and ABS compliance remain unevaluated.

@@ -21,8 +21,8 @@ TABLE_B_CRITERIA = {
         "absolute_residual", "<=", "deg", Quantity("3", "deg"),
         "S-lay static QA: departure angle within 3 deg of Table B (maintainer-adopted, #2560)"),
 }
-# A residual within this relative round-off of its limit counts as on the limit.
-TABLE_B_EDGE_REL_TOL = 1e-9
+# Absolute round-off in the row's unit (m or deg), independent of the limit.
+TABLE_B_EDGE_ABS_TOL = Decimal("1e-12")
 
 
 def stinger_layout_for_depth(basis, depth):
@@ -301,17 +301,18 @@ def _table_b_row(name, reading, reference_value):
     """Compare |reading - reference| with the shared absolute_residual criterion.
 
     Floats enter as their shortest decimal text, so 60.3 against 55.3 gives
-    exactly 5. A residual within TABLE_B_EDGE_REL_TOL of the limit is on it.
+    exactly 5. A residual within TABLE_B_EDGE_ABS_TOL of the limit is on it.
     """
     criterion = TABLE_B_CRITERIA[name]
     unit = criterion.response_unit
     result = criterion.evaluate(Quantity(Decimal(repr(reading)), unit),
                                 Quantity(Decimal(repr(reference_value)), unit))
-    passed = result.status == "PASS" or math.isclose(
-        float(result.metric), float(criterion.limit.value), rel_tol=TABLE_B_EDGE_REL_TOL)
+    passed = result.status == "PASS" or (
+        result.metric is not None and result.metric <= criterion.limit.value + TABLE_B_EDGE_ABS_TOL)
     return {"status": "PASS" if passed else "FAIL",
             "reason": f"{name} differs from Table B beyond its QA tolerance",
-            "criterion": criterion.to_record(), "edge_rel_tol": TABLE_B_EDGE_REL_TOL}
+            "criterion": criterion.to_record(), "edge_rel_tol": 0.0,
+            "edge_abs_tol": float(TABLE_B_EDGE_ABS_TOL)}
 
 
 def assert_static_acceptance(**readings):

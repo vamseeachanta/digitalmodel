@@ -1,0 +1,1 @@
+- The fatigue_apps module report links open finding F2 to #6749, names the ASTM E1049 edition with its status and marks the clause number as assumed; the module README points to the report (#3322).

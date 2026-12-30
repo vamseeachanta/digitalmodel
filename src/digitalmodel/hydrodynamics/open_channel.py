@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.validate import in_range
 from digitalmodel.naval_architecture._checks import finite, positive
 
 GRAVITY = 9.81  # m/s^2, the value the OpenFOAM free-surface references use
@@ -60,6 +61,7 @@ def flow_regime(froude: float, rel_tol: float = 1e-9) -> str:
     Fr within ``rel_tol`` of 1 counts as critical.
     """
     positive(froude=froude)
+    rel_tol = in_range("rel_tol", rel_tol, 0, 1, high_inclusive=False)
     fr = float(froude)
     if math.isclose(fr, 1.0, rel_tol=rel_tol):
         return CRITICAL

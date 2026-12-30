@@ -44,6 +44,11 @@ or states the depth limit as assumed (not re-read from the source). Its
 extreme of each component; :func:`generate_cases` records the extremes as
 cited only when the events' extremes equal the block's.
 
+:func:`generate_operational_case_specs` pairs hourly NDBC Gulf observations
+with assumed wind and current at the buoy depth. These cases have no design
+return period. Their headings are directions of travel measured counterclockwise
+from east.
+
 A second source is DNV-OS-E301 (Det Norske Veritas, October 2010), Ch.2 Sec.1:
 
 * A205: wind and waves with 100-year return periods together with current
@@ -62,6 +67,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -135,6 +141,11 @@ def load_rules(directory: str | Path | None = None) -> dict[str, Any]:
     for row in document["combination_rules"]:
         if row["governing"] in row["associated"]:
             raise RuleValidationError(f"{row['id']}: governing is also associated")
+    for row in document["dominant_effect_candidate_rules"]:
+        other = row["other_effects"]
+        if other["basis"] == "exceedance_probability" and not 0 < other["probability"] < 1:
+            raise RuleValidationError(
+                f"rule data invalid: {row['id']} requires 0 < exceedance probability < 1")
     return {**document, "citations": citations}
 
 
@@ -171,6 +182,8 @@ def combination_return_periods(rules: Mapping[str, Any], rule_id: str) -> dict:
     if rule_id not in rows:
         raise ValueError(f"unknown associated return-period rule {rule_id}")
     row = rows[rule_id]
+    if row["status"] != "cited":
+        raise ValueError(f"{rule_id}: synthetic return periods cannot be cited")
     citation = rules["citations"][row["citation_id"]]
     return {"rule": rule_id, "return_periods_years": dict(row["return_periods_years"]),
             "application": row["application"], "clause": citation["clause"],
@@ -226,6 +239,8 @@ def cited_alignments(rules: Mapping[str, Any], *, side: int = 1) -> dict[str, An
     out: dict[str, Any] = {"alignments": {}, "wave_relative_to_bow_deg": {},
                            "clauses": {}, "bases": {}, "side": side}
     for row in rules["alignment_rules"]:
+        if row["status"] != "cited":
+            raise ValueError(f"{row['id']}: synthetic alignment cannot be cited")
         citation = rules["citations"][row["citation_id"]]
         out["alignments"][row["id"]] = {
             "wind_deg": _direction(side * row["wind_relative_to_wave_deg"], row["id"]),
@@ -280,8 +295,11 @@ def _component(events: Mapping[str, Any], name: str, level: str) -> dict[str, fl
             or not isinstance(events[name].get(level), Mapping)):
         raise ValueError(f"events: missing {name} {level} values")
     data = events[name][level]
-    return {key: _magnitude(data.get(key), f"{name}.{level}.{key}")
-            for key in MAGNITUDES[name]}
+    values = {key: _magnitude(data.get(key), f"{name}.{level}.{key}")
+              for key in MAGNITUDES[name]}
+    if values.get("tp_s") == 0:
+        raise ValueError(f"{name}.{level}.tp_s must be positive")
+    return values
 
 
 # Load-case magnitude <- regional_metocean extreme key, per component.
@@ -335,6 +353,13 @@ def regional_events(
             raise ValueError(
                 f"{NOT_ESTABLISHED}: {name} values of {region['locator']} for water depth "
                 f"{depth:g} m; depth limit >= {minimum:g} m, {status}")
+    maximum = region["applicability"].get("max_water_depth_m")
+    if maximum is not None and depth > maximum:
+        raise ValueError(f"{NOT_ESTABLISHED}: water depth {depth:g} m exceeds {maximum:g} m")
+    missing = [key for keys in _REGIONAL_KEYS.values() for key in keys.values()
+               if values.get(key, {}).get("value") in (None, NOT_ESTABLISHED)]
+    if missing:
+        raise ValueError(f"{NOT_ESTABLISHED}: missing regional extremes {', '.join(missing)}")
     if not isinstance(associated, Mapping):
         raise ValueError("associated: expected a mapping of wave, wind and current")
     events = {}
@@ -372,12 +397,13 @@ def _check_metocean(metocean: Any, return_period_years: int,
         raise ValueError(f"metocean.return_period_years: "
                          f"{metocean['return_period_years']!r} is not "
                          f"{return_period_years} years")
-    if metocean.get("extreme_status") != "cited":
-        raise ValueError(f"metocean.extreme_status: expected 'cited', got "
-                         f"{metocean.get('extreme_status')!r}")
+    status = metocean.get("extreme_status")
+    if not isinstance(status, str) or status != "cited":
+        raise ValueError(f"metocean.extreme_status: expected 'cited', got {status!r}")
     for key in ("region", "citation", "locator"):
         if not isinstance(metocean.get(key), str) or not metocean[key].strip():
             raise ValueError(f"metocean.{key}: expected nonempty text")
+    _magnitude(metocean.get("water_depth_m"), "metocean.water_depth_m")
     blocks = metocean.get("extremes")
     for name in COMPONENTS:
         try:
@@ -389,6 +415,45 @@ def _check_metocean(metocean: Any, return_period_years: int,
             raise ValueError(
                 f"metocean: {name} extremes {extreme[name]} differ from the block's "
                 f"{cited} ({metocean['region']}, {metocean['locator']})")
+
+
+def _alignment_offsets(alignments: Mapping[str, Mapping[str, float]], *,
+                       single_turn: bool = False) -> dict[str, dict[str, float]]:
+    if not isinstance(alignments, Mapping) or not alignments:
+        raise ValueError("alignments: expected a nonempty mapping")
+    offsets = {}
+    for label, offset in alignments.items():
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("alignments: labels must be nonempty strings")
+        if not isinstance(offset, Mapping) or set(offset) != {"wind_deg", "current_deg"}:
+            raise ValueError(f"alignments.{label}: expected wind_deg and current_deg")
+        offsets[label] = {}
+        for key, value in offset.items():
+            name = f"alignments.{label}.{key}"
+            if single_turn:
+                try:
+                    value = validate.in_range(name, value, -360, 360)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from None
+            offsets[label][key] = _direction(value, name)
+    return offsets
+
+
+def _load_case(basis_id: str, load_case: dict, environment: dict, provenance: dict) -> dict:
+    identity = [basis_id, load_case, environment]
+    if "metocean" in provenance:
+        regional = provenance["metocean"]
+        identity.extend([regional["region"], regional["water_depth_m"]])
+    if "wave_relative_to_bow_deg" in provenance:
+        identity.append(provenance["wave_relative_to_bow_deg"])
+    payload = json.dumps(identity, sort_keys=True, separators=(",", ":"))
+    return {
+        "case_id": "elc-" + sha256(payload.encode("utf-8")).hexdigest()[:16],
+        "basis_id": basis_id,
+        "load_case": load_case,
+        "environment": environment,
+        "provenance": provenance,
+    }
 
 
 def generate_cases(
@@ -430,7 +495,7 @@ def generate_cases(
 
     Accepted domain: ``rule_id`` and ``basis_id`` are text;
     ``return_period_years`` is a whole positive real (``validate.positive``);
-    event magnitudes are finite non-negative reals
+    event magnitudes are finite non-negative reals with positive tp_s
     (``validate.non_negative``); headings and offsets are finite reals
     (``validate.finite_values`` and ``validate.finite``), wrapped to
     [0, 360). Booleans, NumPy booleans, masked values, NaN, infinity, None,
@@ -460,30 +525,25 @@ def generate_cases(
     directions = [_direction(h, "headings") for h in values.tolist()]
     if len(set(directions)) != len(directions):
         raise ValueError("headings: duplicate values after wrapping")
-    if not isinstance(alignments, Mapping) or not alignments:
-        raise ValueError("alignments: expected a nonempty mapping")
-    offsets = {}
-    for label, offset in alignments.items():
-        if not isinstance(label, str) or not label.strip():
-            raise ValueError("alignments: labels must be nonempty strings")
-        if not isinstance(offset, Mapping) or set(offset) != {"wind_deg", "current_deg"}:
-            raise ValueError(f"alignments.{label}: expected wind_deg and current_deg")
-        offsets[label] = {key: _direction(value, f"alignments.{label}.{key}")
-                          for key, value in offset.items()}
+    offsets = _alignment_offsets(alignments)
     cited = {}
     if alignment_rules is not None:
         try:
-            known = alignment_rules["alignments"]
+            expected = cited_alignments(rules, side=alignment_rules["side"])
             for label in offsets:
-                if label in known:
-                    cited[label] = {"basis": alignment_rules["bases"][label],
-                                    "bow": alignment_rules["wave_relative_to_bow_deg"][label]}
+                if label not in expected["alignments"]:
+                    continue
+                basis = expected["bases"][label]
+                bow = expected["wave_relative_to_bow_deg"][label]
+                supplied_bow = validate.finite(
+                    "alignment_rules.bow", alignment_rules["wave_relative_to_bow_deg"][label])
+                if (supplied_bow != bow or alignment_rules["bases"][label] != basis
+                        or alignment_rules["alignments"][label] != expected["alignments"][label]
+                        or offsets[label] != expected["alignments"][label]):
+                    raise ValueError(f"alignments.{label}: differs from {basis}")
+                cited[label] = {"basis": basis, "bow": bow}
         except (KeyError, TypeError) as exc:
             raise ValueError("alignment_rules: expected the cited_alignments output") from exc
-        for label in cited:
-            if offsets[label] != known[label]:
-                raise ValueError(f"alignments.{label}: differs from the cited offsets "
-                                 f"({cited[label]['basis']})")
 
     def provenance(citation: Mapping[str, Any], label: str) -> dict[str, Any]:
         block = {
@@ -515,28 +575,26 @@ def generate_cases(
                 load_case = {"return_period_years": return_period_years,
                              "governing": rule["governing"], "heading_deg": heading,
                              "alignment": label, "combination_rule": rule["id"]}
-                payload = json.dumps([basis_id, load_case, environment],
-                                     sort_keys=True, separators=(",", ":"))
-                cases.append({
-                    "case_id": "elc-" + sha256(payload.encode("utf-8")).hexdigest()[:16],
-                    "basis_id": basis_id,
-                    "load_case": load_case,
-                    "environment": environment,
-                    "provenance": provenance(citation, label),
-                })
+                cases.append(_load_case(basis_id, load_case, environment,
+                                        provenance(citation, label)))
     return cases
 
 
 def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) -> list[Path]:
-    """Write one YAML case spec per case, named by case id; return the paths."""
+    """Write new YAML files by case id.
+
+    Duplicate paths in the batch raise ValueError before any writes.
+    Existing files raise FileExistsError and are never overwritten.
+    """
     root = Path(directory)
+    paths = [root / f"{case['case_id']}.yml" for case in cases]
+    if len(set(paths)) != len(paths):
+        raise ValueError("duplicate case output path")
     root.mkdir(parents=True, exist_ok=True)
-    paths = []
-    for case in cases:
-        path = root / f"{case['case_id']}.yml"
-        path.write_text(yaml.safe_dump(json.loads(json.dumps(case)), sort_keys=False),
-                        encoding="utf-8")
-        paths.append(path)
+    for path, case in zip(paths, cases):
+        content = yaml.safe_dump(json.loads(json.dumps(case)), sort_keys=False)
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(content)
     return paths
 
 
@@ -558,10 +616,13 @@ _LOAD_CASE_PARAMETER = "environmental_load_case"
 def _case_value(case: Mapping[str, Any], name: str, key: str, where: str) -> float:
     """One load-case value, checked against its domain, as a Python float."""
     path = f"{where}.environment.{name}.{key}"
-    try:
-        value = case["environment"][name][key]
-    except (KeyError, TypeError, IndexError) as exc:
-        raise CaseSpecError(f"{path}: missing") from exc
+    environment = case.get("environment")
+    if not isinstance(environment, Mapping) or name not in environment:
+        raise CaseSpecError(f"{path}: missing")
+    component = environment[name]
+    if not isinstance(component, Mapping) or key not in component:
+        raise CaseSpecError(f"{path}: missing")
+    value = component[key]
     try:
         number = _CASE_DOMAIN[key](path, value)
     except (TypeError, ValueError) as exc:
@@ -681,9 +742,15 @@ def to_case_specs(
         if clash or "provenance" in base["load_case"]:
             key = clash[0] if clash else "provenance"
             raise CaseSpecError(f"load_case.{key}: set by the load case; remove it from the base")
+        provenance = case["provenance"]
+        if isinstance(provenance, Mapping) and "metocean" in provenance:
+            regional = provenance["metocean"]
+            if (not isinstance(regional, Mapping)
+                    or regional.get("water_depth_m") != environment.get("water_depth_m")):
+                raise CaseSpecError(f"{where}: regional water_depth_m differs from base")
         spec = copy.deepcopy(dict(base))
         for name in _SPEC_KEYS:
-            spec["environment"].setdefault(name, {}).update(values[name])
+            spec["environment"][name] = {**spec["environment"].get(name, {}), **values[name]}
         spec["load_case"].update(copy.deepcopy(dict(case["load_case"])))
         spec["load_case"]["provenance"] = copy.deepcopy(case["provenance"])
         spec["case_id"] = f"{base['case_id']}-{case['case_id']}"
@@ -692,3 +759,154 @@ def to_case_specs(
         validate_case_spec(spec)
         specs.append(spec)
     return specs
+
+
+def _gulf_observations(region_id: str, hours: Sequence[datetime], depth: float) -> tuple:
+    """Resolve the station and keep WVHT, DPD and MWD from the same hourly record."""
+    from digitalmodel.data_systems import wave_scatter as ws
+
+    series = {
+        "ndbc-42040-2019-2023": (ws.NDBC_42040_2019_2023, ws.NDBC_42040_2019_2023_MWD),
+        "ndbc-42001-2019-2023": (ws.NDBC_42001_2019_2023, ws.NDBC_42001_2019_2023_MWD),
+        "ndbc-42002-2019-2023": (ws.NDBC_42002_2019_2023, ws.NDBC_42002_2019_2023_MWD),
+    }
+    if not isinstance(region_id, str):
+        raise ValueError("region_id: expected a Gulf buoy region")
+    region = load_regional_metocean().regions.get(region_id)
+    refs = region["scatter_diagrams"] if region else []
+    if len(refs) != 1 or refs[0]["record_id"] not in series:
+        raise ValueError(f"region_id: {region_id!r} Gulf hourly observations not established")
+    row = ws.scatter_row(refs[0]["record_id"])
+    if depth != row["station"]["water_depth_m"]:
+        raise ValueError(f"water_depth_m: transfer from {row['station']['water_depth_m']} m "
+                         f"to {depth} m not established")
+    waves, directions = series[row["id"]]
+    requested = set(hours)
+    found = {}
+    for wave, direction in zip(ws.read_hourly(waves), ws.read_hourly_direction(directions),
+                               strict=True):
+        hour = wave["time_utc"]
+        if hour != direction["time_utc"]:
+            raise ValueError("MWD and WVHT observation hours differ")
+        if hour not in requested:
+            continue
+        if hour in found:
+            raise ValueError(f"duplicate observation at {hour}")
+        # NDBC stdmet uses 99 for missing WVHT and DPD. See
+        # scripts/data/ndbc_stdmet_wave_hourly.py, read_records.
+        try:
+            hs = validate.in_range("WVHT", wave["hs_m"], 0, 99, high_inclusive=False)
+            period = validate.in_range("DPD", wave["tp_s"], 0, 99, low_inclusive=False,
+                                       high_inclusive=False)
+            mwd = validate.in_range("MWD", direction["mwd_deg"], 0, 360)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{row['id']} at {hour} not established: {exc}") from None
+        found[hour] = (hs, period, mwd)
+    if missing := requested.difference(found):
+        raise ValueError(f"{row['id']} at {min(missing)} not established")
+    return row, found
+
+
+_GULF_FIRST_YEAR = 2019  # first yearly stdmet file read by the Gulf hourly extracts
+
+
+def _source_files(station: str, hour: datetime) -> str:
+    """Yearly NDBC stdmet file(s) that may hold the record of an extract hour.
+
+    ``hour`` is a whole UTC hour already checked by
+    :func:`generate_operational_case_specs`. The extract keeps the record nearest
+    the hour within 30 minutes (scripts/data/ndbc_stdmet_wave_hourly.py) but not
+    the record time. Only at 00 UTC on 1 January can that record lie in the
+    previous year's file (for example 42001 at 2020-01-01 00Z is the 2019-12-31
+    23:40 record of 42001h2019), so both files are named there, except in the
+    first year, whose previous file was not read.
+    """
+    years = [hour.year]
+    if (hour.month, hour.day, hour.hour) == (1, 1, 0) and hour.year > _GULF_FIRST_YEAR:
+        years.insert(0, hour.year - 1)
+    return " or ".join(f"{station}h{year}" for year in years)
+
+
+def generate_operational_case_specs(
+    region_id: str,
+    base: Mapping[str, Any],
+    *,
+    hours_utc: Sequence[datetime],
+    wind_speed_m_s: float,
+    surface_current_m_s: float,
+    alignments: Mapping[str, Mapping[str, float]],
+) -> list[dict[str, Any]]:
+    """Generate one operational spec per requested Gulf buoy hour and alignment.
+
+    Use the NDBC 42040, 42001 or 42002 point region and a :func:`to_case_specs`
+    base at the station depth. Each UTC datetime must be a distinct whole hour
+    in January-March 2019-2023. This assumed non-hurricane window has no tracks
+    in the filtered NOAA HURDAT2 series (dplyr v1.2.0, data-raw/storms.csv).
+    Storm classification at the station and operating limits are not established.
+
+    Wind and surface current speeds are finite non-negative m/s. Alignment
+    offsets (wind_deg, current_deg) are signed degrees in [-360, 360] measured
+    counterclockwise from wave travel. All three headings are
+    directions of travel counterclockwise from east. NDBC MWD is a bearing
+    *from* true north clockwise, so travel is (90 - MWD + 180) modulo 360.
+    The DPD to spectral Tp mapping is assumed. No gaps are filled. The
+    provenance locator names the yearly NDBC file of the hour, and at 00 UTC on
+    1 January both that file and the previous year's, because the nearest
+    record within 30 minutes may be at 23:30-23:59 the evening before.
+    """
+    if not isinstance(hours_utc, Sequence) or isinstance(hours_utc, (str, bytes)) or not hours_utc:
+        raise ValueError("hours_utc: expected a nonempty sequence of UTC hours")
+    for hour in hours_utc:
+        try:
+            offset = hour.utcoffset() if isinstance(hour, datetime) else None
+        except ValueError:  # pandas NaT is a datetime without an offset
+            offset = None
+        if (offset != timedelta(0)
+                or hour.minute or hour.second or hour.microsecond
+                or not 2019 <= hour.year <= 2023 or hour.month > 3):
+            raise ValueError("hours_utc: expected whole UTC hours in January-March 2019-2023")
+    if len(set(hours_utc)) != len(hours_utc):
+        raise ValueError("hours_utc: duplicate hour")
+    wind = _magnitude(wind_speed_m_s, "wind_speed_m_s")
+    current = _magnitude(surface_current_m_s, "surface_current_m_s")
+    offsets = _alignment_offsets(alignments, single_turn=True)
+    validate_case_spec(base)
+    for key in ("return_period_years", "return_period_check", "governing",
+                "combination_rule", "status", "passed"):
+        if key in base["load_case"]:
+            raise CaseSpecError(f"load_case.{key}: remove from operational base")
+    depth = _magnitude(base["environment"].get("water_depth_m"), "water_depth_m")
+    row, observations = _gulf_observations(region_id, hours_utc, depth)
+    cases = []
+    for hour in hours_utc:
+        hs, period, mwd = observations[hour]
+        heading = _direction(270 - mwd, "wave")
+        stamp = hour.strftime("%Y-%m-%dT%H:00:00Z")
+        for label, offset in offsets.items():
+            load_case = {"regime": "operational", "region": region_id, "hour_utc": stamp,
+                         "heading_deg": heading, "alignment": label}
+            environment = {
+                "wave": {"hs_m": hs, "tp_s": period, "direction_deg": heading},
+                "wind": {"speed_m_s": wind,
+                         "direction_deg": _direction(heading + offset["wind_deg"], "wind")},
+                "current": {"speed_m_s": current,
+                            "direction_deg": _direction(heading + offset["current_deg"], "current")},
+            }
+            provenance = {
+                "citation_id": row["citation_id"],
+                "citation": f"{row['citation']['publisher']}, {row['citation']['revision']}",
+                "locator": f"{_source_files(row['station']['publisher_id'], hour)} WVHT, DPD, MWD "
+                           f"at hourly extract {stamp}",
+                "station_depth_m": depth, "mwd_from_true_north_deg": mwd,
+                "headings": "travel counterclockwise from east",
+                "wave_period": "assumed Tp = DPD",
+                "combination_basis": "assumed wind, current and offsets from caller",
+                "storm_status": "assumed non-hurricane (Jan-Mar, dplyr v1.2.0 storms.csv)",
+                "return_period_check": "not evaluated",
+            }
+            cases.append(_load_case(row["id"], load_case, environment, provenance))
+    basis = {**base["basis"], "status": "synthetic", "statement": (
+        f"{row['id']} hourly waves with assumed wind and current. "
+        f"Base: {base['basis']['statement']}")}
+    environment = {**base["environment"], "water_depth_m": depth}
+    return to_case_specs(cases, {**base, "basis": basis, "environment": environment})
