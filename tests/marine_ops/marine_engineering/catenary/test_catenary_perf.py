@@ -103,17 +103,26 @@ class TestPhase1SolverPerformance:
 
 
 class TestSimplifiedSolverPerformance:
-    """Performance tests for simplified catenary methods."""
+    """Performance tests for simplified catenary methods.
+
+    Each target is an average over many calls (``_average_call_time``). One
+    wall-clock sample of a call that takes microseconds measures the runner's
+    scheduler as much as the solver: a single sample of 0.276 ms failed main
+    after #9574 (#9592) while the same call averages a few microseconds.
+    """
 
     def test_angle_based_performance(self):
         """Test angle-based calculation performance."""
         solver = SimplifiedCatenarySolver()
 
-        start = time.perf_counter()
-        result = solver.solve_from_angle(30.0, 100.0)
-        duration = time.perf_counter() - start
+        duration, result = _average_call_time(
+            lambda: solver.solve_from_angle(30.0, 100.0)
+        )
 
-        assert duration < 0.0001, f"Angle-based took {duration*1000:.4f}ms (target: <0.1ms)"
+        assert result.arc_length > 0
+        assert duration < 0.0001, (
+            f"Angle-based averaged {duration*1000:.4f}ms (target: <0.1ms)"
+        )
 
         print(f"\nSimplified angle-based: {duration*1000000:.1f}μs")
 
@@ -121,11 +130,14 @@ class TestSimplifiedSolverPerformance:
         """Test force-based calculation performance."""
         solver = SimplifiedCatenarySolver()
 
-        start = time.perf_counter()
-        result = solver.solve_from_force(10000.0, 50.0, 100.0)
-        duration = time.perf_counter() - start
+        duration, result = _average_call_time(
+            lambda: solver.solve_from_force(10000.0, 50.0, 100.0)
+        )
 
-        assert duration < 0.0001, f"Force-based took {duration*1000:.4f}ms (target: <0.1ms)"
+        assert result.arc_length > 0
+        assert duration < 0.0001, (
+            f"Force-based averaged {duration*1000:.4f}ms (target: <0.1ms)"
+        )
 
         print(f"\nSimplified force-based: {duration*1000000:.1f}μs")
 
@@ -133,11 +145,14 @@ class TestSimplifiedSolverPerformance:
         """Test forces calculation performance."""
         solver = SimplifiedCatenarySolver()
 
-        start = time.perf_counter()
-        Fv, F, Fh = solver.calculate_forces(50.0, 100.0, 30.0)
-        duration = time.perf_counter() - start
+        duration, (Fv, F, Fh) = _average_call_time(
+            lambda: solver.calculate_forces(50.0, 100.0, 30.0)
+        )
 
-        assert duration < 0.0001, f"Forces calc took {duration*1000:.4f}ms (target: <0.1ms)"
+        assert F > 0 and Fh > 0 and Fv > 0
+        assert duration < 0.0001, (
+            f"Forces calc averaged {duration*1000:.4f}ms (target: <0.1ms)"
+        )
 
         print(f"\nSimplified forces: {duration*1000000:.1f}μs")
 
@@ -147,15 +162,17 @@ class TestSimplifiedSolverPerformance:
 
         angles = [10 + i*5 for i in range(15)]  # 10° to 80° in 5° steps
 
-        start = time.perf_counter()
-        results = [solver.solve_from_angle(a, 100.0) for a in angles]
-        duration = time.perf_counter() - start
+        batch_time, results = _average_call_time(
+            lambda: [solver.solve_from_angle(a, 100.0) for a in angles],
+            iterations=200,
+        )
+        avg_time = batch_time / len(angles)
 
-        avg_time = duration / len(angles)
-
+        assert len(results) == len(angles)
+        assert all(r.arc_length > 0 for r in results)
         assert avg_time < 0.0001, f"Batch avg: {avg_time*1000:.4f}ms (target: <0.1ms)"
 
-        print(f"\nSimplified batch (15 solves): {duration*1000:.3f}ms total, {avg_time*1000000:.1f}μs avg")
+        print(f"\nSimplified batch (15 solves): {batch_time*1000:.3f}ms total, {avg_time*1000000:.1f}μs avg")
 
 
 class TestAdapterPerformance:
