@@ -35,10 +35,8 @@ ASSUMED = [c for c in CASES if c.get("assumed")]
 # Case id -> issue for a known discrepancy (do not change the module here).
 _SOUR = ("#6050: sour_service_screen needs total pressure > 65 psia; "
          "MR0175-97 (1997 edition, clause 1.3.1.1) uses P >= 65 psia")
-_DWM_STEP = "#6051: de_waard_milliams_co2 rate drops 10 % when pCO2 passes 10 bar"
 KNOWN_GAPS: dict[str, str] = {
     "sour-gas-at-65psia-total": _SOUR,
-    "co2-dwm-continuous-at-10bar": _DWM_STEP,
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
