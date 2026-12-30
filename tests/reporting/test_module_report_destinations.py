@@ -3,11 +3,13 @@
 
 """Report destinations must not consume unrelated files."""
 
+import datetime
 import os
 from pathlib import Path
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,3 +59,77 @@ def test_riser_destination_checked_before_any_write(tmp_path, collision):
     with pytest.raises(ValueError, match="output-dir"):
         report.build(out)
     assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+BUILDERS = ["control_systems", "foam_system", "riser_study", "riser_results"]
+
+
+def _build(module, tmp_path, destination):
+    from scripts.reports import (build_control_systems_module_report, build_foam_system_module_report,
+                                 build_riser_results_module_report, build_riser_study_module_report)
+
+    report = {"control_systems": build_control_systems_module_report,
+              "foam_system": build_foam_system_module_report,
+              "riser_study": build_riser_study_module_report,
+              "riser_results": build_riser_results_module_report}[module]
+    if module == "foam_system":
+        return report.build(tmp_path / "scratch", destination)
+    return report.build(destination)
+
+
+def _cwd_through_link(tmp_path, monkeypatch, readme):
+    """Make the process report its cwd through a link, as Windows does for junctions and 8.3 names.
+
+    On Linux os.getcwd() is already the resolved path, so the link spelling is injected; the
+    directory is the same, its spelling differs from what resolve() returns.
+    """
+    real = tmp_path / "work"
+    real.mkdir()
+    if readme:
+        (real / "README.md").write_bytes(b"uncommitted edits\n")
+    link = tmp_path / "work-link"
+    link.symlink_to(real, target_is_directory=True)
+    monkeypatch.chdir(real)
+    monkeypatch.setattr(os, "getcwd", lambda: str(link))
+    assert Path.cwd() == link and Path(link).resolve() == real and Path(".").samefile(real)
+    return real, link
+
+
+@pytest.mark.parametrize("module", BUILDERS)
+@pytest.mark.parametrize("readme", [True, False], ids=["readme", "empty"])
+@pytest.mark.parametrize("spelling", [".", "link", "real"])
+def test_cwd_reached_through_a_link_is_refused(tmp_path, monkeypatch, module, readme, spelling):
+    real, link = _cwd_through_link(tmp_path, monkeypatch, readme)
+    destination = {".": ".", "link": str(link), "real": str(real)}[spelling]
+    before = {p.name: p.read_bytes() for p in real.iterdir()}
+    with pytest.raises(ValueError, match="output-dir"):
+        _build(module, tmp_path, destination)
+    assert {p.name: p.read_bytes() for p in real.iterdir()} == before
+
+
+@pytest.mark.parametrize("module", BUILDERS)
+def test_other_directory_still_builds_under_a_linked_cwd(tmp_path, monkeypatch, module):
+    real, _ = _cwd_through_link(tmp_path, monkeypatch, readme=False)
+    _build(module, tmp_path, tmp_path / "out")
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == sorted(ARTIFACTS)
+    assert list(real.iterdir()) == []
+
+
+ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
+
+# Accepted domain of output_dir: a nonblank str or os.PathLike naming a directory other than
+# the working directory. Non-path values are refused by Path() before any write.
+NOT_PATHS = [None, True, np.bool_(True), np.int64(1), np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+             datetime.datetime(2026, 1, 1), datetime.timedelta(seconds=1), 1 + 2j, float("nan"),
+             np.ma.masked, b".", "a\x00b", "\t\n"]
+
+
+@pytest.mark.parametrize("module", BUILDERS)
+@pytest.mark.parametrize("value", NOT_PATHS, ids=repr)
+def test_non_path_destination_is_refused_before_any_write(tmp_path, monkeypatch, module, value):
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    with pytest.raises((TypeError, ValueError)):
+        _build(module, tmp_path, value)
+    assert list(work.iterdir()) == []

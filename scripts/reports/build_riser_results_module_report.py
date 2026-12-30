@@ -367,7 +367,10 @@ def _check_destination(directory, names):
 
 
 def build(output_dir):
-    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
+    # samefile compares the directory itself, not its spelling: on Windows Path.cwd() keeps a
+    # junction or 8.3 short name that resolve() expands, so a path comparison misses (#8801).
+    target = Path(output_dir)
+    if not str(output_dir).strip() or (target.exists() and target.samefile(".")):
         raise ValueError("--output-dir must name a nonblank directory other than the working directory")
     data = calculate()
     output_dir = Path(output_dir)
