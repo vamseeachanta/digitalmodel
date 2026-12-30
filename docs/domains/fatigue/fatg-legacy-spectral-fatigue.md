@@ -75,27 +75,26 @@ grid with the current step count must agree with the current linear grid
 within 0.1% of that state's current damage. Logarithmic spacing samples
 the low-frequency end of wide intervals more densely.
 
-Both grids can overestimate life near the limit. For each exposed state,
-take the larger absolute difference between its current linear damage and
-the two comparison values. Sum these differences across states to estimate
-the uncertainty `U` in annual damage `D`. This keeps opposite changes from
-cancelling. The estimate measures observed grid sensitivity and cannot
-guarantee the exact integration error.
+Agreement between grids does not bound the true integration error: both
+grids can overestimate life by the same amount near the limit. Both
+decisions therefore must hold for every annual damage `D` within 0.1%
+of the converged damage `D_r`, that is for `D_r·0.999 ≤ D ≤ D_r·1.001`.
+Life must reach design life times DFF at `D = D_r·1.001`, and the legacy
+damage must lie within 1% of both band edges.
 
-Refinement continues if the shortest and longest estimated lives,
-`1/(D + U)` and `1/(D − U)`, disagree on whether life reaches design life
-times DFF. For example, the two-state case with constant response 711.52
-in `test_apparent_grid_agreement_cannot_grant_a_pass` gives 20.000151 years
-on the linear grid and 20.005067 years on the logarithmic grid at 64 steps.
-The estimated range includes the 20-year requirement. At 1,024 steps the
-range is 19.999803 to 19.999896 years. The exact band integral gives
-19.999848 years, so the workflow withholds the legacy pass.
+For example, one state with Tz 5.5 s, constant response 683.556 on
+0.652–1.710 rad/s and a 20-year requirement converges at 32 steps on
+20.000004 years. The exact band integral gives 19.999997 years. The band
+reaches down to 20.000004 / 1.001 = 19.980024 years, so the workflow
+withholds the legacy pass. A pass within 0.1% of either limit is withheld
+even when the exact integral would clear it.
 
-If these checks remain unresolved at the cap, `refined_subdivisions` is
+If convergence remains unresolved at the cap, `refined_subdivisions` is
 blank in the summary CSV. The last linear estimate remains visible as
 `refined_life_years`. A legacy pass becomes `not established` with
-`passes=False` if convergence is unresolved, refined life is too short,
-or legacy annual damage differs from refined damage by more than 1%.
+`passes=False` if convergence is unresolved, if life can fall below the
+requirement within the band, or if legacy annual damage can differ from
+the band's damage by more than 1%.
 A legacy failure remains a failure.
 
 ## Validation
