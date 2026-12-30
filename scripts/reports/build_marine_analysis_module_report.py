@@ -10,7 +10,11 @@ from scripts.reusable.report_from_config import Report, kit, main  # noqa: E402,
 CONFIG = ROOT / "examples/reporting/modules/marine_analysis.yaml"
 report = Report(CONFIG)
 SPEC = report.spec
-calculate = report.calculate
+
+
+def calculate(scratch):
+    """Run the configured calculation (a top-level def, as oracle_tests needs)."""
+    return report.calculate(scratch)
 
 
 def build(scratch, output_dir):

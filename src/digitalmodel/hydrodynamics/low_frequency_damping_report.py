@@ -213,7 +213,7 @@ def blocks():
                      f'{r["added_mass_over_mass"]:.2f}', f'{r["period_s"]:.1f}', f'{r["wave_damping_kN_s_m"]:,.0f}',
                      f'{r["wave_percent"]:.1f}', f'{r["drag_percent"]:.1f}'] for r in clear])),
         ("p", f"Table 2. Hull 180 x 30 m, block coefficient 0.80, mooring stiffness 1,000 kN/m, open water. "
-              f"[Full table](low-frequency-damping.csv). At 10 m draft the damping force grows "
+              f"[Full table](low-frequency-damping.csv). At 10 m draft the damping coefficient grows "
               f"{shallow['wave_damping_kN_s_m'] / deep['wave_damping_kN_s_m']:.1f} times from a clearance of 200% to 5% "
               f"of draft, while the share of critical goes from {deep['wave_percent']:.1f} to {shallow['wave_percent']:.1f}%."),
         ("h2", "What else changes it"),

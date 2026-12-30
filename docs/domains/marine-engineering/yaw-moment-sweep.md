@@ -1,17 +1,16 @@
 # Yaw moment sweep for a typical ship
 
-Issue: [workspace-hub #2564](https://github.com/vamseeachanta/workspace-hub/issues/2564)
-
-This workflow evaluates preliminary rudder-induced yaw moment about the vessel
-CG over a grid of forward speeds and rudder angles. It is a first-cut lever-arm
-calculation, not a full MMG model, IMO maneuverability prediction, class-rule
-calculation, or dynamic yaw-response simulation.
+At 5 m/s and +10° rudder angle, the example stern rudder produces
+**−4317.184 kN·m** about the vessel's centre of gravity (CG). This moment
+tends to turn the bow to starboard. The sweep estimates the moment over
+a grid of forward speeds and rudder angles. It does not predict the
+vessel's motion or establish compliance with maneuverability criteria.
 
 ## Traceability links
 
 | Item | GitHub link |
 |---|---|
-| Yaw-moment issue | [workspace-hub #2564](https://github.com/vamseeachanta/workspace-hub/issues/2564) |
+| Worked example input | [Yaw workflow at 5 m/s](https://github.com/vamseeachanta/digitalmodel/blob/main/examples/workflows/naval-arch-yaw-moment/input.yml) |
 | Calculation source | [`yaw_moment.py`](https://github.com/vamseeachanta/digitalmodel/blob/main/src/digitalmodel/naval_architecture/yaw_moment.py) |
 | Rudder force source | [`maneuverability.py`](https://github.com/vamseeachanta/digitalmodel/blob/main/src/digitalmodel/naval_architecture/maneuverability.py) |
 | Packaged input YAML | [`yaw_moment_typical_ship.yml`](https://github.com/vamseeachanta/digitalmodel/blob/main/src/digitalmodel/naval_architecture/data/yaw_moment_typical_ship.yml) |
@@ -50,17 +49,21 @@ rudder_normal_force(
 )
 ```
 
-The yaw moment is then computed as:
+The rudder normal makes an angle δ with the transverse axis when the
+rudder turns through δ from the centreline. Only the transverse component
+of the signed normal force contributes to yaw about the CG for this
+centreline rudder.
 
 ```text
+transverse_force_N = direction * scalar_normal_force_N * cos(δ)
 M_z = x_rudder_from_cg_m * transverse_force_N
 ```
 
-The existing helper returns a signed scalar normal force, so the yaw workflow
-makes the force-direction mapping explicit with `positive_force_direction`:
+Convert `rudder_angle_deg` to radians for the cosine. The transverse axis
+points to port. The `positive_force_direction` setting selects the sign.
 
-- `port`: positive scalar normal force is reported as positive transverse force.
-- `starboard`: positive scalar normal force is mapped to negative transverse force.
+- `port` uses direction +1 and keeps the sign of the projected force.
+- `starboard` uses direction −1 and reverses the sign of the projected force.
 
 ## Propeller rotation factor `Cr`
 
@@ -72,7 +75,9 @@ propeller, the neutral value is `Cr=1.0`.
 
 ## Sample working example
 
-For a visual and arithmetic check, use:
+The synthetic worked example uses a speed in m/s. The packaged sweep uses
+knots. Carry the unrounded forces through the calculation and round only
+the displayed results.
 
 ```text
 V = 5.0 m/s
@@ -84,14 +89,13 @@ behind_hull = false
 x_rudder_from_cg = -45.0 m
 positive_force_direction = port
 
-scalar normal force = 97417.403 N
-transverse force = 97417.403 N
-Mz = -45.0 * 97417.403 = -4383783.130 N*m = -4383.783 kN*m
+scalar normal force F_N = 97417.403 N
+transverse force F_y = F_N * cos(10 deg) = 95937.414 N
+Mz = -45.0 * F_y = -4317183.614 N*m = -4317.184 kN*m
 ```
 
-The generated yaw-moment charts should show the `+10 deg`, `5 m/s` equivalent
-point on the negative yaw-moment side for a stern rudder with the stated sign
-convention.
+The force acts to port. Its point of application lies aft of the CG, so
+the negative lever arm gives a negative yaw moment.
 
 ## Outputs
 
@@ -109,8 +113,12 @@ PNG charts use Matplotlib. HTML charts use self-contained Plotly output.
 
 ## Provenance and limitations
 
-Output provenance states that this workflow uses the existing Whicker & Fehlner
-rudder-force basis documented in `maneuverability.py`, but it does not introduce
-a new standards-derived numeric constant. Therefore it does not fabricate a
-strict class-rule `Citation` object. Future standards-derived coefficients or
-limits must add the strict citation schema required by workspace-hub policy.
+The example uses the lift law implemented in `maneuverability.py`. The
+Whicker & Fehlner attribution is assumed from that module. An independent
+check of the original coefficients is not established. The cosine follows
+from the rudder geometry. The projection introduces no class-rule coefficient.
+
+## Continual improvement
+
+Keep the worked example in step with the workflow input and compare its
+displayed forces and moment with the calculation whenever the lift law changes.

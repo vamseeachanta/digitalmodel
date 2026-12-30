@@ -64,7 +64,7 @@ def _rows_by_pid(rows, selected):
     if isinstance(rows, (str, bytes, dict)):
         raise ValueError('Invalid identity rows')
     try:
-        rows = list(rows)
+        rows = iter(rows)
     except TypeError as error:
         raise ValueError('Invalid identity rows') from error
     grouped = {}
@@ -76,7 +76,12 @@ def _rows_by_pid(rows, selected):
         except TypeError as error:
             raise ValueError('Invalid identity rows') from error
         if row['pid'] in selected:
-            grouped.setdefault(row['pid'], []).append(row)
+            # A collector can refill the same dict on the next iteration.
+            try:
+                identity = _validated(row)
+            except ValueError:
+                identity = None  # Still counts towards ambiguity for this PID.
+            grouped.setdefault(row['pid'], []).append(identity)
     return grouped
 
 
@@ -87,11 +92,11 @@ def _original(pid, initial, rows):
         return dict(original_row_status='UNOBSERVED_INITIAL')
     if len(rows[pid]) != 1:
         return dict(original_row_status='AMBIGUOUS_INITIAL', initial_row_count=len(rows[pid]))
-    try:
-        return dict(original_row_status='RETAINED', initial_identity=_validated(rows[pid][0]),
-                    initial_image_basis='original_collector_psutil_high_level_may_guess')
-    except ValueError:
+    identity = rows[pid][0]
+    if identity is None:
         return dict(original_row_status='INVALID_FIELDS')
+    return dict(original_row_status='RETAINED', initial_identity=identity,
+                initial_image_basis='original_collector_psutil_high_level_may_guess')
 
 
 def _candidates(initial, final, triggers):

@@ -3,5 +3,10 @@
     "change": "Initial module report for #3307: public API inventory, synthetic member and T/Y joint worked examples against hand calculations, two builder-drawn sweeps, review findings F1 to F3 open.",
     "date": "2026-12-22",
     "revision": "A"
+  },
+  {
+    "change": "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged.",
+    "date": "2026-12-26",
+    "revision": "B"
   }
 ]
