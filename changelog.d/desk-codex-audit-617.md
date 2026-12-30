@@ -1,0 +1,1 @@
+- Thermal grids reject byte strings as numeric axes. Towline lookups use the actual pull and capacity for gear sizing and utilisation, and combine beam force components before taking the resultant.
