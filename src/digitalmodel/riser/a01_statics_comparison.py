@@ -9,7 +9,8 @@ Method: an inextensible catenary without bending stiffness (Faltinsen, *Sea
 Loads on Ships and Offshore Structures*, 1990, ch. 8):
 ``s = sqrt(h^2 + 2 h H / w)``, ``x = (H / w) asinh(s w / H)``,
 ``T_top = H + w h``. The line touches down tangent to a flat seabed and the
-grounded part runs straight to the anchor. The model ignores bending
+grounded part runs straight to the anchor. Uniform submerged weight requires
+the hang-off to be at or below the water surface. The model ignores bending
 stiffness, axial stretch, current, seabed friction and seabed penetration.
 Units: te, m, kN, s (the OrcaFlex SI set).
 """
@@ -43,11 +44,14 @@ def _load(path: Path) -> dict:
 def extract_a01_inputs(example_dir: Path | str = A01_EXAMPLE_DIR, line_name: str = "Catenary Hose") -> dict:
     """Extract depth, line type, contents, sections and end positions of one line.
 
-    End A must hang off a vessel with zero orientation; its position is the
-    vessel position plus the connection offset. End B must be ``Anchored``;
-    its z must put the hose in contact with the horizontal seabed (the A01
-    offset is OD / 2 = 0.1778 m). All sections must use one line type. Anything else raises
-    ``ValueError``.
+    ``example_dir`` must contain the A01 includes for the named line.
+    Numeric inputs must be finite reals. Depth, water density, section
+    lengths, mass per length and outer and contact diameters must be positive.
+    Contents density is nonnegative and 0 <= ID < OD. All sections use one type.
+
+    End A on a zero-orientation vessel must lie at or below WaterSurfaceZ
+    (default zero) after adding the connection offset to the vessel position.
+    End B must be anchored one contact radius above a horizontal, flat bed.
     """
     inc = Path(example_dir) / "includes"
     env = _load(inc / "03_environment.yml")["Environment"]
@@ -60,7 +64,8 @@ def extract_a01_inputs(example_dir: Path | str = A01_EXAMPLE_DIR, line_name: str
     depth = validate.positive("WaterDepth", env["WaterDepth"])
     if env.get("SeabedType", "Flat") != "Flat" or validate.finite("SeabedSlope", env.get("SeabedSlope", 0)) != 0:
         raise ValueError("touchdown requires flat SeabedType and zero SeabedSlope")
-    seabed_z = validate.finite("WaterSurfaceZ", env.get("WaterSurfaceZ", 0)) - depth
+    surface_z = validate.finite("WaterSurfaceZ", env.get("WaterSurfaceZ", 0))
+    seabed_z = surface_z - depth
     sections = line["LineType, Length, TargetSegmentLength"]
     if not isinstance(sections, list) or any(not isinstance(row, list) or len(row) < 2 for row in sections):
         raise ValueError("each section requires a line type and length")
@@ -86,6 +91,8 @@ def extract_a01_inputs(example_dir: Path | str = A01_EXAMPLE_DIR, line_name: str
         raise ValueError("vessel orientation must be zero")
     pos = [validate.finite("vessel position", p) for p in vessel["InitialPosition"]]
     end_a = [p + validate.finite("End A offset", o) for p, o in zip(pos, off_a)]
+    if end_a[2] > surface_z:
+        raise ValueError("End A must be at or below WaterSurfaceZ for uniform submerged weight")
     offset = validate.finite("End B z above seabed", off_b[2])
     contact = lt.get("OuterContactDiameter")
     diameter = od if contact is None else validate.positive("OuterContactDiameter", contact)

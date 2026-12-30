@@ -150,6 +150,25 @@ def test_water_surface_sets_seabed_elevation(tmp_path):
     assert top["within_criterion"] is False
 
 
+def test_hang_off_above_water_cannot_pass_as_fully_submerged(tmp_path):
+    includes = tmp_path / "includes"
+    shutil.copytree(a01.A01_EXAMPLE_DIR / "includes", includes)
+    path = includes / "03_environment.yml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    # End A at -7.5 m is 2.5 m above water. Using submerged weight
+    # throughout would put the tension inside the readback tolerance.
+    data["Environment"].update(WaterSurfaceZ=-10, WaterDepth=91.5)
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="End A.*WaterSurfaceZ"):
+        a01.a01_statics_comparison(1.025, example_dir=tmp_path)
+
+
+def test_hang_off_exactly_at_water_surface_is_supported(tmp_path):
+    _edit_example(tmp_path, "06_vessels.yml", "InitialPosition", [-35, 0, 7.5])
+    out = a01.a01_statics_comparison(1.025, example_dir=tmp_path)
+    assert out["inputs"]["end_a_m"][2] == 0.0
+
+
 @pytest.mark.parametrize("filename,key,value,field", [
     ("03_environment.yml", "SeabedSlope", 10, "SeabedSlope"),
     ("03_environment.yml", "SeabedType", "3D", "SeabedType"),
