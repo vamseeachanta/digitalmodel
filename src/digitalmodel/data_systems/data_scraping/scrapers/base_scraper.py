@@ -17,6 +17,8 @@ import requests
 from typing import Optional, Dict, Any, List
 from pathlib import Path
 from datetime import datetime
+from uuid import uuid4
+from bs4 import BeautifulSoup
 import pandas as pd
 from urllib.parse import urljoin, urlparse
 from requests.adapters import HTTPAdapter
@@ -32,18 +34,17 @@ _NUMBER = re.compile(
 )
 _GROUPED = re.compile(r"[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
 _DECIMAL_COMMA = re.compile(r"[+-]?(?:\d*|\d{1,3}(?:[ \u00a0\u202f]\d{3})+),\d+")
-_SUP_OPEN = re.compile(r"<sup\b[^>]*>", re.IGNORECASE)
-_SUP_CLOSE = re.compile(r"</sup\s*>", re.IGNORECASE)
+_SUPERSCRIPT = re.compile(r"(?:^|;)\s*vertical-align\s*:\s*super\b", re.I)
 
 
 def _parse_html_column(column: pd.Series) -> pd.Series:
-    """Parse one HTML Series of text, finite real scalars and missing cells.
+    """Parse a Series of annotated numbers, finite real scalars and missing cells.
 
     The first number in each text cell, wherever it stands, supplies separator
     evidence. Comma numbers are rewritten in place, so units, qualifiers and
     footnotes reach the vessel writer unchanged. A cell that is only a number
-    becomes a float. Blanks (None, NA or float NaN) stay missing. Malformed
-    comma numbers and conflicting conventions are rejected before export.
+    with a comma becomes a float. Blanks (None, NA or float NaN) stay missing.
+    Malformed numbers and conflicting conventions are rejected before export.
     """
     if not isinstance(column, pd.Series):
         raise TypeError("column must be a pandas Series")
@@ -60,8 +61,8 @@ def _parse_html_column(column: pd.Series) -> pd.Series:
             scalars.append(cell)
             continue
         match = _NUMBER.search(cell)
-        if not match:
-            continue
+        if not match or match.group().count(".") > 1:
+            raise ValueError(f"Malformed measurement in {name}: {cell!r}")
         number = match.group()
         if "." in number or number.count(",") > 1:
             explicit_grouping_or_point = True
@@ -69,6 +70,8 @@ def _parse_html_column(column: pd.Series) -> pd.Series:
             use_comma = True
         if "," in number:
             matches[cell] = match
+        else:
+            finite(name, float("".join(number.split())))
     finite_values(name, scalars)
     if use_comma and explicit_grouping_or_point:
         raise ValueError(f"Conflicting decimal separators in {name}")
@@ -97,6 +100,9 @@ def _parse_html_column(column: pd.Series) -> pd.Series:
 
 class BaseScraper:
     """Base class for all web scrapers with common functionality."""
+
+    # Only scrapers with a measurement schema opt into decimal inference.
+    HTML_MEASUREMENTS: frozenset[str] = frozenset()
 
     # Default user agents (rotate to appear more natural)
     USER_AGENTS = [
@@ -255,26 +261,46 @@ class BaseScraper:
             return None
 
     def extract_tables(self, html: str) -> List[pd.DataFrame]:
-        """
-        Extract all tables from HTML.
+        """Read tables from HTML text. Non-string inputs raise TypeError.
 
-        Args:
-            html: HTML content
-
-        Returns:
-            List of DataFrames, one per table
+        Only declared measurement fields accept annotated numbers, finite real
+        values and missing cells for conversion. A malformed measurement or
+        conflicting decimal conventions stop extraction before CSV export.
         """
         try:
             if not isinstance(html, str):
                 raise TypeError("html must be a string")
-            # Bracket superscripts so pandas cannot join footnote digits to numbers.
-            html = _SUP_OPEN.sub(lambda m: " " + m.group() + "[", html)
-            html = _SUP_CLOSE.sub(lambda m: "]" + m.group(), html)
+            if not self.HTML_MEASUREMENTS:
+                return pd.read_html(StringIO(html))
+
+            # Keep adjacent digit runs in separate HTML elements distinct until
+            # pandas has resolved the headers and any row/column spans.
+            marker = uuid4().hex
+            note, split = f"_note_{marker}_", f"_split_{marker}_"
+            document = BeautifulSoup(html, "lxml")
+            for cell in document.select("td:not(thead td)"):
+                parts = list(cell.strings)
+                for left, right in zip(parts, parts[1:]):
+                    if not (left[-1:].isdecimal() and right[:1].isdecimal()):
+                        continue
+                    footnote = (
+                        right.find_parent("sup")
+                        or right.find_parent("a", href=re.compile("#"))
+                        or right.find_parent(style=_SUPERSCRIPT)
+                    )
+                    right.insert_before(note if footnote else split)
+
             # Literal HTML must be wrapped: pandas 2.1 deprecated it (#4982).
-            tables = pd.read_html(StringIO(html), thousands=None)
+            tables = pd.read_html(StringIO(str(document)), thousands=None)
             for table in tables:
-                for col in table.select_dtypes(include=["object", "string"]):
-                    table[col] = _parse_html_column(table[col])
+                for col in table:
+                    if str(col).strip().lower() not in self.HTML_MEASUREMENTS:
+                        table[col] = table[col].replace([note, split], "", regex=True)
+                        continue
+                    if any(isinstance(v, str) and split in v for v in table[col]):
+                        raise ValueError(f"Ambiguous split digits in {col}")
+                    cells = table[col].replace(note, " ", regex=True)
+                    table[col] = _parse_html_column(cells)
             self.logger.info(f"Extracted {len(tables)} tables from HTML")
             return tables
         except ValueError as e:

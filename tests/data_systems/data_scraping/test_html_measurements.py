@@ -173,6 +173,82 @@ def test_superscript_footnote_digits_stay_apart(tmp_path, monkeypatch, reverse):
     }
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    "footnote",
+    [
+        '<span style="vertical-align:super">1</span>',
+        '<a href="#fn1">1</a>',
+        '<span style="color: red; VERTICAL-ALIGN: super"><b>1</b></span>',
+    ],
+    ids=["styled", "linked", "nested"],
+)
+def test_inline_footnotes_keep_grouped_depths(tmp_path, monkeypatch, footnote, reverse):
+    rows = [("A", "1,250 m"), ("B", f"1,500{footnote} m"), ("C", "2,000")]
+    if reverse:
+        rows.reverse()
+    assert _scrape_depths(tmp_path, monkeypatch, rows) == {
+        "A": 1250.0, "B": 1500.0, "C": 2000.0
+    }
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_ambiguous_split_digits_stop_publication(tmp_path, monkeypatch, reverse):
+    rows = [("A", "1,250 m"), ("B", "1,50<b>0</b> m"), ("C", "2,000")]
+    if reverse:
+        rows.reverse()
+    assert _scrape_depths(tmp_path, monkeypatch, rows) is None
+
+
+def test_csv_preserves_identifiers_outside_measurement_columns(tmp_path, monkeypatch):
+    scraper = FPSOScraper(output_dir=tmp_path)
+    html = (
+        "<table><tr><th>Name</th><th>Water_depth</th><th>Notes</th><th>Block</th></tr>"
+        "<tr><td>A</td><td>1,250</td><td>Blocks 1,2 and 3</td><td>1,2</td></tr>"
+        "<tr><td>B</td><td>1,500</td><td>Blocks 4,5 and 6</td><td>4,5</td></tr>"
+        "</table>"
+    )
+    monkeypatch.setattr(scraper, "fetch_page", lambda url: SimpleNamespace(text=html))
+
+    scraper.scrape(custom_url="https://example.org")
+
+    (path,) = tmp_path.rglob("*.csv")
+    saved = pd.read_csv(path).set_index("vessel_name")
+    assert saved.notes.to_dict() == {"A": "Blocks 1,2 and 3", "B": "Blocks 4,5 and 6"}
+    assert saved.block.to_dict() == {"A": "1,2", "B": "4,5"}
+    assert saved.water_depth_m.to_dict() == {"A": 1250.0, "B": 1500.0}
+
+
+def test_only_measurement_cells_separate_note_digits(tmp_path):
+    scraper = FPSOScraper(output_dir=tmp_path)
+    html = (
+        "<table><tr><th>Draught</th><th>Remarks</th></tr>"
+        "<tr><td>12,5</td><td>Deck m<sup>2</sup></td></tr>"
+        '<tr><td>9,750<a href="#fn1">1</a> m</td><td>Ref1<a href="#fn2">2</a></td></tr>'
+        "</table>"
+    )
+    (table,) = scraper.extract_tables(html)
+    assert table["Remarks"].tolist() == ["Deck m2", "Ref12"]
+    assert table["Draught"].iloc[1].startswith("9.750 ")
+
+
+@pytest.mark.parametrize("invalid", ["True", "inf", "1.50.0", "invalid"])
+def test_invalid_html_measurements_stop_publication(tmp_path, monkeypatch, invalid):
+    assert _scrape_depths(tmp_path, monkeypatch, [("A", invalid)]) is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None, np.nan, True, np.bool_(False), np.ma.masked, np.int32(1), 1j,
+        np.timedelta64(1, "D"), np.datetime64("2026-01-01"), "invalid",
+    ],
+)
+def test_vessel_headers_require_a_dataframe(tmp_path, value):
+    with pytest.raises(TypeError, match="DataFrame"):
+        FPSOScraper(output_dir=tmp_path).standardize_columns(value)
+
+
 @pytest.mark.parametrize("html", [None, np.nan, b"<table></table>", 12])
 def test_extract_tables_refuses_non_text(tmp_path, html):
     with pytest.raises(TypeError):

@@ -1,8 +1,7 @@
-- HTML vessel tables now use one decimal convention per column. A draft of
-  `9,750` alongside `12,5` is saved as 9.75 m, while grouped tonnages retain
-  their separate thousands convention. The convention is taken from the first
-  number in each cell, the one the vessel writer reads, even after a qualifier
-  such as `up to`. Only that number is rewritten, so units such as `(ft)` reach
-  the writer unchanged. Superscripts are bracketed before pandas flattens the
-  table, so a footnote `1,500<sup>1</sup>` is read as 1,500. If measurements in
-  one column mix decimal conventions, extraction stops before CSV export.
+- HTML vessel tables infer decimal separators independently for each recognized
+  measurement column. A draft of `9,750` alongside `12,5` saves as 9.75 m.
+  Grouped tonnages keep their thousands and notes keep identifiers such as
+  `Blocks 1,2 and 3`. The scraper reads the first number after any qualifier
+  and keeps units such as `(ft)`. Superscripts, inline superscript styles and
+  footnote links keep their digits separate from the measurement. Ambiguous
+  splits between digits and conflicting separators stop CSV export.
