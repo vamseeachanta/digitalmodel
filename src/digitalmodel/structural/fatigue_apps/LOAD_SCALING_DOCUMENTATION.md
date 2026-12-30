@@ -74,12 +74,14 @@ The strut number is a positive integer.
   such as `Effective Tension (kN)`. Use finite signed samples. An unmarked
   channel is assumed to be in kN. Mark N, kN or MN as a separate token, including
   inside parentheses, brackets or an underscore-delimited name such as
-  `Tension_MN_at_Vessel_End`. The reader converts to kN before scaling and
-  refuses conflicting markings, compound units such as N/m and units such as lbf.
-- **Time** is optional. Use a single column named `Time`, `Time (s)`, `Time [s]`
-  or `time_s`, ignoring case. Samples must be finite, strictly increasing seconds.
-  Multiple time columns and unsupported time units cause an error. Only a history
-  without a time column uses the grid starting at zero with the configured step.
+  `Tension_MN_at_Vessel_End`. The reader converts to kN before scaling.
+  It rejects conflicting markings, compound units such as N/m and force
+  labels such as `tension_t`, `Tension_lbf` and `Tension_klbf`.
+- **Time** is optional. Use a single column named `Time`, `Time (s)`, `Time [s]`,
+  `time_s` or `t_s`, ignoring case. Samples must be finite, strictly increasing
+  seconds. Multiple time columns, missing samples and unsupported time units
+  such as `t_ms` cause an error. Only a history without a time column uses
+  the grid starting at zero with the configured step.
 
 ## Output Files
 
@@ -89,6 +91,10 @@ The bundled writer saves each case under `output.base_folder` in
 filename without regard to case before adding metadata or writing the CSV.
 Within a run, a second configuration differing only in capitalization cannot
 replace an existing history for the same fatigue case and strut.
+
+The reader expects exactly these two columns in this order. It rejects an
+inferred index, extra fields, blank rows and missing values. The number of
+finite pairs must match the mapping and the times must increase strictly.
 
 `metadata/file_metadata_mapping.csv` links each filename and sample count to
 a row in `metadata/metadata_lookup.csv`. That row contains the wind and wave

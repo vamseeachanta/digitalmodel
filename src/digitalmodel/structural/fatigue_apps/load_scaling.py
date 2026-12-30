@@ -28,9 +28,12 @@ from digitalmodel.common import validate
 # NIST Metric (SI) Prefixes. Detect unsupported prefixes too, but convert
 # only these case-sensitive symbols. Unmarked reference histories are in kN.
 _FORCE_TO_KN = {"N": 0.001, "kN": 1.0, "MN": 1000.0}
-_FORCE_TOKEN = re.compile(r"(?:[QRYZEPTGMkhdcmµμnpfazyrq]|da)?N|(?i:n|kn|mn|lbf|kips?|kgf|tf)")
+_FORCE_TOKEN = re.compile(
+    r"(?:[QRYZEPTGMkhdcmµμnpfazyrq]|da)?N"
+    r"|(?i:n|kn|mn|[km]?lbf?s?|kips?|kgf|tf?|ton(?:ne)?s?)"
+)
 _BRACKETED_FORCE = re.compile(r"\(\s*[kM]?N\s*\)|\[\s*[kM]?N\s*\]")
-_TIME_SECONDS = re.compile(r"time(?:_s|\s*\(\s*s\s*\)|\s*\[\s*s\s*\])?", re.I)
+_TIME_SECONDS = re.compile(r"t_s|time(?:_s|\s*\(\s*s\s*\)|\s*\[\s*s\s*\])?", re.I)
 
 # Configure logging
 logging.basicConfig(
@@ -141,7 +144,7 @@ class LoadScalingProcessor:
 
         Config and env_ref are nonblank filename components. Strut is a
         positive integer. Tensions may be signed, in N, kN (default) or MN.
-        Optional sample times are finite, strictly increasing seconds.
+        Optional Time, time_s or t_s samples are finite, strictly increasing seconds.
         """
         for name, value in (("config", config), ("env_ref", env_ref)):
             if (not isinstance(value, str) or not value.strip()
@@ -165,6 +168,8 @@ class LoadScalingProcessor:
         try:
             # Load CSV file
             df = pd.read_csv(file_path, skip_blank_lines=False, float_precision="round_trip")
+            if not isinstance(df.index, pd.RangeIndex):
+                raise ValueError(f"Unexpected reference CSV fields in {file_path}")
             tension_column = self.config['input_data']['reference_seastate']['tension_column']
             if not isinstance(tension_column, str) or not tension_column.strip():
                 raise ValueError("tension_column must be a nonblank header")
@@ -202,7 +207,7 @@ class LoadScalingProcessor:
                 )
 
             time_columns = [
-                c for c in df if c.strip().casefold().startswith("time")
+                c for c in df if re.match(r"(?:time|t(?:[\W_]|$))", c.strip(), re.I)
                 or re.search(r"[\W_]time(?:[\W_]|$)", c, re.I)
             ]
             if len(time_columns) > 1:

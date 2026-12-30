@@ -175,3 +175,33 @@ def test_invalid_case_inputs_leave_no_record(tmp_path, field, bad):
     with pytest.raises(ValueError, match=field):
         writer.write_scaled_tension(**args)
     assert not writer.file_metadata_mapping and not writer.metadata_cache
+
+
+@pytest.mark.parametrize("contents", [
+    "Time (s),Scaled Tension (kN)\n0,10,0\n1,20,0\n",
+    "Time (s),Scaled Tension (kN)\n0,10,0,0\n1,20,1,0\n",
+    "Time (s),Scaled Tension (kN),extra\n0,10,0\n1,20,0\n",
+    "Time (s),Scaled Tension (kN)\n0,10\n\n1,20\n",
+])
+def test_saved_csv_requires_exactly_two_fields(tmp_path, contents):
+    from pathlib import Path
+
+    writer = EfficientOutputWriterV2(tmp_path)
+    record = writer.write_scaled_tension("cfg", 1, 1, [0, 1], [10, 20], 1, 0, "wind", "wave")
+    writer.finalize()
+    Path(record["tension_file"]).write_text(contents, encoding="utf-8")
+    # An implicit index can shift [10, 20] into the time column and erase the range.
+    with pytest.raises(ValueError):
+        EfficientDataReaderV2(tmp_path).read_scaled_tension("cfg", np.int32(1), np.int32(1))
+
+
+@pytest.mark.parametrize("bad", [
+    None, True, np.bool_(False), np.nan, np.ma.masked, np.timedelta64(1, "s"),
+    np.datetime64("2020-01-01"), 1j, " ", "../cfg",
+])
+def test_reader_validates_configuration_before_lookup(tmp_path, bad):
+    writer = EfficientOutputWriterV2(tmp_path)
+    writer.write_scaled_tension("cfg", 1, 1, [0, 1], [10, 20], 1, 0, "wind", "wave")
+    writer.finalize()
+    with pytest.raises(ValueError, match="config_id"):
+        EfficientDataReaderV2(tmp_path).read_scaled_tension(bad, 1, 1)

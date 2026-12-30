@@ -514,3 +514,71 @@ def test_missing_tension_row_cannot_shift_history(processor, tmp_path):
     path.write_text("Effective Tension (kN)\n100\n\n110\n90\n", encoding="utf-8")
     with pytest.raises(ValueError, match="tension"):
         p.apply_scaling("cfg", 0, 1)
+
+
+@pytest.mark.parametrize("entry", ["apply_scaling", "run"])
+@pytest.mark.parametrize("column", ["tension_t", "Tension_klbf", "Tension_klbf_at_Vessel_End"])
+def test_reject_non_kn_force_markings(processor, tmp_path, entry, column):
+    p = processor()
+    p.config["input_data"]["reference_seastate"]["tension_column"] = column
+    p.config["input_data"]["vessel_configurations"] = {"configs": [{"id": "cfg"}], "struts": [1]}
+    p.config["output"] = {"base_folder": str(tmp_path / "out")}
+    pd.DataFrame({column: [10, 11, 9]}).to_csv(
+        tmp_path / "refs/cfg_mwl_wind01_Strut1.csv", index=False
+    )
+    with pytest.raises(ValueError, match="Unsupported tension units"):
+        if entry == "run":
+            p.run()
+        else:
+            p.apply_scaling("cfg", 0, 1)
+    assert not p.results
+
+
+@pytest.mark.parametrize("entry", ["apply_scaling", "run"])
+def test_short_time_header_cannot_hide_misalignment(processor, tmp_path, entry):
+    p = processor()
+    p.config["input_data"]["vessel_configurations"] = {"configs": [{"id": "cfg"}], "struts": [1]}
+    p.config["output"] = {"base_folder": str(tmp_path / "out")}
+    for ref, header, times in [("wind01", "t_s", [0, 1, 2]), ("wave01", "Time", [0, 0.5, 1])]:
+        pd.DataFrame({header: times, "Effective Tension (kN)": TENSIONS[ref]}).to_csv(
+            tmp_path / f"refs/cfg_mwl_{ref}_Strut1.csv", index=False
+        )
+    # At 1 s the wind is 110 kN, not the third sample of 90 kN.
+    with pytest.raises(ValueError, match="sample times must match"):
+        if entry == "run":
+            p.run()
+        else:
+            p.apply_scaling("cfg", 0, 1)
+    assert not p.results
+
+
+def test_short_time_header_preserves_recorded_seconds(processor, tmp_path):
+    p = processor()
+    times = np.array([5, 6, 7], dtype=np.int32)
+    for ref in ("wind01", "wave01"):
+        pd.DataFrame({"t_s": times, "Effective Tension (kN)": TENSIONS[ref]}).to_csv(
+            tmp_path / f"refs/cfg_mwl_{ref}_Strut1.csv", index=False
+        )
+    case = p.apply_scaling("cfg", np.int32(0), np.int32(1))
+    np.testing.assert_array_equal(case.time_vector, times)
+
+
+@pytest.mark.parametrize("extra", [
+    {"t_s": [0, np.nan, 1]}, {"t_s": [None] * 3}, {"t_ms": [0, 500, 1000]},
+    {"t_s": [0, 0.5, 1], "Time": [0, 0.5, 1]},
+])
+def test_invalid_short_time_column(processor, tmp_path, extra):
+    p = processor()
+    pd.DataFrame({**extra, "Effective Tension (kN)": TENSIONS["wind01"]}).to_csv(
+        tmp_path / "refs/cfg_mwl_wind01_Strut1.csv", index=False
+    )
+    with pytest.raises(ValueError, match="time"):
+        p.apply_scaling("cfg", 0, 1)
+
+
+def test_reference_csv_cannot_shift_tension_into_index(processor, tmp_path):
+    p = processor()
+    path = tmp_path / "refs/cfg_mwl_wind01_Strut1.csv"
+    path.write_text("Effective Tension (kN)\n100,0\n110,0\n90,0\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="fields"):
+        p.apply_scaling("cfg", 0, 1)

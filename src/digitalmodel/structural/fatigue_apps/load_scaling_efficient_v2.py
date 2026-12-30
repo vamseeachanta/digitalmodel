@@ -29,8 +29,11 @@ from digitalmodel.common import validate
 logger = logging.getLogger(__name__)
 
 
-def _validate_case(fc_number, strut_number):
-    """Require positive Python or NumPy integers for both identifiers."""
+def _validate_case(config_id, fc_number, strut_number):
+    """Require a nonblank filename component and positive Python or NumPy integers."""
+    if (not isinstance(config_id, str) or not config_id.strip() or not config_id.isprintable()
+            or re.search(r'[\\/:*?"<>|]', config_id)):
+        raise ValueError("config_id must be a nonblank filename component")
     for name, value in (("fc_number", fc_number), ("strut_number", strut_number)):
         try:
             validate.positive(name, value)
@@ -112,13 +115,10 @@ class EfficientOutputWriterV2:
             Dictionary with file information
         """
         
-        for name, value in (("config_id", config_id), ("wind_reference", wind_reference),
-                            ("wave_reference", wave_reference)):
+        _validate_case(config_id, fc_number, strut_number)
+        for name, value in (("wind_reference", wind_reference), ("wave_reference", wave_reference)):
             if not isinstance(value, str) or not value.strip() or not value.isprintable():
                 raise ValueError(f"{name} must be nonblank text")
-        if re.search(r'[\\/:*?"<>|]', config_id):
-            raise ValueError("config_id must be a filename component")
-        _validate_case(fc_number, strut_number)
         tension_filename = f"{config_id}_FC{fc_number:03d}_Strut{strut_number}_tension.csv"
         tension_path = self.tensiondata_dir / tension_filename
         # All cases share one directory. Check its filenames portably before
@@ -367,7 +367,7 @@ class EfficientDataReaderV2:
         self.file_mapping = {}
         for _, row in self.mapping_df.iterrows():
             key = (row['config'], row['fc_number'], row['strut_number'])
-            _validate_case(row["fc_number"], row["strut_number"])
+            _validate_case(*key)
             if key in self.file_mapping:
                 raise ValueError(f"Duplicate load case {key}")
             self.file_mapping[key] = {
@@ -386,14 +386,14 @@ class EfficientDataReaderV2:
         Read scaled tension data and reconstruct full DataFrame.
         
         Args:
-            config_id: Configuration identifier
-            fc_number: Fatigue case number
-            strut_number: Strut number
+            config_id: Nonblank configuration filename component
+            fc_number: Positive integer fatigue case number
+            strut_number: Positive integer strut number
             
         Returns:
             DataFrame with all original columns reconstructed
         """
-        _validate_case(fc_number, strut_number)
+        _validate_case(config_id, fc_number, strut_number)
         # Look up file and metadata
         key = (config_id, fc_number, strut_number)
         
@@ -409,8 +409,13 @@ class EfficientDataReaderV2:
         if not tension_path.exists():
             raise FileNotFoundError(f"Tension file not found: {tension_path}")
         
-        tension_df = pd.read_csv(tension_path, float_precision="round_trip")
-        
+        tension_df = pd.read_csv(tension_path, float_precision="round_trip", skip_blank_lines=False)
+        # Extra fields on the first row can make pandas use the time as an
+        # implicit index, shifting the load into the time column.
+        if (not isinstance(tension_df.index, pd.RangeIndex)
+                or list(tension_df.columns) != ["Time (s)", "Scaled Tension (kN)"]):
+            raise ValueError(f"Unexpected tension CSV fields in {file_info['filename']}")
+
         if len(tension_df) != file_info["data_points"]:
             raise ValueError(f"Unexpected sample count in {file_info['filename']}")
         _paired_samples(tension_df["Time (s)"], tension_df["Scaled Tension (kN)"])
