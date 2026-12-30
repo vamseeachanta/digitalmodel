@@ -8,9 +8,11 @@ Air density 1.2 kg/m3 is a round test input, not a recommended value.
 """
 
 import math
+from dataclasses import asdict
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.alt_fuel_ship_sizing import (
     SailCoefficients,
@@ -24,6 +26,7 @@ from digitalmodel.alt_fuel_ship_sizing import (
     wind_assist_saving,
 )
 from digitalmodel.alt_fuel_ship_sizing.constants import KNOT_MPS
+from digitalmodel.alt_fuel_ship_sizing.workflow import _wind_inputs
 
 RHO = 1.2
 SYNTH = SailCoefficients.from_lists(
@@ -199,3 +202,53 @@ def test_sail_speed_and_wind_inputs_require_real_numbers():
         ThrustMatrix([14, 16], [90, 180], [[1, None], [2, None]])
     with pytest.raises(ValueError, match="thrust_kn"):
         ThrustMatrix([14, 16], [90, 180], [[1, np.ma.masked], [2, np.ma.masked]])
+
+
+def test_sail_matrix_yaml_round_trip_keeps_speed():
+    matrix = thrust_matrix_from_sail(
+        SYNTH, 1000, 10 * KNOT_MPS, [10, 12], [90, 180], RHO
+    )
+    settings = dict(
+        thrust_matrix=asdict(matrix),
+        wind_rose=[dict(tws_mps=12, twa_deg=180, probability=1)],
+        propulsive_efficiency=0.65,
+    )
+    wind = _wind_inputs(yaml.safe_load(yaml.safe_dump(settings)))
+    with pytest.raises(ValueError, match="different ship speed"):
+        wind_assist_saving(wind.matrix, wind.wind_rose, 15, 500, wind.propulsive_efficiency)
+    assert wind.matrix == matrix
+
+
+def test_yaml_matrix_inputs_distinguish_absent_and_invalid_speed():
+    matrix = dict(tws_mps=[10, 12], twa_deg=[90, 180], thrust_kn=[[1, 2], [3, 4]])
+    settings = dict(
+        thrust_matrix=matrix,
+        wind_rose=[dict(tws_mps=12, twa_deg=180, probability=1)],
+        propulsive_efficiency=0.65,
+    )
+    assert _wind_inputs(settings).matrix.ship_speed_mps is None
+    matrix["ship_speed_mps"] = np.int32(5)
+    assert _wind_inputs(settings).matrix.ship_speed_mps == 5
+    for bad in (None, -1, True, np.bool_(False), np.nan, np.inf, np.ma.masked,
+                np.timedelta64(5, "ns"), np.datetime64("NaT"), 5j, "bad"):
+        matrix["ship_speed_mps"] = bad
+        with pytest.raises((TypeError, ValueError), match="ship_speed_mps"):
+            _wind_inputs(settings)
+    matrix.update(ship_speed_mps=5, thrust_kn=[[1, None], [3, None]])
+    with pytest.raises((TypeError, ValueError), match="thrust_kn"):
+        _wind_inputs(settings)
+
+
+def test_sail_matrix_inputs_refuse_non_numeric_data_before_calculation():
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None,
+                np.timedelta64(1, "s"), np.datetime64("NaT"), 1j, "bad"):
+        for index in range(5):
+            values = [np.int32(1000), np.int32(5), [10, 12], [90, 180], RHO]
+            if index in (2, 3):
+                values[index][0] = bad
+            else:
+                values[index] = bad
+            with pytest.raises((TypeError, ValueError)):
+                thrust_matrix_from_sail(SYNTH, *values)
+    with pytest.raises(ValueError, match="coefficients"):
+        thrust_matrix_from_sail(None, 1000, 5, [10, 12], [90, 180], RHO)

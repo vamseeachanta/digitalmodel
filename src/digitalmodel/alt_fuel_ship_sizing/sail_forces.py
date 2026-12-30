@@ -50,9 +50,10 @@ screening forces, not a performance prediction.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from digitalmodel.alt_fuel_ship_sizing.wind_assist import ThrustMatrix, fold_twa_deg
+from digitalmodel.common import validate
 
 
 @dataclass(frozen=True)
@@ -256,10 +257,21 @@ def thrust_matrix_from_sail(
 ) -> ThrustMatrix:
     """Build a :class:`ThrustMatrix` [kN] vs true wind for one ship speed.
 
-    The matrix holds for ``ship_speed_mps`` only: the apparent wind changes
-    with ship speed, so a different speed needs a new matrix. Every true-wind
-    point must map to an apparent wind angle covered by the coefficients.
+    Supply a SailCoefficients polar covering the apparent wind angles, positive
+    area and air density, and a nonnegative ship speed. The two finite axes
+    must each increase over at least two points, with nonnegative wind speeds
+    and angles in [0, 180] degrees. Regenerate the table if ship speed changes.
     """
+    if not isinstance(coefficients, SailCoefficients):
+        raise ValueError("coefficients must be SailCoefficients")
+    sail_area_m2 = validate.positive("sail_area_m2", sail_area_m2)
+    ship_speed_mps = validate.non_negative("ship_speed_mps", ship_speed_mps)
+    air_density_kg_m3 = validate.positive("air_density_kg_m3", air_density_kg_m3)
+    speeds = validate.non_negative_values("tws_mps", tws_mps)
+    angles = validate.finite_values("twa_deg", twa_deg)
+    if speeds.ndim != 1 or angles.ndim != 1:
+        raise ValueError("tws_mps and twa_deg must be one-dimensional")
+    tws_mps, twa_deg = speeds.tolist(), angles.tolist()
     rows = []
     for tws in tws_mps:
         row = []
@@ -269,7 +281,7 @@ def thrust_matrix_from_sail(
             )
             row.append(forces.thrust_n / 1000.0)
         rows.append(row)
-    return replace(ThrustMatrix.from_lists(tws_mps, twa_deg, rows), ship_speed_mps=ship_speed_mps)
+    return ThrustMatrix(tws_mps, twa_deg, rows, ship_speed_mps=ship_speed_mps)
 
 
 def _check_finite(name: str, value: float) -> None:

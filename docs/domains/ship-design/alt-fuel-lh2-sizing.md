@@ -72,8 +72,9 @@ the tank sizing iteration and assume no reliquefaction.
 Generate a sail thrust matrix for each ship speed. The apparent wind
 changes with speed. The matrix speed must match the conversion from
 knots to m/s within one floating-point step or equal the conversion
-rounded to three decimal places in m/s. Generic tables without a ship
-speed retain their existing lookup behavior.
+rounded to three decimal places in m/s. In YAML, keep the sail table's
+`wind_assist.thrust_matrix.ship_speed_mps` value. Omit this key for
+generic tables. An explicit null is invalid.
 
 Per wind-rose bin, the equivalent shaft-power saving of a thrust `T` along
 track is `ΔP = T·V_ship / η_D` (towrope power divided by the
