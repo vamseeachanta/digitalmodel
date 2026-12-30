@@ -134,15 +134,24 @@ def test_reviewed_baseline_survives_squash(report):
     else:
         changed = "src/digitalmodel/common/limits.py"
     if report == "pipelay":
-        # The weld-repair notes changed after review. Verify both versions.
-        pack = "src/digitalmodel/installation/pipelay/docs/agent-pack.md"
-        assert sources[pack] == hashlib.sha256((ROOT / pack).read_bytes()).hexdigest()
-        sources[pack] = "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d"
+        # Verify the current documentation and the independently reviewed bytes.
+        for name, reviewed_digest in {
+            "__init__.py": "1999e6792fe13fcf8dfeb792516b5ef33ae32b438001f71ff4399cd0e5a8e4ce",
+            "docs/agent-pack.md": "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d",
+            "stress.py": "6db747c1a3886059db09762a96c1bdffbbfb5e7b83acfa53324908502a819f42",
+        }.items():
+            path = f"src/digitalmodel/installation/pipelay/{name}"
+            assert sources[path] == hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+            sources[path] = reviewed_digest
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
     # Pin the reviewed dependencies independently of the rebuilt manifests.
     # Process diagrams was reviewed again after the validator correction (#9383).
     sources[changed] = {
-        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+        "src/digitalmodel/common/limits.py": (
+            "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+            if report in {"assessment", "subsea_trees_connectors"} else
+            "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+        ),
         "src/digitalmodel/common/validate.py": (
             "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835"
             if report == "process_diagrams" else

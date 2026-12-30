@@ -18,5 +18,10 @@
     "change": "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged.",
     "date": "2026-12-28",
     "revision": "D"
+  },
+  {
+    "change": "Bind the reviewed sources to 9c76f392a7 on main. Worked values are unchanged.",
+    "date": "2026-12-30",
+    "revision": "E"
   }
 ]

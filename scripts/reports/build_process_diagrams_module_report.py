@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="c811e76121041188331dc84431a03039ea4394a1",
+    reviewed_revision="850cc4dd8a73bcb3ed2842541c41128568ff534f",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -63,7 +63,9 @@ SPEC = kit.ReportSpec(
                "block on top and loop number alone below, both upper case, so a (SIS) suffix "
                "is no longer drawn on the loop line. Section 2 now says the package loads NumPy "
                "on import. Binds branch commit c811e761, which holds the merged "
-               "sheet.py and __init__.py bytes, to be rebound to its main merge."}],
+               "sheet.py and __init__.py bytes, to be rebound to its main merge."},
+             {"revision": "L", "date": "2026-12-30", "change":
+              "Bind the reviewed sources to 850cc4dd8a on main. Worked values are unchanged."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2, F4 and F5, the refusal of non-text tags (#8459)\n"
