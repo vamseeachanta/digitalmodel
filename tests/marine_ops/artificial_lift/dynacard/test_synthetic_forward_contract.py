@@ -215,3 +215,15 @@ def test_explicit_well_data_takes_precedence_over_synthetic_settings(context, mo
     DynacardWorkflow()._apply_synthetic_card(cfg)
     assert cfg["well_data"] is original
     assert cfg["well_data"] == context.model_dump()
+
+
+def test_forward_validates_measurements_before_unit_conversion(context):
+    pump = context.surface_card
+    for bad in (True, np.bool_(False), np.ma.masked, None, np.nan, np.timedelta64(1, "s"),
+                np.datetime64("2020"), 1j, "1"):
+        with pytest.raises((TypeError, ValueError), match="viscosity"):
+            card_generators.surface_card_from_pump_card(pump, context, viscosity_cp=bad)
+        pump.load[2] = bad
+        with pytest.raises(ValueError, match="load"):
+            card_generators.surface_card_from_pump_card(pump, context, n_nodes=np.int32(5))
+        pump.load[2] = 1000

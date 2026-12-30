@@ -40,7 +40,7 @@ CARD_CSV = (
 )
 
 # ---------------------------------------------------------------------------
-# Fixture 1 -- a forum member's well
+# Fixture 1 -- forum dimensions, assuming zero pump submergence
 # ---------------------------------------------------------------------------
 FORUM_WELL = dict(
     rod_diameter_in=0.75,
@@ -48,7 +48,7 @@ FORUM_WELL = dict(
     surface_stroke_in=41.0,
     strokes_per_minute=6.4,
     plunger_diameter_in=1.25,
-    fluid_level_ft=None, net_lift_ft=4300.0,
+    fluid_level_ft=None, net_lift_ft=4200.0,
     specific_gravity=0.85,
     tubing_pressure_psi=150.0,
     casing_pressure_psi=25.0,
@@ -91,21 +91,21 @@ def test_reed_rod_string_elastic_properties(forum_well):
 
 
 def test_reed_fluid_load_and_dimensionless_group(forum_well):
-    """Fo = 2,096 lb at SG 0.85, giving Fo/Skr = 0.188."""
-    assert forum_well.rod_string.fluid_load_lb == pytest.approx(2_096, abs=5)
-    assert forum_well.rod_string.fo_over_skr == pytest.approx(0.188, abs=0.002)
+    """Fo = 2,050 lb at SG 0.85, giving Fo/Skr = 0.184."""
+    assert forum_well.rod_string.fluid_load_lb == pytest.approx(2_050, abs=5)
+    assert forum_well.rod_string.fo_over_skr == pytest.approx(0.184, abs=0.002)
 
 
 def test_reed_plunger_stroke_is_shorter_than_surface_stroke(forum_well):
-    """Rod stretch of 7.7 in shortens the 41 in surface stroke to ~33.3 in."""
-    assert forum_well.rod_stretch_in == pytest.approx(7.7, abs=0.1)
-    assert forum_well.plunger_stroke_in == pytest.approx(33.3, abs=0.1)
+    """Rod stretch of 7.55 in shortens the 41 in surface stroke to ~33.45 in."""
+    assert forum_well.rod_stretch_in == pytest.approx(7.546, abs=0.001)
+    assert forum_well.plunger_stroke_in == pytest.approx(33.454, abs=0.001)
     assert forum_well.plunger_stroke_in < FORUM_WELL["surface_stroke_in"]
 
 
 def test_reed_pump_displacement_uses_plunger_stroke(forum_well):
-    """PD = 38.8 bfpd on plunger stroke, not the ~48 bfpd surface-stroke figure."""
-    assert forum_well.pump_displacement_bpd == pytest.approx(38.8, abs=0.3)
+    """PD = 38.99 bfpd on plunger stroke, not the ~48 bfpd surface-stroke figure."""
+    assert forum_well.pump_displacement_bpd == pytest.approx(38.992, abs=0.001)
     # Guard the specific error this module exists to prevent.
     surface_stroke_pd = 0.1484 * (math.pi / 4 * 1.25 ** 2) * 41.0 * 6.4
     assert surface_stroke_pd == pytest.approx(47.8, abs=0.3)
@@ -113,10 +113,10 @@ def test_reed_pump_displacement_uses_plunger_stroke(forum_well):
 
 
 def test_reed_overtravel_widens_the_displacement_range():
-    """Overtravel of 2 in lifts plunger stroke to 35.3 in and PD to 41.1 bfpd."""
+    """Overtravel of 2 in lifts plunger stroke to 35.45 in and PD to 41.32 bfpd."""
     result = analyse(**FORUM_WELL, overtravel_in=2.0)
-    assert result.plunger_stroke_in == pytest.approx(35.3, abs=0.1)
-    assert result.pump_displacement_bpd == pytest.approx(41.1, abs=0.3)
+    assert result.plunger_stroke_in == pytest.approx(35.454, abs=0.001)
+    assert result.pump_displacement_bpd == pytest.approx(41.323, abs=0.001)
 
 
 def test_reed_efficiency_is_undetermined_without_runtime_and_bo(reed_=None):
@@ -134,7 +134,7 @@ def test_reed_efficiency_computed_when_runtime_and_bo_supplied():
         runtime_hours_per_day=24.0,
         formation_volume_factor=1.0,
     )
-    assert result.volumetric_efficiency == pytest.approx(23.0 / 38.8, rel=0.02)
+    assert result.volumetric_efficiency == pytest.approx(23.0 / 38.992, rel=1e-5)
 
 
 def test_reed_wave_dominated_regime_is_flagged_not_faulted(forum_well):

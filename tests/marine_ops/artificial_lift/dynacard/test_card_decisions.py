@@ -108,3 +108,28 @@ def test_field_decision(mode, field, terms):
         value = " ".join(value)
     for term in terms:
         assert term in value.lower()
+
+
+def test_recorded_downstroke_cannot_supply_both_peaks(cycle):
+    card = cycle.surface_card
+    card.position = card.position[50:] + [card.position[0]]
+    card.load = card.load[50:] + [card.load[0]]
+    assert np.all(np.diff(card.position) < 0)
+    with pytest.raises(DynacardException, match="both strokes"):
+        estimate_optimal_counterbalance(cycle)
+    with pytest.raises(DynacardException, match="both strokes"):
+        calculate_torque_objective(cycle, np.int32(400))
+    assert "both strokes" in calculate_torque_balance(cycle).warning_message
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), np.ma.masked, None, np.nan,
+                                 np.timedelta64(1, "s"), np.datetime64("2020"), 1j, "1"])
+def test_torque_rejects_non_measurements(cycle, bad):
+    for axis in (cycle.surface_card.position, cycle.surface_card.load):
+        saved = axis[3]
+        axis[3] = bad
+        with pytest.raises(DynacardException):
+            estimate_optimal_counterbalance(cycle)
+        axis[3] = saved
+    with pytest.raises(DynacardException):
+        calculate_torque_objective(cycle, bad)

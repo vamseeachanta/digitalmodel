@@ -40,6 +40,8 @@ from typing import TYPE_CHECKING, Callable, Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values, positive
+
 from .models import CardData
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -991,6 +993,9 @@ def surface_card_from_pump_card(
 ) -> CardData:
     """Synthesise the surface card that a given pump card would produce.
 
+    Use finite paired vectors, positive speed, density, diameters and
+    viscosity, an integer grid of at least three nodes and a boolean datum flag.
+
     This is the inverse of the Everitt-Jennings surface-to-downhole solve, run
     on the identical grid and coefficient fields, so
     ``solve_downhole_card(ctx_with_this_surface_card)`` returns ``pump_card``
@@ -1037,30 +1042,32 @@ def surface_card_from_pump_card(
         stroke_turns,
     )
 
-    pump_position_m = np.asarray(pump_card.position, dtype=np.float64) * U.IN2M
-    pump_load_n = np.asarray(pump_card.load, dtype=np.float64) * U.LB2N
+    pump_position_m = finite_values("pump position", pump_card.position) * U.IN2M
+    pump_load_n = finite_values("pump load", pump_card.load) * U.LB2N
+    if pump_position_m.ndim != 1 or pump_load_n.ndim != 1:
+        raise ValueError("pump position and load must be vectors")
     if len(pump_position_m) != len(pump_load_n):
         raise ValueError("pump position and load must have the same number of samples")
     # The periodic time stencil needs the duplicated endpoint and neighbours;
     # this is the same minimum used by build_simulation, not a physical limit.
     if len(pump_position_m) < MIN_CARD_SAMPLES:
         raise ValueError(f"pump card needs at least {MIN_CARD_SAMPLES} samples to march")
-    if not (
-        np.all(np.isfinite(pump_position_m)) and np.all(np.isfinite(pump_load_n))
-    ):
-        raise ValueError("pump position and load must contain only finite values")
     # Three rows supply the two boundaries and an interior recurrence row.
-    if (
-        isinstance(n_nodes, bool)
-        or not isinstance(n_nodes, (int, np.integer))
-        or n_nodes < 3
-    ):
+    try:
+        positive("n_nodes", n_nodes)
+    except TypeError as exc:
+        raise ValueError("n_nodes must be an integer of at least 3") from exc
+    if not isinstance(n_nodes, (int, np.integer)) or n_nodes < 3:
         raise ValueError("n_nodes must be an integer of at least 3")
-    if not np.isfinite(ctx.spm) or ctx.spm <= 0:
-        raise ValueError("spm must be finite and positive")
-
+    if not isinstance(zero_position_datum, bool):
+        raise ValueError("zero_position_datum must be a boolean")
+    speed = positive("spm", ctx.spm)
+    density = positive("fluid_density", ctx.fluid_density)
+    bore = positive("pump diameter", ctx.pump.diameter)
+    viscosity_cp = positive("viscosity_cp", viscosity_cp)
     if tubing_id_in is None:
         tubing_id_in = DEFAULT_TUBING_ID_IN
+    tubing_id_in = positive("tubing_id_in", tubing_id_in)
 
     rods = rod_string_from_context(ctx)
     survey = survey_from_context(ctx, rods)
@@ -1069,7 +1076,7 @@ def surface_card_from_pump_card(
         coupling_diameters=rods.coupling_diameters,
         taper_lengths=rods.lengths,
         rod_densities=rods.densities,
-        pump_diameter=ctx.pump.diameter * U.IN2M,
+        pump_diameter=bore * U.IN2M,
         tubing_id=tubing_id_in * U.IN2M,
         viscosity=viscosity_cp * 1.0e-3,
     )
@@ -1083,8 +1090,8 @@ def surface_card_from_pump_card(
             position=guess_position,
             load=guess_load,
             rods=rods,
-            strokes_per_minute=ctx.spm,
-            fluid_density=ctx.fluid_density * U.LBPFT32KGPM3,
+            strokes_per_minute=speed,
+            fluid_density=density * U.LBPFT32KGPM3,
             damping=damping,
             friction_coefficient=ctx.calc_params.coulomb_friction_coefficient,
             n_nodes=n_nodes,

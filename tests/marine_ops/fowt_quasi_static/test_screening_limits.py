@@ -69,3 +69,18 @@ def test_exact_modal_root():
     periods = response.natural_periods(np.array([.02, .25, 1]), np.zeros((3, 6, 6)),
                                        np.eye(6), np.diag([.04, .05, .0625, .08, .10, .12]))
     assert periods[2] == pytest.approx(2 * np.pi / np.sqrt(.0625))
+
+
+def test_tower_columns_checked_before_conversion(reference):
+    table = reference["system"]["tower_table"]
+    rows = np.array([[20, 0, 0, 10000, 0], [120, 0, 0, 10000, 0]], dtype=np.int32)
+    table["value"] = rows
+    assert np.isfinite(basis.aggregate(reference, "at_cg")["inertia_swl"]).all()
+    for bad in (True, np.bool_(False), np.ma.masked, None, np.nan, np.timedelta64(1, "s"),
+                np.datetime64("2020"), 1j, "0"):
+        table["value"] = [list(row[:4]) + [bad] for row in rows]
+        with pytest.raises(ValueError, match="tower"):
+            basis.aggregate(reference, "at_cg")
+    table["value"] = rows[:, :4]
+    with pytest.raises(ValueError, match="tower"):
+        basis.aggregate(reference, "at_cg")

@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump import analyse
@@ -39,3 +40,31 @@ def test_gain_changes_range_and_work():
     assert card.load_range_lb / 1.2 == 1500
     assert "confirmed additive offset" in card.warnings[0]
     assert "gain" in card.warnings[0]
+
+
+def test_lift_and_submergence_share_vertical_limits():
+    depth = np.int32(4000)
+    args = (.75, depth, 60, 10, 1.5)
+    for lift in (0, 3000, depth):
+        direct = analyse(*args, None, 1, net_lift_ft=lift)
+        submerged = analyse(*args, depth - lift, 1)
+        assert direct == submerged
+    for lift in (5000, -1, None, np.nan, np.inf):
+        with pytest.raises(ValueError):
+            analyse(*args, None, 1, net_lift_ft=lift)
+    with pytest.raises(ValueError):
+        analyse(*args, 0, 1, net_lift_ft=depth)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), np.ma.masked, np.nan,
+                                 np.timedelta64(1, "s"), np.datetime64("2020"), 1j, "1"])
+def test_lift_rejects_non_measurements(bad):
+    args = (.75, 4000, 60, 10, 1.5)
+    with pytest.raises((TypeError, ValueError)):
+        analyse(*args, None, 1, net_lift_ft=bad)
+    with pytest.raises((TypeError, ValueError)):
+        analyse(*args, bad, 1)
+    with pytest.raises((TypeError, ValueError)):
+        analyse(*args, 1000, 1, tubing_pressure_psi=bad)
+    with pytest.raises((TypeError, ValueError)):
+        analyse(*args, 1000, 1, card_position_in=[0, 60, 0], card_load_lb=[1, bad, 1])

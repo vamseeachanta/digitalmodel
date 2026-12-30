@@ -103,3 +103,25 @@ def test_flat_pump_peak_survives_both_marches():
     ctx.surface_card = surface_card_from_pump_card(pump, ctx)
     recovered = adapter.EverittJenningsContextSolver(ctx).solve().downhole_card
     assert np.argmax(recovered.position) == np.argmax(pump.position)
+
+
+def test_flat_bottom_uses_same_turn_for_filter_and_damping():
+    x = 1 - np.cos(np.arange(100) * np.pi / 50)
+    x[[99, 0, 1]] = 0
+    rods = solver.RodString([.02], [1000])
+    model = solver.EverittJenningsSolver(n_nodes=101, smooth_window=9)
+    for shift in (0, 50):
+        position = np.roll(x, shift)
+        card = model.solve(np.r_[position, position[0]], np.full(101, 31103.82),
+                           rods, 10, .04, .062, 1000, damping=[.1, 1])
+        if shift == 0:
+            reference = card.load[:-1]
+        np.testing.assert_allclose(np.roll(card.load[:-1], -shift), reference, atol=1e-5)
+
+
+def test_march_rejects_non_measurements_before_conversion():
+    rods = solver.RodString([.02], [1000])
+    for bad in (True, np.bool_(False), np.ma.masked, None, np.nan, np.timedelta64(1, "s"),
+                np.datetime64("2020"), 1j, "1"):
+        with pytest.raises((TypeError, ValueError), match="position"):
+            solver.build_simulation([0, bad, 2, 1, 0], [10000]*5, rods, 10)

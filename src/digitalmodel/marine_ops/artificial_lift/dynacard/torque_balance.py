@@ -2,10 +2,11 @@
 # ABOUTME: Provides analytical estimation and objective function for optimal counterbalance.
 
 import math
-from numbers import Real
 from typing import Optional
 import numpy as np
 from scipy.optimize import brentq
+
+from digitalmodel.common.validate import finite, finite_values
 
 from .models import (
     DynacardAnalysisContext,
@@ -44,7 +45,8 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
 
     def calculate(self) -> TorqueBalanceAnalysis:
         """
-        Execute torque balance analysis.
+        Require a finite paired card with both strokes, a reachable positive
+        linkage, a known rotation and finite phase, imbalance and moment.
 
         Returns:
             TorqueBalanceAnalysis with analytical counterbalance estimate.
@@ -54,15 +56,19 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
             ConfigurationError: If pumping unit geometry is invalid.
         """
         # Validate surface unit geometry (raises exceptions on failure)
-        self.validate_surface_card()
+        try:
+            self.validate_surface_card()
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValidationError("Invalid card measurements", field="surface_card") from exc
         self.validate_surface_unit()
         su = self.ctx.surface_unit
         for name in ("dimensional_a", "dimensional_c", "dimensional_i", "dimensional_k",
                      "dimensional_p", "radius", "phase_angle", "structural_imbalance",
                      "counterbalance_moment"):
-            value = getattr(su, name)
-            if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
-                raise ConfigurationError(f"{name} must be a finite number", parameter=name)
+            try:
+                finite(name, getattr(su, name))
+            except (TypeError, ValueError) as exc:
+                raise ConfigurationError(f"{name} must be a finite number", parameter=name) from exc
         self.validate_surface_unit_geometry()
 
         if su.radius <= 0 or su.dimensional_p <= 0:
@@ -140,11 +146,14 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         return math.acos(max(-1.0, min(1.0, x)))
 
     def _calculate_torque_parameters(self, geometry: dict) -> None:
-        """Calculate psi, theta, and torque factor arrays."""
-        position = np.array(self.ctx.surface_card.position, dtype=float)
-        load = np.asarray(self.ctx.surface_card.load, dtype=float)
-        if not np.isfinite(position).all() or not np.isfinite(load).all():
-            raise ValidationError("Surface card samples must be finite", field="surface_card")
+        """Use paired finite vectors in recording order and validated linkage geometry."""
+        try:
+            position = finite_values("position", self.ctx.surface_card.position)
+            load = finite_values("load", self.ctx.surface_card.load)
+        except ValueError as exc:
+            raise ValidationError(str(exc), field="surface_card") from exc
+        if position.ndim != 1 or load.ndim != 1:
+            raise ValidationError("Surface card requires vectors", field="surface_card")
         # A wrap from the last sample to the first is not a recorded stroke.
         travel = np.diff(position)
         if not (np.any(travel > 0) and np.any(travel < 0)):

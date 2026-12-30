@@ -41,7 +41,7 @@ from typing import Optional, Tuple
 import numpy as np
 from scipy.signal import savgol_filter
 
-from digitalmodel.marine_ops._checks import finite_all, non_negative, positive
+from digitalmodel.common.validate import finite_values, non_negative, non_negative_values, positive
 
 from .damping import estimate_damping_profile
 from ..solver_guards import deviation_metadata, validate_stroke
@@ -320,6 +320,9 @@ def max_stable_intervals(
 
 def stroke_turns(position: np.ndarray) -> tuple[int, int]:
     """Top and bottom indices on a closed card, excluding the duplicate end."""
+    position = finite_values("position", position)
+    if position.ndim != 1 or len(position) < MIN_CARD_SAMPLES:
+        raise ValueError("position must be a one-dimensional stroke with a closing sample")
     cycle = position[:-1]
 
     def midpoint(value):
@@ -345,6 +348,9 @@ def build_simulation(
     gravity: float = GRAVITY_M_S2,
 ) -> Simulation:
     """Assemble the simulation grid from surface measurements and rod data.
+
+    Supply paired finite real vectors, positive speed, density and gravity,
+    nonnegative friction and damping, and at least two integer grid nodes.
 
     Args:
         position: Surface position, m. Sign convention is handled here: the
@@ -376,8 +382,10 @@ def build_simulation(
             non-positive, or the card has more intervals per stroke than
             :func:`max_stable_intervals` allows for this string and grid.
     """
-    position = np.asarray(position, dtype=np.float64)
-    load = np.asarray(load, dtype=np.float64)
+    position = finite_values("position", position)
+    load = finite_values("load", load)
+    if position.ndim != 1 or load.ndim != 1:
+        raise ValueError("position and load must be one-dimensional")
     if len(position) != len(load):
         raise ValueError(
             f"position ({len(position)}) and load ({len(load)}) must have "
@@ -387,12 +395,14 @@ def build_simulation(
         raise ValueError(
             f"card needs at least {MIN_CARD_SAMPLES} samples to march; got {len(position)}"
         )
-    if strokes_per_minute <= 0:
-        raise ValueError(f"strokes_per_minute must be positive; got {strokes_per_minute}")
-    finite_all("position", position)
-    finite_all("load", load)
-    positive(fluid_density=fluid_density, gravity=gravity)
-    non_negative(friction_coefficient=friction_coefficient)
+    strokes_per_minute = positive("strokes_per_minute", strokes_per_minute)
+    fluid_density = positive("fluid_density", fluid_density)
+    gravity = positive("gravity", gravity)
+    friction_coefficient = non_negative("friction_coefficient", friction_coefficient)
+    positive("n_nodes", n_nodes)
+    if not isinstance(n_nodes, (int, np.integer)) or n_nodes < 2:
+        raise ValueError("n_nodes must be an integer of at least 2")
+    n_nodes = int(n_nodes)
 
     sim = Simulation()
     # Up is the positive marching direction, so negate the conventional card.
@@ -412,8 +422,10 @@ def build_simulation(
     sim.damping = (
         np.zeros(2 * sim.n_tap, dtype=np.float64)
         if damping is None
-        else np.asarray(damping, dtype=np.float64)
+        else non_negative_values("damping", damping)
     )
+    if sim.damping.shape != (2 * sim.n_tap,):
+        raise ValueError("damping needs one value per stroke and section")
 
     sim.volume = float(np.sum(sim.taper_lengths * sim.areas))
     sim.weight = float(np.sum(sim.rho_a * sim.taper_lengths))
@@ -709,6 +721,9 @@ class EverittJenningsSolver:
     ) -> DownholeCard:
         """Convert a surface card to a downhole pump card.
 
+        Use finite paired vectors, positive speed, diameters and fluid
+        density, and optional nonnegative damping per stroke and section.
+
         Args:
             position: Surface position, m (conventional positive-up sense).
             load: Surface load, N.
@@ -724,6 +739,8 @@ class EverittJenningsSolver:
         Returns:
             The downhole card, plus the full displacement and load fields.
         """
+        pump_diameter = positive("pump_diameter", pump_diameter)
+        tubing_id = positive("tubing_id", tubing_id)
         if survey is None:
             survey = Survey.vertical(rods.total_length)
 
@@ -772,7 +789,7 @@ class EverittJenningsSolver:
                 window -= 1
             if window > self.smooth_order:
                 # Anchor the filter endpoints at bottom dead centre on a closed cycle.
-                start = int(np.argmax(sim.u[:-1]))
+                start = sim.dn_up
                 ordered = np.roll(dh_load[:-1], -start)
                 filtered = savgol_filter(np.append(ordered, ordered[0]), window, self.smooth_order)
                 dh_load[:-1] = np.roll(filtered[:-1], start)

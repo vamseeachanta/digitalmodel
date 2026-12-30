@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Optional, Sequence
 
+from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive
+
 from .card_metrics import CardMetrics, analyse_card
 from .constants import (
     ENVELOPE_MAX_VALID,
@@ -79,7 +81,7 @@ def _check_envelope(
     """Enforce the validity envelope. Returns advisory notes; raises to refuse."""
     notes: List[str] = []
 
-    geometry = (unit_geometry or "conventional").strip().lower().replace(" ", "_")
+    geometry = unit_geometry.strip().lower().replace(" ", "_")
     if geometry in UNSUPPORTED_UNIT_GEOMETRIES:
         raise ValidityError(
             f"pumping-unit geometry '{unit_geometry}' is not a Class I "
@@ -89,10 +91,7 @@ def _check_envelope(
             "analysed with them."
         )
     if geometry not in SUPPORTED_UNIT_GEOMETRIES:
-        notes.append(
-            f"pumping-unit geometry '{unit_geometry}' is unrecognised; "
-            "proceeding on the assumption it is Class I crank-balanced"
-        )
+        raise ValidityError(f"Unrecognised Class I geometry {unit_geometry!r}")
 
     if is_tapered and taper_factor is None:
         raise ValidityError(
@@ -153,6 +152,11 @@ def analyse(
 ) -> RodPumpAnalysis:
     """Run the full RP 11L analysis for one well.
 
+    All supplied measurements must be finite real numbers. Dimensions,
+    speed, density ratio, wave speed, taper properties and volume factor
+    must be positive. Pressures are signed, rate and overtravel nonnegative,
+    and runtime is in (0, 24] hours. Supply both card vectors or neither.
+
     Args:
         rod_diameter_in: Rod body diameter (top diameter for tapered strings).
         rod_length_ft: Total rod string length.
@@ -161,7 +165,8 @@ def analyse(
         plunger_diameter_in: Pump bore.
         fluid_level_ft: Submergence above a vertical pump at rod_length_ft.
             Pass None when supplying net_lift_ft directly.
-        net_lift_ft: Vertical distance below surface to the dynamic fluid level.
+        net_lift_ft: Dynamic fluid level below surface. Both lift and
+            submergence are bounded by zero and rod_length_ft, inclusive.
         taper_compliance_in_per_lb_ft: Sum of section length fractions times
             12/(EA), required with is_tapered and the mean rod weight.
         specific_gravity: Produced-fluid specific gravity.
@@ -181,6 +186,48 @@ def analyse(
     Raises:
         ValidityError: If the case falls outside the correlations' envelope.
     """
+    rod_length_ft = positive("rod_length_ft", rod_length_ft)
+    if (fluid_level_ft is None) == (net_lift_ft is None):
+        raise ValidityError("Supply exactly one of fluid_level_ft and net_lift_ft")
+    try:
+        if net_lift_ft is None:
+            submergence = in_range("fluid_level_ft", fluid_level_ft, 0, rod_length_ft)
+            net_lift_ft = rod_length_ft - submergence
+        else:
+            net_lift_ft = in_range("net_lift_ft", net_lift_ft, 0, rod_length_ft)
+    except (TypeError, ValueError) as exc:
+        raise ValidityError(str(exc)) from exc
+
+    rod_diameter_in = positive("rod_diameter_in", rod_diameter_in)
+    surface_stroke_in = positive("surface_stroke_in", surface_stroke_in)
+    strokes_per_minute = positive("strokes_per_minute", strokes_per_minute)
+    plunger_diameter_in = positive("plunger_diameter_in", plunger_diameter_in)
+    specific_gravity = positive("specific_gravity", specific_gravity)
+    tubing_pressure_psi = finite("tubing_pressure_psi", tubing_pressure_psi)
+    casing_pressure_psi = finite("casing_pressure_psi", casing_pressure_psi)
+    sonic_velocity_ft_s = positive("sonic velocity (sonic_velocity_ft_s)", sonic_velocity_ft_s)
+    overtravel_in = non_negative("overtravel_in", overtravel_in)
+    if not isinstance(is_tapered, bool):
+        raise ValidityError("is_tapered must be a boolean")
+    if not isinstance(unit_geometry, str) or not unit_geometry.strip():
+        raise ValidityError("unit_geometry must name a pumping-unit class")
+    if taper_factor is not None:
+        taper_factor = positive("taper_factor", taper_factor)
+    if rod_weight_lb_per_ft is not None:
+        rod_weight_lb_per_ft = positive("rod_weight_lb_per_ft", rod_weight_lb_per_ft)
+    if taper_compliance_in_per_lb_ft is not None:
+        taper_compliance_in_per_lb_ft = positive(
+            "taper_compliance_in_per_lb_ft", taper_compliance_in_per_lb_ft
+        )
+    if measured_rate_bpd is not None:
+        measured_rate_bpd = non_negative("measured_rate_bpd", measured_rate_bpd)
+    if runtime_hours_per_day is not None:
+        runtime_hours_per_day = in_range(
+            "runtime_hours_per_day", runtime_hours_per_day, 0, 24, low_inclusive=False
+        )
+    if formation_volume_factor is not None:
+        formation_volume_factor = positive("formation_volume_factor", formation_volume_factor)
+
     no_ = natural_frequency(rod_length_ft, sonic_velocity_ft_s)
     effective_taper = 1.0 if taper_factor is None else taper_factor
     no_prime = taper_adjusted_natural_frequency(no_, effective_taper)
@@ -192,12 +239,6 @@ def analyse(
 
     if is_tapered and (taper_compliance_in_per_lb_ft is None or rod_weight_lb_per_ft is None):
         raise ValidityError("A taper requires string compliance and mean rod weight")
-    if net_lift_ft is None:
-        if fluid_level_ft is None or not 0 <= fluid_level_ft <= rod_length_ft:
-            raise ValidityError("fluid_level_ft must lie between zero and vertical pump depth")
-        net_lift_ft = rod_length_ft - fluid_level_ft
-    elif fluid_level_ft is not None:
-        raise ValidityError("Supply only one of fluid_level_ft and net_lift_ft")
 
     string = analyse_rod_string(
         diameter_in=rod_diameter_in,
@@ -242,7 +283,13 @@ def analyse(
             )
 
     card = None
+    if (card_position_in is None) != (card_load_lb is None):
+        raise ValidityError("Supply both card_position_in and card_load_lb")
     if card_position_in is not None and card_load_lb is not None:
+        card_position_in = finite_values("card_position_in", card_position_in)
+        card_load_lb = finite_values("card_load_lb", card_load_lb)
+        if card_position_in.ndim != 1 or card_load_lb.ndim != 1:
+            raise ValidityError("Card measurements must be one-dimensional")
         card = analyse_card(
             card_position_in,
             card_load_lb,
