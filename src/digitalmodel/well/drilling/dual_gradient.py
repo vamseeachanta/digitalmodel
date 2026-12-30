@@ -413,9 +413,11 @@ class DualGradientScreen:
             grid.append(d)
             d += step_ft
         grid.append(td)
-        # merge in the supplied profile depths that fall inside the open hole
+        # merge in the supplied profile depths that fall inside the open hole,
+        # including those between the mud line and the first step (#7856 F3):
+        # the window is often narrowest just below the mud line.
         for dp in self.window.depths_ft:
-            if start <= dp <= td:
+            if self.mud_line_depth_ft < dp <= td:
                 grid.append(dp)
         grid = sorted(set(grid))
         return grid

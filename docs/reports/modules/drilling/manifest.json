@@ -1,11 +1,11 @@
 {
   "artifacts": {
     "README.md": "7c708a4a78ce3b539e95dc6b366356009437c59c078629a81bd393b5cbb99f5c",
-    "changes.json": "d840f83884ce22a8a782b12fa74f952342bbab7c551d315b59f5af6e17893e32",
-    "index.html": "e46ca8bf620ff657f9e37bb2ffa843bdee931a4559ec1ae40b99f790e9252ba0",
+    "changes.json": "1e45b3a2c3922ae0b90c38953ff2be614c0cc8772f9b9e670676ebd92145edbb",
+    "index.html": "2143048825bf7561b7282103d53a9b0e2d7f1a4172b3459e7c6a779ea594add8",
     "results.json": "e7bc58b37ec765419f2e636e560215e079d91dff0f0499de1633180a18264fe4"
   },
-  "config_sha256": "c56ba4b2ad0e445df00cabae6f7cd1a90aab2a8be5edade4a5f8f03e28eadc82",
+  "config_sha256": "02d1857263e325004d7d9c26c3a9d99d993ba7c8f7803157644e06c64a7a5442",
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reusable/report_from_config.py",
   "generator_sha256": "9c3bd6681a2cf492b3cccd9ca958a6b78702f03651e26fff2481d0074954ee17",
@@ -24,7 +24,7 @@
     "src/digitalmodel/well/drilling/__init__.py": "d427ed28e4c5370097b309b9db7f9877665404372517e2160edc5ad6d9619eed",
     "src/digitalmodel/well/drilling/casing_seats.py": "41664d258fa704555a01586dadf8f0665e4dc15c4ea534507c55f89ab2da5771",
     "src/digitalmodel/well/drilling/cementing.py": "ae5fd9257106f997442f89e0d55b63865b0c33e15d75ccbcbc3ad361b9a36c04",
-    "src/digitalmodel/well/drilling/dual_gradient.py": "b2fa737c24ddd9efd66f75c077698ee929fdfa061c15cd5f7682570f05ce64aa",
+    "src/digitalmodel/well/drilling/dual_gradient.py": "e3c14f3fb540584fb8c46a69b54ebca8af75e0b8625b822dd18ff1c4fff45118",
     "src/digitalmodel/well/drilling/hydraulics.py": "296aa6f8d2cfe9f234eee31aa210655b6204643b8d028c5c97146b2cedf4d3f5",
     "src/digitalmodel/well/drilling/masp.py": "df39bf6cc1cccf7b87c286fc8f592d336e41c98ef379132e6de9fe2b3b79a00f",
     "src/digitalmodel/well/drilling/rig_calcs.py": "a4495dfc7f7efe171bffefb8d6b4b3ba5a09d29f1d21d2ca44221abacb01ad53",
