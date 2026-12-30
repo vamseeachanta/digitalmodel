@@ -33,5 +33,10 @@
     "change": "Record the two-surface connector stress envelope, seal inputs, welded-bore end-cap thrust and optional bend radius check.",
     "date": "2026-12-30",
     "revision": "G"
+  },
+  {
+    "change": "Point the inventory links to main commit e1763010, which holds the reviewed package files. The worked results are unchanged.",
+    "date": "2026-12-30",
+    "revision": "H"
   }
 ]

@@ -140,9 +140,14 @@ def test_reviewed_baseline_survives_squash(report):
         sources[pack] = "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d"
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
     # Pin the reviewed dependencies independently of the rebuilt manifests.
+    # Subsea trees and connectors was reviewed after the shared limits update.
     # Process diagrams was reviewed again after the validator correction (#9383).
     sources[changed] = {
-        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+        "src/digitalmodel/common/limits.py": (
+            "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+            if report == "subsea_trees_connectors" else
+            "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+        ),
         "src/digitalmodel/common/validate.py": (
             "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835"
             if report == "process_diagrams" else
