@@ -7,7 +7,14 @@ Uses only Phase 1 modules (no external spatial libraries required).
 
 from __future__ import annotations
 
+from math import isfinite
+
 from .geometry import GeoBoundingBox, GeoPoint
+
+
+def _check_radius(radius_m: float) -> None:
+    if not isfinite(radius_m) or radius_m < 0:
+        raise ValueError("radius_m must be finite and nonnegative")
 
 
 class SpatialQuery:
@@ -67,6 +74,7 @@ class SpatialQuery:
             List of ``(point, distance_meters)`` pairs sorted by distance
             ascending.
         """
+        _check_radius(radius_m)
         results: list[tuple[GeoPoint, float]] = []
         for p in points:
             d = origin.distance_to(p)
@@ -153,6 +161,10 @@ class SpatialQuery:
         bool
             ``True`` if the boxes overlap (including touching edges).
         """
+        for box in (bbox1, bbox2):
+            if (not all(map(isfinite, (box.min_x, box.min_y, box.max_x, box.max_y)))
+                    or box.min_x > box.max_x or box.min_y > box.max_y):
+                raise ValueError("bounding box requires finite, ordered bounds")
         if bbox1.max_x < bbox2.min_x or bbox2.max_x < bbox1.min_x:
             return False
         if bbox1.max_y < bbox2.min_y or bbox2.max_y < bbox1.min_y:
@@ -185,6 +197,7 @@ class SpatialQuery:
 
         import pandas as pd
 
+        _check_radius(radius_m)
         keep: list[bool] = []
         for _, row in layer.data.iterrows():
             pt = GeoPoint(

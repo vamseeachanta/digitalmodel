@@ -99,6 +99,33 @@ def _edit(tmp_path, index, field, value):
     return directory
 
 
+def test_bsr_can_move_farther_from_the_host_than_its_initial_span(tmp_path):
+    cases = expand_cases(_edit(tmp_path, 2, "host_x_m", 50))
+    assert len(cases) == 22
+    # #3950 geometry with a 50 m span. Independent bisection on tether tilt
+    # balances H = V tan(tilt), with span = 2a asinh(sqrt(L²-rise²)/(2a)).
+    # Offset (m) and tension (kN) at 0.9, 1.0 and 1.1 uplift, then one SCR off.
+    expected = [
+        (-94.386, 4389.778), (-80.062, 5284.496), (-69.429, 6180.928),
+        (-60.255, 5241.328), (-52.111, 6139.514), (-45.885, 7038.221),
+    ]
+    row = [case for case in cases if case["sources"]["row_id"] == "bsr-1500m"]
+    for case, (offset, kn) in zip(row, expected, strict=True):
+        assert case["missed_limits"] == []
+        assert case["hand_checks"]["offset_m"] == pytest.approx(offset, abs=0.0005)
+        assert case["hand_checks"]["tension_n"] == pytest.approx(kn * 1000, abs=0.5)
+
+
+def test_bsr_brackets_before_the_jumper_goes_taut():
+    row = list(records())[2]
+    inputs = dict(**row["inputs"], **row["limits"])
+    inputs.update(host_x_m=50, jumper_length_m=207)
+    # Same independent tilt balance as above. At -3.5 m the chord already
+    # exceeds 207 m, but the equilibrium still has 0.043 m of slack.
+    result = solve_equilibrium(inputs, 0, 1)
+    assert result["offset_m"] == pytest.approx(-3.193219, abs=0.000001)
+
+
 @pytest.mark.parametrize("bad", BAD)
 @pytest.mark.parametrize("index,field", [(0, "can_height_m"), (2, "uplift_n")])
 def test_invalid_numbers(tmp_path, index, field, bad):

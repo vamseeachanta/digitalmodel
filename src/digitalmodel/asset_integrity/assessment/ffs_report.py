@@ -859,8 +859,9 @@ class FFSReport:
             f"<tr><td>Level 2 Verdict</td>"
             f"<td colspan='2'><strong>{html.escape(l2_verdict)}</strong></td></tr>\n"
             "</table>\n"
-            "<p class='disclaimer'>RSF calculated per API 579-1/ASME FFS-1 2021 Part 5 §5.4.2.2 "
-            "(LML) or Part 4 §4.4.2 (GML). RSFa is the supplied assessment criterion.</p>\n"
+            "<p class='disclaimer'>Level 2 screening models refer to API 579-1/ASME FFS-1 "
+            "(2021) Part 4 §4.4.3 (GML) and Part 5 §5.4.3 (LML). Clause correspondence "
+            "is assumed. RSFa is the supplied assessment criterion.</p>\n"
             "</div>\n"
         )
 
@@ -915,7 +916,7 @@ class FFSReport:
                 "&#8730;(1+0.48&#955;&#178;), &#955;=1.285L_a/&#8730;(Dt_c)",
                 "API 579 Tbl 4.4",
             ),
-            ("RSF LML", "R_t/(1&#8722;(1&#8722;R_t)/M_t)", "API 579 §5.4.2.2"),
+            ("RSF LML", "R_t/(1&#8722;(1&#8722;R_t)/M_t)", "API 579 §5.4.3 (assumed)"),
         ]
         std_table = (
             "<table><tr><th>Standard</th><th>Edition</th><th>Application</th></tr>"

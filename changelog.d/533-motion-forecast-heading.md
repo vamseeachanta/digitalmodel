@@ -1,0 +1,1 @@
+- The motion forecast report now compares roll in head seas (180°) with beam seas (90°). The demonstration vessel's ratio remains 1.

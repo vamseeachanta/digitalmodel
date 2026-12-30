@@ -35,8 +35,8 @@
  "refine_capped": true,
  "max_cells": 300000,
  "build_seconds": {
-  "base": 17.300984211000014,
-  "refined": 96.22174646799999
+  "base": 32.94264134399998,
+  "refined": 180.80471778399993
  },
  "fixed_inputs": {
   "D_over_t": 20.0,
@@ -149,13 +149,13 @@
  },
  "file_bytes": {
   "csv": 284606189,
-  "meta": 3955,
+  "meta": 3952,
   "parquet": 33538760
  },
  "timing": {
   "points": 1000,
-  "lookup_us": 131.84389600007762,
-  "direct_call_us": 211.53792999996313,
+  "lookup_us": 393.4512399999903,
+  "direct_call_us": 1057.6292679999142,
   "points_across_a_flag_boundary": 412,
   "rel_error_overbend_strain_median": 0.002069694560664195,
   "rel_error_overbend_strain_p99": 0.009270533063642644,

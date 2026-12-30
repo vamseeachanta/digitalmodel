@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="526fc27ab35a90b53ada13423e82a20e36202895",
+    reviewed_revision="500e789be6c7e7b3e87af312947fa8967c471b71",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -42,9 +42,9 @@ SPEC = kit.ReportSpec(
               "it is to be rebound to the merge commit on main."},
              {"revision": "D", "date": "2026-12-26", "change":
               "Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = "
-              "2300, transitional to 4000, turbulent above) and warns, in its result and in the routed "
-              "workflow summary, for a Darcy-Weisbach run in the transition range, where the turbulent "
-              "Swamee-Jain factor is used. No reported value changes: the worked Darcy-Weisbach run is "
+              "2300, transitional for 2300 ≤ Re < 4000, turbulent for Re ≥ 4000) and warns, in its result and in the routed "
+              "workflow summary, for a Darcy-Weisbach run in the transition range, where a positive effective length "
+              "uses the turbulent Swamee-Jain factor. No reported value changes: the worked Darcy-Weisbach run is "
               "at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is "
               "to be rebound to the merge commit on main."},
              {"revision": "E", "date": "2026-12-26", "change":
@@ -79,7 +79,23 @@ SPEC = kit.ReportSpec(
               "outer spaces, ProtectedArea refuses a blank or non-text name, and concentrate_quantity "
               "compares the governing records. The reviewed revision is 526fc27a, the pull request's "
               "merge of main that holds this fix and the #8824 sources; it is to be rebound to the "
-              "merge commit on main. No reported value changes."}],
+              "merge commit on main. No reported value changes."},
+             {"revision": "J", "date": "2026-12-27", "change":
+              "FIX 081 applies the monitor minimum and corrects its source and the other deck rate "
+              "references. It checks injection, hose duration, solution density and duplicate "
+              "category or library keys. Inline criteria keep the monitor minimum; injection is "
+              "checked at the rated concentration when none is given and is not qualified when "
+              "neither is known; the FSS deck notes state both 30 min conditions of paragraph "
+              "2.2.1.3; inline criterion keys and area criterion references must be text, so YAML 1 "
+              "and \"1\" cannot select each other. Reported injection may differ by up to 1% from the required rate. "
+              "The higher rate governs capacity. The synthetic duties are unchanged."},
+             {"revision": "K", "date": "2026-12-27", "change":
+              "Corrects both Darcy regime boundaries and the warning at zero effective length. "
+              "The router checks the lowest alternative flow including hoses against the "
+              "proportioner minimum and requires nonblank hydraulic node identifiers. "
+              "Numbered nodes are valid. An omitted pump node defaults to PUMP. "
+              "The worked example values are unchanged. The reviewed revision is the merge commit "
+              "of the pull request and will need rebinding after merge."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
@@ -322,7 +338,7 @@ def sections(data):
             ("FP-D", "3000 L/min at 140 m; power gen-3, room-D, caisson-4", "Synthetic"),
             ("Criteria library", "rows deck 6.5 L/min/m², 10 min and spill 4.1 L/min/m², 15 min; deck selected for 300 m²", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[Z] The area flow is the area times the application rate, and the solution volume is that flow times the discharge time. Under the max policy, the largest area flow governs and the hose flow is added on top. The concentrate is the largest area volume plus the hose flow × count × duration, times the concentration; the reserve is a percentage of that base. The injection rate is the design flow times the concentration. Utilisation is the design flow divided by the proportioner's maximum. The Hazen-Williams loss is h = 10.67 L Q^1.852 / (C^1.852 d^4.87), with Q in m³/s and d in m. The Darcy-Weisbach loss uses the Swamee-Jain friction factor 0.25 / log₁₀(ε/(3.7 d) + 5.74/Re^0.9)². The pressure head is p / (ρ g) with g = 9.80665 m/s². [P] A pump system qualifies when f × Q_demand ≤ Q_i and H_demand ≤ H_i, with Q_i the flow it delivers at H_i. Two systems are independent when they differ in every declared common-mode category (here power, fire area and suction). The screen returns the largest pairwise-independent set of qualifying systems; the requirement is met when that set holds at least N systems. [L] The library loader reads a YAML file of cited rows, refuses a row without standard, edition and clause, and returns the row named by key as a <code>FoamCriterion</code>.</p>",
+        "<p>[Z] Area flow is the larger of the criterion minimum and area times application rate. Solution volume is that flow times discharge time. Under the max policy, the largest area flow governs and the hose flow is added on top. The concentrate is the largest area volume plus the hose flow × count × duration, times the concentration; the reserve is a percentage of that base. The injection rate is the design flow times the concentration. Utilisation is the design flow divided by the proportioner's maximum. The Hazen-Williams loss is h = 10.67 L Q^1.852 / (C^1.852 d^4.87), with Q in m³/s and d in m. The Darcy-Weisbach loss uses the Swamee-Jain friction factor 0.25 / log₁₀(ε/(3.7 d) + 5.74/Re^0.9)². The pressure head is p / (ρ g) with g = 9.80665 m/s². [P] A pump system qualifies when f × Q_demand ≤ Q_i and H_demand ≤ H_i, with Q_i the flow it delivers at H_i. Two systems are independent when they differ in every declared common-mode category (here power, fire area and suction). The screen returns the largest pairwise-independent set of qualifying systems; the requirement is met when that set holds at least N systems. [L] The library loader reads a YAML file of cited rows, refuses a row without standard, edition and clause, and returns the row named by key as a <code>FoamCriterion</code>.</p>",
         "<p>[H1] Helideck: 300 × 6.5 = 1950 L/min. Drill floor: 400 × 6.5 = 2600 L/min, which governs. Hose: 2 × 400 = 800 L/min. Design flow: 2600 + 800 = 3400 L/min. Under the sum policy: 1950 + 2600 + 800 = 5350 L/min.</p>"
         "<p>[H2] The largest area volume is 2600 × 15 = 39 000 L, which gives 39 000 × 0.03 = 1170 L of concentrate. Hose: 800 × 20 × 0.03 = 480 L. The base is 1650 L, the reserve is 1650 L and the total is 3300 L. Injection: 3400 × 0.03 = 102 L/min.</p>"
         "<p>[H3] 3400 lies in [500, 4000] L/min and 102 ≤ 150 L/min. Utilisation: 3400/4000 = 85 %.</p>"
@@ -338,7 +354,7 @@ def sections(data):
         "<p>F3 (fixed). <code>hazen_williams_headloss_m</code>, <code>PipeRun</code>, <code>Terminal</code> and <code>Pump</code> accepted NaN and infinite inputs; <code>darcy_weisbach_headloss_m</code> already refused them. They now raise <code>ValueError</code>.</p>"
         f"<p>F4 (corrected, revision C). <code>concentrate_quantity</code> took the hose streams as a separate argument, although <code>foam_demand</code> already counted their flow. When the list was left out, the total was 2340.000 L instead of 3300.000 L, with no warning. It now takes <code>demand.hose_streams</code> when none are passed ({c['total_hose_list_defaulted_F4_l']:.3f} L here) and refuses a list that differs from them. Tests [T] fail on the revision before the fix.</p>"
         f"<p>F5 (corrected, revision C). Under the max policy, the demand uses the area with the largest flow, but the concentrate uses the area with the largest volume. When these were different areas, the design flow and the stored concentrate described different fire scenarios and nothing reported it. <code>ConcentrateResult</code> now names the volume-governing area in <code>concentrate_area</code> ({c['concentrate_area_F5']} here) and returns a warning when it differs from <code>demand.governing_area</code>; the deck gives {len(c['warnings_F5'])} warnings. Tests [T].</p>"
-        "<p>F6 (flagged, revision D). <code>darcy_weisbach_headloss_m</code> applies the turbulent Swamee-Jain factor from Re = 2300 upwards, so it covered the transition range without a flag. The loss is unchanged, since no transition correlation is held. <code>solve_tree_network</code> now gives each run its regime (<code>darcy_weisbach_regime</code>: laminar below Re = 2300, transitional to 4000, turbulent above, the limits of <code>process_piping.hydraulics</code>) and a warning for each Darcy-Weisbach run in the transition range. Tests [T6] fail on the revision before the fix.</p>"
+        "<p>F6 (flagged, revision D). <code>darcy_weisbach_headloss_m</code> uses the turbulent Swamee-Jain factor for Re ≥ 2300 on runs with positive effective length. A zero effective length gives zero loss without applying a friction factor. <code>solve_tree_network</code> now gives each run its regime (<code>darcy_weisbach_regime</code>: laminar below Re = 2300, transitional for 2300 ≤ Re &lt; 4000, turbulent for Re ≥ 4000, the limits of <code>process_piping.hydraulics</code>) and a warning for each Darcy-Weisbach run in the transition range. Tests [T6] fail on the revision before the fix.</p>"
         f"<p>F7 (corrected, revision E). <code>independent</code> and <code>screen_pump_redundancy</code> compared common-mode identifiers byte for byte, so one generator written gen-1 and Gen-1, or gen 1 and gen  1, was read as two sources. The screen then counted both systems on it, a result on the unsafe side: here it counted 3 independent systems where {len(pr['independent_set'])} are. Identifiers are now matched with case and inner spacing ignored, and the spelling given is kept for display. Different names for one source (gen-1 and main generator) are still read as different; the caller must use one name per source. Tests [T7] fail on the revision before the fix.</p>"
         "<p>F8 (corrected, revision F). <code>load_criteria_library</code> read the YAML with the safe loader, which keeps the last of two entries under one key. An edit that repeated a key therefore replaced a cited rate with no error. The loader now refuses a key written twice and names its line. Tests [T8].</p>"
         "<p>F9 (corrected, revision F). The rate and time went through <code>float()</code>, so a YAML boolean (true, yes, on) loaded as 1.0 and a quoted string as a number. Both are now refused; an integer is still accepted. Tests [T8].</p>"
