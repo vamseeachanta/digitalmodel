@@ -1,5 +1,7 @@
 """Synthetic hand checks for field actions and pit population boundaries."""
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -147,3 +149,101 @@ def test_negative_infinity_is_not_measured_severe_loss():
     result = field(pd.DataFrame(np.full((5, 5), 0.5)), rsf=-np.inf)
     assert result.status == "ESCALATE"
     assert result.confidence == "low"
+
+
+def test_masked_cells_cannot_supply_background():
+    # The only background reading is hidden. There is one measured pit wall.
+    block = dict(GEOMETRY, row_spacing_in=1.0,
+                 grid=np.ma.array([[0.4, 0.5]], mask=[[False, True]]))
+    with pytest.raises(ValueError, match="grid"):
+        pitting.router(dict(basename="test", pitting_assessment=block))
+
+
+@pytest.mark.parametrize("extra", [{}, {"grid": [[0.4, pd.NA]]}])
+def test_workflow_requires_a_complete_grid(extra):
+    block = dict(GEOMETRY, row_spacing_in=1.0, **extra)
+    with pytest.raises(ValueError, match="grid"):
+        pitting.router(dict(basename="test", pitting_assessment=block))
+
+
+@pytest.mark.parametrize("grid", [None, [], np.array([[0.4, 0.5]])])
+def test_pit_characterization_requires_a_dataframe(grid):
+    with pytest.raises(ValueError, match="grid"):
+        pitting.characterize_pit_field(grid, 0.5)
+
+
+@pytest.mark.parametrize("index", [[False, True], [False, 1]])
+def test_boolean_labels_cannot_establish_axial_inches(index):
+    grid = pd.DataFrame([[0.4, 0.5]] * 2, index=index)
+    result = pitting.assess_pitting(grid, **GEOMETRY)
+    assert result["characterization"].row_spacing_source == "assumed_unit_spacing"
+    assert result["level2"]["verdict"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("change", [
+    dict(t_min_pit_in=True), dict(t_avg_pit_in=True), dict(t_min_pit_in=None),
+    dict(t_avg_pit_in=0.2),  # a mean below the 0.400 in minimum is impossible
+    dict(t_min_pit_in=0.46, t_avg_pit_in=0.46),  # above the 0.450 in pit cutoff
+])
+@pytest.mark.parametrize("level", [1, 2])
+def test_pit_strength_requires_ordered_numeric_walls(change, level):
+    char = pitting.characterize_pit_field(pd.DataFrame([[0.4, 0.5]]), 0.5, row_spacing_in=1.0)
+    with pytest.raises((TypeError, ValueError), match="pit_in"):
+        if level == 1:
+            pitting.screen_pitting_level1(replace(char, **change), t_min_in=0.3)
+        else:
+            pitting.assess_pitting_level2_equivalent_lta(replace(char, **change), **GEOMETRY)
+
+
+@pytest.mark.parametrize("change", [
+    dict(pitted_region_length_in=0.1), dict(pitted_region_row_count=0),
+    dict(pitted_region_row_count=True), dict(pitted_region_row_count=1.5),
+    dict(pitted_region_row_count=None),
+])
+def test_pit_extent_must_match_rows_times_pitch(change):
+    char = pitting.characterize_pit_field(pd.DataFrame([[0.2, 0.5]] * 2), 0.5, row_spacing_in=5.0)
+    # L = 2 x 5 = 10 in. M = sqrt(1 + 0.48 (1.285 L)^2 / (11.4 x 0.300)).
+    # Rt = 2/3. RSF = Rt / (1 - (1 - Rt) / M).
+    control = pitting.assess_pitting_level2_equivalent_lta(char, **GEOMETRY)
+    assert control["rsf"] == pytest.approx(0.715149927)
+    with pytest.raises(ValueError, match="pitted_region"):
+        pitting.assess_pitting_level2_equivalent_lta(replace(char, **change), **GEOMETRY)
+
+
+def _evaluate_field(grid, first, second):
+    return MeasurementSufficiency().evaluate(
+        grid, nominal_wt_in=0.5, assessment_type="GML",
+        level1_result=first, level2_result=second,
+    )
+
+
+def test_masked_reading_cannot_complete_the_sample():
+    grid = np.ma.array(np.full((3, 5), 0.5))
+    grid[0, 0] = np.ma.masked  # 15 - 1 = 14, below the minimum of 15
+    with pytest.raises(ValueError, match="grid"):
+        _evaluate_field(grid, dict(verdict="ACCEPT", margin_in=0.2), dict(rsf=1.0, rsf_a=0.9))
+
+
+@pytest.mark.parametrize("first,second", [(None, dict(rsf=1.0, rsf_a=0.9)), ({}, None)])
+def test_missing_assessment_records_are_rejected(first, second):
+    with pytest.raises(ValueError, match="level[12]_result"):
+        _evaluate_field(pd.DataFrame(np.full((5, 5), 0.5)), first, second)
+
+
+@pytest.mark.parametrize("change", [
+    dict(t_min_in=True), dict(t_min_in=np.nan), dict(t_min_in="0.3"),
+    dict(t_min_in=-0.1), dict(t_mm_in=None), dict(t_mm_in=0),
+    dict(t_mm_in=0.29),  # 0.290 - 0.300 = -0.010 in, contradicts ACCEPT
+    dict(t_min_in=0.49),  # 0.500 - 0.490 = 0.010 in, below UT tolerance
+])
+def test_accepted_wall_must_support_reported_margin(change):
+    first = dict(verdict="ACCEPT", t_mm_in=0.5, t_min_in=0.3, margin_in=0.2)
+    with pytest.raises(ValueError, match="t_min_in|t_mm_in|margin_in"):
+        _evaluate_field(pd.DataFrame(np.full((5, 5), 0.5)), first | change, dict(rsf=1.0, rsf_a=0.9))
+
+
+@pytest.mark.parametrize("verdict", ["FAIL_LEVEL_2", "not evaluated", None, True])
+def test_explicit_nonpass_cannot_authorize_demobilisation(verdict):
+    grid = pd.DataFrame(np.full((5, 5), 0.5))
+    result = field(grid, level2=dict(rsf=1.0, rsf_a=0.9, verdict=verdict))
+    assert result.status == "ESCALATE"

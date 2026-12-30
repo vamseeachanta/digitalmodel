@@ -12,6 +12,8 @@ def numeric_grid(grid):
     import numpy as np
     import pandas as pd
 
+    if np.ma.isMaskedArray(grid) and np.ma.is_masked(grid):
+        raise ValueError("grid must not contain masked readings")
     raw = grid.to_numpy() if isinstance(grid, pd.DataFrame) else np.asarray(grid, dtype=object)
     if pd.api.types.infer_dtype(raw.ravel(), skipna=True) not in {
         "integer", "floating", "mixed-integer-float", "decimal", "empty",
@@ -19,7 +21,7 @@ def numeric_grid(grid):
         raise ValueError("grid readings must be numeric measurements, not strings or booleans")
     if isinstance(grid, pd.DataFrame):
         return grid.to_numpy(dtype=float, na_value=np.nan)
-    return raw.astype(float, copy=False)
+    return np.where(pd.isna(raw), np.nan, raw).astype(float, copy=False)
 
 
 def finite_number(block: dict, key: str, *, default=None, positive=True) -> float:

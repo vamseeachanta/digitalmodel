@@ -74,7 +74,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from numbers import Real
+from numbers import Integral, Real
 from typing import Optional
 
 import numpy as np
@@ -198,6 +198,8 @@ def _row_spacing(
         return 1.0, "assumed_unit_spacing"
     if coordinate_origin != SUPPLIED_COORDINATES and _is_default_unit_range(index):
         return 1.0, "assumed_unit_spacing"
+    if any(isinstance(label, (bool, np.bool_)) for label in index):
+        return 1.0, "assumed_unit_spacing"
     try:
         coordinates = np.asarray(index, dtype=float)
     except (TypeError, ValueError):
@@ -272,6 +274,8 @@ def characterize_pit_field(
     pit_threshold_fraction = _v.in_range(
         "pit_threshold_fraction", pit_threshold_fraction, 0.0, 1.0, low_inclusive=False,
     )
+    if not isinstance(grid_df, pd.DataFrame):
+        raise ValueError("grid_df must be a DataFrame with axial row labels")
     values = numeric_grid(grid_df)
     valid = np.isfinite(values)
     n_valid = int(valid.sum())
@@ -479,6 +483,15 @@ def _net_pit_walls(c: PitFieldCharacterization, fca_in: float) -> tuple[float, f
     if (isinstance(fca_in, (bool, np.bool_)) or not isinstance(fca_in, Real)
             or not math.isfinite(fca_in) or fca_in < 0):
         raise ValueError("fca_in must be nonnegative and finite")
+    # Only an unobserved field has no minimum or mean wall.
+    if c.pit_count or c.total_valid_cells:
+        _v.non_negative("characterization.t_min_pit_in", c.t_min_pit_in)
+        _v.non_negative("characterization.t_avg_pit_in", c.t_avg_pit_in)
+        if not within_limit(c.t_min_pit_in, c.t_avg_pit_in):
+            raise ValueError("t_min_pit_in cannot exceed t_avg_pit_in")
+    if c.pit_count and (c.t_min_pit_in >= c.pit_threshold_in
+                        or not within_limit(c.t_avg_pit_in, c.pit_threshold_in)):
+        raise ValueError("t_min_pit_in and t_avg_pit_in must represent readings below the pit threshold")
     net_min = c.t_min_pit_in - fca_in
     if math.isclose(c.t_min_pit_in, fca_in, rel_tol=1e-9):
         net_min = 0.0
@@ -515,10 +528,6 @@ def screen_pitting_level1(
     """
     _v.positive("t_min_in", t_min_in)
     _v.in_range("rt_min", rt_min, 0.0, 1.0, low_inclusive=False)
-    if characterization.t_avg_pit_in < 0:  # NaN: no pit observed
-        raise ValueError(f"characterization.t_avg_pit_in must be >= 0, got {characterization.t_avg_pit_in}")
-    if characterization.t_min_pit_in < 0:  # NaN: no pit observed
-        raise ValueError(f"characterization.t_min_pit_in must be >= 0, got {characterization.t_min_pit_in}")
     _v.positive("characterization.nominal_wt_in", characterization.nominal_wt_in)
     _v.non_negative("characterization.pit_count", characterization.pit_count)
     c = characterization
@@ -624,7 +633,13 @@ def assess_pitting_level2_equivalent_lta(
             "applicability": applicability,
         }
 
-    n_rows = max(int(c.pitted_region_row_count), 1)
+    n_rows = c.pitted_region_row_count
+    if isinstance(n_rows, bool) or not isinstance(n_rows, Integral) or n_rows < 1:
+        raise ValueError("pitted_region_row_count must be a positive integer")
+    pitch = _v.positive("row_spacing_in", c.row_spacing_in)
+    length = _v.positive("pitted_region_length_in", c.pitted_region_length_in)
+    if not math.isclose(length, n_rows * pitch, rel_tol=1e-9):
+        raise ValueError("pitted_region_length_in must equal pitted_region_row_count times row_spacing_in")
     # Equivalent LTA grid: uniform effective thickness over the pitted-region
     # axial extent. Explicit pitch preserves even a single physical row's
     # extent without inferring geometry from a one-index grid.

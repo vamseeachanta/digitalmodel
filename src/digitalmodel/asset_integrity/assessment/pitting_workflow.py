@@ -37,7 +37,7 @@ def _read_input(block):
         raise ValueError("RSFa, rt_min and pit threshold must be in (0, 1]")
     if threshold != DEFAULT_PIT_THRESHOLD_FRACTION:
         raise ValueError("Workflow pit population threshold is fixed at the existing default")
-    values = numeric_grid(block["grid"])
+    values = numeric_grid(block.get("grid"))
     if (values.ndim != 2 or not values.size or not np.isfinite(values).all()
             or np.any(values <= 0) or np.any(values > wt)):
         raise ValueError("grid must be rectangular finite remaining thickness in (0, WT]")

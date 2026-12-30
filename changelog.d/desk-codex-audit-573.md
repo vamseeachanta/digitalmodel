@@ -1,0 +1,1 @@
+- Asset integrity screening rejects masked readings and inconsistent pit geometry, withholds pit strength based on Boolean row labels, and checks wall margins and Level 2 verdicts before field clearance.

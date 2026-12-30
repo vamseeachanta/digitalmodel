@@ -33,6 +33,7 @@ small) and common UT practice; they are configurable, not code mandates.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 import math
 from numbers import Integral, Real
@@ -142,6 +143,10 @@ class MeasurementSufficiency:
         atype = assessment_type.upper().strip() if isinstance(assessment_type, str) else ""
         if atype not in {"GML", "LML", "PITTING"}:
             raise ValueError("assessment_type must be GML, LML or PITTING")
+        if not isinstance(level1_result, Mapping):
+            raise ValueError("level1_result must be a mapping")
+        if not isinstance(level2_result, Mapping):
+            raise ValueError("level2_result must be a mapping")
         arr = numeric_grid(grid_df)
         readings = arr[~np.isnan(arr)]
         if not np.isfinite(readings).all() or (readings < 0).any():
@@ -185,8 +190,16 @@ class MeasurementSufficiency:
         # margin_in = t_mm - t_min; a Level 1 ACCEPT with a negative margin
         # is contradictory and cannot support sufficiency (#3279 A17).
         # Rounding of a wall exactly at t_min is not a contradiction.
-        t_mm, t_min = level1_result.get("t_mm_in"), level1_result.get("t_min_in")
-        at_limit = None not in (t_mm, t_min) and within_limit(t_min, t_mm)
+        at_limit = False
+        if l1_pass:
+            for key in ("t_mm_in", "t_min_in"):
+                if key in level1_result:
+                    _positive_real(level1_result[key], f"level1_result['{key}']")
+            if "t_mm_in" in level1_result and "t_min_in" in level1_result:
+                t_mm, t_min = level1_result["t_mm_in"], level1_result["t_min_in"]
+                at_limit = math.isclose(t_min, t_mm, rel_tol=1e-9)
+                if not math.isclose(t_mm, t_min + margin_in, rel_tol=1e-9):
+                    raise ValueError("level1_result margin_in must equal t_mm_in minus t_min_in")
         if l1_pass and margin_in < 0.0 and not at_limit:
             raise ValueError(
                 "level1_result verdict ACCEPT contradicts margin_in="
@@ -294,6 +307,13 @@ class MeasurementSufficiency:
         if level2_result.get("verdict") == "NOT_EVALUATED":
             return unevaluated_strength()
         if l1_pass and within_limit(rsf_a, rsf):
+            if level2_result.get("verdict", "ACCEPT") != "ACCEPT":
+                return SufficiencyResult(
+                    status="ESCALATE", confidence="low", metrics=metrics,
+                    reasons=["Level 2 verdict does not confirm the passing RSF."],
+                    actions=[SufficiencyAction("escalate_level_2", "office / engineering review",
+                                               "resolve conflicting Level 2 results")],
+                )
             comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(
                 "Grid coverage and scatter are adequate and Level 1 passes with margin "
