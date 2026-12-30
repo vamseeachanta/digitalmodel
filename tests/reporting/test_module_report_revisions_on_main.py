@@ -190,12 +190,11 @@ def test_reviewed_baseline_survives_squash(report):
         changed = "src/digitalmodel/common/limits.py"
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
     # Pin the reviewed dependencies independently of the rebuilt manifests.
-    # Process diagrams and pipelay now cite main revisions after the respective
-    # validator and agent pack corrections.
+    # Assessment and pipelay both postdate the limits.py change in #8946.
     sources[changed] = {
         "src/digitalmodel/common/limits.py": (
             "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
-            if report == "pipelay" else
+            if report in {"assessment", "pipelay"} else
             "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
         ),
         "src/digitalmodel/common/validate.py": (
@@ -207,3 +206,62 @@ def test_reviewed_baseline_survives_squash(report):
             "b62485b7be6ce18673a90687f7239d50c95f235a7e5ab9ba70ff1828b2fd84b0",
     }[changed]
     assert holds(git, revision, sources)
+
+
+def test_replacement_commits_hold_pre_rebind_sources():
+    """Replay #9622 against the original manifests, independent of later rebuilds.
+
+    The parachute and passing-ship report tests and the passing-ship builder
+    embed the revision. Use their digests from before the pin was replaced.
+    """
+    git = kit()._git
+    before = "12a3f79f1d7d99b680d3f16165a4261b81b90a8c"
+    shared = "4ee637112ffa856e418b14085de19a95ab8ba9dd"
+    modules = {
+        "assessment": "9c76f392a75cf3994c3e07500991b6e51b0b48af",
+        "fatigue": "13233f892e8880f3adc4f145e8d87bb240929c11",
+        "fatigue_apps": "7a34822b678612844be986d2b438be186d7239b5",
+        "foam_system": "490a90528f5e1ad65b1ad747a1e99f600d37ebcd",
+        "hull_library": "3c5c562bb424cc8023932c8d990c1c202c1e91a6",
+        "marine_analysis": "a78abfd0f108a2a527bbb3c65d3f9bb3a937fe6d",
+        "parachute": shared,
+        "parametric_hull_analysis": shared,
+        "passing_ship": shared,
+        "pipe_capacity": shared,
+        "pipelay": "fe4bb075bdc4083a4575e97f42841e3a53be3b15",
+        "technical_safety": "0eb09a54e4bf1487f5ed4da506405fb387fe5e71",
+    }
+    utility = "scripts/risers/analytical_riser_regression.py"
+    audit_name = Path(utility).stem.replace("_", "-")
+    audit_path = f"docs/audits/{audit_name}.json"
+    riser = "c1f5bccbe222afa7404f33655c406225089b464f"
+    assert git("merge-base", "--is-ancestor", before, MAIN).returncode == 0
+    for revision in {*modules.values(), riser}:
+        assert git("merge-base", "--is-ancestor", revision, before).returncode == 0, revision
+
+    for name, revision in modules.items():
+        path = f"docs/reports/modules/{name}/manifest.json"
+        sources = json.loads(git("show", f"{before}:{path}").stdout)["sources"]
+        assert sources and holds(git, revision, sources), name
+
+    audit = json.loads(git("show", f"{before}:{audit_path}").stdout)
+    inputs = {row["path"]: row["sha256"] for row in audit["sources"].values()}
+    inputs[utility] = audit["utility_sha256"]
+    assert holds(git, riser, inputs), audit_path
+
+
+def test_pipelay_limits_digest_changed_between_snapshot_and_review():
+    """The review snapshot predates the limits.py change in #8946."""
+    git = kit()._git
+    snapshot = "8a4a7892be9c59b5cead1edd0ec734897117bf3e"
+    change = "a38c3a3933eee65a6cd04cb68cc4b12c62e6afdf"
+    pipelay = "fe4bb075bdc4083a4575e97f42841e3a53be3b15"
+    path = "src/digitalmodel/common/limits.py"
+    old = "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+    new = "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+    assert git("merge-base", "--is-ancestor", snapshot, change).returncode == 0
+    assert git("merge-base", "--is-ancestor", change, pipelay).returncode == 0
+    for revision, expected in ((snapshot, old), (change + "^", old), (change, new), (pipelay, new)):
+        blob = git("show", f"{revision}:{path}")
+        assert blob.returncode == 0, revision
+        assert hashlib.sha256(blob.stdout).hexdigest() == expected, revision

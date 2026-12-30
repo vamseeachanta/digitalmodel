@@ -1,1 +1,1 @@
-- The PR fast gate checks report source revisions against main before a squash merge. Ten module reports and the analytical riser audit now cite main commits that hold their source files. Calculated results are unchanged.
+- The PR fast gate checks report source revisions against main before a squash merge. Twelve module reports and the analytical riser audit now cite main commits that hold their source files. Calculated results are unchanged.
