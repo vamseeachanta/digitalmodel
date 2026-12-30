@@ -22,7 +22,7 @@ SPEC = kit.ReportSpec(
     title="Capytaine module analysis",
     subtitle="Open-source BEM wrapper: API inventory, coupled RAO solve, natural period, screening helpers",
     package=PACKAGE,
-    reviewed_revision="ba85b4ddf9061487e6171899ac099076a17f5086",
+    reviewed_revision="5831b570f999d53e3d78ace3da3590c426251f7d",
     builder="scripts/reports/build_capytaine_module_report.py",
     report_test="tests/reporting/test_capytaine_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -48,7 +48,11 @@ SPEC = kit.ReportSpec(
               "Reviewed revision rebound from the pre-squash branch commit 8d7cb738, which "
               "is not a commit of main, to its squash commit ba85b4dd on main (#9588). "
               "All 17 bound sources have the same bytes at both commits; no computed "
-              "value changed."}],
+              "value changed."},
+             {"revision": "F", "date": "2026-12-30", "change":
+              "Binds #6365 to the merged sources at 5831b570. "
+              "The compute_rao manifest now uses the negative damping term for the "
+              "exp(-jωt) convention. The worked RAOs are unchanged."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/capytaine`, checks the manual RAO solve,\n"
                   "rigid-body mass transfer, natural-period iteration and screening helpers\n"
