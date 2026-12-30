@@ -12,6 +12,7 @@ import json
 from math import log, pi, sqrt
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.lift_design_basis import (
@@ -464,3 +465,12 @@ def test_worked_example_has_independently_calculated_answers():
     assert results["slugging_status"] == "NOT_EVALUATED"
     assert results["first_axial_period_s"] > 0
     assert "NaN" not in json.dumps(results, allow_nan=False)
+
+
+def test_airlift_integer_density():
+    # F4, isothermal gas work divided by liquid potential energy per volume.
+    inputs = dict(injection_pressure_abs_pa=200000, outlet_pressure_abs_pa=100000,
+                  gas_flow_at_outlet_m3_s=0.1, liquid_density_kg_m3=np.int16(1025),
+                  gravity_m_s2=np.int16(10), lift_above_surface_m=np.int16(8), lift_efficiency=0.5)
+    result = airlift_energy_screen(**inputs, calibration=calibration("isothermal_energy", inputs))
+    assert result.liquid_flow_m3_s == pytest.approx(5000 * log(2) / 82000)
