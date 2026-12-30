@@ -15,18 +15,27 @@ The example uses OrcaFlex SI units: m, te, kN and kPa. The row's
 effective (apparent) mass per metre, steel plus internal mud less displaced
 seawater, for the main tube and each choke or kill line. It is not a static
 solution and does not include buoyancy, LMRP or BOP masses, which the example
-does not give (``gaps``).
+does not give (``gaps``; the schema requires both gap keys this function and
+``base_case_spec`` read, so a row without them fails at load).
+
+The flex joint is the example's line "Flex Joint Rigid Piece": rigid at the
+Flex Joint buoy and 120 (OrcaFlex SI connection bending stiffness; kN.m/deg
+assumed, not confirmed in the OrcaFlex help) at its lower end. The catalogue
+records it in ``flex_joint`` and ``SOURCE_FIELDS`` reads it back.
 
 ``base_case_spec`` writes a row as a solver-neutral case spec
 (``digitalmodel.parametrics.case_spec``); ``expand_matrix`` varies water
 depth, mud density and wave height with ``full_factorial``. A varied water
-depth leaves the riser length unset (``None``) for the stack-up designer or
-solver to supply. ``bop_stack`` returns a BOP record of ``bop_stacks``: the
+depth leaves the riser, choke and kill lengths unset (``None``) for the stack-up designer or
+solver to supply. Its axes accept water depth > 0, mud density >= 0 and wave
+height >= 0 (zero is still water). The stored example requires positive
+mud density. A case can override it with zero for empty contents.
+``bop_stack`` returns a BOP record of ``bop_stacks``: the
 first is the BOP of the public example B06 "Running BOP" (mass, inertia,
 centre of mass and cylinder stack), which is not the stack of the B01 riser;
 ``bop_apparent_mass`` is its displaced-volume hand check.
 :mod:`digitalmodel.riser_database.drilling_riser_bridge` writes a case as a
-modular-generator spec, with the B01 tensioners as nonlinear spring links.
+modular-generator spec, with the B01 nonlinear spring links attached to their common tensioner ring.
 """
 
 from __future__ import annotations
@@ -36,10 +45,12 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate as _v
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -60,6 +71,7 @@ KN = 1000.0  # N per kN
 _LT = "05_line_types.yml"
 _ENV = "03_environment.yml"
 _LINKS = "11_links.yml"
+_RING = ("6DBuoys", ("Name", "Tensioner Ring"))
 _CONN = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
          "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo")
 _SECTIONS = "LineType, Length, TargetSegmentLength"
@@ -98,6 +110,13 @@ SOURCE_FIELDS: dict[str, tuple[str, tuple[Any, ...], float]] = {
     "drill_pipe.outer_diameter_m": (_LT, _lt("Drill Pipe", "OD"), 1.0),
     "drill_pipe.inner_diameter_m": (_LT, _lt("Drill Pipe", "ID"), 1.0),
     "mud_density_kg_m3": ("07_lines.yml", _line("Riser", "ContentsDensity"), TE),
+    "tensioner_ring.mass_kg": ("08_buoys.yml", (*_RING, "Mass"), TE),
+    "tensioner_ring.volume_m3": ("08_buoys.yml", (*_RING, "Volume"), 1.0),
+    "tensioner_ring.height_m": ("08_buoys.yml", (*_RING, "Height"), 1.0),
+    # End B (lower end) x-bending; y is "~" (same as x). Unit kN.m/deg assumed.
+    "flex_joint.lower_end_bending_stiffness_kn_m_per_deg": ("07_lines.yml", _line(
+        "Flex Joint Rigid Piece", "ConnectionxBendingStiffness, ConnectionyBendingStiffness",
+        1, 0), 1.0),
     "tensioners.connection_height_on_host_m": (_LINKS, (
         "Links", ("Name", "Tens_AFT"),
         "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo", 0, 3), 1.0),
@@ -226,19 +245,67 @@ def _cited(data: dict[str, Any], sources: dict[str, Any], key: str, *,
     return result
 
 
+# Row fields the code reads, checked against every catalogue whatever schema
+# its directory supplies: an older catalogue (no flex joint or ring, gaps
+# without ``buoyancy`` or ``lmrp_bop``) declares the same schema_version, so
+# its own schema would pass it and ``base_case_spec`` would fail later.
+_GAP_TEXT = {"type": "string", "pattern": "^not established: \\S"}
+_ROW_FIELDS_READ = {
+    "type": "object",
+    "required": ["flex_joint", "gaps", "tensioner_ring"],
+    "properties": {
+        "tensioner_ring": {"type": "object", "required": ["mass_kg", "volume_m3", "height_m"]},
+        "flex_joint": {
+            "type": "object",
+            "required": ["source_line", "upper_end",
+                         "lower_end_bending_stiffness_kn_m_per_deg", "stiffness_unit_basis"],
+            "properties": {
+                "source_line": {"type": "string", "pattern": "\\S"},
+                "upper_end": {"type": "string", "pattern": "^(rigid|not established): \\S"},
+                "lower_end_bending_stiffness_kn_m_per_deg": {"anyOf": [
+                    {"type": "number", "exclusiveMinimum": 0}, _GAP_TEXT]},
+                "stiffness_unit_basis": {"type": "string",
+                                         "pattern": "^(assumed|confirmed): \\S"},
+            },
+        },
+        "gaps": {"type": "object", "required": ["buoyancy", "lmrp_bop"],
+                 "properties": {"buoyancy": _GAP_TEXT, "lmrp_bop": _GAP_TEXT}},
+    },
+}
+
+
+def _check_fields_read(row: dict[str, Any]) -> None:
+    try:
+        Draft202012Validator(_ROW_FIELDS_READ).validate(row)
+    except ValidationError as exc:
+        location = ".".join(str(part) for part in exc.absolute_path) or "row"
+        detail = f" ({exc.message})" if exc.validator == "required" else ""
+        raise CatalogueValidationError(
+            f"row {row.get('id')!r} {location}: {exc.validator} validation failed{detail} "
+            "(older catalogues may need migration)") from None
+
+
 def load_stackups(directory: str | Path = DATABASE_DIR, *,
                   allow_synthetic: bool = False) -> list[dict[str, Any]]:
     """Return validated rows, each with its resolved ``citation``.
 
+    Besides the directory's own schema, every row must carry the fields the
+    case generators read (``_ROW_FIELDS_READ``), so a catalogue written before
+    the ``flex_joint`` or ``tensioner_ring`` record fails at load.
+
     Raises:
-        CatalogueValidationError: files, schema or citations fail.
+        CatalogueValidationError: files, schema, citations or the fields read fail.
     """
     data, sources = _read_catalogue(Path(directory))
     rows = _cited(data, sources, "records", allow_synthetic=allow_synthetic)
     for row in rows:
+        _check_fields_read(row)
         for key in ("riser_pipe", "slip_joint", "choke_and_kill", "drill_pipe"):
             if row[key]["inner_diameter_m"] >= row[key]["outer_diameter_m"]:
                 raise CatalogueValidationError(f"{key} inner diameter must be below outer diameter")
+        table = row["tensioners"]["link_length_tension_m_kn"]
+        if any(a[0] >= b[0] for a, b in zip(table, table[1:])):
+            raise CatalogueValidationError("tensioner link lengths must be strictly increasing")
         env = row["source_environment"]
         if "wave_stream_function_order" in env and env["wave_theory"] != "dean_stream":
             raise CatalogueValidationError(
@@ -304,6 +371,16 @@ def _tube(od: float, bore: float, steel: float, mud: float, sea: float) -> dict[
             "effective_kg_m": steel_kg + mud_kg - displaced}
 
 
+def _row_number(row: dict[str, Any], *path: str) -> Any:
+    value: Any = row
+    try:
+        for part in path:
+            value = value[part]
+    except (KeyError, TypeError, IndexError):
+        raise ValueError(f"row has no {'.'.join(path)}") from None
+    return value
+
+
 def effective_mass_per_length(row: dict[str, Any],
                               mud_density_kg_m3: float | None = None) -> dict[str, Any]:
     """Closed-form effective mass per metre: steel + mud - displaced seawater (kg/m).
@@ -311,24 +388,46 @@ def effective_mass_per_length(row: dict[str, Any],
     Main tube and each choke or kill line (both steel at the riser pipe
     density and full of mud). Multiply by g for effective weight. Buoyancy
     modules, LMRP and BOP are not included (not established in the row).
+
+    Accepted domain: ``row`` is a catalogue row (``load_stackups``) whose
+    densities and diameters are real, finite and > 0, with each inner
+    diameter below its outer diameter, a choke and kill count that is a whole
+    number >= 0, and text ``gaps.buoyancy`` and ``gaps.lmrp_bop``.
+    ``mud_density_kg_m3`` is ``None`` (the row's value) or real, finite and
+    >= 0. Python and NumPy integers and floats are accepted; booleans, None
+    row values, NaN, infinities, masked entries, dates, times, time spans,
+    complex values and text are refused with ``ValueError`` or ``TypeError``.
     """
-    mud = row["mud_density_kg_m3"] if mud_density_kg_m3 is None else mud_density_kg_m3
-    if isinstance(mud, bool) or not isinstance(mud, (int, float)) or not math.isfinite(mud) or mud < 0:
-        raise ValueError("mud density must be a finite number >= 0")
-    steel = row["riser_pipe"]["steel_density_kg_m3"]
-    sea = row["seawater_density_kg_m3"]
-    main = _tube(row["riser_pipe"]["outer_diameter_m"], row["riser_pipe"]["inner_diameter_m"],
-                 steel, mud, sea)
-    ck = _tube(row["choke_and_kill"]["outer_diameter_m"], row["choke_and_kill"]["inner_diameter_m"],
-               steel, mud, sea)
+    mud_raw = row["mud_density_kg_m3"] if mud_density_kg_m3 is None else mud_density_kg_m3
+    mud = _v.non_negative("mud density (kg/m3)", mud_raw)
+    steel = _v.positive("riser_pipe.steel_density_kg_m3",
+                        _row_number(row, "riser_pipe", "steel_density_kg_m3"))
+    sea = _v.positive("seawater_density_kg_m3", _row_number(row, "seawater_density_kg_m3"))
+    tubes = {}
+    for key in ("riser_pipe", "choke_and_kill"):
+        od = _v.positive(f"{key}.outer_diameter_m", _row_number(row, key, "outer_diameter_m"))
+        bore = _v.positive(f"{key}.inner_diameter_m", _row_number(row, key, "inner_diameter_m"))
+        if bore >= od:
+            raise ValueError(f"{key} inner diameter must be below outer diameter")
+        tubes[key] = _tube(od, bore, steel, mud, sea)
+    count = _v.non_negative("choke_and_kill.count", _row_number(row, "choke_and_kill", "count"))
+    if not count.is_integer():
+        raise ValueError(f"choke_and_kill.count must be a whole number, got {count!r}")
+    excluded = []
+    for key in ("buoyancy", "lmrp_bop"):
+        gap = _row_number(row, "gaps", key)
+        if not isinstance(gap, str):
+            raise ValueError(f"row gaps.{key} must be text")
+        excluded.append(gap)
+    main, ck = tubes["riser_pipe"], tubes["choke_and_kill"]
     return {"main_tube": main, "choke_and_kill_each": ck,
-            "total_effective_kg_m": main["effective_kg_m"] + row["choke_and_kill"]["count"] * ck["effective_kg_m"],
-            "excluded": [row["gaps"]["buoyancy"], row["gaps"]["lmrp_bop"]]}
+            "total_effective_kg_m": main["effective_kg_m"] + count * ck["effective_kg_m"],
+            "excluded": excluded}
 
 
 def _source(row: dict[str, Any]) -> str:
     c = row["citation"]
-    return f"{c['publisher']}, {c['title']}; {c['page']}"
+    return f"{c['publisher']}, {c['title']}, {c['revision']}, {c['page']}, {c['table']}"
 
 
 def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
@@ -349,11 +448,12 @@ def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[st
             "slip_joint": dict(row["slip_joint"]),
             "choke_and_kill": dict(row["choke_and_kill"]),
             "drill_pipe": dict(row["drill_pipe"]),
+            "tensioner_ring": dict(row["tensioner_ring"]),
             "tensioners": {**row["tensioners"],
                            "link_length_tension_m_kn": [list(p) for p in row["tensioners"]["link_length_tension_m_kn"]]},
             "buoyancy": row["gaps"]["buoyancy"],
             "lmrp_bop": row["gaps"]["lmrp_bop"],
-            "flex_joint": row["gaps"]["flex_joint_stiffness"],
+            "flex_joint": dict(row["flex_joint"]),
         },
         "line_types": [{
             "name": f"{row['id']}-riser-pipe",
@@ -385,20 +485,52 @@ def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[st
     return spec
 
 
-def expand_matrix(row_id: str, *, water_depths_m: list[float], mud_densities_kg_m3: list[float],
-                  wave_heights_m: list[float],
+_Axis = list[float] | tuple[float, ...] | range | np.ndarray
+_AXES = (
+    # (argument, case path, validate check)
+    ("water_depths_m", "environment.water_depth_m", _v.positive),
+    ("mud_densities_kg_m3", "structure.contents_density_kg_per_m3", _v.non_negative),
+    ("wave_heights_m", "environment.wave.height_m", _v.non_negative),
+)
+
+
+def expand_matrix(row_id: str, *, water_depths_m: _Axis, mud_densities_kg_m3: _Axis,
+                  wave_heights_m: _Axis,
                   directory: str | Path = DATABASE_DIR) -> list[dict[str, Any]]:
     """Water depth x mud density x wave height, last axis fastest.
 
-    A water depth other than the row's own sets ``structure.riser_length_m``
-    to ``None``: the cited length belongs to the cited depth.
+    The cited riser, choke and kill lengths apply only at the cited depth.
+    Other depths leave all three lengths unset.
+
+    Each axis is a non-empty list, tuple, range or one-dimensional NumPy
+    array of distinct finite reals (Python and NumPy integers and floats,
+    Decimal or Fraction). Depth must be positive. Mud density and wave height
+    must be non-negative. Zero means empty contents or still water, respectively.
+    Iterators are refused.
+    Booleans, None, NaN, infinities, masked entries, dates, times, time spans,
+    complex values and text are refused with a ``ValueError`` naming the axis.
     """
+    given = {"water_depths_m": water_depths_m, "mud_densities_kg_m3": mud_densities_kg_m3,
+             "wave_heights_m": wave_heights_m}
+    axes = {}
+    for name, path, check in _AXES:
+        values = given[name]
+        try:
+            if not isinstance(values, (list, tuple, range, np.ndarray)):
+                raise ValueError("expected a list, tuple, range or NumPy array")
+            numbers = _v.finite_values(name, values)
+            if numbers.ndim != 1 or not numbers.size:
+                raise ValueError(f"{name} must be non-empty and one-dimensional")
+            for i, number in enumerate(numbers):
+                check(f"{name}[{i}]", number)
+        except (TypeError, ValueError, np.ma.MaskError) as exc:
+            raise ValueError(f"axis {name}: {exc}") from None
+        axes[path] = list(values)
     base = base_case_spec(row_id, directory)
-    cases = full_factorial(base, {"environment.water_depth_m": list(water_depths_m),
-                                  "structure.contents_density_kg_per_m3": list(mud_densities_kg_m3),
-                                  "environment.wave.height_m": list(wave_heights_m)})
+    cases = full_factorial(base, axes)
     own = base["environment"]["water_depth_m"]
     for case in cases:
         if case["environment"]["water_depth_m"] != own:
             case["structure"]["riser_length_m"] = None
+            case["structure"]["choke_and_kill"]["length_m"] = None
     return cases

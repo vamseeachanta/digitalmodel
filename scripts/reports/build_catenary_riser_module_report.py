@@ -24,13 +24,19 @@ CHANGES = [{
         "are recorded without a change in method. Stored results are rounded to "
         "10 significant figures so that the rebuild does not depend on the numpy build."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Record the short-riser false pass and integer overflow in the tension "
+              "distribution. Correct the lazy-wave scope and touchdown guidance. "
+              "The worked example is unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
         "__init__.py", "models.py", "simple_catenary.py", "effective_weight.py",
-        "docs/engineering-basis.md",
+        "docs/engineering-basis.md", "lazy_wave.py",
     )
 ] + [
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/lazy_wave.py",
     "scripts/reports/build_catenary_riser_module_report.py",
     "tests/reporting/test_catenary_riser_module_report.py",
     "tests/subsea/catenary_riser/test_weight_component_hand_checks.py",
@@ -234,11 +240,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic unit riser (OD 508.000 mm, wall 25.000 mm, steel 7850, contents 850 and water 1025 kg/m³), the public API gives an effective weight of {ew['effective_weight']:.6f} N/m [S]. At H = 500 kN in 1000 m of water the static catenary has a suspended arc of {w['arc_length']:.3f} m, a span of {w['horizontal_offset']:.3f} m, a top tension of {w['top_tension'] / 1e3:.3f} kN and a top angle of {w['top_angle']:.4f}° from vertical [S]. These agree with the closed forms in section 5 to 1e-9 relative; stored values are rounded to 10 significant figures. They also agree with the module's own engineering-basis worksheet to its six published decimals [B]. The buoyancy-module balance reproduces the basis example, {data['module_force']:.5f} N/m [B, S].</p>
-<p>The review found no defect that changes a result. It records six findings: a redundant result field, a touchdown-angle check that cannot pass for a positive minimum, uncited library properties, standard names without implemented clauses, and two model limits (section 8). The model is static, inextensible and without bending stiffness or current. No code acceptance check is made. This report covers the static path only; section 9 lists the rest of the package.</p>
+<p>Check convergence before using a design verdict and supply horizontal tension in floating point. Section 8 records a false pass for insufficient length and an integer overflow in the tension distribution. The model is static, inextensible and without bending stiffness or current. No code acceptance check is made.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> analyses simple and lazy-wave catenary risers and writes reports and OrcaFlex inputs [S]. This report covers the effective weight per length (<code>RiserConfiguration</code>, <code>EffectiveWeightCalculator</code>, <code>BuoyancyModule</code>) and the simple static catenary (<code>SimpleCatenaryAnalyzer</code>) [S]. It also covers the three solution routes (given H, given top tension, given suspended span), a horizontal-tension sweep and the design-limit check.</p>
+<p>The package <code>{PACKAGE}</code> analyses simple catenary risers. Its <code>LazyWaveAnalyzer.analyze()</code> is quarantined and always raises <code>NotImplementedError</code> [S]. This report covers the effective weight per length (<code>RiserConfiguration</code>, <code>EffectiveWeightCalculator</code>, <code>BuoyancyModule</code>) and the simple static catenary (<code>SimpleCatenaryAnalyzer</code>) [S]. It also covers the three solution routes (given H, given top tension, given suspended span), a horizontal-tension sweep and the design-limit check.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The riser is the unit riser of the module's <a href="../../../../src/digitalmodel/subsea/catenary_riser/docs/engineering-basis.md">engineering basis</a> hand worksheet [B]. All values are synthetic, not a product or project.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -280,10 +286,12 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F4, open.</b> The fluid library densities (seawater 1025, oil 850, mud 1200, air 1.225 kg/m³) carry no cited source [S]. Callers should supply project values. The worked example uses its own records.</li>
 <li><b>F5, open.</b> The module docstrings name DNV-OS-F201 and API RP 1111, but neither file implements a clause of either. The path computes weight and static geometry only [S].</li>
 <li><b>F6, open.</b> Gravity defaults to 9.81 m/s², 0.034 % above standard gravity 9.80665 m/s² [G]. The basis records this as a compatibility value [B].</li>
+<li><b>F7, length.</b> With the worked riser shortened to 1100 m, the required arc of {w['arc_length']:.3f} m exceeds 1100 m by {w['arc_length'] - 1100:.3f} m. Both force routes returned <code>converged=False</code> yet gave <code>all_pass=True</code> for limits of 3000 kN and 0.01/m alone. Reject the design verdict when the solution has not converged [S, T].</li>
+<li><b>F8, tension distribution.</b> Squaring <code>int32</code> H = 500000 N overflowed under NumPy 2.3.5, outside the package’s NumPy 1.x range. The distribution gave 29.865 kN and 2711.469 kN. With floating-point H, T(s) = √(H² + (ws)²) gives 500.000 kN at touchdown and {w['top_tension'] / 1e3:.3f} kN at the top [B, S].</li>
 <li>NOT_EVALUATED: axial elasticity, bending stiffness, current and wave loads, dynamics, VIV, fatigue, seabed friction and trenching, the touchdown boundary layer, pressure effects on effective tension, and any code utilisation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 is recommended to be fixed first: the simple catenary should refuse <code>min_touchdown_angle</code>, or the check should move to the lazy-wave path, where a non-zero angle exists. F3 and F4 need a cited edition, or the library values should be relabelled as examples. Follow-up reports are recommended for the rest of the package: {esc(FOLLOW_UP)}.</p>
+<p>For F2, the simple catenary should refuse a positive minimum touchdown angle. The separate marine analysis <code>LazyWaveSolver</code> also has a 0° touchdown angle. Its final segment follows z = a(cosh(x/a) − 1) from touchdown, so dz/dx = sinh(0) = 0 there [S]. Neither model can assess a positive minimum. F3 and F4 need a cited edition, or the library values should be relabelled as examples. Follow-up reports are recommended for the rest of the package: {esc(FOLLOW_UP)}.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -306,8 +314,8 @@ The [module report](index.html) reviews the static path of
 `src/digitalmodel/subsea/catenary_riser` (`simple_catenary.py`,
 `effective_weight.py`, `models.py`). It works the engineering-basis unit riser
 by hand, compares the three catenary solution routes, sweeps the horizontal
-tension and checks the buoyancy-module balance. It records six open findings and
-no fixed defect. It computes weight and static geometry only, not code capacity.
+tension and checks the buoyancy-module balance. Section 8 records the limits
+on design verdicts and tension distributions. The report covers weight and static geometry only.
 
 Rebuild from the repository root:
 

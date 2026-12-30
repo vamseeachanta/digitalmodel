@@ -40,12 +40,14 @@ sources:
       pages:
         gom_west: "Table 4.5.1-1A, p. 11 (PDF page 21)"
         gom_west_central: "Table 4.5.2-1A, p. 17 (PDF page 27); the table title prints 'West Gulf of Mexico (94.0W to 90.5W)' under Sec. 4.5.2 West Central"
-        regions: "Sec. 3, p. 3: regions north of 26N, water depths of 10 m MLLW and more"
+        regions: "Sec. 3, p. 3 (assumed pending independent verification): north of 26N from 10 m MLLW"
       result: >-
         56 of 56 held values match (7 parameters x 8 return periods x 2 tables):
         1-hour and 3-s gust wind at 10 m, Hs, Hmax, crest elevation, Tp and surface
-        current. The row headings confirm waves for water depth >= 1000 m, currents
-        for >= 150 m and wind for all water depths.
+        current. Applicability remains assumed pending independent verification of
+        the scan. The catalogue uses waves from 1000 m, currents
+        from 150 m and wind at all depths. It assumes figures only for waves and crests
+        at depths from 10 m up to but excluding 1000 m.
   ndbc_42002_stdmet_2019_2023:
     publisher: NOAA National Data Buoy Center
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
@@ -134,7 +136,7 @@ sources:
     licence: publicly posted on marine.gov.scot; licence terms not recorded in the transcription; values only, with table locators, never text
   isd_992790_44008:
     publisher: NOAA National Centers for Environmental Information (NCEI)
-    title: Integrated Surface Database (ISD), station 992790-99999 "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (WMO number of NDBC buoy 44008), hourly wind
+    title: Integrated Surface Database (ISD), USAF/WBAN 992790-99999 "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (NDBC buoy 44008, WMO 44008), hourly wind
     edition_or_date: yearly files 1984 to 2008, read 19 Dec 2026
     url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz
     locators:

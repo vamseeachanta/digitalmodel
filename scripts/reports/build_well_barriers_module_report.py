@@ -14,6 +14,7 @@ import ast
 import hashlib
 import html
 import json
+import math
 from pathlib import Path
 import re
 
@@ -66,6 +67,23 @@ CHANGES = [{
         "one open finding (F7, synchronized proof tests) is recorded. Every sub-module of the "
         "package is now covered."
     ),
+}, {
+    "revision": "F", "date": "2026-12-26",
+    "change": "Integrate constant failure rates over the test interval, exclude unused rate evidence and preserve validated plug inputs.",
+}, {
+    "revision": "G", "date": "2026-12-27",
+    "change": (
+        "plug_placement now refuses a rule only when the reference is shallower than the "
+        "above-minimum; a shallow but feasible reference gets a top clamped at MD 0 and a base "
+        "extended to the minimum length. The plug-placement text states the feasibility check, "
+        "the clamp and the extension and works a reservoir reference of 20.0 m by hand."
+    ),
+}, {
+    "revision": "H", "date": "2026-12-28",
+    "change": "Correct the coordinate, hold-time and round-off descriptions. Protect all five files, including the manifest, during rebuilds. Calculation results are unchanged.",
+}, {
+    "revision": "I", "date": "2026-12-29",
+    "change": "Mark the exponential failure model as an assumption and the interval average as a derivation; reference C gives only its first-order limit.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "basis.py", "pressure_test.py", "cement_bond.py", "plug_placement.py",
@@ -85,7 +103,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
 ]
 LATER = "Follow-up report; not reviewed here."
 INVENTORY = {
-    "PressureTestCriteria": ("Test pressure (> 0), hold [min] (> 0), allowed decline (>= 0), all in the caller's pressure unit; basis text.",
+    "PressureTestCriteria": ("Test pressure (> 0) and allowed decline (>= 0) in the caller's pressure unit, hold duration in minutes (> 0), basis text.",
                              "Frozen criteria record; plain floats."),
     "PressureTestResult": ("-", "passes; start, end and minimum pressure; decline; recorded minutes; defects; criteria."),
     "assess_pressure_test": ("Times [min], strictly increasing; pressures (>= 0); PressureTestCriteria.",
@@ -93,7 +111,7 @@ INVENTORY = {
     "CementBondCriteria": ("Minimum bond index in (0, 1]; minimum bonded length (> 0) in the caller's depth unit; basis text.",
                            "Frozen criteria record; plain floats."),
     "CementBondResult": ("-", "passes; longest run, its top and base; total bonded and logged length; defects; criteria."),
-    "assess_cement_bond": ("Measured depths, strictly increasing; bond index in [0, 1]; CementBondCriteria.",
+    "assess_cement_bond": ("Nonnegative measured depths, strictly increasing; bond index in [0, 1]; CementBondCriteria.",
                            "CementBondResult; defect bond_length."),
 }
 INVENTORY.update({
@@ -103,7 +121,7 @@ INVENTORY.update({
                  "Frozen zone record."),
     "PlugPlacementResult": ("-", "passes; defects plug_length, above_reference, below_reference; required top and base; rule."),
     "required_plug_interval": ("PlugZone; mapping of kind to PlugRule.",
-                               "(top, base) m MD of the shortest interval that meets the rule; ValueError above MD 0."),
+                               "(top, base) m MD of the shortest interval that meets the rule, top clamped at MD 0; ValueError when reference < min_above."),
     "check_plug_placement": ("PlugZone; rule mapping; proposed top (>= 0) and base (> top) m MD.",
                              "PlugPlacementResult."),
     "flow_zone": ("PlugZone; rule mapping.", "FlowZone for screen_permanent_barriers (count, length, cover; no below-reference rule)."),
@@ -148,7 +166,7 @@ INVENTORY.update({
                           "Frozen caller comparison policy; not a standard's consequence table."),
     "LeakPath": ("-", "Node ids, element ids and event ids of one minimal failure set, with its product probability band."),
     "RankedLeakRisk": ("-", "Source, sink, consequence class and weight, union probability and risk bands, minimal paths, flags, bases and citations."),
-    "pfd_average": ("RateBand; proof-test interval h.", "ProbabilityBand of lambda * tau / 2; ValueError when lambda_high * tau > 0.1."),
+    "pfd_average": ("RateBand; proof-test interval h.", "ProbabilityBand of mean unavailability; ValueError when lambda_high * tau > 0.1."),
     "rank_leak_paths": ("Nodes, connections, events, sink consequences, policy; independence basis text (keyword); work limits.",
                         "RankedLeakRisk per source and sink, by descending nominal risk; ValueError on bad graphs."),
 })
@@ -184,6 +202,7 @@ INPUTS["plug_placement"] = {
                  {"zone_id": "lt-1", "top_md_m": 1990.0, "base_md_m": 2010.0},
                  {"zone_id": "lt-1", "top_md_m": 1985.0, "base_md_m": 2015.0}],
     "shallow_reference_md_m": 10.0,
+    "shallow_feasible_reference_md_m": 20.0,
 }
 # Revision C [H]: synthetic envelopes and pressures, not a well or a standard value.
 INPUTS["permanent"] = {
@@ -450,6 +469,8 @@ def calculate():
                       "min_plug_length_md_m": fz.criteria.min_plug_length_md_m,
                       "min_above_zone_md_m": fz.criteria.min_above_zone_md_m},
         "refusal": refusal,
+        "shallow_feasible": list(required_plug_interval(
+            PlugZone("res-shallow-ok", "reservoir", pp["shallow_feasible_reference_md_m"]), table)),
     }
 
     def pressure(hold=pt["hold_minutes"], allowed=pt["allowed_decline"]):
@@ -578,13 +599,17 @@ def render(data):
     lpi = lpd["inputs"]
     lcases = {c["case"]: c for c in lpd["cases"]}
     lbase = {r["sink_id"]: r for r in lcases["base"]["rows"]}
+    def nominal_q(event):
+        x = event["rate_nominal_per_hour"] * event["proof_test_interval_h"]
+        return 1 + math.expm1(-x) / x if x else 0.0
+
     event_rows = "".join(
         f"<tr><td>{esc(e['event_id'])}</td><td>{esc(e['mode'])}</td>"
         f"<td>{esc(', '.join(c['element_id'] for c in lpi['connections'] if c['event_id'] == e['event_id']))}</td>"
         f"<td>{esc(', '.join(c['from_node'] + ' to ' + c['to_node'] for c in lpi['connections'] if c['event_id'] == e['event_id']))}</td>"
         f"<td>{e['rate_low_per_hour']:.1e}, {e['rate_nominal_per_hour']:.1e}, {e['rate_high_per_hour']:.1e}</td>"
         f"<td>{e['proof_test_interval_h']:.1f}</td>"
-        f"<td>{e['rate_nominal_per_hour'] * e['proof_test_interval_h'] / 2:.4f}</td></tr>"
+        f"<td>{nominal_q(e):.6f}</td></tr>"
         for e in lpi["events"])
 
     def paths_text(r):
@@ -628,7 +653,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Revision C: for the synthetic zone at {perm['inputs']['zone']['top_md_m']:.1f} m MD, <code>screen_permanent_barriers</code> qualifies two of four envelopes with base margins of {perm['cases'][0]['margins_mpa'][0]:.1f} and {perm['cases'][0]['margins_mpa'][1]:.1f} MPa, meets the synthetic count of two, and holds the screen for a shared independence group, a single envelope and an unknown gas-migration observation (Tables 11 and 12) [S, H].</p>
 <p>Revision D: for six synthetic well states at {tbd['inputs']['base_required']} required envelopes, <code>assess_well_states</code> passes {', '.join(s['state'] for s in tb_base['states'] if s['passes'])} and fails {', '.join(tb_base['failed_states'])}; the overall result does not pass because any failed state fails it (Tables 13 and 14) [H, S]. Every state outcome at one, two and three required envelopes agrees with an independent combination search written in the rebuild test [T].</p>
 <p>Revision E: for a synthetic graph of reservoir, tubing and A-annulus with surface and aquifer sinks, <code>rank_leak_paths</code> gives a nominal union probability of {lbase['surface']['probability']['nominal']:.7e} to surface (three minimal paths, two sharing the DHSV event) and {lbase['aquifer']['probability']['nominal']:.7e} to the aquifer, and ranks surface first on risk scores of {lbase['surface']['risk']['nominal']:.7e} against {lbase['aquifer']['risk']['nominal']:.7e} (Tables 15 and 16) [H, S]. Every band of every case agrees with an independent path search and inclusion-exclusion written in the rebuild test [T].</p>
-<p>The code review found no defect needing a code change in the two checks: non-finite, negative, Boolean, text and multi-dimensional inputs are refused, and each inclusive limit holds within float round-off. Four open findings on the two checks (F1 to F4) and two on <code>two_barrier</code> (F5, F6) and one on <code>leak_path</code> (F7) are recorded in section 8. No criterion value is embedded; the module neither supplies nor checks a standard's numbers.</p>
+<p>Times may be negative. Measured depths must be nonnegative. Both series must be finite and strictly increasing. Pressure readings must be nonnegative and bond indices must lie in [0, 1]. The bond-index threshold has no round-off allowance. Four open findings on the two checks (F1 to F4) and two on <code>two_barrier</code> (F5, F6) and one on <code>leak_path</code> (F7) are recorded in section 8. No criterion value is embedded; the module neither supplies nor checks a standard's numbers.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -646,7 +671,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s4">4. Method and public API inventory</h2>
 <p><b>Pressure test.</b> The hold starts at the first reading t₀. The end pressure is linearly interpolated at t₀ + hold; later readings are ignored. Decline = start − end. The minimum covers every reading in the hold and the interpolated end. Defects: <code>below_test_pressure</code> when the minimum is below the test pressure, <code>decline</code> when the decline exceeds the allowance, <code>short_record</code> when the record ends before the hold does (the end is then the last reading) [S].</p>
 <p><b>Cement bond.</b> A sample is bonded when its index is at least the minimum. A segment between consecutive samples is bonded only when both end samples are bonded. A run is an unbroken chain of bonded segments, of length base − top. The longest run decides acceptance (the shallowest on a tie); the defect is <code>bond_length</code> when it is shorter than the minimum [S].</p>
-<p>Both checks treat a value within 64 machine epsilons of the largest operand as meeting an inclusive limit (<code>basis.short_of</code>, <code>basis.exceeds</code>) [S].</p>
+<p>Hold duration, minimum pressure, pressure decline and bonded length use a round-off allowance of 64 machine epsilons times the largest absolute limit or supplied operand, with a scale of at least one (<code>basis.short_of</code>, <code>basis.exceeds</code>). Bond indices are compared directly. An index just below the threshold leaves the sample unbonded [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
@@ -656,7 +681,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Depth [m MD]</th><th>Bond index [-]</th><th>Bonded at 0.80</th></tr></thead><tbody>{log_rows}</tbody></table>
 <p class="caption">Table 5. Synthetic bond log [H].</p>
 <p>Cement bond at 0.80: the bonded samples are 2002 to 2006, 2010 to 2022 and 2026 to 2028 m. The runs are 2006 − 2002 = 4.0 m, 2022 − 2010 = 12.0 m and 2028 − 2026 = 2.0 m; the total is 18.0 m of a 30.0 m log. The longest run, 12.0 m, is at least 10.0 m; the log passes the synthetic criteria [H].</p>
-<p><b>Plug placement (revision B).</b> For each zone the required interval is base = reference + min_below and top = min(reference − min_above, base − min_length) [S]. Reservoir rule (2 barriers, 30.0 m length, 15.0 m above, 0.0 m below) at a reference of 3000.0 m: base = 3000.0 m, top = min(2985.0, 2970.0) = 2970.0 m, so the length rule governs. Liner-top rule (1 barrier, 30.0 m length, 15.0 m above, 15.0 m below) at 2000.0 m: base = 2015.0 m, top = min(1985.0, 1985.0) = 1985.0 m. A proposed reservoir plug 2960.0 to 3000.0 m is 40.0 m long with 40.0 m above and 0.0 m below the reference and passes. A liner-top plug 1990.0 to 2010.0 m is 20.0 m long with 10.0 m above and 10.0 m below and is short on all three rules. A liner-top plug 1985.0 to 2015.0 m meets every limit exactly and passes: the limits are inclusive. For the reservoir rule at a reference of 10.0 m the top would be min(−5.0, −20.0) = −20.0 m, above MD 0, and the module refuses it: <code>{esc(ppl['refusal'])}</code>. <code>flow_zone</code> hands the permanent screen the zone at {ppl['flow_zone']['reference_md_m']:.1f} m with {ppl['flow_zone']['required_barriers']} barriers, {ppl['flow_zone']['min_plug_length_md_m']:.1f} m length and {ppl['flow_zone']['min_above_zone_md_m']:.1f} m cover; the screen has no below-reference rule [S, H].</p>
+<p><b>Plug placement (revision B).</b> The rule can be met only when reference ≥ min_above, within round-off; otherwise the module raises ValueError. The required interval is then top = max(0, min(reference − min_above, reference + min_below − min_length)) and base = max(reference + min_below, top + min_length): the top is clamped at MD 0 and, where the clamp acts, the base extends so that the length is still min_length [S]. Reservoir rule (2 barriers, 30.0 m length, 15.0 m above, 0.0 m below) at a reference of 3000.0 m: base = 3000.0 m, top = min(2985.0, 2970.0) = 2970.0 m, so the length rule governs. Liner-top rule (1 barrier, 30.0 m length, 15.0 m above, 15.0 m below) at 2000.0 m: base = 2015.0 m, top = min(1985.0, 1985.0) = 1985.0 m. A proposed reservoir plug 2960.0 to 3000.0 m is 40.0 m long with 40.0 m above and 0.0 m below the reference and passes. A liner-top plug 1990.0 to 2010.0 m is 20.0 m long with 10.0 m above and 10.0 m below and is short on all three rules. A liner-top plug 1985.0 to 2015.0 m meets every limit exactly and passes: the limits are inclusive. For the reservoir rule at a reference of 20.0 m, 20.0 ≥ 15.0 so the rule can be met; min(20.0 − 15.0, 20.0 + 0.0 − 30.0) = min(5.0, −10.0) = −10.0 m is above MD 0, so the top is 0.0 m and the base is max(20.0, 0.0 + 30.0) = 30.0 m; the module returns {ppl['shallow_feasible'][0]:.1f} to {ppl['shallow_feasible'][1]:.1f} m, 30.0 m long with 20.0 m above and 10.0 m below the reference. At a reference of 10.0 m, 10.0 m is shallower than the 15.0 m above-minimum, no interval in the well meets the rule and the module refuses it: <code>{esc(ppl['refusal'])}</code>. <code>flow_zone</code> hands the permanent screen the zone at {ppl['flow_zone']['reference_md_m']:.1f} m with {ppl['flow_zone']['required_barriers']} barriers, {ppl['flow_zone']['min_plug_length_md_m']:.1f} m length and {ppl['flow_zone']['min_above_zone_md_m']:.1f} m cover; the screen has no below-reference rule [S, H].</p>
 <table><thead><tr><th>Zone</th><th>Proposed [m MD]</th><th>Required [m MD]</th><th>Outcome</th></tr></thead><tbody>{plug_rows}</tbody></table>
 <p class="caption">Table 10. Proposed plugs against the synthetic rules (revision B) [H].</p>
 <p><b>Permanent envelopes (revision C).</b> <code>screen_permanent_barriers</code> takes length = base − top, cover = max(0, min(base, zone top) − top) and base margin = formation integrity − maximum pressure below, both at the base [S]. The zone top is {perm['inputs']['zone']['top_md_m']:.1f} m MD with 2 barriers, 30.0 m length and 15.0 m cover required (the revision B <code>flow_zone</code> values). P1, 2940.0 to 2990.0 m: length 50.0 m, cover min(2990.0, 3000.0) − 2940.0 = 50.0 m, margin 40.0 − 35.0 = 5.0 MPa; it qualifies. P2, 2880.0 to 2920.0 m: length 40.0 m, cover 40.0 m, margin 38.0 − 34.0 = 4.0 MPa; it qualifies. P3, 2800.0 to 2820.0 m: length 20.0 m is short of 30.0 m and rock to rock is not verified, so it is rejected for plug_length and rock_to_rock. P4, 3005.0 to 3050.0 m, sits below the zone top: cover max(0, 3000.0 − 3005.0) = 0.0 m, and 30.0 MPa integrity is not strictly above 30.0 MPa, so it is rejected for above_zone and formation_strength. Two qualified envelopes meet the count of 2, their groups differ and they do not overlap, so the base case meets the screen. With P2 put in P1's group the pair gives independence_not_established; with P1 alone the zone gives barrier_count; an unknown gas-migration observation gives gas_migration_unknown. Each variant holds the screen [S, H].</p>
@@ -667,11 +692,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p><b>Barrier envelopes per well state (revision D).</b> In a state, an element name stands for one physical element: it counts as verified only when every occurrence of the name in the state is verified. An envelope qualifies when all its elements count as verified. A state passes when it holds at least the required number of qualified envelopes that share no element name; the module searches the sets in input order [S]. At two required envelopes, by hand: <i>production</i> has two qualified envelopes with no common name and passes. <i>Shut-in</i>: DHSV is unverified, so primary is rejected; secondary {{casing, wellhead}} and tertiary {{production packer, tree master valve}} share no name and pass. <i>Injection</i>: all three qualify; primary and secondary share packer and secondary and tertiary share casing, so the first disjoint pair in input order is primary and tertiary and the state passes, with casing and packer reported as shared. <i>Workover</i>: both envelopes qualify but share wellhead, so no disjoint pair exists: <code>shared_element</code>. <i>Tripping</i>: the BOP is unverified, so one envelope qualifies, 1 &lt; 2: <code>envelope_count</code>. <i>Suspended</i>: casing is unverified in secondary, so it is unverified in primary too and both envelopes are rejected, 0 &lt; 2: <code>envelope_count</code>. At three required envelopes, injection has three qualified envelopes but no disjoint triple, so it fails on <code>shared_element</code>; every other state has fewer than three qualified envelopes [H].</p>
 <table><thead><tr><th>State</th><th>Envelope</th><th>Elements</th></tr></thead><tbody>{state_rows}</tbody></table>
 <p class="caption">Table 13. Synthetic well states and their envelopes (revision D) [H]. Elements are verified unless marked.</p>
-<p><b>Leak paths (revision E).</b> For unfailed events the first-order approximation q ≈ λ·τ/2 averages λt over one proof-test interval at each rate [S, C]. Known-failed events use q = 1 in all three bands without evaluating the rate approximation or its cutoff. A connection is active for an external leak in any valve state, for a closed leak when its valve is closed and for a failure to close when its valve is open and closure is demanded; an eventless connection is an open conduit. Each simple path from a source to a sink gives the set of events on it; supersets are dropped, and the sink probability is the exact union of the minimal sets, so an event on two paths counts once [S]. The risk score is that probability times the consequence weight, fluid weight × pressure multiplier × sour multiplier, from the caller policy [S]. The synthetic graph has a closed DHSV from reservoir to tubing, a closed master valve from tubing to surface, the production packer from reservoir to A-annulus, a tubing leak from tubing to A-annulus, a closed annulus valve from A-annulus to surface and the production casing from A-annulus to an aquifer (Table 15) [H]. By hand at nominal rates: q = rate × 1000 h / 2, so DHSV 0.01, MV 0.02, PKR 0.005, TUB 0.005, AV 0.02 and CSG 0.01. Surface paths are DHSV·MV = 2.0e-4, PKR·AV = 1.0e-4 and DHSV·TUB·AV = 1.0e-6. Their pairwise intersections are 2.0e-8, 2.0e-8 and 5.0e-9 and the triple 1.0e-10, so the union is 3.01e-4 − 4.5e-8 + 1.0e-10 = 3.009551e-4, not the sum 3.01e-4. Aquifer paths are PKR·CSG = 5.0e-5 and DHSV·TUB·CSG = 5.0e-7, with intersection 2.5e-9, so the union is 5.04975e-5. Surface is high-pressure sweet gas, 25.0 MPa ≥ 10.0 MPa and 0.0 &lt; 0.01, weight 3 × 5 = 15; the aquifer is low-pressure sour gas, 8.0 MPa and 0.02 ≥ 0.01, weight 3 × 10 = 30. Risk scores are 4.5143265e-3 and 1.514925e-3, so surface ranks first although its weight is half. With the DHSV known failed (q = 1) the surface union becomes MV or PKR·AV or TUB·AV = 0.0202 − 4.5e-6 + 1.0e-8 = 0.02019551 and the flag <code>known_failed_event</code> is set. With the master valve open and no closure demand, its closed-leak connection is inactive and an eventless conduit takes its place; DHSV alone then reaches surface, absorbs DHSV·TUB·AV, and the union is 0.01 + 1.0e-4 − 1.0e-6 = 0.010099. Two DHSV and MV events in one common-cause group are refused (<code>{esc(lpd['refusals']['common_cause_pair'])}</code>), and so is a 10000 h master-valve interval, where λ_high·τ = 0.8 (<code>{esc(lpd['refusals']['rare_event_limit'])}</code>) [H, S].</p>
+<p><b>Leak paths (revision E).</b> For unfailed events a constant failure rate is assumed, so an event is failed by time t with probability 1 − exp(−λt) [A]. Integrating that over a uniform demand time gives q = 1 − (1 − exp(−x))/x for x = λ·τ &gt; 0 and q = 0 at zero rate, a derivation [S, H]. Reference C gives only the first-order limit q ≈ λ·τ/2 of this expression; the exact expression is not attributed to it [C]. Known-failed events use q = 1 in all three bands without evaluating the rate or its cutoff. A connection is active for an external leak in any valve state, for a closed leak when its valve is closed and for a failure to close when its valve is open and closure is demanded; an eventless connection is an open conduit. Each simple path from a source to a sink gives the set of events on it; supersets are dropped, and the sink probability is the exact union of the minimal sets, so an event on two paths counts once [S]. The risk score is that probability times the consequence weight, fluid weight × pressure multiplier × sour multiplier, from the caller policy [S]. The synthetic graph has a closed DHSV from reservoir to tubing, a closed master valve from tubing to surface, the production packer from reservoir to A-annulus, a tubing leak from tubing to A-annulus, a closed annulus valve from A-annulus to surface and the production casing from A-annulus to an aquifer (Table 15) [H]. At nominal rates the DHSV, master valve and packer have x = 0.02, 0.04 and 0.01. With independent event probabilities d, m, p, t, a and c for DHSV, MV, PKR, TUB, AV and CSG, condition on DHSV failure. The surface probability is d[1 − (1 − m)(1 − a(p + t − pt))] + (1 − d)pa = {lbase['surface']['probability']['nominal']:.7g}. The aquifer probability is c[p + (1 − p)dt] = {lbase['aquifer']['probability']['nominal']:.7g}. The surface weight is 15 and the aquifer weight is 30. Table 16 gives both scores. A failed DHSV sets d = 1. An open master valve with no closure demand replaces its edge with an open conduit. Two DHSV and MV events in one common-cause group are refused (<code>{esc(lpd['refusals']['common_cause_pair'])}</code>), and so is a 10000 h master-valve interval, where λ_high·τ = 0.8 (<code>{esc(lpd['refusals']['rare_event_limit'])}</code>) [H, S].</p>
 <table><thead><tr><th>Event</th><th>Mode</th><th>Element</th><th>Connection</th><th>Rate low, nominal, high [1/h]</th><th>Interval [h]</th><th>Nominal q [-]</th></tr></thead><tbody>{event_rows}</tbody></table>
 <p class="caption">Table 15. Synthetic failure events and connections of the leak-path graph (revision E) [H]. Rates and intervals are not data-handbook values; sinks: surface gas at 25.0 MPa and 0.0 H2S, aquifer gas at 8.0 MPa and 0.02 H2S mole fraction.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_well_barriers_module_report.py</code> re-evaluates every sweep row with its own interpolation and run search, which do not call the module, asserts the worked values above, checks that a perturbed value fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/well/barriers/test_pressure_test.py</code> and <code>tests/well/barriers/test_cement_bond.py</code> cover hand cases, refusal of bad inputs and the round-off rule [T]. Revision B: the report test repeats every required interval and every plug defect from the interval equations without calling the module, and has a negative control; written before the builder change, it failed on the revision A builder (6 failed, 4 passed). <code>tests/well/barriers/test_plug_placement.py</code> holds the module's own cases [T]. Revision C: the report test screens every case again with its own length, cover, margin, count and independence rules, without calling the module, and has a negative control; written before the builder change, it failed on the revision B builder (6 failed, 8 passed). <code>tests/well/barriers/test_permanent.py</code> holds the module's own cases [T]. Revision D: the report test evaluates every state at one, two and three required envelopes with its own search over <code>itertools.combinations</code>, which does not call the module, checks the rejected envelopes, shared names and independent sets, and has a negative control; written before the builder change, it failed on the revision C builder (5 failed, 13 passed). <code>tests/well/barriers/test_two_barrier.py</code> holds the module's own cases [T]. Revision E: the report test searches every simple path again with its own activity rules, drops supersets and takes the union by inclusion-exclusion over the minimal sets for every band and case, without calling the module, and has a negative control; written before the builder change, it failed on the revision D builder (6 failed, 16 passed). <code>tests/well/barriers/test_leak_path.py</code> holds the module's own cases [T]. The comparator class is hand calculation; no field record or second implementation is compared.</p>
+<p><code>tests/reporting/test_well_barriers_module_report.py</code> re-evaluates every sweep row with its own interpolation and run search, which do not call the module, asserts the worked values above, checks that a perturbed value fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/well/barriers/test_pressure_test.py</code> and <code>tests/well/barriers/test_cement_bond.py</code> cover hand cases, refusal of bad inputs and the round-off rule [T]. Revision B: the report test repeats every required interval and every plug defect from the interval equations without calling the module, and has a negative control; written before the builder change, it failed on the revision A builder (6 failed, 4 passed). <code>tests/well/barriers/test_plug_placement.py</code> holds the module's own cases [T]. Revision C: the report test screens every case again with its own length, cover, margin, count and independence rules, without calling the module, and has a negative control; written before the builder change, it failed on the revision B builder (6 failed, 8 passed). <code>tests/well/barriers/test_permanent.py</code> holds the module's own cases [T]. Revision D: the report test evaluates every state at one, two and three required envelopes with its own search over <code>itertools.combinations</code>, which does not call the module, checks the rejected envelopes, shared names and independent sets, and has a negative control; written before the builder change, it failed on the revision C builder (5 failed, 13 passed). <code>tests/well/barriers/test_two_barrier.py</code> holds the module's own cases [T]. Revision E: the report test searches every simple path again with its own activity rules, drops supersets and takes the union by inclusion-exclusion over the minimal sets for every band and case, without calling the module, and has a negative control; written before the builder change, it failed on the revision D builder (6 failed, 16 passed). <code>tests/well/barriers/test_leak_path.py</code> holds the module's own cases [T]. Revision G: the report test's plug oracle applies the feasibility check, the MD 0 clamp and the base extension and checks the 20.0 m reference; written before the builder change, it failed on the revision F builder (5 failed, 24 passed) [T]. The comparator class is hand calculation; no field record or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <figure>{figure}<figcaption>Figure 1. Synthetic pressure record with the test pressure and the hold end dashed [H].</figcaption></figure>
 <table><thead><tr><th>Hold [min]</th><th>End [psi]</th><th>Decline [psi]</th><th>Minimum [psi]</th><th>Outcome</th></tr></thead><tbody>{hold_rows}</tbody></table>
@@ -693,14 +718,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F2, open.</b> The hold starts at the first reading. A record that includes the pressure-up ramp is evaluated from the ramp's first reading, so the caller must trim the record to the start of the hold [S].</li>
 <li><b>F3, open.</b> A bonded sample between two unbonded samples contributes no length, and the bonded length depends on the sample spacing. How the bond index is derived from amplitude, impedance or attenuation, and its calibration, are not assessed [S].</li>
 <li><b>F4, open.</b> The cement-bond check does not locate the run against a zone, a casing shoe or a required interval. Table 10 checks plug position against the zone rules separately [S, H].</li>
-<li>Revision B: no defect needing a code change was found in <code>plug_placement</code>. A Boolean depth or length raises TypeError, as does a zone or rule table of the wrong type. A Boolean barrier count, an out-of-range depth or length, a missing rule and an interval above MD 0 raise ValueError [S, T]. Bonding, placement quality and the choice of the reference depth are not assessed by the module [S].</li>
+<li>Revision B: no defect needing a code change was found in <code>plug_placement</code>. A Boolean depth or length raises TypeError, as does a zone or rule table of the wrong type. A Boolean barrier count, an out-of-range depth or length, a missing rule and a reference shallower than the above-minimum raise ValueError [S, T]. Revision G: a shallower required top is clamped at MD 0 with the base extended to the minimum length [S, T]. Bonding, placement quality and the choice of the reference depth are not assessed by the module [S].</li>
 <li>Revision C: no defect needing a code change was found in <code>permanent</code>. Duplicate zone or barrier ids, an unknown zone id, a base at or above the top, a non-positive count or length and a non-Boolean verification flag raise ValueError [S, T]. The screen takes the rock-to-rock and placement assertions as given and converts no pressure between surface and base; overlapping qualified envelopes in the same zone remain qualified, but the zone fails the independence check with <code>independence_not_established</code> [S].</li>
 <li>Revision D: no defect needing a code change was found in <code>two_barrier</code>. Duplicate names, an empty state or envelope, a non-Boolean <code>verified</code> and a count of 0 raise ValueError; a criteria object of the wrong type raises TypeError, as documented [S, T].</li>
 <li><b>F5, open.</b> <code>TwoBarrierCriteria</code> raises TypeError for a non-integer count (2.0, True) and ValueError for 0, a negative count or an integer too large for a float: <code>{esc(tbd['refusals']['required_float'])}</code> against <code>{esc(tbd['refusals']['required_zero'])}</code>. The module test accepts either class; a caller that catches only ValueError does not see the first case [S, T].</li>
 <li><b>F6, open.</b> Element names are compared exactly, so "casing" and "Casing" are two elements and a shared casing written two ways is not detected. Whether two envelopes share a physical element that has two names, or whether an element's position makes it common to both envelopes, is not assessed [S].</li>
 <li>Revision E: no defect needing a code change was found in <code>leak_path</code>. Two distinct events in one common-cause group, λ_high·τ above 0.1 for unfailed events, a connection leaving a sink, an unknown node or event and a sink without a consequence scenario raise ValueError [S, T].</li>
-<li><b>F7, open.</b> A series term is the product of the per-event averages, which is exact under independent random proof-test phases. For unfailed events tested together at a common interval τ, the time average of λ₁t·λ₂t over one interval is λ₁λ₂τ²/3 against the product λ₁λ₂τ²/4, so a two-event term is understated by a factor of 4/3 and an n-event term by 2ⁿ/(n + 1), 2 for three events. The flag <code>independent_events_and_test_phases_assumed</code> names the assumption; whether a well's proof tests are synchronized is not assessed [S, H].</li>
-<li>No defect needing a code change was found in the two checks. Probes of non-finite, negative, Boolean, text and two-dimensional inputs and of Boolean criteria all raise ValueError [S, T].</li>
+<li><b>F7, open.</b> A series term is the product of the per-event averages, which is exact under independent random proof-test phases. For unfailed events tested together at a common interval τ, in the small-rate limit the time average of λ₁t·λ₂t over one interval is λ₁λ₂τ²/3 against the product λ₁λ₂τ²/4, so a two-event term is understated by a factor of 4/3 and an n-event term by 2ⁿ/(n + 1), 2 for three events. The flag <code>independent_events_and_test_phases_assumed</code> names the assumption; whether a well's proof tests are synchronized is not assessed [S, H].</li>
+<li>Negative pressure readings, bond indices and decline allowances are refused. Test pressure, hold duration and required bonded length must be positive. The minimum bond index must be in (0, 1]. Only time coordinates may be negative [S, T].</li>
 <li>NOT_EVALUATED: any standard's test pressure, hold time, allowed decline, bond index or length; inflow (negative) tests; temperature correction; log quality control; any standard's required envelope count per well state; the barrier element acceptance criteria; any failure rate from a data handbook; an annual leak frequency, release rate or acceptance verdict, which the leak-path module does not give.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -708,6 +733,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
+<li>[A] Assumption stated in the text and not established by a cited source.</li>
 <li>[H] Synthetic inputs and the hand arithmetic in section 5.</li>
 <li>[S] Module source; digests below.</li>
 <li>[W] <a href="../../../../src/digitalmodel/well/barriers/docs/well-barrier-screening.html">Permanent well barriers and leak-path screening</a>, the package page.</li>
@@ -743,31 +769,71 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_well_barriers_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+A rebuild checks the four existing files and the exact manifest bytes before
+writing. For an incomplete or edited report, choose a fresh output directory.
+
+## Continual improvement
+
+Compare synchronized and independent proof-test intervals for series events.
 """
 
 
+def _manifest_bytes(directory, outputs, sources):
+    """Bind the report file names in a directory and the source digest mapping."""
+    return json_text({
+        "schema_version": 1,
+        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+        "sources": sources,
+        "artifacts": {n: hashlib.sha256((directory / n).read_bytes()).hexdigest() for n in outputs},
+    }).encode("utf-8")
+
+
+def _check_outputs(directory, outputs):
+    """Accept a Path and report names only for a fresh or intact previous build."""
+    manifest = directory / "manifest.json"
+    targets = [manifest, *(directory / name for name in outputs)]
+    for path in targets:
+        if path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_nlink > 1)):
+            raise FileExistsError(f"Refusing to replace {path.name}")
+    if not any(path.exists() for path in targets):
+        return
+    try:
+        # Reconstruct the previous manifest independently. Source files can
+        # change between builds, so use their digests recorded in the old page.
+        page = (directory / "index.html").read_text(encoding="utf-8")
+        sources = dict(re.findall(
+            r"<li><code>([^<]+)</code>; SHA-256: <code>([0-9a-f]{64})</code></li>", page))
+        if sources.keys() == set(SOURCES) and manifest.read_bytes() == _manifest_bytes(directory, outputs, sources):
+            return
+    except (OSError, UnicodeError):
+        pass
+    raise FileExistsError("Output files are unrelated, incomplete or modified. Choose a fresh directory.")
+
+
 def build(output_dir):
-    """Write deterministic artifacts and bind their bytes in a manifest."""
+    """Write a report to a nonblank directory path (string or path-like)."""
+    if not str(output_dir).strip():
+        raise ValueError("output directory must not be blank")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
+    _check_outputs(output_dir, outputs)
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
-    manifest = {
-        "schema_version": 1,
-        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
-        "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
-        "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},
-    }
-    (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
+    sources = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES}
+    (output_dir / "manifest.json").write_bytes(_manifest_bytes(output_dir, outputs, sources))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    build(parser.parse_args().output_dir)
+    parser.add_argument("--output-dir", required=True)
+    output_dir = parser.parse_args().output_dir
+    if not output_dir.strip():
+        parser.error("--output-dir must not be blank")
+    build(output_dir)
 
 
 if __name__ == "__main__":

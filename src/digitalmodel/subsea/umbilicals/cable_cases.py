@@ -16,7 +16,8 @@ The top tension is compared with the source's terminated axial working load
 limit. That ratio compares with a supplied limit; it is not a code criterion.
 
 Not established in this slice (see #7296): bending stiffness and minimum
-bend radius (no value was read for any family, catalogue ``limits``); lazy-wave
+bend radius for these COREWIND sets (see ``array_cable_cases`` for separate
+Task 49 designs); lazy-wave
 buoyancy modules and bend stiffeners; umbilical cross-sections; current, wave
 and vessel-motion loads; axial elasticity (the stored EA is not used); the
 seabed (touchdown is a point).
@@ -64,8 +65,7 @@ _UNITS = {"outer_diameter": ("mm", 1e-3), "weight_in_air": ("kg/m", 1.0),
           "weight_in_seawater": ("kg/m", 1.0), "axial_stiffness": ("MN", 1e6),
           "terminated_axial_working_load_limit": ("kN", 1e3)}
 _GAPS = (
-    f"{NOT_ESTABLISHED}: bending stiffness and minimum bend radius (no value read "
-    "for any family, see the catalogue limits)",
+    f"{NOT_ESTABLISHED}: bending stiffness and minimum bend radius for these COREWIND sets",
     f"{NOT_ESTABLISHED}: lazy-wave buoyancy and bend stiffener inputs",
     f"{NOT_ESTABLISHED}: current, wave and vessel-motion loads (static catenary only)",
 )
@@ -75,9 +75,18 @@ def _schema_path(catalogue: Path) -> Path:
     return catalogue.with_name(catalogue.name.replace(".yaml", ".schema.json"))
 
 
+class _CableLoader(yaml.SafeLoader):
+    """Reject YAML 1.1 base-60 quantities before numeric conversion."""
+
+    def construct_scalar(self, node):
+        if node.tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float") and ":" in node.value:
+            raise ValueError(f"time-form number in power cable catalogue: {node.value!r}")
+        return super().construct_scalar(node)
+
+
 def _load_catalogue(catalogue: str | Path) -> dict[str, Any]:
     catalogue = Path(catalogue)
-    data = yaml.safe_load(catalogue.read_text(encoding="utf-8"))
+    data = yaml.load(catalogue.read_text(encoding="utf-8"), Loader=_CableLoader)
     schema = json.loads(_schema_path(catalogue).read_text(encoding="utf-8"))
     try:
         jsonschema.validate(data, schema)
@@ -89,19 +98,22 @@ def _load_catalogue(catalogue: str | Path) -> dict[str, Any]:
 def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
     """Return the dynamic cable property sets in SI units, each with its source.
 
-    Raises ValueError when the catalogue fails its schema or a unit differs.
+    Raises ValueError for schema, unit, source or nonfinite property errors.
     """
     data = _load_catalogue(catalogue)
     sources = {source["id"]: source["source"] for source in data["sources"]}
     rows = []
     for item in data["dynamic_cable_66kv"]["property_sets"]:
         props = item["properties"]
-        out: dict[str, Any] = {"conductor_mm2": item["conductor_mm2"]}
+        validate.positive("conductor_mm2", item["conductor_mm2"])
+        out: dict[str, Any] = {}
         for name, (unit, scale) in _UNITS.items():
             prop = props[name]
             if prop["unit"] != unit:
                 raise ValueError(f"{name} must be in {unit}, not {prop['unit']}")
-            out[name] = prop["value"] * scale
+            out[name] = validate.positive(name, prop["value"]) * scale
+        if item["source_id"] not in sources:
+            raise ValueError(f"power cable catalogue has unresolved source_id {item['source_id']}")
         title = sources[item["source_id"]].split(",")[0]
         year = sources[item["source_id"]].rsplit("(", 1)[-1].rstrip(")")
         rows.append({
@@ -172,6 +184,8 @@ def reconcile_reference_cable(catalogue: str | Path = DEFAULT_CATALOGUE) -> dict
     props = ref["properties"]
     expected = {"outer_diameter": "mm", "weight_in_air": "N/m", "axial_stiffness": "MN"}
     for name, unit in expected.items():
+        if name not in props:
+            raise ValueError(f"catalogue lacks reference {name} required for comparison")
         if props[name]["unit"] != unit:
             raise ValueError(f"reference {name} must be in {unit}, not {props[name]['unit']}")
     value_of = {name: validate.positive(f"reference {name}", props[name]["value"])
@@ -275,6 +289,8 @@ def expand_cases(
                          "source": cable["source"]},
             "method": METHOD,
         })
+    if len({case["case_id"] for case in cases}) != len(cases):
+        raise ValueError("duplicate case_id in cable cases")
     return cases
 
 
@@ -284,9 +300,10 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     The status stays ``incomplete``: bending, buoyancy and dynamic loads are
     not established, so only the static free-hanging tension is screened.
     """
-    depth = case["environment"]["water_depth_m"]
-    horizontal = case["load_case"]["horizontal_tension_n"]
-    w = case["material"]["mass_in_seawater_kg_m"] * GRAVITY_M_S2
+    depth = validate.positive("water_depth_m", case["environment"]["water_depth_m"])
+    horizontal = validate.positive("horizontal_tension_n", case["load_case"]["horizontal_tension_n"])
+    mass = validate.positive("mass_in_seawater_kg_m", case["material"]["mass_in_seawater_kg_m"])
+    w = mass * GRAVITY_M_S2
     top = horizontal + w * depth
     shape = SimplifiedCatenarySolver().solve_from_force(top, w, depth)
     ratio = top / validate.positive("working_load_limit_n", case["criteria"]["working_load_limit_n"])

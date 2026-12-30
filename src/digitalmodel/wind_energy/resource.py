@@ -6,6 +6,7 @@ table that the farm energy calculation integrates over.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from math import gamma
 
@@ -19,6 +20,10 @@ class Weibull:
 
     k: float  # shape
     A: float  # scale, m/s
+
+    def __post_init__(self) -> None:
+        _v.positive("k", self.k)
+        _v.positive("A", self.A)
 
     @property
     def mean(self) -> float:
@@ -38,9 +43,31 @@ class Weibull:
         return Weibull(self.k, self.A * factor)
 
 
+def _rows(speeds) -> np.ndarray:
+    """Read unmasked real speed rows, preserving missing records for `_clean`.
+
+    Validate each array or pandas frame before combining it with other rows.
+    Otherwise NumPy can turn a time column into integer ticks or lose a mask.
+    """
+    if isinstance(speeds, (bytearray, memoryview)):
+        # Keep the buffer as a single byte string so it cannot become uint8 speeds.
+        speeds = bytes(speeds)
+    elif isinstance(speeds, Sequence) and not isinstance(speeds, (str, bytes)):
+        speeds = [
+            _rows(row) if isinstance(row, Sequence) or getattr(row, "ndim", 0) else row
+            for row in speeds
+        ]
+    return _v.real_values("speeds", speeds)
+
+
 def _clean(speeds) -> np.ndarray:
-    u = np.asarray(speeds, dtype=float)
-    u = u[np.isfinite(u)]
+    """Flatten real speeds in m/s from sequences, NumPy arrays or pandas objects.
+
+    Missing records (None or NaN) and infinities do not enter the fit.
+    At least two finite observations must remain.
+    """
+    u = _rows(speeds)
+    u = _v.finite_values("speeds", u[np.isfinite(u)])
     if u.size < 2:
         raise ValueError("need at least two finite wind speeds")
     return u
@@ -111,7 +138,13 @@ def joint_frequency(speed, direction_deg, speed_edges, n_sectors: int = 12) -> n
     ok = np.isfinite(u) & np.isfinite(d)
     u, d = u[ok], d[ok]
     s = sector_index(d, n_sectors)
-    b = np.clip(np.digitize(u, speed_edges) - 1, 0, len(speed_edges) - 2)
+    edges = np.asarray(speed_edges, dtype=float)
+    if edges.ndim != 1 or edges.size < 2 or not np.all(edges[1:] > edges[:-1]):
+        raise ValueError("speed_edges must be strictly increasing")
+    if np.any((u < edges[0]) | (u > edges[-1])):
+        raise ValueError("speed outside speed_edges")
+    # Interior edges start a bin. The last bin includes the upper endpoint.
+    b = np.searchsorted(edges[1:-1], u, side="right")
     table = np.zeros((n_sectors, len(speed_edges) - 1))
     np.add.at(table, (s, b), 1.0)
     return table / table.sum()

@@ -122,3 +122,35 @@ def test_wind_combinations_added():
 def test_footprint_longer_than_span_rejected():
     with pytest.raises(ValueError, match="span"):
         _base(footprint_m=(5.0, 1.5))
+
+
+@pytest.mark.parametrize("count", [0, -1, True, None, 1.5, "2"])
+def test_invalid_shortlist_count_cannot_hide_capacity(count):
+    # D only, P = 50 kN. M = 50(8 - 1)/8 = 43.75 kN m.
+    with pytest.raises(ValueError, match="shortlist_count"):
+        _base(sds=0, footprint_m=(1, 2), shortlist_count=count)
+
+
+def test_one_shape_for_gravity_patch():
+    beam = _base(sds=0, footprint_m=(1, 2), shortlist_count=1)["beam"]
+    assert beam["required_zx_in3"] == pytest.approx(1.67 * 43750 / (50 * 6.894757293e6 * IN3))
+    assert [s["zx_in3"] for s in beam["shortlist"]] == [33.2]
+
+
+@pytest.mark.parametrize("name", ["W14", "W14xNaN", "W14x0", "W14x-2", "HSS4x4x1/2"])
+def test_shortlist_requires_w_shape_weight(tmp_path, name):
+    path = tmp_path / "shapes.yaml"
+    path.write_text(CATALOG.read_text().replace("W14x22:", f"{name}:"))
+    with pytest.raises(ValueError, match="designation"):
+        _base(catalog_path=path)
+
+
+@pytest.mark.parametrize("bad", [{"k_des": 7}, {"k_des": 0.2}, {"tw": 5}])
+def test_shortlist_requires_physical_web(tmp_path, bad):
+    # Clear depth 13.7 - 2(7) = -0.3 in cannot satisfy a compactness check.
+    shapes = yaml.safe_load(CATALOG.read_text())["shapes"]
+    shapes["W14x22"].update(bad)
+    path = tmp_path / "shapes.yaml"
+    path.write_text(yaml.safe_dump({"shapes": shapes}))
+    with pytest.raises(ValueError, match="W14x22"):
+        _base(catalog_path=path)

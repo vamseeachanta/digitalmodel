@@ -32,7 +32,9 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Add the Fp and FLP fitting-factor helpers to Table A (issue #2003); repin the reviewed source."},
            {"revision": "E", "date": "2026-12-26", "change":
             "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."},
-    {"revision": "F", "date": "2026-12-27",
+            {"revision": "F", "date": "2026-12-26", "change":
+             "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged."},
+    {"revision": "G", "date": "2026-12-27",
      "change": "Require qualified X and Y pressure limits and include ambient exposure. Correct unsigned margins and critical onset."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
@@ -379,7 +381,10 @@ def build(output_dir):
     sources = source_evidence()
     files = {"index.html": render(data, sources), "results.json": json_text(data),
              "changes.json": json_text(CHANGES), "README.md": readme()}
+    # Only the inventoried subsea package is reviewed at REVIEWED_REVISION.
+    shared = "src/digitalmodel/common/limits.py"
     manifest = {"schema_version": "1", "reviewed_source_revision": REVIEWED_REVISION,
+                "dependencies": {shared: sources.pop(shared)},
                 "case_status": data["status"], "sources": sources,
                 "files": {name: hashlib.sha256(text.encode("utf-8")).hexdigest()
                           for name, text in files.items()}}

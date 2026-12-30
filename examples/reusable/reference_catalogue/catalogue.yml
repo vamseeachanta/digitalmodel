@@ -1,0 +1,22 @@
+# Selected fields from data/steel_lazy_wave_risers, OrcaFlex example A05.
+database: lazy_wave_host_depths
+units: {length: m}
+fields:
+  status: {const: cited}
+  host_type: {type: string, minLength: 1}
+  water_depth_m: {type: number, unit: length}
+constraints:
+  water_depth_m: {exclusiveMinimum: 0}
+records:
+  - id: orcina-a05-slwr-fpso
+    citation_id: orcina-a05-lazy-wave-fpso
+    status: cited
+    host_type: FPSO
+    water_depth_m: 899.16
+citations:
+  orcina-a05-lazy-wave-fpso:
+    title: A05 Lazy wave with FPSO (OrcaFlex example, steel catenary riser systems)
+    url: https://www.orcina.com/resources/examples/
+    revision: OrcaFlex 11.5e
+    page: includes/03_environment.yml
+    source_class: public_example_model

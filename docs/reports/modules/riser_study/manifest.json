@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "1b42aac8d5a9c3c3963d183e4b79c4d974ddb2e71598496af6f77d89d53ee659",
-    "changes.json": "61947cdd309f5f06a5cbad5b45844c0dfeb0aa028fe8f8958a21c33add6e5fea",
-    "index.html": "2ced7f09e830f6dd351aabfb5134b3d8ee44676f727816e4685a4212c4d3a12c",
+    "changes.json": "dcca51f8dbbeac8bb0e29bb8681ee2110a054df62582e5011e7b356a476e740f",
+    "index.html": "acf87dc6a7c1cde77ab1ba5924982080de7cd050b766c01e81274fbc7dd5e3a1",
     "results.json": "9827a5d195823df9c40f361f3bb425255c4de7d19528a6aa51f4ee2cdc2270fa"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,16 +10,16 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_riser_study_module_report.py": "0b1ea63c6f763212278ee98aa344a4b197763df1ce74c6a2b13c6a3aea14f79f",
-    "src/digitalmodel/subsea/riser_study/README.md": "7653b121d0e4f9d61cc606ac2a2c011c7877bc42ac4054a0049a129db47c2cdb",
+    "scripts/reports/build_riser_study_module_report.py": "aa73d2b1a1b4863dfd1f15d3af068111331f191ae8e26d7b26503317b75d0ed1",
+    "src/digitalmodel/subsea/riser_study/README.md": "a076d986d50ea34571d620386839f58115d0bf92129fc24cad56fee40d925d4b",
     "src/digitalmodel/subsea/riser_study/__init__.py": "c5ea153be38e6877c66fda06872949c26edcada8e2a6a9b9f56d3019cad53ab9",
-    "src/digitalmodel/subsea/riser_study/plotting.py": "7fd3fa30a713385cbcea4ee458825c0d3b40b593f48682d569f99e4388705b7d",
-    "src/digitalmodel/subsea/riser_study/results_exchange.py": "a8c676318f2cfe3a9eef9933604b60f361014f767ba7ef5da3e3c8fca7e6d05a",
+    "src/digitalmodel/subsea/riser_study/plotting.py": "967d9af0b9f4a95bd8178c3ff23c7a076ebecee60f505c0e2bfb331940d55457",
+    "src/digitalmodel/subsea/riser_study/results_exchange.py": "a1ae489747a5099a95a8f8d8b3ca88a3883e4679ba260136e8cd80b58510a5d3",
     "src/digitalmodel/subsea/riser_study/results_exchange.schema.json": "c62f8d3d7ff8075c98b931a267393d063a19a9e4e76d4cddae89e50c73dc1178",
     "src/digitalmodel/subsea/riser_study/riser_configuration_plot.py": "1bf887403e0f9e68199b665de73aacedc757dd8f27b94c2da15ebb966b9fb2c9",
     "src/digitalmodel/subsea/riser_study/riser_strength_runs.py": "a72114b91ad4f3ce878c7192a089cde9b4ac5249dbc77442ae0b55664bce4bfd",
     "tests/reporting/test_riser_study_module_report.py": "5d49ce40d8ede9e2c96c10e93c5aca784e0e8dfe7fc0fdf3688daa2482422662",
-    "tests/subsea/riser_study/test_riser_study.py": "a2a26c47e298f2a3e79e02d36b60a74e651fc5853442995e861472277396f8af",
+    "tests/subsea/riser_study/test_riser_study.py": "f81c24b8884d0084bba99fec0129a65959349ec9ca68386b95e33796c96befee",
     "tests/subsea/riser_study/test_riser_study_inputs_7989.py": "0220d2922a20bc552d363bd1a95112a426f0ceff0aff4b4ef7bb3cef5d7fc058"
   }
 }

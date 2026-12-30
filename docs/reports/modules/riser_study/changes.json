@@ -5,8 +5,13 @@
     "revision": "A"
   },
   {
-    "change": "Validate exported angles and tensions, preserve exceedances and show gaps in touchdown ratios.",
+    "change": "Check touchdown samples within 1e-9 m and retain three decimals or more for screening ratios.",
     "date": "2026-12-27",
     "revision": "B"
+  },
+  {
+    "change": "Validate exported angles and tensions, preserve exceedances and show gaps in touchdown ratios.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]

@@ -1,0 +1,1 @@
+- `source_record` records source details and SHA-256 hashes for coefficients, tables and datasets. Its `--check` mode lists stale records and uncovered numeric literals in Python modules.

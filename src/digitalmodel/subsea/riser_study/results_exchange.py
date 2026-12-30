@@ -280,8 +280,8 @@ def _strength_semantics(data: dict[str, Any]) -> None:
     if not arc[0] <= touchdown["arc_length_m"] <= arc[-1]:
         raise ValueError("touchdown outside exported arc")
     for s, u in zip(arc, values):
-        if s == touchdown["arc_length_m"] and not math.isclose(
-                u, touchdown["utilisation"], rel_tol=ROUND_OFF, abs_tol=ROUND_OFF):
+        if (math.isclose(s, touchdown["arc_length_m"], abs_tol=ROUND_OFF, rel_tol=0)
+                and not math.isclose(u, touchdown["utilisation"], rel_tol=ROUND_OFF, abs_tol=ROUND_OFF)):
             raise ValueError("touchdown utilisation differs from coincident sample")
     if not math.isclose(data["hang_off_tension_kN"]["static"], data["effective_tension_kN"][0],
                         rel_tol=ROUND_OFF, abs_tol=ROUND_OFF):

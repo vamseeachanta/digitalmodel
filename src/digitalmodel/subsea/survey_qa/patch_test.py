@@ -2,7 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """Planar MBES patch-test geometry, with metres, seconds and degrees as units.
 
-Basis: NOAA, Field Procedures Manual (2020), section 1.5.6.2, pp. 26–28:
+Basis: NOAA, Field Procedures Manual (February 2021), section 1.5.6.2, pp. 26–28:
 https://nauticalcharts.noaa.gov/publications/docs/standards-and-requirements/fpm/field_procedures_manual_2020.pdf
 
 The tangent equations below are derived planar models of those line geometries,
@@ -12,27 +12,38 @@ All offsets are estimated biases in these conventions, not instrument correctors
 No empirical coefficients, automatic feature matching or accuracy limits are used.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from math import atan, degrees, fsum, isfinite, radians, sqrt, tan
 from typing import Iterable
+
+import numpy as np
+
+from digitalmodel.common.validate import finite, finite_values
 
 
 def _finite(value: float, name: str) -> float:
     """Normalize a scalar and refuse nonfinite observations."""
     try:
-        result = float(value)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"{name} must be finite") from exc
-    if not isfinite(result):
-        raise ValueError(f"{name} must be finite")
-    return result
+        return finite(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a numeric observation") from exc
 
 
 def _values(values: Iterable[float], name: str) -> tuple[float, ...]:
-    """Copy a sequence so later caller mutations cannot invalidate geometry."""
-    if isinstance(values, (str, bytes, bytearray)):
-        raise ValueError(f"{name} requires a sequence of observations")
-    return tuple(_finite(value, name) for value in values)
+    """Copy a one-dimensional iterable of finite real observations in profile order."""
+    # Iterating a byte string would turn its bytes into integer measurements.
+    if isinstance(values, (Mapping, str, bytes, bytearray, memoryview)):
+        raise ValueError(f"{name} requires observations in profile order")
+    try:
+        # Keep array masks and dtypes intact, and consume generators just once.
+        observations = values if isinstance(values, np.ndarray) else tuple(values)
+    except TypeError as exc:
+        raise ValueError(f"{name} requires a profile of observations") from exc
+    numbers = finite_values(name, observations)
+    if numbers.ndim != 1:
+        raise ValueError(f"{name} requires a one-dimensional profile")
+    return tuple(numbers.tolist())
 
 
 def _positive(value: float, name: str) -> float:

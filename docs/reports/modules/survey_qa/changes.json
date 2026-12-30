@@ -10,8 +10,13 @@
     "revision": "B"
   },
   {
-    "change": "Reject text and byte sequences as swath observations.",
+    "change": "Stop binding __init__, which #2955 made re-export the beam-by-beam, slope-matching and overlap functions that this report does not review; patch_test, its tests and the worked-example page stay bound at the same main revision. No reported value changes.",
     "date": "2026-12-27",
     "revision": "C"
+  },
+  {
+    "change": "Reject byte-string profiles, mapping keys, text and Boolean observations. Correct the NOAA manual date to February 2021. The valid synthetic results are unchanged.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]

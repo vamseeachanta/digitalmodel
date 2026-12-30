@@ -1,17 +1,19 @@
 {
   "case_status": "SYNTHETIC_STATIC_ONLY",
+  "dependencies": {
+    "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+  },
   "files": {
     "README.md": "648abeb6876323f7b9ab2bb33d942de9e73498bf244783fa1d9c6edb52a6a6f8",
-    "changes.json": "d1b26b0873079daa733f4c9be61ea7a04b40cda9e14e8e330505a6023c311645",
-    "index.html": "6d903f48213dbe776d8a460fcb67afa7d7d82f1d8ca6b787b8d7d72b23a4b2f4",
+    "changes.json": "3e0cc9c53fb439a66f10f821bd0ece75d630feab92c29d60627ae9220e8dbb69",
+    "index.html": "a8e627da07ab9211fe3f76afa9f3cbaecd1bebb43ffaddc205731c585a2c5177",
     "results.json": "338915cdd0b683f9f52b9845b09b66dad300f96c992357acf38785ab94923d65"
   },
   "reviewed_source_revision": "2c4265fc3b302d6b2470a97d0aac1525122f0e27",
   "schema_version": "1",
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
-    "scripts/reports/build_subsea_trees_connectors_module_report.py": "0d2541fc74bba5bba07a51395bb951976231be1b2551b03bfa411fad6694acf1",
-    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "scripts/reports/build_subsea_trees_connectors_module_report.py": "f6101de9efaa8cdfa833e3560c9bec9396aa36468c727c094c0c9ec7ad32b26c",
     "src/digitalmodel/subsea/connectors/__init__.py": "d1814f862cd06b5de1105927b84b5fbfa3c4dfddadc398a2af76bd02a76789a2",
     "src/digitalmodel/subsea/connectors/bending_analysis.py": "e3e76424c253a0bdd5786bc682fcd49ca50578028e555c0d3c85b7c2a70aff8a",
     "src/digitalmodel/subsea/connectors/connector_design.py": "de74785ed5bab52376e697040bca1d881f3d25eef86c9154d2b258e7fd356c3e",

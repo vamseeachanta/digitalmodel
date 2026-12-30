@@ -15,7 +15,7 @@ from digitalmodel.hydrodynamics.passing_ship.workflow import router
 from digitalmodel.hydrodynamics.wang_passing_ship import WangVessel, wang_sway
 
 # Midship area 200 x 30 x 12 hull: 30 * 12 * 0.8 = 288 m2.
-HULL = {"length": 200.0, "beam": 30.0, "draft": 12.0, "block_coefficient": 0.8}
+HULL = {"length": 200.0, "beam": 30.0, "draft": 12.0, "block_coefficient": 2 * 0.8 / 3, "midship_coefficient": 0.8}
 SCENARIO = {"separation": 60.0, "stagger": -50.0, "velocity": 3.0}
 
 
@@ -96,7 +96,7 @@ def test_acceptance_must_be_the_boolean_true(accepted):
 def test_standalone_functions_refuse():
     with pytest.raises(NotImplementedError, match="accept_placeholder"):
         formulations.finite_depth_correction(30.0, 12.0, 200.0, 60.0, "sway")
-    vessel = {"L": 200.0, "B": 30.0, "T": 12.0, "Cb": 0.8}
+    vessel = {"L": 200.0, "B": 30.0, "T": 12.0, "Cb": 0.60}
     with pytest.raises(NotImplementedError, match="accept_placeholder"):
         formulations.calculate_forces_with_depth(
             vessel, {"U": 3.0, "y": 60.0, "x": -50.0}, water_depth=30.0
