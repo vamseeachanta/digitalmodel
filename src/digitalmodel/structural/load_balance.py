@@ -63,8 +63,9 @@ class StripMassSummary:
 
 def _readings(name, values):
     # Iteration over encoded text or a mapping yields byte codes or keys.
-    if isinstance(values, (str, bytes, bytearray, memoryview, Mapping)):
-        raise TypeError(f"{name} requires a sequence of numeric readings")
+    byte_view = isinstance(values, memoryview) and values.itemsize == 1
+    if byte_view or isinstance(values, (str, bytes, bytearray, Mapping)):
+        raise TypeError(f"{name} must be a sequence of numeric readings")
     return values
 
 
@@ -79,7 +80,7 @@ def strip_mass_summary(
     if reference_cog is not None:
         reference_cog = finite("reference_cog", reference_cog)
     pairs = []
-    for strip in strips:
+    for strip in _readings("strips", strips):
         m, x = _readings("strip", strip)
         pairs.append((non_negative("strip mass", m), finite("strip centre", x)))
     if not pairs:

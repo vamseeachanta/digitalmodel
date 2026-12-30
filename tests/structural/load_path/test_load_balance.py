@@ -158,3 +158,17 @@ def test_strip_and_sling_readings_require_numeric_sequences(bad):
         load_sharing([100], bad)
     with pytest.raises((TypeError, ValueError), match="strip"):
         strip_mass_summary([bad])
+
+
+def test_strip_keys_are_not_mass_and_position_pairs():
+    # Iterating the two keys invents 1 + 3 = 4 units of mass.
+    with pytest.raises(TypeError, match="strips"):
+        strip_mass_summary({(1, 2): 30, (3, 4): 70})
+
+
+def test_numeric_buffer_preserves_reaction_values():
+    from array import array
+
+    assert reaction_balance(-100, memoryview(array("d", [60, 40]))).ok()
+    with pytest.raises(TypeError, match="reactions"):
+        reaction_balance(-100, memoryview(b"40"))
