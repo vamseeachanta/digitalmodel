@@ -16,7 +16,7 @@ from .exceptions import PhysicsError
 from .solver_guards import COMPARISON_LOAD_NRMSE_LIMIT_PCT, validate_stroke
 from .physics import DynacardPhysicsSolver
 from .finite_difference import FiniteDifferenceSolver
-from .diagnostics import PumpDiagnostics
+from .diagnostics import PumpDiagnostics, diagnostic_input
 from .calculations import run_p1_calculations
 from .report_sections import (
     _build_alarm_block,
@@ -199,10 +199,7 @@ class DynacardWorkflow:
         file_base = self._result_file_base(cfg)
         report_path = result_folder / f'{file_base}_diagnostic_report.html'
 
-        card = (
-            results.diagnostic_card
-            if results.diagnostic_card is not None else results.downhole_card
-        )
+        card = diagnostic_input(results)
         svg = DiagnosticAnnotator().render(
             card,
             diag.classification,

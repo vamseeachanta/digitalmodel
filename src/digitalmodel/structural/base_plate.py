@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import math
 
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import in_range, non_negative, positive
 
 __all__ = [
     "load_with_contingency",
@@ -61,8 +61,11 @@ def punching_shear_thickness(load: float, allowable_shear: float, diameter: floa
 def cantilever_projection(plate_length: float, column_depth: float, factor: float) -> float:
     """Cantilever projection ``m = (N - k d) / 2``; ``factor`` is ``k``."""
     length = positive("plate_length", plate_length)
-    depth = positive("factor", factor) * positive("column_depth", column_depth)
-    return non_negative("projection", (length - depth) / 2.0)
+    depth = positive("column_depth", column_depth)
+    if length < depth:
+        raise ValueError("plate_length must cover the column_depth")
+    k = in_range("factor", factor, 0, 1, low_inclusive=False)
+    return (length - k * depth) / 2.0
 
 
 def base_plate_thickness_asd(projection: float, bearing: float, fy: float) -> float:

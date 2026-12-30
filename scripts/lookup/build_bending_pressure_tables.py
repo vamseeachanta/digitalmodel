@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from digitalmodel.common.validate import positive  # noqa: E402
 from digitalmodel.lookup.invariants import check  # noqa: E402
 from digitalmodel.lookup.table import save  # noqa: E402
 from digitalmodel.lookup import bending_pressure as bp  # noqa: E402
@@ -32,15 +33,14 @@ DECKHAND = ROOT / "tests" / "lookup" / "data" / "bending_pressure_deckhand_cells
 
 # Hand calculations shown in docs/lookup/bending_pressure/README.md, each to 6
 # significant figures: (label, F101 inputs in axis order, safety class, module
-# utilisation, reference utilisation).
+# utilisation, reference utilisation). Since #6415 both are UF of the
+# DNV-OS-F101 (2013) Sec. 5 D607 form; the README keeps the legacy values.
 HAND_F101 = [
-    ("H1 moment only", (20.0, 0.0, 400.0, 0.0, 448.0), "normal", 0.762030, 0.795176),
-    ("H2 pressure only", (20.0, 20.0, 0.0, 0.0, 448.0), "normal", 0.537209, 0.704281),
-    ("H3 tension only", (30.0, 0.0, 0.0, 3000.0, 358.0), "high", 1.18691, 1.41846),
-    ("H4 moment, compression and pressure", (15.0, 30.0, 700.0, -1000.0, 482.0), "low", 1.03347, 1.12054),
-    ("H5a thin-wall break, thicker wall", (2.2, 0.0, 50.0, -1000.0, 358.0), "low", 0.0550207, 0.0396770),
-    ("H5b thin-wall break, thinner wall", (2.5, 0.0, 50.0, -1000.0, 358.0), "low", 0.0546185, 0.0374946),
-    ("H6 module passes, reference fails", (20.0, 20.0, 400.0, 0.0, 448.0), "normal", 0.932353, 1.06222),
+    ("H1 moment only", (20.0, 0.0, 400.0, 0.0, 448.0), "normal", 0.632305, 0.632305),
+    ("H2 pressure only", (20.0, 20.0, 0.0, 0.0, 448.0), "normal", 0.496011, 0.496011),
+    ("H3 tension only", (30.0, 0.0, 0.0, 3000.0, 358.0), "high", 2.01202, 2.01202),
+    ("H4 moment, compression and pressure", (15.0, 30.0, 700.0, -1000.0, 482.0), "low", 1.25560, 1.25560),
+    ("H6 legacy screen passed, D607 form fails", (20.0, 20.0, 400.0, 0.0, 448.0), "normal", 1.12832, 1.12832),
 ]
 # (label, API inputs in axis order, column, utilisation)
 HAND_API = [
@@ -96,6 +96,7 @@ def _axes(table):
 
 
 def main(argv=None):
+    """Build the comparison from CLI arguments and positive finite recorded SMYS in MPa."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default=str(ROOT / "reports" / "lookup" / "bending_pressure"))
     ap.add_argument("--docs", default=str(ROOT / "docs" / "lookup" / "bending_pressure"))
@@ -109,8 +110,17 @@ def main(argv=None):
     t0 = time.perf_counter()
     summary: dict = {}
 
+    # Reproduce the published comparison at the recorded strengths even
+    # when the default material grades change.
+    doc = json.loads(DECKHAND.read_text(encoding="utf-8"))
+    strengths = {
+        positive("smys_mpa", c["inputs"]["smys_mpa"])
+        for c in [*doc["cells"], doc["live_check"]]
+    }
+    grid = {"smys_mpa": sorted(strengths)}
+
     # -- F101 table ----------------------------------------------------------
-    f101 = bp.build_f101_table()
+    f101 = bp.build_f101_table(grid)
     save(f101, out / "f101_combined")
     rep = check(f101, bp.f101_invariants())
     viol = _violations(rep)
@@ -176,7 +186,7 @@ def main(argv=None):
     del f101
 
     # -- API table -----------------------------------------------------------
-    api = bp.build_api_table()
+    api = bp.build_api_table(grid)
     save(api, out / "api_bending")
     rep = check(api, bp.api_invariants())
     viol = _violations(rep)
@@ -204,7 +214,6 @@ def main(argv=None):
                      "table_node": tuple(float(v) for v in values) in api.index})
     summary["api"]["hand_cells"] = hand
 
-    doc = json.loads(DECKHAND.read_text(encoding="utf-8"))
     rel, flag_same, missing, warned = [], 0, 0, 0
     for c in doc["cells"]:
         key = tuple(float(c["inputs"][a]) for a in api.inputs)

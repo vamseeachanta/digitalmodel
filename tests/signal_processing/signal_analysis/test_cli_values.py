@@ -6,8 +6,7 @@ DFT/PSD references: NumPy 1.26 DFT and SciPy 1.14.1 Spectral Analysis
 (2024), cited in the worked example. All inputs are synthetic test choices.
 An absolute 1e-9 allowance covers FFT, detrending and CSV roundoff.
 Known interface mismatches are strict expected failures, not golden outputs.
-Rainflow count values are NOT_EVALUATED: the CLI uses the defective in-house
-path recorded in the repository rainflow exposure assessment and linked issue.
+The rainflow example checks that CSV input preserves both reversals.
 """
 
 import json
@@ -18,6 +17,7 @@ import pytest
 from click.testing import CliRunner
 
 from digitalmodel.signal_processing.signal_analysis.cli import (
+    _csv_signal,
     fft_cmd,
     filter_cmd,
     psd_cmd,
@@ -25,8 +25,10 @@ from digitalmodel.signal_processing.signal_analysis.cli import (
 )
 
 
-def _arguments(command, source, output):
-    args = [str(source), "--column", "signal"]
+def _arguments(command, source, output, column="signal"):
+    args = [str(source)]
+    if column is not None:
+        args += ["--column", column]
     if command is filter_cmd:
         args.insert(1, str(output))
         args += ["--sampling-rate", "256", "--cutoff", "32"]
@@ -130,3 +132,60 @@ def test_nonnumeric_column_has_analysis_error(command, tmp_path):
     assert result.exit_code == 1
     assert "Error:" in result.output
     assert not output.exists()
+
+
+@pytest.mark.parametrize("command", [rainflow_cmd, fft_cmd, psd_cmd, filter_cmd])
+@pytest.mark.parametrize(("record", "error"), [
+    ("0\n10\n0\n", "header"),
+    ("time,1e1\n0,0\n1,10\n2,0\n", "header"),
+    ("signal\n0,1\n10,1\n0,1\n", "fields"),
+    ("signal,other\n0,1\n10\n0,1\n", "fields"),
+])
+def test_csv_rejects_numeric_headers_and_mismatched_widths(command, record, error, tmp_path):
+    """Header inference can drop the first reversal or shift the signal column."""
+    source, output = tmp_path / "input.csv", tmp_path / "output.json"
+    source.write_text(record)
+    args = _arguments(command, source, output, column=None)
+    result = CliRunner().invoke(command, args)
+    assert result.exit_code == 1, result.output
+    assert error in result.output, result.output
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("command", [rainflow_cmd, fft_cmd, psd_cmd, filter_cmd])
+@pytest.mark.parametrize("header", [" ", "\t"], ids=["space", "tab"])
+def test_csv_rejects_whitespace_header(command, header, tmp_path):
+    source, output = tmp_path / "input.csv", tmp_path / "output.json"
+    source.write_text(f"{header}\n0\n10\n0\n")
+    result = CliRunner().invoke(command, _arguments(command, source, output, column=None))
+    assert result.exit_code == 1, result.output
+    assert "header" in result.output, result.output
+    assert "Total Cycles" not in result.output
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("sample", [
+    " ", "\t", "NaN", "inf", "True", "None", "--", "1+2j", "2026-01-01", "12:00", "bad",
+])
+def test_csv_rejects_invalid_sample_without_skipping_it(sample, tmp_path):
+    source = tmp_path / "input.csv"
+    source.write_text(f"signal\n0\n{sample}\n10\n0\n")
+    with pytest.raises(ValueError, match="signal"):
+        _csv_signal(source, "0")
+
+
+def test_csv_rejects_fully_missing_signal_column(tmp_path):
+    source = tmp_path / "input.csv"
+    source.write_text("time,signal\n0,\n1,\n2,\n")
+    with pytest.raises(ValueError, match="signal"):
+        _csv_signal(source, "signal")
+
+
+def test_csv_keeps_both_reversals_and_quoted_column_name(tmp_path):
+    # By hand, 0 -> 10 -> 0 gives two half cycles of range 10.
+    source = tmp_path / "input.csv"
+    source.write_text('time,"load,kN"\n0,0\n1,10\n2,0\n')
+    result = CliRunner().invoke(rainflow_cmd, [str(source), "--column", "load,kN"])
+    assert result.exit_code == 0, result.output
+    assert "Total Cycles:  1.0" in result.output
+    assert "Max Range:     10.00" in result.output

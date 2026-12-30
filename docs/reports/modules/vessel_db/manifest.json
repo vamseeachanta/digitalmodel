@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "df7f105ea25d170e4782fd2bd965da46ad69b58e033f7a5cd14e0210d49c952f",
     "changes.json": "da533ec5278a6df4b099cfecd2b9406bbbd08a056aa9e0e9ea9c4483c0694d27",
-    "index.html": "6c0deaf564f49e15552fb2420e5cbae7a47001c07c6b6c24e826f6ec9c6ffba3",
+    "index.html": "1b49575db40f7197bf33d51287c404d92b263823beb3c6428dcf1b3d9cb8fb8a",
     "results.json": "b294ebd3026ca69d4bef1179481eeb966a552888e90cae76b8ae7ab80beabba5"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,7 +13,7 @@
     "scripts/reports/build_vessel_db_module_report.py": "51c88181143fdebe73a4561b4fcdb0d8c6307f062ee108c64e447ba33f50568e",
     "src/digitalmodel/marine_ops/vessel_db/__init__.py": "aa6e36bb448861763ba3f165f6de68faebdba1a5d66a30c0197c5341d8688bcb",
     "src/digitalmodel/marine_ops/vessel_db/gyradii.py": "aec8ee3284d9b304a20a1418408f8d1cfd252ce67958e03e24114e6436735804",
-    "src/digitalmodel/marine_ops/vessel_db/loader.py": "4261e05d73f4583bd3bc5eed91dd8962fe44a174f877fcf8ab5765b6b214c661",
+    "src/digitalmodel/marine_ops/vessel_db/loader.py": "240d0f7b7a9938f6f66d2004164bf9e36776966796483283a0c298273412d1fd",
     "src/digitalmodel/marine_ops/vessel_db/mass_properties.py": "2b3edee5f1eab077e43c2dcd07738878d73b5c225c1496674e36e9743a99e281",
     "tests/marine_ops/vessel_db/test_gyradii.py": "a32329caa65f2ef238f1cb759b2601a9a49d9e2b2f6c6af6cc4ec83a7d26b372",
     "tests/marine_ops/vessel_db/test_mass_properties.py": "a45efca064efab920cefbcf7991f0b5e698ad1347b880c32b4b85614e2a0ee31",

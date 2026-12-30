@@ -1,0 +1,1 @@
+- RBI screening preserves strength, life and corrosion thresholds when setting inspection intervals. It rejects ambiguous columns, malformed probability cutoffs, unrepresentable register rates and impossible risk scores.

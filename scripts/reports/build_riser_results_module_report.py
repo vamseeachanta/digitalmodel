@@ -27,14 +27,33 @@ CHANGES = [{
         "float(); a true fatigue_stationary_seconds accepted a 1 s history. It "
         "is now refused."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Contact uses line nodes and adjacent stress stations. The exchange checks stress identity and units, strength and fatigue summaries, and station, fibre and sea-state coverage on retry.",
+}, {
+    "revision": "C", "date": "2026-12-28",
+    "change": (
+        "Adapters must supply contact nodes even when they coincide with stress stations. "
+        "The strength summary checks the contact bounds and records separate stations "
+        "for peak utilisation and longitudinal range. Retry rejects obsolete summaries "
+        "and checks the range against the fatigue histories when supplied."
+    ),
+}, {
+    "revision": "D", "date": "2026-12-30",
+    "change": (
+        "Check the FAT80 slope and intercept by name or source and verify the touchdown "
+        "bounds. Each fatigue document evaluates one sea state."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in MODULES] + [
+    "src/digitalmodel/common/validate.py",
     "src/digitalmodel/structural/rainflow_cycles.py",
     "docs/domains/risers/results-exchange/README.md",
     "docs/domains/risers/results-exchange/basis-v1.md",
     "scripts/reports/build_riser_results_module_report.py",
     "tests/reporting/test_riser_results_module_report.py",
     "tests/riser_results/test_exchange.py",
+    "tests/riser_results/test_native.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -44,7 +63,7 @@ INVENTORY = {
     "number": ("Value; label; optional minimum.", "Finite float; refuses booleans, text, non-finite and (F1) out-of-range integers."),
     "text": ("Value; label.", "Nonempty string."),
     "vector": ("Sequence; label; optional length.", "List of finite floats."),
-    "ResultsAdapter": ("Protocol.", "read(result_file, case_row, options) returns the snapshot shape."),
+    "ResultsAdapter": ("Protocol.", "read(result_file, case_row, options) returns a snapshot with explicit contact_nodes."),
     "build_documents": ("Snapshot; frozen case row; extraction options; run identity.", "Strength document [m, kN, kN.m, MPa, deg] and optional per-sea fatigue document."),
     "export_results": ("Simulation and input paths; case row; options; output dir; adapter.", "Paths of strength.json and fatigue-<sea>.json, written once with SHA-256 identity."),
     "final_touchdown": ("Arc lengths [m]; clearances [m]; tolerance [m].", "Start of the final grounded tail [m] and earlier contact arcs."),
@@ -80,7 +99,7 @@ HANG_OFF_KPA = [0, 20000, 5000, 25000, 0]
 
 
 def dynamic_snapshot():
-    """Native-unit snapshot (m, kN, kN.m, kPa, deg) of four stations."""
+    """Synthetic snapshot with coincident node and stress grids (m, kN, kN.m, kPa, deg)."""
     histories = []
     for name, arc, signal in (("hang_off", 0, HANG_OFF_KPA), ("touchdown", 20, TOUCHDOWN_KPA)):
         for fibre, sign in ((0, 1), (180, -1)):
@@ -90,6 +109,7 @@ def dynamic_snapshot():
         "data_basis": "synthetic", "software": {"name": "synthetic", "version": "report"},
         "units": {"length": "m", "force": "kN", "moment": "kN.m", "stress": "kPa", "angle": "deg"},
         "arc_length": [0, 10, 20, 30],
+        "contact_nodes": [0, 10, 20, 30],
         "profiles": {
             "effective_tension": {"static": [2000, 1500, 1000, 500],
                                   "min": [1000, 500, -100, 0], "max": [3000, 2500, 2000, 500]},
@@ -133,10 +153,11 @@ def refusals(strength):
         return {"refused": False, "message": ""}
 
     cases = {
-        "utilisation at 20 m raised from 0.5 to 0.4 without the stress": lambda d: d["von_mises_utilisation"].__setitem__(2, 0.4),
+        "utilisation at 20 m reduced from 0.5 to 0.4 without the stress": lambda d: d["von_mises_utilisation"].__setitem__(2, 0.4),
         "peak moved to the 10 m station": lambda d: d["max_utilisation"].__setitem__("arc_length_m", 10.0),
         "allowable set to zero": lambda d: d["utilisation_method"].__setitem__("allowable_MPa", 0),
         "touchdown placed between stations (15 m)": lambda d: d["touchdown"].__setitem__("arc_length_m", 15.0),
+        "touchdown outside the 20 m sweep": lambda d: d["touchdown"].update(arc_length_m=30, utilisation=0),
         "boolean offset": lambda d: d["load_case"].__setitem__("offset", True),
         "integer beyond float range as offset (F1)": lambda d: d["load_case"].__setitem__("offset", 10**400),
     }
@@ -196,6 +217,7 @@ def histogram_text(bins):
 
 
 def render(data):
+    """Render the validated synthetic strength and fatigue results from calculate()."""
     exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
@@ -252,9 +274,11 @@ nav a {{ margin-right: 1em; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Strength: the governing equivalent stress at each station is the larger of the static value and the dynamic maximum. Utilisation u = σ<sub>eq</sub> / σ<sub>a</sub> with σ<sub>a</sub> = C<sub>f</sub> × (2/3) × SMYS, the legacy WSD form labelled in the repository strategy for API RP 2RD [S, B]. The peak station is labelled hang-off at 0 m, touchdown inside the swept touchdown range, and span otherwise. Units are converted by SI prefix (kPa × 0.001 = MPa) [S].</p>
+<p>Strength: the governing equivalent stress at each station is the larger of the static value and the dynamic maximum. Utilisation u = σ<sub>eq</sub> / σ<sub>a</sub> with σ<sub>a</sub> = C<sub>f</sub> × (2/3) × SMYS, the legacy WSD form labelled in the repository strategy for API RP 2RD [S, B]. The peak station is labelled hang-off at 0 m, touchdown at any other station in the swept zone including its bounding stress stations, and span otherwise. Units are converted by SI prefix (kPa × 0.001 = MPa) [S].</p>
 <p>Fatigue: each touchdown and hang-off history at each fibre is rainflow counted with <code>structural/rainflow_cycles</code> into a range histogram. Annual damage D = Σ n<sub>i</sub> (SCF × S<sub>i</sub>)<sup>m</sup> / a × (8760 × 3600 / T) × p, with a = 2 × 10⁶ × 80<sup>m</sup>, m = 3, T the recorded duration and p the annual occurrence. The governing damage is the largest station damage; its reciprocal is reported as a benchmark life, not a service life [S, F].</p>
-<p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. For touchdown it checks station membership and utilisation at that station. It does not check the recorded touchdown bounds. In Table 4, moving the reported touchdown to 10 m with utilisation 150 / 360 = 0.416667 passes validation even though both bounds are 20 m, where utilisation is 180 / 360 = 0.500000 [T].</p>
+<p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. It checks the recorded touchdown bounds against the grid and selects the largest utilisation in the zone, including both stations bracketing contact. In Table 4 both contact bounds are 20 m. The validator rejects a summary moved to 10 m even with the correct local utilisation of 150 / 360 [T]. The separate <code>stress_range_arc_m</code> locates the largest longitudinal range. Retry requires both contact and range fields and checks that range against the fatigue histories when available.</p>
+<p>For the 20 m contact bounds, reporting 30 m with zero utilisation also fails [T].</p>
+<p>Validation and export retry enforce the FAT80 slope and intercept when either the curve name or its source contains FAT80. The source can also identify the paper [F] by DOI <code>10.1016/j.matdes.2015.04.046</code> or either Strathprints address, <code>strathprints.strath.ac.uk/52862</code> or <code>strathprints.strath.ac.uk/id/eprint/52862</code>. Matching ignores case and excludes longer class numbers, record numbers and DOI endings with extra digits. Spaces, punctuation and underscores may separate FAT and 80. Adjacent letters are allowed, as in <code>IIWFAT80</code> and <code>FAT80MPa</code>.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public module-level names of the package; <code>__all__</code> exports <code>read_document</code> and <code>validate_document</code>.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -266,7 +290,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Arc [m]</th><th>T<sub>e</sub> max [kN]</th><th>M max [kN.m]</th><th>σ<sub>eq</sub> dynamic [MPa]</th><th>u extreme [-]</th><th>σ<sub>eq</sub> static [MPa]</th><th>u functional [-]</th></tr></thead><tbody>{station_rows}</tbody></table>
 <p class="caption">Table 4. Strength documents by station; allowable 360.0 MPa (extreme) and 300.0 MPa (functional).</p>
-<p>Top angle: static {s['top_angle_deg']['static']:.1f}°, dynamic {s['top_angle_deg']['dynamic_min']:.1f}° to {s['top_angle_deg']['dynamic_max']:.1f}° from vertical. Hang-off tension: static {s['hang_off_tension_kN']['static']:.1f} kN, dynamic maximum {s['hang_off_tension_kN']['dynamic_max']:.1f} kN. Touchdown stress range {s['touchdown']['stress_range_MPa']:.1f} MPa at fibre {s['touchdown']['fibre_deg']:.0f}° [S].</p>
+<p>Top angle: static {s['top_angle_deg']['static']:.1f}°, dynamic {s['top_angle_deg']['dynamic_min']:.1f}° to {s['top_angle_deg']['dynamic_max']:.1f}° from vertical. Hang-off tension: static {s['hang_off_tension_kN']['static']:.1f} kN, dynamic maximum {s['hang_off_tension_kN']['dynamic_max']:.1f} kN. Touchdown stress range {s['touchdown']['stress_range_MPa']:.1f} MPa at {s['touchdown']['stress_range_arc_m']:.0f} m on fibre {s['touchdown']['fibre_deg']:.0f}° [S].</p>
 <table><thead><tr><th>Hot spot</th><th>Arc [m]</th><th>Fibre [°]</th><th>Range histogram per record</th><th>Cycles per year</th><th>Damage per year</th></tr></thead><tbody>{hot_rows}</tbody></table>
 <p class="caption">Table 5. Fatigue document hot spots for sea state S1; governing damage {f['damage_per_year']:.6e} per year.</p>
 <table><thead><tr><th>Tampered strength document</th><th>Validator</th><th>Message</th></tr></thead><tbody>{refusal_rows}</tbody></table>
@@ -289,13 +313,16 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[B] <a href="../../../domains/risers/results-exchange/basis-v1.md">Results-exchange screening basis, version 1</a>, sections "Strength screening inputs" and "Fatigue screening inputs".</li>
-<li>[F] <a href="https://strathprints.strath.ac.uk/52862/">Public FAT80 comparison</a>, section 3.2.1 / Figure 16: 80 MPa range at 2 × 10⁶ cycles, m = 3 (as cited in the exporter docstring).</li>
+<li>[F] <a href="https://strathprints.strath.ac.uk/52862/">Toumpis et al., section 3.2.1 and Figure 16</a> give the IIW FAT80 comparison at 80 MPa and 2 × 10⁶ cycles with slope m = 3. Extending that single slope across all stress ranges is a screening assumption [B].</li>
 <li>[D] <a href="../../../domains/risers/results-exchange/README.md">Riser results exchange README</a>.</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h2>Continual improvement</h2>
+<p>Verify contact and the two governing stations against licensed native results across mesh and fibre refinements.</p>
+<p>Assign stable curve identifiers in a future exchange format so that benchmark checks can follow a curve across display name changes.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -316,10 +343,14 @@ Rebuild from the repository root:
 uv run python scripts/reports/build_riser_results_module_report.py --output-dir docs/reports/modules/riser_results
 ```
 
-The builder uses the standard library and the public package only. It writes
+The builder uses the public package and its NumPy dependency. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_riser_results_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare the synthetic examples with licensed readback across mesh refinements.
 """
 
 

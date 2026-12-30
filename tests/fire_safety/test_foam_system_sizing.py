@@ -477,3 +477,74 @@ def test_numpy_non_reals_are_refused(bad):
         proportioner_check(Proportioner(100, 1500, 20, 3), 1000, value)
     with pytest.raises((TypeError, ValueError)):
         Proportioner(100, 1500, value, 3)
+
+
+@pytest.mark.parametrize("policy, hose, design, ok", [
+    ("max", 0, 1000, False), ("max", 300, 1300, True), ("sum", 0, 1200, True),
+])
+def test_router_proportioner_minimum_per_fire(tmp_path, policy, hose, design, ok):
+    cfg = _base_config(tmp_path)
+    settings = cfg["foam_system_sizing"]
+    del settings["hydraulics"]
+    settings["demand_policy"] = policy
+    settings["criteria"]["helideck_foam"]["application_rate_lpm_per_m2"] = 5
+    settings["protected_areas"] = [
+        {"name": name, "area_m2": size, "criterion": "helideck_foam"}
+        for name, size in [("large", 200), ("small", 40)]
+    ]
+    settings["hose_streams"] = [{"flow_lpm": hose, "duration_min": 20}] if hose else []
+    settings["proportioner"]["max_solution_flow_lpm"] = 1500
+    result = router(cfg)["foam_system_sizing"]["proportioner_result"]
+    assert result["design_solution_flow_lpm"] == design
+    assert result["utilization_percent"] == pytest.approx(100 * design / 1500)
+    assert result["solution_flow_ok"] is result["ok"] is ok
+    if not ok:
+        assert any("small" in msg and "200" in msg and "500" in msg for msg in result["messages"])
+
+
+@pytest.mark.parametrize("missing", ["", "  ", None, True, False])
+def test_router_rejects_fictitious_junction(tmp_path, missing):
+    cfg = _base_config(tmp_path)
+    hyd = cfg["foam_system_sizing"]["hydraulics"]
+    hyd["pump"]["rated_head_m"] = 75
+    hyd["runs"] = [
+        {"from": "PUMP", "length_m": 10, "diameter_mm": 100},
+        {"to": "A", "length_m": 90, "diameter_mm": 100},
+    ]
+    hyd["terminals"] = [{"flow_lpm": 1000, "required_pressure_bar": 7}]
+    if missing != "":
+        hyd["runs"][0]["to"] = hyd["runs"][1]["from"] = hyd["terminals"][0]["node"] = missing
+    with pytest.raises(ValueError, match=r"runs\[0\]\.to"):
+        router(cfg)
+    hyd["runs"][0]["to"] = "J"
+    with pytest.raises(ValueError, match=r"runs\[1\]\.from"):
+        router(cfg)
+    hyd["runs"][1]["from"] = "J"
+    with pytest.raises(ValueError, match=r"terminals\[0\]\.node"):
+        router(cfg)
+    hyd["terminals"][0]["node"] = "A"
+    hyd["pump"]["node"] = missing
+    with pytest.raises(ValueError, match=r"pump\.node"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("numbered", [True, False], ids=["integer-nodes", "default-pump"])
+def test_router_hydraulic_node_ids(tmp_path, numbered):
+    cfg = _base_config(tmp_path)
+    hyd = cfg["foam_system_sizing"]["hydraulics"]
+    hyd["pump"]["rated_head_m"] = 75
+    if numbered:
+        hyd["pump"]["node"] = 1
+    else:
+        del hyd["pump"]["node"]
+    start, junction, end = (1, 0, 2) if numbered else ("PUMP", "J", "A")
+    hyd["runs"] = [
+        {"from": start, "to": junction, "length_m": 10, "diameter_mm": 100},
+        {"from": junction, "to": end, "length_m": 90, "diameter_mm": 100},
+    ]
+    hyd["terminals"] = [{"node": end, "flow_lpm": 1000, "required_pressure_bar": 7}]
+    result = router(cfg)["foam_system_sizing"]["hydraulics_result"]
+    assert result["governing_terminal"] == str(end)
+    # 7 bar gives 71.3801 m plus 5.6805 m Hazen-Williams loss over 100 m.
+    assert result["required_pump_head_m"] == pytest.approx(77.061, abs=0.001)
+    assert not result["pump_head_ok"]
