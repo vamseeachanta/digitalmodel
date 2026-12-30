@@ -493,6 +493,8 @@ class OrcaFlexYAMLValidator:
         Supplied names must be nonblank text. Include dependencies in any
         section defer geometry, even when a later section has the same name.
         """
+        # Check original spellings before "lines" can mask a stray "Line".
+        self._check_singular_section_keys(dict(pairs), result, filename)
         sections: dict[Any, list] = {}
         objects: dict[str, list[dict]] = {"Vessels": [], "VesselTypes": [], "Lines": [], "LineTypes": []}
         type_names: dict[str, set[str]] = {"VesselTypes": set(), "LineTypes": set()}
@@ -561,9 +563,6 @@ class OrcaFlexYAMLValidator:
                     f"{finding.status}: {finding.message}",
                     file=filename, prop="StartingShape",
                 )
-
-        # Check for common singular-key mistakes
-        self._check_singular_section_keys(sections, result, filename)
 
     # ------------------------------------------------------------------
     # Include-based format validation

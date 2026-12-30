@@ -502,3 +502,25 @@ def test_target_length_takes_precedence_over_inactive_explicit_count(model):
     # The explicit count is inactive when a target length is supplied.
     line[SECTIONS + ", TargetSegmentLength"][0][2] = 0
     assert findings(model)["sections"].status == "NOT_EVALUATED"
+
+
+def test_real_integer_geometry_and_invalid_cells(model):
+    """An integer 3-4-5 chord is unchanged by the scalar storage type."""
+    import numpy as np
+
+    line = model["Lines"][0]
+    for key in (SHAPE, SECTIONS, CONNECTIONS):
+        for row in line[key]:
+            for index, value in enumerate(row):
+                if isinstance(value, int):
+                    row[index] = np.int32(value)
+    for key, index, check in ((SHAPE, 0, "table"), (SECTIONS, 1, "arc_length"),
+                              (SECTIONS, 2, "sections"), (CONNECTIONS, 1, "end_a")):
+        row = line[key][0]
+        original = row[index]
+        assert findings(model)[check].status == "PASS"
+        for invalid in (True, np.bool_(True), np.ma.masked, np.nan, None, 1j,
+                        np.datetime64("2026-01-01"), np.timedelta64(1, "D"), "bad"):
+            row[index] = invalid
+            assert findings(model)[check].status != "PASS", (key, index, invalid)
+        row[index] = original

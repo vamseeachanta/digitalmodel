@@ -26,11 +26,26 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import dist, fsum, isfinite, ulp
+from numbers import Integral
 from typing import Any, Literal
+
+from digitalmodel.common.validate import finite, positive
 
 # AQG r0 section 4 G0.6, C06 in solvers/orcaflex/docs/agent-pack.md:
 ARC_LENGTH_RELATIVE_LIMIT = 0.001  # 0.1 percent expressed as a fraction.
 ENDPOINT_LIMIT_M = 0.01  # Endpoint distance, metres; inclusive.
+
+_SHAPE = ("StartingShapeX", "StartingShapeY", "StartingShapeZ")
+_SECTIONS = ("LineType", "Length")
+_CONNECTIONS = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
+_OPTIONAL = {
+    _SECTIONS: ("NumberOfSegments", "TargetSegmentLength"),
+    _CONNECTIONS: ("ConnectionzRelativeTo",),
+}
+_GEOMETRY_KEYS = {key.casefold() for key in (
+    "StaticsStep1", "LengthAndEndOrientations", *_SHAPE, *_SECTIONS, *_CONNECTIONS,
+    *_OPTIONAL[_SECTIONS], *_OPTIONAL[_CONNECTIONS],
+)}
 
 Status = Literal["PASS", "FAIL", "NOT_EVALUATED"]
 
@@ -81,12 +96,7 @@ def _table(mapping: dict, required: tuple[str, ...]) -> list[dict] | None:
             raise ValueError("Parallel table columns have different row counts")
         parsed = [dict(zip(required, values)) for values in zip(*arrays)]
         # Preserve optional segmentation and coordinate-frame columns.
-        optional = {
-            ("LineType", "Length"): ("NumberOfSegments", "TargetSegmentLength"),
-            ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ"):
-                ("ConnectionzRelativeTo",),
-        }.get(required, ())
-        for column in optional:
+        for column in _OPTIONAL.get(required, ()):
             if column in mapping:
                 values = mapping[column]
                 if not isinstance(values, list) or len(values) != len(parsed):
@@ -100,13 +110,17 @@ def _table(mapping: dict, required: tuple[str, ...]) -> list[dict] | None:
 
 
 def _has_dependencies(value: Any, seen: set[int] | None = None) -> bool:
-    """Do not mistake a partial mapping for resolved inherited geometry."""
+    """Search decoded YAML mappings and lists for dependency keys in any case.
+
+    Scalars are leaves. The optional set tracks visited containers by identity.
+    """
     seen = set() if seen is None else seen
     if not isinstance(value, (dict, list)) or id(value) in seen:
         return False
     seen.add(id(value))
     if isinstance(value, dict):
-        if "BaseFile" in value or "includefile" in value:
+        if any(isinstance(key, str) and key.casefold() in {"basefile", "includefile"}
+               for key in value):
             return True
         value = value.values()
     return any(_has_dependencies(item, seen) for item in value)
@@ -115,6 +129,8 @@ def _has_dependencies(value: Any, seen: set[int] | None = None) -> bool:
 def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
     """Inspect explicitly user-specified lines in a flat model mapping.
 
+    Lines are mappings with parallel arrays or combined table headers.
+    Competing column spellings cannot be resolved from a decoded dictionary.
     PASS applies only to the named check. NOT_EVALUATED is never geometric
     acceptance. A complete acceptance also requires independent shape provenance
     and native statics, neither of which this offline screen establishes.
@@ -138,6 +154,13 @@ def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
 
         if unresolved:
             add("table", "NOT_EVALUATED", "Unresolved BaseFile or include dependencies")
+            continue
+        # A dict has already lost repeated keys and their original order.
+        # Include individual columns in combined headers in the comparison.
+        names = {part.strip() for key in line if isinstance(key, str)
+                 for part in key.split(",") if part.strip().casefold() in _GEOMETRY_KEYS}
+        if len({name.casefold() for name in names}) != len(names):
+            add("table", "NOT_EVALUATED", "Ambiguous line property spellings")
             continue
         _validate_line(line, si, add)
     return findings
@@ -183,9 +206,9 @@ def _length_status(length, length_roundoff, expected, expected_roundoff):
 
 
 def _validate_line(line, si, add):
-    shape_columns = ("StartingShapeX", "StartingShapeY", "StartingShapeZ")
+    """Read at least two nodes with finite real XYZ cells from a line mapping."""
     try:
-        rows = _table(line, shape_columns)
+        rows = _table(line, _SHAPE)
         if rows is None:
             # Partial shape headers must not masquerade as an absent table.
             partial = any(isinstance(k, str) and k.startswith("StartingShape")
@@ -195,12 +218,12 @@ def _validate_line(line, si, add):
             return
         # Orcina, User specified starting shape: one position per node.
         # A nonempty line needs at least its two end nodes (topological count).
-        if len(rows) < 2 or any(not _finite(row[c]) for row in rows for c in shape_columns):
+        if len(rows) < 2:
             raise ValueError("At least two finite XYZ node positions are required")
-    except ValueError as exc:
+        points = [tuple(finite(c, row[c]) for c in _SHAPE) for row in rows]
+    except (TypeError, ValueError) as exc:
         add("table", "FAIL", f"Malformed starting-shape table: {exc}")
         return
-    points = [tuple(row[c] for c in shape_columns) for row in rows]
     add("table", "PASS", "Finite XYZ node positions supplied")
     add("dimensions", "NOT_EVALUATED",
         "XYZ rows carry no source section-count or diameter provenance")
@@ -223,24 +246,25 @@ def _validate_line(line, si, add):
 
 
 def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
+    """Compare finite SI chords to positive lengths and active integer counts."""
     if line.get("LengthAndEndOrientations", "Explicit") != "Explicit":
         for check in ("arc_length", "sections"):
             add(check, "NOT_EVALUATED", "Calculated section lengths are not resolved")
         return
     try:
-        sections = _table(line, ("LineType", "Length"))
+        sections = _table(line, _SECTIONS)
         if sections is None:
             raise LookupError("Explicit section lengths and line types are required")
-        if not sections or any(not _finite(s["Length"]) or s["Length"] <= 0
-                               or not isinstance(s["LineType"], str) or not s["LineType"]
+        if not sections or any(not isinstance(s["LineType"], str) or not s["LineType"].strip()
                                for s in sections):
-            raise ValueError("Sections require positive finite lengths and line type names")
-        total = fsum(s["Length"] for s in sections)
+            raise ValueError("Sections require line type names")
+        lengths = [positive("Length", s["Length"]) for s in sections]
+        total = fsum(lengths)
     except LookupError as exc:
         for check in ("arc_length", "sections"):
             add(check, "NOT_EVALUATED", str(exc))
         return
-    except (ValueError, OverflowError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         add("sections", "FAIL", f"Malformed section table: {exc}")
         add("arc_length", "NOT_EVALUATED", "Valid section lengths are required")
         return
@@ -248,7 +272,7 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
     error = abs(shape_length - total) / total
     status = _length_status(
         shape_length, fsum(chord_roundoff) + ulp(shape_length),
-        total, fsum(ulp(s["Length"]) for s in sections) + ulp(total),
+        total, fsum(ulp(length) for length in lengths) + ulp(total),
     )
     message = ("Coordinate precision is insufficient for the length limit"
                if status == "NOT_EVALUATED" else
@@ -263,7 +287,13 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
     ):
         add("sections", "NOT_EVALUATED", "Explicit active segment counts are required")
         return
-    if any(not isinstance(n, int) or isinstance(n, bool) or n <= 0 for n in counts):
+    try:
+        for n in counts:
+            positive("NumberOfSegments", n)
+            if not isinstance(n, Integral):
+                raise ValueError("Non-integer count")
+        counts = [int(n) for n in counts]
+    except (TypeError, ValueError):
         add("sections", "FAIL", "Segment counts must be positive integers")
         return
     # Consecutive sections share a boundary node: N nodes = sum(nsegments) + 1.
@@ -274,12 +304,12 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
     offset = 0
     unresolved_precision = False
     first_error = None
-    for section, count in zip(sections, counts):
+    for length, count in zip(lengths, counts):
         section_length = fsum(chords[offset:offset + count])
-        error = abs(section_length - section["Length"]) / section["Length"]
+        error = abs(section_length - length) / length
         status = _length_status(
             section_length, fsum(chord_roundoff[offset:offset + count]) + ulp(section_length),
-            section["Length"], ulp(section["Length"]),
+            length, ulp(length),
         )
         # A later overflow must take precedence over a finite mismatch:
         # only a finite geometry finding can be waived for a starting guess.
@@ -300,9 +330,9 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
 
 
 def _validate_endpoints(line, points, add):
-    columns = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
+    """Compare finite SI nodes with two fixed, global, finite XYZ targets."""
     try:
-        connections = _table(line, columns)
+        connections = _table(line, _CONNECTIONS)
         if connections is not None and len(connections) != 2:
             raise ValueError("Exactly two connection rows are required")
     except ValueError as exc:
@@ -318,8 +348,9 @@ def _validate_endpoints(line, points, add):
         if connections[index].get("ConnectionzRelativeTo") not in (None, "~"):
             add(check, "NOT_EVALUATED", "Connection vertical reference is not resolved")
             continue
-        target = tuple(connections[index][c] for c in columns[1:])
-        if not all(_finite(v) for v in target):
+        try:
+            target = tuple(finite(c, connections[index][c]) for c in _CONNECTIONS[1:])
+        except (TypeError, ValueError):
             add(check, "FAIL", "Connection XYZ must be finite numeric coordinates")
             continue
         error = dist(points[index], target)

@@ -362,3 +362,70 @@ Lines: [{Name: L, StaticsStep1: User specified}]
 def test_malformed_object_name_is_a_diagnostic(tmp_path, section):
     result, _ = _run(tmp_path, f"{section}: [{{Name: [bad]}}]\nlines: []")
     assert [e.property for e in result.errors] == ["Name"]
+
+
+_SHAPE_MODEL = """\
+General: {UnitsSystem: US, unitsSystem: SI}
+LineTypes: [{Name: Chain}]
+Lines:
+- Name: L
+  StaticsStep1: User specified
+  StartingShapeX: [0, 100]
+  StartingShapeY: [0, 0]
+  StartingShapeZ: [0, 0]
+  LineType: [Chain]
+  Length: [100]
+  NumberOfSegments: [1]
+"""
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize("assignment", [
+    "length: [110]",
+    "STARTINGSHAPEX: [0, 110]",
+    "numberOfSegments: [2]",
+    "lineType, LENGTH, NumberOfSegments: [[Chain, 110, 1]]",
+])
+def test_competing_line_spellings_defer_geometry(tmp_path, strict_profile, assignment):
+    result, _ = _run(tmp_path, _SHAPE_MODEL + f"  {assignment}\n", strict_profile)
+    assert result.units == {"model.yml": {"UnitsSystem": "SI"}}
+    assert [(f.check, f.status) for f in result.starting_shapes] == [("table", "NOT_EVALUATED")]
+    assert "ambiguous" in result.starting_shapes[0].message.lower()
+
+    # With one spelling the same 100 m chord differs from 110 m by 10/110.
+    resolved = _SHAPE_MODEL.replace("Length: [100]", "Length: [110]")
+    result, _ = _run(tmp_path, resolved, strict_profile)
+    assert not result.valid
+    failures = {f.check: f.actual for f in result.starting_shapes if f.status == "FAIL"}
+    assert failures == {"arc_length": 10 / 110, "sections": 10 / 110}
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize("dependency", [
+    "  IncludeFile: more.yml", "  INCLUDEFILE: more.yml",
+    "basefile: more.yml", "Environment: {bAsEfIlE: more.yml}",
+])
+def test_mixed_case_dependencies_defer_geometry(tmp_path, strict_profile, dependency):
+    result, _ = _run(tmp_path, _SHAPE_MODEL + dependency + "\n", strict_profile)
+    assert [(f.check, f.status) for f in result.starting_shapes] == [("table", "NOT_EVALUATED")]
+    assert "dependencies" in result.starting_shapes[0].message
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize("singular", ["Line", "Vessel", "LineType", "VesselType"])
+def test_mixed_case_plural_preserves_singular_error(tmp_path, strict_profile, singular):
+    text = (f"{singular}: [{{Name: L, StaticsStep1: User specified}}]\n"
+            f"{singular.lower()}s: [{{Name: M}}]\n")
+    result, _ = _run(tmp_path, text, strict_profile)
+    assert not result.valid
+    assert [e.property for e in result.errors] == [singular]
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+def test_unrelated_spellings_cannot_hide_geometry_error(tmp_path, strict_profile):
+    text = _SHAPE_MODEL.replace("Length: [100]", "Length: [110]")
+    result, _ = _run(tmp_path, text + "  Note: first\n  note: second\n", strict_profile)
+    assert not result.valid
+    assert {f.check for f in result.starting_shapes if f.status == "FAIL"} == {
+        "arc_length", "sections",
+    }
