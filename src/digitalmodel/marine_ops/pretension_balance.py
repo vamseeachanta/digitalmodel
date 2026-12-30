@@ -67,13 +67,15 @@ def _headings(raw: Any) -> np.ndarray:
     rounding of a value below 360.
     """
     if isinstance(raw, np.ndarray) and raw.dtype.kind in "iu":
+        if raw.dtype.itemsize == 1:
+            raw = raw.astype(np.int16)
         return np.mod(raw, 360).astype(float).ravel()
     if isinstance(raw, np.ndarray) and raw.dtype.kind == "f":
         return np.fmod(raw, raw.dtype.type(360)).astype(float).ravel()
     values = np.asarray(raw, dtype=object).ravel()
     return np.array(
         [
-            float(v % 360)
+            float((int(v) if isinstance(v, np.integer) else v) % 360)
             if isinstance(v, numbers.Rational)
             else float(np.asarray(v, dtype=float))
             for v in values
@@ -97,6 +99,8 @@ def _matrix(
     for key in COLUMNS:
         if key not in lines:
             raise ValueError(f"lines is missing column '{key}'")
+        if any(isinstance(v, (bool, np.bool_)) for v in np.asarray(lines[key], dtype=object).flat):
+            raise ValueError(f"{key} must not contain booleans")
     cols = [np.asarray(lines[key], dtype=float).ravel() for key in COLUMNS[:2]]
     cols.append(_headings(lines["heading_deg"]))
     n = cols[0].size

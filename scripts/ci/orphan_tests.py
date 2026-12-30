@@ -81,7 +81,7 @@ OPAQUE_STEPS = {
     "uv-cache-warm": "ebfce916f630a72c4df3",
     "repo-structure": "45b010c487b5fcf76039",
     # #2554: the install step pins pytest, pytest-asyncio and pyyaml; no test command changed.
-    "store-data-tests": "8546e02724881d7ca0e6",
+    "store-data-tests": "18add3a76182ce334157",
     # #8761: nightly and manual only; `make testmon-check` runs the whole tests/ tree under
     # testmon as an advisory shadow and uploads .testmondata. It selects no PR test.
     "testmon-shadow": "c0c996a49d2629be44b8",
