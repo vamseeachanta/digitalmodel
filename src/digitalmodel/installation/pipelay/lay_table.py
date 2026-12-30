@@ -23,6 +23,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Callable, Mapping, Sequence
 
+from digitalmodel.common import validate as _v
 from digitalmodel.installation.pipelay.ils.criteria import Check
 
 Evaluation = tuple[Sequence[Check], Mapping[str, float]]
@@ -39,6 +40,13 @@ class LayRow:
     position_m: float
     checks: tuple[Check, ...]
     values: Mapping[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.checks:
+            raise LayLimitError(f"evaluation at {self.position_m:.3f} m returned no criteria")
+        for check in self.checks:
+            _v.positive(f"{check.name} limit", check.limit)
+            _v.finite(f"{check.name} demand", check.demand)
 
     @property
     def passes(self) -> bool:
@@ -73,10 +81,7 @@ def evaluate_row(evaluate: Callable[[float], Evaluation], position: float) -> La
     except Exception as exc:  # the solver is caller-supplied; report its failure
         raise LayLimitError(
             f"evaluation at {position:.3f} m did not converge: {exc}") from exc
-    checks = tuple(checks)
-    if not checks:
-        raise LayLimitError(f"evaluation at {position:.3f} m returned no criteria")
-    return LayRow(position, checks, dict(values))
+    return LayRow(position, tuple(checks), dict(values))
 
 
 def find_limits(evaluate: Callable[[float], Evaluation], base_position: float,

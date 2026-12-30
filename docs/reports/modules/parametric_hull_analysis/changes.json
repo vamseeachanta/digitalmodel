@@ -18,5 +18,20 @@
     "change": "Rebuilt on #6392: wave_number refuses a positive omega whose omega^2, omega^2 / g or omega^2 h / g is not a finite normal float; no computed value in this report changed.",
     "date": "2026-12-27",
     "revision": "D"
+  },
+  {
+    "change": "Check both dimensional fit limits and describe the zero-speed sweep and input restrictions.",
+    "date": "2026-12-27",
+    "revision": "E"
+  },
+  {
+    "change": "Preserve the supplied midship coefficient through the hull catalog and scaled variants.",
+    "date": "2026-12-28",
+    "revision": "F"
+  },
+  {
+    "change": "Keep an omitted midship coefficient absent when serializing a generated hull profile.",
+    "date": "2026-12-28",
+    "revision": "G"
   }
 ]

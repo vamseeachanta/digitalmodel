@@ -61,6 +61,13 @@ def test_highway_hand_calc():
     assert r.cyclic_longitudinal_stress == pytest.approx(1350.0, rel=1e-12)
 
 
+def test_reusing_a_scalar_buffer_preserves_the_highway_load():
+    hoop = np.array(1800.0)
+    result = replace(highway_cyclic_stresses(**HIGHWAY), cyclic_hoop_stress=hoop)
+    hoop[...] = 0
+    assert result.cyclic_hoop_stress == 1800.0
+
+
 def test_railroad_hand_calc():
     r = railroad_cyclic_stresses(**RAILROAD)
     assert r.cyclic_hoop_stress == pytest.approx(7297.5, rel=1e-12)

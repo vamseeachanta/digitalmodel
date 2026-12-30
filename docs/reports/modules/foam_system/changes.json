@@ -15,7 +15,7 @@
     "revision": "C"
   },
   {
-    "change": "Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = 2300, transitional to 4000, turbulent above) and warns, in its result and in the routed workflow summary, for a Darcy-Weisbach run in the transition range, where the turbulent Swamee-Jain factor is used. No reported value changes: the worked Darcy-Weisbach run is at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.",
+    "change": "Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = 2300, transitional for 2300 ≤ Re < 4000, turbulent for Re ≥ 4000) and warns, in its result and in the routed workflow summary, for a Darcy-Weisbach run in the transition range, where a positive effective length uses the turbulent Swamee-Jain factor. No reported value changes: the worked Darcy-Weisbach run is at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.",
     "date": "2026-12-26",
     "revision": "D"
   },
@@ -45,8 +45,18 @@
     "revision": "I"
   },
   {
-    "change": "Binds revision I to main commit b3c724a4, which holds the reviewed sources. Reported values are unchanged.",
-    "date": "2026-12-28",
+    "change": "FIX 081 applies the monitor minimum and corrects its source and the other deck rate references. It checks injection, hose duration, solution density and duplicate category or library keys. Inline criteria keep the monitor minimum; injection is checked at the rated concentration when none is given and is not qualified when neither is known; the FSS deck notes state both 30 min conditions of paragraph 2.2.1.3; inline criterion keys and area criterion references must be text, so YAML 1 and \"1\" cannot select each other. Reported injection may differ by up to 1% from the required rate. The higher rate governs capacity. The synthetic duties are unchanged.",
+    "date": "2026-12-27",
     "revision": "J"
+  },
+  {
+    "change": "Corrects both Darcy regime boundaries and the warning at zero effective length. The router checks the lowest alternative flow including hoses against the proportioner minimum and requires nonblank hydraulic node identifiers. Numbered nodes are valid. An omitted pump node defaults to PUMP. The worked example values are unchanged. The reviewed revision is the merge commit of the pull request and will need rebinding after merge.",
+    "date": "2026-12-27",
+    "revision": "K"
+  },
+  {
+    "change": "Binds revision K to main commit 490a9052, which holds the reviewed sources. Reported values are unchanged.",
+    "date": "2026-12-30",
+    "revision": "L"
   }
 ]
