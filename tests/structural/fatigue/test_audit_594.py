@@ -10,7 +10,7 @@ from digitalmodel.structural.fatigue.damage_accumulation import (
 )
 from digitalmodel.structural.fatigue.design_code_report import DesignCodeReport
 from digitalmodel.structural.fatigue.fatigue_reliability import sensitivity_analysis
-from digitalmodel.structural.fatigue.sn_curves import PowerLawSNCurve
+from digitalmodel.structural.fatigue.sn_curves import BilinearSNCurve, PowerLawSNCurve
 
 
 @pytest.fixture
@@ -115,6 +115,63 @@ def test_missing_breakdown_data_are_displayed_as_unavailable(rows):
     report = DesignCodeReport("DNV", {"damage": .5, "damage_contributions": rows})
     html = report.generate()
     assert ("unavailable" if rows is None else "not evaluated") in html
+
+
+@pytest.mark.parametrize("extra", [
+    {"damage_contributions": None, "mean_stress_correction": "goodman"},
+    {"mean_stress_correction": "goodman"},
+    {"damage_contributions": None},
+    {"damage_contributions": []},
+])
+def test_report_does_not_infer_damage_from_unavailable_or_corrected_bins(curve, extra):
+    # Goodman gives 100 / (1 - 200 / 400) = 200 MPa and 150000 / 125000 = 1.2.
+    rows = [{"range": 100, "mean": 200, "count": np.int32(150000)}]
+    report = DesignCodeReport("DNV", {"sn_curve": curve, "histogram": rows, **extra})
+    html = report.generate()
+    assert "<strong>NOT EVALUATED</strong>" in html
+    assert "Damage contributions unavailable" in html
+    assert np.isnan(report.payload["life_years"])
+
+
+def test_null_breakdown_preserves_explicit_total_without_inventing_bins(curve):
+    report = DesignCodeReport("DNV", {
+        "sn_curve": curve, "histogram": [{"range": 100, "mean": 200, "count": 150000}],
+        "mean_stress_correction": "goodman", "damage_contributions": None,
+        "total_damage": 1.2,
+    })
+    html = report.generate()
+    assert "Damage contributions unavailable" in html
+    assert "<strong>FAIL</strong>" in html
+    assert report.payload["life_years"] == pytest.approx(20 / 1.2)
+
+
+def test_report_refuses_to_substitute_default_curve_for_bilinear_curve():
+    # Above the 50 MPa knee, N(100) = 1.25e11 / 100**3 = 125000.
+    curve = BilinearSNCurve("synthetic", 1.25e11, 3, 3.125e14, 5, 1e6)
+    with pytest.raises(ValueError, match="sn_curve"):
+        DesignCodeReport("DNV", {
+            "sn_curve": curve, "histogram": [{"range": 100, "count": 150000}],
+            "damage_contributions": None,
+        })
+
+
+def test_report_does_not_compute_bins_from_an_intercept_alone():
+    report = DesignCodeReport("DNV", {
+        "A": 1e12, "histogram": [{"range": 100, "count": 150000}],
+    })
+    assert "Damage contributions unavailable" in report.generate()
+
+
+@pytest.mark.parametrize("method", [
+    True, np.bool_(False), np.nan, np.ma.masked, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1j, "unknown",
+])
+def test_report_refuses_invalid_correction_selectors(curve, method):
+    with pytest.raises(ValueError, match="mean_stress_correction"):
+        DesignCodeReport("DNV", {
+            "sn_curve": curve, "histogram": [{"range": 100, "count": 150000}],
+            "mean_stress_correction": method,
+        })
 
 
 @pytest.mark.parametrize("rows", [False, [None], ["100"]])

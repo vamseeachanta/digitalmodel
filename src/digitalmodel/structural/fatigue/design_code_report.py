@@ -259,6 +259,13 @@ class DesignCodeReport:
         self.payload = self._normalize_result(result)
 
     def _normalize_result(self, result: Union[ExampleResult, Dict[str, Any]]) -> Dict[str, Any]:
+        """Accept an example or report mapping with optional precomputed results.
+
+        SCF and design life must be positive, DFF at least one, and histogram
+        ranges and counts finite and nonnegative. Damage and life are nonnegative
+        when known. Only uncorrected bins with a PowerLawSNCurve or both A and m
+        can supply missing results. A null or empty breakdown stays unavailable.
+        """
         payload = vars(result).copy() if isinstance(result, ExampleResult) else dict(result)
         histogram = _rows_to_histogram(payload.get("histogram"))
         payload["histogram"] = histogram
@@ -266,20 +273,28 @@ class DesignCodeReport:
             payload[key] = positive(key, payload.get(key, default))
         if payload["dff"] < 1:
             raise ValueError("dff must be at least 1")
-        # An intercept alone does not fix the curve: a total is inferred only
-        # from a curve object or from both A and m.
-        has_curve = isinstance(payload.get("sn_curve"), PowerLawSNCurve) or (
-            "A" in payload and "m" in payload)
+        if "sn_curve" in payload and not isinstance(payload["sn_curve"], PowerLawSNCurve):
+            raise ValueError("sn_curve must be a PowerLawSNCurve")
+        correction = payload.get("mean_stress_correction")
+        if correction is not None and (
+            not isinstance(correction, str)
+            or correction.lower() not in ("goodman", "gerber", "soderberg")
+        ):
+            raise ValueError("Unknown mean_stress_correction")
+        has_curve = "sn_curve" in payload or ("A" in payload and "m" in payload)
         curve = _build_curve(payload, self.standard)
         _check_curve(curve)
         payload["sn_curve"] = curve
         payload["references"] = list(payload.get("references", []))
         contributions = _checked_contributions(payload.get("damage_contributions"))
         damage = payload.get("damage", payload.get("total_damage"))
-        if not contributions and not histogram.empty:
+        # The report has only range and count. It cannot repeat a mean correction.
+        if (
+            has_curve and correction is None and not histogram.empty
+            and "damage_contributions" not in payload
+        ):
             contributions = _compute_contributions(histogram, curve, payload["scf"])
-            # Only infer a missing total from the bins computed here.
-            if has_curve and "damage" not in payload and "total_damage" not in payload:
+            if "damage" not in payload and "total_damage" not in payload:
                 damage = contributions[-1]["cumulative_damage"] if contributions else 0.0
         payload["damage_contributions"] = contributions
         damage = math.nan if damage is None else real("damage", damage)
