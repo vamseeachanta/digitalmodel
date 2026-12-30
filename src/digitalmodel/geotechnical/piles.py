@@ -22,6 +22,8 @@ import math
 import numbers
 from typing import Any
 
+from digitalmodel.common import validate
+
 
 STANDARD = "API RP 2GEO"
 DEFAULT_NC = 9.0
@@ -90,11 +92,15 @@ class SkinFrictionClayResult:
 
 
 def _finite(name: str, value: float, *, positive: bool = True) -> float:
-    # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
-    dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
-    if (isinstance(value, bool) or not isinstance(value, numbers.Real)
-            or dtype_kind not in "iuf" or not math.isfinite(value)):
+    """Finite real scalar, positive by default or nonnegative when requested."""
+    # Keep the layer API's exclusion of Decimal. The shared validator also
+    # checks NumPy dtypes, including timedelta64, before converting to float.
+    if not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a finite number, got {value!r}")
+    try:
+        value = validate.finite(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
     if value < 0 or (positive and value == 0):
         raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}, got {value!r}")
     return float(value)
@@ -231,10 +237,17 @@ def skin_friction_clay(
         # convention (alpha -> cap as psi -> 0), not a value the standard states.
         return SkinFrictionClayResult(unit_friction_kpa=0.0, alpha=1.0)
     psi = su / sigma_v
-    if psi <= 1.0:
+    if psi <= 0.25:
+        # 0.5 psi^-0.5 >= 1 here, so the cap governs. This also covers a
+        # subnormal Su whose ratio underflows to 0.0 (#9586).
+        alpha = 1.0
+    elif psi <= 1.0:
         alpha = 0.5 * psi ** (-0.5)
-    else:
+    elif math.isfinite(psi):
         alpha = 0.5 * psi ** (-0.25)
+    else:
+        # Su/sigma_v' overflowed; the same value without forming the ratio.
+        alpha = 0.5 * sigma_v ** 0.25 / su ** 0.25
     alpha = min(alpha, 1.0)
 
     unit_friction = alpha * su
@@ -393,12 +406,21 @@ def _layer_sand_parameters(layer: dict[str, Any]) -> SandDesignParameters:
         raise ValueError("sand_parameters must supply beta, nq, both limits and source") from exc
 
 
-def _check_layer_keys(layers: list[dict[str, Any]]) -> None:
+def _layer_error(index: int, layer: Mapping[str, Any], exc: ValueError) -> ValueError:
+    return ValueError(f"layer {index} ({layer['type']}): {exc}")
+
+
+def _check_layer_keys(layers: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Refuse a layer that is not a mapping or lacks a key, naming the layer (#7103 F8).
 
     Every layer needs type, thickness_m and sigma_v_kpa; a clay layer also
-    needs su_kpa. The sand parameters are checked by ``_layer_sand_parameters``.
+    needs su_kpa. Each of these values must be a finite real number
+    (thickness and a clay layer's sigma_v' positive, the others nonnegative);
+    a Decimal, a string or an int beyond the float range is refused naming
+    the layer (#9586). Returns copies of the layers with those values as
+    floats. The sand parameters are checked by ``_layer_sand_parameters``.
     """
+    checked = []
     for index, layer in enumerate(layers, start=1):
         if not isinstance(layer, Mapping):
             raise ValueError(f"layer {index} must be a mapping, got {type(layer).__name__}")
@@ -409,6 +431,15 @@ def _check_layer_keys(layers: list[dict[str, Any]]) -> None:
         for key in needed:
             if key not in layer:
                 raise ValueError(f"layer {index} ({layer['type']}) has no {key}")
+        positive = {"thickness_m": True, "sigma_v_kpa": layer["type"] == "clay", "su_kpa": False}
+        values = dict(layer)
+        for key in ("thickness_m", *needed):
+            try:
+                values[key] = _finite(key, layer[key], positive=positive[key])
+            except ValueError as exc:
+                raise _layer_error(index, layer, exc) from None
+        checked.append(values)
+    return checked
 
 
 def axial_capacity(
@@ -422,6 +453,10 @@ def axial_capacity(
     """Total axial compressive pile capacity per API RP 2GEO Sec. 8.1.2, Eq. 16.
 
     Q = Qf + Qp = sum(f_i * As_i) + q * Ap
+
+    Diameter, length and thicknesses are positive finite real scalars.
+    Layers form a nonempty list. Stress and strength are nonnegative
+    finite reals, with strictly positive effective stress in clay.
 
     Each layer dict must contain:
         type: "clay" or "sand"
@@ -458,11 +493,10 @@ def axial_capacity(
     """
     if not isinstance(layers, list) or not layers:
         raise ValueError("layers must be a nonempty list")
-    _check_layer_keys(layers)
+    layers = _check_layer_keys(layers)
     pile_diameter_m = _finite("pile_diameter_m", pile_diameter_m)
     pile_length_m = _finite("pile_length_m", pile_length_m)
-    thicknesses = [_finite("thickness_m", layer["thickness_m"]) for layer in layers]
-    total_thickness = math.fsum(thicknesses)
+    total_thickness = math.fsum(layer["thickness_m"] for layer in layers)
     if not math.isclose(total_thickness, pile_length_m, rel_tol=1e-6):
         raise ValueError(
             f"layer thicknesses add up to {total_thickness:g} m, not pile_length_m = {pile_length_m:g} m"
@@ -479,8 +513,10 @@ def axial_capacity(
     total_skin_friction_kn = 0.0
 
     sand_sources: list[str] = []
+    sand_parameters: dict[int, SandDesignParameters] = {}
 
-    for layer, thickness in zip(layers, thicknesses):
+    for index, layer in enumerate(layers, start=1):
+        thickness = layer["thickness_m"]
         layer_type = layer["type"]
 
         if layer_type == "clay":
@@ -490,7 +526,11 @@ def axial_capacity(
             )
             unit_friction = sf.unit_friction_kpa
         elif layer_type == "sand":
-            parameters = _layer_sand_parameters(layer)
+            try:
+                parameters = _layer_sand_parameters(layer)
+            except ValueError as exc:
+                raise _layer_error(index, layer, exc) from None
+            sand_parameters[index] = parameters
             if parameters.source not in sand_sources:
                 sand_sources.append(parameters.source)
             sf = skin_friction_sand(layer["sigma_v_kpa"], parameters)
@@ -508,7 +548,7 @@ def axial_capacity(
             undrained_shear_strength_kpa=tip_layer["su_kpa"],
         )
     else:
-        eb = end_bearing_sand(tip_layer["sigma_v_kpa"], _layer_sand_parameters(tip_layer))
+        eb = end_bearing_sand(tip_layer["sigma_v_kpa"], sand_parameters[len(layers)])
     end_bearing_kn, tip_basis = tip_resistance(
         eb.unit_bearing_kpa, pile_diameter_m, total_skin_friction_kn, wall_thickness_m, tip_condition
     )

@@ -40,3 +40,12 @@ def test_invalid_inputs():
 def test_invalid_compression_or_geometry(fn, args):
     with pytest.raises((TypeError, ValueError)):
         fn(*args)
+
+
+def test_projection_respects_column_footprint():
+    # A 10 in column on a 12 in plate leaves at least 1 in each side.
+    assert BPL.cantilever_projection(12, 10, 1) == 1
+    with pytest.raises(ValueError, match="factor"):
+        BPL.cantilever_projection(12, 10, 1.2)
+    with pytest.raises(ValueError, match="plate_length"):
+        BPL.cantilever_projection(9, 10, .8)

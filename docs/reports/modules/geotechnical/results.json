@@ -2532,7 +2532,7 @@
       "nq": 40.0,
       "source": "API RP 2GEO (2011) Sec. 8.1.4, Table 1, dense sand"
     },
-    "f7_nan_shaft": "ValueError: shaft_friction_kn must be a finite number, got nan",
+    "f7_nan_shaft": "ValueError: shaft_friction_kn must be a finite number",
     "f7_negative_bearing": "ValueError: unit_bearing_kpa must be nonnegative, got -100.0",
     "f7_negative_diameter": "ValueError: pile_diameter_m must be positive, got -1.0",
     "f8_clay_without_su": "ValueError: layer 2 (clay) has no su_kpa",

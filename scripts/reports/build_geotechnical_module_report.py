@@ -355,7 +355,17 @@ CHANGES = [{
         "interpolation preserves zero at endpoints and at the worked zero crossing."
     ),
 }, {
-    "revision": "AF", "date": "2026-12-28",
+    "revision": "AF", "date": "2026-12-30",
+    "change": (
+        "piles (#9586): skin_friction_clay gives the capped alpha = 1.0 for a "
+        "subnormal Su (it raised ZeroDivisionError when Su/sigma_v' underflowed) "
+        "and keeps the upper-branch alpha when the ratio overflows. axial_capacity "
+        "refuses a Decimal or an int beyond the float range in a layer value or "
+        "sand parameter with a ValueError naming the layer (huge values raised "
+        "OverflowError). Results for finite float inputs are unchanged."
+    ),
+}, {
+    "revision": "AG", "date": "2026-12-30",
     "change": (
         "The scour comparison samples both sides of the rounding tolerance at "
         "current ratios 0.4 and 0.7. The liquefaction comparison excludes "
@@ -2632,7 +2642,8 @@ at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found.
 Revision AD works `gravity_base` by hand (rectangle, circle, outside load and the
 width grid) and records F53 as open. Revision AE qualifies the hard
 group in Table 4ah and corrects complex anchor inputs, unsigned spring
-reflection and zero layer values. Revision AF checks both sides
+reflection and zero layer values. Revision AF checks extreme pile strengths
+and reports invalid values by layer. Revision AG checks both sides
 of the scour boundaries and distinguishes classified dense sand from layers
 subject to the triggering check.
 
