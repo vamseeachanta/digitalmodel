@@ -41,7 +41,7 @@ dock's rules or operating manual and are caller inputs.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
 import math
@@ -602,10 +602,12 @@ def section_float_off_sequence(
     Not covered: the barge's own stability with its deck awash (casing or tower
     waterplane), trim and heel of the barge, tide and swell, and guiding loads.
 
-    Accepted domain: L, B, mass, deck height and the limit positive; KG, grillage
-    height, clearance and free-surface moment nonnegative; rho positive; draughts a
-    non-empty one-dimensional array of finite nonnegative values. Booleans, NaN,
-    infinities, None, text, complex, masked, datetime and timedelta values are refused.
+    Length, breadth, mass, deck height, the limit and density must be positive.
+    KG, grillage height, clearance and free-surface moment must be nonnegative.
+    Draughts must be a non-empty one-dimensional sequence or iterator of
+    nonnegative values. For an iterator, step zero is the first remaining value.
+    All inputs must be finite real numbers. Booleans, None, text, complex,
+    masked, datetime and timedelta values are refused.
     """
     raw = {
         "length_m": (length_m, validate.positive),
@@ -628,6 +630,13 @@ def section_float_off_sequence(
         x[name] = _real(name, value)
     if isinstance(barge_draughts_m, (str, bytes)):
         raise ValueError("barge_draughts_m must be an array of draughts")
+    # Array conversion of a flat iterator includes consumed steps. Capture
+    # only the remaining values, keeping the scalar dtype of nditer's 0-D views.
+    if isinstance(barge_draughts_m, Iterator):
+        barge_draughts_m = tuple(
+            value[()] if isinstance(value, np.ndarray) and value.ndim == 0 else value
+            for value in barge_draughts_m
+        )
     try:
         draughts = validate.non_negative_values("barge_draughts_m", barge_draughts_m)
     except TypeError as exc:

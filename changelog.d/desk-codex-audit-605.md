@@ -1,1 +1,1 @@
-- Naval architecture screens preserve float32 draughts at float-off, keep neutral decimal GM from reading positive and reject invalid tank collections before calculation.
+- The float-off screen preserves float32 draughts and checks every remaining ballast step in a partly consumed iterator. The free-surface screen keeps neutral decimal GM from reading positive and rejects invalid tank collections before calculation.
