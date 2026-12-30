@@ -309,3 +309,20 @@ def test_bigint_text_after_a_gap_remains_exact():
 def test_numeric_plot_text_has_numeric_order():
     # The lexicographic maximum would be "9".
     assert plot(["9", "100"], data_type="FLOAT").load.max() == 100
+
+
+@pytest.mark.parametrize("statistic", ["minimum", "mean"])
+def test_empty_related_table_without_its_statistic_keeps_the_peak(statistic):
+    # The query returned only 'maximum'; related table B has no rows at all.
+    result = _rank(rows([100]), related=[dict(PRESSURE, table_name="B", statistic=statistic)])
+    label = "pressure_" + statistic
+    assert result.load_maximum.tolist() == [100]
+    assert result[label].iloc[0] is None
+    assert result.attrs["unknown_statistics"] == [
+        {"column": label, "StartTime": START0,
+         "reason": "no pressure {} statistic for this event".format(statistic)}]
+
+
+def test_empty_governing_table_without_its_statistic_has_no_events():
+    data = rows([1]).iloc[:0].drop(columns="maximum")
+    assert _rank(data).empty

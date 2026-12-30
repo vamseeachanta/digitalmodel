@@ -899,11 +899,20 @@ class Database():
     def format_table_statistics_df_for_extreme_events(self, cfg_setting, temp_df):
         column_name = cfg_setting['column_name']
         column_df = temp_df[temp_df.ColumnName == column_name].copy()
+        label = column_name + '_' + cfg_setting['statistic']
+        if column_df.empty:
+            # A query may omit a statistic column when the table has no rows;
+            # each event then has no reading for it (unknown, with a reason).
+            import pandas as pd
+            statistics_df = pd.DataFrame({'StartTime': pd.Series(dtype='datetime64[ns]'),
+                                          'EndTime': pd.Series(dtype='datetime64[ns]'),
+                                          label: pd.Series(dtype=float)})
+            statistics_df.attrs["unknown_statistics"] = []
+            return statistics_df
         _measurement_window(column_df)
         column_df = column_df.sort_values('StartTime', kind='stable').reset_index(drop=True)
         statistics_df = column_df[['StartTime', 'EndTime']].copy()
         unknown = []
-        label = column_name + '_' + cfg_setting['statistic']
         # Extreme loads must sort numerically even when SQL returns text.
         statistics_df[label] = _statistic_cells(
             column_df, cfg_setting['statistic'], label, True, unknown)
