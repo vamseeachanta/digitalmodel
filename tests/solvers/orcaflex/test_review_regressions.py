@@ -4,6 +4,7 @@ No test needs OrcFxAPI: the solver objects are small fakes.
 """
 
 import importlib
+import os
 from collections import OrderedDict
 from pathlib import Path
 from types import SimpleNamespace
@@ -883,6 +884,53 @@ def test_failed_group_export_leaves_no_unrecorded_csv(tmp_path, monkeypatch, kin
     assert list(tmp_path.iterdir()) == ([output] if existing else [])
     if existing:
         assert output.read_text() == "tension\n900\n"
+
+
+def _two_group_history_export(tmp_path, monkeypatch, labels):
+    from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
+
+    cfg = _time_series_cfg(tmp_path)
+    opp = OPPTimeSeries()
+    monkeypatch.setattr(opp, "get_time_series_from_orcaflex_run", lambda *_: ([400, 410], [0, 1]))
+    cfg["time_series_settings"]["groups"] = [
+        {"Label": label, "Columns": [{"Label": "tension", "SimulationPeriod": [0, 1]}]}
+        for label in labels
+    ]
+    return opp.get_time_series_data(cfg, {}, "case.sim")
+
+
+def test_read_only_history_csv_is_refused_before_publication(tmp_path, monkeypatch):
+    output = tmp_path / "case_T.csv"
+    output.write_text("tension\n900\n")
+    output.chmod(0o444)
+    try:
+        if os.access(output, os.W_OK):
+            pytest.skip("this account can write read-only files")
+        with pytest.raises(PermissionError, match="read-only"):
+            _two_group_history_export(tmp_path, monkeypatch, ["T"])
+        assert output.read_text() == "tension\n900\n"
+        assert list(tmp_path.iterdir()) == [output]
+    finally:
+        output.chmod(0o644)
+
+
+def test_failed_restoration_keeps_the_earlier_csv_and_names_it(tmp_path, monkeypatch):
+    output = tmp_path / "case_T.csv"
+    output.write_text("tension\n900\n")
+    replace = Path.replace
+
+    def locked_restore(self, target):
+        # A reader holding the new file open blocks the move back on Windows.
+        if self.parent.name.startswith(".csv-recovery-"):
+            raise PermissionError(13, "file is open", str(target))
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", locked_restore)
+    with pytest.raises(OSError, match="earlier file kept at") as raised:
+        _two_group_history_export(tmp_path, monkeypatch, ["T", "Axial/Shear"])
+    kept = [p for p in tmp_path.glob(".csv-recovery-*/*")]
+    assert len(kept) == 1 and str(kept[0]) in str(raised.value)
+    assert kept[0].read_text() == "tension\n900\n"
 
 
 def test_duplicate_history_label_in_later_group_writes_nothing(tmp_path, monkeypatch):

@@ -515,17 +515,46 @@ def test_concentrated_weibull_density_and_energy():
     curve = PowerCurve.generic(3000, 100, 90)
     with np.errstate(over="raise", invalid="raise"):
         assert fit.pdf([fit.A, 24.0]) == pytest.approx([fit.k / (fit.A * math.e), 0.0])
-        with pytest.raises(ValueError, match="reduce du"):
-            curve.aep_mwh_from_weibull(fit)
         # Essentially all probability lies on the rated plateau.
-        assert curve.aep_mwh_from_weibull(fit, du=0.001) == pytest.approx(26280.0)
+        assert curve.aep_mwh_from_weibull(fit) == pytest.approx(26280.0)
 
 
 def test_narrow_weibull_on_linear_ramp():
     # 100 kW per m/s through the full mass of the distribution.
     fit = resource.Weibull(961.751053, 8.0)
     curve = PowerCurve([0, 25], [0, 2500], [0.8, 0.8], 100, 90)
-    with pytest.raises(ValueError, match="reduce du"):
-        curve.aep_mwh_from_weibull(fit)
     expected = 100 * 8 * math.gamma(1 + 1 / fit.k) * 8.76
+    assert curve.aep_mwh_from_weibull(fit) == pytest.approx(expected)
     assert curve.aep_mwh_from_weibull(fit, du=0.001) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("k", "scale", "du", "expected"),
+    [
+        # Reference values: scipy.integrate.quad of power(u) f(u) on each
+        # 0.25 m/s table segment, epsrel 1e-12, times 8.76 MWh per kW-year.
+        (800.0, 2.994, 0.005, 3.589682),  # mass just below the 3 m/s cut-in
+        (350.0, 2.99, 0.01, 20.555042),
+    ],
+)
+def test_narrow_weibull_across_cut_in(k, scale, du, expected):
+    curve = PowerCurve.generic(3000, 100, 90)
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        energy = curve.aep_mwh_from_weibull(resource.Weibull(k, scale), du=du)
+    assert energy == pytest.approx(expected, rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    "du", [0.0, -0.05, math.nan, math.inf, None, True, np.bool_(True),
+           np.timedelta64(1, "s"), 1 + 0j, "0.05"],
+)
+def test_weibull_energy_refuses_bad_step(du):
+    curve = PowerCurve.generic(3000, 100, 90)
+    with pytest.raises((TypeError, ValueError)):
+        curve.aep_mwh_from_weibull(resource.Weibull(2.0, 8.0), du=du)
+
+
+def test_weibull_energy_accepts_numpy_integer_step():
+    curve = PowerCurve.generic(3000, 100, 90)
+    fit = resource.Weibull(2.0, 8.0)
+    assert curve.aep_mwh_from_weibull(fit, du=np.int32(1)) == curve.aep_mwh_from_weibull(fit)
