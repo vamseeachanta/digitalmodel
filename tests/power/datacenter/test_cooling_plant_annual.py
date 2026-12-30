@@ -373,6 +373,39 @@ def test_eir_refuses_outside_domain(changes, field):
         eir(**changes)
 
 
+def test_direct_chiller_curves_require_fitted_temperatures():
+    from digitalmodel.power.datacenter._chiller_eir import AIR, WATER
+
+    # EnergyPlus v24.2.0 StandardRatings.unit.cc, both ChillerIPLVTest cases.
+    for curve, inlet, supply in [(AIR, 35, 7), (WATER, 20, 8)]:
+        for bad in (True, None, "", [], math.nan, 0, -1, 15):
+            with pytest.raises(ValueError, match="chw_supply_c"):
+                curve.available_kw(bad, inlet, 216)
+            with pytest.raises(ValueError, match="chw_supply_c"):
+                curve.power_kw(bad, inlet, 216, 100)
+        for bad in (None, "", []):
+            with pytest.raises(ValueError, match=curve.inlet_field.split()[0]):
+                curve.available_kw(supply, bad, 216)
+            with pytest.raises(ValueError, match=curve.inlet_field.split()[0]):
+                curve.power_kw(supply, bad, 216, 100)
+
+
+def test_direct_chiller_loads_are_positive_finite_kw():
+    from digitalmodel.power.datacenter._chiller_eir import AIR
+
+    # Same air-cooled example as the hot-bin hand check above.
+    available = AIR.available_kw(7, 35, 216)
+    assert available == pytest.approx(218.022849936)
+    assert AIR.power_kw(7, 35, available, 100) == pytest.approx(35.0047436131)
+    for bad in (True, None, "", [], math.nan, math.inf, 0, -1):
+        with pytest.raises(ValueError, match="reference_kw"):
+            AIR.available_kw(7, 35, bad)
+        with pytest.raises(ValueError, match="available"):
+            AIR.power_kw(7, 35, bad, 100)
+        with pytest.raises(ValueError, match="demand_kw"):
+            AIR.power_kw(7, 35, available, bad)
+
+
 def test_energyplus_air_cooled_published_iplv():
     # Same v24.2.0 SI calculation, ChillerIPLVTestAirCooled. Below 23.89 C
     # the fixture uses the CAPFT endpoint but retains the actual EIRFT input.
