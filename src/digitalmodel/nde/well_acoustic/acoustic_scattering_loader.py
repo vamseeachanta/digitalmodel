@@ -1,4 +1,4 @@
-# ABOUTME: AcousticScatteringLoader — streams acoustic scattering simulation frames
+# ABOUTME: AcousticScatteringLoader — streams acoustic scattering simulation windows
 # ABOUTME: from The Well datasets for subsea NDE validation benchmarking.
 # ABOUTME: Dataset attribution: The Well — CC BY 4.0, Polymathic AI.
 
@@ -81,7 +81,7 @@ WELL_BASE_PATH: str = "hf://datasets/polymathic-ai/"
 
 
 class AcousticScatteringLoader:
-    """Stream acoustic scattering simulation frames from The Well.
+    """Stream acoustic scattering simulation windows from The Well.
 
     Parameters
     ----------
@@ -119,20 +119,22 @@ class AcousticScatteringLoader:
         }
 
     def stream_sample(self, n_steps: int = 10) -> dict[str, Any]:
-        """Stream *n_steps* frames from the dataset without downloading the full set.
+        """Stream up to *n_steps* backend windows from the dataset.
 
         Parameters
         ----------
         n_steps:
-            Number of time-step frames to collect. Defaults to 10.
+            Number of dataset items to collect. Defaults to 10.
+            WellDataset 1.2.0 defaults to one input and one output
+            timestep per item. Adjacent windows can overlap.
 
         Returns
         -------
         dict with keys:
-            frames       list of frames (one per time step)
+            frames       unmodified backend windows
             variant      the variant name used
             dataset_name the canonical Well dataset name
-            n_steps      number of frames collected
+            n_steps      number of windows collected
             attribution  CC BY 4.0 attribution string
 
         Raises

@@ -14,7 +14,9 @@ parametric:
   tolerance: {metric: max_rel_error, threshold: 0.10}
   # axes are scalars; the Hs hindcast is a FIXED reference baked into the
   # response function (an Hs time series is never an atlas axis).
+  # Refine near persistence jumps at long durations. Validate both sides of
+  # each change in workable hours, including the duration bounds.
   axes:
-    - {name: hs_limit_m, scale: linear, grid: [2.0, 2.5, 3.0, 3.5, 4.0]}
-    - {name: required_window_hours, scale: linear, grid: [12, 24, 36, 48, 72]}
+    - {name: hs_limit_m, scale: linear, grid: [2.0, 2.15, 2.25, 2.27, 2.32, 2.36, 2.5, 2.73, 2.8, 2.86, 3.0, 3.5, 4.0]}
+    - {name: required_window_hours, scale: linear, grid: [12, 24, 36, 48, 60, 72]}
   atlas: atlases/weather_window
