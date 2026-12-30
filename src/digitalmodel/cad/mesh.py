@@ -58,6 +58,27 @@ def _obj_buffer(path: Path) -> StringIO:
     return StringIO("\n".join(records) + "\n")
 
 
+def _check_stl_facets(path: Path) -> None:
+    """Check ASCII records before meshio flattens the vertices across facets."""
+    with path.open("rb") as stream:
+        # Binary STL may also start with "solid". Match meshio's size test.
+        header = stream.read(84)
+        if len(header) == 84 and path.stat().st_size == 84 + 50 * int.from_bytes(header[80:], "little"):
+            return
+        stream.seek(0)
+        records = [b"facet", b"outer", b"vertex", b"vertex", b"vertex", b"endloop", b"endfacet"]
+        step = 0
+        for line in stream:
+            fields = line.split()
+            if not fields or (step == 0 and fields[0] in (b"solid", b"endsolid")):
+                continue
+            if fields[0] != records[step] or (fields[0] == b"vertex" and len(fields) != 4):
+                raise CadReadError("STL facet requires exactly three vertices")
+            step = (step + 1) % len(records)
+        if step:
+            raise CadReadError("Incomplete STL facet")
+
+
 def read_mesh(path: Path, units: LengthUnit | None) -> CadGeometry:
     """Read source faces without triangulation; explicit units are mandatory.
 
@@ -72,6 +93,8 @@ def read_mesh(path: Path, units: LengthUnit | None) -> CadGeometry:
     except ImportError:
         raise ImportError("Mesh reading requires digitalmodel[mesh]") from None
     try:
+        if format == "stl":
+            _check_stl_facets(path)
         # meshio.read may print input diagnostics and raise SystemExit on failure.
         # Keep failures within this API and do not reproduce untrusted payloads.
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):

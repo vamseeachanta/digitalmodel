@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #3311 scope item 3 (routes without a module-report review): API inventory of beam_cases and beam_sections, six beam cases and four sections worked by hand, fix F1 (booleans refused as lengths, rigidities, loads and dimensions), open finding F2 (plate overlap checked against the bounding box).",
+    "date": "2026-12-29",
+    "revision": "A"
+  }
+]

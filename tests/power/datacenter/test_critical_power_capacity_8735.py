@@ -68,7 +68,9 @@ def test_load_exactly_on_weakest_share_edge():
     assert r["worst_single_failure"]["remaining_kw"] == pytest.approx(1200.3)
     assert r["concurrently_maintainable"] is True
     # float 3 * 400.1 = 1200.3000000000002 is a larger decimal input; exact comparison
-    # (kept from #8646, test_small_deficits_are_failures) reports that excess as short
+    # (kept from #8646, test_small_deficits_are_failures) reports that excess as short.
+    # The one-float-step allowance of _carries_load (#8890) does not apply: the reserve
+    # rating 400.1 at 15 significant digits is below the share 400.1000000000000667
     over = screen(3 * 400.1, "block_redundant", [600.0, 600.0, 600.0, 400.1])
     # excess 2e-13 kW over 3 blocks: the reserve is short 2e-13 / 3 kW
     short = over["worst_single_failure"]["shortfall_kw"]

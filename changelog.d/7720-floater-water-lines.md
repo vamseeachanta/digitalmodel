@@ -1,0 +1,1 @@
+- Screen floater water lines, ballast suction and fire-ring paths for fitting losses and velocity with EPANET 2.2 §3.1 Table 3.3 and the selected ASHRAE Fundamentals 2017 Chapter 22 Table 22 water limits. Marine applicability is assumed. A stationary leg has no velocity verdict.

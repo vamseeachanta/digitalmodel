@@ -6,6 +6,9 @@ using the General category format for flexible risers.
 
 from typing import Any
 
+from digitalmodel.common import validate
+
+from ..schema import RiserLineType
 from .base import BaseBuilder
 from .registry import BuilderRegistry
 
@@ -34,6 +37,11 @@ class RiserLineTypeBuilder(BaseBuilder):
     def build(self) -> dict[str, Any]:
         """Build the LineTypes section from riser line type definitions.
 
+        Edits must satisfy the RiserLineType schema. Numeric fields take
+        finite real scalars, with text allowed for a drag table name.
+        Drag diameter is positive or None for the default, and the axial
+        added mass coefficient is nonnegative.
+
         Returns:
             Dictionary with 'LineTypes' key containing list of line type
             definitions for each riser line type.
@@ -42,7 +50,19 @@ class RiserLineTypeBuilder(BaseBuilder):
         line_types_list = []
         line_type_names = []
 
-        for lt in riser.line_types:
+        for source in riser.line_types:
+            # Assignment bypasses Pydantic. Check raw scalars before coercion
+            # (e.g. NumPy booleans can become floats) and keep unset defaults.
+            values = {k: v for k, v in source if k in source.model_fields_set}
+            for field, value in values.items():
+                # Strict schema validation confines these to their declared fields.
+                if value is None or isinstance(value, (str, bool)):
+                    continue
+                try:
+                    values[field] = validate.finite(field, value)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+            lt = RiserLineType.model_validate(values, strict=True)
             line_type = self._build_riser_line_type(lt)
             line_types_list.append(line_type)
             line_type_names.append(lt.name)
