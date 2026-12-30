@@ -120,9 +120,12 @@ def prepare_appendage(
 
     Supply a nonempty region name, finite real XYZ triangles, positive
     scale, a signed horizontal axis, three finite offsets and nonnegative
-    weld tolerance. Boolean ``force`` permits an open mesh. A closed mesh
-    must enclose volume distinguishable from summation roundoff.
+    weld tolerance. Boolean ``force`` permits an open mesh. Each closed
+    edge-connected component must enclose volume distinguishable from
+    coordinate conversion and flux summation roundoff.
     """
+    from scipy.cluster.hierarchy import DisjointSet
+
     # Imported here, not at module scope: ``hull_ingest`` imports this module,
     # so a top-level import would close the cycle.
     from digitalmodel.naval_architecture import hull_ingest  # noqa: PLC0415
@@ -154,7 +157,9 @@ def prepare_appendage(
 
     if len({tuple(sorted(tri)) for tri in tris}) != len(tris):
         raise ValueError(f"appendage {name!r} has duplicate faces")
-    check = check_surface(tris)
+    # Use the same vertex precision for closure, connectivity and winding.
+    quantise = 9
+    check = check_surface(tris, quantise=quantise)
     if not check.closed and not force:
         raise hull_ingest.NotWatertightError(
             f"appendage {name!r} is not closed: {check.open_edge_count} open "
@@ -168,15 +173,39 @@ def prepare_appendage(
             "Options: raise weld_tolerance= if the gaps are numerical; repair "
             "the body in CAD; or drop the layer from the ingest."
         )
-    if check.closed:
-        tris = orient_consistently(tris)
-        volume = enclosed_volume(tris, check.bounds["z"][1])
-        # The flux sum can cancel to a small positive residue. Allow one
-        # rounding step per face at the scale of the enclosing box (m³).
-        box_volume = math.prod(hi - lo for lo, hi in check.bounds.values())
-        roundoff = len(tris) * math.ulp(box_volume)
+
+    # Layers may contribute separate solids, even with opposite windings.
+    # Sharing a vertex alone does not join two shells.
+    components = DisjointSet(range(len(tris)))
+    first_face = {}
+    for i, tri in enumerate(tris):
+        a, b, c = (tuple(round(x, quantise) for x in p) for p in tri)
+        for u, v in ((a, b), (b, c), (c, a)):
+            edge = (u, v) if u < v else (v, u)
+            components.merge(i, first_face.setdefault(edge, i))
+
+    for indices in components.subsets():
+        order = sorted(indices)
+        shell = [tris[i] for i in order]
+        if not check.closed and not check_surface(shell, quantise=quantise).closed:
+            continue  # force permits this open component only
+        shell = orient_consistently(shell, quantise=quantise)
+        lo, hi = _bounds(shell)
+        volume = enclosed_volume(shell, hi[2])
+        # A coordinate can round by a step at its absolute magnitude, even
+        # when the span is tiny. Sweep each box face by that step (m³),
+        # then allow one box-volume step per term in the flux sum.
+        dx, dy, dz = (b - a for a, b in zip(lo, hi))
+        ux, uy, uz = (max(math.ulp(a), math.ulp(b)) for a, b in zip(lo, hi))
+        coordinate_error = ux * dy * dz + uy * dx * dz + uz * dx * dy
+        roundoff = coordinate_error + len(shell) * math.ulp(dx * dy * dz)
         if not math.isfinite(volume) or volume <= roundoff:
-            raise ValueError(f"appendage {name!r} must enclose positive volume above roundoff")
+            raise ValueError(
+                f"each component of appendage {name!r} must enclose "
+                "positive volume above roundoff"
+            )
+        for i, face in zip(order, shell):
+            tris[i] = face
     tris = [
         tuple(
             (p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]) for p in tri

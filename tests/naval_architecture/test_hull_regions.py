@@ -746,6 +746,42 @@ def test_ingest_refuses_unresolved_appendage_volume(tmp_path, height):
     assert not (tmp_path / "fin.stl").exists()
 
 
+def test_millimetre_conversion_cannot_give_a_plane_volume(tmp_path):
+    # z = 2010 + (x + y) / 100 in mm. Raising d by 1 mm gives a
+    # determinant of 1000 × 1000 × 1 mm³, hence 1/6000 m³ of volume.
+    from digitalmodel.naval_architecture.kcs_geometry import enclosed_volume
+
+    a, b = (-1000, 0, 2000), (0, 0, 2010)
+    c, d = (-1000, 1000, 2010), (0, 1000, 2021)
+    faces = np.array([(a, b, c), (a, d, b), (a, c, d), (b, d, c)], dtype=np.int32)
+    solid = _prepare(faces, scale=0.001)
+    assert enclosed_volume(solid.triangles, DRAFT) == pytest.approx(1 / 6000)
+    faces[faces[:, :, 2] == 2021, 2] = 2020
+    with pytest.raises(ValueError, match="volume"):
+        ingest_triangles(np.array(HULL) * 1000, tmp_path, units_in="mm",
+                         forward="+x", draft_m=DRAFT, appendages={"fin": faces})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_solid_cannot_hide_a_separate_flat_component(tmp_path):
+    a, b = (-1, 1, 1), (0, 1, 1)
+    c, d = (-1, 2, 1), (0, 2, 1)
+    flat = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    with pytest.raises(ValueError, match="volume"):
+        ingest(tmp_path, appendages={"fin": FIN + flat})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_two_solids_with_opposite_winding_add_their_volumes():
+    from digitalmodel.naval_architecture.kcs_geometry import enclosed_volume
+
+    other = closed_box((-1, 1), (1, 2), (1, 3))
+    faces = [face for pair in zip(FIN, [tri[::-1] for tri in other]) for face in pair]
+    region = _prepare(faces)
+    # Each box is 2 × 1 × 2 m. A single global flip leaves one inside out.
+    assert enclosed_volume(region.triangles, DRAFT) == pytest.approx(8)
+
+
 @pytest.mark.parametrize("alias", ["hull.stl", "boss.stl", "hull_manifest.json"])
 def test_hard_linked_outputs_are_refused_before_writing(tmp_path, alias):
     target = tmp_path / alias
