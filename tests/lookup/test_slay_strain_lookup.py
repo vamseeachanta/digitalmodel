@@ -223,6 +223,17 @@ def test_invalid_coordinates_never_become_table_nodes(small, axis, bad):
             sl.sagbend_limits(point["H_kN"], point["OD"], point["depth"])
 
 
+@pytest.mark.parametrize("nodes", [b"20", bytearray(b"20"), memoryview(b"20"), {50: 20}])
+def test_radius_grid_refuses_encoded_text_and_mapping_keys(nodes):
+    grid = {"R": [20.0], "depth": [100.0], "OD": [0.2191], "H_kN": [100.0]}
+    row = sl.build_table(grid, refine=False)[0]
+    # Bending alone exceeds the static X70 limit of 0.00270.
+    assert row["overbend_strain"] == pytest.approx(0.2191 / (2 * 20))
+    assert not row["ob_pass_X70"]
+    with pytest.raises(ValueError, match="R"):
+        sl.build_table({**grid, "R": nodes}, refine=False)
+
+
 def test_unknown_input_cannot_silently_use_defaults(small):
     with pytest.raises(ValueError, match="ovality"):
         sl.lookup_slay(small, **POINT, ovality=0.1)
