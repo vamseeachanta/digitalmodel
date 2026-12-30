@@ -384,9 +384,9 @@ def solve_network(
     The iteration limit is a positive integer. Methods are colebrook and swamee_jain.
 
     Each loop must balance within tolerance_m. For low-Re Hazen-Williams
-    branches, resolve the flow to the same relative precision as continuity.
-    Only loop flows within that precision count as numerical zero. The
-    returned flows retain the residual to preserve nodal balance.
+    branches, refine ambiguous flows until the head loss exceeds the total
+    loop imbalance or corrections reach roundoff. Only loop flows within
+    1e-12 of the local peak count as zero. Keep the residual for continuity.
     Raises RuntimeError when ``max_iterations`` sweeps do not converge.
     """
     pipes = tuple(pipes)
@@ -443,48 +443,56 @@ def solve_network(
     def state(i: int) -> PipeFlow:
         return pipe_head_loss(pipes[i], flows[i], fluid=fluid, method=method)
 
-    iterations = 0
-    residual = 0.0
-    flow_resolution: dict[int, float] = {}
-    if loops and scale > 0.0:
-        for iterations in range(1, int(max_iterations) + 1):
-            residual = 0.0
-            flow_resolution.clear()
-            resolved = True
-            for loop in loops:
-                states = [(i, s, state(i)) for i, s in loop]
-                num = math.fsum(s * st.head_loss_m for _, s, st in states)
-                den = math.fsum(st.slope_s_m2 for _, _, st in states)
-                dq = -num / den
-                # A small head imbalance can still move a nearly idle bridge.
-                # Require a small correction before judging a laminar loop flow.
-                resolution = relative_tol * max(abs(st.flow_m3_s) for _, _, st in states)
-                for i, s, st in states:
-                    if pipes[i].hazen_williams_c is not None and st.reynolds < LAMINAR_LIMIT_RE:
-                        flow_resolution[i] = min(flow_resolution.get(i, resolution), resolution)
-                        if abs(dq) > resolution:
-                            resolved = False
-                    flows[i] += s * dq
-            for loop in loops:
-                residual = max(
-                    residual, abs(math.fsum(s * state(i).head_loss_m for i, s in loop))
-                )
-            if residual <= tol and resolved:
+    # Trees and networks without demand need only the final flow check.
+    active_loops = loops if scale else []
+    sweeps = range(1, int(max_iterations) + 1) if active_loops else (0,)
+    for iterations in sweeps:
+        settled = True
+        for loop in active_loops:
+            states = [(s, state(i)) for i, s in loop]
+            num = math.fsum(s * st.head_loss_m for s, st in states)
+            den = math.fsum(st.slope_s_m2 for _, st in states)
+            dq = -num / den
+            if abs(dq) > math.fsum(math.ulp(st.flow_m3_s) for _, st in states):
+                settled = False
+            for i, s in loop:
+                flows[i] += s * dq
+
+        # A later loop can move a shared pipe again. Test the actual flows
+        # after the whole sweep, using the tightest incident loop.
+        results = [state(i) for i in range(len(pipes))]
+        errors = [
+            abs(math.fsum(s * results[i].head_loss_m for i, s in loop))
+            for loop in active_loops
+        ]
+        residual = max(errors, default=0.0)
+        if residual > tol:
+            continue
+
+        flow_resolution: dict[int, float] = {}
+        for loop in active_loops:
+            zero = relative_tol * max(abs(flows[i]) for i, _ in loop)
+            for i, _ in loop:
+                flow_resolution[i] = min(flow_resolution.get(i, zero), zero)
+        head_uncertainty = math.fsum(errors)
+        for i, (pipe, result) in enumerate(zip(pipes, results)):
+            if (pipe.hazen_williams_c is not None
+                    and not within_limit(LAMINAR_LIMIT_RE, result.reynolds)
+                    and abs(flows[i]) > flow_resolution.get(i, 0.0)):
+                # A flow error circulates around cycles. With monotone losses
+                # its head error cannot exceed the sum of absolute loop errors.
+                # Tree-only flows have no loop error, however small the demand.
+                if i not in flow_resolution or abs(result.head_loss_m) > head_uncertainty or settled:
+                    raise ValueError(f"{pipe.label}: laminar flow outside Hazen-Williams range")
                 break
         else:
-            raise RuntimeError(
-                f"Hardy Cross did not converge in {max_iterations} sweeps; "
-                f"largest loop residual {residual:.3e} m"
-            )
+            break
+    else:
+        raise RuntimeError(
+            f"Hardy Cross did not converge in {max_iterations} sweeps; "
+            f"largest loop residual {residual:.3e} m"
+        )
 
-    results = [state(i) for i in range(len(pipes))]
-    # Trial flows may be laminar during iteration. Check the balanced solution.
-    # Tree-only flows have no loop error, however small the demand.
-    for i, (pipe, result) in enumerate(zip(pipes, results)):
-        if (pipe.hazen_williams_c is not None
-                and not within_limit(LAMINAR_LIMIT_RE, result.reynolds)
-                and abs(result.flow_m3_s) > flow_resolution.get(i, 0.0)):
-            raise ValueError(f"{pipe.label}: laminar flow outside Hazen-Williams range")
     heads = {root: h_ref}
     for n in order[1:]:
         up, k = parent[n]

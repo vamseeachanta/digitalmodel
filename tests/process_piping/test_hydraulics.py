@@ -437,6 +437,24 @@ def test_passive_pipe_resistance(factor):
         pipe.resistance(factor)
 
 
+@pytest.mark.parametrize("reference_node", ["A", "D"])
+def test_hazen_williams_bridge_with_shorter_downstream_legs(reference_node):
+    pipes = [
+        Pipe(a, b, length, d, hazen_williams_c=140)
+        for a, b, length, d in [
+            ("A", "B", 100, .2), ("A", "C", 100, .2), ("B", "C", 100, .15),
+            ("B", "D", 50, .2), ("C", "D", 50, .2),
+        ]
+    ]
+    supply = .1
+    result = solve_network(pipes, {"A": -supply, "D": supply}, reference_node=reference_node)
+    # Identical outer paths share the supply equally and leave the bridge idle.
+    half = supply / 2
+    assert result.flows_m3_s == pytest.approx((half, half, 0, half, half), abs=half * 1e-12)
+    assert result.max_loop_residual_m <= 1e-9
+    assert result.max_continuity_error_m3_s <= supply * 1e-12
+
+
 def test_hazen_williams_bridge_resolves_zero_and_rejects_laminar_flow():
     pipes = [Pipe(a, b, 100, d, hazen_williams_c=140) for a, b, d in [
         ("A", "B", .2), ("A", "C", .2), ("B", "C", .15),
