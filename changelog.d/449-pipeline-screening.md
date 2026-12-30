@@ -1,1 +1,2 @@
 - Reject indexed jumper length edits until applied to the section table and require FE review when conflicting buckling scenarios would clear a pipeline.
+- Refuse indexed jumper length edits in any letter case (length[2], LENGTH[2]).
