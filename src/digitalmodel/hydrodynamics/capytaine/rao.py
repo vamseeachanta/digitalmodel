@@ -10,6 +10,7 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
 from .models import BEMResult, RAOResult
 
 logger = logging.getLogger(__name__)
@@ -119,7 +120,7 @@ def compute_rao_manual(
             raise ValueError(f"{name} must contain only finite values")
         return array
 
-    omegas = finite_array("omegas", bem_result.omegas)
+    omegas = finite_values("omegas", bem_result.omegas)
     if omegas.ndim != 1 or omegas.size == 0:
         raise ValueError("omegas must have shape (n_omega,) with n_omega > 0")
     n_omega = omegas.size
