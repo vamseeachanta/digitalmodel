@@ -68,7 +68,10 @@ sources:
       dbe590e3...c5243a4)
     url: https://rosap.ntl.bts.gov/view/dot/40955/dot_40955_DS1.pdf
     retrieved: 2026-12-25
-    licence: U.S. government work (public domain)
+    licence: >-
+      Public access via ROSA P. The manual carries a copyright notice and
+      requires departmental approval for reproduction, translation or
+      distribution (printed p. 2).
     evidence: >-
       tests/geotechnical/test_reese_stiff_clay_py_7317.py,
       tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py,
@@ -178,6 +181,30 @@ sources:
     retrieved: not retrieved
     licence: not checked in this run
     evidence: tests/geotechnical/test_pisa_py_7317.py
+  burd-pisa-sand:
+    publisher: Emerald Publishing (Géotechnique)
+    title: "Burd et al., PISA design model for monopiles for offshore wind turbines: application to a marine sand"
+    edition: Géotechnique 70(11), 1048-1066 (2020)
+    locator: >-
+      Tables 2 and 3 and equation (7) for void ratio and small-strain modulus.
+      Tables 4, 6 and 7 for geometry, calibration and the 1D load comparison.
+    url: https://doi.org/10.1680/jgeot.18.P.277
+    retrieved: "2026-12-29"
+    licence: CC BY 4.0
+    evidence: tests/geotechnical/test_pisa_dunkirk_burd2020_table7_5773.py
+  burd-pisa-layered:
+    publisher: Emerald Publishing (Géotechnique)
+    title: Burd et al., Application of the PISA design model to monopiles embedded in layered soils
+    edition: Géotechnique 70(11), 1067-1082 (2020)
+    locator: >-
+      Tables 1 and 2, pp. 1070 and 1072, C1 geometry and homogeneous Dunkirk
+      sand 3D loads. Table 12, p. 1081, Bothkennar clay calibration.
+    url: https://doi.org/10.1680/jgeot.20.PISA.009
+    retrieved: "2026-12-29"
+    licence: CC BY 4.0
+    evidence: >-
+      tests/geotechnical/test_pisa_bothkennar_7317.py and
+      tests/geotechnical/test_pisa_dunkirk_burd2020_table7_5773.py
   matlock-reese-1960:
     publisher: American Society of Civil Engineers
     title: Matlock, H. and Reese, L.C., Generalized Solutions for Laterally Loaded Piles, Journal of the Soil Mechanics and Foundations Division 86(SM5)

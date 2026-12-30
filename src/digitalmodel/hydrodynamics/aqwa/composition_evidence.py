@@ -4,11 +4,14 @@
 ``aqwa_generated_lids`` reads the lid meshes the solver adds, as reported
 in the LIS. A DAT with an ``ILID AUTO`` card is therefore not the solved
 domain on its own. Both outputs carry ``readiness: NOT_EVALUATED``: each is
-a sub-check input, not whole-model qualification.
+a sub-check input, not whole-model qualification. The ``*_from_file``
+forms read the file once and add its ``artifact`` digest, so the result
+names the bytes it came from.
 """
 import re
 
 from digitalmodel.common import validate
+from digitalmodel.common.source_digest import read_text_artifact
 
 _DECK = re.compile(r'^\*+ DECK\s+(\d+) \*+$')
 _UNIT = '* Hydrodynamic Solver Unit System : Metric: kg, m [N]'
@@ -123,3 +126,32 @@ def aqwa_generated_lids(lis_text):
         lids.append({'structure': structure, 'group': group, 'nodes': [n0, n1],
                      'panels': [p0, p1], 'readiness': 'NOT_EVALUATED'})
     return lids
+
+
+def aqwa_panel_domain_from_file(path):
+    """Run ``aqwa_panel_domain`` on a DAT file and bind it to its bytes.
+
+    Accepted input: a nonempty ``str`` or ``os.PathLike`` naming a readable
+    UTF-8 DAT that ``aqwa_panel_domain`` accepts. The file is read once; the
+    ``artifact`` record holds its path, byte count and SHA-256 with CRLF read
+    as LF (``common.source_digest.read_text_artifact``). The digest names the
+    deck; it does not prove the deck is the one the governing run solved.
+    Raises ValueError otherwise.
+    """
+    text, artifact = read_text_artifact(path, 'AQWA DAT')
+    result = aqwa_panel_domain(text)
+    result['artifact'] = artifact
+    return result
+
+
+def aqwa_generated_lids_from_file(path):
+    """Run ``aqwa_generated_lids`` on a LIS file and bind it to its bytes.
+
+    Accepted input as for ``aqwa_panel_domain_from_file``, for a UTF-8 LIS.
+    Returns ``{'lids': [...], 'artifact': {...}, 'readiness':
+    'NOT_EVALUATED'}``; ``lids`` is the list ``aqwa_generated_lids`` returns,
+    empty when the LIS reports no generated lid. Raises ValueError otherwise.
+    """
+    text, artifact = read_text_artifact(path, 'AQWA LIS')
+    return {'lids': aqwa_generated_lids(text), 'artifact': artifact,
+            'readiness': 'NOT_EVALUATED'}
