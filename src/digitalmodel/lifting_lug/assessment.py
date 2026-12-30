@@ -195,7 +195,7 @@ def assess_padeye(
     Torsion (2000), p. 2: a_required=P/(L*tau_allow). It imposes no fabrication
     minimum, fatigue allowance or weld-group moment resistance.
     """
-    design_load = load.static_load_kn * load.dynamic_amplification * load.skew_factor
+    design_load = float(load.static_load_kn) * float(load.dynamic_amplification) * float(load.skew_factor)
     if not math.isfinite(design_load):
         raise ValueError("derived design load must be finite")
     demands = plate.demands(design_load)
@@ -203,14 +203,14 @@ def assess_padeye(
     required_throat = None
     if weld is not None:
         force_n = design_load * 1000  # SI kN to N; stress is N/mm² = MPa.
-        area = weld.effective_length_mm * weld.effective_throat_mm
+        area = float(weld.effective_length_mm) * float(weld.effective_throat_mm)
         _positive(area, "derived weld area")
         weld_demand = force_n / area
         if not math.isfinite(weld_demand):
             raise ValueError("derived weld stress must be finite")
         if allowables.weld_direct_shear is not None:
             capacity_per_throat = (
-                weld.effective_length_mm * allowables.weld_direct_shear.allowable_mpa
+                float(weld.effective_length_mm) * float(allowables.weld_direct_shear.allowable_mpa)
             )
             _positive(capacity_per_throat, "derived weld capacity per throat")
             required_throat = force_n / capacity_per_throat
