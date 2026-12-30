@@ -192,3 +192,32 @@ def test_absolute_zero():
     with pytest.raises(ValueError, match="design_temperature"):
         DesignMetadata(design_temperature=dict(value=-999, unit="degC"))
     assert DesignMetadata(design_temperature=dict(value=-273.15, unit="degC"))
+
+
+@pytest.mark.parametrize("suffix", [".json", ".yaml"])
+def test_validation_and_save_refuse_iterator_without_consuming_it(tmp_path, suffix):
+    from digitalmodel.subsea.cross_sections.reporting import fixture_paths
+
+    fixtures = {p.name: p for p in fixture_paths()}
+    cable = load_cross_section_fixture(fixtures["220kv_hvac_export_cable.yml"])
+    hybrid = load_cross_section_fixture(fixtures["power_optical_hybrid_umbilical.yml"])
+    optic = hybrid.packed_components[-1]
+    cable.provenance.append(optic.provenance)
+    cable.packed_components = [optic]
+    path = tmp_path / ("cable" + suffix)
+    dump_cross_section_fixture(cable, path)
+    before = path.read_bytes()
+
+    cable = load_cross_section_fixture(path)
+    cable.packed_components = iter(cable.packed_components)
+    report = validate_cross_section(cable)
+    assert not report.is_valid
+    assert report.errors[0].path == "packed_components"
+    with pytest.raises(ValueError, match="packed_components"):
+        dump_cross_section_fixture(cable, path)
+    assert path.read_bytes() == before
+    cable.packed_components = list(cable.packed_components)
+    assert cable.packed_components == [optic]
+    assert validate_cross_section(cable).is_valid
+    dump_cross_section_fixture(cable, path)
+    assert load_cross_section_fixture(path).packed_components == [optic]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -73,6 +74,15 @@ class _SectionInput(BaseModel):
     """Recheck edited instances at every level when validating a section."""
 
     model_config = ConfigDict(extra="forbid", revalidate_instances="always")
+
+    @field_validator("radial_layers", "packed_components", "provenance", "derived_from",
+                     mode="before", check_fields=False)
+    @classmethod
+    def require_reusable_collection(cls, value: Any) -> Any:
+        """List fields accept reusable collections, including deques and views."""
+        if isinstance(value, Iterator):
+            raise ValueError("materialize the iterator before validating or saving")
+        return value
 
 
 class UnitValue(_SectionInput):

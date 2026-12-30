@@ -28,7 +28,8 @@ def revalidated_definition(
     """Validate a CrossSectionDefinition or a mapping against the fixture schema.
 
     Each input model revalidates its fields, including instances in list
-    inputs such as deques, dict views and iterators. Iterators are consumed.
+    inputs such as deques and dict views. One-shot iterators are refused
+    before consumption so validation and saving see the same components.
     """
 
     if not isinstance(definition, (CrossSectionDefinition, Mapping)):

@@ -40,7 +40,8 @@ def dump_cross_section_fixture(
     """Dump a validated definition to stable YAML or JSON.
 
     ``definition`` is a ``CrossSectionDefinition`` or a mapping, possibly
-    holding nested models in lists, tuples, deques, dict views or iterators.
+    holding nested models in lists, tuples, deques or dict views.
+    Materialize one-shot iterators before validation or saving.
     The schema revalidates nested instances before serialization and checks
     the written text before replacement. A schema error raises ``ValueError``
     and leaves any existing file unchanged. Other definition types raise
