@@ -1,0 +1,1 @@
+- Simplified catenary timing tests average many calls instead of one wall-clock sample, so a slow runner tick no longer turns main red (#9592).

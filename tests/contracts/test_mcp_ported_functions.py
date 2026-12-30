@@ -36,6 +36,58 @@ def test_preheat_method_attribution_is_assumed():
     assert "EN 1011-2 method B, CET, assumed" in entry["source"]
 
 
+def barge_table_row(path_tail):
+    return next(e for e in ENTRIES if e["path"].endswith(path_tail))
+
+
+def test_barge_wave_rows_agree_with_the_cosine_wave_closed_form():
+    # Uniform box barge, L = 100 m, B = 20 m, rho 1.025 t/m3, H = 5 m, wave of hull
+    # length (aceengineer-website parity cases 10 and 11). Net load rho B a cos(k u),
+    # a = H / 2, k = 2 pi / L, gives M(u) = (rho B a / k^2)(1 + cos k u): midship
+    # M = rho B H L^2 / (4 pi^2); EI w'' = -M g measured from the end chord gives
+    # w(mid) = g rho B a (L^2 / 8 + 2 / k^2) / (k^2 E I). The engine integrates the
+    # stations by the trapezoidal rule (400 per strip), so 1e-4 covers the difference.
+    length, rho, breadth, amp = 100.0, 1.025, 20.0, 2.5
+    k = 2.0 * math.pi / length
+    moment = rho * breadth * 5.0 * length**2 / (4.0 * math.pi**2)
+    assert barge_table_row("box_barge_wave_bending")["expected"] == pytest.approx(moment, rel=1e-4)
+    w = 9.81e3 * rho * breadth * amp * (length**2 / 8.0 + 2.0 / k**2) / (k**2 * 200e9 * 13.65)
+    assert barge_table_row("hull_girder_deflection")["expected"] == pytest.approx(-w, rel=1e-4)
+
+
+# portedFrom of aceengineer-website mcp-server/tools/barge-longitudinal-strength.js
+# (website main, 30 Dec 2026): every function the tool ports has a row here.
+BARGE_PORTED_FROM = [
+    "digitalmodel.naval_architecture.barge_longitudinal_strength.check_barge_strength",
+    "digitalmodel.naval_architecture.hull_girder_screening.section_properties",
+    "digitalmodel.naval_architecture.hull_girder_screening.still_water_from_strips",
+    "digitalmodel.naval_architecture.hull_girder_strength.bending_stress_mpa",
+    "digitalmodel.naval_architecture.hull_girder_deflection.hull_girder_deflection",
+    "digitalmodel.naval_architecture.box_barge_wave_bending.box_barge_wave_bending",
+    "digitalmodel.structural.weld_strength_aisc.utilization",
+]
+
+
+def test_every_barge_tool_ported_function_has_a_row():
+    paths = {e["path"] for e in ENTRIES if e["tool"] == "barge_longitudinal_strength"}
+    assert sorted(set(BARGE_PORTED_FROM) - paths) == []
+
+
+def test_barge_fig_51_3_rows_agree_with_the_hand_integration():
+    # Barrass and Derrett Fig. 51.3 loading (website parity case 1): net load
+    # w - b = -5, +7, +1, -3 t/m over four 8 m holds; shear -40 t at 8 m, zero at
+    # 8 + 40 / 7 m; M there = -(40 x 8 / 2) - (40 x (40 / 7) / 2) = -1920 / 7 t m.
+    # Section: 0.1 m2 at 0 and 4 m, 0.06 m2 at 2 m with 0.08 m4 own: I = 0.88 m4,
+    # Z = 0.44 m3; stress = (1920 / 7) x 9.81 / (0.44 x 1000) MPa.
+    moment = 1920.0 / 7.0
+    stress = moment * 9.81 / 440.0
+    assert barge_table_row("still_water_from_strips")["expected"] == pytest.approx(-moment, rel=1e-12)
+    assert barge_table_row("section_properties")["expected"] == pytest.approx(0.88, rel=1e-12)
+    assert barge_table_row("check_barge_strength")["expected"] == pytest.approx(0.44, rel=1e-12)
+    assert barge_table_row("bending_stress_mpa")["expected"] == pytest.approx(stress, rel=1e-12)
+    assert barge_table_row("weld_strength_aisc.utilization")["expected"] == pytest.approx(stress / 10.0, rel=1e-12)
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
@@ -866,6 +918,110 @@ def _soft_string_torque_drag(fn):
     assert math.isclose(result["surface_torque_on_bottom_knm"], 15.4678051982036, rel_tol=REL_TOL)
     assert result["element_count"] == 250
     return result
+
+
+def _box_barge_wave_bending(fn):
+    from digitalmodel.naval_architecture.box_barge_wave_bending import WeightStrip
+
+    result = fn(
+        [WeightStrip(100.0, 82.0)],
+        breadth_m=20.0,
+        depth_m=8.0,
+        water_density_t_m3=1.025,
+        wave_height_m=5.0,
+        wave_length_m=100.0,
+        case="hogging",
+    )
+    assert math.isclose(result.equilibrium["mean_draft_m"], 4.0, rel_tol=REL_TOL)
+    assert math.isclose(result.equilibrium["min_draft_m"], 1.5, rel_tol=REL_TOL)
+    assert math.isclose(result.equilibrium["max_draft_m"], 6.5, rel_tol=REL_TOL)
+    assert result.x_max_hogging_m == 50.0
+    return result
+
+
+def _hull_girder_deflection(fn):
+    # The tool's section: 0.4 m2 bottom and deck 4 m from the neutral axis, 0.16 m2
+    # sides with 0.85 m4 own inertia: I = 2 x 0.4 x 16 + 0.85 = 13.65 m4.
+    inertia = 2 * 0.4 * 4.0**2 + 0.85
+    from digitalmodel.naval_architecture.box_barge_wave_bending import (
+        WeightStrip,
+        box_barge_wave_bending,
+    )
+
+    sagging = box_barge_wave_bending(
+        [WeightStrip(100.0, 82.0)],
+        breadth_m=20.0,
+        depth_m=8.0,
+        water_density_t_m3=1.025,
+        wave_height_m=5.0,
+        wave_length_m=100.0,
+        case="sagging",
+    )
+    assert math.isclose(inertia, 13.65, rel_tol=REL_TOL)
+    return fn(sagging, youngs_modulus_pa=200e9, second_moment_m4=inertia)
+
+
+def fig_51_3_case():
+    # Website parity case 1: Barrass and Derrett Fig. 51.3 holds, illustrative section.
+    from digitalmodel.naval_architecture.hull_girder_screening import LoadStrip, SectionElement
+
+    elements = [
+        SectionElement("bottom", z_m=0.0, area_m2=0.1),
+        SectionElement("deck", z_m=4.0, area_m2=0.1),
+        SectionElement("sides", z_m=2.0, area_m2=0.06, i_self_m4=0.08),
+    ]
+    strips = [
+        LoadStrip(8.0, 33.0, 38.0),
+        LoadStrip(16.0, 45.0, 38.0),
+        LoadStrip(24.0, 39.0, 38.0),
+        LoadStrip(32.0, 35.0, 38.0),
+    ]
+    return elements, strips
+
+
+def _check_barge_strength(fn):
+    from digitalmodel.naval_architecture.barge_longitudinal_strength import BargeDimensions
+
+    elements, strips = fig_51_3_case()
+    result = fn(BargeDimensions(32.0, 12.0, 4.0, 1.0), elements, {"fig_51_3": strips})
+    condition = result.conditions["fig_51_3"]
+    assert result.governing_condition == "fig_51_3"
+    # B / D = 12 / 4 = 3, not above the four of ABS 3-2-1/1.
+    assert result.special_consideration is False
+    assert math.isclose(condition.max_sagging_t_m, -1920.0 / 7.0, rel_tol=REL_TOL)
+    assert math.isclose(condition.x_max_sagging_m, 96.0 / 7.0, rel_tol=REL_TOL)
+    assert math.isclose(result.section.inertia_m4, 0.88, rel_tol=REL_TOL)
+    return result.section
+
+
+def _section_properties(fn):
+    elements, _ = fig_51_3_case()
+    result = fn(elements, depth_m=4.0)
+    assert math.isclose(result["neutral_axis_m"], 2.0, rel_tol=REL_TOL)
+    assert math.isclose(result["sm_deck_m3"], 0.44, rel_tol=REL_TOL)
+    assert math.isclose(result["sm_keel_m3"], 0.44, rel_tol=REL_TOL)
+    return result
+
+
+def _still_water_from_strips(fn):
+    _, strips = fig_51_3_case()
+    result = fn(strips)
+    assert math.isclose(result.max_shear_t, -40.0, rel_tol=REL_TOL)
+    assert result.x_max_shear_m == 8.0
+    assert math.isclose(result.displacement_t, 1216.0, rel_tol=REL_TOL)
+    assert math.isclose(result.x_max_sagging_m, 96.0 / 7.0, rel_tol=REL_TOL)
+    return result
+
+
+def _bending_stress_mpa(fn):
+    from digitalmodel.naval_architecture.hull_girder_screening import G_M_S2
+
+    assert G_M_S2 == 9.81
+    return fn(1920.0 / 7.0 * G_M_S2, 0.44)
+
+
+def _utilization(fn):
+    return fn(1920.0 / 7.0 * 9.81 / 440.0, 10.0)
 
 
 CALLS = {

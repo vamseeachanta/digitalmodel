@@ -29,7 +29,15 @@ def _scalar(check, name, value, *args, **kw):
         raise ValueError(str(exc)) from exc
 
 
+def _raw_bytes(value) -> bool:
+    return isinstance(value, (bytes, bytearray)) or (
+        isinstance(value, memoryview) and value.format in ("b", "B", "c")
+    )
+
+
 def _array(check, name, values) -> np.ndarray:
+    if _raw_bytes(values):
+        raise ValueError(f"{name} requires numeric observations, not raw bytes")
     try:
         array = check(name, values)
     except TypeError as exc:
