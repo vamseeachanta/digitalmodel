@@ -17,6 +17,22 @@ The Marine Analysis module provides comprehensive tools for marine engineering a
 - **Visualization**: Specialized visualization tools for marine engineering data
 - **Analysis**: General analysis utilities for marine engineering datasets
 
+## Displacement RAO inputs
+
+The quality check sorts each heading separately. It accepts positive periods
+in seconds or nonnegative frequencies in Hz or rad/s. Zero frequency denotes
+the long-wave limit. Headings are in degrees. Supply a finite, nonnegative
+amplitude and a finite phase in degrees or radians for every observation.
+The check compares rotations normalized by maximum wave slope. For oblique
+yaw it assumes slender ship and FPSO hulls. At 45° the reference amplitude
+is 0.5 with 180° lag. Other hull classes omit the oblique yaw comparison.
+See [Orcina’s long-wave limits](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltheory,RAOqualitychecks.htm).
+
+The unified YAML reader returns rotations in degrees per metre. It accepts
+wave-amplitude normalization (the default) and rejects steepness and slope
+ratios, which require wavelength information for conversion.
+See [Orcina’s unit conventions](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes%2CConventions.htm).
+
 ## Module Structure
 
 ```

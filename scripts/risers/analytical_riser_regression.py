@@ -48,7 +48,7 @@ PINS: dict[str, SourcePin] = {
     "LICENSE": {"path": "LICENSE",
                 "sha256": "abe9282066701ba45ec516e77329e14f5e27e5ae462fd1fd23fe9f62e27d4d91", "bytes": 1071},
     "SCR_INTERFACE": {"path": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
-                      "sha256": "38f3090484db6973f0a18b405da6bf7e30f447db6bf52bbd512f9b90f7a16792"},
+                      "sha256": "b2c21a3a1ce6bb1828411104416b910334afdca86fb10bb2320076e575eb6b0b"},
     "SLWR_INTERFACE": {"path": "src/digitalmodel/marine_ops/marine_analysis/catenary/lazy_wave.py",
                        "sha256": "9c12e5be83bd5ea77dd8163cc56ed6663ebc53112f25beb1052fe0943bf488bc"},
     "INTEGRATION_INTERFACE": {"path": "docs/benchmarks/catenary_closed_form/catenary_hand_values.py",

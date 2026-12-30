@@ -9,6 +9,8 @@ from typing import Dict, List, Tuple, Optional, Set, Any
 from pathlib import Path
 import numpy as np
 
+from digitalmodel.common import validate
+
 from ..models.rao_data import (
     UnifiedRAOData,
     DisplacementRAO,
@@ -208,13 +210,20 @@ class OrcaFlexYMLParser:
         return draught_data[self.displacement_raos_key]
 
     def _parse_orcaflex_rao_structure(self, rao_data_raw: Any, validate_data=True) -> Tuple[np.ndarray, np.ndarray, Dict]:
-        """Parse OrcaFlex RAO data structure.
+        """Read six finite response pairs per heading, normalized by wave amplitude.
+
+        Rotations and phases may independently be degrees or radians. A slope
+        or steepness ratio needs a wavelength to yield degrees per metre.
 
         Returns:
             Tuple of (frequencies, headings, dof_arrays)
         """
         if not isinstance(rao_data_raw, dict):
             raise OrcaFlexParseError(f"Expected dict for RAO data, got {type(rao_data_raw)}")
+
+        denominator = rao_data_raw.get("RAOWaveUnit", "amplitude")
+        if not isinstance(denominator, str) or denominator.strip().lower() != "amplitude":
+            raise OrcaFlexParseError(f"Unsupported RAOWaveUnit {denominator!r}, expected amplitude")
 
         # Extract frequencies and headings
         headings = self._extract_headings(rao_data_raw)
@@ -233,27 +242,30 @@ class OrcaFlexYMLParser:
             ("RAOResponseUnits", ("roll", "pitch", "yaw"), "amplitude"),
             ("RAOPhaseUnitsConvention", dof_arrays, "phase"),
         ):
-            unit = rao_data_raw.get(key, "degrees").strip().lower()
+            unit = rao_data_raw.get(key, "degrees")
+            if not isinstance(unit, str):
+                raise OrcaFlexParseError(f"Unsupported {key}: {unit!r}")
+            unit = unit.strip().lower()
             if unit == "radians":
                 for name in names:
                     values = getattr(dof_arrays[name], field)
-                    np.rad2deg(values, out=values)
+                    values[:] = validate.finite_values(field, np.rad2deg(values))
             elif unit != "degrees":
                 raise OrcaFlexParseError(f"Unsupported {key}: {unit}")
 
         return np.array(frequencies), np.array(headings), dof_arrays
 
     def _extract_headings(self, rao_data: Dict) -> List[float]:
-        """Extract heading values from RAO data."""
+        """Extract finite real wave headings in degrees."""
         headings = []
 
         if 'Headings' in rao_data:
-            headings = rao_data['Headings']
+            headings = validate.finite_values("headings", rao_data['Headings']).tolist()
         elif 'RAOs' in rao_data:
             headings_set = set()
             for rao_direction in rao_data['RAOs']:
                 if 'RAODirection' in rao_direction:
-                    headings_set.add(rao_direction['RAODirection'])
+                    headings_set.add(validate.finite('heading', rao_direction['RAODirection']))
             headings = list(headings_set)
         else:
             # Try numeric keys
@@ -272,32 +284,39 @@ class OrcaFlexYMLParser:
 
     @staticmethod
     def _frequency(value, rao_data):
-        unit = rao_data.get("WavesReferredToBy", "period (s)").strip().lower()
+        """Convert positive seconds (+inf for zero) or finite nonnegative Hz or rad/s."""
+        unit = rao_data.get("WavesReferredToBy", "period (s)")
+        if not isinstance(unit, str):
+            raise OrcaFlexParseError(f"Unsupported wave unit: {unit!r}")
+        unit = unit.strip().lower()
         if unit == "period (s)":
-            return rao_period_to_frequency(float(value))
+            period = validate.real("wave period", value)
+            return validate.finite("angular frequency", rao_period_to_frequency(period))
         if unit not in ("frequency (hz)", "frequency (rad/s)"):
             raise OrcaFlexParseError(f"Unsupported wave unit: {unit}")
-        return float(value) * (2 * np.pi if unit == "frequency (hz)" else 1)
+        frequency = validate.non_negative("wave frequency", value)
+        scale = 2 * np.pi if unit == "frequency (hz)" else 1
+        return validate.finite("angular frequency", frequency * scale)
 
     def _extract_frequencies(self, rao_data: Dict) -> List[float]:
-        """Extract frequency values from RAO data."""
+        """Read nonnegative rad/s or positive periods, or the axis declared for RAO rows."""
         frequencies = []
 
         if 'Frequencies' in rao_data:
-            frequencies = rao_data['Frequencies']
+            frequencies = validate.non_negative_values("frequencies", rao_data['Frequencies']).tolist()
         elif 'Periods' in rao_data:
             periods = rao_data['Periods']
-            frequencies = [rao_period_to_frequency(p) for p in periods]
+            frequencies = [self._frequency(p, {}) for p in periods]
         elif 'RAOs' in rao_data:
-            periods_set = set()
+            frequency_set = set()
             for rao_direction in rao_data['RAOs']:
                 for key, value in rao_direction.items():
                     if 'RAOPeriodOrFreq' in key and isinstance(value, list):
                         for row in value:
                             if isinstance(row, list) and len(row) > 0:
-                                periods_set.add(row[0])
+                                frequency_set.add(self._frequency(row[0], rao_data))
 
-            frequencies = [self._frequency(p, rao_data) for p in periods_set]
+            frequencies = list(frequency_set)
 
         if not frequencies:
             raise OrcaFlexParseError("No frequencies found in RAO data")
@@ -309,7 +328,7 @@ class OrcaFlexYMLParser:
                         frequencies: List[float],
                         headings: List[float],
                         dof_arrays: Dict, validate_data=True) -> None:
-        """Fill DOF arrays from OrcaFlex RAO structure."""
+        """Fill the frequency/heading grid with nonnegative amplitudes and finite phases."""
         # Build lookup table
         data_lookup = {}  # {heading: {frequency: {dof: {'amplitude': amp, 'phase': phase}}}}
 
@@ -317,9 +336,7 @@ class OrcaFlexYMLParser:
             return
 
         for rao_direction in rao_data['RAOs']:
-            heading = rao_direction.get('RAODirection')
-            if heading is None:
-                continue
+            heading = validate.finite('heading', rao_direction.get('RAODirection'))
 
             # Find data key
             data_key = None
@@ -336,11 +353,11 @@ class OrcaFlexYMLParser:
             for row in data_rows:
                 if not isinstance(row, list) or len(row) < 13:
                     raise OrcaFlexParseError(f"Incomplete RAO row at heading {heading}")
-                if validate_data and not np.isfinite(np.asarray(row[1:13], dtype=float)).all():
-                    raise OrcaFlexParseError(f"Nonfinite RAO data at heading {heading}")
+                amps = validate.non_negative_values("amplitudes", row[1:13:2])
+                phases = validate.finite_values("phases", row[2:13:2])
                 frequency = self._frequency(row[0], rao_data)
                 data_lookup.setdefault(heading, {})[frequency] = {
-                    name.lower(): {"amplitude": row[1 + 2*i], "phase": row[2 + 2*i]}
+                    name.lower(): {"amplitude": amps[i], "phase": phases[i]}
                     for i, name in enumerate(self.dof_names)
                 }
 

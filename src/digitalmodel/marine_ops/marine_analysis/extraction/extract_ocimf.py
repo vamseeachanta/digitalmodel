@@ -218,7 +218,7 @@ def extract_current_coefficients(ws) -> pd.DataFrame:
 
 
 def extract_ocimf_database(excel_path: str, output_csv: str) -> pd.DataFrame:
-    """Extract complete OCIMF database from Excel file."""
+    """Export a workbook path with at least one OCIMF observation to a CSV path."""
     print(f"Loading Excel file: {excel_path}")
     wb = openpyxl.load_workbook(excel_path, data_only=True)
     ws = wb['OCIMF (raw)']
@@ -240,6 +240,9 @@ def extract_ocimf_database(excel_path: str, output_csv: str) -> pd.DataFrame:
 
     # Combine wind and current data
     df_merged = df_wind.merge(df_current, on=['vessel_type', 'heading'], how='outer')
+
+    if df_merged.empty:
+        raise ValueError("No OCIMF observations in workbook")
 
     # Add displacement column (estimate based on displacement ratio)
     # Assume typical VLCC displacement of ~300,000 tonnes for ratio = 1.0

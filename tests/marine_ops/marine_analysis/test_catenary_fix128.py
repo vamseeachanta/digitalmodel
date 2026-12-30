@@ -140,3 +140,13 @@ def test_complement(call, axis):
 def test_touchdown_input(a):
     with pytest.raises(ValueError):
         touchdown_point(a, 100)
+
+
+def test_force_record_finite_inputs():
+    record = dict(q=np.int32(60), q_reference_axis="vertical", S=100, weightPerUnitLength=50)
+    assert calculate_forces_dict(record.copy())["F"] == pytest.approx(10000)
+    for field in ("q", "S", "weightPerUnitLength"):
+        for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(5, "ns"),
+                    np.datetime64("2020-01-01"), 1j, "invalid"):
+            with pytest.raises(ValueError):
+                calculate_forces_dict({**record, field: bad})

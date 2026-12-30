@@ -63,6 +63,7 @@ def test_lead(tmp_path):
     report = quality(rows(0, [25, 1, -90] + [0, 0] * 5), phase_convention=PhaseConvention.ISO_6954)
     html = output.RAOQualityReportGenerator(tmp_path).generate_html_report(report).read_text()
     assert "phase lead" in html and "phase lag" not in html
+    assert "ISO 6954" not in html
     assert report.phase_checks[0].status == "PASS"
     assert "<td>-90°</td>" in html.split("expectations-table")[-1].split("</tr>")[1]
 
@@ -92,7 +93,7 @@ def test_fractional(tmp_path):
 
 @pytest.mark.parametrize("factor", [None, math.inf, math.nan])
 def test_missing_factor(tmp_path, factor):
-    report = quality(heave(periods=(5, 10, 15, 25), amps=(.5, 1.34, .9, math.nan)))
+    report = quality(heave(periods=(5, 10, 15, 25), amps=(.5, 1.34, .9, 1)))
     report.peak_checks[0].amplification_factor = factor
     writer = output.RAOQualityReportGenerator(tmp_path)
     assert "Amp Factor: not evaluated" in writer.generate_html_report(report).read_text()
@@ -161,3 +162,76 @@ def test_invalid_phases(phases):
 def test_plateau():
     peak, = quality(heave(0, (5, 16, 18, 25), (.2, 1.5, 1.5, 1))).peak_checks
     assert peak.peak_period == 17 and peak.status == "FAIL"
+
+
+def test_ship_oblique_limit():
+    # Orcina long-wave table, slender hull at 45 degrees.
+    p = math.sqrt(.5)
+    sample = [60, p, 90, p, 90, 1, 0, p, 90, p, -90, 0, 180]
+    assert quality(rows(45, sample)).overall_status == "FAIL"
+    sample[-2] = .5
+    assert quality(rows(np.int32(45), sample)).overall_status == "PASS"
+    other = RAODataValidators().validate_displacement_rao_quality(
+        data(rows(45, sample)), vessel_type=VesselType.SPAR
+    )
+    assert all(check.dof != "yaw" for check in other.phase_checks)
+
+
+def test_quality_input_domains():
+    valid = heave(np.int32(0), np.array([5, 10, 25], dtype=np.int32))
+    assert quality(valid).overall_status == "PASS"
+    for field in ("Amplitude", "Phase", "Period", "Direction"):
+        for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "D"),
+                    np.datetime64("2020-01-01"), 1j, "invalid"):
+            value = bad if field == "Direction" else [1, bad, 1]
+            report = quality(dict(valid, **{field: value}))
+            assert not report.validation.is_valid, (field, bad)
+            assert not report.phase_checks and not report.peak_checks
+        if field != "Direction":
+            assert not quality({k: v for k, v in valid.items() if k != field}).validation.is_valid
+    assert not quality(rows(0, [25] + [1, 0] * 5 + [None, 0])).validation.is_valid
+
+
+@pytest.mark.parametrize("unit", ["radians", "degrees"])
+def test_reader_rejects_dimensionless_rotations(tmp_path, unit):
+    for denominator in ("steepness", "maximum slope"):
+        with pytest.raises(RAOReaderError, match="RAOWaveUnit"):
+            read(tmp_path, [10] + [1, 0] * 6, RAOResponseUnits=unit, RAOWaveUnit=denominator)
+
+
+@pytest.mark.parametrize("unit", ["frequency (Hz)", "frequency (rad/s)"])
+def test_reader_frequency_domain(tmp_path, unit):
+    for bad in (-.1, True, None, math.nan, math.inf, "invalid"):
+        with pytest.raises(RAOReaderError):
+            read(tmp_path, [bad] + [1, 0] * 6, WavesReferredToBy=unit)
+    assert read(tmp_path, [0] + [1, 0] * 6, WavesReferredToBy=unit).frequencies[0] == 0
+
+
+def test_reader_numeric_cells():
+    from digitalmodel.marine_ops.marine_analysis.parsers.orcaflex_yml_parser import (
+        OrcaFlexParseError, OrcaFlexYMLParser,
+    )
+
+    parse = OrcaFlexYMLParser()._parse_orcaflex_rao_structure
+    sample = [np.int32(10)] + [np.int32(1), 0] * 6
+    freqs, _, _ = parse({"RAOs": [rows(np.int32(0), sample)]})
+    assert freqs[0] == pytest.approx(math.pi / 5)
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "D"),
+                np.datetime64("2020-01-01"), 1j, "invalid"):
+        for index in (0, 1, 2, None):
+            row = sample.copy()
+            if index is not None:
+                row[index] = bad
+            with pytest.raises((OrcaFlexParseError, TypeError, ValueError)):
+                parse({"RAOs": [rows(bad if index is None else 0, row)]})
+
+
+def test_quality_tolerances_and_unknown_hull():
+    for field in ("amplitude_tolerance", "phase_tolerance"):
+        for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "D"),
+                    np.datetime64("2020-01-01"), 1j, "invalid", -1):
+            assert not quality(heave(), **{field: bad}).validation.is_valid
+    report = RAODataValidators().validate_displacement_rao_quality(
+        data(rows(45, [60] + [1, 0] * 6)), vessel_type=VesselType.UNKNOWN
+    )
+    assert all(check.dof != "yaw" for check in report.phase_checks)

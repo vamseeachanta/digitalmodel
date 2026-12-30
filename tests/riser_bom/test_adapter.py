@@ -360,6 +360,7 @@ def test_solved_joint_boundary(tmp_path, angle, joints):
 
 @pytest.mark.parametrize("field", ["hangoff_angle", "weight_without_buoyancy", "sag_bend_elevation"])
 def test_boolean_wave_inputs(field):
-    wave = replace(lazy_wave_configuration(), **{field: True}, hangoff_bend_radius=None)
+    wave = lazy_wave_configuration()
+    setattr(wave, field, True)
     with pytest.raises(ValueError, match=field):
         adapt_configuration(wave)

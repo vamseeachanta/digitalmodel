@@ -16,7 +16,8 @@ touchdown:
 from dataclasses import dataclass
 from typing import Optional
 import math
-from numbers import Real
+
+from digitalmodel.common import validate
 
 
 def _finite(name: str, value) -> float:
@@ -24,12 +25,10 @@ def _finite(name: str, value) -> float:
 
     Accepts Python and NumPy real scalars (int32, float32, ...).
     """
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite, got {value}")
-    return value
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _positive(name: str, value) -> float:
@@ -463,21 +462,25 @@ def _check_force_route_extras(solver, data, result, *vertical_angles):
 def _legacy_geometry_angle_from_vertical(solver, data):
     """Datum of 'q' in a geometry record saved without 'q_reference_axis'.
 
+    Requires finite q in degrees and positive d, X and S in metres.
     Returns the angle from vertical when the stored span and arc length fit
     'q' from vertical, None when they fit 'q' from horizontal, and raises when
     they fit neither (both fit only where the two angles coincide, at 45 deg).
     """
+    span = _positive("X", data["X"])
+    length = _positive("S", data["S"])
+
     def fits(angle_from_vertical):
         try:
             geometry = solver.solve_from_angle(angle_from_vertical, data["d"])
         except (TypeError, ValueError):
             return False
-        return (math.isclose(geometry.horizontal_distance, data["X"],
+        return (math.isclose(geometry.horizontal_distance, span,
                              rel_tol=1e-9, abs_tol=_LEGACY_GEOMETRY_ABS_TOL_M)
-                and math.isclose(geometry.arc_length, data["S"],
+                and math.isclose(geometry.arc_length, length,
                                  rel_tol=1e-9, abs_tol=_LEGACY_GEOMETRY_ABS_TOL_M))
 
-    q = data["q"]
+    q = _finite("q", data["q"])
     if fits(q):
         return q
     if fits(90.0 - q):
@@ -493,6 +496,7 @@ def calculate_forces_dict(data: dict) -> dict:
 
     Args:
         data: Dictionary with keys:
+              - Positive finite weight and length, finite angles strictly between 0 and 90 degrees.
               - 'weightPerUnitLength': Weight per unit length [N/m]
               - 'S': Arc length [m]
               - 'angle_from_vertical_deg': Fairlead angle in a geometry result
@@ -531,7 +535,7 @@ def calculate_forces_dict(data: dict) -> dict:
     ):
         angle_from_vertical_deg = _legacy_geometry_angle_from_vertical(solver, data)
     if angle_from_vertical_deg is not None:
-        angle_from_horizontal_deg = 90.0 - angle_from_vertical_deg
+        angle_from_horizontal_deg = 90.0 - _finite("q", angle_from_vertical_deg)
     else:
         angle_from_horizontal_deg = data["q"]
 

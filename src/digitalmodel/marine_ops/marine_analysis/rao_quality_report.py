@@ -203,7 +203,7 @@ class RAOQualityReportGenerator:
         """Generate complete HTML content for the report."""
 
         convention = report.phase_convention
-        label = ("ISO 6954 (phase lead)" if convention == PhaseConvention.ISO_6954
+        label = ("phase lead" if convention == PhaseConvention.ISO_6954
                  else "Orcina (phase lag)")
         fallback = sorted({c.period for c in report.phase_checks
                            if c.period is not None and c.period < report.long_period_threshold})
@@ -471,6 +471,7 @@ class RAOQualityReportGenerator:
             <h2 class="section-title">Reference: Expected Long Period Values</h2>
             <p style="margin-bottom: 20px; color: #666;">
                 Expected RAO amplitudes and phases at long periods (quasi-static regime).
+                Oblique yaw assumes a slender ship or FPSO with amplitude |sin(2β)|/2.
             </p>
             {self._generate_expectations_table_html(convention)}
         </div>

@@ -16,7 +16,7 @@ Extended with displacement RAO quality checks for:
 from typing import List, Optional, Dict, Any, Tuple
 from enum import Enum
 import numpy as np
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from datetime import datetime
 
@@ -568,8 +568,8 @@ class RAODataValidators:
             source_file: Path to source file for reporting.
             vessel_type: Optional vessel type override. If None, auto-detect.
             phase_convention: Phase convention (ORCINA or ISO_6954). If None, auto-detect from file.
-            amplitude_tolerance: Tolerance for amplitude checks (fraction, default 5%).
-            phase_tolerance: Tolerance for phase checks (degrees, default 10°).
+            amplitude_tolerance: Finite nonnegative fractional error (default 5%).
+            phase_tolerance: Finite nonnegative angular error in degrees (default 10°).
 
         Returns:
             DisplacementRAOQualityReport with all check results.
@@ -586,6 +586,8 @@ class RAODataValidators:
 
         # Extract RAO data from OrcaFlex structure
         try:
+            amplitude_tolerance = validate.non_negative("amplitude_tolerance", amplitude_tolerance)
+            phase_tolerance = validate.non_negative("phase_tolerance", phase_tolerance)
             extracted = self._extract_orcaflex_raos(rao_data)
             if extracted is None:
                 report.validation.add_error("Could not extract RAO data from input structure")
@@ -606,10 +608,10 @@ class RAODataValidators:
             report.vessel_type_confidence = 1.0
 
         # Get vessel characteristics
-        characteristics = VESSEL_CHARACTERISTICS.get(
-            vessel_type,
-            VESSEL_CHARACTERISTICS[VesselType.SHIP]
-        )
+        characteristics = VESSEL_CHARACTERISTICS.get(vessel_type)
+        if characteristics is None:
+            # Keep the fallback period ranges without assuming a slender hull.
+            characteristics = replace(VESSEL_CHARACTERISTICS[VesselType.SHIP], vessel_type=VesselType.UNKNOWN)
         report.long_period_threshold = characteristics.long_period_threshold
 
         # Validate long period phase angles using appropriate expectations

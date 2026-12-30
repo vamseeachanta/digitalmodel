@@ -188,3 +188,15 @@ def test_offset(sheet, extract):
     ws.parent.save("rope.xlsx")
     assert extract("rope.xlsx", "rope.csv", strict=True) == 1
     assert pd.read_csv("rope.csv")["Breaking Load"].tolist() == [3500]
+
+
+def test_empty_ocimf_preserves_export(tmp_path):
+    source = tmp_path / "empty.xlsx"
+    wb = openpyxl.Workbook()
+    wb.active.title = "OCIMF (raw)"
+    wb.save(source)
+    output = tmp_path / "previous.csv"
+    output.write_bytes(b"previous export")
+    with pytest.raises(ValueError, match="No OCIMF"):
+        ocimf.extract_ocimf_database(source, output)
+    assert output.read_bytes() == b"previous export"
