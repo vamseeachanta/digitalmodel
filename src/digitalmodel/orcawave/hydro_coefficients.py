@@ -140,6 +140,8 @@ def interpolate_excitation_at_frequency(
     if not subset:
         raise ValueError(f"No excitation data for heading {heading_deg} deg")
 
+    nearest = min(subset, key=lambda f: abs(f.heading_deg - heading_deg)).heading_deg
+    subset = [f for f in subset if f.heading_deg == nearest]
     subset.sort(key=lambda f: f.frequency_rad_s)
     freqs = np.array([f.frequency_rad_s for f in subset])
 
@@ -181,9 +183,11 @@ def to_native_added_mass(coeffs: HydroCoefficients) -> str:
     for mat in coeffs.added_mass:
         omega = mat.frequency_rad_s
         arr = mat.to_numpy()
+        if not np.any(arr):
+            lines.append(f" {omega:12.6E}  1  1  0.0")
         for i in range(6):
             for j in range(6):
-                if abs(arr[i, j]) > 1e-30:
+                if arr[i, j] != 0:
                     lines.append(f" {omega:12.6E}  {i + 1}  {j + 1}  {arr[i, j]:14.6E}")
     return "\n".join(lines) + "\n"
 
@@ -197,9 +201,11 @@ def to_native_damping(coeffs: HydroCoefficients) -> str:
     for mat in coeffs.radiation_damping:
         omega = mat.frequency_rad_s
         arr = mat.to_numpy()
+        if not np.any(arr):
+            lines.append(f" {omega:12.6E}  1  1  0.0")
         for i in range(6):
             for j in range(6):
-                if abs(arr[i, j]) > 1e-30:
+                if arr[i, j] != 0:
                     lines.append(f" {omega:12.6E}  {i + 1}  {j + 1}  {arr[i, j]:14.6E}")
     return "\n".join(lines) + "\n"
 

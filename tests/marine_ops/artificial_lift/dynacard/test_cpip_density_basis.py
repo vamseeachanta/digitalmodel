@@ -120,13 +120,20 @@ def test_pressure_sign_disclosed_for_every_basis(context, card, monkeypatch, bas
 
 
 @pytest.mark.parametrize("field", ["TubingPressure", "Depth", "Diameter"])
-def test_legacy_nonfinite_pressure_cannot_serialize_as_calculated(card, field):
+def test_legacy_pressure_rejects_nan_text_before_coercion(field):
     params = {"TubingPressure": 120}
     pump = {"Diameter": 2, "Depth": 1440}
     (params if field in params else pump)[field] = "NaN"
-    ctx = parse_legacy_json({"InputParameters": params, "equipmentData": {"Pump": pump}})
+    with pytest.raises(TypeError, match=field):
+        parse_legacy_json({"InputParameters": params, "equipmentData": {"Pump": pump}})
+
+
+@pytest.mark.parametrize("field", ["tubing_pressure", "depth", "diameter"])
+def test_nonfinite_pressure_cannot_serialize_as_calculated(context, card, field):
+    target = context.input_params if field == "tubing_pressure" else context.pump
+    setattr(target, field, float("nan"))
     with pytest.raises(ValueError, match="finite"):
-        calculations.calculate_cpip(ctx, card).model_dump_json()
+        calculations.calculate_cpip(context, card).model_dump_json()
 
 
 def test_combined_calculations_serialize_cpip_provenance(context, card, monkeypatch):
