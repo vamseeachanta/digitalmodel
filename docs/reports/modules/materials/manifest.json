@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "29be33346ea05daa8709fbae63d41871470ff1ef9e8dea1b1b321e045dfb69ff",
     "changes.json": "425c5e5185f823ca944a889675906590c7b64dcadd4ae59b92f7d1ca76318755",
-    "index.html": "8c604aecff6e0c9a9b8343210a4927097fd65a1ca5b1c75e06c37651d48dc28e",
+    "index.html": "94a057d6555e0aae16b07f1983b65acdd0a6a71bf3c2970a47515cf663468b55",
     "results.json": "9908fe8c2948282b5a2414b2d0ef6147be22f2dd2269c6cb325908669a55fb5a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,7 +15,7 @@
     "src/digitalmodel/materials/__init__.py": "23b73922cc327ab65d38363a370a657a764a6ee45de9bcbb4e5b8e6a98124d22",
     "src/digitalmodel/materials/grades.py": "be616ff1ac2f01702c4d5504735c50b3f0c72b293608b9edf43158e87db66fd2",
     "src/digitalmodel/materials/line_pipe.py": "4fe5ac6d5895cee16c45a3855c5091c17d31d6ce821fe9359954b4dd02316f09",
-    "tests/materials/test_grade_matrix.py": "6f0495dc3f8b08144270f08e66b696fec5f8497b3dfce20f9c8f575162e4315a",
+    "tests/materials/test_grade_matrix.py": "564dd423d8084e0526d2072a6df9837471cd312781084d3b1f6059d2b397fac3",
     "tests/materials/test_line_pipe.py": "bccaaa8b762b3330879340cb70d3f6bedbb21a70495b7328972c50b14983c81b",
     "tests/materials/test_review_findings_7119.py": "db613c1e901137c45cf5596f0fcf5cbe53b83fd4972ea0e1a989e7f6d40371aa",
     "tests/reporting/test_materials_module_report.py": "e7ce8234b09b49c5286f00b0121b6e47261237812f0c413bb15e60af45b4207a"

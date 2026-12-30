@@ -8,7 +8,9 @@
 also use PSL2 tensile strengths (#1147). The package no longer exports the
 five historical MPa and Pa tables. Their definitions remain in
 `digitalmodel.materials.grades` pending cleanup. The two psi dictionaries
-retain their original conventions.
+retain their original conventions. The consumers moved to canonical lookups
+in #9091 (row 6), #9360 (rows 4 and 5) and #9385 (row 7); row 3 already
+used `smys_mpa`. None imports a retired export.
 
 ## Original migration (#1089)
 
