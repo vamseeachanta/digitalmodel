@@ -142,12 +142,12 @@ def screen_ttr(
 
     ``base_rotational_stiffness_nm_per_rad`` (N.m/rad, caller input, no default
     value held here) makes the wellhead end a rotational spring for a stress
-    joint: ``EI y''(0) = k_theta y'(0)``; ``math.inf`` clamps it. ``None`` keeps
-    the pinned end (#7292).
+    joint: ``EI y''(0) = k_theta y'(0)``; ``math.inf`` clamps it. Zero or ``None``
+    keeps the pinned end, including for nearly uniform tension (#7292).
 
     Accepted inputs (checked with :mod:`digitalmodel.common.validate`; a
-    boolean, None, complex, timedelta, datetime, masked value or text raises
-    TypeError, a value outside its domain ValueError): lengths, diameters,
+    supplied number must be real, with no booleans, missing or masked values,
+    time values or text): lengths, diameters,
     walls, the steel and seawater densities, Young's modulus, the tension
     inputs, the minimum tension factor and the stroke capacity are finite and
     positive; the contents density finite and nonnegative; ``top_offset_m`` and
@@ -172,11 +172,11 @@ def screen_ttr(
         top_tension_n = validate.positive("top_tension_n", top_tension_n)
     else:
         tension_factor = validate.positive("tension_factor", tension_factor)
+    k_theta = 0.0
     if base_rotational_stiffness_nm_per_rad is not None:
-        k = validate.real("base_rotational_stiffness_nm_per_rad", base_rotational_stiffness_nm_per_rad)
-        if math.isnan(k) or k < 0:
-            raise ValueError(f"base_rotational_stiffness_nm_per_rad must be nonnegative or inf, got {k!r}")
-        base_rotational_stiffness_nm_per_rad = k
+        k_theta = validate.real("base_rotational_stiffness_nm_per_rad", base_rotational_stiffness_nm_per_rad)
+        if math.isnan(k_theta) or k_theta < 0:
+            raise ValueError(f"base_rotational_stiffness_nm_per_rad must be nonnegative or inf, got {k_theta!r}")
     validate.positive("n_nodes", n_nodes)  # refuses bool, timedelta64, NaN and text
     if not isinstance(n_nodes, (int, np.integer)):
         raise ValueError(f"n_nodes must be a whole number, got {n_nodes!r}")
@@ -201,16 +201,14 @@ def screen_ttr(
         raise ValueError(f"base effective tension {t_base:.1f} N is not positive")
     bore_d = outer_diameter_m - 2.0 * wall_thickness_m
     ei = youngs_modulus_pa * math.pi / 64.0 * (outer_diameter_m**4 - bore_d**4)
-    k_theta = 0.0
     base_moment = 0.0
     gaps = NOT_ESTABLISHED
-    if base_rotational_stiffness_nm_per_rad is None:
+    if k_theta == 0:
         response = solve_static_response(
             length_m=length_m, top_offset_m=top_offset_m, tension_n=t_top, ei_nm2=ei,
             current_load_n_per_m=current_load_n_per_m, n_nodes=n_nodes,
             bottom_tension_n=t_base)
     else:
-        k_theta = float(base_rotational_stiffness_nm_per_rad)
         response, base_moment = solve_static_response_base_spring(
             length_m=length_m, top_offset_m=top_offset_m, tension_n=t_top,
             bottom_tension_n=t_base, ei_nm2=ei,
