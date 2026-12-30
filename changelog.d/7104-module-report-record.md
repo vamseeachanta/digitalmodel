@@ -1,0 +1,1 @@
+- `scripts/reusable/module_report.py` with its catalogue record (part of #7104): lists the 110 `scripts/reports/build_*_module_report.py` builders, rebuilds one by slug, and `--check` compares a scratch build with the committed report byte for byte (builders that take `--output-dir`).

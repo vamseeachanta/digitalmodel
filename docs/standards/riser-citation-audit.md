@@ -1,6 +1,6 @@
 # Riser standards citation audit
 
-The seven-input inventory records 160 literal citation occurrences, three edition-label differences and 63 occurrences without a local year. No normative calculation error or divergent threshold is established. Existing formulae, thresholds, labels and register entries are retained; unresolved editions require document-holder review before selecting a correction.
+The seven-input inventory records 159 literal citation occurrences, three edition-label differences and 62 occurrences without a local year. No normative calculation error or divergent threshold is established. Existing formulae, thresholds, labels and register entries are retained; unresolved editions require document-holder review before selecting a correction.
 
 ## Revision history
 
@@ -11,6 +11,7 @@ The seven-input inventory records 160 literal citation occurrences, three editio
 | 3 | 2026-12-19 | #5101: the mooring chain factor of 5 cited API RP 2SK Table 5.5-1. The cited clause is now DNVGL-OS-E301 (2018) Ch.2 Sec.2 [6.4.2]; rows G025–G032 updated. API RP 2SK (2005) 7.5 gives 3. |
 | 4 | 2026-12-20 | #1588: `codes.DNV_ST_F101` reads DNV-OS-F101 (2013), the edition the factors were checked against; A015 and B014 updated. DNV-ST-F101 is no longer a register designation, so its rows E011, E012, E016, E017, F006, G010, G012 and G014 are unmatched with that disposition and coverage is 28/37. |
 | 5 | 2026-12-21 | Correct the capacity citation to January 2015 (A004, B002). Record Level 1 screening separately from the 2020 design edition (A032, B053). |
+| 6 | 2026-12-27 | PR #8740: the pipeline example no longer cites DNVGL-ST-F101 Fig. 12-1 for its SCF of 1.5, because that figure could not be verified; the SCF is stated as assumed. Row G012 is removed and C01, M07 and the clause map updated: 159 occurrences, 62 without a local year. M07 previously stated 19, but the JSON listed 17; it now states 16. |
 
 ## Evidence and coverage
 
@@ -54,15 +55,15 @@ Three differences remain unresolved. Historical OS-F201 (2010) mentions are not 
 | M04 | D: 9; STD 2RD strategy. | Deferred: confirm implemented method applicability before inheriting the register year. |
 | M05 | E: 14; F201 labels and F101 analogies, including the F101 Eq. 5.9 collapse references. | Deferred: surrounding 2021 and historical 2010 mentions do not qualify every method. |
 | M06 | F: 2; ASME description and the F101 Eq. 5.9 collapse reference without their own year. | Deferred: primary metadata states 2019 elsewhere; confirm that inheritance is intended for the described check. |
-| M07 | G: 19; fatigue, mooring and methodology references. | Deferred: obtain applicable document editions and method/condition evidence; do not infer them from other references in the example. |
+| M07 | G: 16; fatigue, mooring and methodology references. | Deferred: obtain applicable document editions and method/condition evidence; do not infer them from other references in the example. |
 
-Each listed occurrence has a finding ID, deferred action and rationale in JSON. Null means no year at the literal occurrence, not necessarily an absent year elsewhere in its module. All 63 are retained without invented years.
+Each listed occurrence has a finding ID, deferred action and rationale in JSON. Null means no year at the literal occurrence, not necessarily an absent year elsewhere in its module. All 62 are retained without invented years.
 
 ## DIVERGENT THRESHOLD
 
 | ID | Source symbols and comparison conditions | Action and rationale |
 |---|---|---|
-| T01 | C `ApiRp2rdStrategy.C_A` / operating WSD versus D `ApiStd2rdStrategy.COMBINED_DESIGN_FACTOR` / SLS/ULS internal LRFD Method 1; both dimensionless. | NON_COMPARABLE: designation, parameter, condition and method differ; no conflicting same-standard allowable is established. |
+| T01 | C `ApiRp2rdStrategy.C_A` for operating burst (WSD) versus D `ApiStd2rdStrategy.COMBINED_DESIGN_FACTOR` for combined loading under internal pressure (SLS/ULS, LRFD Method 1). Both factors are dimensionless. | NON_COMPARABLE. The limit states and methods differ. The STD burst check assigns its factor independently. |
 | T02 | E `DEFAULT_FACTORS` / `gamma_SC` for pressure containment versus G `scr_touchdown` / `dff` for high-class fatigue; both dimensionless. | NON_COMPARABLE: edition labels, parameter, limit state, condition and method differ. Document review is required before qualifying either factor. |
 
 Comparisons carry designation, edition, parameter, units, limit state, condition and method. Unknown editions are explicitly unverified and do not qualify a comparison. No licensed numerical table or factor value is reproduced.

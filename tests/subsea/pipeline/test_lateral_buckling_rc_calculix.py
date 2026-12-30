@@ -6,6 +6,7 @@ import subprocess
 import numpy as np
 import pytest
 
+from digitalmodel.subsea.pipeline.global_buckling import rc_calculix
 from digitalmodel.subsea.pipeline.global_buckling.rc_calculix import (
     calculix_deck,
     last_displacements,
@@ -49,6 +50,22 @@ def test_deck_hand_values():
     assert calculix_deck(lay_only=True).count("*STEP") == 1
 
 
+def test_finite_couple_midspan_response_is_mesh_dependent():
+    # Simply supported elastic beam, L=40 m. Unit-load integration of the
+    # exact moments gives 2 * integral(x/2, 10..20) / R = 1 m at midspan.
+    layout = RCLayout(route_length_m=40, rc_length_m=20, rc_radius_m=150)
+    deck = calculix_deck(layout=layout, element_length_m=10)
+    displacement = 0.0
+    for load in _card(deck, "*CLOAD,AMPLITUDE=AM")[:4]:
+        node, _, force = load.split(",")
+        x = (int(node) - 1) * 5
+        a = min(x, 40 - x)
+        # Euler-Bernoulli midspan influence ordinate for a point load.
+        displacement += float(force) * a * (3 * 40**2 - 4 * a**2) / (48 * EI)
+    assert abs(displacement) == pytest.approx(35 / 36)
+    assert "mesh-dependent" in rc_calculix.__doc__
+
+
 def test_rc_end_built_from_decimal_inputs_is_on_the_grid():
     length = 0.1 * 400  # 40.00000000000001
     assert calculix_deck(layout=RCLayout(rc_length_m=length)) == calculix_deck(
@@ -60,6 +77,7 @@ def test_rc_end_built_from_decimal_inputs_is_on_the_grid():
 
 
 @pytest.mark.parametrize("kw", [
+    dict(layout=RCLayout(route_length_m=40, rc_length_m=40)),
     dict(layout=RCLayout(end_condition="free")),
     dict(layout=RCLayout(rc_spacing_m=250.0)),
     dict(layout=RCLayout(rc_length_m=40.5)),
@@ -101,6 +119,21 @@ def test_last_block_is_read_and_bad_text_refused():
         last_displacements(head.format("1.0") + "  1  x  0.0  0.0\n")
 
 
+@pytest.mark.parametrize("rows", [
+    "", "1 0 0 0\n2 0 0.001\n3 0 0 0", "1 0 0 0\n3 0 0 0",
+    "1 0 0 0\n1 0 0 0", "2 0 0 0", "1 0 0 0 0",
+])
+def test_incomplete_or_misnumbered_displacements(rows):
+    with pytest.raises(ValueError, match="displacement"):
+        last_displacements("displacements (vx,vy,vz) for set NALL and time 1\n" + rows)
+
+
+def test_displacements_stop_at_next_set():
+    header = " displacements (vx,vy,vz) for set {} and time 1\n\n"
+    data = header.format("NALL") + "1 0 0.001 0\n" + header.format("GRD") + "2 0 0 0\n"
+    assert last_displacements(data).tolist() == [[0, 0.001, 0]]
+
+
 def test_screen_straight_pipe_hand_value():
     # Straight pipe at operation: |k0| r_o in the RC, axial strain outside.
     layout = RCLayout(route_length_m=100.0, rc_spacing_m=100.0, rc_length_m=10.0)
@@ -125,16 +158,42 @@ def test_screen_straight_pipe_hand_value():
         element_length_m=0.5)["peak_index"] > 0
 
 
-@pytest.mark.skipif(shutil.which("ccx") is None, reason="CalculiX (ccx) not installed")
+CCX = shutil.which("ccx")
+
+
+@pytest.mark.skipif(CCX is None, reason="CalculiX (ccx) not installed")
 def test_lay_state_matches_the_python_solver(tmp_path):
     seabed = Seabed(lateral_friction=1.0, axial_friction=0.6)
     loads = OperatingLoads(temperature_rise_K=0.0, internal_pressure_pa=0.0,
                            external_pressure_pa=1e6)
     (tmp_path / "rc.inp").write_text(calculix_deck(seabed=seabed, loads=loads, lay_only=True))
-    subprocess.run(["ccx", "-i", "rc"], cwd=tmp_path, check=True, capture_output=True,
+    subprocess.run([CCX, "-i", "rc"], cwd=tmp_path, check=True, capture_output=True,
                    env={"OMP_NUM_THREADS": "4", "PATH": "/usr/bin:/bin"}, timeout=300)
     v_ccx = last_displacements((tmp_path / "rc.dat").read_text())[0::2, 1]
     py = solve_rc_buckling(seabed=seabed, loads=loads,
                            settings=SolverSettings(material="elastic"))
     for i in (0, 460, 470, 480, 490, 500, 1000):
         assert v_ccx[i] == pytest.approx(py.lateral_m[i], rel=2e-3, abs=1e-6)
+
+
+@pytest.mark.parametrize("name", ["pipe", "seabed", "layout", "loads"])
+@pytest.mark.parametrize("bad", [False, True, {}, ""])
+def test_deck_defaults_require_none(name, bad):
+    with pytest.raises(ValueError, match=name):
+        calculix_deck(**{name: bad})
+
+
+@pytest.mark.parametrize("name", ["pipe", "layout", "loads"])
+@pytest.mark.parametrize("bad", [False, True])
+def test_screen_defaults_require_none(name, bad):
+    with pytest.raises(ValueError, match=name):
+        screen_displacements(np.zeros((2001, 3)), **{name: bad})
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_collapsed_segments_have_no_direction(count):
+    u = np.zeros((2001, 3))
+    # x = i h/2 + u_x = 0 for the first count + 1 nodes at h = 1 m.
+    u[1:count + 1, 0] = -0.5 * np.arange(1, count + 1)
+    with pytest.raises(ValueError, match="segment"):
+        screen_displacements(u)

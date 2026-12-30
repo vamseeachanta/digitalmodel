@@ -1,0 +1,1 @@
+- Add normal drag and hydrodynamic diameters to the OrcaFlex model spec and list the remaining Morison element properties in the coverage report.

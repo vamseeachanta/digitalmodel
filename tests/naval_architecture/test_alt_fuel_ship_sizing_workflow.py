@@ -65,6 +65,64 @@ def test_fixture_wind_assist_design_point(tmp_path):
     assert len(result["wind_assist"]["bins"]) == 2
 
 
+def test_routed_sail_matrix_requires_its_original_speed(tmp_path):
+    cfg = _fixture_cfg(tmp_path)
+    case = cfg["alt_fuel_ship_sizing"]
+    case["route"].update(service_speed_kn=15, distance_nm=1500)
+    case["powering"].update(shaft_power_kw=500, hotel_load_kw=50)
+    case["efficiency"]["electric_drivetrain"] = 1
+    del case["fuel"]["lhv_mj_per_kg"]  # Use the hydrogen default, 119.96 MJ/kg.
+    del case["trade_study"]
+    # Synthetic following wind, 1000 m² sail, Cd = 1 and air density 1.2 kg/m³.
+    # Drag in kN = 0.6 (wind speed - ship speed)².
+    for speed in (10, 15):
+        v = speed * 1852 / 3600
+        matrix = dict(ship_speed_mps=v, tws_mps=[10, 12], twa_deg=[90, 180],
+                      thrust_kn=[[0, 0.6 * (wind - v)**2] for wind in (10, 12)])
+        case["wind_assist"].update(
+            thrust_matrix=matrix, propulsive_efficiency=0.65,
+            wind_rose=[dict(tws_mps=12, twa_deg=180, probability=1)],
+        )
+        routed = yaml.safe_load(yaml.safe_dump(cfg))
+        if speed == 10:
+            with pytest.raises(ValueError, match="ship speed"):
+                router(routed)
+        else:
+            result = router(routed)["alt_fuel_ship_sizing"]
+            # 100 h at 369.313303 kW shaft + 50 kW hotel, 50% efficiency and 10% margin.
+            assert result["summary"]["effective_shaft_power_kw"] == pytest.approx(369.313303)
+            assert result["summary"]["required_fuel_mass_kg"] == pytest.approx(2768.390599)
+
+
+@pytest.mark.parametrize(("path", "value"), [
+    (("route", "service_speed_kn"), True),
+    (("powering", "shaft_power_kw"), "4750"),
+    (("powering", "shaft_power_kw"), "4.75e3 kW"),
+    (("powering", "shaft_power_kw"), "1e999"),
+    (("powering", "hotel_load_kw"), "-5e2"),
+    (("wind_assist",), False),
+    (("wind_assist",), []),
+    (("wind_assist", "enabled"), "false"),
+    (("wind_assist", "propulsive_efficiency"), True),
+    (("wind_assist", "thrust_matrix", "tws_mps", 0), "5"),
+    (("wind_assist", "thrust_matrix", "thrust_kn", 0, 0), False),
+    (("wind_assist", "thrust_matrix", "thrust_kn", 0), "123"),
+    (("wind_assist", "wind_rose", 0), None),
+    (("wind_assist", "wind_rose", 0, "twa_deg"), "90"),
+    (("wind_assist", "wind_rose", 0, "probability"), False),
+    (("trade_study", "wind_assist", 0), "false"),
+])
+def test_router_refuses_invalid_wind_inputs(tmp_path, path, value):
+    cfg = _fixture_cfg(tmp_path)
+    target = cfg["alt_fuel_ship_sizing"]
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    # Booleans raise TypeError (main, #8759); other bad values raise ValueError.
+    with pytest.raises((TypeError, ValueError)):
+        router(cfg)
+
+
 def test_fixture_trade_study_and_tonnage(tmp_path):
     cfg = router(_fixture_cfg(tmp_path))
     result = cfg["alt_fuel_ship_sizing"]
@@ -274,11 +332,7 @@ def test_unknown_fuel_preset_rejected(tmp_path):
 
 
 def test_engine_registers_basename():
-    """The engine dispatch table includes basename alt_fuel_ship_sizing.
-
-    Checked against the source file (not an engine import) to keep this
-    test lightweight; the router itself is exercised above.
-    """
+    """The engine dispatch table includes basename alt_fuel_ship_sizing."""
     import importlib.util
 
     spec = importlib.util.find_spec("digitalmodel.engine")
@@ -286,6 +340,32 @@ def test_engine_registers_basename():
     assert 'basename == "alt_fuel_ship_sizing"' in source
     assert "from digitalmodel.alt_fuel_ship_sizing.workflow import" in source
 
+
+def test_engine_scientific_notation(tmp_path):
+    from digitalmodel.engine import engine
+
+    case = tmp_path / FIXTURE.name
+    text = FIXTURE.read_text().replace("4750.0", "4.75e3").replace("500.0", "5E2")
+    text = text.replace("[5.0, 10.0]", "[5e0, 1e1]").replace("100.0", "1e2")
+    text = text.replace("twa_deg: 90.0", "twa_deg: 9e1")
+    case.write_text(text)
+    summary = engine(inputfile=str(case))["alt_fuel_ship_sizing"]["summary"]
+    # The fixture displaces 0.5 × 100 + 0.25 × 20 = 55 kN at 12 kn.
+    expected = 4750.0 - 55.0 * (12 * 1852 / 3600) / 0.70
+    assert summary["effective_shaft_power_kw"] == pytest.approx(expected)
+    assert summary["electrical_power_kw"] == pytest.approx(expected / 0.95 + 500)
+
+
+def test_engine_empty_wind_block_is_off(tmp_path):
+    from digitalmodel.engine import engine
+
+    case = tmp_path / FIXTURE.name
+    required, _, _ = FIXTURE.read_text().partition("  wind_assist:")
+    case.write_text(required + "  wind_assist:\n")
+    result = engine(inputfile=str(case))["alt_fuel_ship_sizing"]
+    assert result["summary"]["wind_assist_enabled"] is False
+    assert result["summary"]["effective_shaft_power_kw"] == 4750.0
+    assert "wind_assist_bins_csv" not in result
 
 def _passage(tmp_path, *, wind=False):
     cfg = _fixture_cfg(tmp_path) if wind else _no_wind_cfg(tmp_path)

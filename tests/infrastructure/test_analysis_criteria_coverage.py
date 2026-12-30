@@ -183,7 +183,7 @@ def test_gap_rows_do_not_delegate_to_a_shared_operator(register):
 @pytest.mark.parametrize(
     "name, cls, marker",
     [
-        ("comprehensive_analysis/pretension.py", "gap", "converged=abs(row['tension_diff_percent']) <= self.tolerance * 100"),
+        ("comprehensive_analysis/pretension.py", "shared-operator", "def line_converged("),
         ("comprehensive_analysis/fender_forces.py", "signed-by-design", "within_limit(self.critical_utilization * 100, util)"),
         ("natural_periods.py", "signed-by-design", "validation[dof] = min_val <= period <= max_val"),
     ],
@@ -195,6 +195,13 @@ def test_orcaflex_mooring_analysis_is_enumerated(register, name, cls, marker):
     row = {row["module"]: row for row in register["rows"]}[f"{sub}/{name}"]
     assert row["class"] == cls, row
     assert marker in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+
+
+def test_fender_demand_sign_convention(register):
+    row = next(r for r in register["rows"] if r["module"].endswith("/fender_forces.py"))
+    reason = row["reason"].lower()
+    assert "positive compression" in reason
+    assert "convert signed" in reason
 
 
 ORCAFLEX = "src/digitalmodel/solvers/orcaflex"
@@ -220,7 +227,8 @@ VALIDATION_VERDICT_MODULES = {
     "__init__.py": "def within_tolerance(",
     "cylinder_stats.py": "settled = ",
     "double_body_form_factor.py": "stable = ",
-    "free_surface_closed_form.py": "verdict = PASS if",
+    "floating_body.py": "monotone = all(p2 <= p1 * 1.05",
+    "free_surface_closed_form.py": "criterion.evaluate(value, Quantity(_exact(reference), unit))",
     "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
     "maccamy_fuchs.py": "within_force = ",
     "referent_free_resistance.py": "if identity_residual <=",
@@ -229,6 +237,12 @@ VALIDATION_VERDICT_MODULES = {
     "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
     "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
 }
+
+
+def test_wave_tank_exclusion_identifies_the_input_check():
+    source = (ROOT / VALIDATION / "wave_tank.py").read_text().splitlines()
+    assert "0.0 < kh < SHALLOW_WATER_KH_LIMIT" in source[157]
+    assert "wave_tank.py:158" in REGISTER.read_text()
 
 
 def test_openfoam_validation_is_enumerated(register):
@@ -298,6 +312,14 @@ def test_orcaflex_modular_generator_is_enumerated(register):
         assert row["class"] == cls, row
 
 
+def test_calculix_elbow_row_cites_the_drop_comparison(register):
+    """The elbow row cites the line that holds its operator, not the line above (#8230)."""
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows["src/digitalmodel/solvers/calculix/elbow_response.py"]
+    line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+    assert "drop > tol" in line, (row["line"], line)
+
+
 def test_diffraction_solver_is_enumerated_with_no_criterion_rows(register):
     """diffraction/solver extracts solver results and evaluates no criterion (part of #2122).
 
@@ -337,7 +359,7 @@ def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(
 OPENFOAM_TOP_LEVEL_ROWS = {
     "src/digitalmodel/solvers/openfoam/ladder_mesh_gate.py": ("signed-by-design", "passed = record.severe_faces <= limit"),
     "src/digitalmodel/solvers/openfoam/vent_runup.py": ("shared-operator", 'statuses = {criterion.evaluate(Quantity(_exact(v), "m3"), reference).status'),
-    "src/digitalmodel/solvers/openfoam/phase_volume_gate.py": ("gap", "passed = drifts[i_max] <= tol"),
+    "src/digitalmodel/solvers/openfoam/phase_volume_gate.py": ("shared-operator", "passed = checks[i_max].status == PASS"),
     "src/digitalmodel/solvers/openfoam/convergence_guard.py": ("gap", "if worst > DT_RATIO_TOL:"),
     "src/digitalmodel/solvers/openfoam/heat_run_monitor.py": ("gap", '"pass" if last <= tol else "fail"'),
 }
@@ -380,14 +402,16 @@ def test_openfoam_grid_convergence_is_read_with_no_row(register):
     assert module not in {row["module"] for row in register["rows"]}
 
 
-def test_openfoam_force_cycle_average_is_a_gap_row(register):
-    """force_cycle_average.py's settling agreement is a local relative error (part of #6960)."""
+def test_openfoam_force_cycle_average_is_a_shared_operator_row(register):
+    """force_cycle_average.py's settling agreement uses the shared relative_error (#9032)."""
     module = "src/digitalmodel/solvers/openfoam/force_cycle_average.py"
     assert module in enumerated_roots(register)
     row = {row["module"]: row for row in register["rows"]}[module]
-    assert row["class"] == "gap" and row["follow_up"] == 9030, row
-    line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
-    assert "agreement <= 2.0" in line, line
+    assert row["class"] == "shared-operator" and "follow_up" not in row, row
+    lines = (ROOT / module).read_text(encoding="utf-8").splitlines()
+    line = lines[row["line"] - 1]
+    assert "return SETTLING_AGREEMENT.evaluate(" in line, line
+    assert "cycle_change_pct\"] = float(abs(" in lines[334 - 1], "cycle power gate moved"
 
 
 OPENFOAM_READ_NO_ROW = {

@@ -1,0 +1,1 @@
+- The Reese weak-rock p-y curve keeps both power-branch endpoints when geometric samples coincide. It rejects fractional sample counts that round to integers. A node exactly on a decimal layer boundary now takes the upper layer (#7547).
