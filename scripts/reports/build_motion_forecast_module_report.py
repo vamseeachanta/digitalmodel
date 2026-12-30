@@ -63,9 +63,9 @@ CHANGES = [{
     "revision": "E", "date": "2026-12-27",
     "change": (
         "Review wave_forecast, the short-crested phased forecast and its horizons, and "
-        "work the predictable-zone width by hand: two equal components at 0.5 and "
+        "calculate the group-arrival time spread. Two equal components at 0.5 and "
         "1.0 rad/s have deep-water group velocities g and g / 2, so a 1000 m aperture "
-        "gives 1000 / g = 101.971621 s. Three fixes: n_freq 0 returned a forecast with "
+        "gives 1000 / g = 101.971621 s. Prediction horizon NOT_EVALUATED. Three fixes: n_freq 0 returned a forecast with "
         "no components (F14); a NaN or infinite mean heading was put on every component "
         "or reported as a degenerate spread (F15); dpz_horizon returned NaN for a NaN "
         "aperture and 0 s for an energetic fraction of 0 (F16). All are now refused "
@@ -987,7 +987,7 @@ nav a {{ margin-right: 1em; }}
 <h3>5.3 Synthetic phased sea: wave_source</h3>
 <p>Revision D covers <code>wave_source</code> (<code>jonswap_spectrum</code>, <code>bin_spectrum</code>, <code>synthesize_forecast</code>). Each component has amplitude a = (2 S d&omega;)<sup>0.5</sup>, and the bins are scaled so that the sum of a<sup>2</sup> / 2 is Hs<sup>2</sup> / 16. One bin from 0.5 to 1.0 rad/s therefore holds all of it: for Hs = 2 m the component is at the bin centre, 0.75 rad/s (API {ws['one_bin']['omega_rad_s']:.6f} rad/s), with a = (2 x 4 / 16)<sup>0.5</sup> = 0.707107 m (API {ws['one_bin']['amplitude_m']:.6f} m). For Hs = 3 m, Tp = 10 s over the default {ws['default_bins']['n_components']} bins the sum is 9 / 16 = 0.5625 m<sup>2</sup> (API {ws['default_bins']['variance_m2']:.6f} m<sup>2</sup>) [H, T]. Zero components are now refused ("{esc(ws['zero_components_refusal'])}"), and so is a NaN heading ("{esc(ws['nan_heading_refusal'])}") [T].</p>
 <h3>5.4 Short-crested forecast and horizons: wave_forecast</h3>
-<p>Revision E covers <code>wave_forecast</code> (<code>coherence_horizon</code>, <code>dpz_horizon</code>, <code>directional_spread</code>, <code>synthesize_directional_forecast</code>, <code>surface_elevation</code>). <code>dpz_horizon</code> takes the deep-water group velocity c<sub>g</sub> = g / (2 &omega;), so 1 / c<sub>g</sub> = 2 &omega; / g. Two equal components at 0.5 and 1.0 rad/s both fall in the default 0.9 energetic fraction, and a 1000 m aperture gives &tau; = 1000 x (2 x 1.0 - 2 x 0.5) / 9.80665 = 101.971621 s (API {wf['dpz_two_components']['horizon_s']:.6f} s) [H, T]. Zero frequency bins are now refused ("{esc(wf['zero_frequencies_refusal'])}"), and so are a NaN mean heading ("{esc(wf['nan_mean_heading_refusal'])}"), a NaN aperture ("{esc(wf['nan_aperture_refusal'][:80])}") and an energetic fraction of 0 ("{esc(wf['zero_fraction_refusal'])}") [T].</p>
+<p>Revision E covers <code>wave_forecast</code> (<code>coherence_horizon</code>, <code>dpz_horizon</code>, <code>directional_spread</code>, <code>synthesize_directional_forecast</code>, <code>surface_elevation</code>). <code>dpz_horizon</code> takes the deep-water group velocity c<sub>g</sub> = g / (2 &omega;), so 1 / c<sub>g</sub> = 2 &omega; / g. Two equal components at 0.5 and 1.0 rad/s both fall in the default 0.9 energetic fraction, and a 1000 m aperture gives a group-arrival time spread &tau; = 1000 x (2 x 1.0 - 2 x 0.5) / 9.80665 = 101.971621 s (API {wf['dpz_two_components']['horizon_s']:.6f} s) [H, T]. The prediction horizon is NOT_EVALUATED because the position of the observed interval relative to the target is unspecified. Zero frequency bins are now refused ("{esc(wf['zero_frequencies_refusal'])}"), and so are a NaN mean heading ("{esc(wf['nan_mean_heading_refusal'])}"), a NaN aperture ("{esc(wf['nan_aperture_refusal'][:80])}") and an energetic fraction of 0 ("{esc(wf['zero_fraction_refusal'])}") [T].</p>
 <h3>5.5 Port-starboard mirror of a half-symmetric RAO: GridRAO</h3>
 <p>Revision F fixes F7 with the option <code>mirror_xz</code> of <code>GridRAO</code>. For a hull symmetric about its xz plane, with the RAO origin on the centreline, the reflection y &rarr; -y sends the wave heading &beta; to -&beta;. Surge, heave and pitch keep their sign; sway, roll and yaw change it, so H(&omega;, -&beta;) = -H(&omega;, &beta;) for those three (derived here, not a cited clause). A grid from 0 to 180 deg is then extended to -180 to 180 deg, and 180 to 360 deg is reached by the existing 360 deg shift [S].</p>
 <p>On a 0, 90 and 180 deg grid with sway 0.6 at 40 deg and yaw 0.2 at 100 deg at 90 deg, the mirrored transfer at 270 deg is sway {rm['sway_270']['amplitude']:.6f} at {rm['sway_270']['phase_deg']:.6f} deg (hand 0.6 at 40 - 180 = -140 deg) and yaw {rm['yaw_270']['amplitude']:.6f} at {rm['yaw_270']['phase_deg']:.6f} deg (hand 0.2 at -80 deg). Heave keeps {rm['heave_270']['amplitude']:.6f} at {rm['heave_270']['phase_deg']:.6f} deg [H, T]. Without the option the 270 deg query still raises "{esc(rm['unmirrored_270_refusal'][:80])}". A 0 to 90 deg grid is refused for mirroring ("{esc(rm['quarter_grid_refusal'][:72])}"), because its mirror would leave 90 to 270 deg uncovered [T]. The symmetry of the hull is the caller's statement and is not checked.</p>
@@ -1085,9 +1085,9 @@ Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
 carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
 (F12: zero or non-integer component counts; F13: a non-finite heading).
 
-Revision E reviews `wave_forecast`: the predictable-zone width of two equal
-components is worked by hand (1000 / g = 101.971621 s for a 1000 m aperture),
-and three input faults are fixed (F14: zero frequency bins; F15: a non-finite
+Revision E checks the group-arrival time spread from `wave_forecast` for two
+equal components (1000 / g = 101.971621 s for a 1000 m aperture). The prediction
+horizon is NOT_EVALUATED. Three input faults are fixed (F14: zero frequency bins; F15: a non-finite
 mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
 
 Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
