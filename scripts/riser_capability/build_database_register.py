@@ -239,7 +239,6 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         if not isinstance(data, dict) or "records" not in data:
             raise ValueError(f"{relative}: has no records array")
         records = array(data["records"], selector)
-        count = inventory.record_count(path)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = record_fields(schema)
@@ -268,6 +267,8 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 if unresolved:
                     raise ValueError(f"{relative}: {name} citation_ids {unresolved} are not in sources.yml")
             provenance = "citation_ids per row resolved in sources.yml"
+        # Preserve the row-specific citation errors before checking catalogue shape.
+        count = inventory.record_count(path)
     elif selector == "rules":
         data = read_json(root, relative)
         records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
@@ -696,8 +697,11 @@ def render(register: dict) -> dict[str, bytes]:
 def main(argv: list[str], root: Path = ROOT) -> int:
     outputs = render(build_register(root))  # Validate every input before replacing outputs.
     for name in outputs:
-        if not (root / name).resolve().is_relative_to(root.resolve()):
+        path = root / name
+        if not path.resolve().is_relative_to(root.resolve()):
             raise ValueError(f"{name}: path resolves outside the repository")
+        if path.is_symlink() or (path.exists() and path.stat().st_nlink > 1):
+            raise ValueError(f"{name}: refusing linked register output")
     if "--check" in argv:
         stale = [name for name, content in outputs.items() if not (root / name).is_file() or (root / name).read_bytes() != content]
         for name in stale:
