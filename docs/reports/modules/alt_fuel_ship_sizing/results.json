@@ -101,6 +101,20 @@
       "relative_difference_percent": -0.009125094873
     }
   ],
+  "f5_side_sign": {
+    "heeling_moment_nm": -75961.78321,
+    "inputs": {
+      "air_density_kg_m3": 1.225,
+      "area_m2": 100.0,
+      "awa_deg": 60.0,
+      "aws_mps": 10.0,
+      "cd": 0.1,
+      "centre_of_effort_m": 30.0,
+      "cl": -1.0
+    },
+    "side_force_n": -2532.05944,
+    "thrust_n": -5610.655598
+  },
   "fuel_chain": {
     "consumed": {
       "bog_exceeds_consumption": false,
