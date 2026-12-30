@@ -1,22 +1,22 @@
 {
   "artifacts": {
     "README.md": "b5321b85e480a57415c34a95ab2d32cc272fea2ef8bbfaa4c9f6c9ab67b77313",
-    "changes.json": "47bab8bd15fabc8093b287b9e7663230aefc765868e238647cb0f92afa85c453",
-    "index.html": "c8b4f3d8c69de9a6a927a53f251af572f7df5a47e1b5ac55c91c9c309a808211",
+    "changes.json": "226689883a3fd9c6510c8329705480454eee98e85cef3431c263de2eabeca6af",
+    "index.html": "606a32d8f0dbf320153b638775e2869fde6a14d63b9ebc931553d4e1dc1eb0ac",
     "results.json": "c0bbcf11c0186d7f51cf2fce07a6d70e6b4c86cf4bfb1726a0c3254f4327a4e4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_fatigue_module_report.py",
-  "generator_sha256": "6848f0a490049ac7758805799067f76c006eba610ded4208f9006e657742ddf8",
+  "generator_sha256": "d7db2714694886ec116ac9611c802b4e586fb0bbf74d9c254047448b48d46226",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "c7f2f458a4a73b01c04167b24a472859913fe356",
+  "reviewed_source_revision": "6cedfbc12b9e9ddab0d6d56d5fc38a9da927833d",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/structural/fatigue/__init__.py": "15337d0f7106f84018a5420b914274bad3eb41f55b4892818b0855c636602ad2",
-    "src/digitalmodel/structural/fatigue/damage_accumulation.py": "5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5",
+    "src/digitalmodel/structural/fatigue/damage_accumulation.py": "1eb14d72b70dc5e3541e7d8643bff193f0185b20c565494f5c9d469ace918624",
     "src/digitalmodel/structural/fatigue/docs/agent-pack.md": "c9227983e92534e908a5dc49ed01c3c5e459c59eb52634f3a2942384695c3716",
     "src/digitalmodel/structural/fatigue/frequency_domain.py": "817304375d77f66c597e89729e2d8832140f17c3d9e750b1079bd36bb83535d9",
     "src/digitalmodel/structural/fatigue/rainflow.py": "348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed",

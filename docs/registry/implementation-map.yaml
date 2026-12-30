@@ -19402,7 +19402,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    file_sha256: 1eb14d72b70dc5e3541e7d8643bff193f0185b20c565494f5c9d469ace918624
   - path: *ac5c1e137ca
     symbol: LinearDamageAccumulation.calculate_damage
     line: 163
@@ -19411,93 +19411,93 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    file_sha256: 1eb14d72b70dc5e3541e7d8643bff193f0185b20c565494f5c9d469ace918624
     delegates_to:
     - {path: *ac5c1e137ca, symbol: &ad0489251de LinearDamageAccumulation._apply_mean_stress_correction}
-    body_sha256: 382c198c89dfba2f199598f59f5315d9f0a52f8ef2e71fe5ecba8182f02edf7d
+    body_sha256: 8ec7f4524c43d8c6ac780a5e3c13c1b4e3366eb30974727448149d17f32ab6ab
   - path: *ac5c1e137ca
     symbol: *ad0489251de
-    line: 253
+    line: 255
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
-    body_sha256: 703bcf2067374363cd9a23a4fb0a00463c1f2b7e847b18bdf8026036c534a666
+    file_sha256: 1eb14d72b70dc5e3541e7d8643bff193f0185b20c565494f5c9d469ace918624
+    body_sha256: 32e60fc9f6dba21ce01904e73d3af341e8db8779cbd066e267911628a5522635
   - path: *ac5c1e137ca
     symbol: ModifiedMinersRule.calculate_damage
-    line: 342
+    line: 343
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    file_sha256: 1eb14d72b70dc5e3541e7d8643bff193f0185b20c565494f5c9d469ace918624
     body_sha256: d4a5e451e918bdfaaa98732cf34415213238333ad79a67971500ae085652229a
   - path: *ac5c1e137ca
     symbol: NonlinearDamageAccumulation.calculate_damage
-    line: 432
+    line: 433
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: wrapper
     module: structural/fatigue
-    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    file_sha256: 1eb14d72b70dc5e3541e7d8643bff193f0185b20c565494f5c9d469ace918624
     delegates_to:
     - {path: *ac5c1e137ca, symbol: &ad61d8311d6 NonlinearDamageAccumulation._corten_dolan_damage}
     - {path: *ac5c1e137ca, symbol: &a6c16d951e9 NonlinearDamageAccumulation._double_linear_damage}
     - {path: *ac5c1e137ca, symbol: &ae591bd22a7 NonlinearDamageAccumulation._marco_starkey_damage}
-    body_sha256: dd3b292d475fd367bef1515d6d82e00b3c4bd21918f43724135a9ecceb75e441
+    body_sha256: 8e6558cac1881b60b81223706ace0d206cc58e83daeb009a2812bc5eb69f4027
   - path: *ac5c1e137ca
     symbol: *ae591bd22a7
-    line: 448
+    line: 454
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
-    body_sha256: fe41ea3403f8759e4a68042881e09b2103ebb853d2894369a53fd31ac1d7e205
+    file_sha256: 1eb14d72b70dc5e3541e7d8643bff193f0185b20c565494f5c9d469ace918624
+    body_sha256: a02a6bfe3e6393bbad890c347bb74f113891d066362fdf8e50b3b6345b0b7ed1
   - path: *ac5c1e137ca
     symbol: *ad61d8311d6
-    line: 497
+    line: 503
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    file_sha256: 1eb14d72b70dc5e3541e7d8643bff193f0185b20c565494f5c9d469ace918624
     body_sha256: 5004f7c9ca3952154e92f774d746266331e02853d848e23f0f5b42dcf57a7a00
   - path: *ac5c1e137ca
     symbol: *a6c16d951e9
-    line: 543
+    line: 549
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    file_sha256: 1eb14d72b70dc5e3541e7d8643bff193f0185b20c565494f5c9d469ace918624
     body_sha256: a2cabeadfc399cd450059f54694901244c624d631da3f6f0cd910705dc0d17d9
   - path: *ac5c1e137ca
     symbol: compare_damage_methods
-    line: 696
+    line: 707
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    file_sha256: 1eb14d72b70dc5e3541e7d8643bff193f0185b20c565494f5c9d469ace918624
     body_sha256: fa621549add21183d8d9372d920778395705a890a773aae5d5e8880fd0311469
   - path: &ad3680212a4 src/digitalmodel/structural/fatigue/design_code_report.py
     symbol: _build_curve
-    line: 112
+    line: 113
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 38e63b5e410fb7faabe16f71472a5dde9c7fa562dcacccba595589aad636d32c
+    file_sha256: fb6b2222ae55d140389f368d93dbe4924fcc468b3797c2cef34741e14d8a4c13
     body_sha256: 989c27af2134452ccc6aaa6b9363bbc00b6b3bf9ea14d74076b1c1e92034dc33
   - path: &a815483138c src/digitalmodel/structural/fatigue/fatigue_reliability.py
     symbol: failure_probability
@@ -19507,7 +19507,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 8175f38cbb1d1f5ea459050ccd8ce0698a66ce791980e06884b33669e53fbbfa
+    file_sha256: 29e194ed277aaebfa0c43064e6fd5d5eb85fb4273e942c00903d65172d69ec55
     body_sha256: 5431bc488d2a65992fc65a470332dfb25b5aa1437daf481e530823d7e3166c4a
   - path: *a815483138c
     symbol: sensitivity_analysis
@@ -19517,8 +19517,8 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 8175f38cbb1d1f5ea459050ccd8ce0698a66ce791980e06884b33669e53fbbfa
-    body_sha256: e626727afefa38ed89f18627068bec9a2623f9ceff3b7f0bf277cc048b8712c1
+    file_sha256: 29e194ed277aaebfa0c43064e6fd5d5eb85fb4273e942c00903d65172d69ec55
+    body_sha256: 6428ed52e6e146781d1a356b709d671cd167c71680385328002bafd169c95410
   - path: *a815483138c
     symbol: monte_carlo_fatigue
     line: 253
@@ -19527,7 +19527,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 8175f38cbb1d1f5ea459050ccd8ce0698a66ce791980e06884b33669e53fbbfa
+    file_sha256: 29e194ed277aaebfa0c43064e6fd5d5eb85fb4273e942c00903d65172d69ec55
     body_sha256: 8062b2fa762c58862212c6217392a7f73a310f78a3333fbae594a1813c53f411
   - path: *a3b25fa582f
     symbol:
@@ -33020,12 +33020,12 @@ rejected_candidates:
   families: [*a71442a175b]
 - path: *ac5c1e137ca
   symbol: ModifiedMinersRule.__init__
-  line: 316
+  line: 317
   reason: *a0957e52299
   families: [*a71442a175b]
 - path: *ad3680212a4
   symbol: DesignCodeReport._sn_curve_table_html
-  line: 275
+  line: 298
   reason: *a0957e52299
   families: [*a71442a175b]
 - path: *a99c85b63ba
@@ -51484,7 +51484,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac5c1e137ca
   symbol: ModifiedMinersRule
-  line: 308
+  line: 309
   families:
   - *a71442a175b
   disposition: needs_review

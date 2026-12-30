@@ -43,5 +43,10 @@
     "change": "Reviewed source revision moved to c7f2f45 for audit 034. Damage calculations now separate repeated histogram labels, apply rate changes within blocks and check model inputs. The worked example results are unchanged.",
     "date": "2026-12-27",
     "revision": "I"
+  },
+  {
+    "change": "Reviewed source revision moved to 6cedfbc for audit 594. Repeated stress levels now share a count in two nonlinear damage models. Stress histories use floating-point arithmetic. The worked example is unchanged.",
+    "date": "2026-12-30",
+    "revision": "J"
   }
 ]
