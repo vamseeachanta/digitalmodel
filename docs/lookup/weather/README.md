@@ -6,7 +6,7 @@ percentages lie in [0, 100]. Raising a limit never lowers workability.
 Longer tasks and more contingency never increase the number of usable windows.
 The eight hand calculations agree at every reported digit.
 
-Two limitations matter when reading the results.
+The mean wait has a limitation. The input checks pass.
 
 - **Mean waits (#6410).** The replay averages only starts with a complete
   window still available. This changes the denominator between cells.
@@ -15,11 +15,10 @@ Two limitations matter when reading the results.
   improvement comes from excluding late starts. Do not rank alternatives
   by this conditional mean. The check flags 292 neighbouring pairs in the
   year and 76 in the excerpt.
-- **Partial scatter (#6411).** One of 25 probes differs from the expected
-  refusal. Given only the first of two rows, the upstream calculation
-  normalises over the supplied counts (5 / 5 = 100 %). The lookup builds
-  the full matrix. Negative counts, non-finite limits and infinite readings
-  are refused in the corresponding probes.
+- **Input checks (#6411).** All 25 probes give the expected result.
+  For two Hs bins and two Tp bins, the scatter must have two rows and
+  two columns. The calculation refuses `[[5.0, 0.0]]` because the second
+  Hs row is missing.
 
 Screening result. Verify with a qualified engineer before use.
 
