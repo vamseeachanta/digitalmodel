@@ -13,9 +13,22 @@ from typing import Any
 
 import numpy as np
 
-from digitalmodel.common.validate import finite, finite_values
+from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive
 
 Document = dict[str, Any]
+
+FAT80_HOST, FAT80_RECORD = "strathprints.strath.ac.uk", "52862"
+_FAT80_DOI = "10.1016/j.matdes.2015.04.046"
+_FAT80_CLASS = re.compile(r"FAT[\W_]*80(?!\d)", re.IGNORECASE)
+_FAT80_PAPER = re.compile(
+    rf"(?:{re.escape(FAT80_HOST)}/(?:id/eprint/)?{FAT80_RECORD}"
+    rf"|(?<!\d){re.escape(_FAT80_DOI)})(?!\d)",
+    re.IGNORECASE,
+)
+SN_SOURCE = f"https://{FAT80_HOST}/{FAT80_RECORD}/ section 3.2.1 / Figure 16"
+FAT80_NAME = "FAT80 single-slope screening benchmark"
+FAT80_SLOPE = 3.0
+FAT80_INTERCEPT = 2_000_000 * 80.0**FAT80_SLOPE
 
 
 def number(value: Any, label: str, minimum: float | None = None) -> float:
@@ -223,37 +236,44 @@ def _strength(doc: Document) -> None:
 
 
 def _fatigue(doc: Document) -> None:
+    """Check a single-sea fatigue document with both hot-spot regions.
+
+    Numeric fields must be finite real scalars. Durations, peak period and
+    SCFs are positive. Direction is in [0, 360), occurrence in [0, 1].
+    Heights, arc lengths, ranges, counts and damage are nonnegative.
+    Life is reciprocal damage, or null for zero damage.
+    S-N curves require a nonblank name and source, finite log10(a) and
+    positive slope, intercept and thickness factor. FAT80 in the name or
+    source fixes the slope and intercept, as does the paper's DOI or
+    Strathprints record in the source. Longer numbers are distinct.
+    """
     _keys(doc, ("sea_state", "hot_spots", "sn_curve", "damage_per_year", "life_years",
                 "duration_s", "annual_hours_basis"), "fatigue")
     sea = doc["sea_state"]
     _keys(sea, ("id", "Hs_m", "Tp_s", "direction_deg", "occurrence"), "sea_state")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", text(sea["id"], "sea_state.id")):
         raise ValueError("sea_state.id: invalid identifier")
-    number(sea["Hs_m"], "Hs_m", 0)
-    if number(sea["Tp_s"], "Tp_s", 0) == 0:
-        raise ValueError("Tp_s: must be positive")
-    direction = number(sea["direction_deg"], "direction_deg", 0)
-    occurrence = number(sea["occurrence"], "occurrence", 0)
-    if direction >= 360 or occurrence > 1:
-        raise ValueError("sea_state: direction or occurrence out of bounds")
-    duration = number(doc["duration_s"], "duration_s", 0)
-    annual_hours = number(doc["annual_hours_basis"], "annual_hours_basis", 0)
-    if duration == 0 or annual_hours == 0:
-        raise ValueError("duration_s and annual_hours_basis: must be positive")
-    year_multiplier = number(annual_hours * 3600 / duration * occurrence, "annual multiplier", 0)
+    non_negative("Hs_m", sea["Hs_m"])
+    positive("Tp_s", sea["Tp_s"])
+    in_range("direction_deg", sea["direction_deg"], 0, 360, high_inclusive=False)
+    occurrence = in_range("occurrence", sea["occurrence"], 0, 1)
+    duration = positive("duration_s", doc["duration_s"])
+    annual_hours = positive("annual_hours_basis", doc["annual_hours_basis"])
+    year_multiplier = non_negative("annual multiplier", annual_hours * 3600 / duration * occurrence)
     curve = doc["sn_curve"]
     _keys(curve, ("name", "source", "m", "log_a", "thickness_correction"), "sn_curve")
-    text(curve["name"], "sn_curve.name")
-    text(curve["source"], "sn_curve.source")
-    slope = number(curve["m"], "slope", 0)
-    if slope == 0:
-        raise ValueError("slope: must be positive")
-    intercept = number(10 ** number(curve["log_a"], "log_a"), "S-N intercept", 0)
-    if intercept == 0:
-        raise ValueError("S-N intercept: must be positive")
-    thickness = number(curve["thickness_correction"], "thickness correction", 0)
-    if thickness == 0:
-        raise ValueError("thickness correction: must be positive")
+    curve_name = text(curve["name"], "sn_curve.name")
+    source = text(curve["source"], "sn_curve.source")
+    slope = positive("slope", curve["m"])
+    intercept = positive("S-N intercept", 10 ** finite("log_a", curve["log_a"]))
+    is_fat80 = (
+        _FAT80_CLASS.search(curve_name)
+        or _FAT80_CLASS.search(source)
+        or _FAT80_PAPER.search(source)
+    )
+    if is_fat80 and (slope != FAT80_SLOPE or not math.isclose(intercept, FAT80_INTERCEPT)):
+        raise ValueError("FAT80: inconsistent slope or intercept")
+    thickness = positive("thickness correction", curve["thickness_correction"])
     hot_spots = doc["hot_spots"]
     if not isinstance(hot_spots, list) or not hot_spots:
         raise ValueError("hot_spots: expected nonempty array")
@@ -267,15 +287,13 @@ def _fatigue(doc: Document) -> None:
         if name not in {"touchdown", "hang_off"}:
             raise ValueError("hot_spot: unexpected name")
         names.add(name)
-        arc = number(hot["arc_length_m"], "hot_spot arc", 0)
-        identity = (name, arc, number(hot.get("fibre_deg", 0), "fibre"))
+        arc = non_negative("hot_spot arc", hot["arc_length_m"])
+        identity = (name, arc, finite("fibre", hot.get("fibre_deg", 0)))
         if identity in identities:
             raise ValueError("hot_spots: duplicate station/fibre")
         identities.add(identity)
-        annual_cycles = number(hot["cycles_per_year"], "annual cycles", 0)
-        scf = number(hot["scf"], "scf", 0)
-        if scf == 0:
-            raise ValueError("scf: must be positive")
+        annual_cycles = non_negative("annual cycles", hot["cycles_per_year"])
+        scf = positive("scf", hot["scf"])
         if not isinstance(hot["range_histogram"], list):
             raise ValueError("histogram: expected array")
         cycles = []
@@ -283,32 +301,32 @@ def _fatigue(doc: Document) -> None:
         largest = 0.0
         for row in hot["range_histogram"]:
             _keys(row, ("stress_range_MPa", "cycles"), "histogram")
-            stress_range = number(row["stress_range_MPa"], "stress range", 0)
-            count = number(row["cycles"], "cycle count", 0)
+            stress_range = non_negative("stress range", row["stress_range_MPa"])
+            count = non_negative("cycle count", row["cycles"])
             if count > 0:
                 largest = max(largest, stress_range)
             cycles.append(count)
             contributions.append(count * (stress_range * scf * thickness) ** slope / intercept)
-        expected_cycles = number(math.fsum(cycles) * year_multiplier, "derived annual cycles", 0)
-        expected_damage = number(math.fsum(contributions) * year_multiplier, "derived station damage", 0)
+        expected_cycles = non_negative("derived annual cycles", math.fsum(cycles) * year_multiplier)
+        expected_damage = non_negative("derived station damage", math.fsum(contributions) * year_multiplier)
         if not math.isclose(annual_cycles, expected_cycles, rel_tol=1e-9, abs_tol=0):
             raise ValueError("annual cycles: inconsistent histogram or annualisation")
-        if not math.isclose(number(hot["stress_range_MPa"], "stress range", 0), largest):
+        if not math.isclose(non_negative("stress range", hot["stress_range_MPa"]), largest):
             raise ValueError("histogram maximum differs from recorded stress range")
-        station_damage = number(hot["damage_per_year"], "station damage", 0)
+        station_damage = non_negative("station damage", hot["damage_per_year"])
         if not math.isclose(station_damage, expected_damage, rel_tol=1e-9, abs_tol=0):
             raise ValueError("station damage: inconsistent histogram or S-N curve")
         damages.append(expected_damage)
     if names != {"touchdown", "hang_off"}:
         raise ValueError("hot_spots: both regions are required")
-    damage = number(doc["damage_per_year"], "damage_per_year", 0)
+    damage = non_negative("damage_per_year", doc["damage_per_year"])
     if not math.isclose(damage, max(damages), rel_tol=1e-9, abs_tol=0):
         raise ValueError("damage_per_year: inconsistent governing station")
     life = doc["life_years"]
     if damage == 0:
         if life is not None:
             raise ValueError("life_years: zero damage requires null")
-    elif life is None or not math.isclose(number(life, "life_years", 0) * damage, 1):
+    elif life is None or not math.isclose(positive("life_years", life) * damage, 1):
         raise ValueError("life_years: inconsistent reciprocal damage")
 
 

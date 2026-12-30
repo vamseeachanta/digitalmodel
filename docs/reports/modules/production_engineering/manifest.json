@@ -2,15 +2,15 @@
   "artifacts": {
     "README.md": "79565472216118ae439790d3a979d3bf4b9eab57c318ab89ef3d18eb6aece565",
     "changes.json": "5288d8a692b58ba011032603ed1ff54b7c38e3bcc2374a3203ad6ec7369b3f17",
-    "index.html": "941d41e5e93f786bbaeb92a15eaf09135056dd0c3e1824535e0abba5ad04ec70",
-    "results.json": "998a0211a1d4c4559d40ada7a9be71f0522410cc56bd18b4bdfe9de93b664d2b"
+    "index.html": "a0842bcaad3d8d14c6c8275bb8ababadb0bd21b88d11c8a49139e17be90a11a7",
+    "results.json": "b96fdd1b3f1ce1aa90cfd2c0310544cfc93eedd7ec356e052a7c168f1ff9d49a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_production_engineering_module_report.py": "2491261765f196ffff9bece175ccf9e7b50779cabc4ac6167e4e7df694434a2a",
+    "scripts/reports/build_production_engineering_module_report.py": "88b25288f2f1567647f188e4334f5c26d6dfe28cfa055504acbac5030efdd0f0",
     "src/digitalmodel/production_engineering/__init__.py": "852d06e7683c5d9b4582492e12fd0230e542aa7e34e825ac4c8add5156bbff64",
     "src/digitalmodel/production_engineering/esp_pump_hydraulics.py": "97b2aa4342b2f19a542e3c86db52b6ce49baee4d020d54bb6a2c3395e1072e92",
     "src/digitalmodel/production_engineering/gigo_detector.py": "6ee7e9ce2ceff0047e6c3830a5363b6261baee9d8e79f86ae682569b5d563046",
@@ -43,6 +43,6 @@
     "tests/production_engineering/test_reconciliation_workflow.py": "d844e00c34c76c5db641895bc20b7e3748af4bab8e52fbd43c1a5188754c3453",
     "tests/production_engineering/test_review_findings_7109.py": "bc673370cd0a54b3f9648cc4877cda2113b0b922b64624bf97ae851700402620",
     "tests/production_engineering/test_vlp_zero_rate_7109.py": "dd4120bc8e1b7dac2a86c438a524c5b09654c9c5e20112f3d9b72a69b781d396",
-    "tests/reporting/test_production_engineering_module_report.py": "7dee58b6450c53c24dd153a4e59ddcecd56a54c6e10813e3ac0cf4a72fafceff"
+    "tests/reporting/test_production_engineering_module_report.py": "ba4b116b58553560cc15e7e11289ab1746d97c45fc1a57065ce7d9b3a59fcca5"
   }
 }

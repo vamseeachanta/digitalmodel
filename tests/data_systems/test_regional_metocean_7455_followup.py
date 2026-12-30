@@ -60,13 +60,12 @@ def test_citation_is_bibliographic_with_the_official_record(catalogue):
     assert "not checked against an API copy" in source["note"]
 
 
-# Point 3: the limits carry their status in data and output. Since the
-# 2026-12-26 re-read (#7308) the depth and latitude limits are re-read; what
-# remains unchecked stays marked assumed.
+# Point 3: the limits carry their status in data and output.
 def test_applicability_limits_carry_their_status(catalogue):
     for rid in GOM:
         region = catalogue.regions[rid]
-        assert region["applicability_status"].startswith("re-read 2026-12-26")
+        assert region["applicability_status"].startswith("assumed")
+        assert "re-read 2026-12-26" in region["applicability_status"]
         assert "26N" in region["applicability_status"]
         assert "assumed (from the 2026-06-18 transcription, not re-read)" in (
             region["applicability_status"])
