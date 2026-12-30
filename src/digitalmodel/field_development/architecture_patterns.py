@@ -32,7 +32,9 @@ from __future__ import annotations
 from digitalmodel.field_development.benchmarks import (
     SubseaProject,
     DEPTH_BANDS,
+    _CANONICAL_CONCEPTS,
     _classify_depth,
+    _concept_label,
     _describe,
 )
 
@@ -47,7 +49,9 @@ def layout_distribution(
     """Count layout types per concept type.
 
     Only projects with both ``concept_type`` and ``layout_type`` set
-    are included.
+    are included. Concept labels are merged as in
+    :func:`~digitalmodel.field_development.benchmarks.concept_probability_matrix`
+    (case and separators ignored; blank or non-text labels are missing).
 
     Returns
     -------
@@ -55,10 +59,12 @@ def layout_distribution(
         Outer key is concept type, inner dict maps layout type to count.
     """
     result: dict[str, dict[str, int]] = {}
+    spellings = dict(_CANONICAL_CONCEPTS)
     for p in projects:
-        if p.concept_type is None or p.layout_type is None:
+        concept = _concept_label(p.concept_type, spellings)
+        if concept is None or p.layout_type is None:
             continue
-        bucket = result.setdefault(p.concept_type, {})
+        bucket = result.setdefault(concept, {})
         bucket[p.layout_type] = bucket.get(p.layout_type, 0) + 1
     return result
 
@@ -127,9 +133,10 @@ def equipment_stats_by_concept(
 ) -> dict[str, dict[str, dict[str, float]]]:
     """Compute trees and manifolds statistics per concept type.
 
-    Only projects with ``concept_type`` set are included.  Within each
-    concept, only projects with non-None equipment counts contribute
-    to that metric.
+    Only projects with ``concept_type`` set are included, with labels merged
+    as in :func:`layout_distribution`.  Within each concept, only projects
+    with non-None equipment counts contribute to that metric; a metric with
+    no data has count 0 and min, max and mean None (F2, #7104).
 
     Returns
     -------
@@ -141,13 +148,15 @@ def equipment_stats_by_concept(
     trees_by_concept: dict[str, list[int]] = {}
     mani_by_concept: dict[str, list[int]] = {}
 
+    spellings = dict(_CANONICAL_CONCEPTS)
     for p in projects:
-        if p.concept_type is None:
+        concept = _concept_label(p.concept_type, spellings)
+        if concept is None:
             continue
         if p.num_trees is not None:
-            trees_by_concept.setdefault(p.concept_type, []).append(p.num_trees)
+            trees_by_concept.setdefault(concept, []).append(p.num_trees)
         if p.num_manifolds is not None:
-            mani_by_concept.setdefault(p.concept_type, []).append(p.num_manifolds)
+            mani_by_concept.setdefault(concept, []).append(p.num_manifolds)
 
     all_concepts = set(trees_by_concept) | set(mani_by_concept)
     result: dict[str, dict[str, dict[str, float]]] = {}

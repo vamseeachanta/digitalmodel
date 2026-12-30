@@ -605,7 +605,8 @@
       "type": "object",
       "properties": {
         "wall_delta_pct": {
-          "type": "number"
+          "type": "number",
+          "minimum": -100
         },
         "tolerance_pct": {
           "type": "number",

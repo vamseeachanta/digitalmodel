@@ -1,0 +1,1 @@
+- Preserve signed shifts in survey replay, reject byte buffers and missing feature lines, and refuse bend radii that would round a failed cable check to equality.

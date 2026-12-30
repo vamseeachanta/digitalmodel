@@ -32,8 +32,13 @@ Conventions
   effort above the chosen heel reference (for example the hydrodynamic
   centre of lateral resistance). The reference is the caller's choice.
 
-The angles are folded to [0, 180] deg by port/starboard symmetry; side force
-and heeling moment are reported as magnitudes for that reason.
+The angles are folded to [0, 180] deg by port/starboard symmetry, so side
+force and heeling moment do not say which side of the ship the wind is on.
+They keep their sign about the wind instead: positive to leeward (away from
+the side the wind comes from), negative to windward. A negative lift
+coefficient, or a broad apparent wind angle where ``L cos(AWA)`` outweighs
+``D sin(AWA)``, gives a windward side force (finding F5 of the module report,
+#7115; earlier revisions reported ``abs(Y)``).
 
 Limits
 ------
@@ -126,7 +131,11 @@ class ApparentWind:
 
 @dataclass(frozen=True)
 class SailForces:
-    """Sail forces on ship axes for one wind condition."""
+    """Sail forces on ship axes for one wind condition.
+
+    ``side_force_n`` and ``heeling_moment_nm`` are positive to leeward and
+    negative to windward; ``awa_deg`` is folded to [0, 180] deg.
+    """
 
     aws_mps: float
     awa_deg: float
@@ -175,8 +184,8 @@ def sail_forces_apparent(
     drag = q_area * cd
     beta = math.radians(awa)
     thrust = lift * math.sin(beta) - drag * math.cos(beta)
+    # Signed about the wind: + to leeward, - to windward (F5, #7115).
     side = lift * math.cos(beta) + drag * math.sin(beta)
-    side = abs(side)
     return SailForces(
         aws_mps=aws_mps,
         awa_deg=awa,

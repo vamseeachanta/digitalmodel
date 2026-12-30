@@ -242,9 +242,11 @@ def build_table(grid: Optional[Mapping[str, Sequence[float]]] = None, *, refine:
     over = {} if grid is None else grid
     if not isinstance(over, Mapping):
         raise TypeError("grid must map axis names to coordinates")
-    for name in over:
+    for name, nodes in over.items():
         if name not in AXES:
             raise ValueError(f"unknown grid axis {name!r}")
+        if isinstance(nodes, (str, bytes, bytearray, memoryview, Mapping)):
+            raise ValueError(f"{name} must be a sequence of numeric nodes")
     # sweep converts grid values to floats, so reject booleans before it runs.
     g = {a: [validate.positive(a, x) for x in over.get(a, values)] for a, values in AXES.items()}
     table = sweep(slay_cell, g, {}, flags=FLAGS, refine=refine, axis_scale=_LOG,

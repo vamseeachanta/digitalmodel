@@ -360,8 +360,8 @@ def minimum_detectable_rate(
     A true effect sitting exactly at the significance threshold is detected
     about half the time. Reliable detection needs ``(z_alpha + z_beta)``
     standard errors for a one-sided test. For two tails this approximates
-    the required shift. At 95% and 80% power it is 2.80 rather than 1.96,
-    so ignoring power understates the detectable rate by about 40%.
+    the required shift. At 95% confidence, requiring 80% power
+    increases the detectable rate by about 43% (1.96 to 2.80 standard errors).
 
     And estimating the offset does not make it known. With the offset taken
     from ``n_reference`` articles the corrected mean carries both variances,

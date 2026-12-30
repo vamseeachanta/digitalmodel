@@ -25,6 +25,8 @@ import json
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 
+from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderError, read_unique_csv
+
 # Import existing modules
 from .rainflow_counter import RainflowCounter
 from .fatigue_damage_calculator import FatigueDamageCalculator, SNCurveParameters
@@ -263,7 +265,7 @@ class ReferenceSeaStateProcessor:
             List of fatigue conditions
         """
         if conditions_file and Path(conditions_file).exists():
-            df = pd.read_csv(conditions_file)
+            df = read_unique_csv(conditions_file)
             conditions = []
             
             for _, row in df.iterrows():
@@ -325,7 +327,7 @@ class ReferenceSeaStateProcessor:
             return np.array([]), np.array([])
         
         try:
-            df = pd.read_csv(file_path, encoding='latin-1')
+            df = read_unique_csv(file_path, encoding='latin-1')
             
             # Find vessel end tension column
             vessel_columns = [col for col in df.columns 
@@ -349,6 +351,8 @@ class ReferenceSeaStateProcessor:
                 logger.error(f"No vessel end tension column found in {file_path}")
                 return np.array([]), np.array([])
                 
+        except RepeatedHeaderError:
+            raise
         except Exception as e:
             logger.error(f"Error loading {file_path}: {e}")
             return np.array([]), np.array([])
