@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Optional, Sequence
 
 import numpy as np
@@ -217,6 +218,11 @@ def b31g_original(
     flow = 1.1 * smys_psi
     intact = 2.0 * flow * t / D
     z = L * L / (D * t)
+    # The pressure jumps at 20. Resolve decimal equality without admitting
+    # longer flaws just because their ratios are close to the boundary.
+    if math.isclose(z, 20.0, rel_tol=1e-15):
+        if Fraction(str(L)) ** 2 == 20 * Fraction(str(D)) * Fraction(str(t)):
+            z = 20.0
     M = folias_original(z)
     if M is None:  # infinitely long flaw
         ar = d / t
@@ -372,12 +378,12 @@ def allowable_flaw_length_checked(
 
     # Zero denotes no admissible positive length if even the intact pipe fails.
     lo, hi = 0.0, max_length_in
-    if safe(hi) >= design_pressure_psi:
+    if within_limit(design_pressure_psi, safe(hi)):
         length = max_length_in
     else:
         for _ in range(80):
             mid = 0.5 * (lo + hi)
-            if safe(mid) >= design_pressure_psi:
+            if within_limit(design_pressure_psi, safe(mid)):
                 lo = mid
             else:
                 hi = mid
@@ -443,7 +449,9 @@ def b31g_original_allowable_length(D: float, t: float, d: float) -> float:
 
 # ---------------------------------------------------------------------------
 def _is_finite_number(value) -> bool:
-    return (not isinstance(value, bool) and isinstance(value, (int, float, np.number))
+    if isinstance(value, np.generic):
+        return value.dtype.kind in "iuf" and math.isfinite(value)
+    return (not isinstance(value, bool) and isinstance(value, (int, float))
             and math.isfinite(value))
 
 

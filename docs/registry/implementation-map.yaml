@@ -42881,42 +42881,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/composite_repair.py
   symbol: _validate_class_limits
-  line: 325
+  line: 337
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_strength
-  line: 434
+  line: 458
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_demand
-  line: 440
+  line: 464
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_flaw_length
-  line: 449
+  line: 473
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_geometry
-  line: 457
+  line: 481
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate
-  line: 464
+  line: 491
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -54130,14 +54130,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/common/math_solvers.py
   symbol: Polynomial.solve_using_sympy
-  line: 27
+  line: 30
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/common/math_solvers.py
   symbol: Scipy_Interpolation.solve_y_for_X
-  line: 45
+  line: 48
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -58722,7 +58722,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_demand
-  line: 440
+  line: 464
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

@@ -34,6 +34,33 @@ def test_folias_original_infinite_regime_returns_none():
     assert folias_original(25.0) is None
 
 
+def test_original_decimal_geometry_at_regime_change():
+    # 6² / (12 * .150) = 20. M = sqrt(17), area ratio = 1/3, intact = 1430 psi.
+    result = b31g_original(12, .150, .075, 6, 52000, maop_psi=600)
+    assert result.failure_pressure_psi == pytest.approx(2860 / (3 - 1 / math.sqrt(17)))
+    assert result.acceptable is True
+    longer = b31g_original(12, .150, .075, math.nextafter(6, math.inf), 52000, maop_psi=600)
+    assert longer.failure_pressure_psi == pytest.approx(715)
+    assert longer.acceptable is False
+
+
+def test_allowable_length_includes_pressure_equality():
+    # Long flaw pressure = 2 * 66000 * (.312 - .034) / 30 / 1.39 = 880 psi.
+    args = (30, .312, .034, 60000)
+    assert allowable_flaw_length(*args, 880, method="original") == 1000
+    assert allowable_flaw_length(*args, 881, method="original") == pytest.approx(
+        math.sqrt(20 * 30 * .312)
+    )
+
+
+@pytest.mark.parametrize("depth", [np.complex128(complex(.1, np.nan)), np.complex64(.1 + 1j)])
+def test_pipe_depth_requires_a_real_measurement(depth):
+    with pytest.raises(ValueError, match="depth"):
+        modified_b31g(20, .5, depth, 5, 52000, maop_psi=1000)
+    with pytest.raises(ValueError, match="depths_in"):
+        rstreng_effective_area(20, .5, [0, 5], [depth, .1], 52000, maop_psi=1000)
+
+
 def test_folias_modified_two_part():
     assert folias_modified(5.68889) == pytest.approx(2.1120, rel=1e-3)
     # z > 50 uses the linear branch
