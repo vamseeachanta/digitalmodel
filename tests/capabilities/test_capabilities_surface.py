@@ -49,6 +49,14 @@ def page(beta="<section id='beta'><h2>Beta</h2></section>"):
             "<footer id='unrelated'><a href='#footer'>Footer</a></footer>")
 
 
+def test_literal_entity_in_heading_is_title_drift(surface, declared):
+    report = surface.compare_surface(page().replace("&amp;", "&amp;amp;"), declared)
+    assert report["status"] == "drift"
+    assert report["mismatches"]["changed_title"] == [
+        {"id": "alpha", "expected": "Alpha & work — analysis",
+         "observed": ["Alpha &amp; work — analysis"]}]
+
+
 def test_match_normalization_and_provenance(surface, declared):
     report = surface.compare_surface(page(), declared)
     assert report == surface.compare_surface(page(), declared)
@@ -87,6 +95,7 @@ def test_census_uses_utf8_under_legacy_locale(surface, declared, monkeypatch, re
 @pytest.mark.parametrize("replacement,key,value", [
     ("", "missing", ["beta"]),
     ("<section id='gamma'><h2>Gamma</h2></section>", "extra", ["gamma"]),
+    ("<section id='other' id='beta'><h2>Beta</h2></section>", "extra", ["other"]),
     ("<section id='beta'><h2>Beta</h2></section>" * 2, "duplicate", ["beta"]),
     ("<section id='beta'><h2>Changed</h2></section>", "changed_title",
      [{"id": "beta", "expected": "Beta", "observed": ["Changed"]}]),
@@ -104,6 +113,10 @@ def test_drift(surface, declared, replacement, key, value):
     ("<nav><a href='#alpha'>A</a></nav><div id='alpha'><h2>A</h2></div>",
      "no_titled_sections"),
     (page().replace("</nav>", ""), "malformed_structure"),
+    (page("<section id='beta'><h2>New title<h3>Beta</h3></h2></section>"), "malformed_structure"),
+    ('<script src="/bundle.js"/>' + page(), "malformed_structure"),
+    ("<style/>" + page(), "malformed_structure"),
+    ("<template/>" + page(), "malformed_structure"),
     (page().replace("</section>", "", 1), "malformed_structure"),
     (page("<section id='beta'><p>No heading</p></section>"), "untitled_section"),
 ])

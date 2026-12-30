@@ -2,6 +2,7 @@
 # ABOUTME: Ported from an operator's well-management system, with Pydantic models.
 
 import numpy as np
+from digitalmodel.common import validate
 from digitalmodel.marine_ops._checks import finite, non_negative, positive
 from typing import Optional, Tuple
 from .models import (
@@ -25,6 +26,15 @@ def _cyclic_phase(load: np.ndarray, start: int, stop: int) -> np.ndarray:
     return load[indices]
 
 
+def _card_arrays(card: CardData):
+    position = np.asarray(card.position, dtype=float)
+    load = np.asarray(card.load, dtype=float)
+    if (not position.size or position.shape != load.shape
+            or not np.isfinite(position).all() or not np.isfinite(load).all()):
+        raise ValueError("card requires equal nonempty finite position and load traces")
+    return position, load
+
+
 def calculate_fluid_load(
     downhole_card: CardData,
     method: str = 'avg'
@@ -42,8 +52,7 @@ def calculate_fluid_load(
     Returns:
         FluidLoadAnalysis with upstroke, downstroke, and fluid load
     """
-    position = np.asarray(downhole_card.position, dtype=np.float64)
-    load = np.asarray(downhole_card.load, dtype=np.float64)
+    position, load = _card_arrays(downhole_card)
     position, load, _ = canonicalize_card_direction(
         position, load, clockwise=True
     )
@@ -91,7 +100,7 @@ def calculate_max_plunger_travel(downhole_card: CardData) -> float:
     Returns:
         Gross stroke in inches
     """
-    position = np.array(downhole_card.position)
+    position, _ = _card_arrays(downhole_card)
     return float(np.max(position) - np.min(position))
 
 
@@ -108,10 +117,12 @@ def calculate_effective_plunger_travel(downhole_card: CardData) -> Tuple[float, 
     Returns:
         (net_stroke, br_corner_idx): Net stroke in inches and corner index
     """
-    position = np.array(downhole_card.position)
-
-    # Get corners
+    position, load = _card_arrays(downhole_card)
+    if np.ptp(load) == 0:
+        raise ValueError("fillage requires a nonzero load span")
     corners, _ = calculate_corners(downhole_card)
+    if np.ptp(position) > 0 and len(set(corners)) < 4:
+        raise ValueError("fillage requires distinct corner phases")
     br_idx = corners[3]  # Bottom right corner
 
     # Net stroke is position at BR corner relative to minimum
@@ -214,9 +225,17 @@ def _cpip_density_basis(ctx: DynacardAnalysisContext) -> Tuple[float, float, str
         if not np.isfinite(density) or density <= 0:
             raise ValueError("fluid_density must be finite and positive for CPIP")
         return density, density / 144.0, "context"
-    water_cut = ctx.well_test.water_cut if ctx.well_test is not None else 50.0
+    test = ctx.well_test
+    water_cut, source = 50.0, "assumed_50pct_mixture"
+    if test is not None:
+        if "water_cut" in test.model_fields_set:
+            water_cut, source = test.water_cut, "well_test_mixture"
+        elif {"oil_rate", "water_rate"} <= test.model_fields_set:
+            non_negative(oil_rate=test.oil_rate, water_rate=test.water_rate)
+            total = test.oil_rate + test.water_rate
+            if total > 0:
+                water_cut, source = 100 * test.water_rate / total, "well_test_mixture"
     gradient, density = calculate_tubing_gradient(water_cut=water_cut)
-    source = "well_test_mixture" if ctx.well_test is not None else "assumed_50pct_mixture"
     return density, gradient, source
 
 
@@ -241,13 +260,16 @@ def calculate_cpip(
     """
     fluid_density, tubing_gradient, density_source = _cpip_density_basis(ctx)
     # Get tubing pressure from input parameters
-    if ctx.input_params is not None and ctx.input_params.tubing_pressure:
+    if ctx.input_params is not None and "tubing_pressure" in ctx.input_params.model_fields_set:
         tubing_pressure = ctx.input_params.tubing_pressure
     else:
         tubing_pressure = 100.0  # Default psi
 
     # Get pump depth and area
     pump_depth = ctx.pump.depth  # feet
+    positive(diameter=ctx.pump.diameter)
+    non_negative(pump_depth=pump_depth)
+    finite(tubing_pressure=tubing_pressure)
     pump_area = ctx.pump_area  # sq inches
 
     # Calculate fluid load from downhole card
@@ -297,20 +319,19 @@ def calculate_theoretical_production(
     Theoretical Production = Net * Runtime / 24
 
     Args:
-        ctx: Analysis context with pump and operating parameters
-        fillage_analysis: Pump fillage results
+        ctx: Finite real measurements with positive pump diameter (in) and
+            speed (strokes/min), nonnegative liquid rates (BPD), efficiency
+            in [0, 1] and recorded runtime in [0, 24] hours.
+        fillage_analysis: Finite nonnegative stroke (in) and fillage in [0, 100] %.
 
     Returns:
         ProductionAnalysis with gross, net displacement and production
     """
-    # Pump diameter in inches
-    d_pump = ctx.pump.diameter
-
-    # Gross downhole stroke in inches
-    stroke = fillage_analysis.gross_stroke
-
-    # Strokes per minute
-    spm = ctx.spm
+    d_pump = validate.positive("diameter", ctx.pump.diameter)
+    spm = validate.positive("spm", ctx.spm)
+    stroke = validate.non_negative("gross_stroke", fillage_analysis.gross_stroke)
+    fillage = validate.in_range("fillage", fillage_analysis.fillage, 0, 100)
+    efficiency = validate.in_range("efficiency", ctx.pump.efficiency, 0, 1)
 
     # Conversion factor: 1 barrel = 9702 cubic inches
     # Minutes per day = 1440
@@ -320,7 +341,7 @@ def calculate_theoretical_production(
     gross_displacement = pump_area * stroke * spm * 1440.0 / 9702.0
 
     # Net displacement accounting for fillage
-    fillage_fraction = fillage_analysis.fillage / 100.0
+    fillage_fraction = fillage / 100.0
     net_displacement = gross_displacement * fillage_fraction
 
     # Runtime (hours) -- prefer the value recorded WITH the card.
@@ -335,32 +356,30 @@ def calculate_theoretical_production(
     # A well that cycles but is assumed to run 24 h is overstated by exactly
     # its duty factor. That assumption is reported on the result rather than
     # made silently -- see ProductionAnalysis.runtime_source.
-    if ctx.input_params is not None and ctx.input_params.runtime:
-        runtime = ctx.input_params.runtime
-        runtime_source = "card"
-    elif ctx.well_test is not None and ctx.well_test.runtime:
-        runtime = ctx.well_test.runtime
-        runtime_source = "well_test"
-    else:
-        runtime = 24.0
-        runtime_source = "assumed_24h"
+    runtime, runtime_source = 24.0, "assumed_24h"
+    for record, source in ((ctx.input_params, "card"), (ctx.well_test, "well_test")):
+        if record is not None and "runtime" in record.model_fields_set:
+            hours = validate.in_range("runtime", record.runtime, 0, 24)
+            if hours:
+                runtime, runtime_source = hours, source
+                break
 
     # Theoretical production (BPD) adjusted for runtime
     runtime_fraction = runtime / 24.0
     theoretical_production = net_displacement * runtime_fraction
 
     # Pump efficiency (compare to well test if available)
-    if ctx.well_test is not None and ctx.well_test.oil_rate + ctx.well_test.water_rate > 0:
-        actual_production = ctx.well_test.oil_rate + ctx.well_test.water_rate
-        pump_efficiency = (actual_production / theoretical_production) * 100.0 if theoretical_production > 0 else 0.0
-    else:
-        pump_efficiency = ctx.pump.efficiency * 100.0
+    test = ctx.well_test
+    if test is not None and {"oil_rate", "water_rate"} & test.model_fields_set:
+        oil = validate.non_negative("oil_rate", test.oil_rate)
+        water = validate.non_negative("water_rate", test.water_rate)
+        efficiency = (oil + water) / theoretical_production if theoretical_production > 0 else 0.0
 
     return ProductionAnalysis(
         gross_displacement=float(gross_displacement),
         net_displacement=float(net_displacement),
         theoretical_production=float(theoretical_production),
-        pump_efficiency=float(pump_efficiency),
+        pump_efficiency=efficiency * 100.0,
         runtime_hours=float(runtime),
         runtime_source=runtime_source,
     )

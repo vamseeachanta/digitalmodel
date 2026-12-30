@@ -133,6 +133,11 @@ def test_reviewed_baseline_survives_squash(report):
             sources[path] = reviewed_digest
     else:
         changed = "src/digitalmodel/common/limits.py"
+    if report == "pipelay":
+        # The weld-repair notes changed after review. Verify both versions.
+        pack = "src/digitalmodel/installation/pipelay/docs/agent-pack.md"
+        assert sources[pack] == hashlib.sha256((ROOT / pack).read_bytes()).hexdigest()
+        sources[pack] = "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d"
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
     if report == "pipelay":
         # The weld-repair examples changed after review (#9512). Verify both versions.

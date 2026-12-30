@@ -38,8 +38,15 @@ CHANGES = [{
         "for peak utilisation and longitudinal range. Retry rejects obsolete summaries "
         "and checks the range against the fatigue histories when supplied."
     ),
+}, {
+    "revision": "D", "date": "2026-12-30",
+    "change": (
+        "Check the FAT80 slope and intercept by name or source and verify the touchdown "
+        "bounds. Each fatigue document evaluates one sea state."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in MODULES] + [
+    "src/digitalmodel/common/validate.py",
     "src/digitalmodel/structural/rainflow_cycles.py",
     "docs/domains/risers/results-exchange/README.md",
     "docs/domains/risers/results-exchange/basis-v1.md",
@@ -150,6 +157,7 @@ def refusals(strength):
         "peak moved to the 10 m station": lambda d: d["max_utilisation"].__setitem__("arc_length_m", 10.0),
         "allowable set to zero": lambda d: d["utilisation_method"].__setitem__("allowable_MPa", 0),
         "touchdown placed between stations (15 m)": lambda d: d["touchdown"].__setitem__("arc_length_m", 15.0),
+        "touchdown outside the 20 m sweep": lambda d: d["touchdown"].update(arc_length_m=30, utilisation=0),
         "boolean offset": lambda d: d["load_case"].__setitem__("offset", True),
         "integer beyond float range as offset (F1)": lambda d: d["load_case"].__setitem__("offset", 10**400),
     }
@@ -209,6 +217,7 @@ def histogram_text(bins):
 
 
 def render(data):
+    """Render the validated synthetic strength and fatigue results from calculate()."""
     exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
@@ -268,6 +277,8 @@ nav a {{ margin-right: 1em; }}
 <p>Strength: the governing equivalent stress at each station is the larger of the static value and the dynamic maximum. Utilisation u = σ<sub>eq</sub> / σ<sub>a</sub> with σ<sub>a</sub> = C<sub>f</sub> × (2/3) × SMYS, the legacy WSD form labelled in the repository strategy for API RP 2RD [S, B]. The peak station is labelled hang-off at 0 m, touchdown at any other station in the swept zone including its bounding stress stations, and span otherwise. Units are converted by SI prefix (kPa × 0.001 = MPa) [S].</p>
 <p>Fatigue: each touchdown and hang-off history at each fibre is rainflow counted with <code>structural/rainflow_cycles</code> into a range histogram. Annual damage D = Σ n<sub>i</sub> (SCF × S<sub>i</sub>)<sup>m</sup> / a × (8760 × 3600 / T) × p, with a = 2 × 10⁶ × 80<sup>m</sup>, m = 3, T the recorded duration and p the annual occurrence. The governing damage is the largest station damage; its reciprocal is reported as a benchmark life, not a service life [S, F].</p>
 <p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. It checks the recorded touchdown bounds against the grid and selects the largest utilisation in the zone, including both stations bracketing contact. In Table 4 both contact bounds are 20 m. The validator rejects a summary moved to 10 m even with the correct local utilisation of 150 / 360 [T]. The separate <code>stress_range_arc_m</code> locates the largest longitudinal range. Retry requires both contact and range fields and checks that range against the fatigue histories when available.</p>
+<p>For the 20 m contact bounds, reporting 30 m with zero utilisation also fails [T].</p>
+<p>Validation and export retry enforce the FAT80 slope and intercept when either the curve name or its source contains FAT80. The source can also identify the paper [F] by DOI <code>10.1016/j.matdes.2015.04.046</code> or either Strathprints address, <code>strathprints.strath.ac.uk/52862</code> or <code>strathprints.strath.ac.uk/id/eprint/52862</code>. Matching ignores case and excludes longer class numbers, record numbers and DOI endings with extra digits. Spaces, punctuation and underscores may separate FAT and 80. Adjacent letters are allowed, as in <code>IIWFAT80</code> and <code>FAT80MPa</code>.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public module-level names of the package; <code>__all__</code> exports <code>read_document</code> and <code>validate_document</code>.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -302,7 +313,7 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[B] <a href="../../../domains/risers/results-exchange/basis-v1.md">Results-exchange screening basis, version 1</a>, sections "Strength screening inputs" and "Fatigue screening inputs".</li>
-<li>[F] <a href="https://strathprints.strath.ac.uk/52862/">Public FAT80 comparison</a>, section 3.2.1 / Figure 16: 80 MPa range at 2 × 10⁶ cycles, m = 3 (as cited in the exporter docstring).</li>
+<li>[F] <a href="https://strathprints.strath.ac.uk/52862/">Toumpis et al., section 3.2.1 and Figure 16</a> give the IIW FAT80 comparison at 80 MPa and 2 × 10⁶ cycles with slope m = 3. Extending that single slope across all stress ranges is a screening assumption [B].</li>
 <li>[D] <a href="../../../domains/risers/results-exchange/README.md">Riser results exchange README</a>.</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
@@ -311,6 +322,7 @@ nav a {{ margin-right: 1em; }}
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 <h2>Continual improvement</h2>
 <p>Verify contact and the two governing stations against licensed native results across mesh and fibre refinements.</p>
+<p>Assign stable curve identifiers in a future exchange format so that benchmark checks can follow a curve across display name changes.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
