@@ -272,6 +272,22 @@ def test_legacy_runtime_only_in_well_test():
     assert production(DynacardAnalysisContext(**ctx.model_dump())).runtime_hours == 12
 
 
+def test_legacy_null_card_runtime_defers_to_well_test_then_24h():
+    """Null card runtime uses positive well-test hours, then the 24 h assumption."""
+    def run(well_test):
+        return production(parse_legacy_json({
+            "InputParameters": {"StrokesPerMinute": 6, "RunTime": None},
+            "WellTestData": well_test}))
+
+    tested = run({"WellTestRuntime": 20.15})
+    assert (tested.runtime_hours, tested.runtime_source) == (20.15, "well_test")
+    for well_test in ({}, {"WellTestRuntime": 0}):
+        assumed = run(well_test)
+        assert (assumed.runtime_hours, assumed.runtime_source) == (24, "assumed_24h")
+    assert tested.theoretical_production == pytest.approx(
+        assumed.theoretical_production * 20.15 / 24)
+
+
 @pytest.mark.parametrize("section,key", [
     ("input_params", "runtime"), ("input_params", "tubing_pressure"),
     ("well_test", "runtime"), ("well_test", "oil_rate"), ("well_test", "water_rate"),
