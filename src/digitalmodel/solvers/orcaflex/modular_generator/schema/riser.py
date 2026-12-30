@@ -36,7 +36,7 @@ class ConnectionType(str, Enum):
     LINE = "line"
 
 
-class RiserLineType(BaseModel, validate_assignment=True):
+class RiserLineType(BaseModel):
     """
     Line type definition for riser segments.
 

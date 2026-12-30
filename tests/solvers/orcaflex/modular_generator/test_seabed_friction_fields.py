@@ -60,14 +60,6 @@ def test_riser_friction_rejects_yaml_switches(field, switch):
 
 
 @pytest.mark.parametrize("value", [-0.1, float("nan"), float("inf")])
-@pytest.mark.parametrize("field", ["seabed_lateral_friction", "seabed_axial_friction"])
-def test_riser_friction_edit_rejected(field, value):
-    line_type = _riser_spec().riser.line_types[0]
-    with pytest.raises(ValueError, match=field):
-        setattr(line_type, field, value)
-
-
-@pytest.mark.parametrize("value", [-0.1, float("nan"), float("inf")])
 def test_mooring_friction_edit_rejected(value):
     segment = MooringSegment(type="chain", grade="R3", diameter=0.076, length=900)
     with pytest.raises(ValueError, match="seabed_lateral_friction"):

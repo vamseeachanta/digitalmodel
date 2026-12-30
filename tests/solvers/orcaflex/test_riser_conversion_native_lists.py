@@ -140,6 +140,16 @@ def test_legacy_axial_drag_moves_to_editable_native_cell(tmp_path):
     assert "CdAxial" not in emitted
 
 
+@pytest.mark.parametrize("value", [-0.1, float("nan"), float("inf")])
+@pytest.mark.parametrize("field", ["seabed_lateral_friction", "seabed_axial_friction"])
+def test_riser_friction_edit_rejected(field, value, tmp_path):
+    upgraded = upgrade_spec(_spec("a01_catenary_riser"), DetectedModelType.RISER)
+    generator = ModularModelGenerator.from_spec(ProjectInputSpec(**upgraded))
+    setattr(generator.spec.riser.line_types[0], field, value)
+    with pytest.raises(ValueError, match=field):
+        generator.generate(tmp_path / "model")
+
+
 def test_stale_legacy_axial_drag_in_upgraded_fallback_is_rejected(tmp_path):
     upgraded = upgrade_spec(_spec("a01_catenary_riser"), DetectedModelType.RISER)
     upgraded["generic"]["line_types"][0]["properties"]["CdAxial"] = 0.04
