@@ -46609,7 +46609,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/beam_validation.py
   symbol: validate_beam_sections
-  line: 13
+  line: 16
   families:
   - *a7fa80f5c67
   disposition: needs_review
