@@ -178,3 +178,67 @@ def test_missing_or_invalid_diffraction_size_is_not_hashed(monkeypatch, metadata
     monkeypatch.setattr(runner, "result_hash", lambda _: pytest.fail("hashed invalid size"))
     env = run_workflow("aqwa-diffraction-deck-prep")
     assert env.status == "error" and "size" in env.warnings[0]
+
+
+@pytest.mark.parametrize("workflow_id", ["platform-stability", "damage-stability", "hull-resistance"])
+def test_naval_override_preserves_saved_summary(tmp_path, workflow_id):
+    cfg = build_cfg(resolve_registry_row(workflow_id), None)
+    calculation = cfg["naval_arch"]["calculation"]
+    saved = tmp_path / f"{calculation}_summary.json"
+    saved.write_bytes(b"kept")
+    params = {"naval_arch": {calculation: {"outputs": {"directory": str(tmp_path)}}}}
+    env = run_workflow(workflow_id, cfg=cfg, params=params, verify_reproducible=True)
+    assert saved.read_bytes() == b"kept"
+    assert env.status == "error" and "directory" in env.warnings[0]
+    assert env.determinism == {"result_hash": None, "reproducible": None}
+
+
+@pytest.mark.parametrize("destination", [
+    "../saved", r"..\saved", r"C:\saved", "//example.invalid/share", " ", "bad\x00path",
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.int32(1),
+    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j,
+])
+def test_naval_directory_rejected_before_dispatch(monkeypatch, destination):
+    monkeypatch.setattr("digitalmodel.engine.engine", lambda **kw: pytest.fail("dispatched"))
+    params = {"naval_arch": {"platform_stability": {"outputs": {"directory": destination}}}}
+    env = run_workflow("platform-stability", params=params)
+    assert env.status == "error" and "directory" in env.warnings[0]
+
+
+@pytest.mark.parametrize(("requested", "other"), [
+    ("dnv-os-f201-riser", "api-2sk-mooring"),
+    ("platform-stability", "hull-resistance"),
+    ("pile-axial-capacity", "drag-anchor-holding"),
+    ("riser-screening-f201", "riser-screening"),
+    ("riser-fatigue-atlas-query", "mooring-fatigue-atlas-query"),
+    ("viv-parametric", "stress-strain-parametric"),
+    ("sn-curve", "sn-curve-comparison"),
+    ("api579-pipe-ffs-b314", "api579-pipe-ffs-b318"),
+])
+@pytest.mark.parametrize("inline", [True, False])
+def test_shared_basename_cannot_switch_workflow(monkeypatch, requested, other, inline):
+    monkeypatch.setattr("digitalmodel.engine.engine", lambda **kw: pytest.fail("dispatched"))
+    params = build_cfg(resolve_registry_row(other), None)
+    cfg = {"basename": params["basename"]} if inline else None
+    env = run_workflow(requested, cfg=cfg, params=params, verify_reproducible=True)
+    assert env.status == "error" and requested in env.warnings[0]
+    assert env.determinism == {"result_hash": None, "reproducible": None}
+
+
+@pytest.mark.parametrize("argument", [
+    {"params": False}, {"cfg": []}, {"verify_reproducible": np.nan}, {"workflow_id": True},
+])
+def test_runner_argument_types_before_dispatch(monkeypatch, argument):
+    monkeypatch.setattr("digitalmodel.engine.engine", lambda **kw: pytest.fail("dispatched"))
+    env = run_workflow(**{"workflow_id": "platform-stability", **argument})
+    assert env.status == "error" and next(iter(argument)) in env.warnings[0]
+
+
+def test_naval_relative_override_retains_registered_calculation():
+    params = {"naval_arch": {"platform_stability": {"outputs": {"directory": "results/check"}}}}
+    env = run_workflow("platform-stability", params=params, verify_reproducible=True)
+    assert env.status == "ok", env.warnings
+    assert env.determinism["reproducible"] is True
+    assert [item["relative_path"] for item in env.result["outputs"]] == [
+        "check/platform_stability_summary.json"
+    ]

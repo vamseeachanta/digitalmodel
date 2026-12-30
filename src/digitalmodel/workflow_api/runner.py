@@ -55,6 +55,16 @@ from digitalmodel.workflow_registry import load_registry, registry_path
 
 PACKAGE_NAME = "digitalmodel"
 
+# These routers select different registered workflows by a field in their block.
+_WORKFLOW_SELECTORS = {
+    "code_check": "code",
+    "riser_screening": "code",
+    "naval_arch": "calculation",
+    "geotechnical": "calculation",
+    "parametric_query": "atlas",
+    "parametric_run": "target_basename",
+}
+
 
 def _repo_root() -> Path:
     # runner.py -> workflow_api -> digitalmodel -> src -> <repo root>
@@ -168,22 +178,25 @@ def _retain_failure(
         exc.add_note(f"Failure metadata could not be recorded ({type(error).__name__})")
 
 
-def _confine_outputs(value, root: Path) -> None:
+def _confine_outputs(value, root: Path, parent: str | None = None) -> None:
     """Walk a copied configuration under the resolved embed root.
 
-    Summary files, tension files and diffraction directories require nonblank
-    relative text paths without parent traversal. Their routers resolve them
-    under the results folder. Generic output paths resolve under the run root.
+    Summary and tension files, output_directory and outputs.directory require
+    nonblank relative text without parent traversal. Their routers resolve
+    them under the embed root or its results folder. Other output path keys
+    accept text or Path objects confined to the root.
     """
     if isinstance(value, dict):
         for key, child in value.items():
-            if key in {"summary_json", "line_tensions_csv", "output_directory"}:
+            file_output = key in {"summary_json", "line_tensions_csv"}
+            directory_output = key == "output_directory" or (
+                parent == "outputs" and key == "directory"
+            )
+            if file_output or directory_output:
                 if not isinstance(child, str) or not child.strip() or "\x00" in child:
                     raise ValueError(f"{key} requires a relative path")
                 path = PureWindowsPath(child)
-                if path.anchor or ".." in path.parts or (
-                    key != "output_directory" and not path.name.strip()
-                ):
+                if path.anchor or ".." in path.parts or (file_output and not path.name.strip()):
                     raise ValueError(f"{key} must stay inside the workflow directory")
             elif key in {"output_dir", "output_path", "output_file", "result_folder"}:
                 if not isinstance(child, (str, Path)) or not str(child).strip():
@@ -193,7 +206,7 @@ def _confine_outputs(value, root: Path) -> None:
                     raise ValueError(f"{key} must stay inside the workflow directory")
                 value[key] = str(destination)
             else:
-                _confine_outputs(child, root)
+                _confine_outputs(child, root, key)
     elif isinstance(value, (list, tuple)):
         for item in value:
             _confine_outputs(item, root)
@@ -263,36 +276,63 @@ def run_workflow(
 ) -> ResultEnvelope:
     """Run a digitalmodel registry workflow in-process; return a typed ResultEnvelope.
 
-    Supply a registered ID or an inline configuration mapping, optional
-    parameter overrides and a boolean reproducibility flag. A named diffraction
-    workflow requires its example's operation and solver, even with overrides.
+    Supply a registered string ID or an inline configuration dictionary,
+    optional dictionary overrides and a boolean reproducibility flag. Named
+    workflows retain their registered calculation, code or operation after
+    overrides. Inline dictionaries are copied before merging.
 
     Fail-closed: an unknown id or a router exception is returned as a
     ``status="error"`` envelope, never raised.
     """
-    wid = workflow_id or "(inline-cfg)"
+    wid = workflow_id if isinstance(workflow_id, str) else "(inline-cfg)"
     ihash = None
     try:
-        if workflow_id is not None or cfg is None:
-            row = resolve_registry_row(workflow_id)
-        else:
-            row = lookup_row_for_cfg(cfg)
-        named_diffraction = workflow_id is not None and row["basename"] == "diffraction"
-        if cfg is None or named_diffraction:
-            example = build_cfg(row, None)
-        if named_diffraction:
-            registered = example["diffraction"].copy()
-        cfg = copy.deepcopy(cfg) if cfg is not None else example
-        if params:
-            if params.get("basename", cfg.get("basename")) != cfg.get("basename"):
-                raise ValueError("params cannot change the workflow basename")
-            cfg = update_deep_dictionary(cfg, copy.deepcopy(params))
-        if row and cfg.get("basename") != row["basename"]:
+        if workflow_id is not None and not isinstance(workflow_id, str):
+            raise TypeError("workflow_id must be a registered string")
+        if cfg is not None and not isinstance(cfg, dict):
+            raise TypeError("cfg must be a dictionary")
+        if params is not None and not isinstance(params, dict):
+            raise TypeError("params must be a dictionary")
+        if not isinstance(verify_reproducible, bool):
+            raise TypeError("verify_reproducible must be boolean")
+
+        if workflow_id is None and cfg is None:
+            raise ValueError("Supply a workflow_id or cfg")
+        row = resolve_registry_row(workflow_id) if workflow_id is not None else lookup_row_for_cfg(cfg)
+        example = build_cfg(row, None) if workflow_id is not None else None
+        # Keep the registry example independent of both caller-controlled inputs.
+        cfg = copy.deepcopy(cfg if cfg is not None else example)
+        basename = cfg.get("basename")
+        if not isinstance(basename, str) or not basename.strip():
+            raise ValueError("cfg requires a nonempty basename")
+        if row and basename != row["basename"]:
             raise ValueError(f"Workflow {row['id']} requires basename {row['basename']!r}")
+        if params:
+            cfg = update_deep_dictionary(cfg, copy.deepcopy(params))
+            if not isinstance(cfg.get("basename"), str) or cfg["basename"] != basename:
+                raise ValueError("params cannot change the workflow basename")
         locator = ResultLocator.from_row(row) if row else ResultLocator.default_for(cfg)
 
+        if example is not None and basename in _WORKFLOW_SELECTORS:
+            key = _WORKFLOW_SELECTORS[basename]
+            expected = example[basename][key]
+            block = cfg.get(basename)
+            actual = block.get(key) if isinstance(block, dict) else None
+            if not isinstance(actual, str) or actual != expected:
+                raise ValueError(f"{wid} requires {basename}.{key} = {expected!r}")
+        if example is not None and basename == "sn_curve":
+            # The router gives a list precedence over a single curve.
+            comparison = cfg.get("sn_curve", {}).get("curve_ids") is not None
+            if comparison != ("curve_ids" in example["sn_curve"]):
+                raise ValueError(f"{wid} requires the registered S-N curve mode")
+        if example is not None and basename == "API579":
+            codes = example["Design"][0]["Code"]
+            if not cfg.get("Design") or any(case.get("Code") != codes for case in cfg["Design"]):
+                raise ValueError(f"{wid} requires the registered pipe design code")
+
         diffraction_file = None
-        if named_diffraction:
+        if example is not None and basename == "diffraction":
+            registered = example["diffraction"]
             # The shared basename cannot distinguish preparation from a solve.
             settings = cfg.get("diffraction")
             if not isinstance(settings, dict):
