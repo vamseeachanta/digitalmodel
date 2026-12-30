@@ -114,3 +114,31 @@ def test_integer_dimensions_do_not_overflow():
 def test_invalid_beam_inputs(fn, args):
     with pytest.raises((ValueError, TypeError)):
         fn(*args)
+
+
+def test_point_station_right_support():
+    # Simply supported right end has zero moment and displacement.
+    r = BF.simple_point_load(8, 2, 8, 10, EI)
+    assert (r["Mx"], r["dx"], r["dx_beyond"]) == (0, 0, 0)
+
+
+def test_symmetric_stations_between_and_after_loads():
+    # At x=9, mirror x=1. M=3*1 and d=3*1*(60-12-1)/(6*20000).
+    r = BF.simple_two_symmetric_loads(3, 2, 10, 9, EI)
+    assert (r["Mx"], r["dx"], r["dx_mid"]) == pytest.approx((3, .001175, .001175))
+    mid = BF.simple_two_symmetric_loads(3, 2, 10, 5, EI)
+    assert (mid["Mx"], mid["dx"]) == pytest.approx((6, .00355))
+
+
+def test_cantilever_stations_on_both_sides():
+    # No force on the free segment. The clamp has zero displacement.
+    free = BF.cantilever_point_load(5, 1, 3, 0, EI)
+    assert (free["Mx"], free["dx"]) == pytest.approx((0, .003375))
+    clamp = BF.cantilever_point_load(5, 1, 3, 4, EI)
+    assert (clamp["Mx"], clamp["dx"]) == (15, 0)
+
+
+def test_propped_station_at_clamp():
+    # M=5*8-16*4 kN m and zero displacement at the clamp.
+    r = BF.propped_center_load(16, 8, 8, EI)
+    assert (r["Mx"], r["dx"]) == (-24, 0)
