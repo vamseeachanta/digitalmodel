@@ -50,6 +50,7 @@ from typing import Annotated, Literal
 
 import numpy as np
 from pydantic import Field, StrictBool, field_validator, model_validator
+from scipy.optimize import brentq
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.foam_system.sizing import Citation
@@ -270,14 +271,14 @@ def screen_time_to_rupture(
     duration_s: float,
     time_step_s: float = 1.0,
 ) -> RuptureResult:
-    """Integrate wall temperature (RK4, fixed step) and find the rupture time [s].
+    """Integrate wall temperature (RK4, bounded step) and find the rupture time [s].
 
     Time zero is detection, taken at fire start. ``incident_flux`` is a cited
     kW/m2 value, normally ``FireHeatLoadResult.criterion``. The run stops at
     rupture, at ``duration_s``, or with status ``strength_curve_exceeded``
     when the wall temperature leaves the strength curve's range; the strength
-    is then not established. A crossing between steps is located by linear
-    interpolation of (stress - strength).
+    is then not established. Steps end at pressure and strength knots.
+    The first crossing is sought up to the maximum stress excess on each step.
     """
     if incident_flux.unit != "kW/m2":
         raise ValueError("incident_flux must be in kW/m2")
@@ -307,15 +308,23 @@ def screen_time_to_rupture(
         t = wall.wall_thickness_m
         return p_mpa * (wall.outside_diameter_m - t) / (2 * t)
 
+    def temperature_change(temp_k: float, dt: float) -> float:
+        k1 = rate(temp_k)
+        k2 = rate(temp_k + 0.5 * dt * k1)
+        k3 = rate(temp_k + 0.5 * dt * k2)
+        k4 = rate(temp_k + dt * k3)
+        return dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+
     times, temps, pressures, stresses, strengths = [], [], [], [], []
-    temp_k = wall.initial_temperature_c + KELVIN_OFFSET
-    n_steps = math.ceil(duration_s / time_step_s - 1e-9)
+    t, temp_c = 0.0, wall.initial_temperature_c
     status: RuptureStatus = "no_rupture"
     rupture_time = None
     stop = float(duration_s)
-    for i in range(n_steps + 1):
-        t = min(i * time_step_s, float(duration_s))
-        temp_c = temp_k - KELVIN_OFFSET
+    breaks = iter(start_delay_s + x for x, _ in rupture.depressuring_curve)
+    boundary = next(breaks)
+    step = 1
+    while True:
+        temp_k = temp_c + KELVIN_OFFSET
         p = _pressure(t, rupture, start_delay_s)
         strength = _strength(temp_c, rupture)
         if strength is None:
@@ -327,28 +336,67 @@ def screen_time_to_rupture(
         pressures.append(p)
         stresses.append(stress)
         strengths.append(strength)
-        if within_limit(strength, stress):
-            status, stop = "rupture", t
-            if len(times) == 1:
-                rupture_time = t
-            else:
-                g0 = stresses[-2] - strengths[-2]
-                g1 = stress - strength
-                frac = 1.0 if g1 == g0 else -g0 / (g1 - g0)
-                rupture_time = times[-2] + min(max(frac, 0.0), 1.0) * (t - times[-2])
+        if rupture_time is not None or within_limit(strength, stress):
+            status, stop, rupture_time = "rupture", t, t
             break
-        if i == n_steps:
+        if t >= duration_s:
             break
-        dt = min(time_step_s, duration_s - t)
-        k1 = rate(temp_k)
-        k2 = rate(temp_k + 0.5 * dt * k1)
-        k3 = rate(temp_k + 0.5 * dt * k2)
-        k4 = rate(temp_k + dt * k3)
-        temp_k += dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
-        if not math.isfinite(temp_k) or temp_k <= 0:
-            raise ValueError(
-                "wall temperature integration diverged; reduce time_step_s"
-            )
+        while boundary <= t:
+            boundary = next(breaks, math.inf)
+        if t >= step * time_step_s:
+            step += 1
+        end = min(step * time_step_s, boundary, duration_s)
+        # Resolve the shortest thermal time constant along this step.
+        dt = end - t
+        while True:
+            upper = temp_k + dt * max(0.0, rate(temp_k))
+            loss_slope = h + 4 * eps * STEFAN_BOLTZMANN * upper**3
+            if dt * loss_slope <= 0.01 * capacity:
+                break
+            dt *= 0.5
+        end = min(end, t + dt)
+        if end <= t:
+            raise ValueError("time_step_s cannot advance the integration")
+
+        def temperature(at):
+            return temp_c + temperature_change(temp_k, at - t)
+
+        next_c = temperature(end)
+        if not math.isfinite(next_c) or next_c <= -KELVIN_OFFSET:
+            raise ValueError("wall temperature integration diverged")
+        # Temperature is monotone but nonlinear. Find the first knot on
+        # the same RK4 trajectory used for the stress calculation.
+        knots = (x for x, _ in rupture.strength_curve
+                 if min(temp_c, next_c) < x < max(temp_c, next_c))
+        knot = (min if next_c > temp_c else max)(knots, default=None)
+        if knot is not None:
+            end = brentq(lambda at: temperature(at) - knot, t, end)
+            # A strictly interior knot can round to the left endpoint.
+            end = max(end, math.nextafter(t, math.inf))
+            next_c = knot
+
+        next_strength = _strength(next_c, rupture)
+        if next_strength is not None:
+            # Stress is linear in time and strength is linear in temperature.
+            # The heating rate is monotone, so there is at most one interior peak.
+            slope = (next_strength - strength) / (next_c - temp_c) if next_c != temp_c else 0.0
+            stress_rate = (hoop(_pressure(end, rupture, start_delay_s)) - stress) / (end - t)
+
+            def excess_rate(at):
+                return stress_rate - slope * rate(temperature(at) + KELVIN_OFFSET)
+
+            def excess(at):
+                temp = next_c if at == end else temperature(at)
+                return stress - strength + stress_rate * (at - t) - slope * (temp - temp_c)
+
+            peak = end
+            if excess_rate(t) > 0 > excess_rate(end):
+                peak = brentq(excess_rate, t, end)
+            if excess(peak) >= 0:
+                rupture_time = brentq(excess, t, peak)
+                if rupture_time < end:
+                    end, next_c = rupture_time, temperature(rupture_time)
+        t, temp_c = end, next_c
 
     peak_k = max(temps) + KELVIN_OFFSET if temps else temp_k
     h_rad = eps * STEFAN_BOLTZMANN * (peak_k + t_sink) * (peak_k**2 + t_sink**2)

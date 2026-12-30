@@ -17,6 +17,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common._screening import require_positive
+
 
 @dataclass(frozen=True)
 class PipeSection:
@@ -34,9 +36,9 @@ class PipeSection:
     wall_thickness: float
 
     def __post_init__(self) -> None:
-        if self.outer_diameter <= 0:
-            raise ValueError("outer_diameter must be > 0")
-        if not 0 < self.wall_thickness < self.outer_diameter / 2:
+        require_positive("section.outer_diameter", self.outer_diameter)
+        require_positive("section.wall_thickness", self.wall_thickness)
+        if self.wall_thickness >= self.outer_diameter / 2:
             raise ValueError("wall_thickness must be in (0, D_o/2)")
 
     @property

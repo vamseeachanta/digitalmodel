@@ -154,6 +154,12 @@ CHANGES = [{
         "Cap chi at 1.0 in Table 2, identify the shell check for the class 4 tube in section 5.3 "
         "and correct the EN 1993-1-1 equation references. The calculated utilisations are unchanged."
     ),
+}, {
+    "revision": "O", "date": "2026-12-29",
+    "change": (
+        "Separate API tension ratios from E301 stresses when comparing fatigue results. "
+        "Record Morison shears and their ratios to 13 significant digits for reproducible reports."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
@@ -180,6 +186,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MOD
     "src/digitalmodel/cathodic_protection/f103_tables.py",
     "tests/code_sensitivity/test_bracelet_anode_codes.py",
     "tests/code_sensitivity/test_morison_codes.py",
+    "tests/reporting/test_code_sensitivity_morison_report_7108.py",
     "src/digitalmodel/hydrodynamics/fender_design.py",
     "src/digitalmodel/hydrodynamics/berthing_energy.py",
     "tests/code_sensitivity/test_berthing_energy_codes.py",
@@ -452,8 +459,11 @@ def calculate_splash():
 
     module, chosen = "splash_corrosion_allowance", SPLASH["chosen_code"]
     r = code_sensitivity(module, SPLASH["inputs"], chosen)
-    rows = [{k: c[k] for k in ("code", "value", "verdict", "ratio_to_chosen", "main_cause", "basis", "notes")}
-            | {"rate_mm_per_yr": c["steps"]["splash-zone corrosion rate"]["value"],
+    rows = [{k: c[k] for k in ("code", "value", "verdict", "ratio_to_chosen", "main_cause")}
+            | {"basis": ("Assumed for this example from corrosion_basis_register.yml. "
+                         f"The register records {c['basis']}"),
+               "notes": [f"Register {n}" if n.startswith("clause status") else n for n in c["notes"]],
+               "rate_mm_per_yr": c["steps"]["splash-zone corrosion rate"]["value"],
                "coating_credit_yr": c["steps"]["coating credit"]["value"]} for c in r["codes"]]
     sweep = []
     for life, coating in SPLASH["sweep"]:
@@ -737,9 +747,14 @@ def calculate_mooring_fatigue():
              "cycles_to_failure": "cycles to failure", "miner_damage": "Miner damage over the service life",
              "fatigue_safety_factor": "fatigue safety factor"}
 
+    # Table 25 reports each code's own load variable and intercept. The API
+    # ratio and T-N intercept have different units from their E301 counterparts.
+    api_names = names | {"load_variable": "tension range ratio", "curve_intercept": "T-N curve intercept"}
+
     def rows(result):
         return [{k: r[k] for k in ("code", "value", "verdict", "ratio_to_chosen", "main_cause", "notes")}
-                | {k: (r["steps"] or {}).get(step, {}).get("value") for k, step in names.items()}
+                | {k: (r["steps"] or {}).get(step, {}).get("value") for k, step in
+                   (api_names if r["code"] == "API RP 2SK (2005)" else names).items()}
                 for r in result["codes"]]
 
     def block(result):
@@ -1049,7 +1064,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a 60 t bollard pull and a 150 t towline, the three class rules held by <code>tug.towline</code> require {d20['value']:.3f} t (DNVGL-RU-SHIP 2020, the chosen code), {d10['value']:.3f} t (DNV 2010) and {ab['value']:.3f} t (ABS 2014). The spread is {data['spread_ratio']:.4f} and DNV 2010 is the most onerous. The 150 t line falls short by {d10['value'] - i['selected_mbl_t']:.3f} t under DNV 2010. Its margins under DNV 2020 and ABS are +{i['selected_mbl_t'] - d20['value']:.3f} t and +{i['selected_mbl_t'] - ab['value']:.3f} t. The cause is the class factor alone, since the design load is the same 60 t in every rule. Unrounded results agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [H, S, T].</p>
-<p>For a 25-year carbon-steel structure with a thin coating and an {provided:.3f} mm splash-zone allowance, NORSOK M-001 (the chosen code) requires {nk['value']:.3f} mm. The DNV-OS-J101 rate bounds require {jl['value']:.3f} mm (0.3 mm/yr) and {jh['value']:.3f} mm (0.5 mm/yr). The allowance passes NORSOK and the lower bound and fails the upper bound by {jh['value'] - provided:.3f} mm. The spread is {sp['spread_ratio']:.4f} and the main cause is the corrosion rate [H, S, T].</p>
+<p>Under the assumed splash-zone rules from <code>corrosion_basis_register.yml</code>, a 25-year thin-coated steel structure gives {nk['value']:.3f} mm for NORSOK M-001 and, at the DNV-OS-J101 rate bounds, {jl['value']:.3f} mm (0.3 mm/yr) and {jh['value']:.3f} mm (0.5 mm/yr). The {provided:.3f} mm allowance meets the first two estimates and falls short of the upper bound by {jh['value'] - provided:.3f} mm. The spread is {sp['spread_ratio']:.4f} and the main cause is the corrosion rate [H, S, T].</p>
 <p>For a {ti['outside_diameter_mm']:.0f} x {ti['wall_thickness_mm']:.3f} mm S355 tube with a {ti['effective_length_m']:.0f} m effective length and {ti['axial_force_kn']:.0f} kN unfactored, API RP 2A-WSD 3.2.2 (the chosen code) gives a unity check of {api['value']:.4f}, a fail. EN 1993-1-1 6.3.1.2 on curve a, with a load factor of 1.35 and gamma_M1 = 1.0, gives {ec3['value']:.4f}, a pass. The spread is {tb['spread_ratio']:.4f} and API RP 2A-WSD is the most onerous. The first differing step that is not an intermediate result is the safety or partial resistance factor (1.912 against 1.0); the column strength over yield also differs (0.607 against 0.497) [H, S, T].</p>
 <p>For a {li['gross_mass_t']:.0f} t offshore lift on one lift point with a {li['net_area_mm2']:.0f} mm2 net section in S355, DNV 2.7-3 R60 (the chosen code) gives a net-section utilisation of {ld['value']:.4f}, a fail. DNVGL-ST-N001 gives {ln['value']:.4f} and API RP 2A-WSD {la['value']:.4f}, both passes. The spread is {lf['spread_ratio']:.4f} and DNV 2.7-3 is the most onerous. The main cause is the total load factor on the static load ({ld['total_factor']:.3f} against {ln['total_factor']:.3f} and {la['total_factor']:.3f}); the stress limit over yield also differs (0.850, 0.870 and 0.600) [H, S, T].</p>
 <p>For a {bi['displacement_t']:,.0f} t ({bi['dwt_t']:,.0f} DWT) bulk carrier at an open berth with a keel clearance of 0.3 of the draught and first contact at the quarter point, PIANC WG33 (2002) (the chosen code) needs a fender rated energy of {bp['value']:.3f} kNm. The other methods need {bw['value']:.3f} (WG211), {bb['value']:.3f} (BS 6349-4), {be['value']:.3f} (EAU 2012), {bo['value']:.3f} (ROM 2.0-11) and {bu['value']:.3f} kNm (UFC 4-152-01). A {bi['fender_rated_energy_knm']:.0f} kNm fender passes four and fails WG211 and EAU. The spread is {bf['spread_ratio']:.4f} and EAU 2012 is the most onerous. The berthing velocity is the main cause for four methods and the added mass factor for UFC [H, S, T].</p>
@@ -1069,8 +1084,8 @@ nav a {{ margin-right: 1em; }}
 <tr><td>DNV Rules for Classification of Ships Pt.5 Ch.7 Sec.2 D104 (January 2010) factor</td><td>3.0 below 40 t; 3.64 - 0.8 BP/50 up to 90 t; 2.2 above</td><td>-; BP in t</td><td>[S] tug.towline</td></tr>
 <tr><td>ABS Steel Vessels Under 90 m (2014) 5-11-1/9.3 factor</td><td>2.0 (discretionary reduction above 51 tf not applied)</td><td>-</td><td>[S] tug.towline</td></tr>
 <tr><td>Splash case: design life; coating; provided allowance</td><td>{sp['inputs']['design_life_yr']:.1f}; {esc(sp['inputs']['coating'])}; {provided:.3f}</td><td>yr; -; mm</td><td>[H]</td></tr>
-<tr><td>NORSOK M-001 Rev. 4 (2004) 4.3.4 splash allowance for structures</td><td>(design life - X) x 0.4 above 17.5 years, X = 5 (thin) or 10 (thick); thin coating at least 5</td><td>mm; yr</td><td>[S] corrosion_basis_register.yml</td></tr>
-<tr><td>DNV-OS-J101 (2007) Sec. 11 B200 splash-zone rate, North Sea</td><td>0.3 to 0.5, times the design life less coating_credit_yr (0 here)</td><td>mm/yr</td><td>[S] corrosion_basis_register.yml</td></tr>
+<tr><td>NORSOK M-001 Rev. 4 (2004) 4.3.4 splash allowance for structures</td><td>(design life - X) x 0.4 above 17.5 years, X = 5 (thin) or 10 (thick); thin coating at least 5</td><td>mm; yr</td><td>[S] assumed from corrosion_basis_register.yml</td></tr>
+<tr><td>DNV-OS-J101 (2007) Sec. 11 B200 splash-zone rate, North Sea</td><td>0.3 to 0.5, times the design life less coating_credit_yr (0 here)</td><td>mm/yr</td><td>[S] assumed from corrosion_basis_register.yml</td></tr>
 <tr><td>Tube case: outside diameter; wall; effective length; yield; axial force (unfactored)</td><td>{ti['outside_diameter_mm']:.1f}; {ti['wall_thickness_mm']:.3f}; {ti['effective_length_m']:.1f}; {ti['yield_strength_mpa']:.1f}; {ti['axial_force_kn']:.1f}</td><td>mm; mm; m; MPa; kN</td><td>[H]</td></tr>
 <tr><td>Tube defaults for Young's modulus, EN 1993-1-1 load factor, buckling curve and gamma_M1</td><td>210000, 1.35, auto, 1.0</td><td>MPa, -, -, -</td><td>[S] tubular_column.INPUTS</td></tr>
 <tr><td>API RP 2A-WSD (21st edition) 3.2.2, Eq. 3.2.2-1 and 3.2.2-2</td><td>Fa = [1 - (KL/r)^2 / (2 Cc^2)] Fy / FS, FS = 5/3 + 3/8 (KL/r)/Cc - (KL/r)^3 / (8 Cc^3), Cc = (2 pi^2 E / Fy)^0.5 for KL/r below Cc; 12 pi^2 E / (23 (KL/r)^2) above</td><td>MPa</td><td>[S] jacket_topside.member_checks</td></tr>
@@ -1084,7 +1099,7 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Berth case: displacement; DWT; LBP; beam; draught at berthing; water depth; first contact from the bow; fender rated energy</td><td>{bi['displacement_t']:.1f}; {bi['dwt_t']:.1f}; {bi['lbp_m']:.1f}; {bi['beam_m']:.1f}; {bi['draft_m']:.1f}; {bi['water_depth_m']:.1f}; {bi['contact_x_from_bow_m']:.1f}; {bi['fender_rated_energy_knm']:.1f}</td><td>t; t; m; m; m; m; m; kNm</td><td>[H]</td></tr>
 <tr><td>Berth defaults: ship type; berthing angle; Brolsma curve; structure; fender deflection; condition; tugs; berthings a year; consequence class; CoV of displacement; contact; abnormal factor position</td><td>bulk; 0; b; open; 1.0; moderate; yes; 100; B; low; single; smallest</td><td>-; deg; -; -; m; -; -; 1/yr; -; -; -; -</td><td>[S] berthing.INPUTS</td></tr>
 <tr><td>PIANC WG33 (2002) 4.2.4: Cb = M / (rho L B T), K = (0.19 Cb + 0.11) L, Ce = (K^2 + R^2 cos^2 phi) / (K^2 + R^2); 4.2.5 Cm 1.8 at KC/D 0.1 to 1.5 at 0.5, linear; Cs = Cc = 1.0; Table 4.2.5 bulk, smallest ships</td><td>rho 1.025; abnormal factor 1.75</td><td>t/m3; -</td><td>[S] berthing_energy, fender_design</td></tr>
-<tr><td>Brolsma curve b (PIANC 2002 at DWT, BS 6349-4 at displacement), as read in the vendor manuals</td><td>0.119 at 40,000; 0.110 at 50,000</td><td>m/s; t</td><td>[S] fender_design.BROLSMA_TABLE</td></tr>
+<tr><td>Brolsma curve b (PIANC 2002 and Ueda at DWT, BS 6349-4 at displacement), as read in the vendor manuals</td><td>0.119 at 40,000; 0.110 at 50,000</td><td>m/s; t</td><td>[S] fender_design.BROLSMA_TABLE</td></tr>
 <tr><td>BS 6349-4:2014: Vasco Costa Cm = 1 + 2 T / B; abnormal factor taken from PIANC 2002 (its own table not held)</td><td>1.75</td><td>-</td><td>[S] fender_design</td></tr>
 <tr><td>PIANC WG211 (2024), from the 2024 background papers: moderate velocity; gamma_Eref (moderate, CoV low, class B, single); gamma_n = 0.0605 ln n + 0.7207; gamma_m</td><td>0.15; 1.82; n = 100; 1.10</td><td>m/s; -; 1/yr; -</td><td>[S] fender_design.WG211_*</td></tr>
 <tr><td>EAU 2012 velocity, normal condition, digitized from a secondary source; abnormal factor of PIANC 2002</td><td>0.39 at 5,000 and 0.15 at 50,000 DWT, log-log; 1.75</td><td>m/s</td><td>[S] fender_design.EAU_VELOCITY</td></tr>
@@ -1116,8 +1131,8 @@ nav a {{ margin-right: 1em; }}
 <p>Design load: 60 t x dynamic factor 1.0 = 60 t for every rule. DNV 2020: Tb = 60 x 9.80665 = 588.399 kN, between 200 and 1000 kN, so K = 2.625 - 588.399 / 1600 = 2.257251. The required minimum breaking load is 60 x 2.257251 = 135.435 t, and 150 t is enough. DNV 2010: 60 t is between 40 and 90 t, so the factor is 3.64 - 0.8 x 60 / 50 = 2.680. It requires 160.800 t, and 150 t fails. ABS 2014: factor 2.0, 120.000 t required, pass [H].</p>
 <p>Comparison with DNV 2020 chosen: ratio 160.8 / 135.435 = 1.18729 for DNV 2010 and 120 / 135.435 = 0.88603 for ABS. Spread 160.8 / 120 = 1.34000, most onerous DNV 2010 (higher is more onerous). The only step that differs is the class factor; the design load is equal and is an intermediate result, so it cannot be the main cause. One code gives another verdict, so <code>verdict_changes</code> is {str(data['verdict_changes']).lower()} [H]. Lloyd's Register is listed as not comparable: "{esc(data['not_comparable'][0]['reason'])}" [S].</p>
 <h3>5.2 Splash-zone corrosion allowance</h3>
-<p>Design life 25 years, thin coating, no coating credit for DNV-OS-J101. NORSOK M-001: (25 - 5) x 0.4 = 8.000 mm, above the 5 mm thin-coating minimum, so the rate governs; the {provided:.3f} mm allowance passes. DNV-OS-J101 lower bound: 0.3 x 25 = 7.500 mm, pass. Upper bound: 0.5 x 25 = 12.500 mm, fail. With NORSOK chosen, the ratios are 7.5 / 8 = 0.93750 and 12.5 / 8 = 1.56250. The spread is 12.5 / 7.5 = 1.66667 and the upper bound is the most onerous (higher is more onerous). The first differing step is the corrosion rate, so it is the main cause; the coating credit also differs (5 against 0 years) [H].</p>
-<p>A thin coating at 17.5 years or less gives the NORSOK minimum, 5.000 mm, since (17.5 - 5) x 0.4 = 5.000 mm. A thick coating at 15 and 17.5 years has no NORSOK value, because the thick-coating minimum is not held. With NORSOK chosen the comparison then raises: "{esc(sp['thick_below_threshold'][0]['refusal'][:150])}..." [S].</p>
+<p>This example assumes the register values for a 25-year design life, thin coating and no DNV-OS-J101 coating credit. NORSOK M-001: (25 - 5) x 0.4 = 8.000 mm, above the 5 mm thin-coating minimum, so the rate governs; the {provided:.3f} mm allowance passes. DNV-OS-J101 lower bound: 0.3 x 25 = 7.500 mm, pass. Upper bound: 0.5 x 25 = 12.500 mm, fail. With NORSOK chosen, the ratios are 7.5 / 8 = 0.93750 and 12.5 / 8 = 1.56250. The spread is 12.5 / 7.5 = 1.66667 and the upper bound is the most onerous (higher is more onerous). The first differing step is the corrosion rate, so it is the main cause; the coating credit also differs (5 against 0 years) [H].</p>
+<p>A thin coating at 17.5 years or less gives the register's thin-coating minimum, 5.000 mm, since (17.5 - 5) x 0.4 = 5.000 mm. A thick coating at 15 and 17.5 years has no NORSOK value, because the thick-coating minimum is not held. With NORSOK chosen the comparison then raises: "{esc(sp['thick_below_threshold'][0]['refusal'][:150])}..." [S].</p>
 <h3>5.3 Tubular column in axial compression</h3>
 <p>Section: A = pi / 4 x (610^2 - 570^2) = 37070.8 mm2, r = ((610^2 + 570^2) / 16)^0.5 = 208.716 mm, KL/r = 20000 / 208.716 = 95.824. Axial stress 4500 kN / A = 121.389 MPa. API RP 2A-WSD: Cc = (2 pi^2 x 210000 / 355)^0.5 = 108.06, so Eq. 3.2.2-1 applies (KL/r below Cc). With KL/r / Cc = 0.88677, the column strength over yield is 1 - 0.88677^2 / 2 = 0.60682. The safety factor is 5/3 + 3/8 x 0.88677 - 0.88677^3 / 8 = 1.91204, so Fa = 0.60682 x 355 / 1.91204 = 112.665 MPa. The unity check is 121.389 / 112.665 = 1.0774, a fail. D/t = 30.5 is below 60, so Fy is not reduced for local buckling [H].</p>
 <p>EN 1993-1-1: lambda = 95.824 / (pi x (210000 / 355)^0.5) = 95.824 / 76.409 = 1.25409. On curve a, Phi = 0.5 x [1 + 0.21 x (1.25409 - 0.2) + 1.25409^2] = 1.39705 and chi = 1 / (1.39705 + (1.39705^2 - 1.25409^2)^0.5) = 0.49685. N_b,Rd = 0.49685 x 37070.8 x 355 / 1.0 = 6538.7 kN against N_Ed = 1.35 x 4500 = 6075 kN: utilisation 0.9291, a pass. d/t = 30.5 is within the class 3 limit 90 x 235 / 355 = 59.58. With API chosen the ratio is 0.9291 / 1.0774 = 0.86232 and the spread is 1.15966 [H].</p>
@@ -1126,7 +1141,7 @@ nav a {{ margin-right: 1em; }}
 <p>Static load 40 x 9.81 = 392.400 kN on the one lift point. DNVGL-ST-N001: dynamic factor 1 + 0.25 x (100 / 40)^0.5 = 1.395285, skew 1.0, consequence 1.3 and load factor 1.3 give 2.358031; design tension 925.291 kN, stress 925.291 kN / 4000 mm2 = 231.323 MPa against 355 / 1.15 = 308.696 MPa, utilisation 0.7494, a pass. DNV 2.7-3 R60: design factor 1.4 + 0.8 x (50 / 40)^0.5 = 2.294427 and single lift-point factor 1.4 give 3.212198; 1260.467 kN, 315.117 MPa against 0.85 x 355 = 301.750 MPa, utilisation 1.0443, a fail. API RP 2A-WSD: lift-point factor 2.0; 784.800 kN, 196.200 MPa against 0.6 x 355 = 213.000 MPa, utilisation 0.9211, a pass [H].</p>
 <p>With DNV 2.7-3 chosen the ratios are 0.7494 / 1.0443 = 0.71757 (N001) and 0.9211 / 1.0443 = 0.88205 (API); the spread is 1.0443 / 0.7494 = 1.39359. The first differing step that is not an intermediate result is the total load factor, so it is the main cause. Two codes give another verdict, so <code>verdict_changes</code> is {str(lf['verdict_changes']).lower()} [H]. The gross-mass sweep is in Table 15. The adapter refuses an unknown location ("{esc(lf['refusals']['location'][:110])}"), an unknown operational class ("{esc(lf['refusals']['operational_class'][:110])}") and a zero net area ("{esc(lf['refusals']['net_area_mm2'][:110])}") [S].</p>
 <h3>5.5 Fender energy for one design ship</h3>
-<p>Hull: Cb = 50,000 / (1.025 x 190 x 32.2 x 11) = 0.724843 and K = (0.19 x 0.724843 + 0.11) x 190 = 47.067 m. The contact is 47.5 m from the bow, 47.5 m forward of mid-LBP, so R = (47.5^2 + 16.1^2)^0.5 = 50.154 m. At a berthing angle of 0 the component of R along the velocity is the half beam, 16.1 m, and Ce = (47.067^2 + 16.1^2) / (47.067^2 + 50.154^2) = 0.523067. The keel clearance is (14.3 - 11) / 11 = 0.3 of the draught, so Cm = 1.8 - 0.3 x (0.3 - 0.1) / 0.4 = 1.650. The berth is open, so Cs = Cc = 1.0 [H].</p>
+<p>Hull: Cb = 50,000 / (1.025 x 190 x 32.2 x 11) = 0.724843 and K = (0.19 x 0.724843 + 0.11) x 190 = 47.067 m. The contact is 47.5 m from the bow, 47.5 m forward of mid-LBP, so R = (47.5^2 + 16.1^2)^0.5 = 50.154 m. At a berthing angle of 0 the component of R along the velocity is the half beam, 16.1 m, and Ce = (47.067^2 + 16.1^2) / (47.067^2 + 50.154^2) = 0.523067. The keel clearance is (14.3 - 11) / 11 = 0.3 of the draught, so Cm = 1.8 - 0.3 x (0.3 - 0.1) / 0.4 = 1.650. The open berth gives Cc = 1.0. PIANC 2002 uses the default fender softness factor Cs = 1.0. ROM gives the same Cs here because the fender deflection is 1.0 m and the ship length is 190 m [S, H].</p>
 <p>PIANC WG33 (2002): v = 0.119 m/s (curve b at 40,000 DWT, a table row). E = 0.5 x 50,000 x 0.119^2 x 1.650 x 0.523067 = 305.545 kNm, and x 1.75 = 534.704 kNm. Ueda, the same method with Cm = 1 + pi x 11 / (2 x 0.724843 x 32.2) = 1.740308, gives 563.969 kNm. BS 6349-4: v = 0.110 m/s (curve b at 50,000 t displacement), Cm = 1 + 2 x 11 / 32.2 = 1.683230; E = 266.334 kNm, and x 1.75 = 466.084 kNm. PIANC WG211: v = 0.15 m/s; E = 485.471 kNm; gamma_E = 1.82 x (0.0605 x ln 100 + 0.7207) = 1.82 x 0.999313 = 1.818749, so 882.951 kNm; over gamma_m the fender needs 1.1 x 882.951 = 971.246 kNm [H].</p>
 <p>EAU 2012: v = 0.39 x (0.15 / 0.39)^(ln 8 / ln 10) = 0.164553 m/s; E = 584.243 kNm, and x 1.75 = 1022.426 kNm. ROM 2.0-11: v = 0.15 m/s; with Cg = 0.95, E = 461.198 kNm; the accidental factor is 1.50 x 1.00 (tugs) x 1.00 (v above 0.10 m/s) x 1.00 (300 calls a year or fewer) = 1.50, so 691.797 kNm. UFC 4-152-01: 50,000 t = 49,210.3 LT, so v = 0.41 x (0.35 / 0.41)^0.968836 = 0.351730 ft/s = 0.107207 m/s. Ce = 47.067^2 / (47.5^2 + 47.067^2) = 0.495420 and Cg = 0.95 (contact at the quarter point). The berthing coefficient 0.495420 x 0.95 = 0.470649 is below 0.6, so F = 1.5 x 0.470649 = 0.705973. Then C_M0 = 1.3 + 1.5 x 11 / 32.2 = 1.812422, C_m1 = 0.705973 x (12.4 x (11 / 32.2)^0.3 - 50 x 11 / 190) = 4.299044 and Cm = 1.812422 + (4.299044 - 1.812422) x (11 / 14.3)^3.5 = 2.805100. E = 379.345 kNm, and x 1.5 = 569.017 kNm. IS 4651-3: v = 0.20 m/s, Cm = 1.683230, Ce = (1 + 0) / (1 + (47.5 / 47.5)^2) = 0.5 and Cs = 0.9, so 757.453 kNm with no abnormal factor [H].</p>
 <p>With PIANC 2002 chosen, the ratios are 1.8164 (WG211), 0.8717 (BS 6349-4), 1.9121 (EAU), 1.2938 (ROM) and 1.0642 (UFC). The spread is 1022.426 / 466.084 = 2.1937. Against a {bi['fender_rated_energy_knm']:.0f} kNm fender, WG211 and EAU fail and the other four pass, so <code>verdict_changes</code> is {str(bf['verdict_changes']).lower()}. The berthing velocity differs most for WG211, BS 6349-4, EAU and ROM, and the added mass factor for UFC (2.805 against 1.650), so these are the main causes. Ueda and IS 4651-3 are shown and not compared [H]. The water-depth sweep is in Table 17.</p>
@@ -1168,9 +1183,9 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Bollard pull [t]</th>{"".join(f"<th>{esc(c)} [t]</th>" for c in labels)}<th>Spread</th><th>Lowest</th><th>Most onerous</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 9. Required minimum breaking load over bollard pull, dynamic factor 1.0. The DNV 2010 factor is continuous at 40 t (3.0) and 90 t (2.2).</p>
 <table><thead><tr><th>Code</th><th>Rate [mm/yr]</th><th>Coating credit [yr]</th><th>Required allowance [mm]</th><th>{provided:.3f} mm allowance</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{splash_rows}</tbody></table>
-<p class="caption">Table 10. Splash-zone allowance at a 25-year design life, thin coating, NORSOK M-001 chosen.</p>
+<p class="caption">Table 10. Assumed splash-zone rules at a 25-year design life, thin coating, NORSOK M-001 chosen.</p>
 <table><thead><tr><th>Design life [yr]</th><th>Coating</th>{"".join(f"<th>{esc(c)} [mm]</th>" for c in splash_labels)}<th>Spread</th><th>Most onerous</th></tr></thead><tbody>{splash_sweep}</tbody></table>
-<p class="caption">Table 11. Required splash-zone allowance over design life; DNV-OS-J101 does not depend on the coating input.</p>
+<p class="caption">Table 11. Splash-zone allowance under the assumed rules. The DNV-OS-J101 calculation uses the same credit for both coatings.</p>
 <table><thead><tr><th>Code</th><th>KL/r [-]</th><th>Column strength over yield [-]</th><th>Safety or partial factor [-]</th><th>Load factor [-]</th><th>Axial stress [MPa]</th><th>Allowable or design stress [MPa]</th><th>Utilisation [-]</th><th>Verdict</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{tube_rows}</tbody></table>
 <p class="caption">Table 12. Tubular column at a 20 m effective length and 4500 kN unfactored, API RP 2A-WSD chosen.</p>
 <table><thead><tr><th>Effective length [m]</th>{"".join(f"<th>{esc(c)} [-]</th>" for c in tube_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{tube_sweep}</tbody></table>
@@ -1183,7 +1198,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 16. Fender rated energy needed for a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, quarter-point contact, PIANC WG33 (2002) chosen.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Keel clearance over draught [-]</th>{"".join(f"<th>{esc(c)} [kNm]</th>" for c in berth_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{berth_sweep}</tbody></table>
 <p class="caption">Table 17. Fender rated energy needed over water depth, draught 11 m, {bi['fender_rated_energy_knm']:.0f} kNm fender. The keel-clearance Cm of PIANC 2002, WG211, EAU and ROM falls from 1.8 to 1.5 between 0.1 and 0.5; BS 6349-4 does not depend on depth; the UFC Cm falls with (T/d)^3.5.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>The <a href="results.json">result file</a> records Morison shears and their ratios to 13 significant digits to keep numerical integration roundoff out of the report. The calculation retains full precision.</p>
 <table><thead><tr><th>Code</th><th>u<sub>m</sub> [m/s]</th><th>F<sub>k</sub> [-]</th><th>Blockage [-]</th><th>KC [-]</th><th>Re [-]</th><th>C<sub>d</sub> [-]</th><th>C<sub>m</sub> [-]</th><th>Drag only [N]</th><th>Inertia only [N]</th><th>Maximum base shear [N]</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{morison_rows}</tbody></table>
 <p class="caption">Table 18. Morison maximum base shear on a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s with 0.6 m/s current, DNV-RP-C205 chosen (revision G).</p>
 <table><thead><tr><th>Edition</th><th>i<sub>cm</sub> [A/m²]</th><th>f<sub>cm</sub> linepipe [-]</th><th>f<sub>cm</sub> field joint [-]</th><th>ε [Ah/kg]</th><th>u [-]</th><th>I<sub>cm</sub> [A]</th><th>I<sub>cf</sub> [A]</th><th>Net mass [kg]</th><th>180 kg</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{bracelet_rows}</tbody></table>
@@ -1213,9 +1228,10 @@ nav a {{ margin-right: 1em; }}
 <li>The lift_point adapter refuses an unknown location or operational class and a non-positive (or boolean, NaN or infinite) mass, net area or yield. It compares one lift point carrying the whole lift and net-section tension only. This revision found no defect in it [S].</li>
 <li><b>F8, fixed.</b> The C205 pure in-line screen in <code>viv_screening</code> withholds utilisation and verdict above K<sub>S</sub> 1.8. At damping 0.1 the shared K<sub>S</sub> is {vv['c205_il_damping_0_1']['characteristic_ks']:.4f}. The limit follows <code>viv_lock_in_bands</code>. The attribution to DNV-RP-C205 (October 2010) Sec. 9.6.3.2 is assumed [S, T].</li>
 <li><b>F7, fixed.</b> A ship outside one method's own table made the whole berthing comparison raise. A 2,400 DWT coaster is below the 5,000 DWT start of the EAU velocities. The runner now raises <code>NotAvailable</code> with the method's reason, so that method is listed and the others are compared. <code>check_inputs</code> refuses the case errors common to every method (no keel clearance, a first contact off the ship or on the far end) before any method runs, so they are never hidden as one unavailable method. A chosen method that cannot run the case still raises [S, T].</li>
-<li>The berthing adapter applies no coefficient of its own; each method keeps its own velocity, added mass and factor. The PIANC 2002 and BS 6349-4 velocities come from <code>navigation</code> and the others from <code>condition</code>, so the two inputs must describe the same approach. The UFC Cm reads the Cb in F as the berthing coefficient (the printed wording); the block-coefficient reading (F = 0.9 here) would change the UFC result and is not compared [S].</li>
+<li>The berthing adapter applies no coefficient of its own; each method keeps its own velocity, added mass and factor. The PIANC 2002, BS 6349-4 and Ueda velocities come from <code>navigation</code> and the others from <code>condition</code>, so the two inputs must describe the same approach. The UFC Cm reads the Cb in F as the berthing coefficient (the printed wording); the block-coefficient reading (F = 0.9 here) would change the UFC result and is not compared [S].</li>
 <li>The corroded_pipe adapter refuses a non-positive (or boolean, NaN or infinite) input, a defect as deep as the wall, a design factor above 1 and SMTS below SMYS. It withholds a B31G verdict past d/t 0.80. This revision found no defect in it [S].</li>
 <li>The mooring_line_fatigue adapter refuses an unknown component, a non-positive (or boolean, NaN or infinite) diameter, tension range, cycle rate or life, a mean load ratio outside [0, 1) and a d<sub>F</sub> outside [0, 1]. It applies one constant-amplitude block. This revision found no defect in it [S].</li>
+<li>NOT_EVALUATED: independent verification of NORSOK M-001 Rev. 4 (2004) 4.3.4 and DNV-OS-J101 (2007) Sec. 11 B200. The clause status in the splash results records the register's earlier check.</li>
 <li>NOT_EVALUATED: the API RP 2SK (2005) Table 3 constants, the ORQ breaking strength of API Spec 2F and the DNV-OS-E301 (2008/2009) Table F1 constants and F402 factor against the printed editions (held by <code>mooring_fatigue.curves</code> and the adapter; the editions were not reopened), the DNVGL-OS-E301 (2018) fatigue safety factor (not public), wire rope and connecting-link rows, fibre ropes, out-of-plane bending and variable-amplitude spectra.</li>
 <li>NOT_EVALUATED: the B31G flow stresses, bulging factors and the 0.80 limit against ASME B31G (2012), and F1 = 0.9, the 0.85 limit and the Part B equation against DNV-RP-F101 (2010) (held by <code>asset_integrity</code>; the editions were not reopened), RSTRENG, Part A partial factors, interacting or complex defects and combined loads.</li>
 <li>NOT_EVALUATED: the berthing coefficients against the PIANC WG33 (2002), WG211 (2024), BS 6349-4, EAU 2012, ROM 2.0-11, UFC 4-152-01 and IS 4651-3 texts (held by <code>hydrodynamics.fender_design</code>, partly from vendor manuals and background papers; the WG211 final guideline tables and the EAU 2012 text were not read), fender reaction, hull pressure and the catalogue fender factors.</li>
@@ -1230,11 +1246,11 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>, in <code>data/corrosion_basis_register.yml</code>, in <code>src/digitalmodel/lifting_lug/code_checks.py</code>, in <code>src/digitalmodel/hydrodynamics/fender_design.py</code> and in <code>src/digitalmodel/cathodic_protection/f103_tables.py</code>; digests below.</li>
+<li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>, in <code>src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml</code>, in <code>src/digitalmodel/lifting_lug/code_checks.py</code>, in <code>src/digitalmodel/hydrodynamics/fender_design.py</code> and in <code>src/digitalmodel/cathodic_protection/f103_tables.py</code>; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 <li>[P] <a href="https://www.steel-sci.com/assets/downloads/High-Strength-Steel-and-Execution-Guide-P432.pdf#page=38">SCI P432, Tables 3.4 and 3.5</a> gives the product strengths. <a href="https://spiral.imperial.ac.uk/server/api/core/bitstreams/9f261a97-7daf-4d7e-b9a5-47946385d64f/content#page=43">Meng and Gardner, Table 7</a> lists the EC3 curves by grade and production route.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 <h3>Continual improvement</h3>
 <p>Confirm the hot-finished product strength above 65.000 mm before extending named grade checks. Automatic selection at 430 MPa through 80.000 mm remains an assumption beyond that limit.</p>
@@ -1287,8 +1303,17 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 
 
 def build(output_dir):
-    """Write deterministic artifacts and bind their bytes in a manifest."""
+    """Write deterministic artifacts to a directory path and bind their bytes in a manifest."""
+    from digitalmodel.common import validate
+
     data = calculate()
+    # Quadrature varies by a few ulps across platforms. Round only the
+    # reported nonnegative shears and ratios, after all comparisons.
+    morison = data["morison"]
+    for row in [*morison["codes"], morison["lowest"], morison["highest"], morison]:
+        for key in ("value", "drag_only_n", "inertia_only_n", "ratio_to_chosen", "spread_ratio"):
+            if key in row:
+                row[key] = float(f"{validate.non_negative(key, row[key]):.13g}")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),

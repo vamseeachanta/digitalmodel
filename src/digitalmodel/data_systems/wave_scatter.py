@@ -374,6 +374,50 @@ def read_hourly_direction(path: str | Path) -> list[dict[str, Any]]:
                 for row in csv.DictReader(handle)]
 
 
+def paired_direction_hours(rows: Sequence[dict[str, Any]],
+                           direction_rows: Sequence[dict[str, Any]]
+                           ) -> list[tuple[dict[str, Any], float | None]]:
+    """Pair each hour of ``rows`` that holds Hs and Tp with its MWD, or ``None``.
+
+    The source checks shared by the catalogue (:func:`direction_distribution`)
+    and the sector fit (``hs_tp_fit.fit_hs_tp_record``). Accepted input: the
+    direction file lists exactly the hours of the Hs/Tp file, in order, each
+    hour once; an hour holds MWD only when it holds Hs and Tp (both come from
+    one record, so MWD in an hour without them means the files are from
+    different records). ``hs_m`` is ``None`` (missing) or a finite real at
+    or above zero, ``tp_s`` ``None`` or a finite real above zero (the domain of
+    :func:`record_summary`); ``mwd_deg`` is ``None`` (missing) or a finite real
+    in [0, 360] degrees. Booleans, masked values, NaN, time values, complex
+    values and text are refused (``digitalmodel.common.validate``).
+
+    Raises:
+        ValueError: hours that differ or repeat, or MWD in an hour without Hs and Tp.
+        TypeError or ValueError: a value outside the accepted domain.
+    """
+    hours = [r["time_utc"] for r in rows]
+    if hours != [r["time_utc"] for r in direction_rows]:
+        raise ValueError("direction file hours differ from the Hs/Tp file")
+    seen: set[Any] = set()
+    paired: list[tuple[dict[str, Any], float | None]] = []
+    for row, direction in zip(rows, direction_rows):
+        hour = row["time_utc"]
+        if hour in seen:
+            raise ValueError(f"duplicate direction timestamp {hour}")
+        seen.add(hour)
+        mwd = direction["mwd_deg"]
+        if mwd is not None:
+            mwd = validate.in_range(f"direction at {hour}", mwd, 0.0, 360.0)
+        if row["hs_m"] is None or row["tp_s"] is None:
+            if mwd is not None:
+                raise ValueError(f"an hour holds MWD without Hs and Tp ({hour}): "
+                                 "the direction file is of another record")
+            continue
+        validate.non_negative(f"hs_m at {hour}", row["hs_m"])
+        validate.positive(f"tp_s at {hour}", row["tp_s"])
+        paired.append((row, mwd))
+    return paired
+
+
 def direction_distribution(rows: Sequence[dict[str, Any]],
                            direction_rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     """Hs-by-direction-sector table of the hours that hold Hs, Tp and MWD.
@@ -381,19 +425,13 @@ def direction_distribution(rows: Sequence[dict[str, Any]],
     The direction file must list the same hours as the Hs/Tp file, and an hour
     may hold MWD only when it holds Hs and Tp (both come from one record).
     """
-    if [r["time_utc"] for r in rows] != [r["time_utc"] for r in direction_rows]:
-        raise ValueError("direction file hours differ from the Hs/Tp file")
     hs, deg, missing = [], [], 0
-    for row, direction in zip(rows, direction_rows):
-        if row["hs_m"] is None or row["tp_s"] is None:
-            if direction["mwd_deg"] is not None:
-                raise ValueError("an hour holds MWD without Hs and Tp")
-            continue
-        if direction["mwd_deg"] is None:
+    for row, mwd in paired_direction_hours(rows, direction_rows):
+        if mwd is None:
             missing += 1
             continue
         hs.append(row["hs_m"])
-        deg.append(direction["mwd_deg"])
+        deg.append(mwd)
     sectors = round(360.0 / DIRECTION_SECTOR_WIDTH_DEG)
     return {
         "basis": "mean_wave_direction_mwd_from_true_north",

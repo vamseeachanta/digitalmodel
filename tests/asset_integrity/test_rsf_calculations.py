@@ -28,6 +28,12 @@ class TestCalculateRSF:
         result = calculate_rsf(np.uint16(11), np.uint16(8), np.uint16(10))
         assert result["metal_loss_fraction"] == pytest.approx(-0.1)
 
+    @pytest.mark.parametrize("reading", [np.array(True), np.array("1")])
+    def test_nonnumeric_array_is_not_wall(self, reading):
+        # Neither a flag nor text establishes 1.000 in of measured wall.
+        with pytest.raises(ValueError, match="t_measured"):
+            calculate_rsf(reading, 0.5, 1.0)
+
     def test_numpy_flag_is_not_a_measurement(self):
         with pytest.raises(ValueError, match="t_measured"):
             calculate_rsf(np.bool_(True), 0.25, 1.0)
@@ -149,6 +155,14 @@ class TestCheckFFSLevel1:
         with pytest.raises(ValueError, match="outer_diameter_in"):
             check_ffs_level1(0.350, 0.150, 0.375, 1000.0, 65000, 0.0)
 
+    def test_strength_vector_cannot_pass_pressure(self):
+        # Scalar Barlow pressure = 2 * 52000 * 0.500 / 12 < 5000 psi.
+        with pytest.raises(ValueError, match="smys_psi"):
+            check_ffs_level1(0.5, 0.25, 0.5, 5000, np.array([52000], dtype=np.float16), 12)
+        scalar = check_ffs_level1(0.5, 0.25, 0.5, 5000, np.float16(52000), 12)
+        assert scalar["mawp_psi"] == pytest.approx(4333.333333)
+        assert scalar["acceptable"] is False
+
     def test_weld_efficiency_applied(self):
         """Weld efficiency factor scales MAWP linearly."""
         result_seamless = check_ffs_level1(
@@ -178,6 +192,13 @@ class TestRemainingLife:
     def test_invalid_inspection_datum(self, invalid):
         with pytest.raises(ValueError, match="reference_date"):
             remaining_life(0.5, 0.25, 0.01, reference_date=invalid)
+
+    def test_missing_timestamp_cannot_date_inspection(self):
+        import pandas as pd
+
+        # 0.250 / 0.010 = 25 years, but no inspection date can be projected.
+        with pytest.raises(ValueError, match="reference_date"):
+            remaining_life(0.5, 0.25, 0.01, reference_date=pd.NaT)
 
     def test_linear_model_years(self):
         """Linear model: remaining_years = margin / rate."""

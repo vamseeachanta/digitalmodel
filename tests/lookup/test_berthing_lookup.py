@@ -563,3 +563,53 @@ def test_build_script_refuses_unknown_table():
 def test_time_interval_is_not_a_cell_count():
     with pytest.raises(ValueError, match="max_cells"):
         bl.build_table("cs", max_cells=np.timedelta64(20, "ns"))
+
+
+@pytest.mark.parametrize("axis", [b"0.1", bytearray(b"0.1"), memoryview(b"0.1")])
+def test_encoded_deflection_is_not_a_grid(axis):
+    with pytest.raises(TypeError, match="fender_deflection_m"):
+        bl.build_table("cs", {"fender_deflection_m": axis})
+
+
+def test_lookup_keeps_velocity_squared_between_nodes():
+    t = bl.build_table("energy", dict(displacement_t=[10000], velocity_m_s=[0.2, 0.3],
+                                      ce=[1], cm=[1.5], cs=[1], cc=[1]), refine=False)
+    r = bl.lookup_energy(t, **(t.inputs_of(t[0]) | {"velocity_m_s": 0.25}))
+    # 0.5 * 10000 * 0.25² * 1.5 = 468.75 kNm, rated energy 1000 kNm.
+    assert r.trusted and r.flags["passes"] and r.flags["passes_tool"]
+    assert r.values == pytest.approx(dict(energy_knm=468.75, energy_tug_kj=468.75,
+                                         log10_energy=math.log10(468.75), utilisation=0.46875))
+
+
+def test_pianc_lookup_preserves_displacement_and_energy():
+    t = bl.build_table("pianc2002", dict(cb=[0.8], x_over_lbp=[0.5], berthing_angle_deg=[0],
+                                         kc_over_d=[0.3]), refine=False)
+    p = t.inputs_of(t[0]) | {"displacement_t": 55000, "velocity_m_s": 0.2}
+    r = bl.lookup_energy(t, **p)
+    # M = rho Cb L B T, L/B = 6.5, B/T = 2.5. Midships Ce = 1, Cm = 1.65.
+    draft = (55000 / (1.025 * 0.8 * 6.5 * 2.5**2)) ** (1 / 3)
+    assert r.trusted
+    assert r.values["draft_m"] == pytest.approx(draft)
+    assert r.values["lbp_m"] == pytest.approx(6.5 * 2.5 * draft)
+    assert r.values["energy_knm"] == pytest.approx(0.5 * 55000 * 0.2**2 * 1.65)
+    assert r.values["design_energy_knm"] == pytest.approx(1815 * 1.75)
+
+
+def test_pianc_lookup_near_midships_keeps_eccentricity():
+    t = bl.build_table("pianc2002", dict(cb=[0.8], x_over_lbp=[0.4, 0.5], berthing_angle_deg=[0],
+                                         kc_over_d=[0.3]), refine=False)
+    p = t.inputs_of(t[0]) | {"velocity_m_s": 0.3, "x_over_lbp": 0.45}
+    # Zero angle, lengths divided by LBP. K/L = 0.19 Cb + 0.11 and B/(2L) = 1/13.
+    q = (0.19 * 0.8 + 0.11)**2 + (1 / 13)**2
+    ce = q / (q + 0.05**2)
+    r = bl.lookup_energy(t, ["energy_knm"], **p)
+    assert r.trusted
+    assert r.values == pytest.approx({"energy_knm": 0.5 * 10000 * 0.3**2 * 1.65 * ce})
+
+
+def test_velocity_lookup_uses_log_log_curve_between_printed_rows():
+    t = bl.build_table("velocity", refine=False)
+    r = bl.lookup_energy(t, ["v_e"], size_t=1500)
+    # Condition e, 1000 and 2000 t rows. Linear in log(size) and log(velocity).
+    assert r.trusted
+    assert r.values["v_e"] == pytest.approx(0.865 * (0.726 / 0.865)**math.log2(1.5))

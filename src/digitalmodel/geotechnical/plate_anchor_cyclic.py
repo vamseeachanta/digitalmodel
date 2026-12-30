@@ -127,8 +127,10 @@ def characteristic_cyclic_loading_factor(
     Domain: 0 <= Td,mean <= Td, Td > 0 (kN); Neqv >= 1; Ucy0 > 0; OCR >= 1.
     The fixed-point iteration of the RP is tried first; if a trial leaves [0, 1] or it
     does not converge, a bisection on [0, 1] finds the root of x = (Td,mean / Td) Ucy(x).
-    Raises ValueError when no root lies in [0, 1] (Eq. (3.11) is fitted there only);
-    the result is then not established.
+    Raises ValueError when g(x) = x - (Td,mean / Td) Ucy(x) has the same sign at 0 and 1:
+    [0, 1] (where Eq. (3.11) is fitted) then holds no root or more than one, the RP gives
+    no rule to choose, and the result is not established. A sign change is solved by
+    bisection; uniqueness of that root is not checked.
     """
     td = positive("design_tension_kn", design_tension_kn)
     td_mean = non_negative("design_mean_tension_kn", design_mean_tension_kn)
@@ -157,8 +159,12 @@ def characteristic_cyclic_loading_factor(
         solver = "bisection on [0, 1] after the fixed-point iteration left the range"
         low, high = 0.0, 1.0
         if high - ratio * ucy_at(high) < 0.0:
-            raise ValueError("no tau_a / su,D in [0, 1] satisfies Eqs. (3.18)-(3.19): Ucy is "
-                             "not established outside the fitted range of Eq. (3.11)")
+            # g(0) and g(1) share a sign: [0, 1] holds no root or an even number of roots
+            # (two found in #7320). The RP gives no rule for choosing one, so none is chosen.
+            raise ValueError("g(x) = x - (Td,mean / Td) Ucy(x) has the same sign at "
+                             "tau_a / su,D = 0 and 1, so [0, 1] holds no root or more than one "
+                             "of Eqs. (3.18)-(3.19); the RP gives no rule to choose a root and "
+                             "Ucy is not established")
         for iteration in range(iteration + 1, iteration + 201):
             mid = 0.5 * (low + high)
             if mid - ratio * ucy_at(mid) < 0.0:
