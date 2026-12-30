@@ -853,7 +853,7 @@ def test_imputed_cells_do_not_complete_a_measured_profile(assess_scan):
     assert result["blank_fill_changes_no_result"]
 
 
-@pytest.mark.parametrize("key,value", [("decision", "escalate"), ("sufficiency_status", "TAKE_MORE")])
+@pytest.mark.parametrize("key,value", [("decision", "accept"), ("sufficiency_status", "TAKE_MORE")])
 def test_fill_check_includes_disposition(assess_scan, monkeypatch, key, value):
     from scripts.ffs import c3_measured_grid_assessment as c3
 
@@ -901,15 +901,19 @@ def test_adaptation_uses_assessment_rate_and_input_digest(tmp_path):
 def test_article_distinguishes_pressure_factors_from_capacity():
     note = (ARTICLE / "method-and-data.md").read_text().split("5. DNV-RP-F101,")[1].split("\n6.")[0]
     assert "capacity" in note and "January 2015" in note
-    assert "October 2010" in note and "8.2" in note
-    assert "Section 8.2; that clause is assumed" in note
-    assert "Equivalence to January 2015 is also assumed" in note
+    assert "October 2010" in note and "§7.2" in note and "§8.2 Step 2" in note
+    assert "§4.2" in note and "§4.3.2 Step 2" in note
+    assert "0.9 × 0.72 = 0.648" in note
+    assert "assumed" not in note and "not available" not in note
     method = next(row for row in builder.evaluate(ROOT)["sections"][0]["strength"]["methods"]
                   if row["method"] == "DNV-RP-F101")
     assert method["allowable_pressure_psi"] == pytest.approx(0.648 * method["capacity_pressure_psi"])
 
 
-@pytest.mark.parametrize("cells", [[(254, 57)], [(254, 57), (250, 57)]])
+@pytest.mark.parametrize("cells", [
+    [(254, 57)], [(254, 57), (250, 57)],
+    [(254, 57), (253, 57)], [(254, 57), (253, 57), (252, 57)],
+])
 def test_missing_reading_beyond_the_loss_does_not_confirm_length(assess_scan, cells):
     grid, assess = assess_scan
     grid = grid.iloc[:255].copy()
@@ -920,11 +924,46 @@ def test_missing_reading_beyond_the_loss_does_not_confirm_length(assess_scan, ce
     assert "DEFECT_LENGTH_UNCONFIRMED" in result["applicability"]["flags"]
 
 
-def test_full_scan_length_bounded_by_measured_readings(assess_scan):
+def test_full_scan_gap_reaches_the_window_edge(assess_scan):
     grid, assess = assess_scan
+    assert grid.iloc[237:256, 59].isna().all()
+    assert grid.iloc[256, 59] == 19.854
     result = assess(grid)["measured"]
-    assert result["decision"] == "accept"
+    assert result["decision"] == "escalate"
+    assert "DEFECT_LENGTH_UNCONFIRMED" in result["applicability"]["flags"]
+    assert result["flaw_length_mm"] == pytest.approx(72)
     assert result["rsf"] == pytest.approx(0.934325, abs=1e-6)
+    assert result == json.loads((ARTICLE / "data/measured-grid-results.json").read_text())["measured"]
+
+
+def test_nominal_fill_cannot_hide_an_open_column(assess_scan):
+    grid, assess = assess_scan
+    # Only the end rows change. Both fills now present nominal ends to the screen.
+    grid.iloc[[239, 258], 57:64] = 22.225
+    grid.iloc[239, 59] = np.nan
+    result = assess(grid)["measured"]
+    assert result["decision"] == "escalate"
+    assert "DEFECT_LENGTH_UNCONFIRMED" in result["applicability"]["flags"]
+    assert all(not row["applicability_ok"] for row in result["methods"])
+    grid.iloc[239, 59] = 22.225
+    assert assess(grid)["measured"]["decision"] == "accept"
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_stacked_blanks_need_a_sound_reading_beyond_the_loss(reverse):
+    from scripts.ffs.c3_measured_grid_assessment import length_confirmed
+
+    window = np.full((4, 3), 22.0)
+    window[:2, 1] = np.nan
+    window[2, 1] = 15.0
+    scan = window[::-1] if reverse else window
+    assert not length_confirmed(scan)
+    # A sound reading in the same column closes the gap, even at the cutoff.
+    cutoff = 0.875 * 25.4 * 0.9  # 20.0025 mm, in the scan's conversion order
+    window[1, 1] = cutoff
+    assert length_confirmed(scan)
+    window[1, 1] = np.nextafter(cutoff, 0)
+    assert not length_confirmed(scan)
 
 
 def test_length_confirmed_input_domain():
@@ -934,6 +973,9 @@ def test_length_confirmed_input_domain():
     sound[1, 0] = 15.0
     assert length_confirmed(sound)
     assert length_confirmed(sound.astype(np.int32))
+    missing_column = sound.copy()
+    missing_column[:, 1] = np.nan
+    assert not length_confirmed(missing_column)
     gap = sound.copy()
     gap[0, 0] = np.nan
     assert not length_confirmed(gap)
@@ -945,6 +987,9 @@ def test_length_confirmed_input_domain():
                 np.array([[-1.0, 22.0], [15.0, 22.0], [22.0, 22.0]]),
                 np.array([[None, 22.0], [15.0, 22.0], [22.0, 22.0]]),
                 np.array([["22", "22"], ["15", "22"], ["22", "22"]]),
-                np.full((3, 2), np.timedelta64(1, "s"))):
+                np.full((3, 2), np.timedelta64(1, "s")),
+                np.full((3, 2), np.datetime64("2020-01-01")),
+                [[22], [np.bool_(True)], [22]], [[22], [False], [22]],
+                [[22], [np.timedelta64(1, "s")], [22]], [[22], ["bad"], [22]]):
         with pytest.raises((TypeError, ValueError)):
             length_confirmed(bad)

@@ -128,11 +128,10 @@ def length_confirmed(raw_mm):
     NaN marks an unmeasured cell; every other entry must be a finite reading
     of at least zero millimetres. Booleans, complex, time, text, masked and
     infinite entries are refused, and so is an object array, because its
-    None cells would read as blanks. At each end, every measured reading of the
-    end row must be at or above the flaw threshold, and each column whose
-    neighbouring row inside the run holds a measured flaw reading must hold a
-    measured reading in the end row. A reading elsewhere in the end row does
-    not stand in for the cell directly beyond the loss.
+    None cells would read as blanks. Each end row needs a measurement. In
+    every column the first and last measured readings must be at or above
+    the flaw threshold. If loss could continue through blanks beyond this
+    window, leave the calculated length unconfirmed.
     """
     if np.asarray(raw_mm).dtype == object:
         raise TypeError("raw_mm must be a numeric array; mark blanks with NaN")
@@ -142,11 +141,11 @@ def length_confirmed(raw_mm):
     measured = ~np.isnan(raw)
     non_negative_values("raw_mm readings", raw[measured])
     threshold = NOMINAL_WT_IN * MM_PER_IN * (1 - FLAW_LOSS)
-    for end, inner in ((0, 1), (-1, -2)):
-        if not measured[end].any() or (raw[end][measured[end]] < threshold).any():
-            return False
-        flaw_inside = measured[inner] & (np.where(measured[inner], raw[inner], np.inf) < threshold)
-        if (flaw_inside & ~measured[end]).any():
+    if not measured[0].any() or not measured[-1].any():
+        return False
+    for column, present in zip(raw.T, measured.T):
+        readings = column[present]
+        if not readings.size or readings[0] < threshold or readings[-1] < threshold:
             return False
     return True
 

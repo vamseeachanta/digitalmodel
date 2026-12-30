@@ -89,8 +89,10 @@
     "failure_mpa": 47.97935106155814,
     "allowable_psi": 5006.3415291085985,
     "allowable_mpa": 34.517518749322406,
-    "applicability_ok": true,
-    "flags": []
+    "applicability_ok": false,
+    "flags": [
+     "DEFECT_LENGTH_UNCONFIRMED"
+    ]
    },
    {
     "method": "Modified B31G",
@@ -98,8 +100,10 @@
     "failure_mpa": 48.81293537354458,
     "allowable_psi": 5093.320774696078,
     "allowable_mpa": 35.11721969319755,
-    "applicability_ok": true,
-    "flags": []
+    "applicability_ok": false,
+    "flags": [
+     "DEFECT_LENGTH_UNCONFIRMED"
+    ]
    },
    {
     "method": "RSTRENG",
@@ -107,8 +111,10 @@
     "failure_mpa": 48.83253061358088,
     "allowable_psi": 5095.3654139376695,
     "allowable_mpa": 35.131316988187685,
-    "applicability_ok": true,
-    "flags": []
+    "applicability_ok": false,
+    "flags": [
+     "DEFECT_LENGTH_UNCONFIRMED"
+    ]
    },
    {
     "method": "RSTRENG-2D",
@@ -116,8 +122,10 @@
     "failure_mpa": 48.83253061358088,
     "allowable_psi": 5095.3654139376695,
     "allowable_mpa": 35.131316988187685,
-    "applicability_ok": true,
-    "flags": []
+    "applicability_ok": false,
+    "flags": [
+     "DEFECT_LENGTH_UNCONFIRMED"
+    ]
    },
    {
     "method": "DNV-RP-F101",
@@ -125,16 +133,22 @@
     "failure_mpa": 51.97814781379015,
     "allowable_psi": 4885.136573943555,
     "allowable_mpa": 33.681839783336024,
-    "applicability_ok": true,
-    "flags": []
+    "applicability_ok": false,
+    "flags": [
+     "DEFECT_LENGTH_UNCONFIRMED"
+    ]
    }
   ],
   "applicability": {
-   "ok": true,
-   "flags": [],
-   "notes": []
+   "ok": false,
+   "flags": [
+    "DEFECT_LENGTH_UNCONFIRMED"
+   ],
+   "notes": [
+    "Loss reaches an axial grid boundary. Full defect length is unconfirmed. Engineering review is required."
+   ]
   },
-  "decision": "accept",
+  "decision": "escalate",
   "sufficiency_status": "SUFFICIENT"
  },
  "synthetic_section_a": {
