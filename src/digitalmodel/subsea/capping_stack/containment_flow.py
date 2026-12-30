@@ -306,6 +306,8 @@ PEAK_GRID_HALVINGS = 4
 # 2L/a acoustic round trip spans 2*cells = 64 steps. Coarser grids can agree
 # while all of them miss a reflected peak between samples (review round 3).
 PEAK_MIN_CELLS = 32
+# Bound the cost of testing a lossless interval between two march samples.
+PEAK_SUBSTEPS = 64
 
 
 @dataclass(frozen=True)
@@ -367,11 +369,11 @@ def transient_shut_in(
         refine up to eightfold to sample every closure knot or reject the grid,
         then double cells to at least PEAK_MIN_CELLS (32, so 64 steps per 2L/a
         round trip). Two successive halvings must resolve both wellhead
-        characteristics and the peak within 0.1 % of the finer peak. A pass
-        requires room for both the grid change and the wave variation that
-        can return between samples. The latter follows lossless characteristic
-        transport and is only a screening estimate with Darcy losses. Withhold
-        unresolved results after four halvings. Cavitation is not modeled.
+        characteristics and the peak within 0.1 % of the finer peak. Returning
+        waves must also resolve the sampled peak to that tolerance at any
+        rating. A pass additionally reserves margin for the grid change and
+        wave variation. With Darcy losses the variation is a screening estimate.
+        Withhold unresolved results after four halvings. Cavitation is not modeled.
     """
     _validate_stages(time_s, openings, [0.0]*len(time_s))
     acoustic_speed = validate.positive("acoustic_speed", acoustic_speed)
@@ -408,6 +410,39 @@ def transient_shut_in(
         cells, dt = 2 * cells, dt / 2
     area = math.pi * float(well_inputs["bore_diameter"])**2 / 4
     impedance = float(well_inputs["column_density"]) * acoustic_speed / area
+
+    def lossless_peak_resolved() -> bool:
+        """Check suspect steps of the current grid using the validated lossless well."""
+        # Lossless waves travel unchanged between boundaries. Follow each
+        # suspect interval from the initial wave through all its returns.
+        head = (float(well_inputs["column_density"]) * float(well_inputs["gravity"])
+                * float(well_inputs["vertical_depth"]))
+        outlet = float(well_inputs["outlet_pressure"])
+        reservoir = float(well_inputs["reservoir_pressure"])
+        for start in np.unique((uncertain - 1) % round_trip_steps):
+            ticks = range(int(start), len(pressure) - 1, round_trip_steps)
+            left = reflected[start:-1:round_trip_steps].copy()
+            for part in range(1, PEAK_SUBSTEPS + 1):
+                incoming = initial.wellhead_pressure_pa + impedance * initial.flow_rate_m3_s
+                bound = 0.0
+                for k, tick in enumerate(ticks):
+                    time = (tick + part / PEAK_SUBSTEPS) * dt
+                    opening = _opening_at(time, time_s, openings)
+                    p, q = _choke_boundary(incoming, impedance, outlet, opening,
+                                           well_inputs["choke_capacity"])
+                    if p + bound > limit:
+                        return False
+                    if k + 1 == len(ticks):
+                        break
+                    # Carry the subinterval's excursion to the next return.
+                    right = p - impedance * q
+                    bound += abs(right - left[k])
+                    left[k] = right
+                    p, q = _formation_boundary(right, impedance, head, reservoir,
+                                               reverse_productivity, well_inputs["inflow"])
+                    incoming = p + impedance * q
+        return True
+
     previous = _well_march(initial, time_s, openings, acoustic_speed, cells, dt,
                            math.ceil(duration / dt), reverse_productivity,
                            rated_working_pressure, well_inputs)
@@ -430,8 +465,6 @@ def transient_shut_in(
         previous = finer
         if agreed < 2:
             continue
-        if not finer.peak_containment.is_contained:
-            return finer
 
         # A monotone formation can reverse the slope of the returning wave
         # without amplifying its excursion. At fixed opening the choke is
@@ -445,7 +478,20 @@ def transient_shut_in(
         for i in range(round_trip_steps + 1, len(pressure)):
             j = i - round_trip_steps
             excursion[i] = excursion[j] + abs(reflected[j] - reflected[j - 1])
-        if change <= rated_working_pressure - np.max(pressure + excursion):
+        upper = pressure + excursion
+        if finer.peak_containment.is_contained and change > rated_working_pressure - np.max(upper):
+            continue
+
+        # A generous rating (or a sampled failure) says nothing about peak
+        # accuracy. Check the same excursion against the peak tolerance.
+        limit = finer.peak_pressure_pa * (1 + PEAK_GRID_TOLERANCE)
+        uncertain = np.flatnonzero(upper > limit)
+        if not uncertain.size:
+            return finer
+        if well_inputs["friction_factor"] != 0:
+            continue  # Distributed losses require another full march.
+
+        if lossless_peak_resolved():
             return finer
     raise ValueError(
         "peak wellhead pressure is not grid-resolved after "

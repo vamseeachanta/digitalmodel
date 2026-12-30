@@ -453,3 +453,35 @@ def test_numpy_integer_cells_accepted():
                   rated_working_pressure=20e6, **transient_case())
     assert transient_shut_in(cells=np.int32(20), **common).peak_pressure_pa == (
         transient_shut_in(cells=20, **common).peak_pressure_pa)
+
+
+@pytest.mark.parametrize("rating", [7e6, 11e6])
+def test_unresolved_three_segment_reflection_is_withheld_at_any_rating(rating):
+    from digitalmodel.subsea.capping_stack.containment_flow import transient_shut_in
+
+    area = math.pi * 0.1**2 / 4
+
+    def supply(p):
+        x = (p - 1_961_330) / 1e6
+        rate = min((17.5 - x) / 3, 3 * (5 - x)) if x < 3.75 else 7.5 - x
+        return area * max(0, rate)
+
+    # Lossless characteristics in MPa. With p + Zq = 2.5 + 5, opening
+    # 7/8 sends 7.5 - 2*5*7/8 = -1.25 to the formation. At the turn,
+    # x = (9*5 - 17.5)/8 and Zq = x + 1.25. Their sum reaches the
+    # closed wellhead at 2L/a + (1/32)/8 = 2 + 1/256 seconds.
+    x = (9 * 5 - 17.5) / 8
+    expected = (2 * x + 1.25) * 1e6
+    inputs = dict(
+        time_s=[0, 1 / 32], openings=[1, 0], duration=2.125, acoustic_speed=1000,
+        reverse_productivity=area / 1e6, rated_working_pressure=rating,
+        reservoir_pressure=9_461_330, outlet_pressure=1e6, vertical_depth=200,
+        bore_length=1000, bore_diameter=0.1, column_density=1000,
+        gravity=9.80665, friction_factor=0, inflow=supply,
+        choke_capacity=lambda p: 5 * area * min(1, max(0, (p - 1e6) / 1e6)),
+    )
+    with pytest.raises(ValueError, match="not grid-resolved"):
+        transient_shut_in(cells=np.int32(32), **inputs)
+    result = transient_shut_in(cells=64, **inputs)
+    assert result.peak_pressure_pa == pytest.approx(expected)
+    assert result.peak_time_s == pytest.approx(2 + 1 / 256)
