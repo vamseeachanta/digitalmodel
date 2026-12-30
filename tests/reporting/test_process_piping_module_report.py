@@ -161,11 +161,14 @@ def assert_line_sizing_values(data):
     f1 = swamee_jain(50.0 * v1 * d / 1.2e-5, 4.5e-5 / d)
     dp1 = f1 * 1000.0 / d * 50.0 * v1 * v1 / 2
     g1 = ls["gas_low_drop"]
-    assert g1["method"] == "inlet_density"
+    assert g1["method"] == "isothermal"
     assert dp1 / 5e6 <= 0.10
-    assert g1["pressure_drop_pa"] == pytest.approx(dp1, **EXACT)
-    assert g1["outlet_pressure_pa_abs"] == pytest.approx(5e6 - dp1, **EXACT)
-    assert g1["velocity_m_s"] == pytest.approx(v1 * 5e6 / (5e6 - dp1), **EXACT)
+    outlet = g1["outlet_pressure_pa_abs"]
+    assert 5e6 > outlet > v1 * math.sqrt(50 * 5e6)
+    rhs = 50 * v1**2 * 5e6 * (f1 * 1000 / d + 2 * math.log(5e6 / outlet))
+    assert 5e6**2 - outlet**2 == pytest.approx(rhs, rel=1e-9)
+    assert g1["pressure_drop_pa"] == pytest.approx(5e6 - outlet, **EXACT)
+    assert g1["velocity_m_s"] == pytest.approx(v1 * 5e6 / outlet, **EXACT)
     # H12: Q 0.1 m3/s; inlet-density dp/p1 > 0.10, so the outlet satisfies
     # p1^2 - p2^2 = G^2 (p1/rho1) (R + 2 ln(p1/p2)), R = f L / D.
     v2 = 0.1 / (math.pi * d * d / 4)

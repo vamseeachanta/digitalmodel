@@ -29,7 +29,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Optional
+from typing import Mapping, Optional, Sequence
 
 import yaml
 
@@ -134,6 +134,8 @@ def _pressure_class(raw) -> int:
         value = int(raw)
     if type(value) is not int or value <= 0:
         raise ValueError(f"pressure class {raw!r} must be a positive integer such as 150")
+    if value not in (150, 300, 400, 600, 900, 1500, 2500):
+        raise ValueError(f"pressure class {value} is outside the B16.5 scope")
     return value
 
 
@@ -163,6 +165,10 @@ def rating_table_from_mapping(data: Mapping) -> RatingTable:
             raise ValueError(f"Class {pressure_class} row must be a mapping with temperatures_f and pressures_psig")
         if pressure_class in classes:
             raise ValueError(f"Class {pressure_class} is given twice")
+        for key in ("temperatures_f", "pressures_psig"):
+            values = row.get(key, [])
+            if isinstance(values, (str, bytes, bytearray)) or not isinstance(values, Sequence):
+                raise ValueError(f"Class {pressure_class} {key} must be an ordered sequence")
         temps = [_finite(t, f"Class {pressure_class} temperature") for t in row.get("temperatures_f", [])]
         pressures = [_finite(p, f"Class {pressure_class} pressure") for p in row.get("pressures_psig", [])]
         if not temps or len(temps) != len(pressures):
@@ -178,10 +184,18 @@ def rating_table_from_mapping(data: Mapping) -> RatingTable:
     return RatingTable(edition.strip(), lowest_row, str(group), source.strip(), dict(sorted(classes.items())))
 
 
+class _RatingLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(mapping) != len(node.value):
+            raise ValueError("duplicate rating table key")
+        return mapping
+
+
 def load_rating_table(path: str | Path) -> RatingTable:
     """Read and validate a user-supplied YAML rating table."""
     with open(path, encoding="utf-8") as handle:
-        data = yaml.safe_load(handle)
+        data = yaml.load(handle, Loader=_RatingLoader)
     if not isinstance(data, Mapping):
         raise ValueError(f"{path}: rating table must be a mapping")
     return rating_table_from_mapping(data)
@@ -253,6 +267,7 @@ def rated_pressure(
                 "minimum design metal temperature and its basis (for example the "
                 "B31.3 323.2.2 impact-test exemption)"
             )
+    if minimum_design_metal_temperature_f is not None:
         mdmt = _finite(minimum_design_metal_temperature_f, "minimum_design_metal_temperature_f")
         if not isinstance(minimum_temperature_basis, str) or not minimum_temperature_basis.strip():
             raise ValueError(

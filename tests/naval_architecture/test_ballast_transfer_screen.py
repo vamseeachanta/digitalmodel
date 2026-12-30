@@ -177,3 +177,13 @@ def test_cited_references_fail_closed(tanks, references, record, defect, trim):
     assert error.value.reason.startswith(
         "page_missing" if defect == "missing" else f"frontmatter_mismatch:{defect}"
     )
+
+
+def test_unsigned_transfer_lever():
+    import numpy as np
+
+    result = screen(TankState("A", np.uint16(80), 20, 100),
+                    TankState("B", np.uint16(20), 20, 100), trim=.30)
+    assert result.required_signed_t == pytest.approx(-30 * 100 / (20 - 80))
+    assert result.source_id == "A"
+    assert not result.capacity_feasible

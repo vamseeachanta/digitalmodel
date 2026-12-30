@@ -247,3 +247,30 @@ def test_hand_off_matches_direct_hydrotest_call(table):
     assert via == direct
     assert via.target_pressure_pa == pytest.approx(4.5e6)
     assert via.component_limit_satisfied
+
+
+def test_duplicate_yaml_rating(tmp_path):
+    path = tmp_path / "ratings.yaml"
+    path.write_text(TABLE_PATH.read_text().replace("300:", "150:"))
+    with pytest.raises(ValueError, match="duplicate"):
+        load_rating_table(path)
+
+
+@pytest.mark.parametrize("temp, minimum", [(0, 32), (100, 120)])
+def test_mdmt_governs_every_row(table, min_table, temp, minimum):
+    with pytest.raises(ValueError, match="below the stated"):
+        select_class(table if temp == 0 else min_table, 250, temp,
+                     minimum_design_metal_temperature_f=minimum, minimum_temperature_basis="design")
+
+
+def test_pressure_mapping_is_not_an_array():
+    data = _mapping()
+    data["classes"][150]["pressures_psig"] = {300: 230, 200: 260, 100: 285}
+    with pytest.raises(ValueError, match="pressures_psig"):
+        rating_table_from_mapping(data)
+
+
+def test_b16_5_scope_excludes_class_200():
+    with pytest.raises(ValueError, match="200"):
+        rating_table_from_mapping(_mapping(classes={200: {"temperatures_f": [100],
+                                                          "pressures_psig": [400]}}))

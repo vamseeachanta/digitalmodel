@@ -34,7 +34,8 @@ Limits (stated, not hidden)
 ---------------------------
 * Every compartment must lie inside the hull; :func:`hull_trimmed_box` guarantees it, a
   supplied mesh is trusted (its volume and bounds are checked against the hull, not its
-  shape).
+  shape). As in mesh_topology, overlapping compartment bounding boxes are refused
+  because separate interiors cannot be established by this screen. Shared faces are allowed.
 * Compartments flood freely to the external waterplane (open to the sea). Intermediate stages,
   cross-flooding time and air pockets are not modelled.
 * The deck and superstructure are whatever the hull mesh says; a downflooding point is
@@ -57,6 +58,7 @@ from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
 import numpy as np
+from scipy.optimize import minimize_scalar
 
 from .damage_stability_screening import (DamageCaseResult, DamageCriteria, DamageGZAnalysis,
                                          FloodedCompartment, damage_gz_analysis,
@@ -294,6 +296,12 @@ def body_below(body: ClosedBody, normal: Sequence[float], offset_m: float) -> Bo
     """Volume, centroid and waterplane of ``body`` below ``normal . p = offset_m``."""
     n = np.asarray(normal, float)
     d = float(offset_m)
+    if n.shape != (3,) or not np.isfinite(n).all() or not math.isfinite(d):
+        raise MeshContractError("plane normal and offset_m must be finite 3D plane coefficients")
+    length = math.hypot(*n)
+    if not length or not math.isfinite(length) or not math.isfinite(d / length):
+        raise MeshContractError("plane normal must have finite nonzero length and usable offset")
+    n, d = n / length, d / length
     eps = _SNAP_REL * body.scale_diag
     verts, faces, art, boundary, _ = _clip_keep_below(body.vertices, body.faces,
                                                       body.artificial, n, d, eps)
@@ -442,7 +450,7 @@ def _check_comps(hull: ClosedBody, comps) -> tuple[Compartment, ...]:
     names = set()
     lo, hi = hull.bounds
     tol = 1e-9 * hull.scale_diag
-    for c in comps:
+    for index, c in enumerate(comps):
         if not isinstance(c, Compartment):
             raise MeshContractError("compartments must be Compartment objects")
         if c.name in names:
@@ -451,6 +459,10 @@ def _check_comps(hull: ClosedBody, comps) -> tuple[Compartment, ...]:
         clo, chi = c.body.bounds
         if np.any(clo < lo - tol) or np.any(chi > hi + tol):
             raise MeshContractError(f"compartment {c.name!r} reaches outside the hull bounds")
+        for other in comps[:index]:
+            olo, ohi = other.body.bounds
+            if np.all(np.minimum(chi, ohi) - np.maximum(clo, olo) > tol):
+                raise MeshContractError(f"overlapping compartment bounds: {other.name!r}, {c.name!r}")
     if sum(c.body.volume_m3 for c in comps) > hull.volume_m3 * (1.0 + 1e-9):
         raise MeshContractError("compartment volumes exceed the hull volume")
     return comps
@@ -488,6 +500,8 @@ def float_damaged(
     """
     body = _as_body(hull)
     comps = _check_comps(body, compartments)
+    if not isinstance(free_trim, bool):
+        raise MeshContractError("free_trim must be a boolean")
     phi = math.radians(_check_heel(heel_deg))
     rho = _check_rho(rho_t_m3)
     lo, hi = body.bounds
@@ -695,11 +709,22 @@ def damaged_stability(
 
     # equilibrium: first crossing of GZ from negative to non-negative, or a stable upright
     eq_heel = eq_pos = None
-    if abs(gz[0]) <= tol_gz and gz[1] > 0.0:
+    # A coarse first step can lie beyond the angle of loll. Test the
+    # local restoring slope before accepting a zero upright lever.
+    balanced = abs(gz[0]) <= tol_gz
+    if balanced and gz[1] >= 0.0:
+        probe = min(0.01, heels[1] / 2)
+        near = solve(probe, start_of(upright))
+        if gz_of(near) < 0.0 or upright.gm_m(kg) <= 0.0:
+            # Retain the negative arm in the curve used for the survival check.
+            heels.insert(1, probe)
+            positions.insert(1, near)
+            gz.insert(1, gz_of(near))
+    if balanced and upright.gm_m(kg) > 0.0 and gz[1] > 0.0:
         eq_heel, eq_pos = 0.0, upright
     else:
         for j in range(len(heels) - 1):
-            if gz[j] < 0.0 <= gz[j + 1] or (j == 0 and abs(gz[0]) <= tol_gz and gz[1] >= 0.0):
+            if gz[j] < 0.0 <= gz[j + 1] or (j == 0 and balanced and gz[1] >= 0.0):
                 cache = {}
 
                 def f(mag, j=j):
@@ -727,15 +752,24 @@ def damaged_stability(
             continue
         ang = None
         for k in range(len(tab) - 1):
-            if fb[k] > 0.0 >= fb[k + 1]:
-                a, b = tab[k][0], tab[k + 1][0]
-                pk = tab[k][2]
+            a, b = tab[k][0], tab[k + 1][0]
+            start = start_of(tab[k][2])
 
-                def g(mag, pk=pk):
-                    return -solve(mag, start_of(pk)).freeboard_m(p_xyz)
+            def freeboard(mag):
+                return solve(mag, start).freeboard_m(p_xyz)
 
-                ang = _bracket_root(g, a, -fb[k], b, -fb[k + 1])
-                break
+            end = fb[k + 1]
+            if end > 0.0:
+                # An opening can immerse and emerge between dry endpoints.
+                low = minimize_scalar(freeboard, bounds=(a, b), method="bounded",
+                                      options={"xatol": _ROOT_TOL_DEG})
+                if not low.success:
+                    raise MeshContractError("opening freeboard minimum did not converge")
+                if low.fun > 0.0:
+                    continue
+                b, end = low.x, low.fun
+            ang = _bracket_root(lambda h: -freeboard(h), a, -fb[k], b, -end)
+            break
         openings.append(OpeningImmersion(pt.name, ang, fb_eq))
     immersed = [(o.immersion_deg, o.name) for o in openings if o.immersion_deg is not None]
     df_angle, df_name = min(immersed) if immersed else (None, None)
@@ -767,7 +801,10 @@ def evaluate_lost_buoyancy_case(
     """
     limit = result.downflooding_angle_deg
     if limit_angle_deg is not None:
-        limit = float(limit_angle_deg) if limit is None else min(limit, float(limit_angle_deg))
+        limit_angle_deg = float(limit_angle_deg)
+        if not math.isfinite(limit_angle_deg):
+            raise MeshContractError("limit_angle_deg must be finite")
+        limit = limit_angle_deg if limit is None else min(limit, limit_angle_deg)
     if result.equilibrium_heel_deg is None:
         analysis = DamageGZAnalysis(None, None, None, None, None, None,
                                     bool(wind_heeling_arm_m))
@@ -888,7 +925,10 @@ def added_weight_equilibrium_from_geometry(
             break
     else:
         raise MeshContractError(f"added-weight iteration did not converge in {max_iter} steps")
-    fsc = sum(fc.fsm_t_m for fc in flood) / w2
+    # Free communication removes inertia about the waterplane's flotation
+    # axis, including the parallel-axis terms and any shift of that axis.
+    net = _net_cut(body, comps, pos.plane_normal, pos.plane_offset_m)
+    fsc = rho * (pos.i_trans_m4 - net.i_trans) / w2
     gm_aw = pos.gm_m(kg2) - fsc
     return AddedWeightComparison(
         lost_buoyancy=lb, added_weight=pos, floodwater=tuple(flood), displacement_aw_t=w2,

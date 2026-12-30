@@ -365,8 +365,6 @@ def test_rebuild_preserves_fidelity_evidence(
         mesh_bbox=box,
         reference_bbox=reference,
         trim_bbox=reference,
-        overshoot={"x": 0.0},
-        trim_deviation={"x": 0.125} if reference_available else {},
     )
     kernel.return_value = replace(kernel.return_value, fidelity=fidelity)
     manifest = hi.ingest_3dm(
@@ -391,11 +389,68 @@ def test_rebuild_still_rejects_reference_box_overshoot(reader_fixture, tmp_path)
         kernel.return_value,
         fidelity=bt.TrimFidelity(
             mesh_bbox=box,
-            reference_bbox=box,
+            reference_bbox=(box[0], (5.875, 2.0, 2.0)),
             trim_bbox=box,
-            overshoot={"x": 0.125},
         ),
     )
     with pytest.raises(hi.NotWatertightError, match="trim boundaries were not honoured"):
         hi.ingest_3dm(source, tmp_path / "out", forward="+x", tessellate_breps=True)
     assert not (tmp_path / "out" / "hull_manifest.json").exists()
+
+
+def test_single_layer_name():
+    assert hi._normalise_layer_filter("Hull") == {"hull"}
+
+
+def test_missing_reference_is_unchecked():
+    evidence = bt._fidelity(((0, 0, 0), (10, 4, 2)), None, None)
+    assert evidence.within_reference_box is None
+    assert evidence.max_overshoot is None
+    assert "unchecked" in evidence.describe()
+
+
+def test_nonfinite_reference_cannot_establish_containment():
+    with pytest.raises(bt.BrepTessellationError):
+        bt._fidelity(((0, 0, 0), (10, 4, 2)), ((0, 0, 0), (float("nan"), 4, 2)), None)
+
+
+def test_direct_fidelity_derives_deviations():
+    reference = ((0, 0, 0), (9, 4, 2))
+    evidence = bt.TrimFidelity(((0, 0, 0), (10, 4, 2)), reference, reference)
+    assert evidence.max_overshoot == evidence.max_trim_deviation == 1
+    assert evidence.within_reference_box is False
+
+
+@pytest.mark.parametrize("knots", [[0] * 6, [0] * 4 + [1] * 3, [0] * 3 + [1] * 4 + [2] * 3])
+def test_degenerate_cubic_knots(knots):
+    with pytest.raises(bt.BrepTessellationError):
+        bt.knot_vector_to_occ(knots, 3)
+
+
+def test_knot_budget_precedes_kernel_rejection():
+    # OCCT 7.9 Geom_BSplineCurve and Geom_BSplineSurface constructors.
+    with pytest.raises(bt.BrepTessellationError, match="expected 9"):
+        bt._check_knot_budget([0, 1], [4, 4], 5, 3, "curve")
+    assert "OpenCASCADE rejects" in bt._check_knot_budget.__doc__
+
+
+@pytest.mark.parametrize("degree, expected", [(1, 4), (2, 2)])
+def test_trim_extremum_at_knot_or_inside_span(degree, expected):
+    pytest.importorskip("OCP")
+    from OCP.Geom import Geom_BSplineCurve
+    from OCP.gp import gp_Pnt
+    from OCP.TColgp import TColgp_Array1OfPnt
+    from OCP.TColStd import TColStd_Array1OfInteger, TColStd_Array1OfReal
+
+    poles = TColgp_Array1OfPnt(1, 3)
+    for i, y in enumerate([0, 4, 0], 1):
+        poles.SetValue(i, gp_Pnt(5 * (i - 1), y, 0))
+    params = [0, .5, 1] if degree == 1 else [0, 1]
+    knots = TColStd_Array1OfReal(1, len(params))
+    mult = TColStd_Array1OfInteger(1, len(params))
+    for i, u in enumerate(params, 1):
+        knots.SetValue(i, u)
+        mult.SetValue(i, 1 if u == .5 else degree + 1)
+    curve = Geom_BSplineCurve(poles, knots, mult, degree)
+    # Piecewise linear peak at u=.5, or quadratic y=8u(1-u).
+    assert bt._curve_bbox([curve])[1][1] == pytest.approx(expected, abs=1e-8)

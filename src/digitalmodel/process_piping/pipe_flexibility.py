@@ -50,7 +50,7 @@ from __future__ import annotations
 import math
 import sys
 from dataclasses import dataclass, field, replace
-from typing import Optional, Sequence
+from typing import Mapping, Optional, Sequence
 
 from numpy.ma import MaskError
 
@@ -229,6 +229,8 @@ def _power(name: str, base: float, exponent: int) -> float:
 
 def _leg_lengths(values: object) -> tuple[float, ...]:
     """Accept a nonempty, one-dimensional sequence of finite positive lengths in m."""
+    if isinstance(values, Mapping):
+        raise ValueError("leg_lengths_m cannot be a mapping")
     if isinstance(values, (str, bytes, bytearray)):
         raise ValueError(
             "leg_lengths_m must be a sequence of numbers, not a string"
@@ -281,14 +283,21 @@ def allowable_displacement_stress_range(
     eq. (1b) is never returned below eq. (1a).
 
     Sc, Sh and f are caller inputs: Sc and Sh from the material allowable at
-    the cold and hot condition, f the stress-range factor for the expected
-    number of equivalent full cycles.
+    the cold and hot condition (each capped at 138 MPa for displacement),
+    f the stress-range factor for the expected number of equivalent full cycles.
     """
     positive(
         cold_allowable_stress_pa=cold_allowable_stress_pa,
         hot_allowable_stress_pa=hot_allowable_stress_pa,
     )
-    _stress_range_factor(stress_range_factor)
+    stress_range_factor = _stress_range_factor(stress_range_factor)
+    if sustained_longitudinal_stress_pa is not None:
+        # Preserve rejection of an unrepresentable liberal input combination.
+        _normal("combined allowable", 1.25 * (float(cold_allowable_stress_pa)
+                                               + float(hot_allowable_stress_pa)))
+    # Displacement only, B31.3 302.3.5(d), Bentley defect 974207.
+    cold_allowable_stress_pa = min(float(cold_allowable_stress_pa), 138e6)
+    hot_allowable_stress_pa = min(float(hot_allowable_stress_pa), 138e6)
     base = stress_range_factor * (
         1.25 * cold_allowable_stress_pa + 0.25 * hot_allowable_stress_pa
     )
@@ -298,7 +307,7 @@ def allowable_displacement_stress_range(
         nonnegative(sustained_longitudinal_stress_pa=sustained_longitudinal_stress_pa)
         liberal = stress_range_factor * (
             1.25 * (cold_allowable_stress_pa + hot_allowable_stress_pa)
-            - sustained_longitudinal_stress_pa
+            - float(sustained_longitudinal_stress_pa)
         )
         if liberal > base:
             value = liberal
@@ -413,7 +422,7 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
     """Screen a two-anchor FlexibilityCase with finite real inputs in SI units.
 
     Dimensions, pressure, allowables, modulus, expansion coefficient and
-    optional K1 are positive. Temperatures may have either sign. Allowances
+    optional K1 are positive. Temperatures must exceed absolute zero. Allowances
     and optional sustained stress are nonnegative. E and W are in (0, 1],
     Y in [0, 1], mill tolerance in [0, 1) and f in (0, 1.2].
     The nonempty positive legs must total less than the developed length L.
@@ -435,6 +444,8 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         }
         for name in ("design_temperature_c", "install_temperature_c"):
             scalars[name] = validate.finite(name, getattr(case, name))
+            if scalars[name] <= -273.15:
+                raise ValueError(f"{name} must be above absolute zero")
         for name in ("corrosion_allowance_m", "mechanical_allowance_m", "mill_tolerance_fraction", "y"):
             scalars[name] = validate.non_negative(name, getattr(case, name))
         if case.sustained_longitudinal_stress_pa is not None:
@@ -503,6 +514,9 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         sustained_longitudinal_stress_pa=case.sustained_longitudinal_stress_pa,
     )
 
+    peak_temperature = max(case.design_temperature_c, case.install_temperature_c)
+    if case.stress_range_factor > 1 and peak_temperature > 371:
+        raise ValueError("stress_range_factor cannot exceed 1 above 371 degC")
     results = tuple(
         guided_cantilever_leg(
             leg_length_m=leg,

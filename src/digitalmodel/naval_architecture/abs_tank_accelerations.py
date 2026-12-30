@@ -38,12 +38,31 @@ Why the pitch term is not multiplied by cos(roll)
   applies no factor of the roll angle to a_v, and a_i in 5.7.2(a) applies none
   either. Multiplying it by cos(theta) would lower a_v at every point and depart
   from the rule.
-- Roll and pitch angles meet only in the gravity projection. Delta h_i takes the
-  longitudinal head as xi sin(phi_e), with no cos(theta_e). It takes the transverse
-  head as zeta_e sin(theta_e) cos(phi_e), and the vertical head as
-  eta_e cos(theta_e) cos(phi_e). These are the components of the unit gravity
-  vector for pitch applied before roll: (sin phi_e, sin theta_e cos phi_e,
-  cos theta_e cos phi_e).
+- Roll and pitch angles meet only in the gravity projection. For pitch applied
+  before roll, the unit gravity vector in ship axes (forward, starboard, down) is
+  (-sin phi_e, sin theta_e cos phi_e, cos theta_e cos phi_e). Its longitudinal
+  component carries no cos(theta_e). ``gravity_components`` returns this signed
+  vector, so bow up (phi_e > 0) gives a negative, aft component.
+- For the added pressure head Delta h_i, the tank shape factor C_ru scales
+  the combined transverse and vertical correction. ABS Marine Vessel Rules,
+  January 2024, 5C-1-3/5.7.2(a), pp. 35-36, gives two cases.
+
+  Bow down and starboard down (phi_e < 0, theta_e > 0)
+
+    Delta h_i = xi sin(-phi_e) + C_ru (zeta_e sin(theta_e) cos(phi_e)
+                + eta_e cos(theta_e) cos(phi_e) - eta)
+
+  Bow up and starboard up (phi_e > 0, theta_e < 0)
+
+    Delta h_i = (l - xi) sin(phi_e) + C_ru (zeta_e sin(-theta_e) cos(phi_e)
+                + eta_e cos(theta_e) cos(phi_e) - eta)
+
+  Here l is the tank length and xi is measured forward from the aft boundary
+  (origin O in Figure 7). ``longitudinal_head_m`` returns only the first term.
+  For a U-shaped tank, C_ru = 0.7 under 5C-1-3/5.7.2(d)(iii), p. 37.
+  With l = 10 m, xi = zeta_e = 2 m, eta_e = eta = 10 m, phi_e = +5 deg
+  and theta_e = -10 deg, the longitudinal head is 0.697246 m and the added
+  head is 0.806850 m.
 - So cos(theta_e) multiplies only the gravity component normal to the deck, and
   pitch carries no cos(roll) term. ``gravity_components`` returns all three
   components so that a reader can check this.
@@ -70,6 +89,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import cos, isclose, isfinite, radians, sin, sqrt
 from typing import Literal
+
+from digitalmodel.common import validate
 
 G_M_S2 = 9.8  # 5C-1-3/5.7.1(c), 2014: acceleration of gravity, 9.8 m/s2.
 COMBINATION_FACTOR = 0.71  # 5C-1-3/5.7.2(a): factor on a_i, theta_e and phi_e.
@@ -228,7 +249,7 @@ def point_accelerations(
     ):
         if not isfinite(value):
             raise ValueError(f"{name} must be finite")
-    L, B, cb = ship.length_m, ship.beam_m, ship.block_coefficient
+    L, B, cb = float(ship.length_m), ship.beam_m, ship.block_coefficient
     if formulation == "strength":
         k0 = 1.3 - 0.47 * cb
     elif formulation == "fatigue":
@@ -277,6 +298,27 @@ def gravity_components(phi_e_deg: float, theta_e_deg: float) -> tuple[float, flo
         G_M_S2 * sin(theta) * cos(phi),
         G_M_S2 * cos(theta) * cos(phi),
     )
+
+
+def longitudinal_head_m(tank_length_m: float, xi_m: float, phi_e_deg: float) -> float:
+    """Longitudinal part of Delta h_i in 5C-1-3/5.7.2(a), in m.
+
+    Bow down (phi_e < 0): xi sin(-phi_e), the head above the aft boundary.
+    Bow up (phi_e > 0): (l - xi) sin(phi_e), the head above the forward boundary.
+    Level (phi_e = 0): 0. The result is never negative.
+
+    Accepted inputs: ``tank_length_m`` real, finite and positive;
+    ``xi_m`` real and finite in [0, tank_length_m], measured forward from the
+    tank's aft boundary; ``phi_e_deg`` real and finite in [-90, 90] degrees,
+    positive bow up. Booleans, NaN, None, complex, datetime and timedelta values
+    and text are refused.
+    """
+    length = validate.positive("tank_length_m", tank_length_m)
+    xi = validate.in_range("xi_m", xi_m, 0.0, length)
+    phi = validate.in_range("phi_e_deg", phi_e_deg, -90.0, 90.0)
+    if phi > 0:
+        return (length - xi) * sin(radians(phi))
+    return xi * sin(radians(-phi))
 
 
 @dataclass(frozen=True)

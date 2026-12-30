@@ -57,7 +57,7 @@ def _inputs(a: TankState, b: TankState, trim: float, mct: float) -> float:
         raise ValueError("tank position_m values must be distinct")
     _finite_number("initial_trim_m", trim)
     _finite_number("mct_t_m_per_cm", mct)
-    return b.position_m - a.position_m
+    return float(b.position_m) - float(a.position_m)
 
 
 @dataclass(frozen=True)

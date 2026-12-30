@@ -35,6 +35,7 @@ LC7 (mu = 60 deg, w_v = 0.4, C_phi = -0.3, C_theta = 0.3):
 
 from math import cos, radians, sin
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.abs_tank_accelerations import (
@@ -172,3 +173,73 @@ def test_gm_table_and_inputs():
         vertical_acceleration(TANKER, case="LC1", c_dp=0.0, **POINT)
     with pytest.raises(ValueError):
         point_accelerations(TANKER, float("inf"), 0.0, 0.0, 0.0)
+
+
+def test_long_ship_integer_square():
+    import numpy as np
+
+    ship = ShipParticulars(np.int16(260), 46, .8, 16, 16, 15)
+    acc = point_accelerations(ship, 117, 0, 0, 0)
+    assert acc.vertical == pytest.approx(9.8 * .924 * (2.4 / 260**.5 + 34 / 260 - 600 / 67600))
+
+
+def test_bow_up_gravity_sign_in_public_vector():
+    from digitalmodel.naval_architecture import abs_tank_accelerations
+
+    assert gravity_components(5, 0)[0] == pytest.approx(-.85413, abs=1e-5)
+    assert "(-sin phi_e," in abs_tank_accelerations.__doc__
+
+
+def test_bow_up_head_is_measured_from_the_forward_boundary():
+    """5C-1-3/5.7.2(a): bow up uses (l - xi) sin(phi_e); bow down xi sin(-phi_e).
+
+    l = 10 m, xi = 2 m: (10 - 2) sin 5 deg = 0.697246 m and 2 sin 5 deg = 0.174311 m.
+    """
+    import numpy as np
+
+    from digitalmodel.naval_architecture import abs_tank_accelerations as mod
+
+    assert mod.longitudinal_head_m(10, 2, 5) == pytest.approx(0.697246, abs=1e-6)
+    assert mod.longitudinal_head_m(10, 2, -5) == pytest.approx(0.174311, abs=1e-6)
+    assert mod.longitudinal_head_m(np.int32(10), np.int32(2), np.int32(0)) == 0.0
+    assert gravity_components(5, 0)[0] < 0  # the signed vector is unchanged
+    assert "xi sin(-phi_e) for bow-up" not in mod.__doc__
+    assert "(l - xi) sin(phi_e)" in mod.__doc__
+
+
+@pytest.mark.parametrize(
+    "phi, theta, longitudinal, roll, expected_m",
+    [
+        (-5, 10, "xi sin(-phi_e)", "sin(theta_e)", 0.283916),
+        (5, -10, "(l - xi) sin(phi_e)", "sin(-theta_e)", 0.806850),
+    ],
+)
+def test_documented_tank_shape_factor_scales_the_full_correction(
+    phi, theta, longitudinal, roll, expected_m
+):
+    """ABS Marine Vessel Rules, January 2024, 5C-1-3/5.7.2(a),(d), pp. 35-37."""
+    from digitalmodel.naval_architecture import abs_tank_accelerations as mod
+
+    # U-shaped tank with zeta_e = 2 m, eta_e = eta = 10 m and no adjustments.
+    _, transverse, down = gravity_components(phi, theta)
+    correction = (2 * abs(transverse) + 10 * down) / G_M_S2 - 10
+    head = mod.longitudinal_head_m(10, 2, phi) + 0.7 * correction
+    assert head == pytest.approx(expected_m, abs=1e-6)
+
+    equation = (
+        f"{longitudinal} + C_ru (zeta_e {roll} cos(phi_e) "
+        "+ eta_e cos(theta_e) cos(phi_e) - eta)"
+    )
+    assert equation in " ".join(mod.__doc__.split())
+
+
+@pytest.mark.parametrize("args", [
+    (True, 2, 5), (10, np.bool_(False), 5), (10, 2, float("nan")), (None, 2, 5),
+    (10, 2, np.timedelta64(5, "s")), (10, 2, 1 + 0j), (10, 2, "5"), (10, 11, 5),
+    (10, -1, 5), (0, 0, 5), (10, 2, 91), (10, 2, np.ma.masked),
+])
+def test_longitudinal_head_refuses_inputs_outside_its_domain(args):
+    from digitalmodel.naval_architecture.abs_tank_accelerations import longitudinal_head_m
+
+    with pytest.raises((TypeError, ValueError)):
+        longitudinal_head_m(*args)

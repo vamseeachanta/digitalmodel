@@ -15,4 +15,4 @@ https://fluids.readthedocs.io/fluids.compressible.html#fluids.compressible.isoth
 NPS/schedules reuse the existing ASME B36.10M dimensional catalog, not its
 API 5L material grades. NPS4/6 Sch40 public spot-check:
 https://www.wheatland.com/wp-content/uploads/2017/12/ASTM-A53-Schedule-40-Submittal-Sheet.pdf
-The 10% gas method-switch threshold is a project screening policy.
+Gas sizing uses the subcritical isothermal solution at every pressure drop.

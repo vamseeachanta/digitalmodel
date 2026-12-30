@@ -72,12 +72,12 @@ class Attitude:
 
     @property
     def draft_mean_m(self) -> float:
-        return 0.5 * (self.draft_fwd_m + self.draft_aft_m)
+        return 0.5 * (float(self.draft_fwd_m) + float(self.draft_aft_m))
 
     @property
     def trim_m(self) -> float:
         """Positive means the bow floats deeper than the stern."""
-        return self.draft_fwd_m - self.draft_aft_m
+        return float(self.draft_fwd_m) - float(self.draft_aft_m)
 
     def waterline_z(self, x: float) -> float:
         """Free-surface height at longitudinal station ``x``."""
@@ -87,7 +87,7 @@ class Attitude:
                 f"{self.reference_length_m}"
             )
         t = (x - self.x_aft_m) / self.reference_length_m
-        return self.draft_aft_m + t * self.trim_m
+        return float(self.draft_aft_m) + t * self.trim_m
 
     def to_dict(self) -> Dict[str, float]:
         return {
@@ -164,7 +164,13 @@ def check_submergence(
 def _one(
     name: str, tris: Sequence[Tri], attitude: Attitude
 ) -> SubmergenceResult:
-    depth = lambda p: attitude.waterline_z(p[0]) - p[2]  # noqa: E731
+    def depth(p):
+        water = attitude.waterline_z(p[0])
+        clearance = water - p[2]
+        # Contact is not submergence. Allow for roundoff in draft interpolation.
+        scale = max(abs(attitude.draft_fwd_m), abs(attitude.draft_aft_m), abs(water))
+        return 0.0 if abs(clearance) <= 4 * math.ulp(scale) else clearance
+
     worst = min(
         ((depth(p), p[0]) for tri in tris for p in tri),
         key=lambda pair: pair[0],
@@ -201,7 +207,7 @@ def submergence_report(
             "clearance is measured against the LOCAL waterline over each "
             "point's own longitudinal station, not against the mean draft: "
             "an appendage is at the stern and the stern's draft is the mean "
-            "plus half the trim"
+            "minus half the trim"
         ),
     }
 

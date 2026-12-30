@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import importlib.util
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -412,3 +413,190 @@ def test_cdu_secondary_loop_example():
     assert r["duty_head_m"] > r["design_head_m"]
     assert r["npsh"].acceptable
     assert r["warnings"] == ()
+
+
+def test_laminar_network_refuses_hazen_williams():
+    pipe = Pipe("a", "b", 100, .006, hazen_williams_c=140)
+    # Re 634. Hagen-Poiseuille gives 0.96558 m against 0.44305 m.
+    assert 128 * NU * 100 * 3e-6 / (GRAVITY_M_S2 * math.pi * .006**4) == pytest.approx(.96558, abs=1e-5)
+    with pytest.raises(ValueError, match="laminar"):
+        solve_network([pipe], {"a": -3e-6, "b": 3e-6})
+
+
+@pytest.mark.parametrize("node", [np.nan, None, 1, " "])
+def test_missing_junction(node):
+    with pytest.raises(ValueError, match="node"):
+        Pipe("A", node, 100, .1)
+
+
+@pytest.mark.parametrize("factor", [-.02, 0, True, np.nan])
+def test_passive_pipe_resistance(factor):
+    pipe = Pipe("A", "B", 100, .1)
+    assert pipe.resistance(.02) == pytest.approx(16531.02)
+    with pytest.raises(ValueError, match="friction"):
+        pipe.resistance(factor)
+
+
+def test_hazen_williams_tree_preserves_cancellation_and_small_demands():
+    pipes = [Pipe(a, b, 100, .2, hazen_williams_c=140) for a, b in ("AB", "BC", "BD", "BE", "AF")]
+    demands = dict(A=-.04, B=-.04, C=.04, D=.02, E=-.02, F=.04)
+    # Continuity at the B subtree gives zero regardless of the reference.
+    # Flows within the accepted demand imbalance, 1e-12 x 0.04 = 4e-14 m3/s,
+    # are numerical zero.
+    for root in ("A", "B"):
+        result = solve_network(pipes, demands, reference_node=root)
+        assert result.flows_m3_s == pytest.approx((0, .04, .02, -.02, .04), abs=4e-14)
+
+    # A prescribed increment above that resolution is real laminar duty.
+    demands["C"] += 1e-13
+    demands["F"] -= 1e-13
+    for root in ("A", "B"):
+        with pytest.raises(ValueError, match="A->B: laminar"):
+            solve_network(pipes, demands, reference_node=root)
+
+
+@pytest.mark.parametrize("reference_node", ["A", "B"])
+def test_idle_hazen_williams_pipe_with_decimal_demands(reference_node):
+    pipes = [Pipe(a, b, 100, .2, hazen_williams_c=140) for a, b in ("AB", "BC", "BD")]
+    demands = dict(A=0, B=-.03, C=.02, D=.01)
+    # A has no demand and one pipe, so A-B is idle. The binary error of
+    # -0.03 + 0.02 + 0.01 is 1.7e-18 m3/s, inside 1e-12 x 0.03 = 3e-14 m3/s.
+    result = solve_network(pipes, demands, reference_node=reference_node)
+    assert result.flows_m3_s == pytest.approx((0, .02, .01), abs=3e-14)
+
+
+@pytest.mark.parametrize("root", ["A", "B"])
+def test_six_node_tree_with_exact_float_balance(root):
+    pipes = [Pipe(a, b, 100, .2, hazen_williams_c=140) for a, b in ("AB", "BC", "BD", "AE", "AF")]
+    demands = dict(A=-.04, B=-.03, C=.01, D=.02, E=.01, F=.03)
+    # Each branch balances in decimal, so A-B is idle. Their binary errors
+    # are +1.7e-18 and -1.7e-18 m3/s and cancel exactly in the total.
+    assert math.fsum(demands.values()) == 0
+    result = solve_network(pipes, demands, reference_node=root)
+    assert result.flows_m3_s == pytest.approx((0, .01, .02, .01, .03), abs=4e-14)
+
+
+@pytest.mark.parametrize("reference_node", ["A", "D"])
+@pytest.mark.parametrize(("bridge", "downstream"), [(100, 50), (5, 5)])
+def test_hazen_williams_bridge_with_shorter_downstream_legs(reference_node, bridge, downstream):
+    pipes = [
+        Pipe(a, b, length, d, hazen_williams_c=140)
+        for a, b, length, d in [
+            ("A", "B", 100, .2), ("A", "C", 100, .2), ("B", "C", bridge, .15),
+            ("B", "D", downstream, .2), ("C", "D", downstream, .2),
+        ]
+    ]
+    supply = .1
+    result = solve_network(pipes, {"A": -supply, "D": supply}, reference_node=reference_node)
+    # Identical outer paths share the supply equally and leave the bridge idle.
+    half = supply / 2
+    assert result.flows_m3_s == pytest.approx((half, half, 0, half, half), abs=supply * 1e-12)
+    assert result.max_loop_residual_m <= 1e-9
+    assert result.max_continuity_error_m3_s <= supply * 1e-12
+
+    # A real difference in path resistance drives a nonzero bridge flow.
+    pipes[0] = replace(pipes[0], length_m=100.001)
+    with pytest.raises(ValueError, match="B->C: laminar"):
+        solve_network(pipes, {"A": -supply, "D": supply}, reference_node=reference_node)
+
+
+def test_hazen_williams_bridge_resolves_zero_and_rejects_laminar_flow():
+    pipes = [Pipe(a, b, 100, d, hazen_williams_c=140) for a, b, d in [
+        ("A", "B", .2), ("A", "C", .2), ("B", "C", .15),
+        ("B", "D", .2), ("C", "D", .2),
+    ]]
+    demands = {"A": -.1, "D": .1}
+    result = solve_network(pipes, demands, max_iterations=np.int32(500))
+    # Equal paths split the supply in half. B and C have the same head.
+    assert result.flows_m3_s == pytest.approx((.05, .05, 0, .05, .05), abs=1e-12)
+    assert result.max_loop_residual_m <= 1e-9
+    assert result.max_continuity_error_m3_s < 1e-12
+    # Breaking symmetry drives a small but real flow through the bridge.
+    pipes[0] = Pipe("A", "B", 100.001, .2, hazen_williams_c=140)
+    with pytest.raises(ValueError, match="B->C: laminar"):
+        solve_network(pipes, demands)
+    # A prescribed flow is never a loop residual, even at a smaller magnitude.
+    with pytest.raises(ValueError, match="laminar"):
+        solve_network([pipes[0]], {"A": -1e-12, "B": 1e-12})
+
+
+def test_network_rejects_invalid_settings_even_without_loop_iterations():
+    pipes = [Pipe("A", "B", 100, .2, hazen_williams_c=140)]
+    for bad in (np.timedelta64(500, "D"), np.datetime64("2022-01-01"), None, True,
+                np.bool_(True), np.ma.masked, np.nan, np.inf, 500+0j, "bad"):
+        for key in ("max_iterations", "reference_head_m", "tolerance_m", "method",
+                    "reference_node", "fluid"):
+            with pytest.raises((TypeError, ValueError)):
+                solve_network(pipes, {}, **{key: bad})
+        with pytest.raises((TypeError, ValueError)):
+            solve_network(pipes, {"A": bad})
+
+
+def test_network_accepts_incompressible_limit_but_refuses_invalid_fluid_properties():
+    pipes = [Pipe("A", "B", 100, .2)]
+    # The fire-water ring uses infinite bulk modulus for incompressible water.
+    fluid = replace(WATER_20C, bulk_modulus=math.inf)
+    assert solve_network(pipes, {}, fluid=fluid).flows_m3_s == (0.0,)
+    for field in ("density", "bulk_modulus", "kinematic_viscosity"):
+        for bad in (None, np.nan, -math.inf, 0, True, np.bool_(True), np.ma.masked,
+                    np.timedelta64(1, "D"), np.datetime64("2022-01-01"), 1+0j, "bad"):
+            with pytest.raises((TypeError, ValueError), match=field):
+                solve_network(pipes, {}, fluid=replace(fluid, **{field: bad}))
+
+
+def test_hazen_williams_reynolds_boundary():
+    pipe = Pipe("A", "B", 100, .15, hazen_williams_c=140)
+    # From Re = 4 Q / (pi D nu). Recovering Re through the velocity rounds down.
+    q = 2300 * NU * math.pi * pipe.diameter_m / 4
+    result = solve_network([pipe], {"A": -q, "B": q})
+    assert result.reynolds[0] == pytest.approx(2300, abs=1e-12)
+    below = 2299 * NU * math.pi * pipe.diameter_m / 4
+    with pytest.raises(ValueError, match="laminar"):
+        solve_network([pipe], {"A": -below, "B": below})
+
+
+def test_symmetric_network_with_two_idle_paths_between_equal_heads():
+    pipes = [
+        Pipe(a, b, 100, d, hazen_williams_c=140)
+        for a, b, d in [("A", "B", .2), ("A", "C", .2), ("B", "C", .15), ("B", "D", .2),
+                        ("C", "D", .2), ("B", "E", .15), ("E", "C", .15)]
+    ]
+    # Symmetry splits 0.1 m3/s into two 0.05 m3/s paths; B and C share a
+    # head, so B-C, B-E and E-C are idle. The zero scale is the demand
+    # resolution, 1e-12 x 0.1 = 1e-13 m3/s, whatever the idle loop's own flow.
+    result = solve_network(pipes, {"A": -.1, "D": .1}, reference_node="B")
+    assert result.flows_m3_s == pytest.approx((.05, .05, 0, .05, .05, 0, 0), abs=1e-13)
+    assert result.max_loop_residual_m <= 1e-9
+
+
+@pytest.mark.parametrize(("nodes", "upstream", "length", "diameter"), [
+    ("BC", 131, 10, .2),
+    ("BCEFGH", 49, 5, .1),
+])
+def test_idle_cross_connections_at_default_sweep_limit(nodes, upstream, length, diameter):
+    pipes = (
+        [Pipe("A", x, upstream, .2, hazen_williams_c=140) for x in nodes]
+        + [Pipe(x, y, length, diameter, hazen_williams_c=140) for x, y in zip(nodes, nodes[1:])]
+        + [Pipe(x, "D", 5, .2, hazen_williams_c=140) for x in nodes]
+    )
+    supply = .1
+    result = solve_network(pipes, {"A": -supply, "D": supply})
+    # Equal paths split the supply equally. Every intermediate head is
+    # identical, so no cross-connection can carry flow.
+    n = len(nodes)
+    branch = [supply / n] * n
+    expected = branch + [0.0] * (n - 1) + branch
+    assert result.iterations <= 500
+    assert result.flows_m3_s == pytest.approx(expected, rel=0, abs=1e-13)
+    assert result.max_continuity_error_m3_s <= 1e-13
+    residual = max(abs(math.fsum(s * result.head_losses_m[i] for i, s in loop))
+                   for loop in result.loops)
+    assert result.max_loop_residual_m == residual <= 1e-9
+    for pipe, flow, loss in zip(pipes, result.flows_m3_s, result.head_losses_m):
+        assert loss == pipe_head_loss(pipe, flow).head_loss_m
+
+    # One millimetre of extra length breaks the head symmetry. The
+    # resulting small cross-flow is real and outside the model's range.
+    pipes[0] = replace(pipes[0], length_m=upstream + .001)
+    with pytest.raises(ValueError, match="laminar"):
+        solve_network(pipes, {"A": -supply, "D": supply})

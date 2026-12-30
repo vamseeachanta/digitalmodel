@@ -2,8 +2,11 @@
 # ABOUTME: Preliminary checks with explicit missing-data status
 """Legacy compliance screens with PASS, FAIL and NOT_EVALUATED results."""
 
-import math
-from numbers import Real
+from decimal import Decimal
+
+import numpy as np
+
+from digitalmodel.common import validate
 
 from digitalmodel.naval_architecture.damage_stability import (
     check_imo_intact_stability,
@@ -39,7 +42,7 @@ _DISPLACEMENT_LENGTH_BASIS = (
 )
 _IMO_INTACT_NAME = "IMO Intact Stability (Part A 2.2, 6 criteria)"
 _POSITIVE_INPUTS = {
-    "lwl_m", "beam_m", "draft_m", "depth_m", "prop_diameter_m",
+    "lwl_m", "beam_m", "draft_m", "depth_m", "prop_diameter_m", "draft_aft_m", "shaft_height_m",
     "displacement_tonnes", "min_ratio", "max_ratio", "max_trim_fraction",
 }
 
@@ -52,12 +55,19 @@ def _not_evaluated(name, code, reason, unit=None) -> dict:
 
 
 def _finite(value) -> bool:
-    if not isinstance(value, Real) or isinstance(value, bool):
+    """True for a finite real Python or NumPy scalar (digitalmodel.common.validate).
+
+    Booleans, NumPy booleans, None, complex, datetime and timedelta values
+    (np.timedelta64 included), text, arrays (masked ones included) and Decimal
+    are refused, so the checks can do float arithmetic on what passes.
+    """
+    if isinstance(value, (Decimal, np.ndarray)):
         return False
     try:
-        return math.isfinite(value)
-    except OverflowError:
+        validate.finite("value", value)
+    except (TypeError, ValueError):
         return False
+    return True
 
 
 def _validate_inputs(name, code, unit=None, **inputs):
@@ -286,15 +296,37 @@ def check_displacement_lwl_ratio(displacement_tonnes, lwl_m) -> dict:
                       basis=_DISPLACEMENT_LENGTH_BASIS)
 
 
-def check_propeller_immersion(draft_m, prop_diameter_m=None) -> dict:
-    """Minimum propeller immersion for cavitation avoidance."""
+def check_propeller_immersion(draft_aft_m=None, prop_diameter_m=None,
+                              shaft_height_m=None, *, draft_m=None) -> dict:
+    """Tip immersion from the local aft draft and the shaft centre height.
+
+    Tip immersion = draft_aft_m - shaft_height_m - prop_diameter_m / 2, with the
+    draft and the shaft centre measured above the same baseline at the propeller.
+    It is compared with the module screening value 0.1 x prop_diameter_m.
+
+    Accepted inputs: ``draft_aft_m``, ``prop_diameter_m`` and ``shaft_height_m``
+    real, finite and positive Python or NumPy scalars. A missing or invalid one,
+    including booleans, NaN, None, complex, datetime, timedelta and text, gives
+    NOT_EVALUATED.
+
+    ``draft_m`` is the legacy keyword (mean draft). It is still accepted so that
+    existing keyword calls return a result, but it is never used as the local aft
+    draft: without ``draft_aft_m`` and ``shaft_height_m`` the check is
+    NOT_EVALUATED.
+    """
     name, code = "Propeller tip immersion", "DNV-RU-SHIP"
-    invalid = _validate_inputs(name, code, "m", draft_m=draft_m,
-                               prop_diameter_m=prop_diameter_m)
+    invalid = _validate_inputs(name, code, "m", draft_aft_m=draft_aft_m,
+                               prop_diameter_m=prop_diameter_m, shaft_height_m=shaft_height_m)
     if invalid is not None:
+        if draft_m is not None and draft_aft_m is None:
+            invalid["reason"] += ("; draft_m is a mean draft and is not used as the "
+                                  "local aft draft")
         return invalid
-    tip = draft_m - prop_diameter_m
-    req = 0.1 * prop_diameter_m
+    draft = validate.positive("draft_aft_m", draft_aft_m)
+    diameter = validate.positive("prop_diameter_m", prop_diameter_m)
+    shaft = validate.positive("shaft_height_m", shaft_height_m)
+    tip = draft - shaft - diameter / 2
+    req = 0.1 * diameter
     return _evaluated(name, code, within_limit(req, tip),
                       value=round(tip, 2), required=round(req, 2), unit="m")
 
@@ -336,7 +368,7 @@ def run_compliance_checks(vessel: dict) -> dict:
         (check_draft_depth_ratio, ("draft_m", "depth_m")),
         (check_displacement_lwl_ratio, ("displacement_tonnes", "lwl_m")),
         (check_section_modulus, ("lwl_m", "beam_m", "draft_m", "cb", "actual_z_cm3")),
-        (check_propeller_immersion, ("draft_m", "prop_diameter_m")),
+        (check_propeller_immersion, ("draft_aft_m", "prop_diameter_m", "shaft_height_m")),
         (check_max_trim, ("trim_m", "lwl_m")),
     )
     weather = vessel.get("imo_weather")

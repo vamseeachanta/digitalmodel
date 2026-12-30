@@ -22,12 +22,12 @@ Scope: positive internal gauge pressure on straight pipe only. No external
 pressure, bends, branches, sustained or occasional loads, or fatigue.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from typing import Optional
 
 from digitalmodel.citations.schema import Citation
 from digitalmodel.common.limits import within_limit
-from ._basis import citations, nonnegative, positive
+from ._basis import as_python, citations, nonnegative, positive
 from .pressure import PressureDesign, pressure_thickness
 
 # Upper limits used only for refusal of inconsistent input.
@@ -301,7 +301,16 @@ def compare_b31_wall_thickness(case: B31WallCase) -> B31Comparison:
     for name, block, kind, _ in steps:
         if block is not None and not isinstance(block, kind):
             raise ValueError(f"{name} must be a {kind.__name__} or None, not {type(block).__name__}")
-    results = tuple(fn(case, block) for _, block, _, fn in steps if block is not None)
+    # Convert fixed-width scalars before any code path multiplies factors.
+    def native(record):
+        return replace(record, **{f.name: as_python(getattr(record, f.name)) for f in fields(record)})
+
+    case = native(case)
+    results = tuple(fn(case, native(block)) for _, block, _, fn in steps if block is not None)
+    for result in results:
+        positive(stress_basis_pa=result.stress_basis_pa,
+                 pressure_design_thickness_m=result.pressure_design_thickness_m,
+                 nominal_thickness_m=result.nominal_thickness_m)
     if not results:
         raise ValueError("supply at least one code block")
     governing = max(results, key=lambda r: r.nominal_thickness_m)

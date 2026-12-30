@@ -47,10 +47,11 @@ import sys
 from collections import deque
 from dataclasses import dataclass, field
 from numbers import Integral, Real
-from typing import Literal, Mapping, Sequence
+from typing import Any, Literal, Mapping, Sequence
 
 from digitalmodel.common import validate
 from digitalmodel.common.hydraulics import swamee_jain_friction_factor
+from digitalmodel.common.limits import within_limit
 from digitalmodel.water_pipelines.rising_main import (
     WATER_20C,
     Fluid,
@@ -141,6 +142,9 @@ class Pipe:
     hazen_williams_c: float | None = None
 
     def __post_init__(self) -> None:
+        for node in (self.start, self.end):
+            if not isinstance(node, str) or not node.strip():
+                raise ValueError("pipe node IDs must be nonblank strings")
         if self.start == self.end:
             raise ValueError(f"pipe {self.label} starts and ends at node {self.start!r}")
         object.__setattr__(self, "length_m", _positive("length_m", self.length_m))
@@ -170,6 +174,7 @@ class Pipe:
 
     def resistance(self, friction: float) -> float:
         """r in s2/m5 with h = r Q|Q| for a Darcy f held at ``friction``."""
+        friction = _positive("friction", friction)
         d = self.diameter_m
         return (friction * self.length_m / d + self.minor_loss_k) * 8.0 / (
             GRAVITY_M_S2 * math.pi**2 * d**4
@@ -351,11 +356,14 @@ def _fundamental_loops(pipes: Sequence[Pipe], parent, tree_edges) -> list[list[t
     return loops
 
 
+_FIRST_NODE: Any = object()
+
+
 def solve_network(
     pipes: Sequence[Pipe],
     demands_m3_s: Mapping[str, float],
     *,
-    reference_node: str | None = None,
+    reference_node: str = _FIRST_NODE,
     reference_head_m: float = 0.0,
     fluid: Fluid = WATER_20C,
     method: FrictionMethod = "colebrook",
@@ -369,7 +377,19 @@ def solve_network(
     to ``reference_node`` (default: the first pipe's start) at
     ``reference_head_m``; pressure head is node head minus node elevation.
 
-    Converged when every loop's head imbalance is within ``tolerance_m``.
+    Supply connected Pipe instances, a mapping of node names to finite real
+    demands, a finite reference head and, if given, a network node name.
+    Density, kinematic viscosity and tolerance must be finite and positive.
+    Positive bulk modulus includes +infinity for incompressible flow.
+    The iteration limit is a positive integer. Methods are colebrook and swamee_jain.
+    Python and NumPy real scalars are supported. Booleans, masked or missing
+    values, text, dates, times, durations and complex numbers are refused.
+
+    Each loop must balance within tolerance_m. Nonzero Hazen-Williams
+    flows require Re >= 2300. A flow within 1e-12 of the largest demand,
+    the accepted demand imbalance, is numerical zero in every pipe. For
+    loops, refine low-Re flows before testing the corrected state at
+    the end of each sweep. Keep idle residuals for continuity.
     Raises RuntimeError when ``max_iterations`` sweeps do not converge.
     """
     pipes = tuple(pipes)
@@ -378,13 +398,19 @@ def solve_network(
     for p in pipes:
         if not isinstance(p, Pipe):
             raise ValueError(f"pipes must be Pipe instances, got {p!r}")
+    if not isinstance(demands_m3_s, Mapping):
+        raise ValueError("demands_m3_s must map nodes to flows")
+    if not isinstance(method, str) or method not in ("colebrook", "swamee_jain"):
+        raise ValueError("method must be colebrook or swamee_jain")
+    if not isinstance(fluid, Fluid):
+        raise ValueError("fluid must be a Fluid")
+    _positive("density", fluid.density)
+    if not validate.real("bulk_modulus", fluid.bulk_modulus) > 0:
+        raise ValueError("bulk_modulus must be positive")
     tol = _positive("tolerance_m", tolerance_m)
-    if (
-        isinstance(max_iterations, bool)
-        or not isinstance(max_iterations, Integral)
-        or max_iterations < 1
-    ):
+    if not isinstance(max_iterations, Integral):
         raise ValueError("max_iterations must be a positive integer")
+    _positive("max_iterations", max_iterations)
     h_ref = _real("reference_head_m", reference_head_m)
 
     nodes: list[str] = []
@@ -394,16 +420,17 @@ def solve_network(
                 nodes.append(n)
     demand = {n: 0.0 for n in nodes}
     for n, q in demands_m3_s.items():
-        if n not in demand:
+        if not isinstance(n, str) or n not in demand:
             raise ValueError(f"demand at node {n!r}, which no pipe connects")
         demand[n] = _real(f"demands_m3_s[{n!r}]", q)
     scale = max((abs(q) for q in demand.values()), default=0.0)
     imbalance = math.fsum(demand.values())
-    if abs(imbalance) > 1e-12 * scale:
+    relative_tol = 1e-12
+    if abs(imbalance) > relative_tol * scale:
         raise ValueError(f"demands must sum to zero, got {imbalance!r} m3/s")
 
-    root = pipes[0].start if reference_node is None else reference_node
-    if root not in demand:
+    root = pipes[0].start if reference_node is _FIRST_NODE else reference_node
+    if not isinstance(root, str) or root not in demand:
         raise ValueError(f"reference_node {root!r} is not a network node")
     parent, order, tree_edges = _spanning_tree(nodes, pipes, root)
     loops = _fundamental_loops(pipes, parent, tree_edges)
@@ -419,31 +446,66 @@ def solve_network(
     def state(i: int) -> PipeFlow:
         return pipe_head_loss(pipes[i], flows[i], fluid=fluid, method=method)
 
-    iterations = 0
-    residual = 0.0
-    if loops and scale > 0.0:
-        for iterations in range(1, int(max_iterations) + 1):
-            residual = 0.0
-            for loop in loops:
-                states = [(s, state(i)) for i, s in loop]
-                num = math.fsum(s * st.head_loss_m for s, st in states)
-                den = math.fsum(st.slope_s_m2 for _, st in states)
-                dq = -num / den
-                for i, s in loop:
-                    flows[i] += s * dq
-            for loop in loops:
-                residual = max(
-                    residual, abs(math.fsum(s * state(i).head_loss_m for i, s in loop))
-                )
-            if residual <= tol:
-                break
-        else:
-            raise RuntimeError(
-                f"Hardy Cross did not converge in {max_iterations} sweeps; "
-                f"largest loop residual {residual:.3e} m"
-            )
+    # Trees and networks without demand need only the final flow check.
+    active_loops = loops if scale else []
+    loop_pipes = {i for loop in active_loops for i, _ in loop}
+    zero_flow = relative_tol * scale
+    sweeps = range(1, int(max_iterations) + 1) if active_loops else (0,)
+    for iterations in sweeps:
+        settled = True
+        changes = [0.0] * len(pipes)
+        for loop in active_loops:
+            states = [(s, state(i)) for i, s in loop]
+            num = math.fsum(s * st.head_loss_m for s, st in states)
+            den = math.fsum(st.slope_s_m2 for _, st in states)
+            dq = -num / den
+            if abs(dq) > math.fsum(math.ulp(st.flow_m3_s) for _, st in states):
+                settled = False
+            for i, s in loop:
+                changes[i] += s * dq
+                flows[i] += s * dq
 
-    results = [state(i) for i in range(len(pipes))]
+        # Resolve uncertain flows while the heads are still converging.
+        # The combined loop correction is a circulation, so a further
+        # Hardy Cross step along it preserves each node's balance.
+        for refine in (True, False):
+            results = [state(i) for i in range(len(pipes))]
+            laminar = next((
+                i for i, (pipe, result) in enumerate(zip(pipes, results))
+                if pipe.hazen_williams_c is not None
+                and abs(result.flow_m3_s) > zero_flow
+                and not within_limit(LAMINAR_LIMIT_RE, result.reynolds)
+            ), None)
+            if not refine or settled or laminar not in loop_pipes:
+                break
+            peak = max(map(abs, changes))
+            direction = [dq / peak for dq in changes]
+            num = math.fsum(d * r.head_loss_m for d, r in zip(direction, results))
+            den = math.fsum(d * d * r.slope_s_m2 for d, r in zip(direction, results))
+            step = -num / den
+            for i, d in enumerate(direction):
+                flows[i] += d * step
+
+        # Heads and Reynolds numbers now describe the same final flows,
+        # even when this was the last permitted sweep.
+        errors = (
+            abs(math.fsum(s * results[i].head_loss_m for i, s in loop))
+            for loop in active_loops
+        )
+        residual = max(errors, default=0.0)
+        if residual > tol:
+            continue
+
+        if laminar is None:
+            break
+        if settled or laminar not in loop_pipes:
+            raise ValueError(f"{pipes[laminar].label}: laminar flow outside Hazen-Williams range")
+    else:
+        raise RuntimeError(
+            f"Hardy Cross did not converge in {max_iterations} sweeps; "
+            f"largest loop residual {residual:.3e} m"
+        )
+
     heads = {root: h_ref}
     for n in order[1:]:
         up, k = parent[n]

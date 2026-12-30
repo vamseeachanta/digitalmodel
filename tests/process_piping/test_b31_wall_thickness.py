@@ -217,3 +217,13 @@ def test_outside_thin_wall_scope(case):
     with pytest.raises(ValueError, match="B31.8: ordered wall"):
         compare_b31_wall_thickness(replace(
             case, b31_1=None, b31_3=None, b31_4=None, corrosion_allowance_m=0.045))
+
+
+def test_half_precision_factor_cannot_hide_governing_gas_wall(case):
+    import numpy as np
+
+    gas = GasPipeline(np.float16(0.5), 1, 1)
+    result = compare_b31_wall_thickness(replace(case, b31_1=None, b31_3=None, b31_8=gas))
+    assert result.governing_code == "ASME B31.8"
+    assert result.governing_nominal_thickness_m == pytest.approx(10 * .3239 / 241 + .003)
+    assert type(result.governing_nominal_thickness_m) is float

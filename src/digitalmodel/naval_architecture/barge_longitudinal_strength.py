@@ -71,7 +71,7 @@ def abs_barge_requirements(barge: BargeDimensions, ms_kn_m: float) -> BargeRequi
     """
     if not isfinite(ms_kn_m) or ms_kn_m < 0:
         raise ValueError("ms_kn_m must be a finite nonnegative magnitude")
-    length = barge.rule_length_m
+    length = float(barge.rule_length_m)
     if length < 45:
         c1 = 4.11
     elif length < 95:
