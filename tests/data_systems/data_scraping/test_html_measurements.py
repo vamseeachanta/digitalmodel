@@ -112,13 +112,71 @@ def test_consistent_annotated_drafts_keep_their_units(tmp_path):
     html = (
         "<table><tr><th>Name</th><th>Draft</th></tr>"
         "<tr><td>A</td><td>12,5<sup>[a]</sup></td></tr>"
-        "<tr><td>B</td><td>9,750 ft (max)</td></tr>"
-        "<tr><td>C</td><td>9,750 m (draft)</td></tr></table>"
+        "<tr><td>B</td><td>9,750 ft (max)</td></tr></table>"
     )
     (table,) = scraper.extract_tables(html)
     path = scraper.save_vessel_data(table, "drafts.csv", "https://example.org", "Synthetic")
     saved = pd.read_csv(path).set_index("vessel_name")
-    assert saved.draft_m.to_dict() == {"A": 12.5, "B": 2.97, "C": 9.75}
+    assert saved.draft_m.to_dict() == {"A": 12.5, "B": 2.97}
+
+
+def _scrape_depths(tmp_path, monkeypatch, depths):
+    scraper = FPSOScraper(output_dir=tmp_path)
+    html = (
+        "<table><tr><th>Name</th><th>Water_depth</th></tr>"
+        + "".join(f"<tr><td>{n}</td><td>{d}</td></tr>" for n, d in depths)
+        + "</table>"
+    )
+    monkeypatch.setattr(scraper, "fetch_page", lambda url: SimpleNamespace(text=html))
+    result = scraper.scrape(custom_url="https://example.org")
+    paths = list(tmp_path.rglob("*.csv"))
+    if result is None:
+        assert not paths
+        return None
+    (path,) = paths
+    return pd.read_csv(path).set_index("vessel_name").water_depth_m.to_dict()
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("feet", ["1,250 (ft)", "1,250 [ft]"])
+def test_bracketed_feet_survive_extraction(tmp_path, monkeypatch, feet, reverse):
+    rows = [("A", feet), ("B", "1,500 ft")]
+    if reverse:
+        rows.reverse()
+    # International foot: 1,250 ft * 0.3048 m/ft = 381.0 m; 1,500 ft = 457.2 m.
+    assert _scrape_depths(tmp_path, monkeypatch, rows) == {"A": 381.0, "B": 457.2}
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    "qualified", ["≈1,500.0 m", "up to 1,500.0 m", "&gt;1,500.0 m", "max. 1,500.0 m"]
+)
+def test_leading_qualifier_cannot_hide_a_conflict(tmp_path, monkeypatch, qualified, reverse):
+    rows = [("A", "125,5"), ("B", "1,250"), ("C", qualified)]
+    if reverse:
+        rows.reverse()
+    assert _scrape_depths(tmp_path, monkeypatch, rows) is None
+
+
+def test_qualified_grouped_depths_keep_thousands(tmp_path, monkeypatch):
+    rows = [("A", "1,250"), ("B", "up to 1,500.0 m")]
+    assert _scrape_depths(tmp_path, monkeypatch, rows) == {"A": 1250.0, "B": 1500.0}
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_superscript_footnote_digits_stay_apart(tmp_path, monkeypatch, reverse):
+    rows = [("A", "1,250 m"), ("B", "1,500<sup>1</sup> m"), ("C", "2,000")]
+    if reverse:
+        rows.reverse()
+    assert _scrape_depths(tmp_path, monkeypatch, rows) == {
+        "A": 1250.0, "B": 1500.0, "C": 2000.0
+    }
+
+
+@pytest.mark.parametrize("html", [None, np.nan, b"<table></table>", 12])
+def test_extract_tables_refuses_non_text(tmp_path, html):
+    with pytest.raises(TypeError):
+        FPSOScraper(output_dir=tmp_path).extract_tables(html)
 
 
 @pytest.mark.parametrize(

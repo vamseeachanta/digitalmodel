@@ -25,31 +25,31 @@ from urllib3.util.retry import Retry
 from digitalmodel.common.validate import finite, finite_values
 
 
-_NUMBER_PREFIX = re.compile(
-    r"[+-]?(?=[.,]?\d)[\d.,]+(?:[ \u00a0\u202f]\d[\d.,]*)*"
-)
-_LENGTH_SUFFIX = re.compile(
-    r"(?P<unit>\s*(?:m|metres?|meters?|ft|')\.?)?"
-    r"(?:\s*(?:\[[^\]]+\]|\([^)]+\)|[*†‡]))*",
-    re.IGNORECASE,
+# The first number in a cell: the one VesselScraper.parse_dimension reads.
+_NUMBER = re.compile(
+    r"[+-]?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?"
+    r"|[.,]?\d(?:[\d.,]*\d)?)"
 )
 _GROUPED = re.compile(r"[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
 _DECIMAL_COMMA = re.compile(r"[+-]?(?:\d*|\d{1,3}(?:[ \u00a0\u202f]\d{3})+),\d+")
+_SUP_OPEN = re.compile(r"<sup\b[^>]*>", re.IGNORECASE)
+_SUP_CLOSE = re.compile(r"</sup\s*>", re.IGNORECASE)
 
 
 def _parse_html_column(column: pd.Series) -> pd.Series:
     """Parse one HTML Series of text, finite real scalars and missing cells.
 
-    A leading signed number supplies separator evidence regardless of trailing
-    text. Normalize comma numbers, retaining metre or foot units and discarding
-    qualifiers and footnotes. Preserve other text and blanks (None, NA or float NaN).
-    Reject malformed comma numbers and conflicting conventions before export.
+    The first number in each text cell, wherever it stands, supplies separator
+    evidence. Comma numbers are rewritten in place, so units, qualifiers and
+    footnotes reach the vessel writer unchanged. A cell that is only a number
+    becomes a float. Blanks (None, NA or float NaN) stay missing. Malformed
+    comma numbers and conflicting conventions are rejected before export.
     """
     if not isinstance(column, pd.Series):
         raise TypeError("column must be a pandas Series")
     name = str(column.name)
     scalars = []
-    tokens = {}
+    matches = {}
     explicit_grouping_or_point = False
     use_comma = False
     for cell in column:
@@ -59,29 +59,27 @@ def _parse_html_column(column: pd.Series) -> pd.Series:
                 continue
             scalars.append(cell)
             continue
-        text = cell.strip()
-        match = _NUMBER_PREFIX.match(text)
+        match = _NUMBER.search(cell)
         if not match:
             continue
         number = match.group()
-        # A footnote or an unfamiliar suffix must never hide a conflict.
         if "." in number or number.count(",") > 1:
             explicit_grouping_or_point = True
         elif _DECIMAL_COMMA.fullmatch(number) and not _GROUPED.fullmatch(number):
             use_comma = True
-        if "," in number and (suffix := _LENGTH_SUFFIX.fullmatch(text[match.end():])):
-            # The writer looks for "ft" anywhere, even inside "(draft)".
-            tokens[cell] = number, suffix.group("unit")
+        if "," in number:
+            matches[cell] = match
     finite_values(name, scalars)
     if use_comma and explicit_grouping_or_point:
         raise ValueError(f"Conflicting decimal separators in {name}")
-    if not tokens:
+    if not matches:
         return column
 
     pattern = _DECIMAL_COMMA if use_comma else _GROUPED
     separator = "." if use_comma else ""
     parsed = {}
-    for cell, (number, suffix) in tokens.items():
+    for cell, match in matches.items():
+        number = match.group()
         if not pattern.fullmatch(number):
             raise ValueError(f"Malformed measurement in {name}: {cell!r}")
         normalized = "".join(number.split()).replace(",", separator)
@@ -89,7 +87,10 @@ def _parse_html_column(column: pd.Series) -> pd.Series:
         if normalized.lstrip("+-").startswith("."):
             normalized = normalized.replace(".", "0.", 1)
         value = finite(name, float(normalized))
-        parsed[cell] = normalized + suffix if suffix else value
+        if number == cell.strip():
+            parsed[cell] = value
+        else:
+            parsed[cell] = cell[: match.start()] + normalized + cell[match.end():]
 
     return column.map(lambda cell: parsed.get(cell, cell), na_action="ignore")
 
@@ -264,6 +265,11 @@ class BaseScraper:
             List of DataFrames, one per table
         """
         try:
+            if not isinstance(html, str):
+                raise TypeError("html must be a string")
+            # Bracket superscripts so pandas cannot join footnote digits to numbers.
+            html = _SUP_OPEN.sub(lambda m: " " + m.group() + "[", html)
+            html = _SUP_CLOSE.sub(lambda m: "]" + m.group(), html)
             # Literal HTML must be wrapped: pandas 2.1 deprecated it (#4982).
             tables = pd.read_html(StringIO(html), thousands=None)
             for table in tables:
