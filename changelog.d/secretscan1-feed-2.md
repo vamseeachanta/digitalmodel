@@ -1,1 +1,1 @@
-- The pull request secret scan checks earlier commits after merges, scans two-parent merge resolutions and ignores inline exceptions. It stops on merges with more than two parents.
+- The pull request secret scan checks earlier commits and two-parent merge resolutions using the base branch's path exemptions and fingerprints. It ignores inline exceptions and stops on merges with more than two parents.

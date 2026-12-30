@@ -15,6 +15,9 @@ import subprocess
 import sys
 import tomllib
 
+# Name the digest explicitly so the workflow name cannot be mistaken for a credential field.
+GITLEAKS_WORKFLOW_DIGEST = "f7ec2142277cf8648c95"
+
 # Fingerprints of reviewed opaque setup, reporting, build and action steps.
 # Any change needs inspection for indirect test commands before repinning.
 OPAQUE_STEPS = {
@@ -66,8 +69,8 @@ OPAQUE_STEPS = {
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "fe07aee797da3ca70d84",
     "publish": "b40937cfdd7c3fa2f5fd",
-    # 30 Dec 2026: downloads gitleaks, fetches the PR's commits and scans them; it runs no test.
-    "secret-scan": "7f800c20a19d1d8aeed7",
+    # Downloads Gitleaks and filters Git's remerge headers before scanning. Runs no tests.
+    "secret-scan": GITLEAKS_WORKFLOW_DIGEST,
     # Locked project environments. Pushes defer two timing checks to the full sweep.
     # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
     # #7208: citations left the light checkout list (it reads docs/domains); no command changed.

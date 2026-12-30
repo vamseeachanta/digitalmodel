@@ -181,6 +181,48 @@ def test_merge_scans_only_the_resolutions(tmp_path, archive, case) -> None:
         assert head in out.stdout + out.stderr
 
 
+@pytest.mark.parametrize(
+    "path, expected_rule",
+    [
+        ("atlases/a.yaml", None),  # generic rule path exemption
+        ("app/settings.py", None),  # base fingerprint
+        ("b/atlases/a.yaml", "generic-api-key"),  # real directory named b
+        ("atlases/payment.yaml", "stripe-access-token"),
+    ],
+)
+def test_conflict_resolution_keeps_repository_paths(tmp_path, archive, path, expected_rule) -> None:
+    """Use the repository policy and the same relative paths as a plain commit."""
+    repo = Repo(tmp_path / "origin")
+    config = WORKFLOW.parents[2] / ".gitleaks.toml"
+    repo.commit({
+        ".gitleaks.toml": config.read_text(encoding="utf-8"),
+        ".gitleaksignore": "app/settings.py:generic-api-key:1\n",
+        path: "base\n",
+    })
+    repo.git("checkout", "-q", "-b", "topic")
+    repo.commit({path: "topic\n"})
+    repo.git("checkout", "-q", "main")
+    base = repo.commit({path: "main\n"})
+    repo.git("checkout", "-q", "topic")
+    with pytest.raises(subprocess.CalledProcessError):
+        repo.git("merge", "--no-commit", "main")
+    assert repo.git("diff", "--name-only", "--diff-filter=U") == path
+
+    # Each hex digit occurs twice so the generic sample has constant entropy.
+    token = "".join(f"{n:x}" * 2 for n in range(16))
+    line = f'api_key = "{token}"\n'
+    if expected_rule == "stripe-access-token":
+        line = f'PAYMENT = "{made_up_key()}"\n'
+    head = repo.commit({path: line})
+    out = scan_range(repo, archive, base, head)
+    log = out.stdout + out.stderr
+    if expected_rule is None:
+        assert out.returncode == 0, log
+    else:
+        assert out.returncode == 1, log
+        assert f"{head}:{path}:{expected_rule}:1" in log, log
+
+
 def test_inline_allow_cannot_hide_a_key(tmp_path, archive) -> None:
     out = scan(tmp_path, archive, {}, {"app.py": f'PAYMENT = "{made_up_key()}"  # gitleaks:allow\n'})
     assert out.returncode == 1, out.stdout + out.stderr
