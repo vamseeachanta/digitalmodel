@@ -1,0 +1,1 @@
+- The rack floor screen checks the peak moment for a row extending past the supports. A rack counts when its centre is on the span, even if its footprint overhangs. Omit optional slab thickness or yield strength to use the defaults. Explicit `None` is refused.
