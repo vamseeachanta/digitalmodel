@@ -9,6 +9,7 @@ DNV-RP-C205 chosen. The closed forms are written out here from the dispersion
 relation and the integrals of tests/code_sensitivity/test_morison_codes.py; no
 module output is used as the oracle.
 """
+import copy
 import json
 import math
 from pathlib import Path
@@ -100,6 +101,21 @@ def test_api_replay_matches_morison_hand_calculation():
     assert_morison_oracle(builder().calculate()["morison"])
 
 
+def test_morison_report_ignores_last_bit_roundoff(tmp_path, monkeypatch):
+    report = builder()
+    raw = report.calculate()
+    monkeypatch.setattr(report, "calculate", lambda: copy.deepcopy(raw))
+    report.build(tmp_path / "first")
+    mo = raw["morison"]
+    for row in [*mo["codes"], mo["highest"], mo["lowest"], mo]:
+        for key in ("value", "drag_only_n", "inertia_only_n", "ratio_to_chosen", "spread_ratio"):
+            if key in row:
+                row[key] = row[key] + 6 * math.ulp(row[key])
+    report.build(tmp_path / "second")
+    for name in ("results.json", "index.html", "manifest.json"):
+        assert (tmp_path / "first" / name).read_bytes() == (tmp_path / "second" / name).read_bytes(), name
+
+
 def test_wrong_morison_value_fails_oracle():
     case = builder().calculate()["morison"]
     case["codes"][0]["value"] *= 0.95**2  # F_k applied to the DNV row
@@ -114,8 +130,8 @@ def test_report_shows_revision_g():
 
 def test_report_records_morison_limits_and_steady_drag_option():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    (rev_m,) = [row for row in changes if row["revision"] == "M"]
-    assert "U > 0.4 u_m" in rev_m["change"]
+    (rev_p,) = [row for row in changes if row["revision"] == "P"]
+    assert "U > 0.4 u_m" in rev_p["change"]
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "smooth at or above 1e-2" in page and "rough at or below 1e-4" in page
     assert "long-crested limit" in page and "caller-supplied" in page

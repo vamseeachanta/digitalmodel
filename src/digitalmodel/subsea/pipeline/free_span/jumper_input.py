@@ -11,6 +11,7 @@ from __future__ import annotations
 import dataclasses
 import math
 import os
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,8 @@ def _load(model_yaml: Any) -> Mapping[str, Any]:
 
 
 def _named(items: Any, name: str, kind: str) -> Mapping[str, Any]:
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(f"{kind} lookup needs a non-empty name")
     if not isinstance(items, list):
         raise ValueError(f"model has no {kind} list")
     found = [i for i in items if isinstance(i, Mapping) and i.get("Name") == name]
@@ -60,10 +63,20 @@ def _named(items: Any, name: str, kind: str) -> Mapping[str, Any]:
     return found[0]
 
 
+def _section_key(key: Any) -> bool:
+    return [c.strip() for c in str(key).split(",")[:2]] == ["LineType", "Length"]
+
+
 def _sections(line: Mapping[str, Any]) -> list[Any]:
+    # Check the whole line before returning the table. Edits can follow it.
+    # OrcaFlex data names are case-insensitive, so length[2] is an edit too.
+    for key in line:
+        if re.match(r"\s*Length\s*\[", str(key), re.IGNORECASE):
+            raise ValueError(f"apply {key} to the section table before screening")
     for key, rows in line.items():
-        cols = [c.strip() for c in str(key).split(",")]
-        if cols[:2] == ["LineType", "Length"] and isinstance(rows, list) and rows:
+        if _section_key(key) and isinstance(rows, list) and rows:
+            if any(other != key and _section_key(other) for other in line):
+                raise ValueError("line has multiple section tables")
             return rows
     raise ValueError("line has no 'LineType, Length, ...' section table")
 
@@ -109,6 +122,8 @@ def build_jumper_span_input(
                  ``MassPerUnitLength`` [te/m] > 0, and ``E`` [kPa] > 0 or,
                  without ``E``, ``EIx`` [kN m^2] > 0 (a list takes its first
                  value). Each section length [m] must be finite and > 0.
+                 Indexed length edits such as ``Length[2]`` are refused in
+                 any letter case; other indexed edits are not checked.
     line_name    ``Name`` of exactly one entry of ``Lines``.
     environment  ``PipeSpanInput`` fields the model does not hold. Required:
                  current_velocity_ms [m/s] >= 0, seabed_gap_m [m] >= 0,

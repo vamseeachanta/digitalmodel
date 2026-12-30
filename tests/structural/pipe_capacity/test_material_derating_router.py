@@ -6,6 +6,7 @@ import re
 import pytest
 
 from digitalmodel.structural.pipe_capacity.custom.MaterialProperties import MaterialProperties
+from digitalmodel.structural.pipe_capacity.pipe_capacity import PipeCapacity
 
 
 REFUSAL = (
@@ -148,3 +149,48 @@ def test_evaluation_refuses_code_before_either_pipe_is_modified(refusing_pipe, c
     with pytest.raises(error, match=re.escape(message)):
         MaterialProperties(cfg).evaluate_material_properties()
     assert cfg == original
+
+
+@pytest.mark.parametrize("code", [
+    f"{UNROUTED_CODE} / {NAMED_CODES[0]}",
+    f"{NAMED_CODES[1]} / dnv-st-f201",
+])
+def test_dnv_cannot_borrow_another_family_derating(code):
+    data = {"Code": code}
+    with pytest.raises(ValueError, match="no temperature de-rating route"):
+        MaterialProperties({}).temperatureDerating(data)
+    assert data == {"Code": code}
+
+
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_router_refuses_dnv_before_pipe_setup(position):
+    # Synthetic single pipe with one unsupported selector among routed codes.
+    codes = [{"Outer_Pipe": code} for code in NAMED_CODES[:3]]
+    codes[position]["Outer_Pipe"] = UNROUTED_CODE
+    cfg = {
+        "Outer_Pipe": {
+            "Material": {"Material": "steel", "Material_Grade": "sample",
+                         "SMYS": 50000, "SMTS": 60000},
+            "Geometry": {"Nominal_OD": 10, "Nominal_ID": None, "Design_WT": 0.5},
+        },
+        "Inner_Pipe": None,
+        "Design": [{"Code": codes}],
+    }
+    original = deepcopy(cfg)
+    with pytest.raises(ValueError, match=re.escape(UNROUTED_MESSAGE)):
+        PipeCapacity().router(cfg)
+    assert cfg == original
+
+
+def test_missing_code_refused_explicitly():
+    with pytest.raises(ValueError, match="Code"):
+        MaterialProperties({}).temperatureDerating({})
+
+
+@pytest.mark.parametrize("condition", [
+    {}, {"Code": []}, {"Code": [{"Outer_Pipe": NAMED_CODES[0]}]},
+])
+def test_router_requires_code_for_each_active_pipe(condition):
+    cfg = {"Outer_Pipe": {}, "Inner_Pipe": {}, "Design": [condition]}
+    with pytest.raises(ValueError, match="Code"):
+        PipeCapacity().router(cfg)

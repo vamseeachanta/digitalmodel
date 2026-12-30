@@ -187,3 +187,35 @@ def test_generated_checks_refuse_masked_results(kind, tmp_path, monkeypatch):
             checks["test_limits"](1.0)
     with pytest.raises(AssertionError):
         checks["test_array_agrees_with_scalars"]()
+
+
+def test_odd_symmetry_rejects_nonzero_origin(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "demo.py").write_text(
+        "import numpy as np\n"
+        "def evaluate(x):\n"
+        "    if not np.isfinite(x).all():\n"
+        "        raise ValueError\n"
+        "    return np.where(x >= 0, 1.0, -1.0)\n",
+        encoding="utf-8",
+    )
+    record = {
+        "function": "demo.evaluate",
+        "vary": "x",
+        "fixed": {},
+        "samples": [0.1, 1, 10],
+        "domain": "real",
+        "symmetry": "odd",
+        "monotonic": "nondecreasing",
+        "scale": {"input": 2, "output": 1},
+        "array": True,
+        "rtol": 0,
+    }
+    output = tmp_path / "test_demo.py"
+    output.write_text(property_tests.render(record), encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", output.name],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "FAILED test_demo.py::test_symmetry" in result.stdout

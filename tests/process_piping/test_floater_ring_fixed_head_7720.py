@@ -249,6 +249,31 @@ def test_stated_flow_head_put_on_a_pump_curve_returns_the_flow():
     assert r["fixed_head_residual_m"] <= 1e-8
 
 
+@pytest.mark.parametrize("flow, points", [
+    (100.0, [(0, 0.14287955496893506), (100, -0.05712044503106496)]),
+    (250.0, [(250, 0.027520470370712848), (400, -0.2724795296292871)]),
+])
+def test_pump_endpoint_matches_stated_flow_balance(flow, points):
+    network = dict(PIPE, pipes=_pipes(TWO_LOOPS), offtakes_m3_h={"2": 200, "4": 160},
+                   supply_node="0")
+    stated = ring_main_mesh(**network, supply_flows_m3_h={"3": flow})
+    result = ring_main_mesh(**network, supply_pump_curves={"3": _curve(*points)})
+    (point,) = result["pump_operating_points"]
+    assert point["flow_m3_h"] == flow
+    head = -next(n["head_below_supply_m"] for n in stated["nodes"] if n["node"] == "3")
+    assert point["head_m"] == pytest.approx(head, abs=1e-9)
+    assert result["fixed_head_residual_m"] <= 1e-9
+    assert result["reference_supply_m3_h"] == 360 - flow
+
+
+def test_pump_extrapolation_with_small_flow_error_but_excess_head_is_refused():
+    # At 1 m3/h the pipe carries zero flow, so the 5e-9 m pump head is unbalanced.
+    with pytest.raises(ValueError, match="outside the supplied pump curve"):
+        ring_main_mesh(pipes=_pipes([("0", "3", 100)]), offtakes_m3_h={"3": 1},
+                       supply_node="0", **LAMINAR,
+                       supply_pump_curves={"3": _curve((0, 10.000000005), (1, 5e-9))})
+
+
 def test_operating_point_beyond_the_curve_is_refused():
     offtakes = {"2": 200.0, "4": 160.0}
     stated = ring_main_mesh(pipes=_pipes(TWO_LOOPS), offtakes_m3_h=offtakes, supply_node="0",
@@ -298,3 +323,77 @@ def test_pump_check_with_a_pump_curve_supply_is_refused():
                                       "clause": "rate table"},
                           ring_main=network, remote_pressure_required_kpa=700.0,
                           pump_systems=pumps, redundancy=redundancy)
+
+
+FLAT_CURVE = [{"flow_m3_h": 0.0, "head_m": 0.0}, {"flow_m3_h": 5000.0, "head_m": 0.0}]
+
+
+@pytest.mark.parametrize("supply", [{"supply_heads_m": {"2": 0.0}},
+                                    {"supply_pump_curves": {"2": FLAT_CURVE}}])
+def test_pipe_between_equal_head_supplies_is_not_a_velocity_pass(supply):
+    # Supplies 0 (reference) and 2 (held at 0 m) feed offtake 1 through equal
+    # pipes, so pipe 2 (0 -> 2) carries zero flow. Newton leaves node 2 up to
+    # 1e-9 m off its head: here -6.6e-6 m3/h and 2.24e-10 m of head loss in
+    # pipe 2, above the 1e-10 m loop tolerance.
+    seg = dict(length_m=200, service="general_water")
+    pipes = [{"from": "0", "to": "1", **seg}, {"from": "2", "to": "1", **seg},
+             {"from": "0", "to": "2", **seg}]
+    r = ring_main_mesh(inner_diameter_m=0.3, roughness_m=4.5e-5, density_kg_m3=1025,
+                       kinematic_viscosity_m2_s=1.19e-6, pipes=pipes, supply_node="0",
+                       offtakes_m3_h={"1": 10}, **supply)
+    cross = r["pipes"][2]
+    assert abs(cross["flow_m3_h"]) <= 1e-6 * 10
+    assert 1e-10 < cross["head_loss_m"] <= 1e-9
+    assert cross["velocity_check"] == {"status": "not established", "gap": "no flow"}
+    for row in r["pipes"][:2]:
+        assert row["velocity_check"]["status"] == "within"
+
+
+def test_fixed_head_sweep_never_passes_the_stagnant_pipe():
+    # Same three-pipe network over bores, lengths and offtakes; worst residual
+    # head in pipe 2 is 9.5e-10 m, under the 2.1e-9 m cut.
+    seen = 0
+    for d in (0.1, 0.2, 0.3):
+        for length in (20, 200, 2000):
+            for q in (10, 100, 600):
+                seg = dict(length_m=length, service="general_water")
+                pipes = [{"from": "0", "to": "1", **seg}, {"from": "2", "to": "1", **seg},
+                         {"from": "0", "to": "2", **seg}]
+                r = ring_main_mesh(inner_diameter_m=d, roughness_m=4.5e-5,
+                                   density_kg_m3=1025, kinematic_viscosity_m2_s=1.19e-6,
+                                   pipes=pipes, supply_node="0", offtakes_m3_h={"1": q},
+                                   supply_heads_m={"2": 0.0})
+                assert r["pipes"][2]["velocity_check"]["status"] == "not established"
+                seen += 1
+    assert seen == 27
+
+
+def test_real_flow_from_a_fixed_head_supply_keeps_its_verdict():
+    # Node 2 held 0.5 m above the reference: pipe 2 carries real flow (2 -> 0).
+    seg = dict(length_m=200, service="general_water")
+    pipes = [{"from": "0", "to": "1", **seg}, {"from": "2", "to": "1", **seg},
+             {"from": "0", "to": "2", **seg}]
+    r = ring_main_mesh(inner_diameter_m=0.3, roughness_m=4.5e-5, density_kg_m3=1025,
+                       kinematic_viscosity_m2_s=1.19e-6, pipes=pipes, supply_node="0",
+                       offtakes_m3_h={"1": 10}, supply_heads_m={"2": 0.5})
+    assert abs(r["pipes"][2]["flow_m3_h"]) > 1
+    assert r["pipes"][2]["velocity_check"]["status"] == "within"
+
+
+def test_fire_water_ring_between_equal_head_supplies_is_not_a_velocity_pass():
+    # 25 m2 x 20/3 L/min/m2 x 60 / 1000 = 10 m3/h, all taken at node 1.
+    seg = dict(length_m=200, service="general_water")
+    ring = dict(inner_diameter_m=0.3, roughness_m=4.5e-5, density_kg_m3=1025,
+                kinematic_viscosity_m2_s=1.19e-6, supply_node="0",
+                pipes=[{"from": "0", "to": "1", **seg}, {"from": "2", "to": "1", **seg},
+                       {"from": "0", "to": "2", **seg}],
+                offtakes_m3_h={"1": 10.0}, supply_heads_m={"2": 0.0})
+    out = fire_water_demand(
+        deluge_zones=[{"name": "a", "area_m2": 25.0, "application_rate_lpm_m2": 20 / 3}],
+        rate_basis={"standard": "user basis", "edition": "project", "clause": "rate table"},
+        ring_main=ring)
+    assert out["demand_m3_h"] == pytest.approx(10.0, rel=1e-12)
+    cross = out["ring_main"]["pipes"][2]
+    assert 1e-10 < cross["head_loss_m"] <= 1e-9
+    assert abs(cross["flow_m3_h"]) <= 1e-6 * 10
+    assert cross["velocity_check"] == {"status": "not established", "gap": "no flow"}

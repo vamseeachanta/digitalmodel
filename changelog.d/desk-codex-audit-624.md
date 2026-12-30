@@ -1,0 +1,1 @@
+- CFD box profiles reject non-numeric dimensions. The Elmer coaxial check rejects stale result tables, ambiguous columns and samples off the requested radial grid.
