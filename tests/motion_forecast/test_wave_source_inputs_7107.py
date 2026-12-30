@@ -32,3 +32,10 @@ def test_non_finite_heading_is_refused(heading):
     """F13: a NaN heading was put on all 48 components."""
     with pytest.raises(ValueError, match="heading"):
         synthesize_forecast(2.0, 8.0, heading=heading)
+
+
+@pytest.mark.parametrize("bounds", [(.5, .5), (.01, .02)])
+def test_positive_sea_needs_nonzero_bin_energy(bounds):
+    # Hs = 2 m requires variance 0.25 m² even for a custom band.
+    with pytest.raises(ValueError):
+        synthesize_forecast(2, 8, omega_range=bounds)
