@@ -1,0 +1,1 @@
+- Normalise rotations per unit wave amplitude by the deep-water slope before the long-period RAO checks, apply declared trough phase references and reversed positive axes, and refuse repeated wave periods or directions, unconverted conventions and non-numeric samples.

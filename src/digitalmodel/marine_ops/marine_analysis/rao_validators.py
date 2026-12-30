@@ -20,6 +20,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from datetime import datetime
 
+from digitalmodel.common import validate
+
+# Standard gravity, m/s2 (NIST SP 811, Appendix B).
+_G_N = 9.80665
+
 
 @dataclass
 class ValidationReport:
@@ -806,6 +811,17 @@ class RAODataValidators:
            where data rows are: [period, surge_amp, surge_phase, sway_amp, ...]
         2. Alternative format: Direction, Period, Amplitude (nested), Phase (nested)
 
+        Accepted input domain: finite real directions; finite positive periods
+        or finite nonnegative frequencies (zero is an infinite period), each
+        once per direction; finite nonnegative amplitudes; finite phases; each
+        direction once. Booleans, None, NaN, masked, time, complex and text
+        samples are refused (``digitalmodel.common.validate``). Conventions
+        are refused unless converted: RAOWaveUnit absent (rotations per unit
+        maximum slope, as before) or "amplitude" (divided by the deep-water
+        slope k = omega^2 / g, so an infinite period is refused);
+        RAOPhaseRelativeToConvention "crest" or "trough" (+180 deg); each
+        positive-direction key in its Orcina sense or reversed (+180 deg).
+
         Returns:
             Tuple of (periods, headings, rao_arrays) where rao_arrays is:
             {dof: {heading: (amplitude_array, phase_array)}}
@@ -833,48 +849,89 @@ class RAODataValidators:
                 dof: {} for dof in dof_names
             }
 
-            # OrcaFlex vessel conventions apply to both table layouts.
-            axis = vessel_types[0].get("WavesReferredToBy", "period (s)")
-            angles = vessel_types[0].get("RAOPhaseUnitsConvention", "degrees")
-            if angles not in ("degrees", "radians"):
-                raise ValueError(f"Unknown RAOPhaseUnitsConvention {angles!r}")
+            # OrcaFlex vessel conventions apply to both table layouts. An absent
+            # key keeps the earlier reading: rotations per unit maximum wave
+            # slope, degrees, phases relative to the crest, Orcina positive axes.
+            vessel = vessel_types[0]
+
+            def convention(key, default, allowed):
+                value = vessel.get(key, default)
+                if not isinstance(value, str) or value.strip() not in allowed:
+                    raise ValueError(f"{key}={value!r} is not converted; expected one of {allowed}")
+                return value.strip()
+
+            axis = convention("WavesReferredToBy", "period (s)",
+                              ("period (s)", "frequency (Hz)", "frequency (rad/s)"))
+            angles = convention("RAOPhaseUnitsConvention", "degrees", ("degrees", "radians"))
+            # Orcina vessel type conventions: rotations per unit wave amplitude
+            # are dimensional. The long-period limits are per unit maximum slope
+            # k a, with the deep-water wavelength (omega^2 = g k).
+            per_amplitude = vessel.get("RAOWaveUnit") is not None and convention(
+                "RAOWaveUnit", None, ("amplitude",)) == "amplitude"
+            rotation_units = convention("RAOResponseUnits", "degrees", ("degrees", "radians"))
+            # A trough reference or a reversed positive direction shifts the
+            # phase by 180 degrees; zero-crossing references are not converted.
+            shift = {dof: 0.0 for dof in dof_names}
+            if convention("RAOPhaseRelativeToConvention", "crest", ("crest", "trough")) == "trough":
+                shift = {dof: 180.0 for dof in dof_names}
+            for key, dof, used, opposite in (
+                ("SurgePositive", "surge", "forward", "aft"),
+                ("SwayPositive", "sway", "port", "starboard"),
+                ("HeavePositive", "heave", "up", "down"),
+                ("RollPositiveStarboard", "roll", "down", "up"),
+                ("PitchPositiveBow", "pitch", "down", "up"),
+                ("YawPositiveBow", "yaw", "port", "starboard"),
+            ):
+                if convention(key, used, (used, opposite)) == opposite:
+                    shift[dof] += 180.0
 
             periods = None
             headings = set()
             for entry in raos_list:
-                heading = float(entry.get("RAODirection", entry.get("Direction", 0)))
+                heading = validate.finite("RAODirection", entry.get("RAODirection", entry.get("Direction", 0)))
                 headings.add(heading)
                 key = next((k for k in entry if "RAOPeriodOrFreq" in k), None)
                 if key:
-                    rows = np.asarray(entry[key], dtype=float)
+                    rows = validate.finite_values("displacement RAO rows", entry[key])
                     if rows.ndim != 2 or rows.shape[1] < 13:
                         raise ValueError("Incomplete displacement RAO row")
                     grid = rows[:, 0]
-                    amplitudes = rows[:, 1:13:2].T
+                    amplitudes = validate.non_negative_values("RAO amplitudes", rows[:, 1:13:2].T)
                     phases = rows[:, 2:13:2].T
                     names = dof_names
                 else:
-                    grid = np.asarray(entry["Period"], dtype=float)
-                    amplitudes = np.asarray(entry["Amplitude"], dtype=float)
+                    grid = validate.finite_values("Period", entry["Period"])
+                    amplitudes = validate.non_negative_values("Amplitude", entry["Amplitude"])
                     names = ["heave"] if amplitudes.ndim == 1 else dof_names
                     amplitudes = np.atleast_2d(amplitudes)
-                    phases = np.atleast_2d(np.asarray(entry["Phase"], dtype=float))
+                    phases = np.atleast_2d(validate.finite_values("Phase", entry["Phase"]))
 
                 if (grid.ndim != 1 or not grid.size or amplitudes.shape != phases.shape
-                        or amplitudes.shape[1:] != grid.shape or not np.isfinite(amplitudes).all()
-                        or not np.isfinite(phases).all()):
+                        or amplitudes.shape[1:] != grid.shape):
                     raise ValueError("Expected matching samples with finite amplitudes and phases")
                 if angles == "radians":
                     phases = np.rad2deg(phases)
-                if axis in ("frequency (Hz)", "frequency (rad/s)"):
-                    if not np.isfinite(grid).all() or (grid < 0).any():
-                        raise ValueError("Expected finite nonnegative wave frequencies")
+                if axis != "period (s)":
+                    validate.non_negative_values("wave frequencies", grid)
                     scale = 1 if axis == "frequency (Hz)" else 2 * np.pi
                     grid = np.divide(scale, grid, out=np.full_like(grid, np.inf), where=grid != 0)
-                elif axis != "period (s)":
-                    raise ValueError(f"Unknown WavesReferredToBy {axis!r}")
                 if not (grid > 0).all():
                     raise ValueError("Expected positive wave periods")
+                # Repeated coordinates make peak detection depend on sort order.
+                if np.unique(grid).size != grid.size:
+                    raise ValueError("Repeated wave period or frequency in one direction")
+                if per_amplitude:
+                    if not np.isfinite(grid).all():
+                        raise ValueError(
+                            "Rotations per unit amplitude at an infinite period have no slope value")
+                    slope = (2 * np.pi / grid) ** 2 / _G_N  # k a per unit a, rad/m
+                    if rotation_units == "degrees":
+                        slope = np.rad2deg(slope)
+                    amplitudes = amplitudes.copy()
+                    for row, dof in enumerate(names):
+                        if dof in ("roll", "pitch", "yaw"):
+                            amplitudes[row] = amplitudes[row] / slope
+                phases = phases + np.array([shift[dof] for dof in names])[:, None]
 
                 # All checks index a shared period axis. Sort each heading's
                 # observations with its own coordinates before comparing grids.
@@ -883,6 +940,8 @@ class RAODataValidators:
                     raise ValueError("Inconsistent period grids across headings")
                 periods = grid[order]
                 for dof, amp, phase in zip(names, amplitudes, phases):
+                    if heading in rao_arrays[dof]:
+                        raise ValueError(f"Direction {heading:g} given twice")
                     rao_arrays[dof][heading] = amp[order], phase[order]
 
             return periods, np.array(sorted(headings)), rao_arrays

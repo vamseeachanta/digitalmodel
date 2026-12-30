@@ -544,3 +544,94 @@ def test_radian_phase_in_degrees():
     heave = next(c for c in report.phase_checks if c.dof == "heave")
     assert heave.actual_phase == pytest.approx(90)
     assert heave.status == "FAIL"
+
+
+def _yaw_at_60s(lag, **units):
+    # Ship at 45 deg, one 60 s row; only yaw nonzero besides heave.
+    row = [60, 1, -90, 0, 0, 1, 0, 0, 0, 1, 90, 0.5, lag]
+    report = _ship_quality({"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}, **units)
+    return report, next((c for c in report.phase_checks if c.dof == "yaw"), None)
+
+
+def test_dimensional_yaw_is_normalised_by_wave_slope():
+    # Per unit amplitude: slope k a with k = omega^2 / g (deep water). At 60 s the
+    # slope limit 0.5 is 0.5 * (2 pi / 60)^2 / 9.80665 * 180 / pi = 0.0320353 deg/m, so
+    # 0.5 deg/m reads as 0.5 / 0.0640707 = 7.80388 per unit slope, 15.6 times the limit.
+    report, yaw = _yaw_at_60s(180, RAOWaveUnit="amplitude", RAOResponseUnits="degrees")
+    assert yaw.status == "FAIL"
+    assert yaw.actual_amplitude == pytest.approx(7.803884, rel=1e-6)
+    limit = 0.5 * (2 * np.pi / 60) ** 2 / 9.80665
+    for units, value in [("degrees", np.rad2deg(limit)), ("radians", limit)]:
+        row = [60, 1, -90, 0, 0, 1, 0, 0, 0, 1, 90, value, 180]
+        report = _ship_quality({"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]},
+                               RAOWaveUnit="amplitude", RAOResponseUnits=units)
+        yaw = next(c for c in report.phase_checks if c.dof == "yaw")
+        assert yaw.actual_amplitude == pytest.approx(0.5)
+        assert yaw.status == "PASS"
+
+
+@pytest.mark.parametrize("units", [
+    dict(RAOWaveUnit="steepness"), dict(RAOWaveUnit=1), dict(RAOResponseUnits="grad"),
+    dict(RAOWaveUnit="amplitude", RAOResponseUnits=None),
+    dict(RAOPhaseRelativeToConvention="zero up-crossing"), dict(YawPositiveBow="up"),
+    dict(SwayPositive=True),
+])
+def test_unconverted_conventions_are_refused(units):
+    report, yaw = _yaw_at_60s(180, **units)
+    assert not report.validation.is_valid and yaw is None
+
+
+@pytest.mark.parametrize("units", [
+    dict(YawPositiveBow="starboard"), dict(RAOPhaseRelativeToConvention="trough"),
+])
+def test_reversed_yaw_sign_or_phase_reference(units):
+    # Either declaration reverses the phase by 180 deg: the expected lag at 45 deg is 0.
+    assert _yaw_at_60s(180, **units)[1].status == "FAIL"
+    assert _yaw_at_60s(0, **units)[1].status == "PASS"
+    both = dict(YawPositiveBow="starboard", RAOPhaseRelativeToConvention="trough")
+    assert _yaw_at_60s(180, **both)[1].status == "PASS"
+
+
+def test_infinite_period_cannot_be_slope_normalised():
+    row = [0, 1, -90, 0, 0, 1, 0, 0, 0, 1, 90, 0, 180]
+    report = _ship_quality({"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]},
+                           WavesReferredToBy="frequency (rad/s)", RAOWaveUnit="amplitude")
+    assert not report.validation.is_valid
+
+
+def test_duplicate_periods_are_refused():
+    report = _ship_quality(dict(Direction=0, Period=[5, 16, 25, 16],
+                                Amplitude=[.2, 1.6, 1, 1.6], Phase=[0] * 4))
+    assert not report.validation.is_valid
+    assert report.overall_status != "PASS"
+    # Without the repeat the 16 s peak fails the 8-12 s ship band.
+    report = _ship_quality(dict(Direction=0, Period=[5, 16, 25], Amplitude=[.2, 1.6, 1], Phase=[0] * 3))
+    assert report.peak_checks[0].status == "FAIL"
+
+
+@pytest.mark.parametrize("bad", [
+    dict(Period=[5, True, 25]), dict(Period=["5", 16, 25]), dict(Period=[5, np.timedelta64(16, "s"), 25]),
+    dict(Period=[5, 16j, 25]), dict(Amplitude=[.2, -1.6, 1]), dict(Amplitude=[.2, np.bool_(1), 1]),
+    dict(Phase=[0, None, 0]), dict(Phase=[0, np.nan, 0]), dict(Direction=True), dict(Direction="0"),
+    dict(Direction=np.nan), dict(Direction=None), dict(Period=np.ma.masked_array([5, 16, 25], [0, 1, 0])),
+    dict(Period=[5, np.inf, 25]),
+])
+def test_invalid_samples_are_refused(bad):
+    entry = dict(Direction=0, Period=[5, 16, 25], Amplitude=[.2, 1.6, 1], Phase=[0] * 3)
+    entry.update(bad)
+    assert not _ship_quality(entry).validation.is_valid
+
+
+def test_numpy_integer_samples_are_accepted():
+    entry = dict(Direction=np.int32(0), Period=np.array([5, 10, 25], dtype=np.int32),
+                 Amplitude=[.2, 1.6, 1], Phase=np.zeros(3, dtype=np.int64))
+    report = _ship_quality(entry)
+    assert report.validation.is_valid and report.peak_checks[0].peak_period == 10
+
+
+def test_repeated_direction_is_refused():
+    entry = dict(Direction=0, Period=[5, 10, 25], Amplitude=[.2, 1.6, 1], Phase=[0] * 3)
+    vessel = dict(Draughts=[{"DisplacementRAOs": {"RAOs": [entry, dict(entry, Amplitude=[.2, 1, 1])]}}])
+    report = RAODataValidators().validate_displacement_rao_quality(
+        {"VesselTypes": [vessel]}, vessel_type=VesselType.SHIP)
+    assert not report.validation.is_valid
