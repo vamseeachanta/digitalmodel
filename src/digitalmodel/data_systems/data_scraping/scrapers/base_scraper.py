@@ -35,16 +35,19 @@ _NUMBER = re.compile(
 _GROUPED = re.compile(r"[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
 _DECIMAL_COMMA = re.compile(r"[+-]?(?:\d*|\d{1,3}(?:[ \u00a0\u202f]\d{3})+),\d+")
 _SUPERSCRIPT = re.compile(r"(?:^|;)\s*vertical-align\s*:\s*super\b", re.I)
+# Between the first two numbers, require a marked footnote or a unit
+# followed by a bracketed annotation, as in "1,500 m (1.5 km)".
+_ANNOTATION = re.compile(r"_note_[a-z]+_|[A-Za-z]+\s*[\[(]")
 
 
 def _parse_html_column(column: pd.Series) -> pd.Series:
     """Parse a Series of annotated numbers, finite real scalars and missing cells.
 
-    Every number in each text cell supplies separator evidence, so a second
-    measurement or a leading reference cannot hide a conflict. A cell with
-    more than one comma number, or a number before its comma number, is
-    rejected as unresolved. The comma number is rewritten in place, so units, qualifiers and
-    footnotes reach the vessel writer unchanged. A cell that is only a number
+    In a cell containing commas, only the first number may contain commas.
+    A second number then requires a marked footnote or an opening bracket
+    after a unit. All numbers in accepted cells supply separator evidence.
+    Rewriting the comma number in place
+    preserves units, qualifiers and footnotes. A cell that is only a number
     with a comma becomes a float. Blanks (None, NA or float NaN) stay missing.
     Malformed numbers and conflicting conventions are rejected before export.
     """
@@ -65,12 +68,13 @@ def _parse_html_column(column: pd.Series) -> pd.Series:
         found = list(_NUMBER.finditer(cell))
         if not found:
             raise ValueError(f"Malformed measurement in {name}: {cell!r}")
-        commas = [m for m in found if "," in m.group()]
-        if len(commas) > 1 or (commas and commas[0] is not found[0]):
-            # A reference such as [1,2] or a second measurement could supply
-            # the separator evidence, and the vessel writer reads the first
-            # number, so a leading reference would replace the measurement.
-            raise ValueError(f"Unresolved multi-number measurement in {name}: {cell!r}")
+        first = found[0]
+        # The writer reads the first number. Reject unresolved references
+        # before they can determine the separator for unrelated rows.
+        if "," in cell and len(found) > 1:
+            gap = cell[first.end():found[1].start()].strip()
+            if not _ANNOTATION.fullmatch(gap) or any("," in m.group() for m in found[1:]):
+                raise ValueError(f"Unresolved multi-number measurement in {name}: {cell!r}")
         # Every number in the cell, not only the first, is separator evidence.
         for match in found:
             number = match.group()
@@ -82,8 +86,8 @@ def _parse_html_column(column: pd.Series) -> pd.Series:
                 use_comma = True
             if "," not in number:
                 finite(name, float("".join(number.split())))
-        if commas:
-            matches[cell] = commas[0]
+        if "," in first.group():
+            matches[cell] = first
     finite_values(name, scalars)
     if use_comma and explicit_grouping_or_point:
         raise ValueError(f"Conflicting decimal separators in {name}")
@@ -276,9 +280,9 @@ class BaseScraper:
         """Read tables from HTML text. Non-string inputs raise TypeError.
 
         Only declared measurement fields accept annotated numbers, finite real
-        values and missing cells for conversion. Malformed measurements, ambiguous
-        digit splits and conflicting decimal conventions stop extraction before
-        CSV export.
+        values and missing cells for conversion. Malformed measurements,
+        unresolved references, ambiguous digit splits and conflicting decimal
+        conventions stop extraction before CSV export.
         """
         try:
             if not isinstance(html, str):
@@ -288,7 +292,9 @@ class BaseScraper:
 
             # Mark digit runs without guessing which text pandas will hide.
             # Either td or th can supply a measurement in a body row.
-            marker = uuid4().hex
+            # Keep footnote boundaries until parsing. Marker digits would
+            # otherwise look like additional measurements.
+            marker = uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
             note, split = f"_note_{marker}_", f"_split_{marker}_"
             boundary = re.compile(f"{note}|{split}")
             unpaired = re.compile(rf"(?<!\d)(?:{boundary.pattern})")
@@ -320,8 +326,7 @@ class BaseScraper:
                     cells = table[col].replace(unpaired, "", regex=True)
                     if any(isinstance(v, str) and split in v for v in cells):
                         raise ValueError(f"Ambiguous split digits in {col}")
-                    cells = cells.replace(note, " ", regex=True)
-                    table[col] = _parse_html_column(cells)
+                    table[col] = _parse_html_column(cells).replace(note, " ", regex=True)
             self.logger.info(f"Extracted {len(tables)} tables from HTML")
             return tables
         except ValueError as e:

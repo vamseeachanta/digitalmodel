@@ -377,6 +377,22 @@ def test_second_measurement_confirms_grouping(tmp_path, monkeypatch, reverse):
     assert _scrape_depths(tmp_path, monkeypatch, rows) == {"B": 1250.0, "C": 1500.0}
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("reference", ["1,2", "1, 2", "1,234"])
+@pytest.mark.parametrize("markup", ["[{}]", "<sup>{}</sup>"])
+def test_leading_reference_before_integer_stops_export(
+    tmp_path, monkeypatch, reference, markup, reverse
+):
+    rows = [("A", "1,250 m (4101 feet)"), ("B", "900 m"), ("C", "2,000 m (6562 feet)")]
+    if reverse:
+        rows.reverse()
+    assert _scrape_depths(tmp_path / "control", monkeypatch, rows) == {
+        "A": 1250.0, "B": 900.0, "C": 2000.0
+    }
+    rows[1] = ("B", f"{markup.format(reference)} 900 m")
+    assert _scrape_depths(tmp_path / "unresolved", monkeypatch, rows) is None
+
+
 def test_multi_number_helper_inputs():
     column = pd.Series(["1,250 m", "1,500 m (1.5 km)", np.int32(7), np.nan], name="water_depth")
     parsed = _parse_html_column(column)
