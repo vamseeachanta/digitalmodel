@@ -1,0 +1,1 @@
+- Keep the riser UFJ-LFJ length check running when a joint length is missing, leave closure open for an assumed or derived residual, and mark the leak-path exact average as an assumption and derivation.

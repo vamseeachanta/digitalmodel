@@ -40,6 +40,9 @@ The existing JONSWAP generator still normalizes the retained spectrum to
 
 The 4097-point grid over `.01 <= x <= 8` is a numerical integration choice,
 checked by the independent low-pass test, not a standard requirement.
+Response integration adds the in-band RAO knots. Segments shorter than 128
+wave-grid steps are divided into 128 intervals to resolve narrow peaks.
+Linear interpolation of spectral density preserves the original wave variance.
 For gamma=1, gain one below x=1 and zero above, the significant response is
 `0.5 sqrt(F(1)/F(8))` at Hs=1 m. B2 gives `10.0870 m` analytically for transit,
 with relative acceptance tolerance 1%. This test distinguishes a frequency-
@@ -81,7 +84,8 @@ qualified RAOs remain necessary for design acceptance.
 **B5 — headings and dimensional contracts.**
 `distance = abs((available - requested + 180) mod 360 - 180)`.
 Substitution is limited to half the smallest observed heading step, including
-the wrap step; a single heading supports exact requests only. Symmetry is not
+the wrap step. Equally near columns are ambiguous and the request is rejected.
+A single heading supports exact requests only. Symmetry is not
 inferred. Frequencies shall be finite, distinct, positive rad/s; headings shall
 be finite degrees and unique modulo 360. RAOs shall be finite non-negative
 arrays of shape `(n_frequency, n_heading)`, with translation m/m and rotation
