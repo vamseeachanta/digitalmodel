@@ -24,7 +24,9 @@ Units are those of OrcaFlex: kN, kN.m, kPa, m, deg (``UNITS``). Values are round
 from __future__ import annotations
 
 import math
+from operator import index
 from typing import Any, Iterable, Sequence
+
 from digitalmodel.common import validate as _v
 
 SCHEMA = "riser-w5-channels/1"
@@ -208,7 +210,7 @@ def _missing_hang_off(doc: dict) -> list[str]:
 def missing_channels(doc: dict, *, foundation: bool) -> list[str]:
     """Check a W5 extraction, including the conductor when foundation is true.
 
-    Each stress profile needs one finite real sample per finite arc station.
+    Governing profiles need one finite real sample per finite arc station.
     Use the same grid and sample checks as the criteria evaluator.
     """
     from ..postprocess.channels import MissingChannel, range_series
@@ -219,17 +221,33 @@ def missing_channels(doc: dict, *, foundation: bool) -> list[str]:
         miss = _missing_hang_off(doc)
     else:
         miss = _missing_drilling(doc, foundation=foundation)
-    for line in doc.get("range_graphs", {}):
-        if line in ("Riser", "InnerBarrel", "Upper"):
-            try:
-                range_series(doc, line, "vm", "max")
-            except MissingChannel:
-                key = "vm_max" if doc.get("analysis") == "dynamics" else "vm"
-                miss.append(f"range_graphs.{line}.{key}")
+    dynamic = doc.get("analysis") == "dynamics"
+    profiles = [("vm", "max"), ("m", "max"), ("tw", "max"), ("te", "min"), ("zz_range", "max")]
+    if dynamic:
+        profiles.append(("zz_range", "sig"))
+    for line, graph in doc.get("range_graphs", {}).items():
+        if not isinstance(graph, dict):
+            miss.append(f"range_graphs.{line}")
+            continue
+        axes = graph.get("axis_of")
+        for var, kind in profiles:
+            key = f"{var}_{kind}" if dynamic else var
+            required = (var == "vm" and line in ("Riser", "InnerBarrel", "Upper")) or (
+                var == "m" and line == "Conductor")
+            if required or key in graph or (isinstance(axes, dict) and key in axes):
+                try:
+                    range_series(doc, line, var, kind)
+                except MissingChannel:
+                    miss.append(f"range_graphs.{line}.{key}")
     return miss
 
 
-def _missing_drilling(doc, *, foundation):
+def _missing_drilling(doc: dict, *, foundation: bool) -> list[str]:
+    """Check drilling W5 keys and any equivalent winch's finite tension.
+
+    Dynamic summaries need positive integer counts matching the time grid,
+    ordered finite extrema and mean, and a nonnegative standard deviation.
+    """
     miss = []
     pts = doc.get("points", {})
     for p in REQUIRED_POINTS:
@@ -251,13 +269,29 @@ def _missing_drilling(doc, *, foundation):
     for line in REQUIRED_LINES + (("Conductor",) if foundation else ()):
         if line not in rg:
             miss.append(f"range_graphs.{line}")
-    if not doc.get("tensioners"):
-        miss.append("tensioners")
-    elif doc.get("representation") == "vertical_force" and "TopTensioner" not in doc["tensioners"]:
-        miss.append("tensioners.TopTensioner")
     for k in ("stroke", "ring"):
         if k not in doc:
             miss.append(k)
+    winches = doc.get("tensioners")
+    if not isinstance(winches, dict) or not winches:
+        miss.append("tensioners")
+        winches = {}
+    if doc.get("representation") == "vertical_force" or "TopTensioner" in winches:
+        try:
+            result = winches["TopTensioner"]
+            if dyn:
+                summary = result["stats"]
+                n, samples = summary["n"], doc["time"]["samples"]
+                _v.positive("n", n)
+                _v.positive("samples", samples)
+                if index(n) != index(samples):
+                    raise ValueError("incomplete tension history")
+                _v.in_range("mean", summary["mean"], summary["min"], summary["max"])
+                _v.non_negative("std", summary["std"])
+            else:
+                _v.finite("static", result["static"])
+        except (KeyError, TypeError, ValueError):
+            miss.append("tensioners.TopTensioner")
     return miss
 
 
@@ -365,13 +399,22 @@ def _range_graph(line, period, static_period, *, static: bool, rows) -> dict[str
 
 
 def extract(model, spec, analysis: str, ofx) -> dict[str, Any]:
-    """The W5 channel set of a solved (reopened) model: ``analysis`` = ``statics`` or ``dynamics``."""
+    """Extract statics or dynamics from a solved drilling model and its spec.
+
+    Each winch supplies a finite real tension in kN for statics or one
+    per finite main-stage sample time in seconds for dynamics.
+    """
+    if analysis not in ("statics", "dynamics"):
+        raise ValueError("expected statics or dynamics")
     static = analysis == "statics"
     sp = ofx.Period(ofx.pnStaticState)
     period = sp if static else _main(model, spec)  # the main stage after the build-up
     doc: dict[str, Any] = {"schema": SCHEMA, "analysis": analysis, "units": UNITS, "points": {}, "range_graphs": {}}
-    t = None if static else [float(x) for x in model.SampleTimes(period)]
-    if t is not None:
+    if not static:
+        times = _v.finite_values("SampleTimes", model.SampleTimes(period))
+        if times.ndim != 1 or not times.size:
+            raise ValueError("SampleTimes needs a nonempty vector")
+        t = times.tolist()
         doc["time"] = {"start_s": t[0], "end_s": t[-1], "samples": len(t), "dt_s": (t[-1] - t[0]) / max(1, len(t) - 1)}
     for name, line_name, extra, angle, above in _points(spec, ofx):
         line = model[line_name]
@@ -389,8 +432,20 @@ def extract(model, spec, analysis: str, ofx) -> dict[str, Any]:
             pt["tm_hull"] = tm_hull_rows(t, vals)
         doc["points"][name] = pt
     doc["representation"] = spec.tensioners.representation
-    winches = [o for o in model.objects if o.typeName == "Winch"
-               and (o.name.startswith("Tensioner") or o.name == "TopTensioner")]
+    if spec.tensioners.representation == "vertical_force":
+        winches = [model["TopTensioner"]]
+    else:
+        winches = [o for o in model.objects if o.typeName == "Winch" and o.name.startswith("Tensioner")]
+    doc["tensioners"] = {}
+    for winch in winches:
+        if static:
+            tension = _v.finite(winch.name, winch.StaticResult("Tension"))
+            doc["tensioners"][winch.name] = {"static": tension}
+        else:
+            history = _v.finite_values(winch.name, winch.TimeHistory("Tension", period))
+            if history.shape != (len(t),):
+                raise ValueError(f"{winch.name} needs one tension per sample time")
+            doc["tensioners"][winch.name] = {"stats": stats(history.tolist())}
     lines = list(REQUIRED_LINES) + (["Conductor"] if spec.foundation is not None else [])
     for ln in lines:
         doc["range_graphs"][ln] = _range_graph(model[ln], period, sp, static=static, rows=RANGE[ln])
@@ -399,16 +454,12 @@ def extract(model, spec, analysis: str, ofx) -> dict[str, Any]:
         doc["stroke"] = {"static": float(slip.StaticResult("z"))}
         doc["ring"] = {"static": {k: float(ring.StaticResult(v)) for k, v in
                                   (("x", "X"), ("y", "Y"), ("z", "Z"), ("yaw_deg", "Rotation 3"))}}
-        doc["tensioners"] = {o.name: {"static": float(o.StaticResult("Tension"))}
-                             for o in winches}
         v = model[spec.vessel_name]
         doc["vessel"] = {"static": {"x": float(v.InitialX), "y": float(v.InitialY)}}
     else:
         doc["stroke"] = {"stats": stats(slip.TimeHistory("z", period))}
         doc["ring"] = {"stats": {k: stats(ring.TimeHistory(v, period)) for k, v in
                                  (("x", "X"), ("y", "Y"), ("z", "Z"), ("yaw_deg", "Rotation 3"))}}
-        doc["tensioners"] = {o.name: {"stats": stats(o.TimeHistory("Tension", period))}
-                             for o in winches}
         v = model[spec.vessel_name]
         doc["vessel"] = {"stats": {"x": stats(v.TimeHistory("X", period)), "y": stats(v.TimeHistory("Y", period))}}
     doc["contents"] = {"density_kg_m3": spec.contents.density_kg_m3, "pressure_ref_z_m": spec.contents.pressure_ref_z_m}

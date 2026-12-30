@@ -142,6 +142,8 @@ def test_audit_invalid_depth_edge(edge):
 
 
 @pytest.mark.parametrize("times", [
+    (20000 + np.arange(48) / 24).astype(np.float32),       # two days of hourly samples
+    (20000 + np.arange(96) / 48).astype(np.float32),       # two samples per hour
     [round(20000 + i / 24, 4) for i in range(48)],
     [round(20000 + i / 24, 6) for i in range(48)],
     [round(20000 + i / 24, 8) for i in range(48)],          # rounded fractional days
@@ -164,6 +166,15 @@ def test_hour_boundary_tolerance(early_s, hours):
         [1 / 24, 2 / 24 - early_s / 86400], [5, 5], [0.3, 0.3], [0.4, 0.4],
         bin_edges_m=[0, 10])
     assert count == hours
+
+
+def test_float32_distinguishable_sample_stays_in_previous_hour():
+    # The float32 value immediately before midnight is still in the 23:00 hour.
+    midnight = np.float32(20000)
+    times = np.array([20000 - 1 / 24, np.nextafter(midnight, np.float32(0))], dtype=np.float32)
+    _, hours = summarise_current_profile(times, [5, 5], [0.3, 0.3], [0.4, 0.4],
+                                         bin_edges_m=[0, 10])
+    assert hours == 1
 
 
 def test_audit_r2_one_shot_edges_and_numpy_integers():

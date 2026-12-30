@@ -102,10 +102,10 @@ def extreme_row(w: dict[str, Any], point: str, driver: str, kind: str) -> dict[s
 def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tuple[float | None, float]]:
     """Read finite, one-dimensional W5 samples against their arc lengths in metres.
 
-    Stress, moment and wall tension require nonempty, equal-length vectors.
-    Stress ranges are nonnegative. For these and minimum effective tension,
-    a named axis is binding. Stress may default to arc1_m only on a single
-    grid. Diagnostic channels may have unlocated samples.
+    Governing stress, moment, wall tension and minimum effective tension
+    need one sample per station. Only graphs without axis_of may infer a
+    unique arc grid. Stress ranges are nonnegative. Diagnostic channels
+    may have unlocated samples.
     """
     try:
         rg = w["range_graphs"][line]
@@ -113,29 +113,32 @@ def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tupl
         raise MissingChannel(f"range_graphs.{line}") from None
     key = f"{var}_{kind}" if is_dynamic(w) else var
     channel = f"range_graphs.{line}.{key}"
-    minimum_tension = var == "te" and kind == "min"
+    paired = var in ("vm", "zz_range", "m", "tw") or (var == "te" and kind == "min")
     validate = _v.non_negative_values if var == "zz_range" else _v.finite_values
     try:
         values = validate(key, rg[key])
-        axes = rg.get("axis_of", {})
-        if var in ("vm", "zz_range") and key not in axes:
-            # A short node envelope can have exactly as many samples as the midpoint grid.
-            if any(k != "arc1_m" and k.startswith("arc") and k.endswith("_m") for k in rg):
+        if paired:
+            # A truncated node profile can be as long as the midpoint grid.
+            if "axis_of" in rg:
+                name = rg["axis_of"][key]
+            else:
+                name, = [k for k in rg if isinstance(k, str) and k.startswith("arc") and k.endswith("_m")]
+            if not isinstance(name, str) or not name:
+                raise TypeError("expected a named axis")
+            axis = _v.finite_values("arc", rg[name])
+            if axis.ndim != 1 or not axis.size or axis.shape != values.shape:
                 raise MissingChannel(channel)
-        axis_name = axes.get(key, "arc1_m")
-        if not isinstance(axis_name, str) or not axis_name:
-            raise TypeError("expected a named axis")
-        axis = _v.finite_values("arc", rg.get(axis_name, []))
-        paired = var in ("vm", "zz_range", "m", "tw") or (minimum_tension and (key in axes or axis.size))
-        if not paired and not axis.size and axis_name != "arc1_m":
+            return list(zip(axis.tolist(), values.tolist()))
+
+        name = rg.get("axis_of", {}).get(key, "arc1_m")
+        axis = _v.finite_values("arc", rg.get(name, []))
+        if not axis.size and name != "arc1_m":
             axis = _v.finite_values("arc", rg.get("arc1_m", []))
     except ValueError as exc:
         raise MissingChannel(f"{channel} ({exc})") from exc
     except (AttributeError, KeyError, TypeError) as exc:
         raise MissingChannel(channel) from exc
     if axis.ndim != 1 or values.ndim != 1:
-        raise MissingChannel(channel)
-    if paired and (not values.size or axis.size != values.size):
         raise MissingChannel(channel)
     return [(float(axis[i]) if i < axis.size else None, float(v)) for i, v in enumerate(values)]
 

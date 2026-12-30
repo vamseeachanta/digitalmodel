@@ -882,7 +882,9 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             "U = P x (fy/S) / P_L; no verdict is drawn", "digitalmodel.code_sensitivity.padeye_fea.limit_utilisation",
             value=umat[code], evidence=plastic_evidence(fine, lim)))
         run = contact[code]
-        u = section_utilisation(run, stress_limit[code]) if solved_at(run, code) else None
+        matches = solved_at(run, code)
+        u = section_utilisation(run, stress_limit[code]) if matches else None
+        linear_load = f"the {short} design load {fn(load)} kN" if matches else load_phrase(run, code)
         util[code] = u
         evidence = (f"{run['program']} batch MAPDL, {run['deck']} (SHA-256 {run['deck_sha256'][:16]}...), "
                     f"{run['errors']} errors, solved {results['solved']}; mesh {run['element_mm']:g} mm, "
@@ -890,8 +892,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         rows.append(CapacityRow(
             FEA, f"Elastic screen (r3), not a capacity: ASME VIII-2 5.2.2 format with S = {short} stress limit "
                  f"{fn(stress_limit[code])} MPa",
-            f"Linear elastic plane-stress FE, elastic pin, frictionless contact, at the {short} design load "
-            f"{fn(load)} kN; linearised on the tear-out line above the hole and the net section beside it",
+            f"Linear elastic plane-stress FE, elastic pin, frictionless contact, at {linear_load}; "
+            "linearised on the tear-out line above the hole and the net section beside it",
             "Pm <= S; PL + Pb <= 1.5S (5.2.2); S is the code's stress limit, not an ASME II-D value",
             "digitalmodel.code_sensitivity.padeye_fea.apdl_deck and metrics",
             value=u and u["value"], evidence=evidence if u else "",
@@ -1121,7 +1123,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         svg=curve_svg(fine, lim, [("N001", design[n]), ("2.7-3", design[d])], ASME_LOAD_FACTOR),
         link="fea-plastic")
     figures = [curve]
-    if contour_png:
+    # The stress contour shows the force step of the finest plastic run.
+    if contour_png and solved_at(fine, n):
         figures.append(Figure(
             f"Model diagnostic, not a code check. (a) von Mises at the N001 design load, elastic-plastic solve; "
             f"the white line bounds the yielded zone, drawn at {fn(fy - 1.0)} MPa, 1 MPa below the {fy:g} MPa "
@@ -1152,14 +1155,16 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             curve_ends += (f"; the {zero['element_mm']:g} mm zero-tangent check peaks at {fn(zc[zi][0])} kN at "
                            f"{zc[zi][1]:.2f} mm and ends {zc[-1][1] - zc[zi][1]:.2f} mm later "
                            f"{100 * (zc[zi][0] - zc[-1][0]) / zc[zi][0]:.2f} % lower, within the flatness test")
+    contact_loads = ("each code's load" if all(solved_at(contact[c], c) for c in codes)
+                     else f"the saved loads of {cn['load_kn']:.1f} and {contact[d]['load_kn']:.1f} kN")
     detail = FeaDetail(
         headline=headline,
         method=(f"Model: half of the padeye about the load axis, PLANE183 plane stress, t = {t:.3f} mm, "
                 f"E = 210000 MPa, nu = 0.3, base fixed 2R below the hole centre. Pin: elastic steel disc of "
                 f"diameter {inputs['pin_diameter_mm']:g} mm in the {dh:g} mm hole, frictionless contact "
-                "(CONTA172/TARGE169). Linear ladder (r3): 8, 4, 2, 1 mm, pin contact at each code's load and a "
+                f"(CONTA172/TARGE169). Linear ladder (r3): 8, 4, 2, 1 mm, pin contact at {contact_loads} and a "
                 "cosine pressure check. Elastic-plastic ladder (r4): 4, 2, 1 mm, bilinear plate (yield "
-                f"{fy:g} MPa, tangent {fine['tangent_mpa']:g} MPa), pin elastic; the N001 load is applied by force, "
+                f"{fy:g} MPa, tangent {fine['tangent_mpa']:g} MPa), pin elastic; {load_phrase(fine, n)} is applied by force, "
                 f"then the pin is driven a further {fine['pin_travel_mm']:g} mm and the load flattens ("
                 f"{curve_ends}). "
                 f"Solved with {fine['program']} batch MAPDL on {results['solved']} (linear) and {block['solved']} "

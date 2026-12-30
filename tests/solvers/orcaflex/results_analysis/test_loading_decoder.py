@@ -325,6 +325,54 @@ class TestCombineConditions:
 class TestValidateConditions:
     """Test validation logic for loading conditions."""
 
+    @pytest.mark.parametrize("field", ["wave_period", "wave_height", "wind_speed", "current_speed"])
+    @pytest.mark.parametrize("value", [
+        np.nan, np.inf, -np.inf, -1, True, np.bool_(True), np.ma.masked,
+        np.timedelta64(8, "s"), np.datetime64("2020-01-01"), 8 + 0j, "bad",
+    ])
+    def test_invalid_measurement_cannot_raise_completeness(self, decoder, field, value):
+        case = LoadingConditions(
+            WaterLevel.HWL, VolumeCondition.UNKNOWN, SideConfiguration.UNKNOWN,
+            LoadingPhase.UNKNOWN, EnvironmentalConditions(**{field: value}),
+        )
+        result = decoder.validate_conditions(case)
+        assert result["is_valid"] is False
+        assert result["completeness_score"] == 1 / 4
+        assert any(field.replace("_", " ") in issue.lower() for issue in result["issues"])
+
+    def test_only_valid_measurements_count(self, decoder):
+        env = EnvironmentalConditions(wave_height=0, wind_speed=0, current_speed=0)
+        case = LoadingConditions(
+            WaterLevel.HWL, VolumeCondition.UNKNOWN, SideConfiguration.UNKNOWN,
+            LoadingPhase.UNKNOWN, env,
+        )
+        # A missing column value is optional, a supplied NaN invalidates the case.
+        env.wave_period = decoder.decode_from_data(
+            pd.DataFrame({"Tp": [np.nan, np.nan]})
+        ).environmental.wave_period
+        assert env.wave_period is None
+        missing = decoder.validate_conditions(case)
+        assert missing["is_valid"] is True
+        assert missing["completeness_score"] == (1 + 3 / 4) / 4
+
+        env.wave_period = np.nan
+        invalid = decoder.validate_conditions(case)
+        assert invalid["is_valid"] is False
+        assert invalid["completeness_score"] == missing["completeness_score"]
+
+        env.wave_period = np.int32(8)
+        valid = decoder.validate_conditions(case)
+        assert valid["is_valid"] is True
+        assert valid["completeness_score"] == (1 + 4 / 4) / 4
+
+    def test_zero_period_without_height_is_invalid(self, decoder):
+        case = decoder.decode_from_filename(Path("hwl_180km3_pb_Tp0s.csv"))
+        assert case.environmental.wave_height is None
+        assert case.environmental.wave_period == 0
+        result = decoder.validate_conditions(case)
+        assert not result["is_valid"]
+        assert any("period" in issue.lower() for issue in result["issues"])
+
     def test_fully_specified_is_valid(self, decoder):
         cond = LoadingConditions(
             water_level=WaterLevel.HWL,

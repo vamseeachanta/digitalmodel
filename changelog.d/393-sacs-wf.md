@@ -1,0 +1,1 @@
+- The SACS reader checks the full SECT type and requires explicit wide-flange properties for nonzero root fillets to avoid understating steel mass.

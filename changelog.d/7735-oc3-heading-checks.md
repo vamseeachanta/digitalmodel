@@ -1,0 +1,1 @@
+- OC3-Hywind wave excitation checks now reject negative yaw magnitudes, incomplete mode pairs, nonfinite fields and phases outside the wrapped range.
