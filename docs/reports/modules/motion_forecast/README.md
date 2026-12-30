@@ -11,9 +11,9 @@ Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
 carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
 (F12: zero or non-integer component counts; F13: a non-finite heading).
 
-Revision E reviews `wave_forecast`: the predictable-zone width of two equal
-components is worked by hand (1000 / g = 101.971621 s for a 1000 m aperture),
-and three input faults are fixed (F14: zero frequency bins; F15: a non-finite
+Revision E checks the group-arrival time spread from `wave_forecast` for two
+equal components (1000 / g = 101.971621 s for a 1000 m aperture). The prediction
+horizon is NOT_EVALUATED. Three input faults are fixed (F14: zero frequency bins; F15: a non-finite
 mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
 
 Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO

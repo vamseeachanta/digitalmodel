@@ -39,9 +39,10 @@
    "depth_m": 8
   },
   "cells": 1536,
-  "build_seconds": 0.3579158310000139,
+  "build_seconds": 0.2489011100000198,
   "violations": {
    "no NaN": 0,
+   "DNV range flag matches D/t": 0,
    "DNV propagation below collapse": 192,
    "API propagation below API collapse": 96,
    "p_pr agrees: code_checks and strategy": 0,
@@ -119,7 +120,7 @@
   "cells": 148473,
   "refine_passes": 2,
   "refine_capped": true,
-  "build_seconds": 37.975271883000005,
+  "build_seconds": 27.266007297999977,
   "file_bytes": {
    "csv": 62140362,
    "meta": 2843,
@@ -127,6 +128,7 @@
   },
   "violations": {
    "no NaN": 0,
+   "DNV range flag matches D/t": 0,
    "DNV propagation below collapse": 15795,
    "API propagation below API collapse": 9477,
    "p_pr agrees: code_checks and strategy": 0,
@@ -606,12 +608,15 @@
   "cells": 16,
   "nan_cells": 0,
   "outside_grid": [],
-  "flag_boundary": []
+  "flag_boundary": [],
+  "nonfinite_mix": [],
+  "checks_failed": [],
+  "bool_mix": []
  },
  "timing": {
   "points": 2000,
-  "lookup_us": 122.34971650002535,
-  "direct_call_us": 231.0229904999801,
+  "lookup_us": 100.12255000000891,
+  "direct_call_us": 192.65145450000887,
   "rel_error_p_pr_mpa_median": 0.0026004211202592664,
   "rel_error_p_pr_mpa_p99": 0.02263773058931373,
   "rel_error_p_pr_mpa_max": 0.022820726238799383,

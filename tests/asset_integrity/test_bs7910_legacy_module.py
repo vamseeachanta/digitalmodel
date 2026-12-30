@@ -669,3 +669,67 @@ def test_histogram_demand_accepts_numpy_integers():
     assert _validate_histogram_demand(histogram, 1, np.int64(1), np.int32(1), "service life") == "HISTOGRAM"
     zero = pd.DataFrame({"bins": [0, 20000], "A": np.zeros(2, dtype=np.int64)})
     assert _validate_histogram_demand(zero, 1, 1, 1, "service life") == "CONFIRMED_ZERO"
+
+
+def test_saturated_plasticity_correction_prevents_false_pass(pipe):
+    pipe.flaw.update(location="external_surface", orientation="circumferential")
+    pipe.flaw.dimensions.update(a=6.5, c=8)
+    pipe.cfg.default["settings"]["ctod"] = 0.02
+    pipe.cfg.loading["primary_membrane_stress"].update(
+        value=6000, membrane_factor=0, bending_factor=1)
+    pipe.cfg.loading["secondary_membrane_stress"]["stress_to_yield"]["circumferential"] = 0.9
+    pipe.get_flaw_fad_properties()
+    pipe.get_K_r_allowable()
+    # Interaction ratio = 304.337 * 0.131836 / 5.16958 = 7.76 > 5.2.
+    # Below Lr = 0.8 the engine's full 0.25 plateau adds to KI / Kmat.
+    assert pipe.K_r == pytest.approx(1398.624612 / 1750.208479 + 0.25)
+    assert pipe.K_r_allowable == pytest.approx(0.995681)
+    with pytest.raises(ValueError, match="no allowable flaw"):
+        pipe.iterate_flaw_length_for_unstable_limits_for_single_c_value(1, 6.5, 1, 8)
+
+
+@pytest.mark.parametrize("lr, expected", [(0.5, 0.25), (0.9, 0.15), (1.05, 0)])
+def test_plasticity_plateau_and_taper(pipe, lr, expected):
+    # At Lr = 0.5 the ratio is exactly 5.2. At 0.9 the taper is 4*(1.05-0.9).
+    pipe.Y_sigma_primary, pipe.Y_sigma_secondary, pipe.L_r = 20, 208, lr
+    pipe.get_plasticity_correction()
+    assert pipe.plasticity_correction == pytest.approx(expected)
+
+
+def test_zero_reference_load_with_positive_crack_opening(pipe):
+    # Interaction ratio = 100 * Lr / 20 tends to zero. Both V options are >= 1.
+    pipe.Y_sigma_primary, pipe.Y_sigma_secondary, pipe.L_r = 20, 100, 0
+    pipe.get_plasticity_correction()
+    assert (pipe.plasticity_correction, pipe.V) == (0, 1)
+    pipe.L_r = -0.1
+    with pytest.raises(ValueError, match="L_r"):
+        pipe.get_plasticity_correction()
+
+
+@pytest.mark.parametrize("angle", [-30, 210, 360])
+def test_external_surface_angle_must_lie_on_semiellipse(pipe, angle):
+    pipe.flaw.update(location="external_surface", orientation="circumferential", theta=angle)
+    pipe.cfg.loading["primary_membrane_stress"]["value"] = 20000
+    # Depth = a sin(theta) must stay on the in-wall half of the ellipse.
+    with pytest.raises(ValueError, match="theta"):
+        pipe.get_flaw_fad_properties()
+
+
+def test_detailed_table_rechecks_approximate_seed_before_year_zero(pipe):
+    pipe.cfg.default["settings"].update(
+        c_array=[6], ctod=0.004, stress_intensity_factor_solution="table",
+        flaw_growth_properties_columns=_GROWTH_COLS,
+        service_life=dict(values=[1], solution_step=1))
+    # Synthetic table. Seed a = 0.75 * 4 = 3 mm, Kmat = 553.464518 * sqrt(2).
+    # Mm = 1.4 gives Kr = 1.4 * 206.843 * sqrt(3*pi) / Kmat = 1.13579 > 1.
+    pipe.approximate_flaw_growth_df = pd.DataFrame(
+        [["A", "internal_surface", "axial", 6, 4]],
+        columns="component flaw_location flaw_orientation initial_flaw_length initial_flaw_depth".split())
+    pipe.stress_intensity_solution_tables = {"Table_M_2": pd.DataFrame(
+        [[0.3, 0.5, 0.2, t, "", 1.4, 0.5] for t in (0, 90)], columns=COLS)}
+    histogram = pd.DataFrame({"bins": [0, 1000], "A": [0, 0]})
+    with pytest.raises(ValueError, match="seed"):
+        pipe.get_flaw_growth_for_single_flaw_location(
+            1, 1, 1, histogram, "internal_surface", "axial")
+    assert pipe.K_r == pytest.approx(1.135793)
+    assert pipe.flaw_growth_for_single_flaw_location_df.empty
