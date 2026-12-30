@@ -1,28 +1,27 @@
 # # Copyright (c) 2024 Digital Model Project
 # # Licensed under the MIT License. See LICENSE file for details.
 
-# ABOUTME: Time-domain finite difference solver for sucker rod wave equation.
+# ABOUTME: Finite difference solver for the sucker rod wave equation.
 # ABOUTME: Provides comparison against Gibbs analytical solver for validation.
 
 import numpy as np
 from scipy.signal import savgol_filter
 from typing import Optional, Tuple
+from digitalmodel.common import validate
 from .solver_guards import annotate_results, validate_stroke
 from .models import (
     DynacardAnalysisContext, CardData, AnalysisResults,
-    RodSection
 )
 
 
 class FiniteDifferenceSolver:
     """
-    Time-domain finite difference solver for the sucker rod wave equation.
+    Finite difference solver for the sucker rod wave equation.
     Ported from the legacy implementation in an operator's well-management system.
 
-    Solves: rho * A * u_tt = E * A * u_xx - c * u_t + F_gravity + F_friction
-
-    Uses explicit finite difference scheme marching from surface (x=0)
-    to pump (x=L) at each time step.
+    For one undamped section, march in space for each sampled harmonic.
+    Aliased frequencies and peaks between samples remain unresolved.
+    Other cases retain the legacy time stencil.
     """
 
     def __init__(self, context: DynacardAnalysisContext):
@@ -40,17 +39,97 @@ class FiniteDifferenceSolver:
         self.fluid_damping: Optional[Tuple[float, float]] = None  # (upstroke, downstroke)
         self.remove_jumps: bool = True
         self.include_gravity: bool = True
-        self.savgol_window: int = 21
+        self.savgol_window: Optional[int] = None
         self.savgol_polyorder: int = 5
 
     def solve(self) -> AnalysisResults:
         """
-        Execute the finite difference solution.
-        Returns downhole card position and load.
+        Return downhole position and load. A single undamped rod returns
+        raw loads unless a smoothing window is set. The legacy default
+        for tapered or damped rods remains 21 samples.
         """
-        # Extract surface card data
+        self.results = AnalysisResults()
         u_surf = np.array(self.ctx.surface_card.position)
         f_surf = np.array(self.ctx.surface_card.load)
+        uniform = (
+            len(self.ctx.rod_string) == 1
+            and self.ctx.rod_string[0].damping_factor == 0
+            and (self.fluid_damping is None or tuple(self.fluid_damping) == (0, 0))
+        )
+        if uniform:
+            U_dh, F_dh = self._uniform_card(u_surf, f_surf)
+        else:
+            U_dh, F_dh = self._legacy_card(u_surf, f_surf)
+            self.results.buckling_detected = bool(np.min(F_dh) < -500)
+
+        # Normalize position to start at 0
+        U_dh = U_dh - np.min(U_dh)
+
+        validate_stroke(u_surf, U_dh, F_dh, "finite_difference")
+
+        # Store results
+        self.results.downhole_card = CardData(
+            position=U_dh.tolist(),
+            load=F_dh.tolist()
+        )
+        self.results.peak_polished_rod_load = float(np.max(f_surf))
+        self.results.minimum_polished_rod_load = float(np.min(f_surf))
+        self.results.ctx = self.ctx
+        self.results.solver_method = "finite_difference"
+
+        return annotate_results(self.results, self.ctx, "finite_difference")
+
+    def _uniform_card(self, position, load):
+        """Undamped bar with equally spaced samples over one period.
+
+        Fourier differentiation in time avoids attenuating resolved harmonics
+        in the acceleration stencil. Finite differences remain centered in
+        space, including the half-cell inertia at each force boundary.
+        """
+        validate_stroke(position, position, load, "finite_difference")
+        closed = position[0] == position[-1] and load[0] == load[-1]
+        if closed:
+            position, load = position[:-1], load[:-1]
+            validate_stroke(position, position, load, "finite_difference")
+
+        rod = self.ctx.rod_string[0]
+        spm = validate.positive("spm", self.ctx.spm)
+        for field in ("modulus_of_elasticity", "density", "diameter", "length", "weight_per_foot"):
+            validate.positive(field, getattr(rod, field))
+        area = np.pi * rod.diameter**2 / 4
+        ea = rod.modulus_of_elasticity * area
+        if self.include_gravity:
+            density = validate.non_negative("fluid_density", self.ctx.fluid_density)
+            displaced = density * area * rod.length / 144
+            load = load - (self.ctx.rod_weight - displaced)
+
+        # u_xx = -k²u for each harmonic, with u positive down and F = EA u_x.
+        # Convert lb/ft³ to lbf s²/in⁴ before calculating wave speed.
+        speed = np.sqrt(rod.modulus_of_elasticity * 1728 * 386.088 / rod.density)
+        omega = 2 * np.pi * np.fft.rfftfreq(len(load), d=60 / spm / len(load))
+        nodes = validate.positive("num_nodes", self.num_nodes)
+        if nodes < 2 or not nodes.is_integer():
+            raise ValueError("num_nodes must be an integer of at least two")
+        dx = rod.length * 12 / (nodes - 1)
+        # Centered spatial recurrence is oscillatory only for k dx < 2.
+        coefficient = 1 - 0.5 * (omega * dx / speed)**2
+        if coefficient[-1] <= -1:
+            raise ValueError("Increase num_nodes to resolve the highest frequency")
+        previous = -np.fft.rfft(position)
+        current = coefficient * previous + np.fft.rfft(load) * dx / ea
+        for _ in range(2, int(nodes)):
+            previous, current = current, 2 * coefficient * current - previous
+        travel = -np.fft.irfft(current, n=len(load))
+        force = np.fft.irfft((coefficient * current - previous) * ea / dx, n=len(load))
+
+        self.results.buckling_detected = bool(np.min(force) < -500)
+        if self.savgol_window:
+            force = savgol_filter(force, self.savgol_window, self.savgol_polyorder, mode="wrap")
+        if closed:
+            return np.append(travel, travel[0]), np.append(force, force[0])
+        return travel, force
+
+    def _legacy_card(self, u_surf, f_surf):
         Nt = len(u_surf)
 
         # Rod string properties
@@ -155,30 +234,14 @@ class FiniteDifferenceSolver:
         buoyant_at_pump = buoyant_weight_total
         F_dh = F_dh + buoyant_at_pump
 
-        # Apply smoothing filter
-        if self.savgol_window > 0 and Nt > self.savgol_window:
-            F_dh = savgol_filter(F_dh, self.savgol_window, self.savgol_polyorder)
+        # Preserve the original smoothing default for tapered or damped rods.
+        window = 21 if self.savgol_window is None else self.savgol_window
+        if window > 0 and Nt > window:
+            F_dh = savgol_filter(F_dh, window, self.savgol_polyorder)
 
-        # Ensure continuity (periodic)
         F_dh[Nt - 1] = F_dh[0]
         U_dh[Nt - 1] = U_dh[0]
-
-        # Normalize position to start at 0
-        U_dh = U_dh - np.min(U_dh)
-
-        validate_stroke(u_surf, U_dh, F_dh, "finite_difference")
-
-        # Store results
-        self.results.downhole_card = CardData(
-            position=U_dh.tolist(),
-            load=F_dh.tolist()
-        )
-        self.results.peak_polished_rod_load = float(np.max(f_surf))
-        self.results.minimum_polished_rod_load = float(np.min(f_surf))
-        self.results.ctx = self.ctx
-        self.results.solver_method = "finite_difference"
-
-        return annotate_results(self.results, self.ctx, "finite_difference")
+        return U_dh, F_dh
 
     def _build_rod_properties(self, x: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """
@@ -213,12 +276,7 @@ class FiniteDifferenceSolver:
         return E, A, rho, c
 
     def detect_buckling(self) -> bool:
-        """Detect rod buckling from downhole card."""
-        if self.results.downhole_card is None:
-            return False
-        loads = np.array(self.results.downhole_card.load)
-        if np.min(loads) < -500:
-            self.results.buckling_detected = True
+        """Return the latest compression screen, independent of display filtering on uniform rods."""
         return self.results.buckling_detected
 
 

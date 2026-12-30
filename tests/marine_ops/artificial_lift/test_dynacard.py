@@ -128,17 +128,12 @@ def test_router_with_solver_method_override(sample_context):
 
 
 def test_compare_solvers(sample_context):
-    """Disagreement requires explicit opt-in and is measured against the default."""
-    from digitalmodel.marine_ops.artificial_lift.dynacard.exceptions import PhysicsError
-
-    workflow = DynacardWorkflow(sample_context)
-    with pytest.raises(PhysicsError, match="solver disagreement") as caught:
-        workflow.compare_solvers()
-    comparison = workflow.compare_solvers(allow_divergence=True)
+    """Check both comparison solvers against the unchanged load envelope."""
+    comparison = DynacardWorkflow(sample_context).compare_solvers()
     assert comparison['reference_solver'] == 'everitt_jennings'
     assert comparison['reference_results'].downhole_card is not None
     assert set(comparison['comparisons']) == {'gibbs', 'finite_difference'}
-    assert comparison['within_threshold'] is False
+    assert comparison['within_threshold'] is True
     for metrics in comparison['comparisons'].values():
         assert np.isfinite(metrics['stroke_error_pct'])
         assert np.isfinite(metrics['load_nrmse_pct'])
@@ -146,7 +141,6 @@ def test_compare_solvers(sample_context):
     assert comparison['comparisons']['gibbs']['stroke_error_pct'] < 20.0
     gibbs = comparison['comparisons']['gibbs']
     # The coupled solution now passes this synthetic comparison envelope.
-    # The legacy finite-difference candidate still fails the aggregate gate.
     assert gibbs['load_nrmse_pct'] < comparison['threshold_load_nrmse_pct']
     # Independent uniform lossless rod solution: Applied Mechanics of Solids,
     # undated online edition, section 4.3.3, 1-D Bar subjected to end loading:
@@ -189,8 +183,9 @@ def test_compare_solvers(sample_context):
     expected_metric = compare_cards(hand_card, reference).load_nrmse_pct
     assert gibbs['load_nrmse_pct'] == pytest.approx(expected_metric, rel=0, abs=1e-9)
     assert gibbs['within_threshold'] is True
-    assert comparison['comparisons']['finite_difference']['within_threshold'] is False
-    assert caught.value.details['comparisons']['gibbs'] == gibbs
+    fd = comparison['comparisons']['finite_difference']
+    assert fd['within_threshold'] is True
+    assert fd['load_nrmse_pct'] == pytest.approx(0.665, abs=0.001)
 
 
 def test_perform_well_troubleshooting(sample_context):
@@ -222,3 +217,53 @@ def test_workflow_p1_results_populated(sample_context):
     assert results.production is not None
     assert results.pump_fillage == pytest.approx(results.fillage.fillage)
     assert results.inferred_production == pytest.approx(results.production.theoretical_production)
+
+
+@pytest.mark.parametrize(
+    "samples, closed, nodes", [(48, False, 100), (48, True, 401), (96, False, 100)]
+)
+def test_fd_compression_at_eighth_harmonic(sample_context, samples, closed, nodes):
+    """Uniform bar, Applied Mechanics of Solids §4.3.3, as in test_compare_solvers."""
+    theta = 2 * np.pi * (np.arange(samples + closed) % samples) / samples
+    ctx = sample_context
+    ctx.spm = 12
+    ctx.fluid_density = 60
+    ctx.rod_string = [RodSection(diameter=1, length=3000, modulus_of_elasticity=30e6)]
+    ctx.pump.depth = 3000
+    ctx.calc_params.num_finite_difference_nodes = nodes
+    ctx.surface_card = CardData(
+        position=60 * (1 - np.cos(theta)),
+        load=9350 + 1800 * np.sin(theta) + 1300 * np.sin(8 * theta),
+    )
+
+    # Superpose the first and eighth modes of the continuous bar at the sample times.
+    k = (2 * np.pi / 5) / np.sqrt(30e6 * 386.088 * 1728 / 490)
+    phase = k * 36000
+    reference = (
+        9350 - (490 - 60) * np.pi * 3000 / 576
+        + 1800 * np.sin(theta) * np.cos(phase)
+        + 1300 * np.sin(8 * theta) * np.cos(8 * phase)
+        - 60 * 30e6 * np.pi / 4 * k * np.sin(phase) * np.cos(theta)
+    )
+    if samples == 48:
+        assert min(reference) == pytest.approx(-547.86, abs=0.01)
+    workflow = DynacardWorkflow(ctx, solver_method="finite_difference")
+    result = workflow.run_full_analysis()
+    np.testing.assert_allclose(result.downhole_card.load, reference, atol=0.1)
+    assert result.buckling_detected
+
+    # A filter can hide the excursion. Reusing the solver must clear a prior warning.
+    fd = workflow.solver
+    fd.savgol_window = 21
+    assert min(fd.solve().downhole_card.load) > -500
+    assert fd.detect_buckling()
+    ctx.surface_card.load = (np.asarray(ctx.surface_card.load) + 100).tolist()
+    fd.solve()
+    assert not fd.detect_buckling()
+
+
+def test_fd_refuses_unresolved_spatial_grid(sample_context):
+    solver = FiniteDifferenceSolver(sample_context)
+    solver.num_nodes = 4
+    with pytest.raises(ValueError, match="num_nodes"):
+        solver.solve()

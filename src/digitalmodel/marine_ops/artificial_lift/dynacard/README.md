@@ -13,7 +13,7 @@ on field wells is **NOT_EVALUATED**; classifier labels and confidence values
 are hypotheses, not field diagnoses.
 
 - Three surface-to-downhole solvers: Everitt-Jennings (default), Gibbs
-  (comparison only) and a legacy time-domain finite-difference solver
+  (comparison only) and a spatial finite-difference solver
   (unqualified; no parity record)
 - Calculators built on a generic `BaseCalculator[T]` pattern
 - Pydantic v2 data models
@@ -172,7 +172,7 @@ Surface Card --> [Physics Solver] --> Downhole Card
 | `models.py` | 30+ Pydantic v2 data classes (input, output, context) |
 | `everitt_jennings/` | Default space-marching finite-difference solver (SPE 18189) |
 | `physics.py` | Gibbs frequency-domain wave equation solver (comparison only) |
-| `finite_difference.py` | Legacy time-domain finite difference solver (unqualified) |
+| `finite_difference.py` | Spatial finite differences (comparison only) |
 | `calculations.py` | CPIP, pump fillage, fluid load, theoretical production |
 | `corners.py` | Corner detection for pump card analysis |
 | `diagnostics.py` | Card classifier trained on synthetic cards, and troubleshooting text; labels are hypotheses |
@@ -231,11 +231,18 @@ workflow = DynacardWorkflow(ctx, solver_method="gibbs")
 
 ### Finite Difference (legacy, unqualified)
 
-Time-domain explicit scheme on a spatial grid. No parity record against the
-stored reference cards or analytic cases is retained for this solver, so its
-results are not established; use `everitt_jennings` for reported values. The
-older claim that it gives more detailed results for complex rod configurations
-and transient analysis has no supporting evidence in the repository.
+For one undamped rod, supply one uniformly sampled cycle. The solver
+differentiates each sampled harmonic in time and uses centered spatial
+differences. It omits an exact closing pair and restores it on output.
+The compression screen uses the minimum before optional smoothing.
+At 12 strokes/min the 48-sample synthetic case gives −547.88 lbf against
+the −500 lbf warning threshold. The continuous bar solution at those
+samples gives −547.86 lbf (Applied Mechanics of Solids §4.3.3,
+`test_fd_compression_at_eighth_harmonic`).
+
+Peaks between samples and aliased frequencies remain unresolved.
+Other rod configurations retain the legacy time stencil. Field accuracy
+is not established. Use `everitt_jennings` for reported values.
 
 ```python
 workflow = DynacardWorkflow(ctx, solver_method="finite_difference")

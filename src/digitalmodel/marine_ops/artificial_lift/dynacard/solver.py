@@ -35,8 +35,9 @@ class DynacardWorkflow:
           handles deviated wells.
         - 'gibbs': Frequency-domain analytical method. Retained for
           comparison only.
-        - 'finite_difference': Time-domain finite difference. Numerically
-          unstable — see below.
+        - 'finite_difference': Spatial finite differences with Fourier time
+          derivatives for a single undamped rod. The legacy time stencil
+          for other cases can be unstable.
 
     The Gibbs path propagates displacement and force through ordered rod
     sections. Across five fixture wells with zero rod damping, 15 harmonics
