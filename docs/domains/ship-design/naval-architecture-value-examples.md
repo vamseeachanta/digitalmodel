@@ -110,6 +110,8 @@ The end-to-end value test checks the draft, GM, heel grid, unchanged sealed-case
 draft and zero shear/moment. The bending allowance is a stipulated example input,
 not a regulatory limit. No aggregate stability acceptance is inferred from the
 zero still-water bending result.
+Omitting `damage_cases`, supplying an empty list or leaving the YAML field
+blank gives an empty damage result. Each supplied case is checked separately.
 
 A separate centroid example uses weights 100, 200 and 300 t at longitudinal
 coordinates 2, 5 and 8 m and vertical coordinates 1, 2 and 3 m. The total is
@@ -138,6 +140,22 @@ and the centre of gravity 1 m forward of midship, intact trim is
 100 / (2.5 + 100² / 60 − 6.5) = 0.61475 m. The forward draft is 6.18973 m
 and exceeds the 6 m depth. Flooding away from midship can change trim
 further, so the screen withholds a pass in that case.
+
+For an off-centre compartment, the intact draft at its centre equals the
+average immersion over its length. Consider a 100 m by 20 m box of depth
+5.9 m carrying 8,000 t in fresh water of density 1 t/m³. At KG 2 m and
+LCG 25/6 m forward of midship, mean draft is 4 m and trim by the bow is
+100 × (25/6) / (2 + 100² / 48 − 2) = 2 m. The intact draft at distance
+x from aft is 3 + 2x/100 m.
+
+A fully permeable 20 m compartment spanning the beam leaves 1,600 m² of
+waterplane. By S20 section 4.7.1 the remaining waterplane must regain the
+lost volume. Holding trim fixed gives the following screening results.
+
+| Centre from aft | Intact local draft | Lost volume | Sinkage | Forward draft | Screen |
+| --- | --- | --- | --- | --- | --- |
+| 10 m | 3.2 m | 1,280 m³ | 0.8 m | 5.8 m | Additional trim unknown, verdict withheld |
+| 90 m | 4.8 m | 1,920 m³ | 1.2 m | 6.2 m | Exceeds depth by 0.3 m, fail |
 
 ## Hull-girder examples
 
@@ -182,6 +200,12 @@ the middle 6 m. The extra buoyancy is 1 t/m. At midship, half the block
 acts 1.5 m aft of the cut. The moment is 50² / 2 − 50 × 1.5 = 1,175 t·m,
 above the assumed 1,150 t·m limit with either 20 or 21 plotting stations.
 
+Recompute equilibrium after editing weights. The strength screen rejects
+displacement or longitudinal centroid mismatches. On the same uniform
+100 m hull, increasing a central point load from 80 t to 100 t raises the
+peak from 80 × 100 / 8 = 1,000 t·m to 100 × 100 / 8 = 1,250 t·m.
+The updated load exceeds the assumed 1,100 t·m limit by 150 t·m.
+
 A simply supported span instead has concentrated end reactions. Its central-load
 peak W L/4 follows from reaction W/2 acting through L/2; its shear is constant
 between point forces, rather than triangular. The loading API constructs a
@@ -192,8 +216,8 @@ conditions to a floating calculation.
 ## Checks and remaining work
 
 The new checks are in `test_holtrop_coefficients_values.py`,
-`test_loading_computer_values.py` and `test_hull_girder_values.py` under
-`tests/naval_architecture/`. Their docstrings retain full arithmetic precision.
+`test_loading_computer_values.py`, `test_hydrostatics_134.py` and
+`test_hull_girder_values.py` under `tests/naval_architecture/`.
 
 ## Continual improvement
 

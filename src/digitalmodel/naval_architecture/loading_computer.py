@@ -55,6 +55,7 @@ import json
 import math
 from bisect import bisect_right
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -65,7 +66,7 @@ from digitalmodel.naval_architecture.damage_stability import (
     lost_buoyancy_sinkage,
 )
 from digitalmodel.common import validate as v
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 
 RHO_SEAWATER_T_M3 = 1.025  # t/m^3
 RHO_FRESHWATER_T_M3 = 1.000  # t/m^3
@@ -481,9 +482,11 @@ def damage_stability(
         I_lost    = mu * (l * b^3 / 12)                        (own-centroid)
         GM_damage = KB' + (I_T - I_lost)/V - KG
 
-    Displacement and KG are unchanged. Require a box equilibrium, a
-    compartment inside the hull and positive finite water density. Parallel
-    sinkage preserves the intact trim and cannot predict additional trim.
+    Displacement and KG are unchanged. Require a positive-size box, its
+    finite intact equilibrium, positive finite water density and an in-hull
+    compartment of positive length and breadth with permeability in [0, 1].
+    Some effective waterplane must remain. Parallel sinkage preserves the
+    intact trim and cannot predict additional trim.
     """
     if not (isinstance(hull, BoxHull) and isinstance(eq, Equilibrium)
             and isinstance(damage, DamageCase)):
@@ -506,8 +509,10 @@ def damage_stability(
     a_wp = hull.length_m * hull.beam_m - damage.permeability * damage.length_m * breadth
     if a_wp <= 0:
         raise ValueError("flooding leaves no effective waterplane")
-    # Volume of the compartment up to the intact waterline.
-    comp_volume = damage.length_m * breadth * eq.draft_m
+    # A linear waterline has its average height at the compartment centre.
+    # Positive trim increases immersion toward the bow (x = L).
+    local_draft = eq.draft_m + eq.trim_m * (damage.x_center_m / hull.length_m - 0.5)
+    comp_volume = damage.length_m * breadth * local_draft
     # REUSE: parallel sinkage from the lost-buoyancy helper.
     sinkage = lost_buoyancy_sinkage(comp_volume, damage.permeability, a_wp)
     damaged_draft = eq.draft_m + sinkage
@@ -590,8 +595,10 @@ def longitudinal_strength(
     In equilibrium total weight = total buoyancy and the first moments match, so
     both SF and BM vanish at the free ends (PNA Vol. I, longitudinal strength).
 
-    Supply in-hull weights and their box equilibrium, an integral station
-    count of at least three and an optional positive finite bending limit.
+    Supply a positive-size box and finite in-hull weights of positive total
+    mass. Their displacement and longitudinal centroid must agree with the
+    supplied equilibrium. Use an integral station count of at least three
+    and an optional positive finite bending limit.
     A weight without a length acts at its centre. Only the plot uses the
     station spacing. Peaks include block edges and both sides of point loads.
     """
@@ -605,12 +612,19 @@ def longitudinal_strength(
     if allowable_bending_t_m is not None:
         allowable_bending_t_m = v.positive("allowable_bending_t_m", allowable_bending_t_m)
     hull, items = _require_items_within_hull(hull, items)
+    weight, lcg, _ = total_weight_and_centroids(items)
+    if not (
+        math.isclose(weight, eq.displacement_t, rel_tol=LIMIT_REL_TOL)
+        and math.isclose(lcg, eq.lcg_m, rel_tol=LIMIT_REL_TOL)
+    ):
+        raise ValueError("solve equilibrium again for the current weight and LCG")
 
+    # Use the same snapshot on both sides of the balance even within roundoff.
     L = hull.length_m
     x = [i * L / (n_stations - 1) for i in range(n_stations - 1)] + [L]
     dx = x[1]
-    a = eq.displacement_t / L
-    c = 12.0 * eq.displacement_t * (eq.lcg_m - L / 2.0) / L**3
+    a = weight / L
+    c = 12.0 * weight * (lcg - L / 2.0) / L**3
     b_per_m = [a + c * (xi - L / 2) for xi in x]
 
     # Record jumps in distributed load and shear. For the weight plot only,
@@ -733,8 +747,25 @@ def _parse_items(raw: list[dict]) -> list[WeightItem]:
 
 
 def run_loading_computer(settings: dict) -> dict:
-    """Run the box screens with their numeric domains and optional inputs unchanged."""
+    """Screen a mapping of positive hull dimensions and in-hull weight records.
+
+    Use finite measurements, positive total mass and water density, maximum
+    heel in (0, 90) degrees and a positive heel step. Downflooding accepts a
+    positive angle or a nonblank reason. Strength accepts an integral station
+    count >= 3 and an optional positive limit. Supply damage records as a list
+    or tuple. A missing or null damage_cases field means no cases.
+    """
+    if not isinstance(settings, Mapping):
+        raise TypeError("loading settings must be a mapping")
     hull_cfg = settings["hull"]
+    ls_cfg = settings.get("longitudinal_strength", {})
+    if not isinstance(hull_cfg, Mapping) or not isinstance(ls_cfg, Mapping):
+        raise TypeError("hull and longitudinal_strength must be mappings")
+    damage_cases = settings.get("damage_cases")
+    if damage_cases is None:
+        damage_cases = ()
+    if not isinstance(damage_cases, (list, tuple)):
+        raise TypeError("damage_cases must be a list or tuple of damage records or null")
     hull = BoxHull(
         length_m=hull_cfg["length_m"],
         beam_m=hull_cfg["beam_m"],
@@ -752,7 +783,6 @@ def run_loading_computer(settings: dict) -> dict:
         downflooding_not_limiting=settings.get("downflooding_not_limiting"),
     )
 
-    ls_cfg = settings.get("longitudinal_strength", {})
     strength = longitudinal_strength(
         hull,
         items,
@@ -762,7 +792,9 @@ def run_loading_computer(settings: dict) -> dict:
     )
 
     damage_results: list[dict] = []
-    for dmg in settings.get("damage_cases", []):
+    for dmg in damage_cases:
+        if not isinstance(dmg, Mapping):
+            raise TypeError("each damage case must be a mapping")
         case = DamageCase(
             name=dmg["name"],
             length_m=dmg["length_m"],

@@ -420,3 +420,52 @@ def test_loadicator_rechecks_edited_records():
     item.weight_t = np.bool_(True)
     with pytest.raises((TypeError, ValueError)):
         lc.longitudinal_strength(hull, [item], eq, 4)
+
+
+@pytest.mark.parametrize("field,value", [("weight_t", 100), ("lcg_m", 60)])
+def test_strength_rejects_stale_equilibrium(field, value):
+    """USNA EN400 §6.2. The free ends require balance of mass and first moment."""
+    hull = lc.BoxHull(100, 20, 8)
+    items = [lc.WeightItem("ship", 4000, 50, 3, 100), lc.WeightItem("cargo", 80, 50, 3)]
+    eq = lc.solve_equilibrium(hull, items, 1)
+    setattr(items[1], field, np.int32(value))
+    with pytest.raises(ValueError, match="equilibrium"):
+        lc.longitudinal_strength(hull, items, eq, 201, 1100)
+
+    current = lc.solve_equilibrium(hull, items, 1)
+    result = lc.longitudinal_strength(hull, items, current, np.int32(201), 1100)
+    assert result.shear_end_residual_t == pytest.approx(0, abs=1e-10)
+    assert result.moment_end_residual_t_m == pytest.approx(0, abs=1e-9)
+    if field == "weight_t":
+        # Uniform lightship cancels. Integrate the triangular shear to midship.
+        assert result.max_bending_t_m == pytest.approx(100 * 100 / 8)
+        assert result.screening_status == "fail"
+
+
+@pytest.mark.parametrize("x,immersion,status", [(10, 3.2, "not_evaluated"), (90, 4.8, "fail")])
+def test_off_centre_flooding_conserves_displacement(x, immersion, status):
+    """USNA EN400 §4.7.1. A linear waterline averages to its midpoint depth."""
+    hull = lc.BoxHull(100, 20, 5.9)
+    ship = lc.WeightItem("ship", 8000, 50 + 25 / 6, 2, 90)
+    eq = lc.solve_equilibrium(hull, [ship], 1)
+    assert (eq.draft_m, eq.trim_m) == pytest.approx((4, 2))
+    case = lc.DamageCase("end", 20, np.int32(x), 1)
+    result = lc.damage_stability(hull, eq, case, 1)
+    # The remaining 80 m of waterplane must regain all lost buoyancy.
+    assert result.sinkage_m == pytest.approx(20 * 20 * immersion / (80 * 20))
+    assert result.damaged_draft_m == pytest.approx(4 + immersion / 4)
+    assert result.screening_status == status
+    assert any("forward draft" in note for note in result.notes) == (x == 90)
+
+
+def test_null_damage_cases_match_omitted_list():
+    settings = dict(
+        hull=dict(length_m=100, beam_m=10, depth_m=10),
+        weight_items=[dict(name="ship", weight_t=5000, lcg_m=50, vcg_m=3, length_m=80)],
+    )
+    omitted = lc.run_loading_computer(settings)
+    assert omitted["damage_stability"] == []
+    assert lc.run_loading_computer(settings | yaml.safe_load("damage_cases:")) == omitted
+    for bad in ("", {}, False, np.bool_(False), np.ma.masked, math.nan):
+        with pytest.raises((ValueError, TypeError)):
+            lc.run_loading_computer(dict(settings, damage_cases=bad))

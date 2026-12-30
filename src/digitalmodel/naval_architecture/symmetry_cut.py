@@ -53,6 +53,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List, Sequence, Tuple
 
+from digitalmodel.common import validate as v
 from digitalmodel.naval_architecture._checks import finite
 from digitalmodel.naval_architecture.kcs_geometry import check_surface
 
@@ -331,35 +332,50 @@ def check_symmetry_cut(
     centreplane_y: float = 0.0,
     tolerance: float = DEFAULT_TOLERANCE_M,
 ) -> SymmetryCutReport:
-    """Both halves of the half-domain premise, measured on real triangles.
+    """Check the centreplane cut and keep point of one or more closed regions.
 
-    Raises ValueError when there is no region to check.
+    Each region has a unique nonblank name and finite real triangle coordinates
+    of shape (N, 3, 3), N > 0. Supply three finite keep-point coordinates, a
+    finite plane ordinate and a finite nonnegative tolerance, all in metres.
     """
-    if not regions:
+    meshes = {}
+    for name, tris in regions:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("region names must be nonblank text")
+        if name in meshes:
+            raise ValueError("region names must be unique")
+        faces = v.finite_values("triangles", tris)
+        if faces.ndim != 3 or faces.shape[1:] != (3, 3) or not len(faces):
+            raise ValueError("triangles must have shape (N, 3, 3) with N > 0")
+        meshes[name] = faces.tolist()
+    if not meshes:
         raise ValueError("check_symmetry_cut needs at least one region")
+    centreplane_y = v.finite("centreplane_y", centreplane_y)
+    tolerance = v.non_negative("tolerance", tolerance)
+    point = v.finite_values("location_in_mesh", location_in_mesh)
+    if point.shape != (3,):
+        raise ValueError("location_in_mesh needs three coordinates")
+    location_in_mesh = tuple(point.tolist())
     # Imported lazily so the section arithmetic stays usable without the
     # containment index, which is the expensive half of this module's imports.
     from digitalmodel.naval_architecture.solid_occlusion import (  # noqa: PLC0415
         SolidIndex,
     )
 
-    if len(location_in_mesh) != 3:
-        raise ValueError("location_in_mesh needs three coordinates")
-    finite(x=location_in_mesh[0], y=location_in_mesh[1], z=location_in_mesh[2])
     sections = {
         name: plane_section(tris, centreplane_y, axis=1, tolerance=tolerance)
-        for name, tris in regions
+        for name, tris in meshes.items()
     }
     if any(not section.closed for section in sections.values()):
         raise ValueError("symmetry cut requires closed surfaces")
     inside = tuple(
         name
-        for name, tris in regions
+        for name, tris in meshes.items()
         if SolidIndex(tris).contains(location_in_mesh)
     )
     return SymmetryCutReport(
         sections=sections,
-        location_in_mesh=tuple(location_in_mesh),  # type: ignore[arg-type]
+        location_in_mesh=location_in_mesh,
         location_outside_all=not inside,
         location_inside=inside,
     )

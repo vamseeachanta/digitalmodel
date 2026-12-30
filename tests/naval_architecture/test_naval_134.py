@@ -1,6 +1,7 @@
 """Naval input and geometry regressions with hand-computable references."""
 
 import math
+from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
@@ -192,6 +193,48 @@ def test_missing_bottom():
         symmetry_cut.check_symmetry_cut(
             [("box", opened)], location_in_mesh=(3, -0.5, 1)
         )
+
+
+def test_duplicate_cut_names_cannot_hide_open_box():
+    first = triangles((0, 2), (-0.5, 1.5), (0, 2))
+    opened = [tri for tri in first if any(p[2] for p in tri)]
+    second = triangles((4, 6), (-0.5, 1.5), (0, 2))
+    args = dict(centreplane_y=0.5, location_in_mesh=(8, -0.25, 1))
+    for body in (opened, first):
+        with pytest.raises(ValueError, match="unique"):
+            symmetry_cut.check_symmetry_cut([("box", body), ("box", second)], **args)
+    with pytest.raises(ValueError, match="closed"):
+        symmetry_cut.check_symmetry_cut([("a", opened), ("b", second)], **args)
+    result = symmetry_cut.check_symmetry_cut([("a", first), ("b", second)], **args)
+    assert result.ok
+    assert set(result.sections) == {"a", "b"}
+
+
+def test_symmetry_cut_rejects_invalid_measurements():
+    faces = np.array(triangles(), dtype=np.int32)
+    regions = [("box", faces)]
+    args = dict(location_in_mesh=np.array([2, 0, 1], dtype=np.int32))
+    assert symmetry_cut.check_symmetry_cut(regions, tolerance=np.int32(0), **args).ok
+    for bad in (
+        True, np.bool_(False), np.ma.masked, math.nan, math.inf, None, 1j, "0", "bad",
+        np.timedelta64(1, "D"), np.datetime64("2025-01-01"), timedelta(1), datetime(2025, 1, 1),
+    ):
+        for field in ("tolerance", "centreplane_y", "location_in_mesh"):
+            value = (2, bad, 1) if field == "location_in_mesh" else bad
+            with pytest.raises((TypeError, ValueError)):
+                symmetry_cut.check_symmetry_cut(regions, **(args | {field: value}))
+        malformed = faces.tolist()
+        malformed[0][0][0] = bad
+        with pytest.raises((TypeError, ValueError)):
+            symmetry_cut.check_symmetry_cut([("box", malformed)], **args)
+    missing = np.ma.array(faces, mask=False)
+    missing[:, :, 2] = np.ma.masked
+    with pytest.raises(ValueError):
+        symmetry_cut.check_symmetry_cut([("box", missing)], **args)
+    with pytest.raises(ValueError):
+        symmetry_cut.check_symmetry_cut(regions, tolerance=-1, **args)
+    with pytest.raises(ValueError):
+        symmetry_cut.check_symmetry_cut([(" ", faces)], **args)
 
 
 def test_missing_location():
