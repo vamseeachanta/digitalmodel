@@ -28,5 +28,10 @@
     "change": "The transient now reserves pressure margin for reflected changes between samples as well as the change across grids. Scalar report values are unchanged.",
     "date": "2026-12-28",
     "revision": "F"
+  },
+  {
+    "change": "Check the resolution of the reflected peak independently of the rating. Scalar report values are unchanged.",
+    "date": "2026-12-30",
+    "revision": "G"
   }
 ]

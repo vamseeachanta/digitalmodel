@@ -3,8 +3,8 @@
 | Header | Value |
 |---|---|
 | Package | `src/digitalmodel/subsea/capping_stack` |
-| Code pin | `4fa5c1334d3537b12580b07b68ec5cb2748e0a57` |
-| Revision / status | 3 / DRAFT, arithmetic evidence, engineering qualification incomplete |
+| Code pin | `9c71029350cd7e82ca48319d1db86e3224f0f8c7` |
+| Revision / status | 4 / DRAFT, arithmetic evidence, engineering qualification incomplete |
 | Analysis family | EC |
 | Import | `digitalmodel.subsea.capping_stack` |
 
@@ -22,6 +22,7 @@ equipment data is supplied. Source qualification is explicitly bounded below.
 | 1 | 2026-12-27 | Update pressure inputs, mating families, closure resolution and the dry pickup check. |
 | 2 | 2026-12-27 | Check the full pressure and flow histories when a reflected wave meets a closing choke. |
 | 3 | 2026-12-28 | Allow for a change of formation slope between samples before passing a transient peak. |
+| 4 | 2026-12-30 | Require a resolved peak at every rating, including sampled failures. |
 
 ## 1. Purpose and scope
 
@@ -72,8 +73,8 @@ flow rates are **local m³/s**, and openings are capacity fractions, not travel.
 | `gas_backpressure_inflow` | pressure/reservoir checks as above; `coefficient` m³/(s Pa^(2n)) finite >0; `exponent` finite in encoded [0.5,1] range (NOT_EVALUATED basis) | Local m³/s from pressure-squared law; overflow may escape validation | [src/digitalmodel/subsea/capping_stack/containment_flow.py:L126-L147] |
 | `solve_operating_point` | keyword-only `inflow(pbottom)` and `choke_capacity(pwellhead)` callbacks, `reservoir_pressure`, `column_density` kg/m³, `gravity` m/s², `bore_diameter` m all real finite >0; `vertical_depth`, `bore_length` m, `friction_factor` Darcy, `outlet_pressure` real finite >=0; `opening` real in [0,1]. Boolean, None, complex, time and text scalars raise `TypeError` through `digitalmodel.common.validate`. Callbacks must be continuous/monotonic and finite nonnegative; inflow at reservoir exactly zero; positive static pressure required. No defaults | `FlowOperatingPoint`; blocked/closed path returns static zero flow. `ValueError` on checked inputs or root/domain failure; callback exceptions propagate | [src/digitalmodel/subsea/capping_stack/containment_flow.py:L156-L205] |
 | `staged_shut_in` | keyword-only `time_s` nonempty, finite >=0 strictly increasing; `openings` same length, nonincreasing [0,1], end zero; `transient_pressure_allowance_pa` same length finite >=0; `rated_working_pressure` finite >0; `**well_inputs` exactly the operating-point arguments except opening. No defaults | `StagedContainment`; max(stage pressure + supplied allowance), first maximum time; terminal check is static SIWHP; peak check uses equivalent reservoir pressure. Allowances are never estimated | [src/digitalmodel/subsea/capping_stack/containment_flow.py:L235-L277] |
-| `TransientContainment` | `time_s`, `wellhead_pressure_pa`, `flow_rate_m3_s` tuples; peak pressure/time; terminal/peak `ContainmentResult`; no defaults/validation | Frozen computed history; peak covers stored wellhead samples, not every bore node | [src/digitalmodel/subsea/capping_stack/containment_flow.py:L312-L321] |
-| `transient_shut_in` | Paired stage vectors as above starting at zero. Positive finite `acoustic_speed` (m/s), `duration` (s) and `rated_working_pressure` (Pa). Python or NumPy integer `cells` >=2. Finite nonnegative `reverse_productivity` (m³/(s Pa)). Operating-point well inputs with positive length and initial flow. Duration covers the last knot and one grid step. | `TransientContainment` gives the finest resolved history and peak. End time rounds up by less than one step. Terminal pressure is static. Unresolved knots or waves and nonpositive or nonfinite bore pressures raise `ValueError`. | [src/digitalmodel/subsea/capping_stack/containment_flow.py:L324-L452] |
+| `TransientContainment` | `time_s`, `wellhead_pressure_pa`, `flow_rate_m3_s` tuples; peak pressure/time; terminal/peak `ContainmentResult`; no defaults/validation | Frozen computed history; peak covers stored wellhead samples, not every bore node | [src/digitalmodel/subsea/capping_stack/containment_flow.py:L314-L323] |
+| `transient_shut_in` | Paired stage vectors as above starting at zero. Positive finite `acoustic_speed` (m/s), `duration` (s) and `rated_working_pressure` (Pa). Python or NumPy integer `cells` >=2. Finite nonnegative `reverse_productivity` (m³/(s Pa)). Operating-point well inputs with positive length and initial flow. Duration covers the last knot and one grid step. | `TransientContainment` gives the finest resolved history and peak. End time rounds up by less than one step. Terminal pressure is static. Unresolved knots or waves and nonpositive or nonfinite bore pressures raise `ValueError`. | [src/digitalmodel/subsea/capping_stack/containment_flow.py:L326-L498] |
 
 The native transient aligns every knot by multiplying the requested grid by a
 factor from 1 to 8, then doubles to at least 32 cells. Each time-step halving
@@ -94,13 +95,21 @@ At the formation, flow decreases with pressure. The returning wave can change
 direction but cannot amplify a change in R. With `N = 2 × cells` this gives
 `B[i+N] = B[i] + abs(R[i] − R[i−1])`.
 
-For a pass, the maximum of `p[i] + B[i]` plus the latest grid change must
-fit within the rating. A resolved sampled exceedance already establishes
-failure. The returned peak and time are sampled values. With distributed
-Darcy losses the round-trip calculation is a screening estimate. A bound on
-the continuous solution with friction is not established.
-[src/digitalmodel/subsea/capping_stack/containment_flow.py:L302-L308]
-[src/digitalmodel/subsea/capping_stack/containment_flow.py:L394-L452]
+At every rating, the upper pressure estimate must lie within 0.1% of the
+sampled peak. If an interval exceeds that tolerance in a lossless well, the
+solver follows the same characteristic from the initial wave through each
+return at 64 subdivisions of the interval. Each subdivision has its own
+excursion bound. These extra samples check resolution only. The reported
+peak and time still come from the full grid. The subdivision count limits
+work and is a numerical assumption. If the check fails, refine the full grid
+or withhold the result. With distributed Darcy losses, only the full grid
+can be refined. The excursion is a screening estimate in that case.
+A continuous pressure bound with friction is not established.
+
+A pass also requires the maximum of `p[i] + B[i]` on the full grid plus
+the latest grid change to fit within the rating.
+[src/digitalmodel/subsea/capping_stack/containment_flow.py:L302-L310]
+[src/digitalmodel/subsea/capping_stack/containment_flow.py:L396-L498]
 
 Constants are deliberately outside the function table. These are descriptions
 of the pinned implementation, not newly approved design values.
@@ -134,8 +143,8 @@ engineering limits. User-supplied parameters remain required for flow methods.
 | Area=pi*D²/4; VLP `p_bottom=p_wh+rho*g*h+f*(L/D)*rho*(q/A)²/2` | DOE-HDBK-1012/3-92 HT-03 eqs. 3-1, 3-12, 3-14; circular area definition supplies pi/4, kinetic head supplies divisor 2 | Single-density Darcy form sourced; friction is input, not a correlation/default. [src/digitalmodel/subsea/capping_stack/containment_flow.py:L189-L225] |
 | Nested root: IPR=flow and opening*capacity=flow | [NIST DLMF (2010), version 1.2.8, §3.8(iii), Bisection Method](https://dlmf.nist.gov/3.8.iii) | Interval halving (divisor 2), finite brackets and sign preservation; floating-point stagnation is numerical termination, not a physical tolerance. Continuity/monotonicity remain caller preconditions. [src/digitalmodel/subsea/capping_stack/_root_finding.py:L17-L52] |
 | Staged peak=max(pstage+allowance); equivalent depth=h*g/G; equivalent reservoir=peak+rho*g*h | Algebraic maximum and hydrostatic identity using DOE eq. 3-12 | Arithmetic only. Allowances and physical conservatism NOT_EVALUATED. [src/digitalmodel/subsea/capping_stack/containment_flow.py:L249-L277] |
-| Native characteristics `p±Zq`, Z=rho*a/A, dt=(L/cells)/a, Darcy loss `f*dx/D*rho*q*abs(q)/(2*A²)` | [Ghidaoui et al. (2005), §11.1, equations 63–72, University of Brescia copy](https://hydraulics.unibs.it/hydraulics/wp-content/uploads/2012/04/A_review_of_water_hammer_theory_and_practice.pdf#page=16). Multiply the head equations by rho*g and take the explicit loss term. | The coupled transient remains UNVERIFIED. The opening history, formation model and margin test are implementation choices. [src/digitalmodel/subsea/capping_stack/containment_flow.py:L359-L540] |
-| Choke callbacks, reverse PI, acoustic speed, opening knots | Explicit input; no default empirical constants | NOT_EVALUATED until caller supplies qualified data; capacity basis must be local m³/s. [src/digitalmodel/subsea/capping_stack/containment_flow.py:L150-L180] [src/digitalmodel/subsea/capping_stack/containment_flow.py:L324-L346] |
+| Native characteristics `p±Zq`, Z=rho*a/A, dt=(L/cells)/a, Darcy loss `f*dx/D*rho*q*abs(q)/(2*A²)` | [Ghidaoui et al. (2005), §11.1, equations 63–72, University of Brescia copy](https://hydraulics.unibs.it/hydraulics/wp-content/uploads/2012/04/A_review_of_water_hammer_theory_and_practice.pdf#page=16). Multiply the head equations by rho*g and take the explicit loss term. | The coupled transient remains UNVERIFIED. The opening history, formation model and margin test are implementation choices. [src/digitalmodel/subsea/capping_stack/containment_flow.py:L361-L586] |
+| Choke callbacks, reverse PI, acoustic speed, opening knots | Explicit input; no default empirical constants | NOT_EVALUATED until caller supplies qualified data; capacity basis must be local m³/s. [src/digitalmodel/subsea/capping_stack/containment_flow.py:L150-L180] [src/digitalmodel/subsea/capping_stack/containment_flow.py:L326-L348] |
 
 ## 4. Worked examples and regression examples
 
@@ -162,6 +171,7 @@ floating-point comparison); residual checks use an explicit numerical tolerance.
 | Native transient regression | `tests/subsea/capping_stack/test_containment_flow.py::test_native_first_step_matches_joukowsky_at_valve` | First-step elastic response only; source qualification open |
 | Reflected peak during staged closure | `tests/subsea/capping_stack/test_containment_flow.py::test_hold_and_close_withholds_unresolved_reflected_peak` | Withhold the 32-cell request. Independent lossless arithmetic gives 11.412149 MPa at 0.4056875 s, above the synthetic 11.25 MPa rating. |
 | Change of inflow slope | `tests/subsea/capping_stack/test_containment_flow.py::test_reflected_inflow_slope_change_between_samples` | The branches meet at 5.25933 MPa with Zq = 4.005 MPa. After 0.4 s the returning wave gives 5.25933 − 1.96133 + 4.005 − 5 × 0.0603 = 7.0015 MPa at 0.44975 s. A 32-cell request refines to 512 cells and samples 7.00065625 MPa, above the synthetic 7 MPa rating. |
+| Three-segment inflow | `tests/subsea/capping_stack/test_containment_flow.py::test_unresolved_three_segment_reflection_is_withheld_at_any_rating` | At opening 7/8 the returning characteristic starts at 7.5 − 2 × 5 × 7/8 = −1.25 MPa. The formation gives 3.4375 + 4.6875 = 8.125 MPa at the closed wellhead after 2 + 1/256 s. A 32-cell request withholds the result at both 7 and 11 MPa. A 64-cell request resolves it. |
 | Root bracket | `tests/subsea/capping_stack/test_containment_flow_slice1.py::test_sign_product_underflow_must_not_accept_an_invalid_bracket` | Invalid signs cannot be hidden by multiplying subnormal values |
 | Inventory and citations | `tests/docs/test_agent_pack_functions.py::test_new_packs_match_code`; `tests/subsea/capping_stack/test_agent_pack_examples.py::test_pack_node_ids_collect` | AST inventory and collection of examples plus gates |
 
@@ -184,7 +194,7 @@ These are observations at the pin; this pack changes no calculation code.
 | [src/digitalmodel/subsea/capping_stack/containment_flow.py:L101-L144] | Finite input validation does not guarantee finite products or squared pressures; overflow can propagate | Numerical range qualification remains open |
 | [src/digitalmodel/subsea/capping_stack/containment_flow.py:L189-L225] | Continuity/monotonicity not checked; blocked/closed return sets both residuals to zero without evaluating choke. Local and standard gas volume can be confused | Respect callback preconditions; zero residual is not independent physics evidence |
 | [src/digitalmodel/subsea/capping_stack/containment_flow.py:L250-L269] | Supplied allowances alone govern staged peak; zero allowance is permitted and can omit real surge | Qualify the entire bound; use native transient only within its narrower assumptions |
-| [src/digitalmodel/subsea/capping_stack/containment_flow.py:L330-L346] [src/digitalmodel/subsea/capping_stack/containment_flow.py:L394-L452] | Closure knots must align with the refined grid; no vapor-pressure margin or cavitation model; reported peak samples only the wellhead | Grid study and qualified phase margin needed; distinguish bore peak from wellhead peak |
+| [src/digitalmodel/subsea/capping_stack/containment_flow.py:L332-L348] [src/digitalmodel/subsea/capping_stack/containment_flow.py:L396-L498] | Closure knots must align with the refined grid; no vapor-pressure margin or cavitation model; reported peak samples only the wellhead | Grid study and qualified phase margin needed; distinguish bore peak from wellhead peak |
 | [src/digitalmodel/subsea/capping_stack/containment_capacity.py:L38-L42] | Static docstring still defers a transient model that exists in containment_flow | Reconcile description in a separate change |
 
 ## 7. Lessons log
