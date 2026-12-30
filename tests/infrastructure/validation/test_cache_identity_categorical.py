@@ -7,6 +7,8 @@ categories ["a", "b"] differ (pd.Series.equals and the dtypes both say so),
 yet str(dtype) is "category" for both."""
 
 import copy
+from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
@@ -16,6 +18,7 @@ from pandas.api.types import CategoricalDtype
 from digitalmodel.infrastructure.validation.pipeline import (
     RangeValidator,
     ValidationCache,
+    ValidationPipeline,
 )
 
 KEY = ValidationCache().generate_key
@@ -84,3 +87,15 @@ def test_non_categorical_identity_is_unchanged():
 def test_categorical_data_still_validates():
     data = {"v": 1.0, "meta": pd.DataFrame({"c": _cat(["a"], ["a", "b"])})}
     assert RangeValidator("v", 0, 2).validate(data).passed
+
+
+@pytest.mark.parametrize("number", [Decimal("1.0"), Fraction(1, 2)])
+def test_cached_numeric_category_does_not_pass_text(number):
+    validator = RangeValidator("v", 0, 2, cacheable=True)
+    pipeline = ValidationPipeline([validator], parallel=False)
+    numeric = pd.Categorical([number])
+    text = pd.Categorical([str(number)])
+    assert not validator.validate(text).passed
+    assert pipeline.execute(numeric)[0].passed
+    assert not pipeline.execute(text)[0].passed
+    assert HASH(numeric) != HASH(text)

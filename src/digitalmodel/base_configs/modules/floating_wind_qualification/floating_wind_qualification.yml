@@ -22,4 +22,4 @@ floating_wind_qualification:
       description: Availability of fabrication yards, vessels and components at scale
     - key: cost_confidence
       weight: 0.20
-      description: Confidence in the cost basis (informs the LCOE engine, #1221)
+      description: Confidence in the cost basis used to calculate LCOE  # LCOE engine, #1221

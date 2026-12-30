@@ -1,6 +1,6 @@
 """CPT normalisation, module report revision F (#7103): normalise_cpt by hand.
 
-R09 eqs. 5-7 (as the module docstring cites): Qtn = (qn / pa) (pa / s'v)^n;
+R09 eqs. 2 and 5-7 (as the module docstring cites): Qtn = (qn / pa) (pa / s'v)^n;
 Fr = 100 fs / qn; Ic = sqrt((3.47 - log Qtn)^2 + (log Fr + 1.22)^2);
 n = 0.381 Ic + 0.05 s'v / pa - 0.15 <= 1. The 1990 method fixes n = 1.
 Synthetic inputs (the revision E sounding); the 2009 fixed point is found here

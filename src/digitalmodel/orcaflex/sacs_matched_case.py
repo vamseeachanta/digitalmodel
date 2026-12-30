@@ -44,6 +44,7 @@ TOL_POSITION_M = 1.0e-3  # converter writes 5 decimals; sacinp joints have 2
 TOL_LENGTH_M = 1.0e-4
 TOL_REL = 1.0e-6  # masses, section properties
 TOL_MASS_ROUNDING_T = 1.0e-6  # buoy masses are written to 8 decimals
+TOL_DIAMETER_ROUNDING_M = 5.0e-7  # pipe-mode OD and ID are written to 6 decimals
 
 PASSED, FAILED, UNSUPPORTED = "passed", "failed", "unsupported"
 STATUSES = (PASSED, FAILED, UNSUPPORTED)
@@ -153,6 +154,8 @@ def _pipe_area(line_type: dict) -> float:
 def _line_type_mass_per_m(line_type: dict) -> float:
     if line_type.get("Category") == "General":
         return _positive(line_type.get("MassPerUnitLength"))
+    if any(_real(line_type.get(k, 0)) != 0 for k in ("CoatingThickness", "LiningThickness")):
+        return math.nan  # rho*A accounts for bare pipe only
     return _positive(line_type.get("MaterialDensity")) * _pipe_area(line_type)
 
 
@@ -172,11 +175,27 @@ def _sections(line: dict) -> list[tuple[str, float]]:
     return sections
 
 
+def _named_rows(rows) -> bool:
+    return isinstance(rows, list) and all(
+        isinstance(row, dict) and isinstance(row.get("Name"), str) and row["Name"].strip()
+        for row in rows
+    )
+
+
 def converted_line_mass_t(doc: dict) -> float:
-    """Total line mass [t] of the converted model: sum of rho*A*L per section."""
-    types = {t["Name"]: t for t in doc.get("LineTypes") or []}
+    """Sum rho*A*L [t]. Reject missing or ambiguous tables, return NaN for invalid sections."""
+    if not isinstance(doc, dict):
+        raise ValueError("OrcaFlex model must be a mapping")
+    for key in ("Lines", "LineTypes"):
+        rows = doc.get(key)
+        if not _named_rows(rows) or not rows or len({row["Name"] for row in rows}) != len(rows):
+            raise ValueError(f"{key} must contain uniquely named objects")
+    return _line_mass_t(doc["Lines"], {t["Name"]: t for t in doc["LineTypes"]})
+
+
+def _line_mass_t(lines, types: dict) -> float:
     return sum(_line_type_mass_per_m(types.get(name, {})) * length
-               for line in doc.get("Lines") or [] for name, length in _sections(line))
+               for line in lines for name, length in _sections(line))
 
 
 # ---- placement through parents ---------------------------------------------------
@@ -295,10 +314,7 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
 
     def index(key):
         rows = doc.get(key, [])
-        if not isinstance(rows, list) or any(
-            not isinstance(row, dict) or not isinstance(row.get("Name"), str) or not row["Name"].strip()
-            for row in rows
-        ):
+        if not _named_rows(rows):
             add(Check(key, "named objects", "malformed", "exact", FAILED))
             return {}
         objects = {row["Name"]: row for row in rows}
@@ -382,6 +398,7 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
     add(Check("bounding box (m)", str([lo, hi]), actual_box, f"<= {TOL_POSITION_M} m", _status(bbox_ok)))
 
     # section properties ---------------------------------------------------------
+    mass_rel = TOL_REL  # widened only by the written diameters of pipe-mode WF groups
     for gid, g in model.groups.items():
         lt = types.get(gid)
         if lt is None:
@@ -390,12 +407,18 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
         if g.named_section is not None and lt.get("Category") == "General":
             _general_wf_checks(gid, g, lt, add)
             continue
+        if g.named_section is not None:
+            mass_rel = max(mass_rel, _pipe_wf_checks(gid, g, lt, add))
+            continue
         # The pinned converter rounds isotropic Poisson ratios to four decimals.
         expected = (g.od_m, g.od_m - 2 * g.wt_m, g.density_t_m3, g.young_kpa)
         actual = tuple(_positive(lt.get(k)) for k in ("OD", "ID", "MaterialDensity", "E"))
         nu = g.young_kpa / (2 * g.shear_kpa) - 1
         actual_nu = _real(lt.get("PoissonRatio"))
         area = _pipe_area(lt)
+        for key in ("AdditionalEI", "CoatingThickness", "LiningThickness"):
+            if _real(lt.get(key, 0)) != 0:
+                add(Check(f"GRUP {gid} bare pipe {key}", 0, str(lt[key]), "exact", FAILED))
         ok = (math.isfinite(area) and all(_close(x, y) for x, y in zip(actual, expected))
               and actual_nu is not None and _within(actual_nu, nu, 5e-5))
         add(Check(f"GRUP {gid} pipe OD, ID, density, E, Poisson ratio",
@@ -411,9 +434,10 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
 
     # masses -------------------------------------------------------------------
     sw = model.self_weight()
-    line_mass = converted_line_mass_t({"Lines": lines.values(), "LineTypes": types.values()})
+    line_mass = _line_mass_t(lines.values(), types)
     add(Check("member mass vs converted line mass (t)", round(sw["member_mass_t"], 4), round(line_mass, 4),
-              f"rel {TOL_REL}", _status(_close(line_mass, sw["member_mass_t"]))))
+              f"rel {mass_rel:.3g}", _status(_close(line_mass, sw["member_mass_t"], rel=mass_rel)),
+              "" if mass_rel == TOL_REL else "includes the pipe-mode OD and ID rounding of WF groups"))
     plate_buoys = {n: b for n, b in buoys.items() if n.startswith("PLATE_")}
     plate_masses = {n: _positive(b.get("Mass")) for n, b in plate_buoys.items()}
     plate_mass = sum(plate_masses.values())
@@ -457,6 +481,39 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
     return checks
 
 
+def _pipe_wf_checks(gid: str, g, lt: dict, add) -> float:
+    """A SECT WF group converted to an equivalent homogeneous pipe (#6154).
+
+    The pinned converter keeps the area A and the inertia I = sqrt(Iy Iz):
+    OD^2 - ID^2 = 4 A / pi and (OD^2 + ID^2) / 16 = I / A, and writes OD and
+    ID to six decimals (wf_local README, "Sections by hand"). OD and ID are
+    compared within half a final digit; area and mass may then differ from
+    the section by pi / 2 (OD + ID) x half a digit, relative to A. Returns
+    that relative bound for the member-mass check.
+    """
+    s = g.section
+    inertia = math.sqrt(s["Iy"] * s["Iz"])
+    total, diff = 16.0 * inertia / s["A"], 4.0 * s["A"] / math.pi
+    exp_od, exp_id = math.sqrt((total + diff) / 2.0), math.sqrt((total - diff) / 2.0)
+    actual = tuple(_positive(lt.get(k)) for k in ("OD", "ID", "MaterialDensity", "E"))
+    nu = g.young_kpa / (2 * g.shear_kpa) - 1
+    actual_nu = _real(lt.get("PoissonRatio"))
+    area = _pipe_area(lt)
+    ok = (math.isfinite(area)
+          and _within(actual[0], exp_od, TOL_DIAMETER_ROUNDING_M)
+          and _within(actual[1], exp_id, TOL_DIAMETER_ROUNDING_M)
+          and _close(actual[2], g.density_t_m3) and _close(actual[3], g.young_kpa)
+          and actual_nu is not None and _within(actual_nu, nu, 5e-5))
+    add(Check(f"GRUP {gid} equivalent pipe OD, ID (A, sqrt(Iy Iz)), density, E, Poisson ratio",
+              str((round(exp_od, 9), round(exp_id, 9), g.density_t_m3, g.young_kpa, nu)),
+              str((*actual, actual_nu)), f"OD, ID abs {TOL_DIAMETER_ROUNDING_M} m; rel {TOL_REL}; nu abs 5e-5",
+              _status(ok), "wide flange as the annulus of equal A and sqrt(Iy Iz)"))
+    rel = max(TOL_REL, math.pi / 2.0 * (exp_od + exp_id) * TOL_DIAMETER_ROUNDING_M / s["A"])
+    add(Check(f"GRUP {gid} area (m2)", round(s["A"], 8), round(area, 8), f"rel {rel:.3g}",
+              _status(_close(area, s["A"], rel=rel)), "OD and ID rounding to six decimals"))
+    return rel
+
+
 def _general_wf_checks(gid: str, g, lt: dict, add) -> None:
     """A SECT WF group converted to a General line type (#6154).
 
@@ -466,6 +523,11 @@ def _general_wf_checks(gid: str, g, lt: dict, add) -> None:
     against Bentley's convention, so a swap is not detected here.
     """
     s = g.section
+    # General mode writes a solid equal-area circle to six decimals.
+    diameter = math.sqrt(4 * s["A"] / math.pi)
+    if _real(lt.get("ID")) != 0 or not _within(_positive(lt.get("OD")), diameter, 5e-7):
+        add(Check(f"GRUP {gid} General OD, ID (m)", str((diameter, 0)),
+                  str((lt.get("OD"), lt.get("ID"))), "OD abs 5e-7 m, ID exact", FAILED))
     nu = g.young_kpa / (2 * g.shear_kpa) - 1
     expected = (g.young_kpa * s["A"], g.density_t_m3 * s["A"], g.shear_kpa * s["J"])
     actual = tuple(_positive(lt.get(k)) for k in ("EA", "MassPerUnitLength", "GJ"))
@@ -540,6 +602,13 @@ def _load_checks(model: SacsModel, buoys: dict, plate_buoys: dict, place: _Place
                 horizontal += (span.end_m - span.start_m) * (abs(a) * fraction + abs(b) * (1 - fraction)) / 2
             else:
                 horizontal += abs(span.total_kn)
+        else:
+            span = model.unif_span(ld)
+            if span.total_kn == 0 and span.w_start and span.a[:2] == span.b[:2]:
+                # Axial triangles on a vertical member also have zero couple.
+                missing = abs(span.w_start) * (span.end_m - span.start_m) / 2
+                add(Check(f"case {ld.case} {span.member.name} vertical axial load (integral of |w|, kN)",
+                          missing, 0.0, "exact", UNSUPPORTED))
     couples = sum(math.hypot(*model.load_couple(ld)) for ld in model.loads)
     if horizontal > 0.0:
         add(Check("horizontal applied loads carried (sum of |F| per load, kN)", round(horizontal, 4) or horizontal, 0.0,

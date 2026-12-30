@@ -3,6 +3,7 @@
 import math
 from pathlib import Path
 
+import numpy as np
 import pint
 import pytest
 import yaml
@@ -10,6 +11,7 @@ import yaml
 from digitalmodel.units import Q_
 from digitalmodel.common.hydraulics import swamee_jain_friction_factor
 from digitalmodel.well.completion.pump_down import rate_position_table
+from digitalmodel.well.completion.pump_down._validation import scalar
 from digitalmodel.well.completion.pump_down.force_balance import (
     buoyancy_factor,
     cable_stretch,
@@ -41,6 +43,36 @@ from digitalmodel.well.completion.pump_down.restriction import calibrate_k, rest
 from digitalmodel.well.tubulars.casing import casing
 
 VECTORS = yaml.safe_load(Path(__file__).with_name("pump_down_vectors.yaml").read_text())
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.full(3, np.nan),
+        math.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        1 + 0j,
+        "bad",
+    ],
+)
+def test_scalar_rejects_invalid_measurement_and_lower_bound(invalid):
+    with pytest.raises((TypeError, ValueError)):
+        scalar(invalid, "bbl/day", "rate")
+    with pytest.raises((TypeError, ValueError), match="minimum"):
+        scalar(1000, "bbl/day", "rate", minimum=invalid)
+
+
+@pytest.mark.parametrize(
+    "options", [{"unit": "m#bad"}, {"name": None}, {"positive": "no"}]
+)
+def test_scalar_rejects_invalid_conversion_options(options):
+    with pytest.raises((TypeError, ValueError)):
+        scalar(1, **({"unit": "m", "name": "length"} | options))
 
 
 @pytest.mark.parametrize("v", VECTORS["restriction"])

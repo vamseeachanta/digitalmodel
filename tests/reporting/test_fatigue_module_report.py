@@ -160,3 +160,16 @@ def test_source_missing_from_manifest_or_revision_is_refused():
             module.kit.check_reviewed_revision(spec, dict(manifest, sources=sources))
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_latest_revision_row_names_the_bound_commit():
+    # audit 037 r3: revision I named the round-1 commit 1acc717 while the
+    # manifest bound a7e4ee2; the history must name the commit it binds.
+    module = builder()
+    short = module.SPEC.reviewed_revision[:7]
+    latest = module.SPEC.changes[-1]["change"]
+    assert short in latest, f"latest revision row does not name {short}: {latest}"
+    assert _manifest()["reviewed_source_revision"].startswith(short)
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert short in changes[-1]["change"]
+    assert "1acc717" not in (REPORT / "index.html").read_text(encoding="utf-8")
