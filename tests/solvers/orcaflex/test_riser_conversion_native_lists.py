@@ -20,6 +20,7 @@ import yaml
 from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 from digitalmodel.solvers.orcaflex.spec_upgrader import DetectedModelType, upgrade_spec
+from digitalmodel.solvers.orcaflex.yaml_utils import load_yaml_document
 
 LIBRARY = Path(__file__).resolve().parents[3] / "docs/domains/orcaflex/library/model_library"
 # Single-line public examples whose referenced line types are General
@@ -141,6 +142,18 @@ def test_invalid_legacy_axial_drag_is_rejected_before_migration(value):
     spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial=value)
     with pytest.raises(ValueError, match="CdAxial must"):
         upgrade_spec(spec, DetectedModelType.RISER)
+
+
+@pytest.mark.parametrize("token", ["12:30:00", "1:02", "1:02.5", "!!int 1:02"])
+@pytest.mark.parametrize("encoding", ["utf-8", "cp1252"])
+def test_time_form_axial_drag_rejected_at_load(tmp_path, token, encoding):
+    spec = _spec("a01_catenary_riser")
+    spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial="TOKEN")
+    source = tmp_path / "spec.yml"
+    text = yaml.safe_dump(spec).replace("CdAxial: TOKEN", f"CdAxial: {token}")
+    source.write_text("# A01 – axial drag\n" + text, encoding=encoding)
+    with pytest.raises(ValueError, match="time-form"):
+        load_yaml_document(source)
 
 
 def test_legacy_axial_drag_cannot_hide_a_boolean_native_cell():

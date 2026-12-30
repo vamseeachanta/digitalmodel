@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
+
 from .riser import ClumpType
 
 
@@ -72,7 +74,7 @@ class MooringSegment(BaseModel, validate_assignment=True):
     segment_length: float = Field(default=5.0, gt=0, le=50, description="FE segment length (m)")
     seabed_lateral_friction: float | None = Field(
         default=None, ge=0, allow_inf_nan=False,
-        description="Seabed lateral friction; None uses the material default "
+        description="Seabed lateral friction; omission uses the material default "
         "(chain 1.0, wire 0.5, polyester 0.3: uncited, unqualified for design use; #3989)",
     )
 
@@ -93,6 +95,15 @@ class MooringSegment(BaseModel, validate_assignment=True):
     property_basis: str | None = Field(
         default=None, description="Source of the explicit rope data; hmpe and nylon only"
     )
+
+    @field_validator("seabed_lateral_friction", mode="before")
+    @classmethod
+    def validate_friction(cls, value: object) -> float:
+        """Supplied friction must be a finite, nonnegative real scalar, including zero."""
+        try:
+            return validate.non_negative("seabed_lateral_friction", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def validate_explicit_fibre_data(self) -> "MooringSegment":

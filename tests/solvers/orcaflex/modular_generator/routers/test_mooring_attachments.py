@@ -11,8 +11,10 @@ No OrcaFlex licence is used.
 from __future__ import annotations
 
 import copy
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 from pydantic import ValidationError
@@ -38,6 +40,19 @@ def mooring() -> dict:
 
 def _route(data: dict) -> dict:
     return MooringRouter().route(MooringSystem(**data))
+
+
+@pytest.mark.parametrize("value", [
+    yaml.safe_load("off"), yaml.safe_load("yes"), np.bool_(False),
+    np.ma.masked, np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    timedelta(seconds=1), datetime(2026, 1, 1), 1 + 0j, "bad", None,
+])
+def test_invalid_friction_edit_preserves_chain_coefficient(value):
+    segment = ModularModelGenerator(EXAMPLE).spec.mooring.lines[0].segments[0]
+    segment.seabed_lateral_friction = np.int32(0)
+    with pytest.raises(ValidationError, match="seabed_lateral_friction"):
+        segment.seabed_lateral_friction = value
+    assert segment.seabed_lateral_friction == 0.0
 
 
 def test_router_emits_clump_types_and_sorted_attachments(mooring):
