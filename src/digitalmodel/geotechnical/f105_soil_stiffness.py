@@ -33,6 +33,8 @@ from numbers import Real
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from digitalmodel.data_systems.engineering_databases import load_pipe_soil_dynamic_stiffness
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "pipe_soil_dynamic_stiffness"
@@ -45,7 +47,8 @@ _STRENGTH = {
 
 
 def _positive(name: str, value: float) -> float:
-    if isinstance(value, Real) and not isinstance(value, bool):
+    # NumPy durations are Real and can convert to a count of nanoseconds.
+    if isinstance(value, Real) and not isinstance(value, (bool, np.timedelta64)):
         try:
             number = float(value)
         except OverflowError:

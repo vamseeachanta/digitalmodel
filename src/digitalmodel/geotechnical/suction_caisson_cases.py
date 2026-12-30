@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
+from fractions import Fraction
 from itertools import product
 from pathlib import Path
 from typing import Any
@@ -64,7 +65,11 @@ def _screen(geometry: dict[str, float], soil: dict[str, Any], load: dict[str, fl
         if name != "reference":
             positive(name, value)
     margin = result["allowable_underpressure_kpa"] - result["required_underpressure_kpa"]
-    clearance = geometry["skirt_length_m"] - load["penetration_m"] - result["plug_heave_m"]
+    # A2.4 with full crane support: z + heave = z * (D / bore)^2.
+    # Keep the case's decimal dimensions exact until after subtracting at contact.
+    d, t, length = (Fraction(str(geometry[key])) for key in _DIMENSIONS)
+    z = Fraction(str(load["penetration_m"]))
+    clearance = float(length - z * (d / (d - 2 * t)) ** 2)
     # Never round a small exceedance into the engine's equality tolerance.
     result.update(
         pressure_margin_kpa=margin,
@@ -119,7 +124,8 @@ def suction_caisson_case_matrix(
         length = geometry["skirt_length_m"]
         if z > length:
             raise ValueError("penetrations_m cannot exceed skirt_length_m")
-        if water <= length - z:
+        # A lid at the waterline is not submerged, even at decimal equality.
+        if Fraction(str(water)) <= Fraction(str(length)) - Fraction(str(z)):
             raise ValueError("water_depth_m must submerge the lid at each penetration")
         # Every independent input enters the identity, so two different
         # screens never share a file name. Float str() is a round-trip repr.
