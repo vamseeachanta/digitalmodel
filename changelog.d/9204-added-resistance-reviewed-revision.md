@@ -1,0 +1,1 @@
+- The added_resistance report names main commit d450f24c as its reviewed source revision; the earlier branch commit is absent from a main-only checkout (#9204).

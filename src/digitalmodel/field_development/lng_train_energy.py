@@ -39,9 +39,10 @@ Synthetic check (inputs chosen for arithmetic only)::
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
 
 __all__ = ["Cited", "TrainBalance", "cargoes_per_year", "run_inputs", "storage_hours", "train_balance"]
 
@@ -54,6 +55,8 @@ class Cited:
     source: str
 
     def __post_init__(self) -> None:
+        if not isinstance(self.source, str):
+            raise TypeError(f"source must be text, got {type(self.source).__name__}")
         object.__setattr__(self, "value", positive(f"{self.source}: value", self.value))
         if not self.source.strip():
             raise ValueError("a citation is required")
@@ -87,6 +90,10 @@ def train_balance(
     shaft_kw = lng_kg_h / 1e3 * specific_power_kwh_per_t.value
     heat_kw = shaft_kw / driver_efficiency.value
     fuel_kg_h = heat_kw * 3.6 / lng_lhv_mj_per_kg.value
+    # Finite inputs can still overflow a float; refuse rather than return inf or nan.
+    for name, value in (("LNG rate", lng_kg_h), ("shaft power", shaft_kw), ("fuel heat rate", heat_kw),
+                        ("fuel mass rate", fuel_kg_h)):
+        finite(name, value)
     return TrainBalance(
         capacity_mtpa=capacity_mtpa.value,
         lng_t_per_h=lng_kg_h / 1e3,
@@ -109,14 +116,21 @@ def storage_hours(
 ) -> float:
     """Hours of full-rate production that the tanks can hold."""
     lng_t_per_h = positive("lng_t_per_h", lng_t_per_h)
-    return working_volume_m3.value * lng_density_kg_m3.value / 1e3 / lng_t_per_h
+    return finite("storage hours", working_volume_m3.value * lng_density_kg_m3.value / 1e3 / lng_t_per_h)
 
 
 def cargoes_per_year(
     *, capacity_mtpa: Cited, cargo_m3: Cited, lng_density_kg_m3: Cited
 ) -> float:
     """Full cargoes a year at nameplate output."""
-    return capacity_mtpa.value * 1e9 / (cargo_m3.value * lng_density_kg_m3.value)
+    return finite("cargoes per year", capacity_mtpa.value * 1e9 / (cargo_m3.value * lng_density_kg_m3.value))
+
+
+# The cited inputs ``run_inputs`` reads, in the order a missing one is reported.
+RUN_INPUT_KEYS = (
+    "capacity_mtpa_per_train", "stream_days", "specific_power_kwh_per_t", "driver_efficiency",
+    "lng_lhv_mj_per_kg", "trains", "tanks", "tank_volume_m3", "lng_density_kg_m3", "cargo_m3",
+)
 
 
 def run_inputs(inputs: dict) -> dict:
@@ -124,12 +138,22 @@ def run_inputs(inputs: dict) -> dict:
 
     Each input is ``{"value": number, "source": text}``. ``trains`` and
     ``capacity_mtpa_per_train`` describe the plant; storage and cargoes use the
-    plant total.
+    plant total. A missing input, or one without ``value`` and ``source``,
+    raises ValueError naming it before any work is done.
     """
+    if not isinstance(inputs, Mapping):
+        raise TypeError(f"inputs must be a mapping, got {type(inputs).__name__}")
+    missing = [key for key in RUN_INPUT_KEYS if key not in inputs]
+    if missing:
+        raise ValueError(f"input set is missing: {', '.join(missing)}")
+    for key in RUN_INPUT_KEYS:
+        item = inputs[key]
+        if not isinstance(item, Mapping) or "value" not in item or "source" not in item:
+            raise ValueError(f"{key} must be an object with 'value' and 'source', got {item!r}")
 
     def c(key: str) -> Cited:
         item = inputs[key]
-        return Cited(item["value"], str(item["source"]))
+        return Cited(item["value"], item["source"])
 
     def count(key: str) -> int:
         value = c(key).value

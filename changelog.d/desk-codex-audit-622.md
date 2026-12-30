@@ -1,0 +1,1 @@
+- Pipeline crossing checks retain scalar values when NumPy buffers are reused and reject inconsistent principal stresses, pressure stresses and utilisations before reporting a verdict.

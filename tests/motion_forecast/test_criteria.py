@@ -88,3 +88,13 @@ def test_numeric_criteria_require_finite_numbers(tmp_path, field, value):
 def test_empty_yaml_refuses_missing_criteria(tmp_path):
     with pytest.raises(ValueError, match="criteria"):
         load_criteria(_write(tmp_path, ""))
+
+
+@pytest.mark.parametrize("caution, limit", [
+    (0.35, 0), (0.35, float("inf")), (float("inf"), float("inf")),
+])
+def test_direct_thresholds_must_be_finite_and_ordered(caution, limit):
+    from dataclasses import replace
+
+    with pytest.raises(ValueError):
+        replace(load_criteria()["crane_lift"], caution=caution, limit=limit)

@@ -8,19 +8,14 @@ Sec. 6.3.3, p. 25 (after Hobbs, 1984), and p. 26:
 - Eq. (10): ``S_inf = 2.29 EI / Lbar^2``, the Hobbs infinite-mode capacity
 - Eq. (13): ``R_inf = 2.41 (D - t) sqrt(E t / fL_LB)``, the related imperfection radius
 - Eq. (14): ``S_LB = fL_LB R_LB`` for an expected lower bound radius R_LB
-- Eq. (9): no buckling when ``S(op) < S_inf(100 yr)`` and ``S(des) < S_inf(1 yr)``
-- Figure 6-6, p. 25: the design flow from the Step 1a outcome to No Buckling,
-  Maybe Buckling (every limit times ``k_mb``, an engineering-judgement factor
-  "in the order of 1.5", p. 26) or Engineering Evaluation, which the figure
-  joins to Buckling with a dashed line
+- Assumed Eq. (9) screen only: compare S(op) with S_inf(100 yr) and
+  S(des) with S_inf(1 yr). The radius check remains open.
+- The Figure 6-6 flow in :func:`figure_6_6_outcome` is an assumed interpretation
+  pending verification against the cited edition.
 
-Effective axial forces are entered as compressive magnitudes (positive in
-compression), since Eq. (9) compares them directly with the positive capacity
-S_inf. fL_LB is the lower bound lateral pipe-soil resistance [N/m], a
-caller input: no soil value is held here. Its reduction by hydrodynamic lift
-and drag, Eq. (12), is not applied: as printed it subtracts F_D/w
-(dimensionless) from a force per unit length, so its grouping is not
-established. The caller passes fL_LB already reduced for the return period.
+Axial forces are compression positive. Supply the lower bound lateral
+pipe-soil resistance fL_LB [N/m] after any hydrodynamic reduction for the
+return period. The grouping of Eq. (12) is not established here.
 """
 
 from __future__ import annotations
@@ -31,12 +26,12 @@ from typing import Any
 SOURCE = "DNV-RP-F110 (October 2007) Sec. 6.3.3"
 NOT_ESTABLISHED = "not established"
 _GAPS = (
-    f"{NOT_ESTABLISHED}: Eq. (12) reduction of fL_LB for hydrodynamic lift and drag; "
-    "the printed grouping is dimensionally inconsistent, so fL_LB is a caller input",
-    "caller input: k_mb of Figure 6-6, set by engineering judgement and 'in the order "
-    "of 1.5' (p. 26); no value is held here",
-    "caller input: R(op) and R(des) of Figure 6-6, the expected minimum radius of the "
-    "laid stretch (p. 25 text under Eq. 13); F110 gives no method for it",
+    "assumed pending verification: Eq. (7) force basis and Eq. (9) pairing of "
+    "operation with 100 years and design with 1 year",
+    f"assumed Eq. (12) hydrodynamic reduction: grouping {NOT_ESTABLISHED}, "
+    "supply reduced fL_LB for each return period",
+    "assumed pending verification: Figure 6-6 decision logic including k_mb "
+    "scaling. Supply expected minimum radii and k_mb when required.",
 )
 
 
@@ -73,8 +68,8 @@ def imperfection_radius(
 ) -> dict[str, Any]:
     """Imperfection radius R_inf [m] related to the Hobbs capacity, Eq. (13), F110 p. 25.
 
-    F110 requires this radius to be less than the expected minimum radius of
-    the laid pipeline; otherwise :func:`radius_capacity` is used.
+    The assumed flow checks :func:`radius_capacity` if the expected minimum
+    radius does not exceed this radius.
     """
     d = _positive("outer_diameter_m", outer_diameter_m)
     t = _positive("wall_thickness_m", wall_thickness_m)
@@ -98,13 +93,12 @@ def radius_capacity(
 def no_buckling_check(
     *, s_op_n: float, s_des_n: float, s_inf_100yr_n: float, s_inf_1yr_n: float,
 ) -> dict[str, Any]:
-    """Eq. (9), F110 p. 25: S(op) < S_inf(100 yr) and S(des) < S_inf(1 yr).
+    """Compare compression-positive forces with infinite-mode capacities [N].
 
-    S(op) and S(des) are the operational and design effective axial forces of
-    F110 Eq. (7), compression positive; the capacities come from
-    :func:`hobbs_infinite_capacity` with fL_LB for the 100-year and 1-year
-    conditions. Failing Eq. (9) does not mean the pipe buckles; it leaves the
-    rest of Figure 6-6, made by :func:`figure_6_6_outcome`.
+    The Eq. (7) force basis and Eq. (9) return-period pairing are assumed.
+    ``eq9_pass`` reports only the two strict force comparisons. The overall
+    ``no_buckling`` decision is undetermined without the radius checks in
+    :func:`figure_6_6_outcome`.
     """
     for name, value in (("s_op_n", s_op_n), ("s_des_n", s_des_n)):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
@@ -114,9 +108,9 @@ def no_buckling_check(
     operating_ok = s_op_n < cap_100
     design_ok = s_des_n < cap_1
     return {"operating_ok": operating_ok, "design_ok": design_ok,
-            "no_buckling": operating_ok and design_ok,
+            "eq9_pass": operating_ok and design_ok, "no_buckling": None,
             "operating_ratio": s_op_n / cap_100, "design_ratio": s_des_n / cap_1,
-            "source": f"{SOURCE}, p. 25, Eq. (9)", "gaps": list(_GAPS)}
+            "source": f"{SOURCE}, p. 25, Eq. (9) (assumed pairing)", "gaps": list(_GAPS)}
 
 
 ENTRIES = ("no_buckling", "maybe_buckling", "buckling")
@@ -148,7 +142,7 @@ def figure_6_6_outcome(
     s_r_1yr_n: float,
     k_mb: float | None = None,
 ) -> dict[str, Any]:
-    """Design flow for imperfection-triggered global buckling, Figure 6-6, F110 p. 25.
+    """Assumed interpretation of Figure 6-6, F110 p. 25, pending verification.
 
     ``entry`` is the Step 1a outcome: ``no_buckling``, ``maybe_buckling`` or
     ``buckling``. The No Buckling column checks, for the operating (100-year)
@@ -160,11 +154,11 @@ def figure_6_6_outcome(
 
     The Maybe Buckling column makes the same three checks with every limit
     multiplied by ``k_mb``; a failed first or third check ends in Engineering
-    Evaluation, which the figure joins to Buckling with a dashed line.
+    Evaluation.
     ``buckling`` at entry stays Buckling. S values are effective axial forces,
     compression positive [N]; R values are radii [m]. ``k_mb`` is required
-    only when the flow reaches the Maybe column; it must be at least 1, since
-    p. 26 calls it an increase of the axial capacity.
+    only when the flow reaches the Maybe column. This model assumes a
+    capacity multiplier of at least 1.
     """
     if entry not in ENTRIES:
         raise ValueError(f"entry must be one of {ENTRIES}, got {entry!r}")
@@ -176,7 +170,7 @@ def figure_6_6_outcome(
         ("r_op_m", r_op_m), ("r_des_m", r_des_m),
         ("r_inf_100yr_m", r_inf_100yr_m), ("r_inf_1yr_m", r_inf_1yr_m),
         ("s_r_100yr_n", s_r_100yr_n), ("s_r_1yr_n", s_r_1yr_n))}
-    source = f"{SOURCE}, p. 25, Figure 6-6 (k_mb: p. 26)"
+    source = f"{SOURCE}, p. 25, Figure 6-6 (assumed flow, k_mb p. 26)"
     path: list[dict[str, Any]] = []
 
     def result(outcome: str) -> dict[str, Any]:
@@ -203,8 +197,7 @@ def figure_6_6_outcome(
     if entry == "no_buckling" and column(1.0, "") == "pass":
         return result("no_buckling")
     if k_mb is None:
-        raise ValueError("k_mb is required: the flow reaches the Maybe Buckling column "
-                         "(F110 p. 26: engineering judgement, in the order of 1.5)")
+        raise ValueError("k_mb is required: the flow reaches the Maybe Buckling column")
     k = _positive("k_mb", k_mb)
     if k < 1.0:
         raise ValueError(f"k_mb must be >= 1 (an increase of the axial capacity), got {k_mb!r}")

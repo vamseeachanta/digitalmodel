@@ -43,7 +43,7 @@ from typing import Dict, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import non_negative, non_negative_values
 
 from digitalmodel.mooring_fatigue.curves import (
     CHAIN,
@@ -648,7 +648,8 @@ class FatigueLifeReport:
         """
         results: Dict[str, MooringLineResult] = {}
         for line_name, damage in damages.items():
-            if damage <= 0.0:
+            damage = non_negative(f"damage for {line_name}", damage)
+            if damage == 0.0:
                 fatigue_life = math.inf
                 inspection_interval = math.inf
             else:
