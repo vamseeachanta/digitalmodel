@@ -328,9 +328,11 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
 def box_mass_inertia(*, weight_air_te: float, length_m: float, width_m: float,
                      height_m: float, xg_m: float, yg_m: float, zg_m: float,
                      **_ignored) -> dict:
-    """Mass inertia [te m^2] about parallel axes through the box centre and bottom-face centre.
+    """Mass inertia [te m^2] about the supplied CoG and the bottom-face centre.
 
-    I_bottom includes the parallel-axis shift from the supplied CoG position.
+    I_centre is the assumed centroidal inertia. The workbook uses the uniform
+    box formula about the CoG even when it is offset from the geometric centre.
+    I_bottom shifts those axes to the bottom-face centre by the parallel-axis theorem.
     I_cog is a legacy alias for I_bottom and includes the same shift.
     """
     d = _dims(length_m, width_m, height_m)
@@ -367,6 +369,7 @@ def box_hydro_coefficients(*, weight_air_te: float, weight_water_te: float, leng
         "units": {"mass": "te", "length": "m", "inertia": "te m^2", "area": "m^2"},
         "assumptions": [
             f"sea-water density {RHO_TE_PER_M3} te/m^3 (workbook value)",
+            "I_centre is the assumed centroidal inertia at the supplied CoG. "
             "zg is measured from mid-height. I_bottom uses axes through the bottom-face "
             "centre (zg + H/2). I_cog is a legacy alias for I_bottom.",
             f"rotational branch threshold r < {rotation_branch_ratio} "
