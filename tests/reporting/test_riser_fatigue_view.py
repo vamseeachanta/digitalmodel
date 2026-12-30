@@ -317,6 +317,34 @@ def test_tolerance_does_not_override_margin_verdict(case, tmp_path, life, margin
     assert not output.exists()
 
 
+@pytest.mark.parametrize("field", [
+    "design_life_years", "dff", "governing_dff_margin", *fatigue.COLUMNS[1:-1],
+])
+def test_duration_is_not_a_fatigue_measurement(case, field):
+    results, inputs, _ = case
+    inputs.update(design_life_years=20, dff=1)
+    row = results["segments"][0]
+    row.update(wave_damage=1, viv_damage=0, total_damage=1, fatigue_life_years=20,
+               required_life_years=20, dff_margin=1)
+    results["governing_dff_margin"] = 1
+    record = inputs if field in inputs else results if field in results else row
+    # Nanoseconds can masquerade as integers of exactly the expected magnitude.
+    record[field] = np.timedelta64(record[field], "ns")
+    with pytest.raises(ValueError, match=field):
+        fatigue._validate_results(results, inputs)
+
+
+def test_int32_required_life_does_not_wrap(case):
+    results, inputs, _ = case
+    inputs.update(design_life_years=np.int32(50_000), dff=np.int32(50_000))
+    row = results["segments"][0]
+    row.update(wave_damage=1 / 50_000, viv_damage=0, total_damage=1 / 50_000,
+               fatigue_life_years=2_500_000_000, required_life_years=2_500_000_000,
+               dff_margin=1)
+    results["governing_dff_margin"] = 1
+    assert fatigue._validate_results(results, inputs) == row
+
+
 def test_numpy_real_scalars_render(case):
     results, inputs, options = case
     for key in fatigue.COLUMNS[1:-1]:

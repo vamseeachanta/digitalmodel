@@ -11,13 +11,13 @@ from hashlib import sha256
 from html import escape
 import json
 import math
-from numbers import Real
 from pathlib import Path
 from typing import Any, Iterable
 
 from digitalmodel.reporting import Provenance, ProvenanceError, ReportSection, SectionMode
 from digitalmodel.reporting import assemble_report
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 
 COLUMNS = ("segment_id", "wave_damage", "viv_damage", "total_damage",
            "fatigue_life_years", "required_life_years", "dff_margin", "passes_dff")
@@ -47,30 +47,39 @@ def _require_text(value: Any) -> None:
         raise ValueError("Evidence text must be nonempty")
 
 
-def _positive_real(value: Any, name: str) -> None:
-    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be a finite positive number")
-
-
 def _validate_results(results: dict, inputs: dict) -> dict:
-    for key in ("design_life_years", "dff"):
-        _positive_real(inputs.get(key), key)
-    required_life = inputs["design_life_years"] * inputs["dff"]
-    _positive_real(required_life, "Input-derived required life")
+    """Check complete segment records and return the supplied governing row.
+
+    Life, DFF, margins and total damage must be finite positive reals.
+    Wave and VIV damage may be zero. Verdicts must be Python booleans.
+    """
     if not isinstance(results, dict) or not isinstance(results.get("segments"), list):
         raise ValueError("Results require a segment list")
+    if not isinstance(inputs, dict):
+        raise ValueError("Original inputs must be a mapping")
+    try:
+        design_life = positive("design_life_years", inputs.get("design_life_years"))
+        dff = positive("dff", inputs.get("dff"))
+        margin = positive("governing_dff_margin", results.get("governing_dff_margin"))
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    required_life = positive("Input-derived required life", design_life * dff)
     rows = results["segments"]
     if not rows or results.get("screening_status") not in ("pass", "fail"):
         raise ValueError("Nonempty segments and a pass/fail status are required")
-    for row in rows:
-        if not isinstance(row, dict) or not all(key in row for key in COLUMNS):
+    for segment in rows:
+        if not isinstance(segment, dict) or not all(key in segment for key in COLUMNS):
             raise ValueError("Required segment fields are missing")
-        _require_text(row["segment_id"])
-        for key in COLUMNS[1:-1]:
-            value = row[key]
-            if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value < 0:
-                raise ValueError(f"{key} must be a finite nonnegative number")
-            if key not in ("wave_damage", "viv_damage") and value == 0:
+        _require_text(segment["segment_id"])
+        # Do arithmetic on floats without altering the digest-bound observations.
+        row = segment.copy()
+        try:
+            for key in COLUMNS[1:-1]:
+                row[key] = non_negative(key, segment[key])
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        for key in ("total_damage", "fatigue_life_years", "required_life_years", "dff_margin"):
+            if row[key] == 0:
                 raise ValueError(f"{key} must be positive")
         # Relative tolerance admits floating-point roundoff, without an absolute
         # allowance that would hide discrepancies in small positive quantities.
@@ -89,7 +98,7 @@ def _validate_results(results: dict, inputs: dict) -> dict:
             raise ValueError("Supplied DFF margin conflicts with the segment verdict")
         # Agreement within tolerance must not mask a different workflow verdict.
         for total in (row["total_damage"], damage):
-            expected_life = inputs["design_life_years"] / total
+            expected_life = design_life / total
             if not math.isclose(row["fatigue_life_years"], expected_life, rel_tol=1e-9):
                 raise ValueError("Supplied fatigue life conflicts with design life divided by damage")
             if row["passes_dff"] != within_limit(1.0, expected_life / required_life):
@@ -106,8 +115,7 @@ def _validate_results(results: dict, inputs: dict) -> dict:
         if sorted(expected) != sorted(ids):
             raise ValueError("Result segment coverage conflicts with input segments")
     governing = rows[ids.index(results["governing_segment"])]
-    margin = results.get("governing_dff_margin")
-    if isinstance(margin, bool) or not isinstance(margin, Real) or margin != governing["dff_margin"]:
+    if margin != governing["dff_margin"]:
         raise ValueError("Governing DFF margin conflicts with the segment record")
     passed = results["screening_status"] == "pass"
     if passed != governing["passes_dff"] or passed != all(r["passes_dff"] for r in rows):
@@ -213,8 +221,6 @@ def render_fatigue_view(results: dict, inputs: dict, *, method: str, references:
     Optional output follows assemble_report's HTML-or-Path return convention.
     """
     _require_text(title)
-    if not isinstance(inputs, dict):
-        raise ValueError("Original inputs must be a mapping")
     governing = _validate_results(results, inputs)
     metadata = _validate_metadata(method, references, assumptions, workflow_version)
     sources = _bind_sources(provenance, inputs, results, metadata)
