@@ -457,3 +457,88 @@ def test_report_preserves_heading_refusal():
     assert "A H90" in html and "B H45" in html
     assert "B H90" not in html and "A H45" not in html
     assert "0.0000 m/m" not in html
+
+
+def _dof_html(html, dof):
+    return html.split(f'id="dof-{dof}"')[1].split('class="dof-section"')[0].replace("\n", "")
+
+
+def _strip_pair_refusals(report):
+    """Mimic a comparator that ignores headings: no pair-level refusal."""
+    for pair in report.pairwise_results.values():
+        for comparison in pair.rao_comparisons.values():
+            comparison.refusal_reason = None
+            comparison.magnitude_stats.quality = comparison.phase_stats.quality = "COMPARED"
+
+
+def test_report_heading_refusal_without_pair_reason():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import MultiSolverComparator
+
+    results = _grid_results()
+    for dof in DOF:
+        getattr(results["B"].raos, dof.name.lower()).headings.values = np.array([0, 45])
+    report = MultiSolverComparator(results).generate_report()
+    _strip_pair_refusals(report)
+    html = build_dof_report_sections(report, results, list(results), "period", False)
+    surge = _dof_html(html, "surge")
+    assert "REFUSED" in surge and "Incompatible RAO headings" in surge
+    assert "A H90" in surge and "B H45" in surge and "B H90" not in surge
+    assert "<td>Unavailable</td>" in surge
+
+
+def _normalized_roll_results(comparator_sees_raw_units):
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import MultiSolverComparator
+
+    results = _grid_results("ABC")
+    lag = np.array([12., 24, 36, 48, 60])[:, None] * np.ones((1, 2))
+    for name, result in results.items():
+        result.phase_convention = "iso_lead" if name == "C" else "orcina_lag"
+        for dof in DOF:
+            getattr(result.raos, dof.name.lower()).phase = -lag if name == "C" else lag.copy()
+    roll = results["C"].raos.roll
+    roll.magnitude = roll.magnitude * np.pi / 180
+    roll.unit = "deg/m" if comparator_sees_raw_units else "rad/m"
+    report = MultiSolverComparator(results).generate_report()
+    roll.unit = "rad/m"
+    if comparator_sees_raw_units:
+        _strip_pair_refusals(report)
+    return report, results
+
+
+def test_worst_pair_uses_normalized_values():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+
+    report, results = _normalized_roll_results(comparator_sees_raw_units=True)
+    roll = _dof_html(build_dof_report_sections(report, results, list(results), "period", False), "roll")
+    assert "<td>Magnitude RMS error</td><td>0.0000</td>" in roll
+    assert "0.0000 deg/m" in roll and "<td>0.0 deg</td>" in roll
+
+
+def test_worst_pair_unit_refusal_is_unavailable():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+
+    report, results = _normalized_roll_results(comparator_sees_raw_units=False)
+    roll = _dof_html(build_dof_report_sections(report, results, list(results), "period", False), "roll")
+    assert "<td>Magnitude RMS error</td><td>Unavailable</td>" in roll
+    assert "4.9127" not in roll and "3.2587" not in roll
+
+
+def test_insufficient_sampling_metrics_unavailable():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import MultiSolverComparator
+
+    results = _grid_results()
+    for scale, result in zip((1, 2), results.values()):
+        for dof in DOF:
+            comp = getattr(result.raos, dof.name.lower())
+            comp.frequencies.values = np.array([0.8, 0.85, 0.9])
+            comp.frequencies.periods = 2*np.pi / comp.frequencies.values
+            comp.frequencies.count = 3
+            comp.magnitude = scale * np.array([1., 2, 3])[:, None] * np.ones((1, 2))
+            comp.phase = np.zeros((3, 2))
+    report = MultiSolverComparator(results).generate_report()
+    assert report.pairwise_results["A-vs-B"].rao_comparisons["surge"].magnitude_stats.quality == "INSUFFICIENT_SAMPLING"
+    surge = _dof_html(build_dof_report_sections(report, results, list(results), "period", False), "surge")
+    assert "<td>Magnitude RMS error</td><td>Unavailable</td>" in surge
+    assert "0.0000" not in surge

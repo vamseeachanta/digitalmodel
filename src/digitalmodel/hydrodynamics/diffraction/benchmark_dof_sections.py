@@ -8,6 +8,7 @@ benchmark_dof_tables, diffraction_units, multi_solver_comparator, output_schemas
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -32,6 +33,7 @@ from digitalmodel.hydrodynamics.diffraction.benchmark_rao_plots import (
     get_x_values,
     x_axis_label,
 )
+from digitalmodel.hydrodynamics.diffraction.benchmark_rao_helpers import heading_column
 from digitalmodel.hydrodynamics.diffraction.benchmark_dof_tables import (
     _build_solver_column_table,
     _compute_dof_amplitude_rows,
@@ -40,8 +42,12 @@ from digitalmodel.hydrodynamics.diffraction.benchmark_dof_tables import (
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     rad_per_s_to_period_s,
 )
+from digitalmodel.hydrodynamics.diffraction.comparison_framework import (
+    DeviationStatistics,
+)
 from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import (
     BenchmarkReport,
+    MultiSolverComparator,
 )
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DOF,
@@ -132,6 +138,83 @@ def _add_phase_annotations(
     )
 
 
+# Comparator qualities that leave a pair without difference metrics. A
+# constant phase (INSUFFICIENT_DATA) still has valid differences.
+_NO_METRIC_QUALITIES = frozenset({
+    "INSUFFICIENT_SAMPLING", "INVALID_ABSCISSA", "UNTRUSTED_SOURCE",
+})
+
+
+@dataclass
+class _DisplayedPair:
+    """Pair statistics recomputed on the displayed (normalized) responses."""
+
+    solver_a: str
+    solver_b: str
+    magnitude_stats: DeviationStatistics
+    phase_stats: DeviationStatistics
+    max_magnitude_diff: float
+    max_phase_diff: float
+    magnitude_at_max_phase_diff: float
+    peak_magnitude: float
+    max_phase_diff_x: float
+    max_phase_diff_heading_idx: int
+
+
+def _heading_sets_match(solver_results, solver_names, dof_name) -> bool:
+    """True when every solver has the same finite heading set (1e-6 deg)."""
+    sets = [np.sort(finite_values(
+        "headings", getattr(solver_results[s].raos, dof_name).headings.values))
+        for s in solver_names]
+    return all(h.shape == sets[0].shape and np.allclose(h, sets[0], atol=1e-6, rtol=0)
+               for h in sets[1:])
+
+
+def _displayed_pair(solver_results, comparison, dof_name, first_comp) -> _DisplayedPair:
+    """Recompute one pair's statistics in deg/m and lag phase.
+
+    Raises ValueError when the pair has no valid aligned response.
+    """
+    first = report_component(solver_results[comparison.solver_a], dof_name)
+    second = report_component(solver_results[comparison.solver_b], dof_name)
+    columns = [aligned_heading(first, second, h) for h in first.headings.values]
+    freqs = columns[0][0]
+    if any(c[0].shape != freqs.shape or not np.array_equal(c[0], freqs) for c in columns):
+        raise ValueError("RAO headings aligned on different frequency grids")
+    ma, mb, pa, pb = (np.column_stack([c[k] for c in columns]) for k in range(1, 5))
+    mag = MultiSolverComparator._calculate_deviation_stats(ma, mb, freqs)
+    avg = 0.5 * (ma + mb)
+    peak = float(np.max(avg))
+    if peak == 0.0 or comparison.phase_stats.quality == "NULL_RESPONSE":
+        # Same rule as the comparator: phase of a null response is undefined.
+        mag = replace(mag, correlation=None, quality="NULL_RESPONSE")
+        phase = DeviationStatistics(
+            mean_error=0.0, max_error=0.0, rms_error=0.0, mean_abs_error=0.0,
+            correlation=1.0, frequencies=freqs, errors=np.zeros_like(pa),
+            quality="NULL_RESPONSE",
+        )
+    else:
+        phase = MultiSolverComparator._calculate_phase_deviation_stats(pa, pb, freqs)
+    # Normalization rescales or negates whole columns, so a correlation the
+    # comparator could not establish stays unavailable with its quality.
+    if comparison.magnitude_stats.correlation is None:
+        mag = replace(mag, correlation=None, quality=comparison.magnitude_stats.quality)
+    if comparison.phase_stats.correlation is None:
+        phase = replace(phase, correlation=None, quality=comparison.phase_stats.quality)
+    phase_diff = np.abs(phase.errors)
+    idx = np.unravel_index(np.argmax(phase_diff), phase_diff.shape)
+    return _DisplayedPair(
+        solver_a=comparison.solver_a, solver_b=comparison.solver_b,
+        magnitude_stats=mag, phase_stats=phase,
+        max_magnitude_diff=mag.max_error,
+        max_phase_diff=float(np.max(phase_diff)),
+        magnitude_at_max_phase_diff=float(avg[idx]),
+        peak_magnitude=peak,
+        max_phase_diff_x=float(freqs[idx[0]]),
+        max_phase_diff_heading_idx=heading_column(first_comp, first.headings.values[idx[1]]),
+    )
+
+
 def build_dof_report_sections(
     report: BenchmarkReport,
     solver_results: Dict[str, Any],
@@ -156,10 +239,28 @@ def build_dof_report_sections(
         )
         comparisons = [pair.rao_comparisons[dof_name] for pair in report.pairwise_results.values()
                        if dof_name in pair.rao_comparisons]
+        first_comp = getattr(solver_results[solver_names[0]].raos, dof_name)
         # A constant phase can prevent consensus even when pairwise
         # differences are available. Only a failed pair lacks those metrics.
-        refused = any(c.refusal_reason for c in comparisons)
-        first_comp = getattr(solver_results[solver_names[0]].raos, dof_name)
+        # Headings are checked here too: a comparator that ignores them
+        # must not lead the renderer onto a shared-heading path.
+        refusal = next((c.refusal_reason for c in comparisons if c.refusal_reason), None)
+        refusal = refusal or next(
+            (q for c in comparisons for q in (c.magnitude_stats.quality, c.phase_stats.quality)
+             if q in _NO_METRIC_QUALITIES), None)
+        if refusal is None and not _heading_sets_match(solver_results, solver_names, dof_name):
+            refusal = "Incompatible RAO headings"
+        displayed = []
+        if refusal is None:
+            try:
+                displayed = [_displayed_pair(solver_results, c, dof_name, first_comp)
+                             for c in comparisons]
+            except ValueError as exc:
+                refusal = f"ValueError: {exc}"
+        refused = refusal is not None
+        if refused and consensus_level != "REFUSED":
+            consensus_level = "REFUSED"
+        refusal_reason = (cm.refusal_reason if cm and cm.refusal_reason else refusal)
         sig_indices = []
         skipped_headings = []
         if refused:
@@ -189,13 +290,13 @@ def build_dof_report_sections(
             "REFUSED": "#7f8c8d",
         }.get(consensus_level, "#999")
 
-        rao_comp = max(comparisons, key=lambda c: c.max_phase_diff, default=None)
-        mag_rms = max((c.magnitude_stats.rms_error for c in comparisons), default=0)
-        max_mag_diff = max((c.max_magnitude_diff for c in comparisons), default=0)
+        rao_comp = max(displayed, key=lambda c: c.max_phase_diff, default=None)
+        mag_rms = max((c.magnitude_stats.rms_error for c in displayed), default=0)
+        max_mag_diff = max((c.max_magnitude_diff for c in displayed), default=0)
         max_phase_diff = rao_comp.max_phase_diff if rao_comp else 0
-        mag_corr = min((c.magnitude_stats.correlation for c in comparisons
+        mag_corr = min((c.magnitude_stats.correlation for c in displayed
                         if c.magnitude_stats.correlation is not None), default=None)
-        phase_corr = min((c.phase_stats.correlation for c in comparisons
+        phase_corr = min((c.phase_stats.correlation for c in displayed
                           if c.phase_stats.correlation is not None), default=None)
         scope = ("<caption>Worst pair per metric across all solvers</caption>"
                  if len(comparisons) > 1 else "")
@@ -288,7 +389,7 @@ def build_dof_report_sections(
             obs = generate_dof_observations(
                 dof_cap, consensus_level, mag_corr or 0.0, phase_corr or 0.0,
                 max_mag_diff, max_phase_diff, _AMPLITUDE_UNITS[dof],
-                refusal_reason=cm.refusal_reason if cm else None,
+                refusal_reason=refusal_reason,
             )
         elif mag_corr is None or phase_corr is None:
             obs = (
@@ -308,7 +409,7 @@ def build_dof_report_sections(
         if (not refused and headings is not None and not heading_x_axis
                 and len(sig_indices) < first_comp.headings.count):
             visible = []
-            for comparison in comparisons:
+            for comparison in displayed:
                 first = report_component(solver_results[comparison.solver_a], dof_name)
                 second = report_component(solver_results[comparison.solver_b], dof_name)
                 for hi in sig_indices:
