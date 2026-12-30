@@ -140,9 +140,10 @@ def assert_swab_surge_values(case):
     assert round(case["ss_surge_limit_ft_min"], 3) == 3091.525
     assert case["ss_governing_limit_ft_min"] == case["ss_swab_limit_ft_min"]
     # H11: Joukowsky rho a dv for stopping the closed string from 90 ft/min,
-    # a = 4400 ft/s (assumed), over the TD column. Exact SI factors: 1 lb =
-    # 0.45359237 kg, 1 US gal = 3.785411784 L, 1 ft = 0.3048 m, 1 in = 0.0254 m,
-    # g = 9.80665 m/s^2 (NIST SP 811 (2008), App. B.8).
+    # a = 4400 ft/s (assumed), over the TD column. NIST SP 811 (2008), App. B.8
+    # for 1 lb = 0.45359237 kg, 1 ft = 0.3048 m, 1 in = 0.0254 m and g = 9.80665 m/s^2.
+    # NIST Handbook 44 (2024), Appendix C, p. C-18 for the exact US gallon.
+    assert 231 * 0.0254**3 == pytest.approx(3.785411784e-3, rel=1e-12)
     psi = 0.45359237 * 9.80665 / 0.0254**2
     rho = MW * 0.45359237 / 3.785411784e-3
     dv = 90.0 * (0.45 + 25 / 47.25) * 0.3048 / 60
@@ -319,11 +320,18 @@ def test_rendered_hand_steps_match_independent_values():
         "= 78.480 min",
         "= 88.119 ft/min", "= 476.648 psi", "= 13.542 ppg", "is 457.654 psi",
         "= 171.157 ft/min", "gives 3 091.525 ft/min",
+        "3.785411784 L/US gal (NIST Handbook 44, 2024, Appendix C, p. C-18)",
         "= 146.071 psi", "= 66.396 psi", "= 292.141 psi",
         "= 166.483 bbl", "= 309.613 bbl", "= 17 000 ft", "= 14 945.455 psi",
         "margin of 1 677.922 psi", "= 390.026 psi",
     ):
         assert text in section, text
+
+
+def test_f3_limits_h9_to_the_checked_rig_functions():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    finding = page.split("<p>F3 (open).", 1)[1].split("</p>", 1)[0]
+    assert "only pump_output, annular_capacity and circulation_times are checked [H9]" in finding
 
 
 def test_rendered_decisions_preserve_both_failures():

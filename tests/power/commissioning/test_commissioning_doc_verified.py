@@ -291,9 +291,9 @@ class TestTestResultsValidator:
                 status="pass",
                 actual_value="250 MOhm" if s.acceptance_criteria == "R >= 100 MOhm" else "OK",
                 notes="",
-                timestamp="2026-03-13T10:00:00",
+                timestamp=f"2026-03-13T10:{i:02}:00",
             )
-            for s in fat_steps
+            for i, s in enumerate(fat_steps)
         ]
         summary = validator.validate(results)
         assert summary["passed"] == len(fat_steps)
@@ -317,7 +317,8 @@ class TestTestResultsValidator:
             )
         summary = validator.validate(results)
         assert summary["failed"] == 1
-        assert summary["passed"] == len(fat_steps) - 1
+        assert summary["passed"] == 0
+        assert summary["not_run"] == len(fat_steps) - 1
 
     def test_validate_unknown_step_id(self, validator):
         """Test 21: validate flags unknown step_id in errors."""

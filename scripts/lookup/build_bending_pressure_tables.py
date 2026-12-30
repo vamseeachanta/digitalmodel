@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from digitalmodel.common.validate import positive  # noqa: E402
 from digitalmodel.lookup.invariants import check  # noqa: E402
 from digitalmodel.lookup.table import save  # noqa: E402
 from digitalmodel.lookup import bending_pressure as bp  # noqa: E402
@@ -95,6 +96,7 @@ def _axes(table):
 
 
 def main(argv=None):
+    """Build the comparison from CLI arguments and positive finite recorded SMYS in MPa."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default=str(ROOT / "reports" / "lookup" / "bending_pressure"))
     ap.add_argument("--docs", default=str(ROOT / "docs" / "lookup" / "bending_pressure"))
@@ -108,8 +110,17 @@ def main(argv=None):
     t0 = time.perf_counter()
     summary: dict = {}
 
+    # Reproduce the published comparison at the recorded strengths even
+    # when the default material grades change.
+    doc = json.loads(DECKHAND.read_text(encoding="utf-8"))
+    strengths = {
+        positive("smys_mpa", c["inputs"]["smys_mpa"])
+        for c in [*doc["cells"], doc["live_check"]]
+    }
+    grid = {"smys_mpa": sorted(strengths)}
+
     # -- F101 table ----------------------------------------------------------
-    f101 = bp.build_f101_table()
+    f101 = bp.build_f101_table(grid)
     save(f101, out / "f101_combined")
     rep = check(f101, bp.f101_invariants())
     viol = _violations(rep)
@@ -175,7 +186,7 @@ def main(argv=None):
     del f101
 
     # -- API table -----------------------------------------------------------
-    api = bp.build_api_table()
+    api = bp.build_api_table(grid)
     save(api, out / "api_bending")
     rep = check(api, bp.api_invariants())
     viol = _violations(rep)
@@ -203,7 +214,6 @@ def main(argv=None):
                      "table_node": tuple(float(v) for v in values) in api.index})
     summary["api"]["hand_cells"] = hand
 
-    doc = json.loads(DECKHAND.read_text(encoding="utf-8"))
     rel, flag_same, missing, warned = [], 0, 0, 0
     for c in doc["cells"]:
         key = tuple(float(c["inputs"][a]) for a in api.inputs)
