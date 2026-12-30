@@ -437,13 +437,34 @@ def test_passive_pipe_resistance(factor):
         pipe.resistance(factor)
 
 
+def test_hazen_williams_tree_preserves_cancellation_and_small_demands():
+    pipes = [Pipe(a, b, 100, .2, hazen_williams_c=140) for a, b in ("AB", "BC", "BD", "BE", "AF")]
+    demands = dict(A=-.04, B=-.04, C=.04, D=.02, E=-.02, F=.04)
+    # Continuity at the B subtree gives zero regardless of the reference.
+    assert math.fsum(demands[n] for n in "BCDE") == 0
+    for root in ("A", "B"):
+        result = solve_network(pipes, demands, reference_node=root)
+        assert result.flows_m3_s == (0, .04, .02, -.02, .04)
+
+    # One representable increment is real demand, even at the same
+    # magnitude as the original rounding error.
+    delta = math.ulp(demands["C"])
+    demands["C"] += delta
+    demands["F"] -= delta
+    assert math.fsum(demands.values()) == 0
+    for root in ("A", "B"):
+        with pytest.raises(ValueError, match="A->B: laminar"):
+            solve_network(pipes, demands, reference_node=root)
+
+
 @pytest.mark.parametrize("reference_node", ["A", "D"])
-def test_hazen_williams_bridge_with_shorter_downstream_legs(reference_node):
+@pytest.mark.parametrize(("bridge", "downstream"), [(100, 50), (5, 5)])
+def test_hazen_williams_bridge_with_shorter_downstream_legs(reference_node, bridge, downstream):
     pipes = [
         Pipe(a, b, length, d, hazen_williams_c=140)
         for a, b, length, d in [
-            ("A", "B", 100, .2), ("A", "C", 100, .2), ("B", "C", 100, .15),
-            ("B", "D", 50, .2), ("C", "D", 50, .2),
+            ("A", "B", 100, .2), ("A", "C", 100, .2), ("B", "C", bridge, .15),
+            ("B", "D", downstream, .2), ("C", "D", downstream, .2),
         ]
     ]
     supply = .1
@@ -453,6 +474,11 @@ def test_hazen_williams_bridge_with_shorter_downstream_legs(reference_node):
     assert result.flows_m3_s == pytest.approx((half, half, 0, half, half), abs=half * 1e-12)
     assert result.max_loop_residual_m <= 1e-9
     assert result.max_continuity_error_m3_s <= supply * 1e-12
+
+    # A real difference in path resistance drives a nonzero bridge flow.
+    pipes[0] = replace(pipes[0], length_m=100.001)
+    with pytest.raises(ValueError, match="B->C: laminar"):
+        solve_network(pipes, {"A": -supply, "D": supply}, reference_node=reference_node)
 
 
 def test_hazen_williams_bridge_resolves_zero_and_rejects_laminar_flow():

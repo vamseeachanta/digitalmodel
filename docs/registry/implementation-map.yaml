@@ -56521,14 +56521,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/process_piping/hydraulics.py
   symbol: solve_network
-  line: 362
+  line: 363
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/process_piping/hydraulics.py
   symbol: NetworkSystemCurve.solve
-  line: 576
+  line: 591
   families:
   - *ada1ca9f368
   disposition: needs_review

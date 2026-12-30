@@ -46,6 +46,7 @@ import math
 import sys
 from collections import deque
 from dataclasses import dataclass, field
+from fractions import Fraction
 from numbers import Integral, Real
 from typing import Any, Literal, Mapping, Sequence
 
@@ -382,11 +383,14 @@ def solve_network(
     Density, kinematic viscosity and tolerance must be finite and positive.
     Positive bulk modulus includes +infinity for incompressible flow.
     The iteration limit is a positive integer. Methods are colebrook and swamee_jain.
+    Python and NumPy real scalars are supported. Booleans, masked or missing
+    values, text, dates, times, durations and complex numbers are refused.
 
-    Each loop must balance within tolerance_m. For low-Re Hazen-Williams
-    branches, refine ambiguous flows until the head loss exceeds the total
-    loop imbalance or corrections reach roundoff. Only loop flows within
-    1e-12 of the local peak count as zero. Keep the residual for continuity.
+    Each loop must balance within tolerance_m. Nonzero Hazen-Williams
+    flows require Re >= 2300. Tree-only flows use exact demand sums. For
+    loops, refine low-Re flows along the combined sweep correction. Only
+    flows within 1e-12 of the local loop peak count as numerical zero.
+    Keep the residual for continuity.
     Raises RuntimeError when ``max_iterations`` sweeps do not converge.
     """
     pipes = tuple(pipes)
@@ -434,10 +438,12 @@ def solve_network(
 
     # Initial flows: chords zero, tree flows carry each subtree's demand.
     flows = [0.0] * len(pipes)
-    subtree = dict(demand)
+    # Sum the validated binary floats exactly, including across nested
+    # branches. Rounding a child subtotal can create or erase a tiny flow.
+    subtree = {n: Fraction(q) for n, q in demand.items()}
     for n in reversed(order[1:]):
         up, k = parent[n]
-        flows[k] = subtree[n] if pipes[k].start == up else -subtree[n]
+        flows[k] = float(subtree[n] if pipes[k].start == up else -subtree[n])
         subtree[up] += subtree[n]
 
     def state(i: int) -> PipeFlow:
@@ -448,6 +454,7 @@ def solve_network(
     sweeps = range(1, int(max_iterations) + 1) if active_loops else (0,)
     for iterations in sweeps:
         settled = True
+        changes = [0.0] * len(pipes)
         for loop in active_loops:
             states = [(s, state(i)) for i, s in loop]
             num = math.fsum(s * st.head_loss_m for s, st in states)
@@ -456,15 +463,16 @@ def solve_network(
             if abs(dq) > math.fsum(math.ulp(st.flow_m3_s) for _, st in states):
                 settled = False
             for i, s in loop:
+                changes[i] += s * dq
                 flows[i] += s * dq
 
         # A later loop can move a shared pipe again. Test the actual flows
         # after the whole sweep, using the tightest incident loop.
         results = [state(i) for i in range(len(pipes))]
-        errors = [
+        errors = (
             abs(math.fsum(s * results[i].head_loss_m for i, s in loop))
             for loop in active_loops
-        ]
+        )
         residual = max(errors, default=0.0)
         if residual > tol:
             continue
@@ -474,19 +482,26 @@ def solve_network(
             zero = relative_tol * max(abs(flows[i]) for i, _ in loop)
             for i, _ in loop:
                 flow_resolution[i] = min(flow_resolution.get(i, zero), zero)
-        head_uncertainty = math.fsum(errors)
         for i, (pipe, result) in enumerate(zip(pipes, results)):
             if (pipe.hazen_williams_c is not None
                     and not within_limit(LAMINAR_LIMIT_RE, result.reynolds)
                     and abs(flows[i]) > flow_resolution.get(i, 0.0)):
-                # A flow error circulates around cycles. With monotone losses
-                # its head error cannot exceed the sum of absolute loop errors.
-                # Tree-only flows have no loop error, however small the demand.
-                if i not in flow_resolution or abs(result.head_loss_m) > head_uncertainty or settled:
+                if i not in flow_resolution or settled:
                     raise ValueError(f"{pipe.label}: laminar flow outside Hazen-Williams range")
                 break
         else:
             break
+
+        # Shared pipes can make successive loop corrections nearly cancel.
+        # Their sum is itself a circulation. Apply the same Hardy Cross
+        # step along it, then recheck the full network on the next sweep.
+        peak = max(map(abs, changes))  # each loop has a unique chord
+        direction = [dq / peak for dq in changes]
+        num = math.fsum(d * r.head_loss_m for d, r in zip(direction, results))
+        den = math.fsum(d * d * r.slope_s_m2 for d, r in zip(direction, results))
+        step = -num / den
+        for i, d in enumerate(direction):
+            flows[i] += d * step
     else:
         raise RuntimeError(
             f"Hardy Cross did not converge in {max_iterations} sweeps; "
