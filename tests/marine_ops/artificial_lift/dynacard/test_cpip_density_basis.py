@@ -6,6 +6,7 @@ import json
 import pytest
 
 from digitalmodel.marine_ops.artificial_lift.dynacard import calculations
+from digitalmodel.marine_ops.artificial_lift.dynacard.data_loader import parse_legacy_json
 from digitalmodel.marine_ops.artificial_lift.dynacard.models import (
     AnalysisResults,
     CardData,
@@ -116,6 +117,16 @@ def test_pressure_sign_disclosed_for_every_basis(context, card, monkeypatch, bas
     else:
         assert result.pressure_status == "calculated"
         assert result.warnings == []
+
+
+@pytest.mark.parametrize("field", ["TubingPressure", "Depth", "Diameter"])
+def test_legacy_nonfinite_pressure_cannot_serialize_as_calculated(card, field):
+    params = {"TubingPressure": 120}
+    pump = {"Diameter": 2, "Depth": 1440}
+    (params if field in params else pump)[field] = "NaN"
+    ctx = parse_legacy_json({"InputParameters": params, "equipmentData": {"Pump": pump}})
+    with pytest.raises(ValueError, match="finite"):
+        calculations.calculate_cpip(ctx, card).model_dump_json()
 
 
 def test_combined_calculations_serialize_cpip_provenance(context, card, monkeypatch):

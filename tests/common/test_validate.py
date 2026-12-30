@@ -1,6 +1,7 @@
 """Scalar, interval and explicit-unit contracts at numeric API boundaries."""
 
 import math
+import warnings
 from decimal import Decimal
 from fractions import Fraction
 
@@ -745,3 +746,31 @@ def test_array_validators_keep_real_object_cells_after_the_cell_cast(check, valu
 def test_array_validators_refuse_a_complex_categorical_object_cell(check, cell):
     with pytest.raises(ValueError, match="x must be finite numbers"):
         check("x", _object_cell(cell))
+
+
+def _object_category_cell():
+    z = np.array([complex(101325.0, math.inf)])[0]
+    return pd.Series(pd.Categorical([z], categories=pd.Index([z], dtype=object)))
+
+
+def _mixed_category_row():
+    z = np.array([complex(101325.0, math.inf)])[0]
+    measured = pd.Series(pd.Categorical([z, "missing"]))
+    return measured[measured != "missing"]
+
+
+# #6557 round 5: categories stored as objects convert to an object array, so
+# no dtype shows the complex value and the float cast dropped the imaginary
+# part (the check returned [101325.]). Any non-scalar object cell is refused.
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize("cell", [
+    _object_category_cell(),
+    _mixed_category_row(),
+    pd.Series([101325.0]),
+    pd.Index([101325.0]),
+], ids=["object-categories", "mixed-missing-row", "real-series-cell", "real-index-cell"])
+def test_array_validators_refuse_a_non_scalar_object_cell(check, cell):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        with pytest.raises(ValueError, match="x must be finite numbers"):
+            check("x", _object_cell(cell))

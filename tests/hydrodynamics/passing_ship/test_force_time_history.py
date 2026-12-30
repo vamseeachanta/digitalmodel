@@ -43,7 +43,7 @@ def moored_vessel():
         length=200.0,
         beam=32.0,
         draft=12.0,
-        block_coefficient=0.82,
+        block_coefficient=0.60,
     )
 
 
@@ -53,7 +53,7 @@ def passing_vessel():
         length=250.0,
         beam=42.0,
         draft=15.0,
-        block_coefficient=0.78,
+        block_coefficient=0.60,
     )
 
 

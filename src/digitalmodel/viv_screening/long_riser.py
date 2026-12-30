@@ -126,6 +126,8 @@ def _speeds(profile: list[tuple[float, float]], length: float) -> tuple[np.ndarr
 def power_in(frequency: float, diameter: float, z: np.ndarray, u: np.ndarray) -> tuple[float, float]:
     """(length fraction, integral of U^3 dz) where the local reduced velocity is in the band."""
     scale = validate.positive("frequency", frequency) * diameter
+    if len(u) != len(z):
+        raise ValueError("power_in requires one speed (u) per depth (z)")
     low, high = (vr * scale for vr in POWER_IN_BAND)
     length = energy = 0.0
     for dz, start, end in zip(np.diff(z), u[:-1], u[1:]):

@@ -16471,6 +16471,414 @@
         "atlases/lifting_lug/d9fd6cd19576/surrogate.json": "08d2119755e2d43dce7d79182a1053102849aeec5b4aa198d529019e3484e094",
         "atlases/lifting_lug/d9fd6cd19576/validation.json": "06f39cd0388c08128a7fcf4c4b8ebace55c95cbd63d979fa3320eba83dfc6b24"
       }
+    },
+    {
+      "manifest": "atlases/spectral_fatigue/b2b5e917c442/manifest.yaml",
+      "workflow_id": "spectral-fatigue",
+      "recorded_code_version": "7bc607c36",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "b2b5e917c4420c4ceda489f53efc175a009a73db8cc371ad30cf24a8e734c7ac",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "log_log",
+          "response": "annual_damage",
+          "axes": [
+            {
+              "name": "Hs",
+              "scale": "log",
+              "grid": [
+                1.0,
+                2.0,
+                3.0,
+                4.5,
+                6.0,
+                8.0
+              ]
+            },
+            {
+              "name": "Tp",
+              "scale": "linear",
+              "grid": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                16
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "gamma": 3.3,
+          "stress_gain_MPa_per_m": 20.0,
+          "sn_slope": 3.0,
+          "sn_intercept": 12.164
+        },
+        "standards": [
+          {
+            "id": "DNV-RP-C203",
+            "edition": "2011-10"
+          },
+          {
+            "id": "DNV-RP-C205",
+            "edition": "2019-09",
+            "amendment": "2021-09"
+          }
+        ],
+        "input": "examples/workflows/spectral-fatigue/input.yml",
+        "response_sources": [
+          "src/digitalmodel/fatigue/spectral_fatigue.py",
+          "src/digitalmodel/hydrodynamics/wave_spectra.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/spectral-fatigue.yaml": "0ea283809a5d2c4e4037e6186348d2ad85b39327744ec5c0ba9268ecb5c3b55f",
+        "src/digitalmodel/parametric/refresh.py": "a6b2a1a4a4a99ec42975c7da64db8349436f6f6f84a6c538b685385dc5b4ab57",
+        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
+        "examples/workflows/spectral-fatigue/input.yml": "21dc2b6fb560c05baa6809b93902a195e8d8664af2d7f34a8c9e1300637b8960",
+        "src/digitalmodel/fatigue/spectral_fatigue.py": "8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086"
+      },
+      "artifacts": {
+        "atlases/spectral_fatigue/b2b5e917c442/manifest.yaml": "13fd47ef3341820a16755857eaf4d83c9e4360b52dda5769581eccae049715eb",
+        "atlases/spectral_fatigue/b2b5e917c442/grid.parquet": "48ba183ba741a4307b81b0772ef18c66931b65c1bc9c757088deb4b03ec8f1e9",
+        "atlases/spectral_fatigue/b2b5e917c442/surrogate.json": "39431fab06c7d0434b5b36137b320292d0828227eb8cefcca28a49a13e980e4c",
+        "atlases/spectral_fatigue/b2b5e917c442/validation.json": "a0fa350a8b7379009bbc90b3944e7cb4580585d3030be8ea0b90f976f880c13b"
+      }
+    },
+    {
+      "manifest": "atlases/fpso_mooring_full/4e125f8cd722/manifest.yaml",
+      "workflow_id": "fpso-mooring-full",
+      "recorded_code_version": "f102580c8",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "4e125f8cd7223ec027d346eff5e4d8f3aad084b8d0eb97d8ef4d85e7b7d33a1b",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "max_line_tension_N",
+          "axes": [
+            {
+              "name": "Hs",
+              "scale": "linear",
+              "grid": [
+                2.0,
+                3.0,
+                4.0,
+                5.0
+              ]
+            },
+            {
+              "name": "Tp",
+              "scale": "linear",
+              "grid": [
+                9.0,
+                11.0,
+                13.0
+              ]
+            },
+            {
+              "name": "water_depth_m",
+              "scale": "linear",
+              "grid": [
+                500.0,
+                1000.0,
+                1500.0
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [],
+        "input": "examples/workflows/fpso-mooring-full/input.yml",
+        "response_sources": [
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py",
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py",
+          "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py",
+          "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py",
+          "src/digitalmodel/hydrodynamics/wave_spectra.py",
+          "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/fpso-mooring-full.yaml": "81c3eda7239d0565b6cbf00a9c0b2d5585a3a7ae220be35cc79dfd6913b42b1b",
+        "src/digitalmodel/parametric/refresh.py": "a6b2a1a4a4a99ec42975c7da64db8349436f6f6f84a6c538b685385dc5b4ab57",
+        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
+        "examples/workflows/fpso-mooring-full/input.yml": "ceea81634767e673c67557e4f904d0b999990d1216b630c2ec71af2e1529024a",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py": "cf004f044b8908c779cb7f92264d4ea24ec2002c607bda6c15e586215176bfab",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py": "e2158006c1b0f9d6617b411ec42f5d8b0bc6fb19900c08e728668fc5c8fb2bdd",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py": "986cd4ddd7ffe256a254c44b55562c4b94cd9e87de2c1fe35964b736130d21ab",
+        "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py": "bb946962afacca25e44475593c538e900a7d22616414a99baf79f2e63656b65b",
+        "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py": "9286da8af3513f5c24078da41e5aea36d9071bcd360c782d41af0afd3730a037",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086",
+        "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py": "ae3833174d0a9e32f502c7c768463132fa07635a7ebc61cac6cc429b2f68ac16"
+      },
+      "artifacts": {
+        "atlases/fpso_mooring_full/4e125f8cd722/manifest.yaml": "e5c8e704e64d6b6032b10933a9201b636837f1f0a917afde0f547b3142dc57b7",
+        "atlases/fpso_mooring_full/4e125f8cd722/grid.parquet": "aa51d5ca64313305818cc7d094e6f8328fcb401f9f2b203a9877ab7dacfadda6",
+        "atlases/fpso_mooring_full/4e125f8cd722/surrogate.json": "9ee8d3d984053227d5ee8a4f5e07cb683de4ecb488c0f88eedadcd54f5af2b76",
+        "atlases/fpso_mooring_full/4e125f8cd722/validation.json": "b9307e83945b79afede92bd5d8d9a9af35226253f66bb756d560685db29b3c44"
+      }
+    },
+    {
+      "manifest": "atlases/spectral_fatigue/992a6b78332f/manifest.yaml",
+      "workflow_id": "spectral-fatigue",
+      "recorded_code_version": "621a30e3e5",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "992a6b78332f2d4bef93490be42c08762c6ce6457b30881cb542bf30d09a12ef",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "log_log",
+          "response": "annual_damage",
+          "axes": [
+            {
+              "name": "Hs",
+              "scale": "log",
+              "grid": [
+                1.0,
+                2.0,
+                3.0,
+                4.5,
+                6.0,
+                8.0
+              ]
+            },
+            {
+              "name": "Tp",
+              "scale": "linear",
+              "grid": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                16
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "gamma": 3.3,
+          "stress_gain_MPa_per_m": 20.0,
+          "sn_slope": 3.0,
+          "sn_intercept": 12.164
+        },
+        "standards": [
+          {
+            "id": "DNV-RP-C203",
+            "edition": "2011-10"
+          },
+          {
+            "id": "DNV-RP-C205",
+            "edition": "2019-09",
+            "amendment": "2021-09"
+          }
+        ],
+        "input": "examples/workflows/spectral-fatigue/input.yml",
+        "response_sources": [
+          "src/digitalmodel/fatigue/spectral_fatigue.py",
+          "src/digitalmodel/hydrodynamics/wave_spectra.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/spectral-fatigue.yaml": "0ea283809a5d2c4e4037e6186348d2ad85b39327744ec5c0ba9268ecb5c3b55f",
+        "src/digitalmodel/parametric/refresh.py": "a6b2a1a4a4a99ec42975c7da64db8349436f6f6f84a6c538b685385dc5b4ab57",
+        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
+        "examples/workflows/spectral-fatigue/input.yml": "21dc2b6fb560c05baa6809b93902a195e8d8664af2d7f34a8c9e1300637b8960",
+        "src/digitalmodel/fatigue/spectral_fatigue.py": "8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "330a5dea6ca00ca6e3b1778d702fba484fc75c32e8a0ccc4363d51f428489bcc"
+      },
+      "artifacts": {
+        "atlases/spectral_fatigue/992a6b78332f/manifest.yaml": "5af7240fb52b3b44e987511f4b043119d31c7b72a1c28119be0ba5465750d7f6",
+        "atlases/spectral_fatigue/992a6b78332f/grid.parquet": "737b56ac5c507ec7e7c54f4f1d1dbf9e6b7e0d8bc1c7e9fdadd405482e1aeca5",
+        "atlases/spectral_fatigue/992a6b78332f/surrogate.json": "02b46cfa521b8c53eac63613f848749ed33eb2c24e2cdc1e04231e047d6e695a",
+        "atlases/spectral_fatigue/992a6b78332f/validation.json": "e7f8dd5c70b21363f4d1d42f29a02750e1fcba3d6eb88c670cbdbc1e3f61bd1b"
+      }
+    },
+    {
+      "manifest": "atlases/fpso_mooring_full/d9479ae3795e/manifest.yaml",
+      "workflow_id": "fpso-mooring-full",
+      "recorded_code_version": "ef6ffa8f34",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "d9479ae3795e5b32aaf1625c00d92df231e281de6a8d1d99a77c54ed1e39aa38",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "max_line_tension_N",
+          "axes": [
+            {
+              "name": "Hs",
+              "scale": "linear",
+              "grid": [
+                2.0,
+                3.0,
+                4.0,
+                5.0
+              ]
+            },
+            {
+              "name": "Tp",
+              "scale": "linear",
+              "grid": [
+                9.0,
+                11.0,
+                13.0
+              ]
+            },
+            {
+              "name": "water_depth_m",
+              "scale": "linear",
+              "grid": [
+                500.0,
+                1000.0,
+                1500.0
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [],
+        "input": "examples/workflows/fpso-mooring-full/input.yml",
+        "response_sources": [
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py",
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py",
+          "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py",
+          "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py",
+          "src/digitalmodel/hydrodynamics/wave_spectra.py",
+          "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/fpso-mooring-full.yaml": "81c3eda7239d0565b6cbf00a9c0b2d5585a3a7ae220be35cc79dfd6913b42b1b",
+        "src/digitalmodel/parametric/refresh.py": "a6b2a1a4a4a99ec42975c7da64db8349436f6f6f84a6c538b685385dc5b4ab57",
+        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
+        "examples/workflows/fpso-mooring-full/input.yml": "ceea81634767e673c67557e4f904d0b999990d1216b630c2ec71af2e1529024a",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py": "cf004f044b8908c779cb7f92264d4ea24ec2002c607bda6c15e586215176bfab",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py": "e2158006c1b0f9d6617b411ec42f5d8b0bc6fb19900c08e728668fc5c8fb2bdd",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py": "986cd4ddd7ffe256a254c44b55562c4b94cd9e87de2c1fe35964b736130d21ab",
+        "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py": "bb946962afacca25e44475593c538e900a7d22616414a99baf79f2e63656b65b",
+        "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py": "9286da8af3513f5c24078da41e5aea36d9071bcd360c782d41af0afd3730a037",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "330a5dea6ca00ca6e3b1778d702fba484fc75c32e8a0ccc4363d51f428489bcc",
+        "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py": "ae3833174d0a9e32f502c7c768463132fa07635a7ebc61cac6cc429b2f68ac16"
+      },
+      "artifacts": {
+        "atlases/fpso_mooring_full/d9479ae3795e/manifest.yaml": "f45a65e2ebf67d59cc8b5492a9c619ac4a62ca7b7fffe5cf839ce3d2683aa176",
+        "atlases/fpso_mooring_full/d9479ae3795e/grid.parquet": "943131ea82cc951bbdf6a8263158b84b529fdf04b6718b576163a08786f62a93",
+        "atlases/fpso_mooring_full/d9479ae3795e/surrogate.json": "07dbb3da1f6a01c2b6cf7b1ce5d7183ebeb79a716c2fad11b9cf9c8f62040a5c",
+        "atlases/fpso_mooring_full/d9479ae3795e/validation.json": "38e6a3cbc4cad4bf26b9baae8d9c218c4fca6bcbbbb5cac7df8b2076aca78de4"
+      }
+    },
+    {
+      "manifest": "atlases/pile_capacity/ba00d75323e7/manifest.yaml",
+      "workflow_id": "pile-capacity",
+      "recorded_code_version": "68d62b2c8",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "ba00d75323e77e14554613a399a1e36f2c75d616b4fe3020403a7207bdcd582c",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "capacity_kN",
+          "axes": [
+            {
+              "name": "diameter_m",
+              "scale": "linear",
+              "grid": [
+                0.5,
+                1.0,
+                1.5,
+                2.0,
+                2.5
+              ]
+            },
+            {
+              "name": "embedded_length_m",
+              "scale": "linear",
+              "grid": [
+                10,
+                20,
+                30,
+                40,
+                50
+              ]
+            },
+            {
+              "name": "Su_kpa",
+              "scale": "linear",
+              "grid": [
+                30,
+                60,
+                90,
+                120,
+                150
+              ]
+            },
+            {
+              "name": "sigma_v_kpa",
+              "scale": "linear",
+              "grid": [
+                50,
+                150,
+                250,
+                350,
+                450
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "tip_condition": "open_lower_bound"
+        },
+        "standards": [
+          {
+            "id": "API-RP-2GEO",
+            "edition": "2011"
+          }
+        ],
+        "input": "examples/workflows/pile-capacity/input.yml",
+        "response_sources": [
+          "src/digitalmodel/geotechnical/pile_capacity.py",
+          "src/digitalmodel/geotechnical/piles.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/pile-capacity.yaml": "dcd8ffe7e856aeb427a934e61a59077bb9cd35869e0814d60c8a579ce4cdf8a6",
+        "src/digitalmodel/parametric/refresh.py": "a6b2a1a4a4a99ec42975c7da64db8349436f6f6f84a6c538b685385dc5b4ab57",
+        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
+        "examples/workflows/pile-capacity/input.yml": "e6dc14456ebb811ff946b47de1e10ed586f3725b252a1bcdbc707c7fa2590166",
+        "src/digitalmodel/geotechnical/pile_capacity.py": "0e3293e909670267000965abb8424b0366066f11da246cdf6a03af43629f92a3",
+        "src/digitalmodel/geotechnical/piles.py": "76efab6e81b7d1a1b6d4e268d8500899174a8b7bd8cb7574c014f320583aab60"
+      },
+      "artifacts": {
+        "atlases/pile_capacity/ba00d75323e7/manifest.yaml": "e9d690dfd18aafe9068675bcaef301c3cae5982127790c40707d2a2b30c6563f",
+        "atlases/pile_capacity/ba00d75323e7/grid.parquet": "59240554e88791a6a7089208964666717a894c63c5477a60b404683eb40a4039",
+        "atlases/pile_capacity/ba00d75323e7/surrogate.json": "43066d11bc1f91885d40c456d4d02b25df807411096d2c010e658e9498f6b377",
+        "atlases/pile_capacity/ba00d75323e7/validation.json": "3456beac8a25eba5fbe20a575e2d7acd93903243f0f1ffc6627cca282018c321"
+      }
     }
   ]
 }

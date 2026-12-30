@@ -31,14 +31,17 @@ _ROW_KEYS = (
 
 def _read_grid(row: dict, nominal_wt_in: float):
     """Keep missing, nonphysical and mixed-unit readings out of the demo."""
-    grid = np.asarray(row.get("grid"), dtype=object)
+    # Keep masks until validation, including a list of masked rows.
+    grid = np.ma.asarray(row.get("grid"), dtype=object)
+    if np.ma.is_masked(grid):
+        raise ValueError("grid must not contain masked thickness readings")
     if (grid.ndim != 2 or not grid.size
             or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in grid.flat)):
         raise ValueError("grid must be a rectangular array of numeric thicknesses")
     units = row.get("input_units", "in")
     if not isinstance(units, str):
         raise ValueError("input_units must be text")
-    df = GridParser.from_numpy(grid, input_units=units)
+    df = GridParser.from_numpy(grid.data, input_units=units)
     values = df.to_numpy()
     if not np.isfinite(values).all() or (values <= 0).any() or (values > nominal_wt_in).any():
         raise ValueError("grid thicknesses must be finite, positive and at most nominal wall")

@@ -252,6 +252,17 @@ class TestSeabedPressure:
             with pytest.raises(ValueError, match="surface_pressure must be finite numbers"):
                 seabed_pressure(1025.0, 100.0, surface_pressure=surface)
 
+    # Round 5 of #6557: categories stored as objects convert to an object
+    # array, so no dtype shows the complex value; before the fix the check
+    # returned 101325.0 with the infinite imaginary part dropped.
+    def test_object_cell_object_category_complex_refused_warnings_ignored(self):
+        z = np.array([complex(101325.0, np.inf)])[0]
+        cell = pd.Series(pd.Categorical([z], categories=pd.Index([z], dtype=object)))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            with pytest.raises(ValueError, match="surface_pressure must be finite numbers"):
+                seabed_pressure(1025.0, 100.0, surface_pressure=_object_cell(cell))
+
     # After-merge read: NaT casts to a large finite float, so timedelta and
     # datetime input is refused at the check, not later at the addition.
     @pytest.mark.parametrize(

@@ -283,9 +283,9 @@ rows:
       (overload); util >= warning_utilization * 100 (line 130)
     class: signed-by-design
     reason: >-
-      Demand-versus-capacity check: fender force over a capacity refused unless
-      positive (line 115). A fender carries compression only, so a negative force is
-      no load and must not count as an overload; a magnitude would be wrong here.
+      The force-to-capacity ratio assumes positive compression and a positive
+      capacity (line 115). Convert signed forces to this convention before
+      selecting the peak. A negative component can represent compression.
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py
     line: 177
     operator: >-
@@ -313,7 +313,7 @@ rows:
       the module. The deck test checks the signed error only, at the reference and at
       1.02 times it (tests/ansys/test_nafems_le1_deck.py:101-102).
   - module: src/digitalmodel/solvers/orcaflex/mooring_tension_iteration/tension_analyzer.py
-    line: 130
+    line: 134
     operator: >-
       Criterion(operator=relative_error, comparator=<=) or
       Criterion(operator=absolute_residual, comparator=<=) per line (closed #8173 in #8179)
@@ -493,11 +493,12 @@ rows:
       limit tolerance_pct / 100; the record is returned as volume_criterion (#8980)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/phase_volume_gate.py
-    line: 258
+    line: 297
     operator: >-
-      max drift <= tol, drift = abs(f - f_ref) / f_ref * 100 (local relative error, line 252)
-    class: gap
-    follow_up: 8981
+      Criterion(operator=relative_error, comparator=<=).evaluate(f, f_ref) per step in unit 1,
+      limit tolerance_pct / 100; the record at the step of maximum drift is returned as
+      criterion (#8981)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/convergence_guard.py
     line: 139
     operator: >-
