@@ -40,8 +40,13 @@
     "revision": "H"
   },
   {
-    "change": "Correct catenary sources and H3 tolerances. Retain a converged Newton solution if refinement leaves the line domain. Round transverse noise to zero.",
+    "change": "The fatigue life report rejects negative and nonfinite damage. Only zero damage gives infinite life in the worked model.",
     "date": "2026-12-27",
     "revision": "I"
+  },
+  {
+    "change": "Correct catenary sources and H3 tolerances. Retain a converged Newton solution if refinement leaves the line domain. Round transverse noise to zero.",
+    "date": "2026-12-27",
+    "revision": "J"
   }
 ]
