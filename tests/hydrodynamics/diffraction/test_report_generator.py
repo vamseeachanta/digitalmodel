@@ -625,12 +625,17 @@ def test_optional_peak_damping(peak, expected):
     assert any("damping" in warning.lower() for warning in warnings)
 
 
-@pytest.mark.parametrize("peak", [math.inf, 0.0, -8.0, math.nan, True])
+@pytest.mark.parametrize("peak", [
+    math.inf, 0.0, -8.0, math.nan, True, np.bool_(True), None, np.ma.masked,
+    np.ma.array(1, mask=True), np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    1 + 0j, "1", "invalid", np.full((2, 1), np.nan),
+])
 def test_invalid_peak_period_infers_no_resonance_damping(tmp_path, peak):
-    # Periods [inf, 8] s: the zero-frequency sample would match an infinite peak.
-    periods = [peak if isinstance(peak, float) and not math.isnan(peak) else math.inf, 8.0]
-    rd = RollDampingData(frequencies_rad_s=[0.0, math.pi / 4], periods_s=periods,
-                         roll_damping_percent_critical=[3.0, 1.0], B_44=[0.0, 200.0],
+    # Include the one-second sample that a boolean would select after a float cast.
+    first = peak if isinstance(peak, float) and not math.isnan(peak) else 1.0
+    rd = RollDampingData(frequencies_rad_s=[math.tau if first == 1 else 0, math.pi / 4],
+                         periods_s=[first, 8.0],
+                         roll_damping_percent_critical=[3.0, 1.0], B_44=[600.0, 200.0],
                          A_44=[1000.0, 1000.0], C_44=10000.0, I_44=9000.0,
                          peak_roll_rao_period=peak)
     assert rd.peak_index is None and rd.peak_damping is None
@@ -640,3 +645,21 @@ def test_invalid_peak_period_infers_no_resonance_damping(tmp_path, peak):
     row = html.split("Roll Damping at Resonance")[1].split("</tr>")[0]
     assert "3.00% critical" not in row and ">OK<" not in row
     assert "NOT EVALUATED" in row
+
+
+def test_integer_peak_selects_one_second_sample():
+    # 100 * 600 / (2 * sqrt((9000 + 1000) * 10000)) = 3% critical.
+    rd = RollDampingData(frequencies_rad_s=[math.tau, math.pi / 4], periods_s=[1, 8],
+                         roll_damping_percent_critical=[3, 1], B_44=[600, 200],
+                         A_44=[1000, 1000], C_44=10000, I_44=9000,
+                         peak_roll_rao_period=np.int32(1))
+    assert rd.peak_index == 0 and rd.peak_damping == 3
+
+
+def test_unvalidated_peak_update_cannot_select_sample():
+    rd = RollDampingData(frequencies_rad_s=[math.tau], periods_s=[1],
+                         roll_damping_percent_critical=[3], B_44=[600],
+                         A_44=[1000], C_44=10000, I_44=9000)
+    # Pydantic copies with updates skip field validation.
+    updated = rd.model_copy(update={"peak_roll_rao_period": True})
+    assert updated.peak_damping is None

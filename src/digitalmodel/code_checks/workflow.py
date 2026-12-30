@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import finite_values, positive
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.orcaflex.code_check_engine import (
     APIRP2RDInput,
@@ -91,12 +91,23 @@ def _run_check(code: CodeStandard, inputs: dict[str, Any]) -> CheckOutput:
 
 
 def _run_api_rp_2rd(inputs: dict[str, Any]) -> CheckOutput:
+    """Check a mapping of positive finite pipe scalars and finite station data.
+
+    Diameter and thickness are in metres, strengths in Pa. The pipe model
+    limits design and temperature factors to (0, 1] and requires a positive
+    bore. Tension (kN), moment (kN.m) and optional pressure (MPa) each take
+    one real value or one per station (m).
+    """
     _require_known_inputs(
         CodeStandard.API_RP_2RD, inputs, APIRP2RDInput,
         STATION_ALIASES + TENSION_ALIASES + MOMENT_ALIASES + API_PRESSURE_ALIASES,
     )
     _require_fields(CodeStandard.API_RP_2RD, inputs, API_RP_2RD_REQUIRED)
-    pipe = APIRP2RDInput(**_model_input_fields(APIRP2RDInput, inputs))
+    # Check the raw scalars before the model can convert True to a factor of 1.
+    fields = _model_input_fields(APIRP2RDInput, inputs)
+    pipe = APIRP2RDInput(**{
+        name: positive(f"code_check inputs.{name}", value) for name, value in fields.items()
+    })
     arc_lengths = _required_array(inputs, STATION_ALIASES)
     tensions = _required_array_like(
         inputs, TENSION_ALIASES, len(arc_lengths), "effective_tension_kN"

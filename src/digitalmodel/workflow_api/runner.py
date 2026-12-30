@@ -200,55 +200,75 @@ def _is_destination(parent: str | None, key: str) -> bool:
     )
 
 
-def _relative_destination(key: str, child: object) -> None:
-    """Refuse anything but nonblank relative text without parent traversal."""
+def _relative_destination(key: str, child: object, context: dict) -> str:
+    """Render a text or Path destination once against the input mapping.
+
+    Return nonblank relative text without traversal or templates that could
+    be expanded again by configure_embed.
+    """
     if isinstance(child, Path):
         child = str(child)
-    if not isinstance(child, str) or not child.strip() or "\x00" in child:
+    if not isinstance(child, str):
+        raise ValueError(f"{key} requires a relative path")
+    if "{" in child:
+        from assetutilities.common.yml_utilities import resolve_placeholders
+
+        child = resolve_placeholders(child, context=context)
+        if any(mark in child for mark in ("{{", "{%", "{#")):
+            raise ValueError(f"{key} contains an unresolved placeholder")
+    if not child.strip() or "\x00" in child:
         raise ValueError(f"{key} requires a relative path")
     path = PureWindowsPath(child)
     if path.anchor or ".." in path.parts:
         raise ValueError(f"{key} must stay inside the workflow directory")
+    if key in {"summary_json", "line_tensions_csv"} and not path.name.strip():
+        raise ValueError(f"{key} must name a file")
+    return child
 
 
-def _confine_outputs(value, root: Path, parent: str | None = None) -> None:
+def _confine_outputs(
+    value, root: Path, parent: str | None = None, *, context: dict | None = None,
+) -> None:
     """Walk a copied configuration and keep every destination under the root.
 
-    Destinations (see ``_is_destination``) with text values, or lists of
-    text, require nonblank relative text without parent traversal; the
-    routers resolve them under the embed root. Summary, tension and
+    Destination strings and Paths, including list or tuple entries, become
+    relative text after one expansion against the original configuration.
+    The routers resolve them under the absolute embed root. Summary, tension and
     output-directory fields also refuse a non-text value. ``output_dir``,
     ``output_path``, ``output_file`` and ``result_folder`` accept text or
     Path objects and are rewritten as absolute paths inside the root.
     Booleans such as ``overwrite.output`` and nested mappings are not paths.
     """
+    if context is None:
+        context = value if isinstance(value, dict) else {}
     if isinstance(value, dict):
         for key, child in value.items():
             key = str(key)
-            if key in _REBASED_OUTPUTS:
-                if not isinstance(child, (str, Path)) or not str(child).strip():
-                    raise ValueError(f"{key} requires a nonempty path")
-                destination = (root / child).resolve()
-                if not destination.is_relative_to(root):
-                    raise ValueError(f"{key} must stay inside the workflow directory")
-                value[key] = str(destination)
-            elif key in _REQUIRED_TEXT_OUTPUTS or (parent == "outputs" and key == "directory") or (
-                _is_destination(parent, key) and isinstance(child, (str, Path))
-            ):
-                _relative_destination(key, child)
-                if key in {"summary_json", "line_tensions_csv"} and not PureWindowsPath(child).name.strip():
-                    raise ValueError(f"{key} must name a file")
-            elif _is_destination(parent, key) and isinstance(child, (list, tuple)):
+            destination = _is_destination(parent, key)
+            if (key in _REBASED_OUTPUTS or key in _REQUIRED_TEXT_OUTPUTS
+                    or (parent == "outputs" and key == "directory")
+                    or (destination and isinstance(child, (str, Path)))):
+                path = _relative_destination(key, child, context)
+                if key in _REBASED_OUTPUTS:
+                    absolute = (root / path).resolve()
+                    if not absolute.is_relative_to(root):
+                        raise ValueError(f"{key} must stay inside the workflow directory")
+                    path = str(absolute)
+                value[key] = path
+            elif destination and isinstance(child, (list, tuple)):
+                items = []
                 for item in child:
                     if isinstance(item, (str, Path)):
-                        _relative_destination(key, item)
+                        item = _relative_destination(key, item, context)
                     else:
-                        _confine_outputs(item, root, key)
+                        _confine_outputs(item, root, key, context=context)
+                    items.append(item)
+                value[key] = tuple(items) if isinstance(child, tuple) else items
             else:
-                _confine_outputs(child, root, key)
+                _confine_outputs(child, root, key, context=context)
     elif isinstance(value, (list, tuple)):
         for item in value:
-            _confine_outputs(item, root, parent)
+            _confine_outputs(item, root, parent, context=context)
 
 
 def _run_once(
@@ -258,7 +278,7 @@ def _run_once(
     """Run a configuration mapping with a file or in-memory result locator.
 
     Require emitted files or a non-null declared value before hashing.
-    A registered diffraction file is a basename in the requested directory
+    A registered diffraction file is a basename in the resolved relative directory
     with a positive byte count. Solves also require a completed run.
     An optional snapshot holds the original input bytes and their digest.
     """
@@ -271,7 +291,11 @@ def _run_once(
     phase = "engine"
     try:
         isolated = copy.deepcopy(cfg)
-        _confine_outputs(isolated, Path(root).resolve())
+        _confine_outputs(isolated, Path(root).resolve(), context=cfg)
+        expected = None
+        if diffraction_file is not None:
+            directory = isolated["diffraction"].get("output_directory", ".")
+            expected = (Path(directory) / diffraction_file).as_posix()
         cfg_base = engine(
             cfg=isolated,
             embed=True,
@@ -284,9 +308,8 @@ def _run_once(
             raise ValueError(f"Missing declared workflow result {locator.key!r}")
         if locator.kind == "files" and not payload.get("outputs"):
             raise ValueError("Missing workflow file results in the run directory")
-        if diffraction_file is not None:
+        if expected is not None:
             settings = cfg["diffraction"]
-            expected = (Path(settings.get("output_directory", ".")) / diffraction_file).as_posix()
             if (settings.get("operation", "convert_spec").startswith("run_")
                     and cfg_base["diffraction"].get("run_status") != "completed"):
                 raise ValueError(f"No completed solve for {expected}")

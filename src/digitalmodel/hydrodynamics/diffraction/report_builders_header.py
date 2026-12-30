@@ -207,7 +207,7 @@ def _cell(value, fmt: str) -> str:
 
 
 def _build_executive_summary_html(data: DiffractionReportData) -> str:
-    """Build executive summary with key findings and warnings."""
+    """Summarize validated report data, including unavailable resonance damping."""
     rows = []
 
     # Mesh quality
@@ -256,10 +256,7 @@ def _build_executive_summary_html(data: DiffractionReportData) -> str:
         )
 
     # Roll damping at resonance
-    if data.roll_damping and (
-        data.roll_damping.zeta_at_peak is not None
-        or data.roll_damping.peak_roll_rao_period is not None
-    ):
+    if data.roll_damping:
         zeta = data.roll_damping.peak_damping
         if not _finite(zeta):
             zeta_status, zeta_color = "NOT EVALUATED", "#7f8c8d"

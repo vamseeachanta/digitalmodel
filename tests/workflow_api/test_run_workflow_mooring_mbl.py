@@ -106,6 +106,53 @@ def test_mooring_output_cannot_overwrite_saved_file(tmp_path, monkeypatch, workf
     assert env.determinism == {"result_hash": None, "reproducible": None}
 
 
+@pytest.mark.parametrize("destination", [Path("scratch/prior.json"), "{{ meta.destination }}"])
+def test_mooring_inline_destination_preserves_prior_result(tmp_path, monkeypatch, destination):
+    monkeypatch.chdir(tmp_path)
+    # Stub the citation metadata as in the registered workflow test.
+    page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-st-0359.md"
+    page.parent.mkdir(parents=True)
+    page.write_text("---\ncode_id: DNV-ST-0359\npublisher: DNV\nrevision: 2025-12\n---\n")
+    monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
+    saved = tmp_path / "scratch/prior.json"
+    saved.parent.mkdir()
+    saved.write_bytes(b"four")
+    cfg = _example("fowt-mooring")
+    cfg["meta"] = {"destination": str(saved)}
+    params = {"output": {"summary_json": destination}}
+    env = run_workflow("fowt-mooring", cfg=cfg, params=params, verify_reproducible=True)
+
+    assert saved.read_bytes() == b"four"
+    assert params["output"]["summary_json"] == destination
+    if isinstance(destination, Path):
+        assert env.status == "ok", env.warnings
+        assert env.determinism["reproducible"] is True
+        assert [item["basename"] for item in env.result["outputs"]] == ["prior.json"]
+    else:
+        assert env.status == "error" and "summary_json" in env.warnings[0]
+        assert env.determinism == {"result_hash": None, "reproducible": None}
+
+
+def test_output_templates_and_path_lists_are_normalized_before_dispatch():
+    from digitalmodel.workflow_api.runner import _confine_outputs
+
+    cfg = {"meta": {"folder": "inside"},
+           "outputs": {"files": [Path("a.csv"), "{{ meta.folder }}/b.csv"]},
+           "output_dir": "{{ meta.folder }}"}
+    _confine_outputs(cfg, _REPO)
+    assert cfg["outputs"]["files"] == ["a.csv", "inside/b.csv"]
+    assert cfg["output_dir"] == str(_REPO / "inside")
+
+
+@pytest.mark.parametrize("destination", ["{{ meta.next }}", "{{ meta.unknown }}"])
+def test_unresolved_output_never_reaches_engine(monkeypatch, destination):
+    monkeypatch.setattr("digitalmodel.engine.engine", lambda **kw: pytest.fail("dispatched"))
+    cfg = _example("fowt-mooring")
+    cfg["meta"] = {"next": "{{ meta.path }}", "path": "../prior.json"}
+    env = run_workflow("fowt-mooring", cfg=cfg, params={"output": {"summary_json": destination}})
+    assert env.status == "error" and "summary_json" in env.warnings[0]
+
+
 @pytest.mark.parametrize("destination", [
     None, "", "  ", "../saved.json", r"..\saved.json", r"C:\saved.json",
     True, np.bool_(True), np.ma.masked, np.nan, np.int32(1),
@@ -236,3 +283,36 @@ def test_riser_invalid_tension_cannot_pass(tension):
     assert env.status == "error", env.result
     assert "effective_tension_kN" in env.warnings[0]
     assert env.determinism == {"result_hash": None, "reproducible": None}
+
+
+@pytest.mark.parametrize("factor", [
+    True, np.bool_(True), False, None, np.ma.masked, np.ma.array(1, mask=True),
+    np.nan, np.inf, 0, -1, 1.01, 1 + 0j, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), "1", "invalid", np.full((3, 1), np.nan),
+])
+def test_invalid_riser_design_factor_cannot_certify_pass(factor):
+    cfg = _riser_cfg()
+    env = run_workflow("api-rp-2rd-riser", cfg=cfg, verify_reproducible=True,
+                       params={"code_check": {"inputs": {"design_factor": factor}}})
+    assert env.status == "error", env.result
+    assert "design_factor" in env.warnings[0]
+    assert env.determinism == {"result_hash": None, "reproducible": None}
+    assert cfg["code_check"]["inputs"]["design_factor"] == 0.67
+
+
+@pytest.mark.parametrize("field", [
+    "outer_diameter", "wall_thickness", "smys", "smts", "temperature_derating",
+])
+def test_riser_pipe_scalars_refuse_booleans(field):
+    env = run_workflow("api-rp-2rd-riser", cfg=_riser_cfg(),
+                       params={"code_check": {"inputs": {field: True}}})
+    assert env.status == "error" and field in env.warnings[0]
+
+
+def test_integer_riser_factor_at_upper_limit(tmp_path):
+    cfg = _riser_cfg()
+    cfg["code_check"]["inputs"]["design_factor"] = np.int32(1)
+    check = engine(cfg=cfg, embed=True, root_folder=str(tmp_path), log_to_file=False)["code_check"]
+    # Same loads as the 0.67 case. At unity the combined ratio governs directly.
+    assert check["governing_utilisation"] == pytest.approx(0.7984)
+    assert check["pass"] is True

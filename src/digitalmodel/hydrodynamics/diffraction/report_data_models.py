@@ -17,7 +17,7 @@ import math
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import Field, StrictFloat, model_validator
+from pydantic import Field, StrictFloat, field_validator, model_validator
 
 from digitalmodel.common.validate import positive
 from digitalmodel.reporting import ReportDataModel
@@ -69,18 +69,21 @@ class RollDampingData(ReportDataModel):
         None, description="Critical damping ratio at peak roll RAO period"
     )
 
+    @field_validator("peak_roll_rao_period", mode="before")
+    @classmethod
+    def validate_peak_period(cls, value: object) -> Optional[float]:
+        """Accept finite positive real seconds. Other inputs mean no usable peak."""
+        try:
+            return positive("peak_roll_rao_period", value)
+        except (TypeError, ValueError):
+            return None
+
     @property
     def peak_index(self) -> Optional[int]:
-        """Index of the sample at the peak roll RAO period, or None.
-
-        The peak period must be a finite positive real number in seconds
-        (``digitalmodel.common.validate.positive``). Zero, negative, infinite
-        (the zero-frequency limit), NaN, boolean and missing periods match
-        no sample, so no resonance damping is inferred from them.
-        """
-        try:
-            peak = positive("peak_roll_rao_period", self.peak_roll_rao_period)
-        except (TypeError, ValueError):
+        """Return the matching sample index for a validated peak, if available."""
+        # model_copy(update=...) can bypass the field validator.
+        peak = self.validate_peak_period(self.peak_roll_rao_period)
+        if peak is None:
             return None
         for index, period in enumerate(self.periods_s):
             if math.isclose(period, peak):

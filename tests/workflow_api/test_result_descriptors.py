@@ -103,6 +103,21 @@ def test_diffraction_rejects_invalid_directory_before_dispatch(monkeypatch, dest
     assert env.status == "error" and "output_directory" in env.warnings[0]
 
 
+def test_diffraction_checks_the_resolved_output_directory(monkeypatch):
+    def engine(*, cfg, root_folder, **kwargs):
+        assert cfg["diffraction"]["output_directory"] == "inside"
+        folder = Path(root_folder) / "results/inside"
+        folder.mkdir(parents=True)
+        (folder / "registry_ship_diffraction.dat").write_bytes(b"deck")
+        return cfg
+
+    monkeypatch.setitem(sys.modules, "digitalmodel.engine", SimpleNamespace(engine=engine))
+    params = {"meta": {"folder": "inside"}, "diffraction": {"output_directory": "{{ meta.folder }}"}}
+    env = run_workflow("aqwa-diffraction-deck-prep", params=params, verify_reproducible=True)
+    assert env.status == "ok", env.warnings
+    assert env.determinism["reproducible"] is True
+
+
 def test_conversion_cannot_certify_a_reproducible_solve():
     workflow_id = "orcawave-diffraction-solve"
     cfg = _diffraction_example(workflow_id)
