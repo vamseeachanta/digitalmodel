@@ -156,7 +156,10 @@ CHANGES = [{
     ),
 }, {
     "revision": "O", "date": "2026-12-29",
-    "change": "Store Morison forces and ratios to 13 significant figures to keep integration round-off out of the report. Displayed values are unchanged.",
+    "change": (
+        "Separate API tension ratios from E301 stresses when comparing fatigue results. "
+        "Record Morison shears and their ratios to 13 significant digits for reproducible reports."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
@@ -583,9 +586,8 @@ def calculate_berth():
 
 
 def calculate_morison():
-    """Report finite base shears and ratios for the synthetic cylinder."""
+    """Call the public API on the synthetic cylinder."""
     from digitalmodel.code_sensitivity import code_sensitivity
-    from digitalmodel.common import validate
 
     module, chosen, t = "morison_member", MORISON["chosen_code"], MORISON
     r = code_sensitivity(module, t["inputs"], chosen)
@@ -602,12 +604,6 @@ def calculate_morison():
             refusals[key] = "accepted"
         except ValueError as exc:
             refusals[key] = str(exc)
-    # Quadrature round-off varies by platform. Round only the report fields,
-    # after the API has calculated the ratios from full precision forces.
-    for row in [*rows, r["lowest"], r["highest"], r]:
-        for field in ("value", "ratio_to_chosen", "drag_only_n", "inertia_only_n", "spread_ratio"):
-            if field in row:
-                row[field] = float(f"{validate.finite(field, row[field]):.13g}")
     return {"inputs": t["inputs"], "chosen_code": chosen, "codes": rows,
             "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
             "most_onerous_code": r["most_onerous_code"], "not_comparable": r["not_comparable"],
@@ -748,9 +744,14 @@ def calculate_mooring_fatigue():
              "cycles_to_failure": "cycles to failure", "miner_damage": "Miner damage over the service life",
              "fatigue_safety_factor": "fatigue safety factor"}
 
+    # Table 25 reports each code's own load variable and intercept. The API
+    # ratio and T-N intercept have different units from their E301 counterparts.
+    api_names = names | {"load_variable": "tension range ratio", "curve_intercept": "T-N curve intercept"}
+
     def rows(result):
         return [{k: r[k] for k in ("code", "value", "verdict", "ratio_to_chosen", "main_cause", "notes")}
-                | {k: (r["steps"] or {}).get(step, {}).get("value") for k, step in names.items()}
+                | {k: (r["steps"] or {}).get(step, {}).get("value") for k, step in
+                   (api_names if r["code"] == "API RP 2SK (2005)" else names).items()}
                 for r in result["codes"]]
 
     def block(result):
@@ -1194,7 +1195,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 16. Fender rated energy needed for a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, quarter-point contact, PIANC WG33 (2002) chosen.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Keel clearance over draught [-]</th>{"".join(f"<th>{esc(c)} [kNm]</th>" for c in berth_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{berth_sweep}</tbody></table>
 <p class="caption">Table 17. Fender rated energy needed over water depth, draught 11 m, {bi['fender_rated_energy_knm']:.0f} kNm fender. The keel-clearance Cm of PIANC 2002, WG211, EAU and ROM falls from 1.8 to 1.5 between 0.1 and 0.5; BS 6349-4 does not depend on depth; the UFC Cm falls with (T/d)^3.5.</p>
-<p>The <a href="results.json">stored results</a> retain 13 significant figures for Morison forces and ratios. The tables show rounded values.</p>
+<p>The <a href="results.json">result file</a> records Morison shears and their ratios to 13 significant digits to keep numerical integration roundoff out of the report. The calculation retains full precision.</p>
 <table><thead><tr><th>Code</th><th>u<sub>m</sub> [m/s]</th><th>F<sub>k</sub> [-]</th><th>Blockage [-]</th><th>KC [-]</th><th>Re [-]</th><th>C<sub>d</sub> [-]</th><th>C<sub>m</sub> [-]</th><th>Drag only [N]</th><th>Inertia only [N]</th><th>Maximum base shear [N]</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{morison_rows}</tbody></table>
 <p class="caption">Table 18. Morison maximum base shear on a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s with 0.6 m/s current, DNV-RP-C205 chosen (revision G).</p>
 <table><thead><tr><th>Edition</th><th>i<sub>cm</sub> [A/m²]</th><th>f<sub>cm</sub> linepipe [-]</th><th>f<sub>cm</sub> field joint [-]</th><th>ε [Ah/kg]</th><th>u [-]</th><th>I<sub>cm</sub> [A]</th><th>I<sub>cf</sub> [A]</th><th>Net mass [kg]</th><th>180 kg</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{bracelet_rows}</tbody></table>
@@ -1245,7 +1246,7 @@ nav a {{ margin-right: 1em; }}
 <li>[T] The test files named in section 6.</li>
 <li>[P] <a href="https://www.steel-sci.com/assets/downloads/High-Strength-Steel-and-Execution-Guide-P432.pdf#page=38">SCI P432, Tables 3.4 and 3.5</a> gives the product strengths. <a href="https://spiral.imperial.ac.uk/server/api/core/bitstreams/9f261a97-7daf-4d7e-b9a5-47946385d64f/content#page=43">Meng and Gardner, Table 7</a> lists the EC3 curves by grade and production route.</li>
 </ul>
-<p>Delivery files: <a href="results.json">stored results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 <h3>Continual improvement</h3>
 <p>Confirm the hot-finished product strength above 65.000 mm before extending named grade checks. Automatic selection at 430 MPa through 80.000 mm remains an assumption beyond that limit.</p>
@@ -1298,8 +1299,17 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 
 
 def build(output_dir):
-    """Write deterministic artifacts and bind their bytes in a manifest."""
+    """Write deterministic artifacts to a directory path and bind their bytes in a manifest."""
+    from digitalmodel.common import validate
+
     data = calculate()
+    # Quadrature varies by a few ulps across platforms. Round only the
+    # reported nonnegative shears and ratios, after all comparisons.
+    morison = data["morison"]
+    for row in [*morison["codes"], morison["lowest"], morison["highest"], morison]:
+        for key in ("value", "drag_only_n", "inertia_only_n", "ratio_to_chosen", "spread_ratio"):
+            if key in row:
+                row[key] = float(f"{validate.non_negative(key, row[key]):.13g}")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),

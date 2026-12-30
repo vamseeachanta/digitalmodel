@@ -70,7 +70,7 @@
     "revision": "N"
   },
   {
-    "change": "Store Morison forces and ratios to 13 significant figures to keep integration round-off out of the report. Displayed values are unchanged.",
+    "change": "Separate API tension ratios from E301 stresses when comparing fatigue results. Record Morison shears and their ratios to 13 significant digits for reproducible reports.",
     "date": "2026-12-29",
     "revision": "O"
   }
