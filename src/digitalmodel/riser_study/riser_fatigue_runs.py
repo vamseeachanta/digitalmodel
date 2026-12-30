@@ -66,7 +66,9 @@ def _point_result(point: dict, curve: dict, occurrence: float) -> dict:
                 raise ValueError("corrected stress is nonfinite")
             if stress == 0 and item["stress_range_MPa"] > 0:
                 raise ValueError("corrected stress underflows numeric range")
-            if stress == 0 or item["cycles_per_year"] == 0 or occurrence == 0:
+            limit = curve.get("endurance_limit_MPa")
+            if (stress == 0 or item["cycles_per_year"] == 0 or occurrence == 0
+                    or (limit is not None and stress < limit)):
                 damages.append(0.0)
             else:
                 # Logarithmic evaluation avoids overflow in 10**log_a itself.
@@ -355,7 +357,8 @@ def _resolution(delta: float | None, paired: list[dict], checks: dict | None) ->
     deviations = {name: abs(checks[name]["wall_delta_pct"] - delta) for name in ("mesh_step", "half_hour")}
     record["deviations_pct"] = deviations
     resolved = all(deviations[name] <= checks[name]["tolerance_pct"] for name in deviations)
-    resolved = resolved and abs(delta) > max(deviations.values())
+    largest = max(deviations.values())
+    resolved = resolved and abs(delta) > largest and not math.isclose(abs(delta), largest, abs_tol=1e-12)
     record.update(status="resolved" if resolved else "not resolved",
                   reason="Wall change compared with recorded G4 tolerances and measured deviations")
     return record

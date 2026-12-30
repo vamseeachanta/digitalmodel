@@ -94,8 +94,9 @@ class QualificationVerdict(str, Enum):
 
 
 class Criterion(BaseModel):
-    """One weighted qualification criterion."""
+    """One criterion with a string key and a finite positive real weight."""
 
+    model_config = ConfigDict(revalidate_instances="always")
     key: str = Field(..., description="Stable identifier, e.g. 'technology_readiness'")
     weight: float = Field(..., gt=0.0, description="Relative weight (normalised)")
     description: str = Field("", description="What this criterion assesses")
@@ -113,6 +114,7 @@ class QualificationCriteria(BaseModel):
     split the 0..1 qualification score into the three verdicts.
     """
 
+    model_config = ConfigDict(revalidate_instances="always")
     criteria: list[Criterion] = Field(..., min_length=1)
     qualified_threshold: float = Field(
         0.70, ge=0.0, le=1.0, description="Score at/above -> qualified"
@@ -194,7 +196,13 @@ class QualificationResult(BaseModel):
 def score_concept(
     concept: ConceptMaturity, criteria: QualificationCriteria
 ) -> QualificationResult:
-    """Weighted-mean qualification score + verdict for one concept.
+    """Return a concept's weighted mean and verdict after rechecking both inputs.
+
+    The named concept supplies finite real scores in [0, 1] for known keys.
+    Criteria must include at least one distinct key, with no duplicates and
+    finite positive real weights. Both thresholds must be finite reals with
+    0 <= conditional_threshold <= qualified_threshold <= 1. These checks
+    also apply to edits made after construction, including nested weights.
 
     A criterion missing from ``concept.scores`` is treated as 0 maturity (a
     gap the concept has not yet evidenced), so omissions cannot inflate a score.
@@ -202,6 +210,7 @@ def score_concept(
     refused, so it cannot fall to 0 without a note.
     """
     concept = ConceptMaturity.model_validate(concept)
+    criteria = QualificationCriteria.model_validate(criteria)
     known = {c.key for c in criteria.criteria}
     unknown = sorted(set(concept.scores) - known)
     if unknown:

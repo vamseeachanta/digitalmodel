@@ -129,7 +129,8 @@ def overlap_error(
         m, fc, err = m[finite], fc[finite], err[finite]
         rmse = float(np.sqrt(np.mean(err**2)))
         bias = float(np.mean(err))
-        if np.std(m) > 0 and np.std(fc) > 0:
+        # Rounding the mean can give a constant series a nonzero standard deviation.
+        if m.min() < m.max() and fc.min() < fc.max():
             corr = float(np.corrcoef(m, fc)[0, 1])
         else:
             corr = None

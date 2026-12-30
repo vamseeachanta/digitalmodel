@@ -1,0 +1,1 @@
+- Direct chiller and VCB calculations reject invalid temperatures, loads, enclosure dimensions and operating points. The VCB current selector requires a boolean.

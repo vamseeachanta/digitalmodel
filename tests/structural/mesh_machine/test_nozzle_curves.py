@@ -23,6 +23,7 @@ Hand values, written out:
 import json
 import shutil
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -65,7 +66,7 @@ def _size(**changes):
         row=row,
         study_status="REFERENCE_MATCH",
         points=(_point(1.0, 0.5), _point(2.0, 1.0)),
-        diagnostics={"remote_error_max_pct": 0.4},
+        diagnostics={"remote_error_max_pct": 0.4, "balanced": True},
     )
     return replace(base, **changes)
 
@@ -187,6 +188,36 @@ def test_json_round_trip():
     assert "external nozzle loads" in " ".join(data["validity"]["not_assessed"])
 
 
+def test_native_curve_receipt_matches_signed_pressure_screen():
+    """Replay the six stored Gmsh/CalculiX cases even without either executable."""
+    root = Path(__file__).resolve().parents[3]
+    path = root / "docs/domains/fea/nozzle-curves/native-results.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))["sizes"]
+    # Governing SI / 100 MPa at 2 MPa, to the precision of nozzle-curves.md.
+    ratios = {(4, 40): 2.911, (4, 80): 2.436, (6, 40): 3.441, (6, 80): 2.702}
+    deviations = {}
+    for row in rows:
+        size = SizeResult.from_dict(row)
+        key = (size.row.nps, size.row.schedule)
+        assert size.balanced
+        assert [pt.pressure_mpa for pt in size.points] == [0.5, 1.0, 1.5, 2.0]
+        deviations[key] = linearity_pct(size.points)
+        assert row["linearity_pct"] == pytest.approx(deviations[key]), key
+        if key in ratios:
+            assert size.status == row["status"] == "REFERENCE_MATCH"
+            assert UtilizationCurve(size, S100).governing(2.0) == (
+                "junction", "membrane+bending", pytest.approx(ratios[key], abs=0.0005)
+            )
+        else:
+            assert size.status == row["status"] == "NOT_ESTABLISHED"
+            with pytest.raises(ValueError, match="Mesh study"):
+                UtilizationCurve(size, S100)
+    assert deviations.keys() == ratios.keys() | {(2, 40), (2, 80)}
+    # NPS 4 Sch 40, far inner face, hoop MPa at 0.5 and 2 MPa pressure.
+    worst = 100 * abs(4 * 25.3731375 - 101.49203203125) / 101.49203203125
+    assert max(deviations.values()) == deviations[4, 40] == pytest.approx(worst)
+
+
 @pytest.mark.slow
 @pytest.mark.skipif(
     not (shutil.which("gmsh") and shutil.which("ccx")),
@@ -202,3 +233,88 @@ def test_native_nps4_sch80(tmp_path):
     # Remote Tresca membrane: hoop 101 MPa minus mean radial -1 MPa, within 5%.
     assert far == pytest.approx(1.02, rel=0.05)
     assert curve.governing(2.0)[:2] == ("junction", "membrane+bending")
+
+
+def test_reversal_fails_despite_equal_intensity_per_pressure():
+    size = _size(points=(_point(1, -0.5), _point(2, 1)))
+    assert linearity_pct(size.points) == pytest.approx(200)
+    with pytest.raises(ValueError):
+        UtilizationCurve(size, S100)
+
+
+def test_zero_reference_does_not_hide_crown_error():
+    def point(p, scales):
+        return NativePoint(p, tuple(_station(n, s) for n, s in zip(SizeResult.STATIONS, scales)))
+
+    points = (point(1, (0.5, 1, 0)), point(2, (1, 1, 0)))
+    assert linearity_pct(points) == pytest.approx(100)
+    assert _size(points=points).status == "NOT_ESTABLISHED"
+    assert np.isinf(linearity_pct((point(1, (0.5, 0.5, 1)), points[1])))
+
+
+def test_balance_required_at_lower_pressure(monkeypatch, tmp_path):
+    from types import SimpleNamespace as Record
+    from digitalmodel.fea.mesh_machine import nozzle_curves as curves
+    from digitalmodel.fea.mesh_machine.nozzle_study import Balance
+
+    def level(p, residual):
+        scale = p * np.pi * 500**2 / 2
+        balance = Balance(np.array([residual, 0, 0]), np.zeros(3), scale, scale * 1200)
+        s = _station("far", p / 2)
+        station = Record(line=Record(membrane=s.membrane, membrane_bending=s.faces))
+        return Record(balance=balance, elements=1, far=station, crown=station, junction=station)
+
+    scl = Record(status="NUMERICALLY_CONVERGED", stop_reason="", quantities={})
+    study = Record(status="REFERENCE_MATCH", levels=[level(2, 0)], remote_error_pct=[0],
+                   global_scl=scl, local_scl=scl, corner_order=None)
+    monkeypatch.setattr(curves, "run_pressure_study", lambda *args: study)
+    monkeypatch.setattr(curves.QuarterNozzle, "build", lambda *args, **kwargs: None)
+    monkeypatch.setattr(curves, "_solve", lambda *args: level(1, 39269.91))
+    size = run_size(tmp_path, _size().row, (1, 2))
+    assert not size.diagnostics["balanced"]
+    assert size.status == "NOT_ESTABLISHED"
+    with pytest.raises(ValueError):
+        UtilizationCurve(size, S100)
+
+
+@pytest.mark.parametrize("field,value", [("nominal_wall_mm", 5.5372), ("od_in", 2.5)])
+def test_inconsistent_dimension_units(field, value):
+    data = _size().to_dict()
+    data["row"][field] = value
+    with pytest.raises(ValueError):
+        SizeResult.from_dict(data)
+
+
+def test_duplicate_pressures_cannot_qualify():
+    size = _size(points=(_point(2, 1), _point(2, 1)))
+    assert size.status == "NOT_ESTABLISHED"
+    with pytest.raises(ValueError):
+        UtilizationCurve(size, S100, check_linearity=False)
+
+
+@pytest.mark.parametrize("pressures", [[], [1], [2, 2], [0, 1], [1, np.nan], [1, np.inf]])
+def test_invalid_pressures_rejected_before_solver(monkeypatch, tmp_path, pressures):
+    from digitalmodel.fea.mesh_machine import nozzle_curves as curves
+
+    monkeypatch.setattr(curves, "run_pressure_study", lambda *args: pytest.fail("solver called"))
+    with pytest.raises(ValueError):
+        run_size(tmp_path, _size().row, pressures)
+
+
+# FIX 081 round 2, point 3: missing or textual balance evidence does not qualify.
+@pytest.mark.parametrize("diagnostics", [
+    {}, {"balanced": None}, {"balanced": "false"}, {"balanced": "true"}, {"balanced": 1},
+    {"balanced": False}, {"balanced": np.bool_(False)},
+])
+def test_balance_evidence_must_be_an_explicit_true_boolean(diagnostics):
+    size = SizeResult.from_dict(_size(diagnostics=diagnostics).to_dict())
+    assert size.status == "NOT_ESTABLISHED"
+    with pytest.raises(ValueError, match="equilibrium"):
+        UtilizationCurve(size, S100)
+
+
+@pytest.mark.parametrize("flag", [True, np.bool_(True)])
+def test_explicit_true_balance_qualifies(flag):
+    size = _size(diagnostics={"balanced": flag})
+    assert size.status == "REFERENCE_MATCH"
+    UtilizationCurve(size, S100)

@@ -25,6 +25,13 @@ CHANGES = [{
         "overflows returned inf kW (F1) and now raise ValueError; a flow of -0.0 returned "
         "-0.0 kW (F2) and now returns 0.0. One open finding (F3)."
     ),
+}, {
+    "revision": "B", "date": "2026-12-28",
+    "change": (
+        "F3 fixed: the water_injection_pump_power docstring now names the TypeError that a "
+        "boolean, text or None input raises from the shared validators; a test pins it for "
+        "each argument. No result changes."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     "src/digitalmodel/common/validate.py",
@@ -146,7 +153,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic duty of 0.25 m<sup>3</sup>/s against a 12 MPa pressure rise at a pump efficiency of 0.75, <code>water_injection_pump_power</code> returns {b['hydraulic_power_kw']:.3f} kW hydraulic and {b['shaft_power_kw']:.3f} kW shaft power, equal to the hand values 12,000,000 &times; 0.25 / 1000 = 3000 kW and 3000 / 0.75 = 4000 kW [H, S, T].</p>
-<p>Two defects are fixed. Finite inputs whose power overflows a float returned inf kW without an error (F1); they now raise ValueError. A flow of &minus;0.0 returned &minus;0.0 kW (F2); it now returns 0.0. One open finding is recorded in section 8. The module selects no pump and bundles no duty; every number here is synthetic.</p>
+<p>Two defects are fixed. Finite inputs whose power overflows a float returned inf kW without an error (F1); they now raise ValueError. A flow of &minus;0.0 returned &minus;0.0 kW (F2); it now returns 0.0. Revision B fixes a third finding (F3): the docstring did not name the TypeError for a boolean, text or None input. The module selects no pump and bundles no duty; every number here is synthetic.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -172,7 +179,7 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, fixed.</b> The inputs were checked for finiteness but the product was not: 1e300 m<sup>3</sup>/s at 1e300 Pa, or a 1e-300 efficiency, returned inf kW with no error. A non-finite hydraulic or shaft power now raises ValueError [S, T].</li>
 <li><b>F2, fixed.</b> A flow of &minus;0.0 passed the non-negative check and returned &minus;0.0 kW, which prints as a negative power. The result is now 0.0 [S, T].</li>
-<li><b>F3, open.</b> The docstring lists ValueError only, but a boolean, text or None input raises TypeError from the shared validators. The behaviour matches the rest of the package; the docstring does not name it [S].</li>
+<li><b>F3, fixed (revision B).</b> The docstring listed ValueError only, but a boolean, text or None input raises TypeError from the shared validators. The Raises section now names it, and a test pins the TypeError for each argument [S, T].</li>
 <li>NOT_EVALUATED: the pressure rise for a given injection pressure, line losses and reservoir back-pressure; motor and drive efficiency; pump selection.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -198,8 +205,8 @@ The [module report](index.html) reviews
 delta_p x Q and shaft power hydraulic / efficiency for a caller-supplied
 water-injection duty. It works a synthetic duty by hand and through the public
 API (3000 kW hydraulic, 4000 kW shaft at efficiency 0.75). It fixes F1 (an
-overflowing power returned inf kW) and F2 (a flow of -0.0 returned -0.0 kW)
-and records one open finding.
+overflowing power returned inf kW) and F2 (a flow of -0.0 returned -0.0 kW),
+and revision B fixes F3 (the docstring did not name the TypeError).
 
 Rebuild from the repository root:
 
