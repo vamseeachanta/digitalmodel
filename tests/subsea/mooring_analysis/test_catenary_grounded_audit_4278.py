@@ -200,7 +200,7 @@ def test_horizontal_stiffness_small_ratio(z):
         expected_geom = float(1 / denom)
     stiffness = analyzer.calculate_stiffness(line, res)
     assert stiffness.geometric_stiffness == pytest.approx(expected_geom, rel=2e-10)
-    expected_horizontal = 1 / (1 / expected_geom + res.arc_length / line.ea)
+    expected_horizontal = 1 / (1 / expected_geom + line.length / line.ea)
     assert stiffness.horizontal_stiffness == pytest.approx(expected_horizontal, rel=2e-10)
 
 
