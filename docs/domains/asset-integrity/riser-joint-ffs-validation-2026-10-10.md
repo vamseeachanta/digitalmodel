@@ -13,15 +13,17 @@ SHA-256 digests of all four grids, the GML register and the anonymization README
 
 The governing comparison case uses 21.25 in OD, 0.875 in nominal wall, X80 and
 3,000 psi design pressure. This elevated pressure exposes finite envelope
-boundaries; the inspection demonstration uses 500 psi. Values below are
-regenerated outputs, not transcribed standards tables. Base-metal depth is
-0.75 of nominal wall (0.65625 in); length is rounded to 0.001 in by the engine.
+boundaries. The inspection demonstration uses 500 psi. The comparisons use
+the repository equations and assume their standards basis. Licensed clauses
+were not independently verified. Base-metal depth is 0.75 of nominal wall
+(0.65625 in). The engine retains the limiting length at full precision.
+Table 1 evaluates pressure at the displayed length rounded to 0.001 in.
 
 | Method | Envelope length (in) | Direct engine pressure (psi) | Difference from 3,000 psi (psi) | Criterion |
 |---|---:|---:|---:|---|
 | Original B31G | 17.751 | 3000.001014 | +0.001014 | absolute difference ≤ 0.2 psi |
 | Modified B31G | 8.176 | 2999.986934 | -0.013066 | absolute difference ≤ 0.2 psi |
-| DNV-RP-F101 | 7.664 | 2999.966540 | -0.033460 | absolute difference ≤ 0.2 psi |
+| DNV-RP-F101 | 6.355 | 2999.974088 | -0.025912 | absolute difference ≤ 0.2 psi |
 
 Table 1. Rounded envelope points reproduce the direct pressure engine within the stated tolerance.
 
@@ -31,14 +33,15 @@ covers 0.001 in length rounding, not uncertainty in the inspection measurements.
 Original B31G has a discontinuity at its long-defect branch; a pressure equality
 criterion does not apply at that branch switch. The tabulated point avoids it.
 
-For the weld region, BS 7910:2013 Option 1 gives an envelope length of 7.887 in
-at depth fraction 0.35 (7.77875 mm), using the engine's default Charpy correlation
-and the exact Barlow membrane stress. Direct crack-FAD evaluation gives:
+For the weld region, the BS 7910:2013 Option 1 engine gives an envelope length
+of 7.887 in at depth fraction 0.35 (7.77875 mm), using the default Charpy
+correlation and the unrounded Barlow membrane stress. Table 2 applies each
+multiplier to the displayed length of 7.887 in.
 
 | Length multiplier | Lr | Kr | F(Lr) | Disposition |
 |---|---:|---:|---:|---|
-| 0.995 | 0.637917467 | 0.894906400 | 0.895619265 | Kr < F(Lr), Lr < Lr_max; inside envelope |
-| 1.100 | 0.642480073 | 0.907140225 | 0.893848149 | Kr > F(Lr); outside envelope |
+| 0.995 | 0.637917467 | 0.894908018 | 0.895619293 | Kr < F(Lr), Lr < Lr_max, inside envelope |
+| 1.100 | 0.642480073 | 0.907141865 | 0.893848179 | Kr > F(Lr), outside envelope |
 
 Table 2. The weld envelope brackets the direct FAD acceptance boundary.
 
@@ -59,9 +62,18 @@ Scan A has two grids representing the same scan: neither is counted as
 an additional fleet joint. Roll-up uses the 26 distinct joint IDs of the register's Line A (main tube) rows;
 fit plus repair equals 26 for each of four campaign horizons. Campaign-end
 lengths shall not exceed corresponding start lengths. Hashes shall match the
-exact bytes parsed, including the register and provenance README. Missing cells
-are excluded and their count is reported; empty, nonpositive and nonfinite
-measured grids are rejected. Every Line A register row contributing to fleet counts
+exact bytes parsed, including the register and provenance README.
+
+The first nonblank CSV record sets the grid width. Every blank station,
+including a leading one, counts as a full row of unmeasured cells. Empty cells
+count against coverage but do not enter the wall minimum. By default, incomplete
+coverage changes ACCEPT or RESTRICTED to NOT_EVALUATED. A supplied minimum
+coverage allows either verdict at or above that threshold. The report rejects
+embedded NUL bytes and invalid CSV quoting before converting readings to
+numbers. Each nonempty field must give a finite, positive thickness in
+millimetres. A grid must contain at least one measurement.
+
+Every Line A register row contributing to fleet counts
 shall carry a joint ID and finite nonnegative remaining life; invalid unselected
 rows are rejected before group-by, rather than silently dropped. Numeric practice
 zone margins, default weld Charpy energy, bending assumption and collapse factor
@@ -82,7 +94,7 @@ limited to the existing excerpts authorized for this demonstration.
 | Scan A ds8 | 15.024 | 2133.7 | REPAIR: below half of 5000 ft campaign depth |
 | Scan A full resolution | 15.024 | 2133.7 | REPAIR: below half of 5000 ft campaign depth |
 | Scan B ds8 | 15.348 | 2265.4 | REPAIR: below half of 5000 ft campaign depth |
-| Scan C ds8 | 16.549 | 2791.3 | RESTRICTED: above half-depth threshold, below 5000 ft |
+| Scan C ds8 | 16.549 | 2791.3 | NOT_EVALUATED because 1,586 of 24,000 cells are unmeasured. Measured stations alone give RESTRICTED. |
 
 Table 3. Regenerated collapse/placement outputs use the fully evacuated head basis.
 
@@ -102,8 +114,9 @@ Nominal-wall idealized metal-loss envelopes are not a spatial assessment of the
 C-scan pit morphology. Collapse and placement use measured minimum wall at the
 time of inspection; placement life is the minimum over every Line A row of the joint; envelope
 corrosion rate comes from the matching Line A/joint/scan-location register row.
-One governing placement per joint uses the lowest collapse limit among supplied
-grids. Axial downsampling does not establish a full-resolution minimum. No fatigue growth calculation is performed.
+The worst placement verdict governs each joint. The lowest unrounded collapse
+limit breaks ties. Axial downsampling does not establish a full-resolution
+minimum. No fatigue growth calculation is performed.
 Weld bending, measured toughness, full coverage of unmeasured stations and
 independent engineering qualification of fleet operation are not established.
 Fleet roll-up is life-based and does not establish collapse qualification for
