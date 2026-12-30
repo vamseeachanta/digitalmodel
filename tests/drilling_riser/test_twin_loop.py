@@ -274,3 +274,60 @@ def test_replay_does_not_coerce_wave_height(bad):
 ])
 def test_invalid_gauge_cannot_clear_verdict(fields):
     assert _roll_verdict(_point(**fields), wave_hs_m=0, hs_ceiling_m=1)[0] is DecisionState.NO_GO
+
+
+_OPTIONAL_CHANNELS = (
+    "vessel_heading_deg", "top_tension_kn", "thrusters_online", "total_available_thrust_kn",
+    "total_commanded_thrust_kn", "flexjoint_angle_upper_deg", "flexjoint_angle_lower_deg",
+)
+
+
+@pytest.mark.parametrize("field", _OPTIONAL_CHANNELS)
+def test_null_optional_channel_is_a_missing_reading(field):
+    calm = dict(_MET[0], current_speed_mps=0, wave_hs_m=0.8)
+    nulled = run_twin_loop([calm] * 2, [dict(_TRACK[0], **{field: None}), _TRACK[1]])
+    omitted = run_twin_loop([calm] * 2, [{k: v for k, v in _TRACK[0].items() if k != field}, _TRACK[1]])
+    assert nulled == omitted
+    assert [p["t"] for p in nulled] == [0, 300]
+
+
+def test_measured_tension_without_station_keeping_data_is_screened_directly():
+    # The rsu_a stack weighs 1.6 kN/m x 1,500 m = 2,400 kN, so a measured
+    # 2,500 kN top tension leaves 100 kN at the lower joint. The direct envelope
+    # there gives utilisation 1.402941 and a 7.5 m watch radius. The vessel at
+    # 15 m is already outside it, leaving -60 s for the 60 s disconnect.
+    calm = dict(_MET[0], current_speed_mps=0)
+    rec = {"timestamp": _TRACK[0]["timestamp"], "vessel_offset_m": 15, "top_tension_kn": np.int32(2500)}
+    (point,) = run_twin_loop([calm], [rec])
+    assert (point["go_no_go"], point["lead_time_s"]) == ("NO-GO", -60)
+    assert (point["operability_uc"], point["r_watch_m"]) == (1.402941, 7.5)
+
+
+@pytest.mark.parametrize("tension_kn", [2400, 0])
+def test_slack_lower_joint_is_no_go_and_keeps_the_replay(tension_kn):
+    calm = dict(_MET[0], current_speed_mps=0)
+    slack = {"timestamp": _TRACK[0]["timestamp"], "vessel_offset_m": 0, "top_tension_kn": tension_kn}
+    first, second = run_twin_loop([calm] * 2, [slack, _TRACK[1]])
+    assert (first["go_no_go"], first["light"], first["flexjoint_uc"]) == ("NO-GO", "INOPERABLE", None)
+    assert (second["t"], second["go_no_go"]) == (300, "CAUTION")
+
+
+def test_measured_angle_above_the_maximum_is_no_go():
+    # 6 deg measured against the 4 deg configured maximum: 6 / 4 = 1.5.
+    calm = dict(_MET[0], current_speed_mps=0)
+    rec = {"timestamp": _TRACK[0]["timestamp"], "vessel_offset_m": 0, "flexjoint_angle_upper_deg": np.int32(-6)}
+    (point,) = run_twin_loop([calm], [rec])
+    assert (point["measured_angle_uc"], point["go_no_go"]) == (1.5, "NO-GO")
+    (at_limit,) = run_twin_loop([calm], [dict(rec, flexjoint_angle_upper_deg=4)])
+    assert (at_limit["measured_angle_uc"], at_limit["go_no_go"]) == (1.0, "CAUTION")
+
+
+@pytest.mark.parametrize("bad", [float("nan"), np.timedelta64(1, "s"), "4", complex(1, 0)])
+def test_replay_refuses_a_damaged_angle_reading(bad):
+    with pytest.raises((TypeError, ValueError), match="flexjoint_angle_upper_deg"):
+        run_twin_loop(_MET[:1], [dict(_TRACK[0], flexjoint_angle_upper_deg=bad)])
+
+
+@pytest.mark.parametrize("bad", [None, float("nan"), True, -0.5])
+def test_invalid_measured_angle_gauge_is_no_go(bad):
+    assert _roll_verdict(_point(measured_angle_uc=bad), wave_hs_m=0, hs_ceiling_m=1)[0] is DecisionState.NO_GO
