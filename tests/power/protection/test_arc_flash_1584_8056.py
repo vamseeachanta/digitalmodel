@@ -9,6 +9,7 @@ import math
 
 import pytest
 
+from digitalmodel.power.protection._ieee1584 import enclosure_factor, vcb_case
 from digitalmodel.power.protection.arc_flash import arc_flash_incident_energy
 
 D1 = dict(
@@ -214,3 +215,55 @@ def test_no_silent_lee_substitution(overrides):
     }
     with pytest.raises(ValueError):
         arc_flash_incident_energy(**{**case, **overrides})
+
+
+def test_direct_enclosure_factor_requires_valid_geometry_and_voltage():
+    # Synthetic shallow box, equivalent size = 0.03937 * 400 inches.
+    box = dict(voltage=0.48, width=400, height=400, depth=200)
+    assert enclosure_factor(**box) == pytest.approx(1.297461098)
+    for field in box:
+        for bad in (math.nan, math.inf, None, True, "", [], 0, -1):
+            with pytest.raises(ValueError, match=field):
+                enclosure_factor(**{**box, field: bad})
+    for field, bad in [("voltage", 16), ("width", 1300), ("height", 1300)]:
+        with pytest.raises(ValueError, match=field):
+            enclosure_factor(**{**box, field: bad})
+
+
+# D.2 normal operating point, using the unrounded enclosure factor.
+POINT = dict(
+    voltage=0.48,
+    fault=45,
+    gap=32,
+    distance=609.6,
+    seconds=0.0613,
+    correction=enclosure_factor(0.48, 610, 610, 254),
+)
+
+
+def test_direct_vcb_case_rejects_invalid_operating_point():
+    for field in POINT:
+        for bad in (math.nan, math.inf, None, True, "", [], 0, -1):
+            with pytest.raises(ValueError, match=field):
+                vcb_case(**{**POINT, field: bad}, reduced=False)
+    for changes, field in [
+        (dict(voltage=16), "voltage"),
+        (dict(fault=110), "fault"),
+        (dict(gap=80), "gap"),
+        (dict(distance=300), "distance"),
+        (dict(distance=1e300), "distance"),
+        (dict(correction=4), "correction"),
+        (dict(voltage=4.16, fault=66), "fault"),
+        (dict(voltage=4.16, gap=10), "gap"),
+    ]:
+        with pytest.raises(ValueError, match=field):
+            vcb_case(**{**POINT, **changes}, reduced=False)
+
+
+def test_direct_vcb_case_requires_boolean_selector():
+    assert vcb_case(**POINT, reduced=False)[
+        "incident_energy_j_per_cm2"
+    ] == pytest.approx(11.585, rel=1e-3)
+    for bad in ("False", None, [], 0, 1, math.nan):
+        with pytest.raises(ValueError, match="reduced"):
+            vcb_case(**POINT, reduced=bad)

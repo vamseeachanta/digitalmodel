@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 import numpy as np
+from numpy.polynomial import Polynomial
 
 from digitalmodel.naval_architecture.hull_girder_screening import (
     G_M_S2,
@@ -28,7 +29,7 @@ class GirderDeflection:
     deflection_m: tuple[float, ...]
     midship_x_m: float
     midship_deflection_m: float
-    max_deflection_m: float  # signed value of the largest magnitude at a station
+    max_deflection_m: float  # signed value of the largest magnitude along the length
     x_max_deflection_m: float
     youngs_modulus_pa: float
     second_moment_m4: float
@@ -45,6 +46,36 @@ def _hermite_at(x0, x1, m0, m1, v0, v1, xq):
     return m, v
 
 
+def _interior_extreme(x0, x1, m0, m1, v0, v1, rel_slope0, rel0, scale):
+    """Largest |deflection| at an interior zero-slope point of one segment.
+
+    In local s = x - x0 the Hermite moment is a cubic, so the deflection
+    relative to the chord is a quintic and its slope a quartic. Returns
+    (x, deflection) or (None, 0.0) if the slope has no root inside.
+    """
+    h = x1 - x0
+    if h <= 0:  # repeated station at a strip boundary
+        return None, 0.0
+    moment = Polynomial([
+        m0,
+        v0,
+        (3 * (m1 - m0) / h - 2 * v0 - v1) / h,
+        (2 * (m0 - m1) / h + v0 + v1) / h**2,
+    ])
+    rel_slope = rel_slope0 + scale * moment.integ()
+    rel = rel0 + rel_slope.integ()
+    best_x, best_w = None, 0.0
+    for root in rel_slope.roots():
+        if abs(root.imag) > 1e-9 * max(h, 1.0):
+            continue
+        s_root = float(root.real)
+        if 0.0 < s_root < h:
+            w_root = float(rel(s_root))
+            if best_x is None or abs(w_root) > abs(best_w):
+                best_x, best_w = x0 + s_root, w_root
+    return best_x, best_w
+
+
 def hull_girder_deflection(
     result: StillWaterResult, *, youngs_modulus_pa: float, second_moment_m4: float
 ) -> GirderDeflection:
@@ -57,6 +88,11 @@ def hull_girder_deflection(
     and shears (dM/dx = shear), so a uniform-load strip is integrated exactly.
     Moments in t m are converted with ``G_M_S2``. The caller gives E and I;
     there are no defaults.
+
+    ``max_deflection_m`` is the largest magnitude along the whole length: the
+    stations and every point inside a segment where the deflection curve is
+    parallel to the end chord (the roots of the quartic slope), so it does
+    not depend on where the stations fall.
     """
     for name, value in (("youngs_modulus_pa", youngs_modulus_pa),
                         ("second_moment_m4", second_moment_m4)):
@@ -88,13 +124,22 @@ def hull_girder_deflection(
     chord = w[0] + (w[-1] - w[0]) * (xs - xs[0]) / (xs[-1] - xs[0])
     rel = np.asarray(w) - chord
     i_max = int(np.argmax(np.abs(rel)))
+    x_max, w_max = float(xs[i_max]), float(rel[i_max])
+    chord_slope = (w[-1] - w[0]) / (xs[-1] - xs[0])
+    for i in range(1, len(x)):
+        x_in, w_in = _interior_extreme(
+            x[i - 1], x[i], m[i - 1], m[i], v[i - 1], v[i],
+            slope[i - 1] - chord_slope, float(rel[i - 1]), scale,
+        )
+        if x_in is not None and abs(w_in) > abs(w_max):
+            x_max, w_max = x_in, w_in
     return GirderDeflection(
         x_m=tuple(float(val) for val in xs),
         deflection_m=tuple(float(val) for val in rel),
         midship_x_m=float(mid),
         midship_deflection_m=float(rel[x.index(mid)]),
-        max_deflection_m=float(rel[i_max]),
-        x_max_deflection_m=float(xs[i_max]),
+        max_deflection_m=float(w_max),
+        x_max_deflection_m=float(x_max),
         youngs_modulus_pa=float(youngs_modulus_pa),
         second_moment_m4=float(second_moment_m4),
     )

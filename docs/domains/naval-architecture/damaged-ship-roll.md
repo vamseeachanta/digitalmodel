@@ -144,6 +144,34 @@ addresses arithmetic only. The dummy wave period, damping, linear limit and
 assumed depth equal to mean draft in this zero-wave test do not enter Tn.
 No acceptance tolerance for model accuracy has been established.
 
+### Second reader (29 Dec 2026)
+
+The inputs were re-read from the paper (Table 1, p. 503; Tables 2 and 3,
+p. 504) and agree with the test: flooded length 0.478 m, damaged waterline
+beam 0.382 m, mean draft 0.145 m, displacement 0.083 t (63.5 kg intact plus
+0.019 t floodwater), GM 0.054 m, intact kxx in water 0.136 m, damaged
+T4 1.518 s. Table 2 gives KM 0.185 m and KG 0.130 m, so KM − KG = 0.055 m,
+which supports reading the 0.054 m GM as solid (no free-surface correction).
+The arithmetic above reproduces to 10⁻⁶.
+
+The +8.88 % depends on the inertia assumption, which the paper does not
+report for the damaged model:
+
+| Roll inertia assumed | I [kg m²] | Tn [s] | vs 1.518 s |
+|---|---|---|---|
+| Floodwater adds none: 63.5 × 0.136² | 1.174 | 1.445659 | −4.77 % |
+| Floodwater rolls with the hull at kxx 0.136 m: 83 × 0.136² | 1.535 | 1.652792 | +8.88 % |
+
+Table: Damaged DTMB 5415 model natural roll period for the two inertia bounds, with the free-surface-corrected GM 0.027248 m.
+
+The measured period lies between the bounds. With the corrected GM it
+implies I = 1.295 kg m², about one third of the way from the first bound to
+the second; at the 0.136 m radius it implies GM 0.0323 m. Neither the
+floodwater's share of roll inertia nor its effective free surface is
+established, so the slice 1 screen is not shown to over- or under-predict
+the damaged period. `test_damaged_dtmb_5415_inertia_bounds_bracket_measured_period`
+pins both bounds.
+
 ## Continual improvement
 
 Obtain measured damaged inertia, effective flooded surface and a regular-wave

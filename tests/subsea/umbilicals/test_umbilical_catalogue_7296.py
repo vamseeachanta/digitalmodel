@@ -185,6 +185,11 @@ def test_a02_pliant_s_umb_tether(catalogue):
         "line_arclength_m": 55.4166666666668, "arclength_from": "End B",
         "unstretched_length_m": 2.2, "axial_stiffness_n": 545e6,
     }
+    lower = catalogue["configurations"]["a02-pliant-s-umb-lower"]
+    from_arch = sum(s["length_m"] for s in lower["sections"]) - tether["line_arclength_m"]
+    assert from_arch == pytest.approx(48.5833333333)
+    readme = " ".join((DIRECTORY / "README.md").read_text(encoding="utf-8").split())
+    assert "near touchdown by the link `Umb tether`" in readme
     spec = uc.base_case_spec("a02-pliant-s-umb-lower", DIRECTORY)
     assert spec["structure"]["tether"] == tether
     assert "tether" not in uc.base_case_spec("a02-pliant-s-umb-upper", DIRECTORY)["structure"]
