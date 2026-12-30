@@ -920,11 +920,11 @@
     "iterations": 13,
     "loops": 3,
     "lowest_head_node": "32",
-    "max_flow_rel_diff": 0.0003776973901357,
+    "max_flow_rel_diff": 0.0003776973901353,
     "max_flow_rel_diff_pipe": "21",
     "max_head_abs_diff_m": 0.002290421963323,
     "max_head_abs_diff_node": "32",
-    "max_loop_residual_m": 3.828736008793e-10,
+    "max_loop_residual_m": 3.828731914846e-10,
     "reference": {
       "flows_m3_s": {
         "10": 0.069399223,

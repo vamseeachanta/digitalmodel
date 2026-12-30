@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever, and one floater line pressure drop",
     package=PACKAGE,
-    reviewed_revision="9fb614217781ffd48d20b0f1529403964b82c280",
+    reviewed_revision="9b811f0eb6b1f654c89d8ce12d1cca9de78d9976",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -233,8 +233,7 @@ SPEC = kit.ReportSpec(
               "network and membrane input checks. Both cycle curves retain a minimum of 0.15. "
               "The default is 2022. A pipe flow within 1e-12 of the largest demand, the accepted "
               "demand imbalance, counts as zero before the laminar check. A combined loop "
-              "correction resolves uncertain low flows. The Net1 relative flow difference and "
-              "loop residual change only in rounding."}],
+              "correction resolves uncertain low flows. The Net1 comparison matches revision AD."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
