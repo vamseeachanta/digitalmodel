@@ -197,3 +197,33 @@ def test_edge_values_from_decimal_inputs():
     solid = build_jumper_span_input(_model(ID=0.0, MassPerUnitLength=0.17463),
                                     "Jumper", ENV)
     assert solid.wt_m == pytest.approx(0.1683 / 2.0)
+
+
+@pytest.mark.parametrize("name", [None, "", False])
+def test_unnamed_line_cannot_supply_a_span(name):
+    model = _model()
+    if name is None:
+        del model["Lines"][0]["Name"]
+    else:
+        model["Lines"][0]["Name"] = name
+    with pytest.raises(ValueError, match="name"):
+        build_jumper_span_input(model, name, ENV)
+
+
+@pytest.mark.parametrize("name", ["", True])
+def test_line_type_needs_a_name(name):
+    model = _model(Name=name)
+    model["Lines"][0][SECTIONS] = [[name, 30, 1]]
+    with pytest.raises(ValueError, match="name"):
+        build_jumper_span_input(model, "Jumper", ENV)
+
+
+def test_ambiguous_section_tables_have_no_unique_span():
+    model = _model()
+    line = model["Lines"][0]
+    # The first table totals 5 + 20 + 5 = 30 m, the second totals 60 m.
+    line["LineType, Length"] = [["Jumper6", 60]]
+    with pytest.raises(ValueError, match="section table"):
+        build_jumper_span_input(model, "Jumper", ENV)
+    del line[SECTIONS]
+    assert build_jumper_span_input(model, "Jumper", ENV).span_length_m == 60
