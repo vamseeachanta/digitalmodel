@@ -146,6 +146,44 @@ def test_empty_interval_is_distinct_from_calm_only():
     assert run(tugs_forward=0, tugs_aft=0, current_speed_m_s=0)["limiting_wind_speed_m_s"] == 0
 
 
+def test_calm_only_range_follows_capacity_verdict():
+    # Zero yaw splits the 153750 N current load equally between the tugs.
+    push_tf = CURR_F / 2 / 9806.65
+    fleet = dict(wind_speed_m_s=0, wind_yaw_moment_coefficient=0,
+                 push_fraction_of_bollard_pull=1, tugs_forward=1, tugs_aft=1)
+    for excess, status, bound in [(0, "pass", 0), (2e-9, "fail", None), (5e-10, "pass", 0)]:
+        result = run(**fleet, tug_bollard_pull_tf=push_tf / (1 + excess))
+        assert all(p["status"] == status for p in result["positions"].values())
+        assert result["minimum_wind_speed_m_s"] == bound
+        assert result["limiting_wind_speed_m_s"] == bound
+        assert bool(result["warnings"]) == (status == "fail")
+
+
+@pytest.mark.parametrize("area, upper", [(0, math.inf), (3000, 0)])
+def test_wind_range_tracks_adjacent_pulls_at_tolerance(area, upper):
+    fleet = dict(wind_speed_m_s=0, wind_yaw_moment_coefficient=0, wind_lateral_area_m2=area,
+                 push_fraction_of_bollard_pull=1, tugs_forward=1, tugs_aft=1)
+    # These pulls straddle the utilisation cutoff by one floating-point step.
+    below = (CURR_F / 2 / 9806.65) / (1 + 1e-9)
+    failed = run(**fleet, tug_bollard_pull_tf=below)
+    assert failed["positions"]["forward"]["status"] == "fail"
+    assert failed["minimum_wind_speed_m_s"] is None
+    passed = run(**fleet, tug_bollard_pull_tf=math.nextafter(below, math.inf))
+    assert passed["positions"]["forward"]["status"] == "pass"
+    assert passed["minimum_wind_speed_m_s"] == 0
+    assert passed["limiting_wind_speed_m_s"] == upper
+
+
+def test_relief_wind_is_optional_at_aft_capacity_within_tolerance():
+    # Wind unloads the aft tug. Its passing calm load needs no relief.
+    result = run(wind_speed_m_s=0, wind_yaw_moment_coefficient=0.36,
+                 tugs_forward=2, tugs_aft=1, push_fraction_of_bollard_pull=1,
+                 tug_bollard_pull_tf=(CURR_F / 2 / 9806.65) / (1 + 5e-10))
+    assert result["positions"]["aft"]["status"] == "pass"
+    assert result["minimum_wind_speed_m_s"] == 0
+    assert result["limiting_wind_speed_m_s"] > 0
+
+
 def test_load_through_forward_tug_needs_no_aft_tug():
     # 200 x 0.27 / 0.9 = 60 m. All 661.5 kN act at the forward station.
     result = run(current_speed_m_s=0, wind_yaw_moment_coefficient=0.27)
