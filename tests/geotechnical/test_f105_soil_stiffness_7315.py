@@ -11,6 +11,7 @@ import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.data_systems.engineering_databases import (
@@ -127,12 +128,25 @@ def test_clay_strength_must_be_positive_and_finite(bad):
         soil_class_from_strength("clay", bad)
 
 
+def test_durations_are_not_diameters_or_strengths():
+    # Sec. 7.4.10, D = 1 m: 14500 / 0.65 * 4/3 kN/m/m.
+    def stiffness(diameter):
+        return f105_soil_stiffness("sand", "medium", diameter, 1.5, drainage="drained")
+
+    assert stiffness(np.int64(1))["kv_kn_m_m"] == pytest.approx(29743.589744)
+    with pytest.raises(ValueError, match="outer_diameter_m"):
+        stiffness(np.timedelta64(1, "ns"))
+    with pytest.raises(ValueError, match="strength"):
+        soil_class_from_strength("sand", np.timedelta64(33, "ns"))
+
+
 @pytest.mark.parametrize(("key", "bad"), [
     ("outer_diameter_m", True), ("outer_diameter_m", float("inf")),
     ("outer_diameter_m", 10**500), ("outer_diameter_m", None),
     ("specific_mass_ratio", "1.5"), ("specific_mass_ratio", None),
     ("sand_lateral_as_loose", "False"), ("sand_lateral_as_loose", None),
     ("soil", []), ("soil_class", []), ("directory", None),
+    ("specific_mass_ratio", np.timedelta64("NaT")),
 ])
 def test_invalid_stiffness_arguments_name_the_input(key, bad):
     args = dict(soil="sand", soil_class="medium", outer_diameter_m=0.5,

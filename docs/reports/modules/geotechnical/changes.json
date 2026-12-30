@@ -25,7 +25,7 @@
     "revision": "E"
   },
   {
-    "change": "Adds a hand check of normalise_cpt on the revision E rows: Qtn, Fr and Ic by R09 eqs. 5-7 with the 1990 fixed exponent n = 1 and the 2009 iterated exponent, whose fixed point is confirmed by bisection in the test. The 5 m row lies just above the Ic = 2.60 zone boundary by both methods (2.602 with n = 1, 2.641 with n = 0.876). No defect was found in normalise_cpt by these checks; the drainage screen, undrained_strength, sand_state and to_database_rows are still inventoried only.",
+    "change": "Adds a hand check of normalise_cpt on the revision E rows: Qtn, Fr and Ic by R09 eqs. 2 and 5-7 with the 1990 fixed exponent n = 1 and the 2009 iterated exponent, whose fixed point is confirmed by bisection in the test. The 5 m row lies just above the Ic = 2.60 zone boundary by both methods (2.602 with n = 1, 2.641 with n = 0.876). No defect was found in normalise_cpt by these checks; the drainage screen, undrained_strength, sand_state and to_database_rows are still inventoried only.",
     "date": "2026-12-25",
     "revision": "F"
   },
