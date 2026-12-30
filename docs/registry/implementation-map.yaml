@@ -4122,28 +4122,28 @@ families:
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
+    file_sha256: 1b93747eaefa1bd0163724000326e658b8df5e6f19f8aded8d4122faf059a554
     body_sha256: e0a944cd5773def980daaf04e142df91b86d8cda20ab8263ad7bfc143a024dcd
   - path: src/digitalmodel/structural/analysis/wall_thickness.py
     symbol: WallThicknessAnalyzer.check_combined_loading
-    line: 555
+    line: 576
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: ed9dc948a075cd0e0891a3d321747d9ada6d14882aef305494d69574ee188ed0
-    body_sha256: 515bb0201a8a1e22cc71ace857ef19e39164b9eed76d11938ed3418d2b41ff66
+    file_sha256: edeb4011562164b691bc088759c224a32249b2ef369e6b5d1d635c51436321fa
+    body_sha256: dcc070d1b666b872a46c264dca2ff2234e9a6c36a613f993c5351da1f1cd03dc
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py
     symbol: ApiStd2rdStrategy._check_combined
-    line: 185
+    line: 192
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 1180a01d602631778b93b2af1db8d321133fd9630926c3d0edc9ed88c86e6261
-    body_sha256: 2ce29dca0dc9fcd2b5b17ca9aba27ac56d36080810a7761efb1de4875ef42b31
+    file_sha256: 95a1469a4a3c903677c6ab170a3637eae5730914fa7da922b16eb0b9548f1d3a
+    body_sha256: bfbb6b1d9149c01271231aa3cbace803954fcf61163dd675e2a5b437c1aa6365
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py
     symbol: DnvStF101Strategy._check_combined_loading
     line: 415
@@ -4156,13 +4156,13 @@ families:
     body_sha256: 0f249543911ceee267e07d5ad063923bc44401a05ac07f25a0795df50abc4797
   - path: src/digitalmodel/structural/analysis/wall_thickness_compare_workflow.py
     symbol: run_wall_thickness_compare
-    line: 46
+    line: 48
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 8772413525a70765f16228c44a5258722801f6cc4b522501f485dde534ad063b
+    file_sha256: 30e8a9838d2e0a6cdde82d458d26fe8b39ca93191f656676c80d07ec2e654908
     body_sha256: 8542764c1e989fee01a52f66a290a14cdc20f549da088d8861c2ebcb464b580b
   - path: src/digitalmodel/structural/analysis/wall_thickness_lookup.py
     symbol: MTLookupGenerator.generate
@@ -24689,7 +24689,7 @@ families:
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
+    file_sha256: 1b93747eaefa1bd0163724000326e658b8df5e6f19f8aded8d4122faf059a554
     body_sha256: e0a944cd5773def980daaf04e142df91b86d8cda20ab8263ad7bfc143a024dcd
   - path: *ab2ad61282d
     symbol: sweep
@@ -24699,37 +24699,37 @@ families:
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
-    body_sha256: 5f0a68e92ce409cb2aa4bc56776102ef27423a941e135a2c4e8b1ae17e08d452
+    file_sha256: 1b93747eaefa1bd0163724000326e658b8df5e6f19f8aded8d4122faf059a554
+    body_sha256: 595f59109145ce49ae3548dd7a837834eaef6f306a3406c7fc57c518753548ca
   - path: *ab2ad61282d
     symbol: phases
-    line: 281
+    line: 283
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
+    file_sha256: 1b93747eaefa1bd0163724000326e658b8df5e6f19f8aded8d4122faf059a554
     body_sha256: a27ee12c856733ca25e51330f9c4f6d00b11453e1191d16455b57b806e873cb9
   - path: *ab2ad61282d
     symbol: list_grades
-    line: 357
+    line: 359
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
+    file_sha256: 1b93747eaefa1bd0163724000326e658b8df5e6f19f8aded8d4122faf059a554
     body_sha256: c54295afc21d619480644c25bd80a7159066c1db7d9d877fdcfb603c48cca5c8
   - path: *ab2ad61282d
     symbol: lookup
-    line: 374
+    line: 376
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
+    file_sha256: 1b93747eaefa1bd0163724000326e658b8df5e6f19f8aded8d4122faf059a554
     body_sha256: f12553cb1fa8cd1d4c4171ba21ce3c49ee9323973db61f4ef27a6cfff08ee539
   - path: *a40d72a877a
     symbol:
@@ -38506,7 +38506,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: DesignLoads.net_internal_pressure
-  line: 323
+  line: 334
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -48565,14 +48565,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: PipeGeometry.validate_remaining_wall
-  line: 216
+  line: 222
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: DesignLoads.validate
-  line: 313
+  line: 324
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -57658,7 +57658,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: WallThicknessAnalyzer._solve_collapse_pressure
-  line: 506
+  line: 526
   families:
   - *ada1ca9f368
   disposition: needs_review
