@@ -75,8 +75,13 @@
     "revision": "O"
   },
   {
+    "change": "Mark the 3 t minimum for the offshore dynamic factor and the constant R60 design factor from 50 t as assumed. The lift calculations are unchanged.",
+    "date": "2026-12-29",
+    "revision": "P"
+  },
+  {
     "change": "The Morison comparison uses steady Cd for U > 0.4 u_m (assumed option). It interpolates wake factors between smooth and rough surfaces, rejects conflicting surface labels at both endpoints and limits supplied psi to (0, 2]. The number of depth points per panel grows with the square root of kd above a minimum of 64. The worked case retains its peak shears.",
     "date": "2026-12-30",
-    "revision": "P"
+    "revision": "Q"
   }
 ]
