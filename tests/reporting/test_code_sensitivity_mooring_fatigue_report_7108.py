@@ -36,12 +36,14 @@ def assert_mooring_fatigue_oracle(mf):
     assert RBS == pytest.approx(4621.446912, rel=1e-12)
     assert a["reference_breaking_strength_kn"] == pytest.approx(RBS, rel=1e-12)
     assert a["load_variable"] == pytest.approx(R, rel=1e-12)
+    assert a["curve_intercept"] == 1000.0
     assert a["cycles_to_failure"] == pytest.approx(1000.0 * R**-3, rel=1e-12)
     assert a["miner_damage"] == pytest.approx(DAMAGE_API, rel=1e-12)
     assert a["value"] == pytest.approx(3.0 * DAMAGE_API, rel=1e-12)
     assert a["verdict"] is True
     assert e["nominal_area_mm2"] == pytest.approx(AREA, rel=1e-12)
     assert e["load_variable"] == pytest.approx(S, rel=1e-12)
+    assert e["curve_intercept"] == 1.2e11
     assert e["cycles_to_failure"] == pytest.approx(1.2e11 * S**-3, rel=1e-12)
     assert e["miner_damage"] == pytest.approx(DAMAGE_E301, rel=1e-12)
     assert e["fatigue_safety_factor"] == 5.0

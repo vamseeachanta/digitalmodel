@@ -35,6 +35,7 @@ Any consistent units may be used.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
@@ -75,18 +76,25 @@ def flare_bevel_groove_throat(radius: float, process: str = "SMAW", *,
     radius = require_positive("radius", radius)
     coefficient = require_positive("coefficient", coefficient)
     if unit is not None:
-        if unit not in FLARE_BEVEL_MIN_RADIUS:
+        if not isinstance(unit, str) or unit not in FLARE_BEVEL_MIN_RADIUS:
             raise ValueError("unit must be 'in' or 'mm'")
         if radius < FLARE_BEVEL_MIN_RADIUS[unit]:
             raise ValueError("radius below 3/8 in. (10 mm): only a reinforcing fillet weld counts")
     return coefficient * radius
 
 
+def _asd_factor(omega: float) -> float:
+    omega = require_finite("omega", omega)
+    if omega < 1.0:
+        raise ValueError("omega must be at least 1 to keep allowable strength within nominal strength")
+    return omega
+
+
 def weld_metal_allowable_shear_flow(fexx: float, throat: float, omega: float = ASD_OMEGA_WELD) -> float:
     """ASD weld-metal shear strength per unit length, ``0.6 F_EXX t_e / Omega``."""
     fexx = require_positive("fexx", fexx)
     throat = require_positive("throat", throat)
-    omega = require_positive("omega", omega)
+    omega = _asd_factor(omega)
     return 0.6 * fexx * throat / omega
 
 
@@ -94,7 +102,7 @@ def base_metal_allowable_shear_flow(nominal_stress: float, thickness: float, ome
     """ASD base-metal strength per unit length, ``F_nBM t / Omega`` (Eq. J2-2)."""
     nominal_stress = require_positive("nominal_stress", nominal_stress)
     thickness = require_positive("thickness", thickness)
-    omega = require_positive("omega", omega)
+    omega = _asd_factor(omega)
     return nominal_stress * thickness / omega
 
 
@@ -166,8 +174,10 @@ def moment_shear_flow(moment: float, distance: float, inertia: float) -> float:
 def resultant_shear_flow(direct: Sequence[float], moment: Sequence[float]) -> float:
     """Vector sum of direct and moment shear-flow components (x, y, z)."""
     try:
-        if not len(direct) or len(direct) != len(moment):
-            raise ValueError("direct and moment must have equal nonzero length")
+        if any(isinstance(v, (Mapping, Set, str, bytes, bytearray)) for v in (direct, moment)):
+            raise ValueError("direct and moment must be ordered numeric sequences")
+        if not 1 <= len(direct) <= 3 or len(direct) != len(moment):
+            raise ValueError("direct and moment must have the same one to three components")
     except TypeError as exc:
         raise ValueError("direct and moment must be sequences") from exc
     return math.hypot(*(

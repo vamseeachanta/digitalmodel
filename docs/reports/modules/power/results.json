@@ -137,12 +137,7 @@
     "below_limit_punch": [
       "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"
     ],
-    "f20_duplicate": {
-      "errors": [],
-      "failed": 1,
-      "not_run": 5,
-      "passed": 1
-    },
+    "f20_duplicate": "ValueError: duplicate result for FAT-001",
     "fat_001_criterion": "R >= 100 MOhm",
     "fat_dependencies": [
       [],
@@ -347,7 +342,7 @@
     "f21_boolean_load": "ValueError: load_kw must be a real number",
     "f21_nan_load": "ValueError: load_kw must be finite and >= 0",
     "f21_negative_load": "ValueError: load_kw must be finite and >= 0",
-    "f22_bess_dispatch_kw": 50.0,
+    "f22_bess_dispatch_kw": 30.0,
     "grid_dispatch_kw": {
       "bess": 50.0,
       "diesel": 250.0,
@@ -434,7 +429,7 @@
     }
   },
   "goose": {
-    "app_id_above_range": "ValueError: app_id must be in range 0x0000–0x3FFF, got 0x4000",
+    "app_id_above_range": "ValueError: app_id must be an integer in range 0x0000–0x3FFF",
     "bind_app_id_and_missing": {
       "issues": [
         "app_id mismatch: subscriber=153, publisher=1",
