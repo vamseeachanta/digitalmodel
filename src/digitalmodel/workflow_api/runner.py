@@ -181,9 +181,8 @@ def _retain_failure(
 # Routers resolve these against the working folder, so they are rebased onto the root.
 _REBASED_OUTPUTS = frozenset({"output_dir", "output_path", "output_file", "result_folder"})
 # These must be present as text whenever their key is given.
-_REQUIRED_TEXT_OUTPUTS = frozenset(
-    {"summary_json", "line_tensions_csv", "output_directory"}
-)
+_FILE_OUTPUTS = frozenset({"summary_json", "line_tensions_csv", "data_sheet_html"})
+_REQUIRED_TEXT_OUTPUTS = _FILE_OUTPUTS | {"output_directory"}
 
 
 def _is_destination(parent: str | None, key: str) -> bool:
@@ -196,7 +195,8 @@ def _is_destination(parent: str | None, key: str) -> bool:
     return (
         parent in {"output", "outputs"}
         or key.startswith("output")
-        or key in {"summary_json", "line_tensions_csv", "manifest"}
+        or key in _FILE_OUTPUTS
+        or key == "manifest"
     )
 
 
@@ -221,7 +221,7 @@ def _relative_destination(key: str, child: object, context: dict) -> str:
     path = PureWindowsPath(child)
     if path.anchor or ".." in path.parts:
         raise ValueError(f"{key} must stay inside the workflow directory")
-    if key in {"summary_json", "line_tensions_csv"} and not path.name.strip():
+    if key in _FILE_OUTPUTS and not path.name.strip():
         raise ValueError(f"{key} must name a file")
     return child
 
@@ -233,8 +233,8 @@ def _confine_outputs(
 
     Destination strings and Paths, including list or tuple entries, become
     relative text after one expansion against the original configuration.
-    The routers resolve them under the absolute embed root. Summary, tension and
-    output-directory fields also refuse a non-text value. ``output_dir``,
+    The routers resolve them under the absolute embed root. Summary, tension, data sheet
+    and output-directory fields require text or a Path. ``output_dir``,
     ``output_path``, ``output_file`` and ``result_folder`` accept text or
     Path objects and are rewritten as absolute paths inside the root.
     Booleans such as ``overwrite.output`` and nested mappings are not paths.

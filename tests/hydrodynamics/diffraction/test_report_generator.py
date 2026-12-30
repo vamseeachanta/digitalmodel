@@ -692,3 +692,75 @@ def test_roll_sample_column_requires_a_sequence(periods):
         RollDampingData(frequencies_rad_s=[math.pi, math.pi / 4], periods_s=periods,
                         roll_damping_percent_critical=[3, 1], B_44=[600, 200],
                         A_44=[1000, 1000], C_44=10000, I_44=9000, peak_roll_rao_period=1)
+
+
+@pytest.mark.parametrize(("frequencies", "periods", "expected"), [
+    ([math.pi, math.pi / 4], [8, 2], "NOT EVALUATED"),
+    ([math.pi, math.pi / 4], [8, 8], "NOT EVALUATED"),
+    ([math.pi / 4, math.pi / 4], [8, 8], "NOT EVALUATED"),
+    ([math.pi / 4, math.pi / 4], [8, 2], "NOT EVALUATED"),
+    ([math.pi / 4], [8, 2], "NOT EVALUATED"),
+    ([], [8, 2], "NOT EVALUATED"),
+    ([math.pi, math.pi / 4], [2, np.int32(8)], "LOW"),
+])
+def test_roll_verdict_needs_unique_paired_sample(tmp_path, frequencies, periods, expected):
+    # Synthetic critical damping = 2 * sqrt((9000 + 1000) * 10000) = 20000.
+    # At T = 8 s, omega = 2*pi/8 rad/s and B44 = 200, hence 1% critical.
+    rd = RollDampingData(
+        frequencies_rad_s=frequencies, periods_s=periods,
+        roll_damping_percent_critical=[3, 1], B_44=[600, 200],
+        A_44=[1000, 1000], C_44=10000, I_44=9000, peak_roll_rao_period=np.int32(8),
+    )
+    html = generate_diffraction_report(
+        DiffractionReportData(vessel_name="Box", roll_damping=rd), tmp_path / "r.html"
+    ).read_text(encoding="utf-8")
+    row = html.split("Roll Damping at Resonance")[1].split("</tr>")[0]
+    assert f">{expected}<" in row
+    if expected == "LOW":
+        assert "1.00% critical" in row and rd.peak_index == 1
+    else:
+        assert rd.peak_index is None and rd.peak_damping is None
+        assert "3.000000 %" not in html
+
+
+@pytest.mark.parametrize("frequency", [
+    True, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True), None,
+    np.nan, np.inf, 0, -1, np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    1 + 0j, "1", "invalid",
+])
+def test_invalid_frequency_cannot_select_one_radian_sample(frequency):
+    rd = RollDampingData(
+        frequencies_rad_s=[frequency], periods_s=[math.tau],
+        roll_damping_percent_critical=[3], B_44=[600], A_44=[1000],
+        C_44=10000, I_44=9000, peak_roll_rao_period=math.tau,
+    )
+    assert rd.peak_damping is None
+    assert rd.model_copy(update={"frequencies_rad_s": [frequency]}).peak_index is None
+    assert rd.model_copy(update={"frequencies_rad_s": [np.int32(1)]}).peak_damping == 3
+
+
+@pytest.mark.parametrize("damping", [
+    [3], [True, 1], [np.bool_(True), 1], [np.ma.masked, 1], [None, 1],
+    [np.nan, 1], [np.inf, 1], [np.timedelta64(3, "s"), 1],
+    [np.datetime64("2026-01-01"), 1], [3 + 0j, 1], ["3", 1], ["invalid", 1],
+])
+def test_roll_inference_requires_aligned_finite_damping(damping):
+    rd = RollDampingData(
+        frequencies_rad_s=[math.pi, math.pi / 4], periods_s=[2, 8],
+        roll_damping_percent_critical=damping, B_44=[600, 200],
+        A_44=[1000, 1000], C_44=10000, I_44=9000, peak_roll_rao_period=2,
+    )
+    assert rd.peak_damping is None
+    assert rd.model_copy(update={"roll_damping_percent_critical": damping}).peak_damping is None
+
+
+@pytest.mark.parametrize("supplied", [True, np.bool_(True), np.ma.masked, np.nan,
+                                      np.timedelta64(3, "s"), np.datetime64("2026-01-01"),
+                                      3 + 0j, "3", "invalid"])
+def test_invalid_supplied_damping_cannot_fall_back_to_inference(supplied):
+    rd = RollDampingData(
+        frequencies_rad_s=[math.pi], periods_s=[2],
+        roll_damping_percent_critical=[3], B_44=[600], A_44=[1000],
+        C_44=10000, I_44=9000, peak_roll_rao_period=2, zeta_at_peak=supplied,
+    )
+    assert rd.peak_damping is None

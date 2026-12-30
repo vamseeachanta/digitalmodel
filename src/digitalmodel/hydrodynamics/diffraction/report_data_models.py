@@ -15,11 +15,12 @@ from __future__ import annotations
 
 import math
 from datetime import datetime
+from functools import partial
 from typing import Annotated, Any, Dict, List, Optional
 
 from pydantic import BeforeValidator, Field, StrictFloat, model_validator
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
 from digitalmodel.reporting import ReportDataModel
 
 DOF_NAMES = ["surge", "sway", "heave", "roll", "pitch", "yaw"]
@@ -50,59 +51,79 @@ class HydrostaticData(ReportDataModel):
         arbitrary_types_allowed = True
 
 
-def validate_peak_period(value: object) -> Optional[float]:
-    """Accept finite positive real seconds. An unusable period leaves a gap."""
+def validate_roll_sample(value: object, *, damping: bool = False) -> Optional[float]:
+    """Keep finite real percentages or positive seconds and rad/s at their row."""
     try:
-        return positive("roll period", value)
+        if damping:
+            return finite("roll damping percent", value)
+        return positive("roll period or angular frequency", value)
     except (TypeError, ValueError):
-        return None
+        # A supplied invalid percentage must not look like an omitted peak.
+        return math.nan if damping else None
 
 
 # Validate each sample before float coercion, preserving its damping index.
-_RollPeriod = Annotated[Optional[float], BeforeValidator(validate_peak_period)]
+_RollCoordinate = Annotated[Optional[float], BeforeValidator(validate_roll_sample)]
+_RollPercent = Annotated[
+    float, BeforeValidator(partial(validate_roll_sample, damping=True))
+]
 
 
 class RollDampingData(ReportDataModel):
     """Roll critical damping analysis data."""
 
-    frequencies_rad_s: List[float]
-    periods_s: List[_RollPeriod]
-    roll_damping_percent_critical: List[float] = Field(
+    frequencies_rad_s: List[_RollCoordinate]
+    periods_s: List[_RollCoordinate]
+    roll_damping_percent_critical: List[_RollPercent] = Field(
         description="B_44 as % of critical damping vs frequency"
     )
     B_44: List[float] = Field(description="Roll radiation damping vs frequency")
     A_44: List[float] = Field(description="Roll added mass vs frequency")
     C_44: float = Field(description="Hydrostatic restoring C(4,4)")
     I_44: float = Field(description="Roll moment of inertia I(4,4)")
-    peak_roll_rao_period: _RollPeriod = Field(
+    peak_roll_rao_period: _RollCoordinate = Field(
         None, description="Period of peak roll RAO (s)"
     )
-    zeta_at_peak: Optional[float] = Field(
+    zeta_at_peak: Optional[_RollPercent] = Field(
         None, description="Critical damping ratio at peak roll RAO period"
     )
 
     @property
     def peak_index(self) -> Optional[int]:
-        """Return the matching sample index for a validated peak, if available."""
-        # model_copy(update=...) can bypass the field validator.
-        peak = validate_peak_period(self.peak_roll_rao_period)
-        if peak is None:
+        """Require one positive, finite peak pair with omega * T = 2*pi."""
+        # model_copy(update=...) can bypass the field validators.
+        peak = validate_roll_sample(self.peak_roll_rao_period)
+        if peak is None or len(self.periods_s) != len(self.frequencies_rad_s):
             return None
-        for index, sample in enumerate(self.periods_s):
-            period = validate_peak_period(sample)
-            if period is not None and math.isclose(period, peak):
-                return index
-        return None
+        match = None
+        for index, (sample, omega) in enumerate(zip(self.periods_s, self.frequencies_rad_s)):
+            period = validate_roll_sample(sample)
+            frequency = validate_roll_sample(omega)
+            if period is not None and frequency is not None:
+                if not math.isclose(period * frequency, math.tau):
+                    return None
+            at_period = period is not None and math.isclose(period, peak)
+            at_frequency = frequency is not None and math.isclose(frequency * peak, math.tau)
+            if at_period != at_frequency or (at_period and match is not None):
+                return None
+            if at_period:
+                match = index
+        return match
 
     @property
     def peak_damping(self) -> Optional[float]:
-        """Percent critical at the peak, using only a matching sample."""
-        if self.zeta_at_peak is not None:
-            return self.zeta_at_peak
-        index = self.peak_index
-        if index is not None and index < len(self.roll_damping_percent_critical):
-            return self.roll_damping_percent_critical[index]
-        return None
+        """Use a finite supplied percentage or a uniquely aligned finite sample."""
+        value = self.zeta_at_peak
+        if value is None:
+            index = self.peak_index
+            samples = self.roll_damping_percent_critical
+            if index is None or len(samples) != len(self.periods_s):
+                return None
+            value = samples[index]
+        try:
+            return finite("peak roll damping percent", value)
+        except (TypeError, ValueError):
+            return None
 
     class Config:
         arbitrary_types_allowed = True

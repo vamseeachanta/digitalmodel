@@ -1,4 +1,4 @@
-"""Embedded mooring runs keep their ``output:`` files under the run root (#1142).
+"""Embedded mooring and floating-wind runs keep their ``output:`` files under the run root (#1142).
 
 ``fowt-mooring`` resolved ``output.summary_json`` against the working folder,
 ``fpso-mooring-full`` its ``output:`` paths against the checkout root and
@@ -107,3 +107,50 @@ def test_rebase_keeps_absolute_paths_and_other_values(tmp_path):
 )
 def test_rebase_leaves_other_shapes_unchanged(cfg):
     assert _embedded_outputs(copy.deepcopy(cfg), cfg["basename"]) == cfg
+
+
+@pytest.mark.parametrize(("workflow", "key", "filename"), [
+    ("floating-wind-economics", "summary_json", "prior.json"),
+    ("floating-wind-economics", "data_sheet_html", "prior.html"),
+    ("floating-wind-sizing", "summary_json", "prior.json"),
+])
+def test_floating_wind_override_stays_in_each_run(
+    workflow, key, filename, tmp_path, monkeypatch
+):
+    import yaml
+
+    monkeypatch.chdir(tmp_path)
+    example = REPO_ROOT / "examples/workflows" / workflow / "input.yml"
+    cfg = yaml.safe_load(example.read_text(encoding="utf-8"))
+    cfg["output"] = {key: "fresh" + Path(filename).suffix}
+    prior = Path("scratch") / filename
+    prior.parent.mkdir()
+    prior.write_bytes(b"four")
+
+    envelope = run_workflow(
+        cfg=cfg, params={"output": {key: prior.as_posix()}}, verify_reproducible=True,
+    )
+
+    assert prior.read_bytes() == b"four"
+    assert _files(tmp_path) == [tmp_path / prior]
+    assert envelope.status == "ok", envelope.warnings
+    assert [item["basename"] for item in envelope.result["outputs"]] == [filename]
+    assert envelope.determinism["reproducible"] is True
+
+
+def test_wind_sheet_path_cannot_skip_text_validation(tmp_path, monkeypatch):
+    from pathlib import PurePosixPath
+
+    import yaml
+
+    monkeypatch.chdir(tmp_path)
+    example = REPO_ROOT / "examples/workflows/floating-wind-economics/input.yml"
+    cfg = yaml.safe_load(example.read_text(encoding="utf-8"))
+    prior = Path("prior.html")
+    prior.write_bytes(b"four")
+    cfg["output"] = {"data_sheet_html": PurePosixPath(prior)}
+
+    envelope = run_workflow(cfg=cfg)
+
+    assert prior.read_bytes() == b"four"
+    assert envelope.status == "error" and "data_sheet_html" in envelope.warnings[0]
