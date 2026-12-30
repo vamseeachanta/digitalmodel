@@ -86,10 +86,16 @@ def test_joint_lengths_checked_when_given():
     assert long_fj["within_validity"] is False
 
 
-@pytest.mark.parametrize("bad", [0.0, -1.0, math.nan, math.inf, True])
+@pytest.mark.parametrize("bad", [0.0, -1.0, math.nan, math.inf])
 def test_rejects_bad_strength(bad):
     with pytest.raises(ValueError):
         concrete_young_modulus_pa(bad)
+
+
+def test_rejects_boolean_strength():
+    # digitalmodel.common.validate refuses a non-real type with TypeError (#7793 follow-up).
+    with pytest.raises(TypeError):
+        concrete_young_modulus_pa(True)
 
 
 def test_case_helper_uses_the_ring_below_the_concrete():
