@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 
 from digitalmodel.marine_ops.installation.lift_case_screen import (
@@ -246,16 +248,144 @@ def test_case2_cannot_drop_a_sling_from_the_screen():
             screen_lift_cases(_table(PERTURB[2]), statics, limits)
 
 
-def test_slack_requires_more_than_ten_percent_of_static():
-    # #7825 case 1, sling 1 at 10% of 9 te. Equality stops the walk at Hs = 1 m.
-    cases = _table([((1, 105, 8), ("tension_kn", "sling1", "min", 0), 0.9)])
+@pytest.mark.parametrize("end", [0, 1])
+def test_slack_passes_at_ten_percent_of_static(end):
+    # DNV-RP-H103 (Feb 2014) §4.4.3.3 applied to #7825 case 1.
+    # 9 - 0.9 * 9 = 0.9 te, or 0.9 * 9.81 = 8.829 kN.
+    cases = _table([((1, 105, 8), ("tension_kn", "sling1", "min", end), 0.9)])
     result = screen_lift_cases(cases, STATICS_KN, LIMITS)
     check = result.case(1, 8, 105).checks["sling1_slack"]
     assert check.demand * G == pytest.approx(8.829)
     assert check.utilisation == pytest.approx(1)
-    assert not check.passed
-    assert result.groups[(8,)].allowable_hs == 0.75
-    assert not result.groups[(8,)].capped
+    assert check.passed
+    group = result.groups[(8,)]
+    assert group.per_check["sling1_slack"].first_failure_hs is None
+    assert group.allowable_hs == 2.0
+    assert group.capped
+
+
+def test_slack_uses_the_shared_relative_tolerance_for_a_minimum():
+    for offset, passes in [(-2e-9, False), (-5e-10, True), (2e-9, True)]:
+        cases = _table([((1, 105, 8), ("tension_kn", "sling1", "min", 0), 0.9 * (1 + offset))])
+        result = screen_lift_cases(cases, STATICS_KN, LIMITS)
+        assert result.case(1, 8, 105).checks["sling1_slack"].passed is passes
+        assert result.groups[(8,)].allowable_hs == (2.0 if passes else 0.75)
+
+
+def test_zero_slack_ratio_accepts_zero_but_rejects_negative_tension():
+    case = _base_case(1, 105, 8)
+    for tension, passes in [(0, True), (-1, False)]:
+        case["tension_kn"]["hook"]["min"] = [tension]
+        result = screen_lift_cases([case], STATICS_KN, LIMITS, slack_ratio=0)
+        check = result.cases[0].checks["hook_slack"]
+        assert check.passed is passes
+        assert check.utilisation == math.inf
+
+
+def test_numpy_integer_limits_do_not_overflow_before_the_tip_check():
+    case = _base_case(np.int64(1), np.uint16(105), np.int32(8))
+    case["tension_kn"]["sling1"]["min"] = np.array([10, 11], dtype=np.int16)
+    limits = replace(LIMITS, crane_swl_te=np.int8(80), hoist_factor=np.int8(2))
+    result = screen_lift_cases([case], STATICS_KN, limits)
+    tip = result.case(1, 8, 105).checks["tip_overload"]
+    # min(80 * 2, 1.4 * 32) = 44.8 te
+    assert tip.limit == pytest.approx(44.8)
+    assert tip.passed
+    assert result.groups[(8,)].capped
+
+
+BAD_NUMBERS = (
+    True, np.bool_(True), np.ma.masked, math.nan, math.inf, None,
+    timedelta(seconds=1), datetime(2020, 1, 1), np.timedelta64(1, "ns"),
+    np.datetime64(1, "ns"), 1 + 2j, np.complex128(1), "1", "1 kN",
+)
+
+
+@pytest.mark.parametrize("key", ["hmax", "ratio"])
+def test_hs_from_hmax_requires_real_inputs(key):
+    for bad in BAD_NUMBERS:
+        values = {"hmax": 2, "ratio": 2, key: bad}
+        with pytest.raises((TypeError, ValueError), match=key):
+            hs_from_hmax(**values)
+
+
+@pytest.mark.parametrize("key", ["hs", "tp", "heading", "statics"])
+def test_case_and_static_scalars_must_be_real(key):
+    case = _base_case(1, 105, 8)
+    statics = dict(STATICS_KN)
+    for bad in BAD_NUMBERS:
+        if key == "statics":
+            statics["sling1"] = bad
+        else:
+            case[key] = bad
+        with pytest.raises((TypeError, ValueError), match=key):
+            screen_lift_cases([case], statics, LIMITS)
+
+
+@pytest.mark.parametrize("force, gravity", [(math.ulp(0.0), G), (1e308, 0.1)])
+def test_static_tension_must_remain_finite_and_positive_in_te(force, gravity):
+    statics = {**STATICS_KN, "sling1": force}
+    with pytest.raises(ValueError, match="statics sling1"):
+        screen_lift_cases([_base_case(1, 105, 8)], statics, replace(LIMITS, g=gravity))
+
+
+@pytest.mark.parametrize("key, bad", [("hs", -1), ("tp", 0)])
+def test_wave_height_is_nonnegative_and_peak_period_positive(key, bad):
+    case = _base_case(1, 105, 8)
+    case[key] = bad
+    with pytest.raises(ValueError, match=key):
+        screen_lift_cases([case], STATICS_KN, LIMITS)
+
+
+@pytest.mark.parametrize("key", ["velocity_m_s", "off_lead_deg", "side_lead_deg", "sling1"])
+def test_extrema_require_flat_real_arrays(key):
+    case = _base_case(1, 105, 8)
+    for values in (
+        *([bad, 2] for bad in BAD_NUMBERS),
+        np.ma.array([1, 2], mask=[False, True]), [[1], [2]], "12", b"12", bytearray(b"12"),
+        {1: 2, 2: 3},
+    ):
+        if key == "sling1":
+            case["tension_kn"][key]["min"] = values
+        else:
+            case[key] = values
+        with pytest.raises(ValueError, match=key):
+            screen_lift_cases([case], STATICS_KN, LIMITS)
+
+
+@pytest.mark.parametrize("key", [
+    "hs", "tp", "heading", "tension_kn", "velocity_m_s", "off_lead_deg", "side_lead_deg",
+])
+def test_missing_column_or_none_names_the_field(key):
+    cases = _table()
+    for case in cases:
+        del case[key]
+    with pytest.raises(ValueError, match=key):
+        screen_lift_cases(cases, STATICS_KN, LIMITS)
+    for case in cases:
+        case[key] = None
+    with pytest.raises(ValueError, match=key):
+        screen_lift_cases(cases, STATICS_KN, LIMITS)
+
+
+def test_missing_tension_record_names_the_item():
+    case = _base_case(1, 105, 8)
+    for ends in (None, {}, {"min": [1, 2]}, {"min": None, "max": [3, 4]}):
+        case["tension_kn"]["sling1"] = ends
+        with pytest.raises(ValueError, match="sling1"):
+            screen_lift_cases([case], STATICS_KN, LIMITS)
+
+
+def test_sling_names_must_be_nonempty_strings():
+    for name in (True, None, "   "):
+        case = _base_case(1, 105, 8)
+        case["tension_kn"][name] = case["tension_kn"].pop("sling1")
+        statics = dict(STATICS_KN)
+        statics[name] = statics.pop("sling1")
+        swls = dict(LIMITS.sling_swl_te)
+        swls[name] = swls.pop("sling1")
+        with pytest.raises(ValueError, match="sling_swl_te"):
+            screen_lift_cases([case], statics, replace(LIMITS, sling_swl_te=swls))
 
 
 @pytest.mark.parametrize("key", ["velocity_m_s", "off_lead_deg", "side_lead_deg", "sling1"])

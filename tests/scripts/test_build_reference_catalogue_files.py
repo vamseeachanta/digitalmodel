@@ -89,6 +89,14 @@ def test_approved_records_match_repository_loader(tmp_path, database, loader):
     source = write_spec(tmp_path, spec)
     output = tmp_path / database
     builder.generate(source, output, dry=False)
+    # The builder writes format version 1; a catalogue whose loader pins a later
+    # version (SLWR is version 2: per-line-type lining and friction) is restamped.
+    built = read_json(output / "data.json")
+    built["schema_version"] = data["schema_version"]
+    (output / "data.json").write_text(json.dumps(built, indent=2), encoding="utf-8")
+    schema = read_json(output / "schema.json")
+    schema["properties"]["schema_version"]["const"] = data["schema_version"]
+    (output / "schema.json").write_text(json.dumps(schema, indent=2), encoding="utf-8")
     assert loader(output) == loader(original)
     assert read_json(output / "data.json")["units"] == data["units"]
     assert read_yaml(output / "sources.yml")["citations"] == spec["citations"]

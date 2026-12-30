@@ -1,0 +1,1 @@
+- The lift screen passes a minimum tension equal to 10% of static tension at the default slack ratio (DNV-RP-H103, February 2014, §4.4.3.3). It rejects missing fields and non-real readings and converts NumPy integer limits before multiplying them.
