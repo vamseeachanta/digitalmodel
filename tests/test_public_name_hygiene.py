@@ -26,6 +26,7 @@ RESTRICTED_HASHES = frozenset({
     "28e5a4ee543a9b61f2fd66b86982d883772021ee993211a145177a5e9b797f43",
     "283b78411df2113a33488285d63db0fe42e2048fdc57db3244112b72ecc79469",
     "59c28daef7df40a3ad997fe277e272b53bce9fd3086728a31a70c43c66e6ca37",
+    "c8ca92e73d0e9f249c3283cff8ef16d8d45da8f36cf289fd585b903f7cd5e7cb",
 })
 # Only compound names accept joining; unrelated symbol parts stay separate.
 JOINED_HASHES = {
@@ -142,6 +143,20 @@ def test_guard_ignores_foreign_git_bindings(tmp_path, monkeypatch, binding):
     assert inventories == [[".gitignore", "local.txt", "pending.txt", "shared.txt"]]
     assert os.environ == caller_env
     assert {path: path.read_bytes() for path in preserved} == before
+
+
+def test_assessment_identifier_in_path_and_log(tmp_path, monkeypatch):
+    # Stand in for the removed name only at the hash boundary. Exercise the
+    # real tokenisation and default restrictions without storing the name.
+    assessment = "c8ca92e73d0e9f249c3283cff8ef16d8d45da8f36cf289fd585b903f7cd5e7cb"
+    digest = _digest
+    monkeypatch.setitem(
+        globals(), "_digest", lambda word: assessment if word == b"samplelabel" else digest(word)
+    )
+    document = "reports/SampleLabel Piping Assessment.docx"
+    log = "consolidate_docs_log.txt"
+    (tmp_path / log).write_bytes(b"Moved: SAMPLELABEL Piping Assessment.docx\n")
+    assert _scan(tmp_path, [document, log]) == [(document, assessment), (log, assessment)]
 
 
 def test_scanner_checks_paths_and_separator_variants(tmp_path):

@@ -1,0 +1,1 @@
+- The public-name guard now detects the identifier from the assessment removed in #3516 in both file paths and text.
