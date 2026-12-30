@@ -1,0 +1,1 @@
+- `alt_fuel_ship_sizing.sail_forces`: `sail_forces_apparent` and `sail_forces_true` return the side force and heeling moment signed about the wind (positive to leeward, negative to windward) instead of as magnitudes, so a negative lift coefficient or a broad apparent wind angle no longer reads as a leeward force; module report revision I closes finding F5 (#7115).

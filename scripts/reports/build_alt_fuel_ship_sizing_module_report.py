@@ -98,6 +98,17 @@ CHANGES = [{
         "raised AttributeError; it now raises ValueError naming the section. The worked "
         "cases are unchanged."
     ),
+}, {
+    "revision": "I", "date": "2026-12-30",
+    "change": (
+        "Fixes F5 in sail_forces: sail_forces_apparent and sail_forces_true returned the side "
+        "force and heeling moment as magnitudes, so a side force towards the wind (a negative "
+        "lift coefficient, or a broad apparent wind angle where L cos(AWA) outweighs D sin(AWA)) "
+        "read as one to leeward. Both are now signed about the wind: positive to leeward, "
+        "negative to windward; angles are still folded to [0, 180] deg. With CL -1.0, CD 0.1, "
+        "100 m2, 1.225 kg/m3, 10 m/s at 60 deg the side force is -2532.059 N, worked by hand. "
+        "Every side force in the worked cases and the sweep is to leeward, so they are unchanged."
+    ),
 }]
 NIST_FLUID = ("NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, "
               "isobaric data at 0.101325 MPa, default reference state, ID {id}; read 2026-12-28")
@@ -287,7 +298,24 @@ def calculate():
         "wind_assist": wind_assist(af),
         "constants_review": constants_review(),
         "workflow": workflow(af),
+        "f5_side_sign": f5_side_sign(af),
     })
+
+
+# [H] synthetic F5 case: CL -1.0, CD 0.1, 100 m2, 1.225 kg/m3, AWS 10 m/s, AWA 60 deg, 30 m.
+F5_CASE = {"cl": -1.0, "cd": 0.1, "area_m2": 100.0, "air_density_kg_m3": 1.225,
+           "aws_mps": 10.0, "awa_deg": 60.0, "centre_of_effort_m": 30.0}
+
+
+def f5_side_sign(af):
+    """Revision I: a negative lift coefficient gives a windward (negative) side force."""
+    c = F5_CASE
+    polar = af.SailCoefficients.from_lists(
+        "synthetic rig", [0.0, 180.0], [c["cl"]] * 2, [c["cd"]] * 2, "synthetic F5 polar")
+    f = af.sail_forces_apparent(polar, c["area_m2"], c["aws_mps"], c["awa_deg"],
+                                c["air_density_kg_m3"], c["centre_of_effort_m"])
+    return {"inputs": c, "side_force_n": f.side_force_n, "heeling_moment_nm": f.heeling_moment_nm,
+            "thrust_n": f.thrust_n}
 
 
 def workflow(af):
@@ -435,6 +463,7 @@ def render(data):
     ts = data["trade_study"]
     wind = data["wind_assist"]
     wf = data["workflow"]
+    f5 = data["f5_side_sign"]
     wind_rows = "".join(
         f"<tr><td>{b['tws_mps']:g}</td><td>{b['twa_deg']:g}</td><td>{b['probability']:.2f}</td>"
         f"<td>{signed:.2f}</td><td>{b['thrust_kn']:.2f}</td><td>{b['power_saving_kw']:.3f}</td>"
@@ -489,7 +518,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s1">1. Summary</h2>
 <p><b>Wind assist at 12 kn.</b> Retain the full 500 kW calm-water demand for sizing. The assumed wind rose reduces mean shaft demand by {wind['expected_power_saving_kw']:.3f} kW ({100 * wind['saving_fraction']:.3f} %) to {wind['effective_shaft_power_kw']:.3f} kW [H, S]. Calm conditions and stowed operation still need the full power. Actual route savings are not established because measured winds and a validated device matrix are missing.</p>
 <p>A synthetic ship with 50 000 m<sup>3</sup> of enclosed volume and 30 000 m<sup>3</sup> of cargo space, 10 m draught and 15 m depth, has GT {c['gross_tonnage']:.2f} and NT {c['net_tonnage']:.2f} by ITC 1969 Annex I Regs 3 and 4; with 100 cabin and 200 other passengers NT is {p['net_tonnage']:.2f}; with 5 000 m<sup>3</sup> of cargo space and 4 m draught both Reg 4 floors govern and NT is 0.30 GT = {f['net_tonnage']:.2f} [H, S]. A synthetic 1 000 m<sup>2</sup> rig on a ship at 6 m/s in a 10 m/s beam true wind sees {aw['aws_mps']:.4f} m/s at {aw['awa_deg']:.4f} deg and gives {sf['thrust_n'] / 1e3:.3f} kN of thrust and {sf['side_force_n'] / 1e3:.3f} kN of side force [H, S]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-9 [T]. A synthetic LH2 fuel-cell ship with 950 kW shaft power and 100 kW hotel load burns {fc['fuel_mass_flow_kg_per_h']:.4f} kg/h at sea; over 200 nm at 10 kn, 24 h in port and 100 nm at 10 kn it needs {fco['required_fuel_mass_kg']:.3f} kg of LH2 and a {fco['gross_tank_volume_m3']:.3f} m<sup>3</sup> gross tank when sea BOG feeds the fuel cell (port BOG of {fco['bog_lost_kg']:.3f} kg is carried), and {fcl['required_fuel_mass_kg']:.3f} kg in {fcl['gross_tank_volume_m3']:.3f} m<sup>3</sup> when all BOG is vented [H, S]. The converged tank satisfies its own fixed point to 1e-9 [T]. These are concept estimates, not an admeasurement, a performance prediction or a tank design.</p>
-<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Revision B adds two more fixed defects in the fuel chain (F6, F7). Revision C adds <code>trade_study</code>: 950 kW at 10 kn scales by the cube law to {ts['cube_law_kw'][3]:.3f} kW at 12 kn, and a curve through (8 kn, 500 kW) and (12 kn, 1600 kW) gives {ts['curve_kw']:.3f} kW at 10 kn [H, S]. It fixes three more defects (F8 to F10); the one that misled was a 0 % fuel saving reported for a wind-assist case that had no no-wind case to compare with. Three findings stayed open, F3 to F5 (section 8). Revision D adds the wind calculation and addresses F11 and F12. Revision E fixes F4 and revision F fixes F3; F5 stays open. Revision G re-reads the twelve fuel constants from NIST: all agree within 0.1 % (Table 9), and F13 corrects three docstring statements. Revision H reviews the engine route <code>workflow</code>: on a 200 nm passage at 10 kn it returns the <code>size_fuel_chain</code> values ({wf['summary']['required_fuel_mass_kg']:.3f} kg) and a fuel cost of {wf['summary']['fuel_cost']:.3f} at 6 per kg [H, S]; it fixes F14 (the fuel price bypassed the numeric checks) and F15 (non-mapping sections).</p>
+<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Revision B adds two more fixed defects in the fuel chain (F6, F7). Revision C adds <code>trade_study</code>: 950 kW at 10 kn scales by the cube law to {ts['cube_law_kw'][3]:.3f} kW at 12 kn, and a curve through (8 kn, 500 kW) and (12 kn, 1600 kW) gives {ts['curve_kw']:.3f} kW at 10 kn [H, S]. It fixes three more defects (F8 to F10); the one that misled was a 0 % fuel saving reported for a wind-assist case that had no no-wind case to compare with. Three findings stayed open, F3 to F5 (section 8). Revision D adds the wind calculation and addresses F11 and F12. Revision E fixes F4 and revision F fixes F3; revision I fixes F5. Revision G re-reads the twelve fuel constants from NIST: all agree within 0.1 % (Table 9), and F13 corrects three docstring statements. Revision H reviews the engine route <code>workflow</code>: on a 200 nm passage at 10 kn it returns the <code>size_fuel_chain</code> values ({wf['summary']['required_fuel_mass_kg']:.3f} kg) and a fuel cost of {wf['summary']['fuel_cost']:.3f} at 6 per kg [H, S]; it fixes F14 (the fuel price bypassed the numeric checks) and F15 (non-mapping sections).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -555,7 +584,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F2, fixed.</b> <code>apparent_wind</code> and <code>sail_forces_apparent</code> passed NaN or infinite speeds, angles and centre-of-effort heights through to NaN or infinite forces; they now raise ValueError [S, T].</li>
 <li><b>F3, fixed (revision F).</b> <code>alt_fuel_ship_sizing.tonnage</code> accepted a draught above the moulded depth (the factor was then capped at 1), which the facade refuses as outside concept screening. The shared equations now raise ValueError for d &gt; D; the Reg 4 unity cap still applies for 0.75 D &lt; d &le; D (d = D = 12 m gives factor 1) [S, T].</li>
 <li><b>F4, fixed (revision E).</b> The volume and dimension inputs of <code>alt_fuel_ship_sizing.tonnage</code> accepted bools (True as 1 m<sup>3</sup>), and very large values returned inf or NaN where the facade refuses them as unrepresentable. The shared equations now raise ValueError for both [S, T].</li>
-<li><b>F5, open.</b> <code>SailCoefficients</code> allows a negative lift coefficient. Angles are folded to [0, 180] deg and the side force is reported as a magnitude, so the sign of the lift is not visible in the result [S].</li>
+<li><b>F5, fixed (revision I).</b> <code>SailCoefficients</code> allows a negative lift coefficient, and angles are folded to [0, 180] deg; the side force and heeling moment were reported as magnitudes, so a side force towards the wind read as one to leeward. Both are now signed about the wind: positive to leeward, negative to windward. With C<sub>L</sub> -1.0, C<sub>D</sub> 0.1, 100 m<sup>2</sup>, 1.225 kg/m<sup>3</sup> and 10 m/s at 60 deg, Y = -6125 cos 60&deg; + 612.5 sin 60&deg; = {f5['side_force_n']:.3f} N and the heeling moment at 30 m is {f5['heeling_moment_nm']:.3f} N m [H, S, T]. Which side of the ship the wind is on is still not reported.</li>
 <li><b>F6, fixed.</b> <code>cylindrical_tank_geometry</code> checked only for values at or below zero: a NaN volume or L/D gave a NaN tank, an infinite volume an infinite tank, and an infinite L/D a 0 m diameter with a NaN surface. Both inputs must now be finite and positive [S, T].</li>
 <li><b>F7, fixed.</b> <code>size_fuel_chain_voyage</code> and <code>size_fuel_chain</code> checked only for a negative fuel margin: a NaN or infinite margin ran the tank iteration to "did not converge" (RuntimeError) instead of naming the input. It now raises ValueError [S, T].</li>
 <li><b>F8, fixed.</b> <code>max_iterations</code> and <code>tolerance_kg</code> were not checked: zero or negative iterations raised "did not converge", 2.5 raised TypeError, and a negative or NaN tolerance could never be met. <code>max_iterations</code> must now be a positive integer and <code>tolerance_kg</code> positive and finite (<code>{esc(ts['f8_zero_iterations'])}</code>) [S, T].</li>
@@ -571,7 +600,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: certified admeasurement of V and Vc, exempted spaces, wind gradient and twist over the rig height, rig interaction, hull windage, leeway and the induced resistance of the side force.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Revision F moved the facade's draught-above-depth check into the shared tonnage equations, so both entry points refuse the same inputs. Revision G re-read the <code>constants</code> from NIST (Table 9). Revision H reviewed the engine route in <code>workflow</code> (F14, F15). The remaining review covers the sign convention in F5.</p>
+<p>Revision F moved the facade's draught-above-depth check into the shared tonnage equations, so both entry points refuse the same inputs. Revision G re-read the <code>constants</code> from NIST (Table 9). Revision H reviewed the engine route in <code>workflow</code> (F14, F15). Revision I signs the side force and heeling moment about the wind (F5); no finding remains open.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -595,13 +624,14 @@ The [module report](index.html) reviews the `tonnage`, `sail_forces`
 and `lh2_fuel_chain` modules of `{PACKAGE}`, works ITC 1969 gross and net
 tonnage (with passengers and with the Reg 4 floors), the sail forces of a
 synthetic rig and a three-leg LH2 voyage with port dwell by hand, and sweeps the
-true wind angle. Finding F5 remains open; revision E fixes F4 and revision F fixes F3.
+true wind angle. Revision E fixes F4, revision F fixes F3 and revision I fixes F5.
 Revision C adds the shaft power at speed of `trade_study`, worked by hand,
 and three more fixed defects (F8 to F10). Revision D adds `wind_assist`, a hand check
 of interpolation and wind-rose savings, and fixes F11 and F12. Revision G
 re-reads the twelve fuel constants from the NIST Chemistry WebBook (all within
 0.1 %) and fixes F13 in their docstrings. Revision H reviews `workflow`
-(the engine route) and fixes F14 and F15.
+(the engine route) and fixes F14 and F15. Revision I signs the side force
+and heeling moment about the wind (positive to leeward) and fixes F5.
 
 To rebuild from the repository root, run
 
