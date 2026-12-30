@@ -88,6 +88,16 @@ def plate_anchor_bearing_factor(plate_depth_m: float, plate_width_m: float) -> f
     return NC_STRIP * (1.0 + 0.987 * math.atan(min(ratio, DEEP_DEPTH_RATIO)))
 
 
+def _plate_area(width: float, length: float, supplied: float | None) -> float:
+    rectangle = width * length
+    if supplied is None:
+        return rectangle
+    area = positive("plate_area_m2", supplied)
+    if not within_limit(area, rectangle):
+        raise ValueError("plate_area_m2 must be finite, positive and at most plate_width_m times plate_length_m")
+    return area
+
+
 def plate_anchor_static_resistance(
     *,
     plate_width_m: float,
@@ -101,7 +111,7 @@ def plate_anchor_static_resistance(
     """Static resistance of a plate anchor in one clay layer, Eqs. (3.2) and (3.6).
 
     Domain: width WF > 0 and length LF > 0 with WF <= LF (to 1e-9); depth z > 0;
-    su,0 >= 0 and k >= 0 with su,0 + k z > 0; area > 0 (default WF * LF);
+    su,0 >= 0 and k >= 0 with su,0 + k z > 0; 0 < area <= WF * LF (default WF * LF);
     0 < eta <= 1. Each is a real finite scalar; booleans, NaN, None, text,
     complex, time values and arrays are refused.
     """
@@ -110,7 +120,7 @@ def plate_anchor_static_resistance(
     depth = positive("plate_depth_m", plate_depth_m)
     su0 = non_negative("su_seabed_kpa", su_seabed_kpa)
     k = non_negative("su_gradient_kpa_per_m", su_gradient_kpa_per_m)
-    area = width * length if plate_area_m2 is None else positive("plate_area_m2", plate_area_m2)
+    area = _plate_area(width, length, plate_area_m2)
     eta_value = in_range("eta", eta, 0.0, 1.0, low_inclusive=False)
     if not within_limit(width, length):
         raise ValueError(f"plate_width_m {width} must not exceed plate_length_m {length}: "
@@ -152,6 +162,9 @@ def _two_layer_profile(su_seabed_kpa, su_gradient_upper_kpa_per_m, layer_boundar
     z1 = positive("layer_boundary_depth_m", layer_boundary_depth_m)
     step = finite("su_step_kpa", su_step_kpa)
     k2 = non_negative("su_gradient_lower_kpa_per_m", su_gradient_lower_kpa_per_m)
+    # Both gradients are non-negative. The lower minimum can lie between slices.
+    if su0 + k1 * z1 + step < 0.0:
+        raise ValueError("su_step_kpa gives negative strength at the layer boundary")
     return su0, k1, z1, step, k2
 
 
@@ -169,7 +182,7 @@ def two_layer_su(
     """su at depth z >= 0 m of the two-layer profile of Eq. (3.5), kPa.
 
     su = su,0 + k1 z above z1; su,0 + k1 z1 + dsu + k2 (z - z1) from z1 down.
-    Domain: su,0, k1, k2 >= 0; z1 > 0; dsu any finite real.
+    Domain: su,0, k1, k2 >= 0; z1 > 0; finite dsu with su,0 + k1 z1 + dsu >= 0.
     """
     depth = non_negative("depth_m", depth_m)
     return _su_eq_3_5(depth, *_two_layer_profile(
@@ -186,8 +199,8 @@ def layered_su_mean(
 
     Domain: z_plate > 0 and WF > 0 m, plus the profile domain of ``two_layer_su``.
     Raises ValueError, naming the gap as not established, for a plate on the layer
-    boundary (to 1e-9 m; Sec. 3.2.4 gives b only for z_plate above or below z1), for
-    a Zone I that reaches above the seabed, and for a slice with su < 0.
+    boundary (to 1e-9 m; Sec. 3.2.4 gives b only for z_plate above or below z1) or for
+    a Zone I that reaches above the seabed.
     """
     depth = positive("plate_depth_m", plate_depth_m)
     width = positive("plate_width_m", plate_width_m)
@@ -203,13 +216,18 @@ def layered_su_mean(
     if depth - extent < -1e-9:
         raise ValueError(f"Zone I reaches {extent - depth:.3f} m above the seabed: su,mean "
                          "is not established for a plate this shallow in layered clay")
+
+    def slice_strength(z):
+        # Allow rounding in the offset and its addition or subtraction at plate depth.
+        if abs(z - z1) <= 4 * math.ulp(depth):
+            z = z1
+        return _su_eq_3_5(z, *profile)
+
     zone_i = zone_iii = 0.0
     for i, weight in enumerate(SLICE_WEIGHTS, start=1):
         offset = width / b * (2 * i - 1)
-        above = _su_eq_3_5(max(depth - offset, 0.0), *profile)
-        below = _su_eq_3_5(depth + offset, *profile)
-        if above < 0.0 or below < 0.0:
-            raise ValueError("su < 0 in a slice: su,mean is not established for this profile")
+        above = slice_strength(max(depth - offset, 0.0))
+        below = slice_strength(depth + offset)
         zone_i += weight * above
         zone_iii += weight * below
     mean = 0.5 * (zone_i + zone_iii)
@@ -241,7 +259,7 @@ def plate_anchor_static_resistance_layered(
     """
     width = positive("plate_width_m", plate_width_m)
     length = positive("plate_length_m", plate_length_m)
-    area = width * length if plate_area_m2 is None else positive("plate_area_m2", plate_area_m2)
+    area = _plate_area(width, length, plate_area_m2)
     eta_value = in_range("eta", eta, 0.0, 1.0, low_inclusive=False)
     if not within_limit(width, length):
         raise ValueError(f"plate_width_m {width} must not exceed plate_length_m {length}: "

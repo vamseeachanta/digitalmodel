@@ -22,13 +22,13 @@ from digitalmodel.hydrodynamics.passing_ship.force_time_history import (
     generate_time_history,
 )
 
-HULL = {"length": 200.0, "beam": 30.0, "draft": 12.0, "block_coefficient": 0.8}
+HULL = {"length": 200.0, "beam": 30.0, "draft": 12.0, "block_coefficient": 0.6}
 AXES = {"separations_m": [60.0], "speeds_ms": [3.0], "water_depths_m": [math.inf]}
 
 
 def _profile():
     return SimpleNamespace(
-        name="box", length_bp=200.0, beam=30.0, draft=12.0, block_coefficient=0.8
+        name="box", length_bp=200.0, beam=30.0, draft=12.0, block_coefficient=0.6
     )
 
 

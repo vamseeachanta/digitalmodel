@@ -2,8 +2,8 @@
   "schema_version": 1,
   "status": "PASS",
   "readiness": "ASSUMED_ANALYTICAL_ONLY",
-  "source_revision": "7ad84e0cafa0c840bf260f30b07f79779fe8b741",
-  "utility_sha256": "ec2e21b6d193a56b44c3ff02538c66361664d5e9e1918907107e452ccdf10f12",
+  "source_revision": "1da21aaa740eb9bddefdd1355cad605d16bdc862",
+  "utility_sha256": "270b39953464d604475513b0834ae34d99b50501e16e3e63ee260bd090d76caf",
   "counts": {
     "assumed_attempted": 4,
     "assumed_completed": 4,
@@ -161,8 +161,8 @@
     },
     "SCR_INTERFACE": {
       "path": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
-      "sha256": "cdb457d8ceef30dde8e0328c6b81a0b211797d1ddf8fabfd9f809d9f5103882d",
-      "bytes": 19382,
+      "sha256": "f4621f423097a621e73c449384492c97967b9282601d45271897b6d96d1d7e9a",
+      "bytes": 21766,
       "freshness": "Pinned bytes verified at replay; upstream freshness unverified"
     },
     "SLWR_INTERFACE": {
@@ -179,8 +179,8 @@
     },
     "WEIGHT_MAPPING": {
       "path": "src/digitalmodel/orcaflex/riser_config.py",
-      "sha256": "27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326",
-      "bytes": 19922,
+      "sha256": "8e7f7da59642a0a932e72423df37efdaa4bffe86f9fe31ca82e782614028b47f",
+      "bytes": 20063,
       "freshness": "Pinned bytes verified at replay; upstream freshness unverified"
     }
   },

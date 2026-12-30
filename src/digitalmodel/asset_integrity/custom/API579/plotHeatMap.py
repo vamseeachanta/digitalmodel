@@ -5,11 +5,12 @@ from bokeh.io import export_png, output_file, show
 from bokeh.models import (BasicTicker, ColorBar, ColumnDataSource,
                           LinearColorMapper, PrintfTickFormatter)
 from bokeh.plotting import figure
-from bokeh.sampledata.unemployment1948 import data
 from bokeh.transform import transform
 
 
 def plotHeatMap(TableDF, data):
+    if TableDF.empty:
+        raise ValueError("TableDF requires at least one cell")
     dataDF = TableDF.copy()
 # Data Transformation for the plot
     if not isinstance(dataDF.index[0],str):
@@ -17,8 +18,8 @@ def plotHeatMap(TableDF, data):
     if not isinstance(dataDF.columns[0],str):
         dataDF.columns = dataDF.columns.astype(str)
 
-    x_range=list(dataDF.index)
-    y_range=list(dataDF.columns)
+    x_range = list(dataDF.columns)
+    y_range = list(dataDF.index)
 
     output_file(data["FileName"] + '_HeatMap.html')
     dataDF.columns.name = data['Columns_Name']
@@ -34,7 +35,7 @@ def plotHeatMap(TableDF, data):
     colors = ["#75968f", "#a5bab7", "#c9d9d3", "#e2e2e2", "#dfccce", "#ddb7b1", "#cc7878", "#933b41", "#550b1d"]
     mapper = LinearColorMapper(palette=colors, low=df.data.min(), high=df.data.max())
 
-    p = figure(plot_width=800, plot_height=300, title=title,
+    p = figure(width=800, height=300, title=title,
             x_range=x_range, y_range=y_range,
             toolbar_location=None, tools="", x_axis_location="above")
 

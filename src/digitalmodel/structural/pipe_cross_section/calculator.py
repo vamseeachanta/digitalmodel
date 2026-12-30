@@ -40,7 +40,7 @@ from .models import (
 )
 
 
-@dataclass
+@dataclass(frozen=True)
 class PipeCrossSection:
     """
     Complete pipe cross-section with multiple coating layers.
@@ -79,12 +79,12 @@ class PipeCrossSection:
     seawater_density: float = 1025
     internal_contents: str = "air"
     internal_fluid_density: float = 0
-    layers: List[PipeLayer] = field(default_factory=list, init=False)
+    layers: tuple[PipeLayer, ...] = field(init=False)
 
     def __post_init__(self):
         """Validate the inputs, then build the layers."""
         self._validate_inputs()
-        self._build_layers()
+        object.__setattr__(self, "layers", self._build_layers())
 
     def _validate_inputs(self):
         """Reject geometry and densities that have no physical cross-section.
@@ -168,9 +168,9 @@ class PipeCrossSection:
             **kwargs
         )
 
-    def _build_layers(self):
+    def _build_layers(self) -> tuple[PipeLayer, ...]:
         """Construct all pipe layers from configuration."""
-        self.layers = []
+        layers = []
 
         # Steel pipe layer
         steel_id = self.steel_od_mm - 2 * self.steel_wt_mm
@@ -182,7 +182,7 @@ class PipeCrossSection:
             color="#708090",  # Slate gray
             coating_type=CoatingType.STEEL,
         )
-        self.layers.append(steel_layer)
+        layers.append(steel_layer)
 
         current_od = self.steel_od_mm
 
@@ -197,7 +197,7 @@ class PipeCrossSection:
                 color="#4169E1",  # Royal blue
                 coating_type=CoatingType.THREE_LPP,
             )
-            self.layers.append(lpp_layer)
+            layers.append(lpp_layer)
             current_od = lpp_od
 
         # Concrete weight coating layer (if present)
@@ -211,7 +211,8 @@ class PipeCrossSection:
                 color="#D2B48C",  # Tan
                 coating_type=CoatingType.CONCRETE,
             )
-            self.layers.append(concrete_layer)
+            layers.append(concrete_layer)
+        return tuple(layers)
 
     @property
     def steel_layer(self) -> PipeLayer:

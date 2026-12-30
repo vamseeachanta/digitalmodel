@@ -78,7 +78,7 @@ from digitalmodel.geotechnical.welch_reese_stiff_clay_py import (
     welch_reese_1972_stiff_clay_cyclic_py,
     welch_reese_1972_stiff_clay_static_py,
 )
-from digitalmodel.geotechnical.weak_rock_py import reese_1997_weak_rock_py
+from digitalmodel.geotechnical.weak_rock_py import K_RM_RANGE, reese_1997_weak_rock_py
 
 CASE_SCHEMA = "lateral-pile-case/1"
 _DATA = Path(__file__).resolve().parents[3] / "data" / "lateral_pile"
@@ -332,7 +332,7 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
         return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                             numerics, bool(spec["load_case"].get("cyclic", False)))
     if method == "reese_1997_weak_rock":
-        return _weak_rock_curves(soil["layers"], depths, float(geometry["diameter_m"]))
+        return _weak_rock_curves(soil["layers"], depths, geometry["diameter_m"])
     if method == "bhattacharya_2006_stiff_clay_cyclic":
         if not bool(spec["load_case"].get("cyclic", False)):
             raise ValueError(f"{method} is a cyclic curve; for static loading use "
@@ -387,20 +387,47 @@ PISA_NOT_ESTABLISHED = (
     "PISA distributed lateral load springs only and do not reproduce a PISA "
     "monopile analysis"
 )
-PISA_ALL_NOT_ESTABLISHED = (
-    "the four PISA components are solved together, but the calibrations are read "
-    "through OpenPile 1.0.3 and not from Byrne et al. (2020) or Burd et al. (2020); "
-    "no comparison with a published field test or 3D finite element benchmark is "
-    "made, and the relative-density calibration range is not established"
-)
+_PISA_ALL_COMMON = (
+    "Agreement with field tests is not established. The default solver uses an "
+    "Euler-Bernoulli beam and the PISA 1D model uses Timoshenko elements. "
+    "The calibration range is not enforced.")
+# Scope of a four-component run, by method: where its calibration was read and
+# which published response it has been compared with.
+PISA_ALL_NOT_ESTABLISHED = {
+    "pisa_cowden_clay_py": (
+        "All four components use the calibration from Byrne et al. (2020) Table 4. "
+        "No published pile response is compared. " + _PISA_ALL_COMMON),
+    "pisa_bothkennar_clay_py": (
+        "All four components use the Bothkennar calibration in Burd et al. (2020) Table 12 "
+        "(layered soils), matching OpenPile 1.0.3. No published pile response "
+        "is compared. " + _PISA_ALL_COMMON),
+    "pisa_dunkirk_sand_py": (
+        "All four components use the calibration from Burd et al. (2020) Table 6 "
+        "(marine sand). The default beam matches the 1D loads in Table 7 (piles C1 and C4, "
+        "DR 75 %) within 1.7 %. For C1 in homogeneous sand at DR 45% and 90%, "
+        "the 81-node benchmark gives lower H_sd and higher H_ult than the 3D finite element "
+        "loads in Burd et al. (2020) Table 2 (layered soils), both within 10%. "
+        + _PISA_ALL_COMMON),
+}
 
 
 def _layer_at(ordered: Sequence[Mapping[str, Any]], depth: float, method: str) -> Mapping[str, Any]:
-    layer = next((item for item in ordered
-                  if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
-    if layer is None:
-        raise ValueError(f"{method} layers do not cover depth {depth:g} m")
-    return layer
+    """Locate a finite nonnegative depth in a profile checked by _ordered_layers.
+
+    The method name selects the interface rule. Only PISA solver nodes and
+    midpoints allow two floating-point steps of roundoff at a layer bottom.
+    """
+    if not isinstance(method, str) or not method.strip():
+        raise ValueError("method must be a nonempty name")
+    depth = validate.non_negative("depth", depth)
+    for item in ordered:
+        top = validate.non_negative("top_m", item["top_m"])
+        bottom = validate.positive("bottom_m", item["bottom_m"])
+        if method in _PISA_INPUTS:
+            bottom += 2 * math.ulp(bottom)
+        if top <= depth <= bottom:
+            return item
+    raise ValueError(f"{method} layers do not cover depth {depth:g} m")
 
 
 def _effective_stress_kpa(ordered: Sequence[Mapping[str, Any]], depth: float) -> float:
@@ -548,10 +575,8 @@ def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple
 
     curves = []
     for depth in depths:
-        layer = next((item for item in ordered
-                      if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
-        if layer is None:
-            raise ValueError(f"{method} layers do not cover depth {depth:g} m")
+        layer = _layer_at(ordered, depth, method)
+        depth = min(depth, float(layer["bottom_m"]))
         if method in _PISA_CLAY:
             curves.append(_PISA_CLAY[method][0](depth_m=depth, su_kpa=float(layer["su_kpa"]),
                                               g0_kpa=float(layer["g0_kpa"]),
@@ -640,19 +665,42 @@ def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, 
 
     x_r is the depth below the mudline: every layer of this method is rock,
     so a soil overburden above the rock is not represented.
+
+    Accepted domain, checked with ``digitalmodel.common.validate`` before any
+    curve is built: ``diameter_m`` finite and positive; the layer bounds as
+    in ``_ordered_layers``; in every layer ``initial_modulus_kpa`` and
+    ``ucs_kpa`` finite and positive, ``rqd_percent`` in [0, 100] and ``k_rm``
+    in [0.00005, 0.0005]. ``depths`` is a possibly empty one-dimensional
+    sequence of finite, non-negative depths covered by the layers. A node
+    on an interface takes the upper layer. Booleans, masked values, NaN,
+    None, time values, complex values and text (including "5000") are refused.
     """
     method = "reese_1997_weak_rock"
+    diameter = validate.positive("geometry.diameter_m", diameter_m)
     ordered = _ordered_layers(layers, method)
-    for layer in ordered:
+    inputs = {}
+    for i, layer in enumerate(layers):
         missing = [name for name in _WEAK_ROCK_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        name = f"{method} layers[{i}]"
+        inputs[id(layer)] = {
+            "initial_modulus_kpa": validate.positive(f"{name}.initial_modulus_kpa",
+                                                     layer["initial_modulus_kpa"]),
+            "ucs_kpa": validate.positive(f"{name}.ucs_kpa", layer["ucs_kpa"]),
+            "rqd_percent": validate.in_range(f"{name}.rqd_percent", layer["rqd_percent"],
+                                             0.0, 100.0),
+            "k_rm": validate.in_range(f"{name}.k_rm", layer["k_rm"], *K_RM_RANGE),
+        }
+    # Compare nodes and layer bounds in the same precision at interfaces.
+    depths_m = validate.non_negative_values("depths", depths)
+    if depths_m.ndim != 1:
+        raise ValueError("depths must be one-dimensional")
     curves = []
-    for depth in depths:
+    for depth in depths_m:
         layer = _layer_at(ordered, depth, method)
-        curves.append(reese_1997_weak_rock_py(
-            depth_below_rock_m=depth, diameter_m=diameter_m,
-            **{name: float(layer[name]) for name in _WEAK_ROCK_INPUTS}))
+        curves.append(reese_1997_weak_rock_py(depth_below_rock_m=depth, diameter_m=diameter,
+                                              **inputs[id(layer)]))
     return tuple(curves)
 
 
@@ -709,12 +757,21 @@ def _reese_stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[
         missing = [name for name in _REESE_STIFF_CLAY_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        for name in ("su_kpa", "eps50", "a_s", "k_kn_m3"):
+            validate.positive(name, layer[name])
+        validate.non_negative("effective_unit_weight_kn_m3", layer["effective_unit_weight_kn_m3"])
     curves = []
     for depth in depths:
         layer = _layer_at(ordered, depth, method)
         soil = ReeseStiffClay(*(float(layer[name]) for name in _REESE_STIFF_CLAY_INPUTS))
+        # FHWA-SA-91-048 Eqs. 3.18-3.21 change branches at these displacements.
+        ay = soil.a_s * (soil.eps50 * diameter_m)
+        # Space points uniformly in sqrt(y) along the curved branches.
+        # 96 intervals resolve the layered 970 kN case to within 0.02%.
+        curved = (6 * ay * (i / 96)**2 for i in range(1, 96))
+        knots = tuple(sorted(set(grid).union((ay, 6 * ay, 18 * ay), curved)))
         curves.append(reese_1975_stiff_clay_static_py(
-            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=knots,
             average_su_kpa=_average_su_kpa(ordered, depth),
             effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
     return tuple(curves)
@@ -741,6 +798,10 @@ def _welch_reese_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float
         missing = [name for name in _WELCH_REESE_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        # Even layers between nodes contribute to integrated strength and stress.
+        validate.positive("su_kpa", layer["su_kpa"])
+        validate.positive("eps50", layer["eps50"])
+        validate.non_negative("effective_unit_weight_kn_m3", layer["effective_unit_weight_kn_m3"])
     curves = []
     for depth in depths:
         layer = _layer_at(ordered, depth, method)
@@ -891,6 +952,11 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     and bending-moment profiles at the solver nodes (``depths_m``,
     ``displacement_profile_m``, ``moment_profile_kn_m``).
 
+    Positive finite ``geometry.shear_rigidity_kn`` (kappa*G*A) selects Timoshenko.
+    Then ``element_rotation_rad`` gives independent midpoint section rotations,
+    head rotation extrapolates them and moments use EI times their gradient.
+    Otherwise the following Euler-Bernoulli conventions apply.
+
     Sign convention: z is downward from the mudline and y is positive in the
     direction of positive head shear. The profile moment is EI y'' (central
     difference at interior nodes).
@@ -938,6 +1004,9 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
             extra = {"moment_springs": moments,
                      "moment_scales_with_reaction": method == "pisa_dunkirk_sand_py",
                      "base_shear_spring": base_shear, "base_moment_spring": base_moment}
+    if "shear_rigidity_kn" in geometry:
+        extra["shear_rigidity_kn"] = validate.positive(
+            "geometry.shear_rigidity_kn", geometry["shear_rigidity_kn"])
     result = solve_lateral_pile(
         depths_m=depths, ei_kn_m2=ei, curves=curves,
         head_shear_kn=shear,
@@ -954,10 +1023,14 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     moments = ([0.0 - head_moment]
                + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2 for i in range(1, nodes - 1)]
                + [0.0 - result.base_moment_kn_m])
-    peak = max(range(nodes), key=lambda i: abs(moments[i]))
     # Second-order one-sided difference at the head (positive y in the load
     # direction, z downward): rotation dy/dz in rad.
     head_rotation = (-3.0 * y[0] + 4.0 * y[1] - y[2]) / (2.0 * h)
+    rotations = list(result.element_rotation_rad)
+    if rotations:
+        moments[1:-1] = [ei * (b - a) / h for a, b in zip(rotations, rotations[1:])]
+        head_rotation = (3 * rotations[0] - rotations[1]) / 2
+    peak = max(range(nodes), key=lambda i: abs(moments[i]))
     output: dict[str, Any] = {
         "case_id": spec.get("case_id", "lp-base"),
         "method": spec["soil"]["method"],
@@ -974,8 +1047,10 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
         "moment_profile_kn_m": moments,
         "numerics": numerics,
     }
+    if rotations:
+        output["element_rotation_rad"] = rotations
     if pisa:
-        rotations = [(b - a) / h for a, b in zip(y, y[1:])]
+        rotations = rotations or [(b - a) / h for a, b in zip(y, y[1:])]
         output |= {
             "pisa_components": components,
             "toe_displacement_m": y[-1],
@@ -985,7 +1060,7 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
             "soil_reaction_kn_m": list(result.soil_reaction_kn_m),
             "element_rotation_rad": rotations,
             "distributed_moment_kn_m_per_m": list(result.distributed_moment_kn_m_per_m),
-            "not_established": (PISA_ALL_NOT_ESTABLISHED if components == "all"
+            "not_established": (PISA_ALL_NOT_ESTABLISHED[method] if components == "all"
                                 else PISA_NOT_ESTABLISHED),
         }
     return output

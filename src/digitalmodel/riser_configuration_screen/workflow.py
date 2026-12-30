@@ -15,50 +15,53 @@ import hashlib
 import json
 import math
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 from digitalmodel.parametric.atlas import Axis
 from digitalmodel.parametric.generate import _grid_points
-from digitalmodel.riser_configuration_screen.static import lazy_wave_offsets, scr_offsets
+from digitalmodel.riser_configuration_screen.static import _number, _positive, lazy_wave_offsets, scr_offsets
 from digitalmodel.common.limits import within_limit
 
 FATIGUE_STATEMENT = "Fatigue damage and life are not computed here."
 AXES = {"hangoff_angle_deg", "buoyancy_factor", "sag_fraction", "hog_fraction"}
 
 
+def _sequence(values) -> bool:
+    return isinstance(values, Sequence) and not isinstance(values, (str, bytes)) and len(values) > 0
+
+
 def _validate(settings: dict) -> None:
     for name in ("water_depth_m", "submerged_weight_n_m", "grounded_length_m"):
-        value = float(settings[name])
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive")
+        _positive(settings, name)
     if settings["riser_type"] not in ("SCR", "SLWR"):
         raise ValueError("riser_type must be SCR or SLWR")
-    if not settings["offsets_m"]:
+    if not _sequence(settings["offsets_m"]):
         raise ValueError("offsets_m must contain finite excursions")
     for offset in settings["offsets_m"]:
         if isinstance(offset, dict) and set(offset) != {"x_m", "y_m"}:
             raise ValueError("horizontal excursions require x_m and y_m")
         values = offset.values() if isinstance(offset, dict) else [offset]
-        if any(not math.isfinite(float(v)) for v in values):
-            raise ValueError("offsets_m must contain finite excursions")
+        for value in values:
+            _number(value, "offsets_m")
     required = AXES if settings["riser_type"] == "SLWR" else {"hangoff_angle_deg"}
     if set(settings["axes"]) != required:
         raise ValueError("axes do not match the riser type")
     for values in settings["axes"].values():
-        if not values or any(not math.isfinite(float(v)) for v in values):
+        if not _sequence(values):
             raise ValueError("axes must contain finite grid values")
+        for value in values:
+            _number(value, "axes grid values")
     pipe = settings["pipe"]
     for name in ("outer_diameter_m", "wall_thickness_m", "youngs_modulus_pa", "yield_strength_pa"):
-        if not math.isfinite(float(pipe[name])) or float(pipe[name]) <= 0:
-            raise ValueError(f"pipe {name} must be finite and positive")
-    if 2 * pipe["wall_thickness_m"] >= pipe["outer_diameter_m"]:
+        _positive(pipe, name)
+    if 2 * float(pipe["wall_thickness_m"]) >= float(pipe["outer_diameter_m"]):
         raise ValueError("pipe wall must leave a positive bore")
     for name in ("internal_pressure_pa", "external_pressure_pa"):
-        if not math.isfinite(float(pipe[name])) or float(pipe[name]) < 0:
+        if _number(pipe[name], name) < 0:
             raise ValueError(f"pipe {name} must be finite and nonnegative")
     for name in ("max_top_tension_n", "min_bend_radius_m", "min_hog_clearance_m", "max_static_utilisation"):
-        if not math.isfinite(float(settings["constraints"][name])) or float(settings["constraints"][name]) <= 0:
-            raise ValueError(f"constraint {name} must be finite and positive")
+        _positive(settings["constraints"], name)
 
 
 def _utilisation(pipe: dict, configuration: dict, row: dict) -> float:
@@ -66,7 +69,9 @@ def _utilisation(pipe: dict, configuration: dict, row: dict) -> float:
     inner = outer - 2 * float(pipe["wall_thickness_m"])
     area = math.pi * (outer**2 - inner**2) / 4
     inside, outside = float(pipe["internal_pressure_pa"]), float(pipe["external_pressure_pa"])
-    pressure_force = math.pi * (inside * inner**2 - outside * outer**2) / 4
+    # Reference axial and hoop stresses to the same external pressure.
+    # Adding outside * steel area to wall force removes the hydrostatic shift.
+    pressure_force = math.pi * (inside - outside) * inner**2 / 4
     hoop = (inside - outside) * outer / (2 * float(pipe["wall_thickness_m"]))
     horizontal = row["horizontal_tension_n"]
     vertical = math.sqrt(max(0.0, row["top_tension_n"]**2 - horizontal**2))
@@ -76,7 +81,7 @@ def _utilisation(pipe: dict, configuration: dict, row: dict) -> float:
     maximum = 0.0
     for arc, _, _ in row["shape"]:
         buoyed_arc = 0.0 if start is None else min(length, max(0.0, arc - start))
-        factor = float(configuration.get("buoyancy_factor", 0.0))
+        factor = float(configuration["buoyancy_factor"]) if start is not None else 0.0
         force = vertical - weight * arc + weight * factor * buoyed_arc
         tension = math.hypot(horizontal, force)
         local_weight = weight * (1 - factor) if start is not None and start < arc < start + length else weight
@@ -103,7 +108,7 @@ def _limit(demand: float, capacity: float, unit: str = "1") -> dict:
 
 def _checks(configuration: dict, rows: list[dict], limits: dict, reason: str) -> dict:
     checks = {}
-    if "buoyancy_factor" in configuration:
+    if configuration["riser_type"] == "SLWR":
         checks["net_buoyancy"] = _constraint(float(configuration["buoyancy_factor"]) - 1.0)
         if float(configuration["buoyancy_factor"]) <= 1.0:
             checks["net_buoyancy"]["status"] = "violation"

@@ -300,7 +300,9 @@ def reference_class(
             excluded[rid] = "programme, not one campus"
         elif capex is None:
             excluded[rid] = "no stated investment"
-        elif mw is None or mw <= 0:
+        elif not math.isfinite(capex) or capex <= 0:
+            excluded[rid] = "investment must be positive and finite"
+        elif mw is None or not math.isfinite(mw) or mw <= 0:
             excluded[rid] = "no stated capacity"
         elif row.get("CAPEX_CURRENCY") != currency:
             excluded[rid] = f"investment in {row.get('CAPEX_CURRENCY')}"

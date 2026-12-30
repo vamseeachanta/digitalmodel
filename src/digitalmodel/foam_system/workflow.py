@@ -71,6 +71,7 @@ from __future__ import annotations
 
 import csv
 import math
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -146,6 +147,8 @@ def _screen(cfg: dict) -> dict:
     prop_summary = None
     if "proportioner" in settings:
         prop_cfg = _mapping(settings, "proportioner")
+        if prop_cfg.get("max_solution_flow_lpm") is None:
+            raise ValueError("foam_system_sizing proportioner.max_solution_flow_lpm is required")
         proportioner = Proportioner(
             min_solution_flow_lpm=_number(prop_cfg, "min_solution_flow_lpm", default=0.0),
             max_solution_flow_lpm=_number(
@@ -154,15 +157,26 @@ def _screen(cfg: dict) -> dict:
             max_concentrate_flow_lpm=_opt_float(prop_cfg, "max_concentrate_flow_lpm"),
             rated_concentration_percent=_opt_float(prop_cfg, "rated_concentration_percent"),
         )
-        if (proportioner.rated_concentration_percent is not None
-                and proportioner.rated_concentration_percent >= 100):
-            raise ValueError("proportioner.rated_concentration_percent must be in (0, 100)")
         prop_result = proportioner_check(
             proportioner,
             demand.design_solution_flow_lpm,
             concentrate.injection_rate_lpm,
             concentrate.concentration_percent,
         )
+        # The design flow bounds the maximum, but the smallest fire governs the minimum.
+        if policy == "max":
+            smallest = min(areas, key=lambda area: area.solution_flow_lpm)
+            flow = smallest.solution_flow_lpm + demand.hose_flow_lpm
+            minimum = proportioner.min_solution_flow_lpm
+            if flow < demand.design_solution_flow_lpm and not within_limit(minimum, flow):
+                message = (
+                    f"{smallest.name} solution flow {flow:g} L/min below "
+                    f"proportioner minimum {minimum:g} L/min"
+                )
+                prop_result = replace(
+                    prop_result, solution_flow_ok=False, ok=False,
+                    messages=(*prop_result.messages, message),
+                )
 
         messages = list(prop_result.messages)
         checks: dict[str, bool | None] = {
@@ -182,6 +196,8 @@ def _screen(cfg: dict) -> dict:
             "injection_rate_lpm": prop_result.injection_rate_lpm,
             "utilization_percent": prop_result.utilization_percent,
             **checks,
+            "concentration_percent": prop_result.concentration_percent,
+            "concentration_established": prop_result.concentration_established,
             "ok": None if prop_result.ok and None in checks.values() else prop_result.ok,
             "messages": messages,
         }
@@ -361,8 +377,16 @@ def _criteria(settings: dict) -> dict[str, FoamCriterion]:
             "foam_system_sizing criteria must be a non-empty mapping of "
             "criterion key -> {application_rate_lpm_per_m2, discharge_time_min, citation}"
         )
+    # Accepted keys: text only, as in criteria_library. YAML reads 1 and "1"
+    # as distinct keys; turning both into "1" would let a protected area that
+    # names one select the other (FIX 081 round 3).
     for key, item in table.items():
-        if not isinstance(key, str) or not key.strip():
+        if not isinstance(key, str):
+            raise ValueError(
+                f"foam_system_sizing criteria key must be text, got {key!r} "
+                f"({type(key).__name__}); quote it in YAML"
+            )
+        if not key.strip():
             raise ValueError("foam_system_sizing criteria keys must be non-empty strings")
         if key in criteria:
             raise ValueError(
@@ -372,18 +396,44 @@ def _criteria(settings: dict) -> dict[str, FoamCriterion]:
             )
         if not isinstance(item, dict):
             raise ValueError(f"foam_system_sizing criteria['{key}'] must be a mapping")
-        criteria[key] = FoamCriterion(
-            key=key,
-            application_rate_lpm_per_m2=_number(
-                item, "application_rate_lpm_per_m2",
-                f"criteria['{key}'].application_rate_lpm_per_m2",
-            ),
-            discharge_time_min=_number(
-                item, "discharge_time_min", f"criteria['{key}'].discharge_time_min"
-            ),
-            citation=_citation(item.get("citation"), f"criteria['{key}']"),
-        )
+        criteria[key] = _inline_criterion(key, item)
     return criteria
+
+
+_INLINE_FIELDS = frozenset({"application_rate_lpm_per_m2", "discharge_time_min", "citation",
+                            "minimum_flow_lpm", "key"})
+
+
+def _inline_criterion(key: Any, item: dict) -> FoamCriterion:
+    """One inline criterion; a field the criterion cannot hold is refused, not dropped.
+
+    ``minimum_flow_lpm`` (optional, default 0) carries a per-device minimum such
+    as the FSS Code monitor minimum. ``key``, when present (as written by
+    ``dataclasses.asdict``), must equal the mapping key. The numeric fields are
+    checked by ``FoamCriterion`` with ``digitalmodel.common.validate``.
+    """
+    label = f"criteria['{key}']"
+    unknown = sorted(str(name) for name in set(item) - _INLINE_FIELDS)
+    if unknown:
+        raise ValueError(f"foam_system_sizing {label} has unknown fields {unknown}")
+    if "key" in item and item["key"] != str(key):
+        raise ValueError(f"foam_system_sizing {label}.key {item['key']!r} differs from {str(key)!r}")
+    for name in ("application_rate_lpm_per_m2", "discharge_time_min"):
+        if item.get(name) is None:
+            raise ValueError(f"foam_system_sizing {label}.{name} is required")
+    minimum = item.get("minimum_flow_lpm", 0.0)
+    if minimum is None:
+        raise ValueError(f"foam_system_sizing {label}.minimum_flow_lpm must be a number, got None")
+    try:
+        return FoamCriterion(
+            key=str(key),
+            application_rate_lpm_per_m2=_number(item, "application_rate_lpm_per_m2", f"{label}.application_rate_lpm_per_m2"),
+            discharge_time_min=_number(item, "discharge_time_min", f"{label}.discharge_time_min"),
+            citation=_citation(item.get("citation"), label),
+            minimum_flow_lpm=minimum,
+        )
+    except TypeError as exc:
+        raise ValueError(f"foam_system_sizing {exc}") from exc
 
 
 def _citation(item: Any, label: str) -> Citation:
@@ -406,17 +456,30 @@ def _protected_area(
     item: dict[str, Any], index: int, criteria: dict[str, FoamCriterion]
 ) -> ProtectedArea:
     label = f"protected_areas[{index}]"
-    key = str(item.get("criterion", ""))
+    key = item.get("criterion")
+    if not isinstance(key, str):
+        raise ValueError(
+            f"foam_system_sizing {label}.criterion must be a text key, got {key!r}; "
+            "quote it in YAML"
+        )
     if key not in criteria:
         raise ValueError(
             f"foam_system_sizing {label}.criterion '{key}' not found in criteria table "
             f"(known: {sorted(criteria)})"
         )
-    return ProtectedArea(
-        name=str(item.get("name", f"area_{index + 1}")),
-        area_m2=_number(item, "area_m2", f"{label}.area_m2"),
-        criterion=criteria[key],
-    )
+    # Accepted domain: ``name`` omitted (then ``area_{index + 1}``) or
+    # non-blank text; ``area_m2`` a finite real > 0 checked by ProtectedArea
+    # with validate.positive. A null, blank or numeric name is refused, not
+    # turned into "None" or "12"; names that coincide (also with a generated
+    # one) are refused by foam_demand.
+    name = item["name"] if "name" in item else f"area_{index + 1}"
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(
+            f"foam_system_sizing {label}.name must be non-blank text, got {name!r}"
+        )
+    if item.get("area_m2") is None:
+        raise ValueError(f"foam_system_sizing {label}.area_m2 is required")
+    return ProtectedArea(name=name, area_m2=_number(item, "area_m2", f"{label}.area_m2"), criterion=criteria[key])
 
 
 def _hose_stream(item: dict[str, Any], index: int) -> HoseStream:
@@ -433,20 +496,27 @@ def _hose_stream(item: dict[str, Any], index: int) -> HoseStream:
     )
 
 
+def _node(item: dict, key: str, label: str, default: str | None = None) -> str:
+    value = item.get(key, default)
+    if value is None or isinstance(value, bool) or not str(value).strip():
+        raise ValueError(f"foam_system_sizing hydraulics.{label}.{key} requires a nonblank node")
+    return str(value)
+
+
 def _hydraulics(hyd_cfg: dict[str, Any]) -> HydraulicsResult:
     pump_cfg = hyd_cfg.get("pump")
     if not isinstance(pump_cfg, dict):
         raise ValueError("foam_system_sizing hydraulics.pump is required")
     pump = Pump(
-        node=str(pump_cfg.get("node", "PUMP")),
+        node=_node(pump_cfg, "node", "pump", default="PUMP"),
         rated_flow_lpm=_number(pump_cfg, "rated_flow_lpm", "hydraulics.pump.rated_flow_lpm"),
         rated_head_m=_number(pump_cfg, "rated_head_m", "hydraulics.pump.rated_head_m"),
         elevation_m=_number(pump_cfg, "elevation_m", default=0.0),
     )
     runs = [
         PipeRun(
-            from_node=str(item.get("from", "")),
-            to_node=str(item.get("to", "")),
+            from_node=_node(item, "from", f"runs[{i}]"),
+            to_node=_node(item, "to", f"runs[{i}]"),
             length_m=_number(item, "length_m", f"hydraulics.runs[{i}].length_m"),
             diameter_mm=_number(item, "diameter_mm", f"hydraulics.runs[{i}].diameter_mm"),
             equivalent_length_m=_number(item, "equivalent_length_m", default=0.0),
@@ -455,7 +525,7 @@ def _hydraulics(hyd_cfg: dict[str, Any]) -> HydraulicsResult:
     ]
     terminals = [
         Terminal(
-            node=str(item.get("node", "")),
+            node=_node(item, "node", f"terminals[{i}]"),
             flow_lpm=_number(item, "flow_lpm", f"hydraulics.terminals[{i}].flow_lpm"),
             required_pressure_bar=_number(
                 item, "required_pressure_bar",

@@ -1,0 +1,9 @@
+{
+  "name": "orcaflex_test_tools",
+  "need": "Use this when adding offline OrcaFlex model or thread checks or updating the helper evidence inventory.",
+  "replaces": "Writing repeated pytest setup, include assertions and fake models and hand-counting test dependency rows.",
+  "input": "A reviewed YAML manifest of include and thread contracts or test directory, import roots and evidence page.",
+  "output": "A parametrised pytest module or refreshed HTML test rows and counts.",
+  "example": "python scripts/reusable/orcaflex_test_tools.py generate examples/orcaflex_test_tools/contracts.yaml --dry",
+  "minutes_saved_per_use": 15
+}

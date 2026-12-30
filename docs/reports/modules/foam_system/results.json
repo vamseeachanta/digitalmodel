@@ -13,6 +13,7 @@
   "criteria_library": {
     "area_flow_lpm": 1950.0,
     "boolean_rate_refused_F9": true,
+    "coinciding_area_names_refused_F11": true,
     "duplicate_key_refused_F8": true,
     "keys": [
       "deck",
@@ -311,7 +312,9 @@
       "injection_lpm": 126.0,
       "proportioner": {
         "concentrate_flow_ok": true,
+        "concentration_established": true,
         "concentration_match_ok": true,
+        "concentration_percent": 3.0,
         "design_solution_flow_lpm": 4200.0,
         "injection_rate_lpm": 126.0,
         "messages": [
@@ -362,7 +365,9 @@
       "injection_lpm": 102.0,
       "proportioner": {
         "concentrate_flow_ok": true,
+        "concentration_established": true,
         "concentration_match_ok": true,
+        "concentration_percent": 3.0,
         "design_solution_flow_lpm": 3400.0,
         "injection_rate_lpm": 102.0,
         "messages": [],

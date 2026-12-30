@@ -1,0 +1,1 @@
+- `BasicStatistics.get_histograms` refuses a NaN or infinite sample, naming its index, instead of letting numpy.histogram drop it from the counts (#6339).

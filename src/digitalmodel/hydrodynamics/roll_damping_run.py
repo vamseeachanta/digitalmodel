@@ -95,7 +95,7 @@ def run(
     2 sqrt(C44 (I44 + A44)) follows Kim et al. (2015), eq. 9, p. 462.
     The signed pressure term can oppose the normal force.
     """
-    if source.resolve() == output.resolve():
+    if source.resolve() == output.resolve() or (output.exists() and output.samefile(source)):
         raise ValueError("input and output paths must differ")
     try:
         data = YAML(typ="safe").load(source.read_text(encoding="utf-8"))

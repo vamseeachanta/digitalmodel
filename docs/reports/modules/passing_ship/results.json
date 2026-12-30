@@ -10,15 +10,17 @@
     "finite_depth_m": 12,
     "moored": {
       "beam_m": 20,
-      "block_coefficient": 0.8,
+      "block_coefficient": 0.5333333333333333,
       "draft_m": 8,
-      "length_m": 160
+      "length_m": 160,
+      "midship_coefficient": 0.8
     },
     "passing": {
       "beam_m": 15,
-      "block_coefficient": 0.8,
+      "block_coefficient": 0.5333333333333333,
       "draft_m": 6,
-      "length_m": 120
+      "length_m": 120,
+      "midship_coefficient": 0.8
     },
     "separation_m": 48,
     "separation_sweep_m": [
