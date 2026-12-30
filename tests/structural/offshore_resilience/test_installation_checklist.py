@@ -179,3 +179,40 @@ class TestInstallationChecklistSummary:
         for item in cl.items:
             item.set_value((item.min_value + item.max_value) / 2.0)
         assert cl.is_complete is True
+
+
+def test_jacket_installation_damage_must_be_below_budget():
+    checklist = build_wind_foundation_checklist(FoundationType.JACKET)
+    damage = next(item for item in checklist.items if item.category == "construction_fatigue")
+    damage.set_value(0.04999)
+    assert damage.status == ChecklistStatus.PASS
+    # Equality includes roundoff under the shared limit comparison.
+    for value in (0.05, 0.05 * (1 - 1e-12)):
+        damage.set_value(value)
+        assert damage.status == ChecklistStatus.FAIL
+
+
+def test_jacket_missing_damage_budget_cannot_complete_checklist():
+    checklist = build_wind_foundation_checklist(FoundationType.JACKET)
+    for item in checklist.items:
+        item.set_value(item.min_value)
+    assert checklist.is_complete
+    damage = next(item for item in checklist.items if item.category == "construction_fatigue")
+    damage.max_value = float("nan")
+    damage.set_value(0.08)
+    assert damage.status == ChecklistStatus.FAIL
+    assert not checklist.is_complete
+
+
+def test_exclusive_checklist_requires_finite_reading_and_bounds():
+    import numpy as np
+
+    for bad in (np.nan, np.inf, -np.inf, None, True, np.bool_(True), np.ma.masked,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        for low, value, high in ((0, 0.08, bad), (bad, 1, 2), (0, bad, 2)):
+            item = ChecklistItem("test", "damage", "Damage", low, high, "-", max_exclusive=True)
+            item.set_value(value)
+            assert item.status == ChecklistStatus.FAIL
+    item = ChecklistItem("test", "damage", "Damage", 0, 2, "-", max_exclusive=True)
+    item.set_value(np.int32(1))
+    assert item.status == ChecklistStatus.PASS
