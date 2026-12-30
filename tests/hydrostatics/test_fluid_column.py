@@ -237,11 +237,8 @@ class TestSeabedPressure:
             with pytest.raises(ValueError, match="surface_pressure"):
                 seabed_pressure(1025.0, 100.0, surface_pressure=surface)
 
-    # Closing round of #6557: with warnings at their default (here ignored),
-    # the object-to-float cast keeps only the real part of a categorical
-    # complex cell: before the fix the check returned 101325.0 for a zero
-    # imaginary part (numpy 1.26), and for an infinite one too (numpy 1.23).
-    # The cell is converted before the complex check, so it is refused there.
+    # np.ndim identifies a Series as a non-scalar cell even at length one.
+    # Reject it before the float cast can discard the imaginary part.
     @pytest.mark.parametrize(
         "imag", [0.0, np.inf, np.nan], ids=["zero-imag", "inf-imag", "nan-imag"]
     )
