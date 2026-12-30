@@ -68,7 +68,12 @@ def _construct_native_null(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> An
     return "" if value == "" else None
 
 
-OrcaFlexLoader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
+class _GeneratedModelLoader(_SpecLoader):
+    """Use specification number rules with native blank and default scalars."""
+
+
+for _loader in (OrcaFlexLoader, _GeneratedModelLoader):
+    _loader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
 
 
 class OrcaFlexDumper(NoAliasSafeDumper):

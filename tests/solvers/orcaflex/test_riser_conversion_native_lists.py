@@ -18,6 +18,7 @@ import pytest
 import yaml
 
 from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
+from digitalmodel.solvers.orcaflex.modular_generator.extractor import GeneratedModelExtractor
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 from digitalmodel.solvers.orcaflex.spec_upgrader import DetectedModelType, upgrade_spec
 from digitalmodel.solvers.orcaflex.yaml_utils import load_yaml_document
@@ -154,6 +155,32 @@ def test_time_form_axial_drag_rejected_at_load(tmp_path, token, encoding):
     source.write_text("# A01 – axial drag\n" + text, encoding=encoding)
     with pytest.raises(ValueError, match="time-form"):
         load_yaml_document(source)
+
+
+@pytest.mark.parametrize("token", ["12:30:00", "1:02.5", "!!int 1:02"])
+def test_generated_riser_rejects_time_form_axial_drag(tmp_path, token):
+    spec = _spec("a01_catenary_riser")
+    spec["generic"]["line_types"][0]["properties"].update(Cd=1.1, CdAxial=0.04)
+    model = tmp_path / "generic"
+    _generated(spec, model)
+    objects = model / "includes/20_generic_objects.yml"
+    text = objects.read_text(encoding="utf-8").replace(
+        "RestartStateRecordingTest: ''", "RestartStateRecordingTest:"
+    )
+    objects.write_text(text, encoding="utf-8")
+    master = model / "master.yml"
+    extracted = GeneratedModelExtractor(master).extract()
+    general = extracted["generic"]["general_properties"]
+    assert general["RestartStateRecordingTest"] == ""
+    assert general["StartTime"] is None
+    upgraded = upgrade_spec(extracted, DetectedModelType.RISER)
+    emitted = _generated(upgraded, tmp_path / "riser")["20_generic_objects.yml"]
+    assert emitted["LineTypes"][0]["Cd"] == [1.1, None, 0.04]
+    assert "CdAxial" not in emitted["LineTypes"][0]
+
+    objects.write_text(text.replace("CdAxial: 0.04", f"CdAxial: {token}"), encoding="utf-8")
+    with pytest.raises(ValueError, match="time-form"):
+        GeneratedModelExtractor(master).extract()
 
 
 def test_legacy_axial_drag_cannot_hide_a_boolean_native_cell():
