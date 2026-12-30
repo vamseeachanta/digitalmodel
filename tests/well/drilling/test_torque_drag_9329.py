@@ -477,11 +477,24 @@ def test_angle_between_identical_tangents_is_exactly_zero():
 def test_adaptive_quadrature_stops_at_the_integrand_rounding_floor(monkeypatch):
     # Top element of [(0, 0.1, 30), (30, 0.2, 30)] at 10 m elements. With the
     # acos dogleg (0.0005817764174273226 rad, off by 1.6e-10 relative) the
-    # in-plane load cancels to about 1e-5 N/rad against terms of thousands,
-    # so a purely relative 1e-13 test never held and the recursion ran to
-    # 2**30 calls. The accurate dogleg gives 1.429253444689 N.
+    # in-plane load at the element top, Q(0) = f_top*delta + W*n0_z (load per
+    # radian times the dogleg), cancels to about -1.3e-5 N (-0.02245 N/rad)
+    # against terms of thousands of newtons, so a purely relative 1e-13 test
+    # never held and the recursion ran to 2**30 calls. The accurate dogleg
+    # gives 1.429253444689 N.
     ta = (0.0015114987028135175, 0.0008726641829491543, 0.9999984769132877)
     tb = (0.0020153308079483645, 0.0011635517844751342, 0.9999972922908238)
+    weight, f_top = 2456.687898089172, 7370.037502037677
+    d = torque_drag._angle(ta, tb)
+    n0_z = (tb[2] - math.cos(d) * ta[2]) / math.sin(d)
+    q_top = f_top * d + weight * n0_z
+    assert q_top == pytest.approx(-1.3062e-5, rel=1e-3)
+    assert q_top / d == pytest.approx(-0.022452, rel=1e-3)
+    # Independent planar form: D = 0.1 deg / 3 per element, W = 2900 N buoyed.
+    dp = math.radians(0.1) / 3.0
+    wp = 2900.0 * (1.0 - 1200.0 / 7850.0)
+    fp = wp * (math.sin(6.0 * dp) - math.sin(3.0 * dp)) / dp
+    assert fp * dp - wp * math.sin(3.0 * dp) == pytest.approx(q_top, rel=1e-3)
     calls = []
     original = torque_drag._adaptive
 
@@ -493,9 +506,7 @@ def test_adaptive_quadrature_stops_at_the_integrand_rounding_floor(monkeypatch):
     monkeypatch.setattr(torque_drag, "_adaptive", counted)
     for delta in (0.0005817764174273226, torque_drag._angle(ta, tb)):
         calls.clear()
-        value = torque_drag._rotating_normal(
-            ta, tb, delta, 2456.687898089172, 7370.037502037677, 0.0
-        )
+        value = torque_drag._rotating_normal(ta, tb, delta, weight, f_top, 0.0)
         assert value == pytest.approx(1.429253444689, rel=1e-8)
 
 
