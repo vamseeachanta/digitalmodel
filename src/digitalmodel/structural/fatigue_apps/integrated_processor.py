@@ -5,7 +5,10 @@ Processes 4 vessel configurations with complete fatigue life estimation
 """
 
 import os
+import re
 import sys
+from math import fsum, isclose
+from numbers import Integral
 import pandas as pd
 import numpy as np
 from pathlib import Path
@@ -18,7 +21,7 @@ from datetime import datetime
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
 # Import existing modules
-from digitalmodel.common.validate import finite, in_range, non_negative, positive
+from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive, real
 from digitalmodel.structural.fatigue_apps.rainflow_counter import RainflowCounter
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator, SNCurveParameters
@@ -65,6 +68,25 @@ def _validate_condition(condition):
     finite("wave_dir", condition.wave_dir)
 
 
+def _select_conditions(conditions, max_conditions):
+    if max_conditions is not None and (
+        isinstance(max_conditions, bool) or not isinstance(max_conditions, Integral) or max_conditions < 1
+    ):
+        raise ValueError("max_conditions must be a positive integer or None")
+    return conditions[:max_conditions]
+
+
+def _validate_batch(struts, conditions):
+    if len(set(struts)) != len(struts):
+        raise ValueError("Duplicate strut numbers would count the same damage twice")
+    if not conditions:
+        raise ValueError("Fatigue conditions cannot be empty")
+    # Subsets are allowed, but mutually exclusive states cannot exceed a year.
+    total = fsum(in_range("occurrence", c.occurrence, 0, 100) for c in conditions)
+    if total > 100 and not isclose(total, 100):
+        raise ValueError("Total occurrence exceeds 100%")
+
+
 class ProductionDataHandler:
     """Handles production data loading and processing"""
     
@@ -86,6 +108,8 @@ class ProductionDataHandler:
         else:
             self.base_path = Path(base_path)
         
+        if not isinstance(sample_timesteps, Integral) or sample_timesteps < 2:
+            raise ValueError("sample_timesteps must be an integer of at least 2")
         self.sample_timesteps = sample_timesteps
         
         # Define configurations with operational weights
@@ -169,11 +193,15 @@ class ProductionDataHandler:
                 time_data = time_data[:self.sample_timesteps]
                 tension_data = tension_data[:self.sample_timesteps]
             
-            return time_data, tension_data
-            
         except Exception as e:
             logger.error(f"Error loading {file_path}: {e}")
             return np.array([]), np.array([])
+
+        # Legacy headers omit the unit. Explicit force units must match the kN table.
+        unit = re.search(r"[(\[]([^()\[\]]+)[)\]]\s*$|(?:^|[ _])([mkM]?N|lbf|kips?)\s*$", tension_col)
+        if unit and (unit[1] or unit[2]).strip() != "kN":
+            raise ValueError(f"Expected tension in kN, got {tension_col!r}")
+        return time_data, finite_values("tension", tension_data)
 
 class IntegratedFatigueProcessor:
     """Integrated processor with rainflow counting and fatigue damage calculation"""
@@ -212,12 +240,12 @@ class IntegratedFatigueProcessor:
         for _, row in df.iterrows():
             conditions.append(FatigueCondition(
                 id=int(row.get('Row', len(conditions) + 1)),
-                wind_speed=float(row.get('Wind Speed (m/s)', 5.0)),
-                wind_dir=float(row.get('Wind Dir (°)', 0.0)),
-                hs=float(row.get('Hs (m)', 0.15)),
-                tp=float(row.get('Tp (s)', 2.0)),
-                wave_dir=float(row.get('Wave Dir (°)', 0.0)),
-                occurrence=float(row.get('Occurrence (%)', 1.0))
+                wind_speed=finite("Wind Speed", row.get('Wind Speed (m/s)', 5.0)),
+                wind_dir=finite("Wind Dir", row.get('Wind Dir (°)', 0.0)),
+                hs=finite("Hs", row.get('Hs (m)', 0.15)),
+                tp=finite("Tp", row.get('Tp (s)', 2.0)),
+                wave_dir=finite("Wave Dir", row.get('Wave Dir (°)', 0.0)),
+                occurrence=finite("Occurrence", row.get('Occurrence (%)', 1.0))
             ))
         
         return conditions
@@ -388,10 +416,25 @@ def _overall_life(summaries, missing=()):
         logger.warning("Overall fatigue life withheld: %d missing contribution(s): %s",
                        len(gaps), ", ".join(map(str, gaps)))
         return None
+    if not summaries:
+        return None
+    struts = next(iter(summaries.values()))["strut_lives"].keys()
+    if not struts or any(s["strut_lives"].keys() != struts for s in summaries.values()):
+        return None
+    weights = [in_range("weight_pct", s["weight_pct"], 0, 100) for s in summaries.values()]
+    total = fsum(weights)
+    if not isclose(total, 100):
+        if total < 100:  # The CLI can select a subset of configurations.
+            logger.warning("Overall fatigue life withheld: weights cover %g%%", total)
+            return None
+        raise ValueError("Configuration weights exceed 100%")
     damages = {}
-    for summary in summaries.values():
-        weight = in_range("weight_pct", summary["weight_pct"], 0, 100) / 100
+    for summary, weight_pct in zip(summaries.values(), weights):
+        weight = weight_pct / 100
         for strut, life in summary["strut_lives"].items():
+            life = real("strut life", life)
+            if not life > 0:  # Positive infinity represents measured zero damage.
+                raise ValueError("strut life must be positive")
             damages[strut] = damages.get(strut, 0.0) + weight / life
     worst = max(damages.values(), default=0.0)
     return 1.0 / worst if worst else float("inf")
@@ -415,6 +458,8 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
         processor = IntegratedFatigueProcessor(ProductionDataHandler(base_path=data_path, sample_timesteps=1000),
                                                stress_table_path=stress_table_path)
     data_handler = processor.data_handler
+    conditions = _select_conditions(processor.fatigue_conditions, max_conditions)
+    _validate_batch(strut_nums, conditions)
     
     # Create output directories
     output_base = Path(output_path)
@@ -447,7 +492,7 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
         config_missing = []
         
         # Process fatigue conditions
-        for condition in processor.fatigue_conditions[:max_conditions]:
+        for condition in conditions:
             # Process struts
             for strut_num in strut_nums:
                 logger.info(f"  Processing FC{condition.id:03d} - Strut{strut_num}")

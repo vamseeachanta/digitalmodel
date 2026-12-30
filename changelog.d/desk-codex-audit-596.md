@@ -1,0 +1,1 @@
+- Reject incompatible strut tension units, invalid samples and double-counted fatigue exposure. Withhold overall life when strut histories are incomplete and reject invalid configuration weights or lives.
