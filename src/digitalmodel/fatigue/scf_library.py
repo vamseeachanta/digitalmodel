@@ -107,15 +107,35 @@ class SCFResult(BaseModel):
 
     Attributes
     ----------
-    scf_chord : float — SCF at the chord side
-    scf_brace : float — SCF at the brace side
-    governing : float — max(scf_chord, scf_brace)
+    scf_chord : float — SCF at the chord side, finite and positive
+    scf_brace : float — SCF at the brace side, finite and positive
+    governing : float — always recomputed as max(scf_chord, scf_brace); a
+        supplied value must be a finite nonnegative real and is not kept
     method : str — description of the method used
+
+    Both components are checked before the maximum, because ``max`` drops a
+    NaN in its second argument and would return the other side alone.
     """
     scf_chord: float
     scf_brace: float
     governing: float = 0.0
     method: str = ""
+
+    @field_validator("scf_chord", "scf_brace", mode="before")
+    @classmethod
+    def _positive_component(cls, value: object, info: ValidationInfo) -> float:
+        try:
+            return _v.positive(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @field_validator("governing", mode="before")
+    @classmethod
+    def _supplied_governing(cls, value: object, info: ValidationInfo) -> float:
+        try:
+            return _v.non_negative(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     def model_post_init(self, __context: object) -> None:
         self.governing = max(self.scf_chord, self.scf_brace)

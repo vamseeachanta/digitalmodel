@@ -245,6 +245,37 @@ def test_governing_is_largest_component():
     assert scf.SCFResult(scf_chord=5.2, scf_brace=3.2, governing=1).governing == 5.2
 
 
+@pytest.mark.parametrize("field", ["scf_chord", "scf_brace"])
+@pytest.mark.parametrize(
+    "value",
+    [float("nan"), math.inf, None, True, np.bool_(True), 0, -1.0, 1 + 0j,
+     np.timedelta64(2, "s"), np.ma.masked, "2.0"],
+)
+def test_governing_needs_both_valid_components(field, value):
+    # Review r8 point 1: max(2.249, nan) is 2.249 but max(1.838, nan) is 1.838,
+    # so a missing brace factor could replace the governing 2.249 by 1.838.
+    row = scf.efthymiou_ty_ipb(scf.TubularJointGeometry(D=1000, T=50, d=500, t=25)).model_dump()
+    assert row["governing"] == max(row["scf_chord"], row["scf_brace"])
+    row[field] = value
+    with pytest.raises(ValueError):
+        scf.SCFResult(**row)
+    row.pop("governing")
+    with pytest.raises(ValueError):
+        scf.SCFResult(**row)
+
+
+@pytest.mark.parametrize("value", [float("nan"), True, None, -1.0, "2"])
+def test_supplied_governing_must_be_a_number(value):
+    with pytest.raises(ValueError):
+        scf.SCFResult(scf_chord=5.2, scf_brace=3.2, governing=value)
+
+
+def test_governing_accepts_numpy_integer_components():
+    result = scf.SCFResult(scf_chord=np.int32(5), scf_brace=np.float32(3.5))
+    assert result.governing == 5.0
+    assert type(result.governing) is float
+
+
 def test_joint_reference_is_the_1988_conference():
     assert "Offshore Tubular Joints" in scf.__doc__
     assert "OTC 4829" not in inspect.getsource(scf)
