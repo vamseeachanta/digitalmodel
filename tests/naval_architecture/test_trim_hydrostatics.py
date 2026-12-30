@@ -642,6 +642,41 @@ def test_refined_bottom_patch_keeps_the_displacement(seed):
     assert [r.displacement_t for r in rows] == pytest.approx([6150, 10250, 14350])
 
 
+@pytest.mark.parametrize("angle, fractions", [
+    (0, (1 / 3,)),
+    (0, (1 / 3, 2 / 3)),
+    (0, (1365 / 4096,)),  # Exactly representable before decimal rounding.
+    (5, (0.5,)),
+    (15, (0.5,)),
+    (45, (0.5,)),
+])
+def test_refined_oblique_diagonal_preserves_displacement(angle, fractions):
+    hull = _box(0, 100, -10, 10, 0, 10)
+    a, b, c = hull[0]
+    interior = [tuple(x + t * (y - x) for x, y in zip(a, c)) for t in fractions]
+    points = [a, *interior, c]
+    hull[:1] = [(p, b, q) for p, q in zip(points, points[1:])]
+    cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    mesh = [
+        tuple((cos * x - sin * y, sin * x + cos * y, z) for x, y, z in tri)
+        for tri in hull
+    ]
+    # Rotating about the vertical preserves the 100 m by 20 m waterplane.
+    result = hydrostatics_at(mesh, draft_m=np.int32(5))
+    assert result.displacement_t == pytest.approx(100 * 20 * 5 * 1.025)
+
+
+def test_refined_diagonal_beyond_rounding_error_is_open():
+    hull = _box(0, 100, -10, 10, 0, 10)
+    a, b, c = hull[0]
+    # At x = 50 the diagonal has y = 0. A two-unit gap exceeds the
+    # one-unit y allowance plus the 20/100 unit from x uncertainty.
+    m = (50, 2e-9, 0)
+    hull[:1] = [(a, b, m), (m, b, c)]
+    with pytest.raises(ValueError, match="open edge"):
+        hydrostatics_at(hull, draft_m=5)
+
+
 def test_unmatched_bottom_edge_refuses_hydrostatics():
     hull = _box(0, 100, -10, 10, 1, 11)
     with pytest.raises(ValueError, match="open edge"):

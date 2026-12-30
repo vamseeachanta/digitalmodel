@@ -55,10 +55,10 @@ from __future__ import annotations
 
 import math
 import re
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
-from fractions import Fraction
-from operator import index
+from operator import index, itemgetter
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Tuple
 
@@ -315,8 +315,9 @@ def orient_consistently(
     faces can join separate hulls. Follow only two-face edges and require each
     hull to contribute one opposite pair at every contact it touches.
     Match collinear subdivisions of every edge, contact edges included, at
-    the vertex precision before counting faces, without changing the
-    triangles. Refuse open, odd-count or inconsistent edges.
+    the vertex precision before counting faces. Allow half a rounding unit
+    per coordinate on both the interpolated edge and the subdivision point.
+    Keep the original triangles. Refuse open, odd-count or inconsistent edges.
 
     Accept an empty sequence or finite real coordinates of shape (n, 3, 3).
     ``quantise`` is the integer number of decimal places for matching vertices.
@@ -343,43 +344,55 @@ def orient_consistently(
                 raise ValueError("tris have a collapsed edge at this precision")
             edges[min(a, b), max(a, b)].append((n, a < b))
 
-    # Match subdivisions before counting faces: refining one face at a
-    # contact edge leaves three faces on the long edge and one on each half.
-    # Group every edge by straight line. Scale each rounded vertex to exact
-    # integers; a line is then its primitive direction d and the moment p x d,
-    # which every point p on it shares. Lexicographic order along each line
-    # gives the same segments on both sides of a seam.
-    scale = Fraction(10) ** quantise
-    grid = {}
-    for p in {p for edge in edges for p in edge}:
-        grid[p] = tuple(round(Fraction(str(x)) * scale) for x in p)
-    lines = defaultdict(list)
-    for a, b in edges:
-        p, q = grid[a], grid[b]
-        d = [y - x for x, y in zip(p, q)]
-        g = math.gcd(*d)
-        if not g:
-            raise ValueError("tris have a collapsed edge at this precision")
-        d = tuple(x // g for x in d)
-        moment = (
-            p[1] * d[2] - p[2] * d[1],
-            p[2] * d[0] - p[0] * d[2],
-            p[0] * d[1] - p[1] * d[0],
-        )
-        lines[d, moment].append((a, b))
-    for seam in lines.values():
-        points = sorted({p for edge in seam for p in edge})
-        position = {p: i for i, p in enumerate(points)}
-        for a, b in seam:
-            if position[b] == position[a] + 1:
+    # A rounded point on a diagonal need not lie exactly on the rounded
+    # line. Search the narrowest coordinate range of each edge for vertices
+    # in its bounding box. Rounding preserves the bounds along each axis.
+    vertices = {p for edge in edges for p in edge}
+    axes = []
+    for axis in range(3):
+        ordered = sorted(vertices, key=itemgetter(axis))
+        axes.append(([p[axis] for p in ordered], ordered))
+
+    unit = 10.0 ** -quantise
+    segments = defaultdict(list)
+    for (a, b), faces in edges.items():
+        bounds = [(min(x, y), max(x, y)) for x, y in zip(a, b)]
+        ranges = []
+        for axis, (low, high) in enumerate(bounds):
+            values, _ = axes[axis]
+            left, right = bisect_left(values, low), bisect_right(values, high)
+            ranges.append((right - left, axis, left, right))
+        _, axis, left, right = min(ranges)
+        _, ordered = axes[axis]
+        points = [a, b]
+        for p in ordered[left:right]:
+            if p == a or p == b or any(
+                x < low or x > high for x, (low, high) in zip(p, bounds)
+            ):
                 continue
-            incident = edges.pop((a, b))
-            for i in range(position[a], position[b]):
-                edges[points[i], points[i + 1]].extend(incident)
+            # Each coordinate constrains the same fraction along the edge.
+            # The two half-unit rounding errors add to one unit.
+            start, stop = 0.0, 1.0
+            for x, y, z in zip(a, b, p):
+                if x != y:
+                    t = (z - x) / (y - x)
+                    error = unit / abs(y - x)
+                    start = max(start, t - error)
+                    stop = min(stop, t + error)
+            if start <= stop:
+                points.append(p)
+        if len(points) == 2:
+            segments[a, b].extend(faces)
+            continue
+        points.sort(key=lambda p: math.dist(a, p))
+        for p, q in zip(points, points[1:]):
+            segments[min(p, q), max(p, q)].extend(
+                (n, forward ^ (q < p)) for n, forward in faces
+            )
 
     neighbours = [[] for _ in oriented]
     contacts = defaultdict(list)
-    for edge, incident in edges.items():
+    for edge, incident in segments.items():
         if len(incident) == 1:
             raise ValueError(f"tris have an open edge {edge}")
         if len(incident) % 2:
