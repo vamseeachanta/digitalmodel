@@ -7,7 +7,9 @@ against an independent closed-form catenary, records F1 (fixed in revision B)
 and open finding F2. Revision D adds `calm_buoy_fatigue`: a synthetic
 constant-amplitude tension history worked by hand and the F3 to F5 refusals.
 The other sub-packages are outside this revision. Code conformance and dynamic
-response are `NOT_EVALUATED`.
+response are `NOT_EVALUATED`. The table and JSON each round the original
+solver results once. The stored digits support reproduction. Section 6
+gives the tolerances for comparison with the hand calculations.
 
 ## Rebuild
 
