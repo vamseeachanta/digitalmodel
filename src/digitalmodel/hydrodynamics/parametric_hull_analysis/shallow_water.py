@@ -11,6 +11,7 @@ this module provides:
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Optional
 
 import numpy as np
@@ -129,7 +130,8 @@ def validate_shallow_water_results(
             Depth classification string.
     """
     depth_class = classify_depth(water_depth, draft).value  # checks both inputs
-    h_over_T = water_depth / draft
+    # Divide the original decimal dimensions before rounding to a float at the fit limits.
+    h_over_T = float(Decimal(str(water_depth)) / Decimal(str(draft)))
 
     # Extract heave added mass (index 2 for heave in standard 6-DOF)
     A_deep = bem_result_deep.added_mass
