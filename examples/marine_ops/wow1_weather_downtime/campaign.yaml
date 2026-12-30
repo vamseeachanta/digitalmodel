@@ -12,3 +12,15 @@ handover_hours: 0
 additional_contingency_hours: 0
 sensitivity_percent: [-5, -1, 1, 5]
 window_sensitivity: Vary one continuous activity duration at a time; round up to whole hours
+# Second replay (#9479 slice 4): these limits are added to the Hs limits above.
+# Round illustrative values, not taken from a standard, vessel or lift plan.
+met_basis: ASSUMED
+met_limits:
+  transit: {wind_limit_m_s: 15.0}
+  lift: {tp_limit_s: 10.0, wind_limit_m_s: 10.0}
+  set down: {tp_limit_s: 10.0, wind_limit_m_s: 10.0}
+  hook up: {wind_limit_m_s: 15.0}
+hourly_met: >-
+  Maximum of valid DPD and WSPD reports within each UTC clock hour, as for WVHT;
+  WSPD at the buoy anemometer height, not corrected to 10 m; a missing DPD or WSPD
+  hour is unavailable only for an activity that limits that quantity

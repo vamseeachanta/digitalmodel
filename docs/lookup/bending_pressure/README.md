@@ -26,7 +26,14 @@ Safety class, manufacturing route and load condition are categories, so they are
 
 ## Axes
 
-**F101** (`F101_AXES`; the final node counts follow refinement):
+The report builder requires a positive, finite `smys_mpa` in each recorded
+Deckhand cell and the saved live check. Both tables start from the four
+recorded strengths of 358, 413, 448 and 482 MPa. New lookups using the default
+axes take 360, 415, 450 and 485 MPa from `MATERIAL_LIBRARY` for X52, X60,
+X65 and X70 respectively (#1147). These yield strengths agree with
+[Nippon Steel's PSL2 properties](https://www.sk.nipponsteel.com/en/products/hot-rolled-steel/steel-for-welded-pipes).
+
+**Recorded F101 grid after refinement**
 
 | axis | range | nodes |
 |---|---|---|
@@ -34,11 +41,11 @@ Safety class, manufacturing route and load condition are categories, so they are
 | `p_e_mpa` | external pressure, 0 to 40 MPa | 15 |
 | `m_knm` | bending moment, 0 to 2,500 kN m | 15 |
 | `s_kn` | effective axial force, -6,000 (compression) to 6,000 kN | 13 |
-| `smys_mpa` | 358 to 482 MPa: the four grades of `MATERIAL_LIBRARY` (X52, X60, X65, X70) and refinement midpoints | 7 |
+| `smys_mpa` | 358 to 482 MPa from the recorded cells and refinement midpoints | 7 |
 
 Fixed inputs: D = 0.3239 m, internal pressure 0, f_0 = 0.005, E = 207,000 MPa and nu = 0.3 (the module's defaults).
 
-**API** (`API_AXES`):
+**Recorded API grid after refinement**
 
 | axis | range | nodes |
 |---|---|---|
@@ -46,7 +53,7 @@ Fixed inputs: D = 0.3239 m, internal pressure 0, f_0 = 0.005, E = 207,000 MPa an
 | `p_e_mpa` | 0 to 40 MPa | 15 |
 | `strain` | bending strain, 0 to 0.01 | 13 |
 | `ovality` | 0 to 0.03, as (Dmax - Dmin)/(Dmax + Dmin) | 8 |
-| `smys_mpa` | the same four grades | 4 |
+| `smys_mpa` | the same four recorded strengths | 4 |
 
 Both sweeps refined where a pass flag flipped or the utilisation, capped at 2, moved by more than 0.05. Each stopped at its cell cap (400,000 and 150,000): the F101 sweep after one pass, the API sweep after two.
 
@@ -99,7 +106,18 @@ For example, at D/t 20 and SMYS 482 MPa, the old S_p of 7,545.924 kN gives a rat
 | | only a combination | 1,716 | 1,977 | 517 |
 | | cells | 9,326 | 11,770 | 10,772 |
 
-With all four applied, the legacy terms rebuild the stored module and reference UF to 1.4e-15 relative. The worst cell of the first build is D/t 30, 15 MPa, X65 with no moment or force. The collapse pressure there is 15.0241313 MPa, so the legacy screen gave q = 0.998394 and passed. The D607 form gives (1.15 x 1.14 x 0.998394)^2 = 1.713 (normal) and (1.15 x 1.26 x 0.998394)^2 = 2.093 (high), and fails.
+With all four applied, the legacy terms rebuild the stored module and reference
+UF to 1.4e-15 relative. The worst cell of the first build used X65 at the
+recorded 448 MPa yield strength, D/t 30 and 15 MPa with no moment or force.
+The collapse pressure there is 15.0241313 MPa, so the legacy screen gave
+q = 0.998394 and passed. The D607 form gives (1.15 × 1.14 × 0.998394)² = 1.713
+(normal) and (1.15 × 1.26 × 0.998394)² = 2.093 (high), and fails.
+
+With the current X65 yield strength of 450 MPa, the same geometry gives
+p_c = 15.035854 MPa. At 15.03 MPa the unfactored ratio is 0.999611.
+For normal safety class, Eq. 5.28 gives UF = (1.15 × 1.14 × p_e / p_c)²
+for this empty pipe with no moment or axial force. Both 15 MPa (UF 1.710534)
+and 15.03 MPa (UF 1.717383) exceed the limit of 1.
 
 ## Hand checks
 
@@ -154,3 +172,8 @@ For the original build, an independent calculation solved the dimensionless coll
 - p_li = 20 and p_e = 10 MPa (net internal) returned 0.466550, the same as p_li = 0 (#6371).
 
 These probes call the pipeline function directly. The lookup accepts only external overpressure with zero internal pressure.
+
+## Continual improvement
+
+Record the grade source alongside the strength axis in future comparison
+reports so readers can distinguish saved inputs from current defaults.
