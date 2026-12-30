@@ -70,6 +70,8 @@ class DamagedRollResult:
     linear_limit_deg: float
     linear_amplitude_deg: float
     linear_valid: bool
+    linear_band_deg: tuple[float, float] | None
+    harmonic_factor: float | None
     integrated_amplitude_deg: float | None
     roll_amplitude_deg: float
     vanishing_angle_deg: float | None
@@ -111,7 +113,11 @@ def _stability(
     linear_limit_deg,
     limit_angle_deg,
 ):
-    """Use the existing damaged range analysis. A truncated table need not vanish."""
+    """Use the existing damaged range analysis. A truncated table need not vanish.
+
+    Return GM, curve, linear limit, vanishing angle, range end and its name.
+    """
+    limit_name = "limit_angle_deg"
     if limit_angle_deg is not None:
         limit_angle_deg = validate.positive("limit_angle_deg", limit_angle_deg)
     if lost_buoyancy is not None:
@@ -126,8 +132,11 @@ def _stability(
         gz_curve = lost_buoyancy.gz_curve
         damaged_gm_m = lost_buoyancy.gm_m
         opening = lost_buoyancy.downflooding_angle_deg
-        if opening is not None:
-            limit_angle_deg = min(limit_angle_deg or opening, opening)
+        if opening is not None and (
+            limit_angle_deg is None or opening < limit_angle_deg
+        ):
+            limit_angle_deg = opening
+            limit_name = "the lost_buoyancy downflooding angle"
 
     if gz_curve is None:
         if damaged_gm_m is None or linear_limit_deg is None:
@@ -136,7 +145,7 @@ def _stability(
             )
         gm = validate.positive("damaged_gm_m", damaged_gm_m)
         limit = validate.positive("linear_limit_deg", linear_limit_deg)
-        return gm, None, limit, None, limit_angle_deg
+        return gm, None, limit, None, limit_angle_deg, limit_name
 
     if linear_limit_deg is not None:
         raise ValueError("linear_limit_deg is derived from the GZ curve")
@@ -153,9 +162,16 @@ def _stability(
     analysis = damage_gz_analysis(gz_curve, displacement_t, static_heel_deg=0.0)
     end = validate.positive("positive GZ range", analysis.range_end_deg)
     vanish = end if min(gz_curve.gz_m[1:]) <= 0 else None
+    name = (
+        "the angle of vanishing stability"
+        if vanish is not None
+        else "the end of the GZ table"
+    )
     if limit_angle_deg is not None:
-        end = min(end, validate.positive("limit_angle_deg", limit_angle_deg))
-    return gm, gz_curve, _linear_limit(gz_curve, gm), vanish, end
+        limit = validate.positive("limit_angle_deg", limit_angle_deg)
+        if limit < end:
+            end, name = limit, limit_name
+    return gm, gz_curve, _linear_limit(gz_curve, gm), vanish, end, name
 
 
 def _damping(damping, stiffness, inertia, gm, period, speed):
@@ -272,13 +288,13 @@ class _Equation:
         return solution, float(peak)
 
 
-def _steady_roll(equation: _Equation, natural_period_s: float):
-    """Start at rest. Require three repeat cycles, then extract the first harmonic."""
+def _steady_roll(equation: _Equation, natural_period_s: float, start=(0.0, 0.0)):
+    """Start at rest by default. Require three repeat cycles, then extract the first harmonic."""
     period = math.tau / equation.omega
     if not 0.1 <= period / natural_period_s <= 10:
         raise ValueError("encounter period outside integration limits")
     step = min(period, natural_period_s) / 32
-    state = np.zeros(2)
+    state = np.array(start, dtype=float)
     repeats = 0
     for _ in range(300):
         solution, peak = equation.cycle(state, step)
@@ -290,6 +306,69 @@ def _steady_roll(equation: _Equation, natural_period_s: float):
             return peak, complex(np.fft.rfft(samples)[1] * 2 / len(samples))
         state = final
     raise ValueError("steady periodic roll not established within 300 cycles")
+
+
+BAND = (0.9, 1.1)
+# Energy balance of any steady roll of period Te: Omega B sum n^2 A_n^2 <= M A_1,
+# so A_1 <= M/(Omega B) and, by Cauchy-Schwarz, peak <= pi/sqrt(6) M/(Omega B).
+PEAK_PER_RESONANT = math.pi / math.sqrt(6)
+
+
+def _band_roll(stiffness, rest, damping_omega, moment):
+    """Largest and smallest |M/Z| for restoring c*C, c in BAND (radians).
+
+    Z(c) = c C + rest + i damping_omega with rest = K - J Omega^2. |Z|^2 is
+    quadratic in c, so the smallest amplitude lies at an end of the band and
+    the largest at an end or at the undamped resonance c = -rest/C inside it.
+    """
+    factors = [*BAND]
+    tuned = -rest / stiffness
+    if BAND[0] < tuned < BAND[1]:
+        factors.append(tuned)
+    rolls = [
+        abs(moment / complex(c * stiffness + rest, damping_omega)) for c in factors
+    ]
+    return min(rolls[:2]), max(rolls)
+
+
+HARMONIC_LIMIT = 0.5
+
+
+def _harmonic_share(stiffness, rest, damping, inertia, omega):
+    """Bound eps on higher harmonics per unit peak roll, GZ within +-10% of GM.
+
+    The residual r = mg GZ - C phi obeys |r| <= 0.1 C |phi| <= 0.1 C P, so by
+    Parseval sum |r_n|^2 <= 2 (0.1 C P)^2. With phi_n = -r_n / Z(n Omega),
+    Cauchy-Schwarz gives sum_{n>=2} |phi_n| <= eps P and P <= A_1 / (1 - eps).
+    """
+    total = 0.0
+    for n in range(2, 400):
+        w = n * omega
+        total += (
+            1
+            / abs(
+                complex(
+                    stiffness + rest + inertia * omega**2 - inertia * w * w, w * damping
+                )
+            )
+            ** 2
+        )
+    return 0.1 * math.sqrt(2) * stiffness * math.sqrt(total)
+
+
+def _governing_limit(end, end_name, wall_limit):
+    """Return (bound in rad, sentence naming the limit that governs)."""
+    limits = [(math.radians(15), "the assumed 15 deg small-motion limit")]
+    if end is not None:
+        limits.append((math.radians(end), f"{end_name} {end:.3f} deg"))
+    limits.append(
+        (
+            wall_limit,
+            f"the assumed wall-rise limit {math.degrees(wall_limit):.3f} deg "
+            "at 20% of floodwater depth",
+        )
+    )
+    return min(limits)
 
 
 def damaged_ship_roll(
@@ -343,7 +422,7 @@ def damaged_ship_roll(
         else:
             radius = validate.positive("effective_radius_m", effective_radius_m)
             inertia = mass * radius**2
-        gm, curve, linear_limit, vanish, end = _stability(
+        gm, curve, linear_limit, vanish, end, end_name = _stability(
             displacement_t,
             damaged_gm_m,
             gz_curve,
@@ -400,30 +479,89 @@ def damaged_ship_roll(
     wall_limit = (
         0.4 * float(floodwater.depth_m) / float(floodwater.breadth_m) / abs(gain)
     )
-    bound = min(math.radians(min(end or 90, 15)), wall_limit)
+    bound, limit_name = _governing_limit(end, end_name, wall_limit)
+    total_damping = baseline_damping + coefficient.damping
+    # Largest steady roll any restoring curve allows (damping-controlled resonance).
+    energy_bound = math.degrees(
+        PEAK_PER_RESONANT * abs(wave_nm) / (omega * total_damping)
+    )
     integrated = None
-    peak = abs(response)
-    if not within_limit(linear, linear_limit):
-        if curve is None:
-            raise ValueError("linear_limit_deg exceeded, supply the damaged GZ curve")
+    band = None
+    harmonic = None
+    if curve is None:
+        # GM only: the GZ may lie anywhere in the verified +-10% band, so solve
+        # the harmonic balance over restoring 0.9 C to 1.1 C, resonance included.
+        low, high = _band_roll(
+            stiffness,
+            coefficient.stiffness - inertia * omega**2,
+            omega * total_damping,
+            wave_nm,
+        )
+        band = (math.degrees(low), math.degrees(high))
+        if not within_limit(band[1], linear_limit):
+            raise ValueError(
+                f"linear roll over restoring 0.9 to 1.1 x GM reaches {band[1]:.3f} deg, "
+                f"above linear_limit_deg {linear_limit:.3f} deg; "
+                "supply the damaged GZ curve"
+            )
+        if not strictly_below(energy_bound, linear_limit):
+            # Beyond the verified limit the GZ is unknown and may support a
+            # larger steady roll (for example a hardening jump near resonance).
+            raise ValueError(
+                f"near resonance: the energy bound {energy_bound:.3f} deg on any "
+                f"steady roll reaches linear_limit_deg {linear_limit:.3f} deg, so a "
+                "larger roll cannot be excluded; supply the damaged GZ curve"
+            )
+        share = _harmonic_share(
+            stiffness,
+            coefficient.stiffness - inertia * omega**2,
+            total_damping,
+            inertia,
+            omega,
+        )
+        if not strictly_below(share, HARMONIC_LIMIT):
+            raise ValueError(
+                f"near a superharmonic resonance: higher harmonics may reach {share:.3f} "
+                f"of the peak (limit {HARMONIC_LIMIT}); supply the damaged GZ curve"
+            )
+        harmonic = 1 / (1 - share)
+        peak = math.radians(band[1] * harmonic)
+        if not within_limit(math.degrees(peak), linear_limit):
+            raise ValueError(
+                f"roll with harmonic allowance {math.degrees(peak):.3f} deg is above "
+                f"linear_limit_deg {linear_limit:.3f} deg; supply the damaged GZ curve"
+            )
+    elif wave_nm:
+        # With a GZ table always integrate it: no switch, so no jump at the limit.
         equation = _Equation(
             curve,
             mass * G,
             inertia,
-            baseline_damping + coefficient.damping,
+            total_damping,
             coefficient.stiffness,
             wave_nm,
             omega,
             bound,
         )
-        peak, response = _steady_roll(equation, period)
+        try:
+            peak, response = _steady_roll(equation, period)
+        except ValueError as exc:
+            if "validity limit" in str(exc):
+                raise ValueError(
+                    f"integrated roll reaches {limit_name}, which governs"
+                ) from exc
+            raise
         integrated = math.degrees(peak)
-        warnings = (
-            *warnings,
-            "Linear amplitude exceeds the 10% GZ limit. Use integrated roll.",
-        )
+        if not strictly_below(energy_bound, math.degrees(bound)):
+            warnings = (
+                *warnings,
+                f"Roll from rest. The energy bound {energy_bound:.3f} deg reaches "
+                f"{limit_name}: a larger steady roll may coexist and is not excluded.",
+            )
+    else:
+        peak, integrated = 0.0, 0.0
     if not strictly_below(peak, bound):
-        raise ValueError("roll reaches GZ, downflooding or small-motion validity limit")
+        raise ValueError(f"roll reaches {limit_name}, which governs")
     if end is None:
         warnings = (
             *warnings,
@@ -444,7 +582,9 @@ def damaged_ship_roll(
         damping_ratio=ratio,
         linear_limit_deg=linear_limit,
         linear_amplitude_deg=linear,
-        linear_valid=integrated is None,
+        linear_valid=band is not None,
+        linear_band_deg=band,
+        harmonic_factor=harmonic,
         integrated_amplitude_deg=integrated,
         roll_amplitude_deg=math.degrees(peak),
         vanishing_angle_deg=vanish,

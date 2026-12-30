@@ -1,0 +1,1 @@
+- `naval_architecture.damaged_ship_roll` no longer reports a linear roll as valid near the 10% GZ limit (#9478): a GZ table is always integrated, and with GM alone the roll over restoring 0.9 to 1.1 × GM, a harmonic allowance and an energy bound must stay within the verified limit. Refusals name the limit that governs; new result fields `linear_band_deg` and `harmonic_factor`.

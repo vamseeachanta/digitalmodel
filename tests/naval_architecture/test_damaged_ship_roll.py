@@ -62,18 +62,46 @@ def test_closed_form_resonance():
         "linear_limit_deg",
         "limit_angle_deg",
     )
-    assert result.linear_valid and result.integrated_amplitude_deg is None
-    assert result.roll_amplitude_deg == pytest.approx(math.degrees(0.05))
+    # A GZ table is always integrated; the straight GZ reproduces the closed form.
+    assert not result.linear_valid and result.linear_band_deg is None
+    assert result.linear_amplitude_deg == pytest.approx(math.degrees(0.05))
+    assert result.roll_amplitude_deg == result.integrated_amplitude_deg
+    assert result.roll_amplitude_deg == pytest.approx(math.degrees(0.05), rel=2e-5)
     assert result.natural_period_s == pytest.approx(PERIOD * math.sqrt(0.98))
     assert result.sloshing_period_s == pytest.approx(PERIOD / 2)
     assert result.wave_moment_nm == pytest.approx(0.01 * C)
     assert result.floodwater_moment_nm == pytest.approx(
-        0.05 * C * math.hypot(0.02, 0.04)
+        0.05 * C * math.hypot(0.02, 0.04), rel=1e-4
     )
-    assert result.wave_share == pytest.approx(1 / (1 + math.sqrt(0.05)))
+    assert result.wave_share == pytest.approx(1 / (1 + math.sqrt(0.05)), rel=1e-4)
     assert result.wave_share + result.floodwater_share == pytest.approx(1)
     assert result.vanishing_angle_deg is None
-    assert result.margin_deg == pytest.approx(20 - math.degrees(0.05))
+    assert result.margin_deg == pytest.approx(20 - math.degrees(0.05), rel=1e-6)
+
+
+def test_gm_only_band_includes_resonance():
+    # Z(c)/C = c - 1 + 0.2i. Undamped resonance c = 1 lies inside [0.9, 1.1]:
+    # high = 0.01/0.2 rad; both ends |-+0.1 + 0.2i| give 0.01/sqrt(0.05) rad.
+    result = screen(gz_curve=None, damaged_gm_m=1, linear_limit_deg=4)
+    assert result.linear_valid and result.integrated_amplitude_deg is None
+    low, high = result.linear_band_deg
+    assert low == pytest.approx(math.degrees(0.01 / math.sqrt(0.05)))
+    assert high == pytest.approx(math.degrees(0.05))
+    # Harmonic allowance: Z(n Omega)/C = 0.98 (1 - n^2) + 0.2 n i, n >= 2.
+    eps = (
+        0.1
+        * math.sqrt(2)
+        * math.sqrt(
+            sum(
+                1 / abs(complex(0.98 * (1 - n * n), 0.2 * n)) ** 2
+                for n in range(2, 400)
+            )
+        )
+    )
+    assert eps == pytest.approx(0.0526, abs=1e-4)
+    assert result.harmonic_factor == pytest.approx(1 / (1 - eps))
+    assert result.roll_amplitude_deg == pytest.approx(high / (1 - eps))
+    assert result.margin_deg is None
 
 
 def test_free_decay():
@@ -112,23 +140,26 @@ def test_ten_percent_boundary_and_first_exit():
     curve = GZCurve((0, 1, 2, 3, 4), tuple(map(math.radians, (0, 1, 1.8, 2, 4))))
     result = screen(gz_curve=curve, wave_height_m=2 * math.radians(2))
     assert result.linear_limit_deg == pytest.approx(2)
-    assert result.linear_valid
-    assert result.roll_amplitude_deg == pytest.approx(2)
+    assert result.linear_amplitude_deg == pytest.approx(2)
+    assert not result.linear_valid
+    assert result.roll_amplitude_deg == result.integrated_amplitude_deg
 
 
 def test_static_floodwater_counted_once():
     # H(0)-1 = 0, even when the static loss is 10% of damaged GM.
     assert roll._flood_response(WATER, 0)[2] == 0j
-    result = screen(wave_period_s=PERIOD * 1000)
+    # The GZ table is integrated, which is limited to Te/Tn <= 10.
+    result = screen(wave_period_s=PERIOD * 9.5)
     half = screen(
-        wave_period_s=PERIOD * 1000, floodwater=replace(WATER, permeability=0.4)
+        wave_period_s=PERIOD * 9.5, floodwater=replace(WATER, permeability=0.4)
     )
     assert result.damaged_gm_m == half.damaged_gm_m == pytest.approx(1)
     assert result.natural_period_s == half.natural_period_s
+    # Excess scales with permeability; the roll it multiplies differs by 1e-4.
     assert result.floodwater_moment_nm == pytest.approx(
-        2 * half.floodwater_moment_nm, rel=1e-6
+        2 * half.floodwater_moment_nm, rel=2e-4
     )
-    assert result.floodwater_share < 3e-5
+    assert result.floodwater_share < 3e-3
 
 
 def test_encounter_and_component_input():
@@ -206,7 +237,23 @@ def test_lost_buoyancy_feeds_roll():
             "supply the damaged GZ",
         ),
         (dict(damaged_gm_m=-1), "damaged_gm_m"),
-        (dict(wave_height_m=0.3), "small-motion"),
+        # Te = 3 Tn: Z(3 Omega) is damping only, so the harmonic share is 0.817.
+        (
+            dict(
+                gz_curve=None,
+                damaged_gm_m=1,
+                linear_limit_deg=4,
+                wave_period_s=3 * PERIOD * math.sqrt(0.98),
+                wave_height_m=0.01,
+            ),
+            "superharmonic resonance: higher harmonics may reach 0.817",
+        ),
+        # Energy bound pi/sqrt(6) x 0.01/0.2 rad = 3.674 deg, above a 3 deg limit.
+        (
+            dict(gz_curve=None, damaged_gm_m=1, linear_limit_deg=3),
+            "energy bound 3.674 deg",
+        ),
+        (dict(wave_height_m=0.3), "wall-rise limit 6.336 deg"),
         (dict(wave_period_s=PERIOD * 0.625), "sloshing frequency"),
         (dict(floodwater=replace(WATER, length_m=3000)), "total restoring"),
         (dict(damping=0), "damping"),
@@ -216,8 +263,15 @@ def test_lost_buoyancy_feeds_roll():
         (dict(wave_period_s=PERIOD / 2), "sloshing frequency"),
         (dict(floodwater=replace(WATER, permeability=1.01)), "permeability"),
         (dict(floodwater=replace(WATER, depth_m=0)), "depth_m"),
-        (dict(limit_angle_deg=2), "validity limit"),
-        (dict(gz_curve=HARDENING, limit_angle_deg=1.5), "validity limit"),
+        (dict(limit_angle_deg=2), "limit_angle_deg 2.000 deg, which governs"),
+        (
+            dict(gz_curve=HARDENING, limit_angle_deg=1.5),
+            "limit_angle_deg 1.500 deg, which governs",
+        ),
+        (
+            dict(gz_curve=None, damaged_gm_m=1, linear_limit_deg=4, limit_angle_deg=2),
+            "limit_angle_deg 2.000 deg, which governs",
+        ),
         (dict(effective_inertia_kg_m2=1), "exactly one"),
         (dict(heading_deg=True), "heading_deg"),
         (dict(gz_curve=GZCurve((0, 5, 10), (-0.1, 0.1, 0.2))), "upright"),
@@ -282,3 +336,185 @@ def test_damaged_dtmb_5415_inertia_bounds_bracket_measured_period():
     assert hull_only.natural_period_s == pytest.approx(1.445659, abs=1e-6)
     assert with_water.natural_period_s == pytest.approx(1.652792, abs=1e-6)
     assert hull_only.natural_period_s < 1.518 < with_water.natural_period_s
+
+
+# After-merge read of #9484 (#9478): the barge of the withdrawn tool page,
+# 12,000 t, radius 9.5 m, floodwater 20 x 10 m, mu 0.95, 1025 kg/m^3, slosh
+# damping 0.1, here 5 m deep, with a 10% soft GZ 3.2 sin(phi)(1 - 1.6 phi/60).
+BARGE_WATER = roll.Floodwater(20, 10, 5, 0.95, 1025, 0.1)
+
+
+def soft_barge_gz(step):
+    heel = tuple(range(0, 61, step))
+    return GZCurve(
+        heel, tuple(3.2 * math.sin(math.radians(a)) * (1 - 1.6 * a / 60) for a in heel)
+    )
+
+
+def barge(height, period, damping, step, **change):
+    case = dict(
+        displacement_t=12000,
+        damping=damping,
+        effective_radius_m=9.5,
+        wave_height_m=height,
+        wave_period_s=period,
+        heading_deg=90,
+        speed_m_s=0,
+        floodwater=BARGE_WATER,
+        gz_curve=soft_barge_gz(step),
+    )
+    return roll.damaged_ship_roll(**(case | change))
+
+
+def test_gz_table_has_no_jump_at_the_linear_limit():
+    # #9484 switched at 7.335 deg: 3.05 m gave 7.33 deg "valid", 3.06 m gave
+    # 10.39 deg integrated. The read's integrations: 9.966 at 3.0 m, 10.31 at 3.05 m.
+    rolls = [barge(h, 13, 0.1, 5) for h in (3.0, 3.05, 3.06)]
+    assert rolls[0].linear_limit_deg == pytest.approx(7.335, abs=5e-4)
+    assert rolls[0].linear_amplitude_deg == pytest.approx(7.209, abs=5e-4)
+    assert rolls[1].linear_amplitude_deg < rolls[0].linear_limit_deg
+    assert [r.roll_amplitude_deg for r in rolls] == pytest.approx(
+        [9.966, 10.31, 10.39], abs=0.006
+    )
+    assert all(r.roll_amplitude_deg == r.integrated_amplitude_deg for r in rolls)
+    assert not any(r.linear_valid for r in rolls)
+    # Continuous: 1 cm of wave moves the roll by about 0.08 deg, not 3 deg.
+    assert rolls[2].roll_amplitude_deg - rolls[1].roll_amplitude_deg < 0.1
+
+
+def test_one_degree_table_integrates_below_the_limit():
+    result = barge(1.17, 12, 0.05, 1)
+    assert result.linear_amplitude_deg == pytest.approx(4.51, abs=0.005)
+    assert result.linear_amplitude_deg < result.linear_limit_deg
+    assert result.roll_amplitude_deg == pytest.approx(9.78, abs=0.005)
+
+
+@pytest.mark.parametrize(
+    ("height", "period", "damping", "step", "band_high"),
+    [(3.0, 13, 0.1, 5, "9.481"), (1.17, 12, 0.05, 1, "7.392")],
+)
+def test_gm_only_refuses_when_soft_band_exceeds_limit(
+    height, period, damping, step, band_high
+):
+    # The same cases with GM and the verified limit only. Restoring x 0.9
+    # gives 9.48 and 7.39 deg (after-merge read), above 7.335 and 4.562 deg.
+    curve = soft_barge_gz(step)
+    gm = curve.gz_m[1] / math.radians(step)
+    limit = roll._linear_limit(curve, gm)
+    with pytest.raises(ValueError, match=f"reaches {band_high} deg"):
+        barge(
+            height,
+            period,
+            damping,
+            step,
+            gz_curve=None,
+            damaged_gm_m=gm,
+            linear_limit_deg=limit,
+        )
+
+
+NUMERIC = (
+    "displacement_t",
+    "damping",
+    "wave_height_m",
+    "wave_period_s",
+    "heading_deg",
+    "speed_m_s",
+    "effective_radius_m",
+    "damaged_gm_m",
+    "linear_limit_deg",
+    "limit_angle_deg",
+)
+
+
+@pytest.mark.parametrize("name", NUMERIC)
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_nonfinite_inputs_refused(name, value):
+    gm_only = dict(gz_curve=None, damaged_gm_m=1, linear_limit_deg=3)
+    with pytest.raises(ValueError):
+        screen(**(gm_only | {name: value}))
+    if name not in ("damaged_gm_m", "linear_limit_deg"):
+        with pytest.raises(ValueError):
+            screen(**{name: value})
+
+
+@pytest.mark.parametrize(
+    "field", ["length_m", "breadth_m", "depth_m", "permeability", "density_kg_m3"]
+)
+def test_nonfinite_floodwater_refused(field):
+    with pytest.raises(ValueError):
+        screen(floodwater=replace(WATER, **{field: float("nan")}))
+
+
+def test_governing_limit_named():
+    # Wall rise |D| b phi / 2 = 0.2 h with |D| = 1/|0.75 + 0.25i|: phi =
+    # 0.4 atanh(0.8) sqrt(0.625) / pi rad = 6.336 deg, before 15 deg and 20 deg.
+    with pytest.raises(ValueError, match="wall-rise limit 6.336 deg"):
+        screen(wave_height_m=0.3)
+    # A deeper pool lifts the wall limit, so 15 deg governs (linear 17.9 deg).
+    with pytest.raises(ValueError, match="15 deg small-motion limit, which governs"):
+        screen(wave_height_m=0.6, floodwater=replace(WATER, depth_m=10))
+    with pytest.raises(ValueError, match="end of the GZ table 4.000 deg"):
+        screen(
+            gz_curve=GZCurve((0, 1, 4), tuple(map(math.radians, (0, 1, 4)))),
+            wave_height_m=0.2,
+        )
+
+
+def hardening_barge(**change):
+    # Counterexample from the #9478 band sweep: GZ = 3 phi (1 + 4.7 phi^2),
+    # every 5 deg, damping 0.02, Te = 0.818 Tn. GM only, the 0.9-1.1 band
+    # gave about 9.4 deg below the 9.658 deg limit; the GZ from rest jumps to 25.6 deg.
+    heel = tuple(range(0, 61, 5))
+    curve = GZCurve(
+        heel,
+        tuple(3 * math.radians(a) * (1 + 4.7 * math.radians(a) ** 2) for a in heel),
+    )
+    gm = curve.gz_m[1] / math.radians(5)
+    case = dict(
+        displacement_t=12000,
+        damping=0.02,
+        effective_radius_m=9.5,
+        wave_height_m=2.608,
+        wave_period_s=0.818 * math.tau * 9.5 / math.sqrt(G * gm),
+        heading_deg=90,
+        speed_m_s=0,
+        floodwater=BARGE_WATER,
+        damaged_gm_m=gm,
+        linear_limit_deg=roll._linear_limit(curve, gm),
+    )
+    return curve, case | change
+
+
+def test_hardening_jump_refused_without_gz(monkeypatch):
+    curve, case = hardening_barge()
+    assert case["linear_limit_deg"] == pytest.approx(9.658, abs=5e-4)
+    with pytest.raises(ValueError, match="near resonance: the energy bound"):
+        roll.damaged_ship_roll(**case)
+    # Without the energy rule the band alone accepts it, below the limit.
+    monkeypatch.setattr(roll, "PEAK_PER_RESONANT", 0.0)
+    monkeypatch.setattr(roll, "_harmonic_share", lambda *args: 0.0)
+    band_only = roll.damaged_ship_roll(**case)
+    assert band_only.linear_band_deg[1] < case["linear_limit_deg"] < 10
+    monkeypatch.undo()
+    # With the GZ table the roll from rest passes the wall-rise limit, refused.
+    with_gz = case | dict(damaged_gm_m=None, linear_limit_deg=None, gz_curve=curve)
+    with pytest.raises(
+        ValueError,
+        match="wall-rise limit 9.462 deg at 20% of floodwater depth, which governs",
+    ):
+        roll.damaged_ship_roll(**with_gz)
+    # Its steady roll with the screening limits lifted is the upper branch.
+    monkeypatch.setattr(
+        roll, "_governing_limit", lambda end, name, wall: (math.radians(40), "lifted")
+    )
+    jumped = roll.damaged_ship_roll(**with_gz).integrated_amplitude_deg
+    assert jumped > 2.5 * band_only.linear_band_deg[1]
+
+
+def test_gz_path_warns_when_a_larger_roll_is_not_excluded():
+    # Barge 3.0 m case: energy bound 14.623 deg reaches the 10.533 deg wall limit.
+    result = barge(3.0, 13, 0.1, 5)
+    assert any("may coexist" in w and "14.623 deg" in w for w in result.warnings)
+    calm = barge(0.5, 13, 0.1, 5)
+    assert not any("may coexist" in w for w in calm.warnings)

@@ -1,0 +1,9 @@
+{
+  "name": "damaged_roll_band_sweep",
+  "need": "Check that the GM-only damaged roll screening answer bounds the time-integrated GZ roll over random softening and hardening GZ curves.",
+  "replaces": "Hand-built comparisons of damaged_ship_roll with and without a GZ table near resonance.",
+  "input": "--cases N --seed S [--edge] [--workers W] [--json FILE].",
+  "output": "Count of screening answers inside the limits, the smallest reported/integrated ratio, the largest difference and any upper steady branch.",
+  "example": "python scripts/reusable/damaged_roll_band_sweep.py --cases 2400 --seed 4 --workers 28",
+  "minutes_saved_per_use": 30
+}
