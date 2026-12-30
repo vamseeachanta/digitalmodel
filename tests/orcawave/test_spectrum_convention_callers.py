@@ -15,6 +15,7 @@ conventions, so neither can pass as a single-convention caller.
 
 import ast
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -152,10 +153,20 @@ def test_every_spectrum_caller_is_listed():
 
 @pytest.mark.parametrize("path", sorted(DEFERRED))
 def test_deferred_caller_is_still_pinned(path):
-    """Fails once the pin moves, so the line is then added to the caller."""
+    """Each path in DEFERRED must match its own recorded source digest."""
     data = (ROOT / path).read_bytes()
-    pin = (ROOT / DEFERRED[path][1]).read_text(encoding="utf-8")
-    assert hashlib.sha256(data).hexdigest() in pin
+    digest = hashlib.sha256(data).hexdigest()
+    record = DEFERRED[path][1]
+    pin = json.loads((ROOT / record).read_text(encoding="utf-8"))
+    if record == "atlases/historical-provenance.json":
+        assert any(
+            entry["workflow_id"] == "fpso-mooring-full"
+            and entry["status"] == "VERIFIED"
+            and entry["sources"].get(path) == digest
+            for entry in pin["atlases"]
+        ), f"{path} has no verified FPSO source pin for {digest}"
+    else:
+        assert pin["sources"][path] == digest
     assert not MARKER.findall(data.decode("utf-8"))
 
 
@@ -168,6 +179,7 @@ def test_caller_names_its_convention(path):
 
 def test_marker_words_match_the_libraries():
     assert wave_spectrum.SPECTRUM_NORMALIZATION == "analytic"
+    assert wave_spectrum.BAND_NORMALIZED_GENERATORS == {"heuristic_two_peak", "torsethaugen"}
     stated = set(EXPECTED.values()) | {c for c, _ in DEFERRED.values()}
     assert stated <= {"band", wave_spectrum.SPECTRUM_NORMALIZATION}
 
