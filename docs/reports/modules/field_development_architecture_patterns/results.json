@@ -34,17 +34,17 @@
       },
       "trees_per_project": {
         "count": 0,
-        "max": 0.0,
-        "mean": 0.0,
-        "min": 0.0
+        "max": null,
+        "mean": null,
+        "min": null
       }
     },
     "Subsea Tieback": {
       "manifolds_per_project": {
         "count": 0,
-        "max": 0.0,
-        "mean": 0.0,
-        "min": 0.0
+        "max": null,
+        "mean": null,
+        "min": null
       },
       "trees_per_project": {
         "count": 1,

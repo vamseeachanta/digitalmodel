@@ -78,7 +78,7 @@ CHANGES = [{
     "revision": "F", "date": "2026-12-25",
     "change": (
         "Adds a hand check of normalise_cpt on the revision E rows: Qtn, Fr "
-        "and Ic by R09 eqs. 5-7 with the 1990 fixed exponent n = 1 and the "
+        "and Ic by R09 eqs. 2 and 5-7 with the 1990 fixed exponent n = 1 and the "
         "2009 iterated exponent, whose fixed point is confirmed by bisection "
         "in the test. The 5 m row lies just above the Ic = 2.60 zone "
         "boundary by both methods (2.602 with n = 1, 2.641 with n = 0.876). No "
@@ -2348,7 +2348,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Depth [m]</th><th>q<sub>c</sub> [Pa]</th><th>u<sub>2</sub> [Pa]</th><th>q<sub>t</sub> [Pa]</th><th>q<sub>n</sub> [Pa]</th><th>R<sub>f</sub> [%]</th><th>B<sub>q</sub> [-]</th><th>Status</th></tr></thead><tbody>{cpt_rows}</tbody></table>
 <p class="caption">Table 4e. <code>correct_cpt</code> on the synthetic sounding (&sigma;<sub>v</sub> 90, 180 and 270 kPa; u<sub>0</sub> 50, 100 and 150 kPa).</p>
 <h3>CPT normalisation (revision F)</h3>
-<p>The module applies R09 eqs. 5-7 as its docstring cites them: Q<sub>tn</sub> = (q<sub>n</sub> / p<sub>a</sub>) (p<sub>a</sub> / &sigma;'<sub>v</sub>)<sup>n</sup>, F<sub>r</sub> = 100 f<sub>s</sub> / q<sub>n</sub>, I<sub>c</sub> = sqrt((3.47 - log Q<sub>tn</sub>)&sup2; + (log F<sub>r</sub> + 1.22)&sup2;) and n = 0.381 I<sub>c</sub> + 0.05 &sigma;'<sub>v</sub> / p<sub>a</sub> - 0.15 &le; 1, with p<sub>a</sub> = 100 kPa (G22 fig. 22 p. 29) [S]. At 5 m with n = 1: Q = 950 / 40 = 23.750; F<sub>r</sub> = 100 &times; 20 / 950 = 2.105 %; I<sub>c</sub> = sqrt((3.47 - 1.37566)&sup2; + (0.32331 + 1.22)&sup2;) = sqrt(4.38626 + 2.38181) = 2.602. With the 2009 exponent: Q<sub>tn</sub> = 9.5 &times; 2.5<sup>0.876343</sup> = 21.206; I<sub>c</sub> = sqrt(2.14354&sup2; + 1.54331&sup2;) = 2.641; and 0.381 &times; 2.641321 + 0.05 &times; 0.4 - 0.15 = 0.876343, the exponent used, so n is the fixed point [H]. The test finds that fixed point by bisection, independently of the module's iteration, and agrees to 1e-9.</p>
+<p>The module applies R09 Eq. 2 for F<sub>r</sub> and Eqs. 5-7 for I<sub>c</sub>, Q<sub>tn</sub> and n respectively. Q<sub>tn</sub> = (q<sub>n</sub> / p<sub>a</sub>) (p<sub>a</sub> / &sigma;'<sub>v</sub>)<sup>n</sup>, F<sub>r</sub> = 100 f<sub>s</sub> / q<sub>n</sub>, I<sub>c</sub> = sqrt((3.47 - log Q<sub>tn</sub>)&sup2; + (log F<sub>r</sub> + 1.22)&sup2;) and n = 0.381 I<sub>c</sub> + 0.05 &sigma;'<sub>v</sub> / p<sub>a</sub> - 0.15 &le; 1, with p<sub>a</sub> = 100 kPa (G22 fig. 22 p. 29) [S]. At 5 m with n = 1: Q = 950 / 40 = 23.750; F<sub>r</sub> = 100 &times; 20 / 950 = 2.105 %; I<sub>c</sub> = sqrt((3.47 - 1.37566)&sup2; + (0.32331 + 1.22)&sup2;) = sqrt(4.38626 + 2.38181) = 2.602. With the 2009 exponent: Q<sub>tn</sub> = 9.5 &times; 2.5<sup>0.876343</sup> = 21.206; I<sub>c</sub> = sqrt(2.14354&sup2; + 1.54331&sup2;) = 2.641; and 0.381 &times; 2.641321 + 0.05 &times; 0.4 - 0.15 = 0.876343, the exponent used, so n is the fixed point [H]. The test finds that fixed point by bisection, independently of the module's iteration, and agrees to 1e-9.</p>
 <table><thead><tr><th>Depth [m]</th><th>Method</th><th>n [-]</th><th>Q<sub>tn</sub> [-]</th><th>F<sub>r</sub> [%]</th><th>I<sub>c</sub> [-]</th><th>Zone</th><th>Status</th></tr></thead><tbody>{norm_rows}</tbody></table>
 <p class="caption">Table 4f. <code>normalise_cpt</code> on the revision E rows; the 15 m row has no u<sub>2</sub> and stays unavailable.</p>
 <h3>Undrained strength and sand state (revision G)</h3>
