@@ -816,3 +816,43 @@ def test_oblique_expectation_accepts_numpy_integer_heading():
     assert _oblique_expectation("pitch", np.int32(-45)).expected_phase == -90
     with pytest.raises(ValueError):
         _oblique_expectation("heave", 45)
+
+
+def _rao_file(path, periods, amplitudes, extra=None):
+    vessel = {"Draughts": [{"DisplacementRAOs": {"RAOs": [{
+        "Direction": 0, "Period": periods, "Amplitude": amplitudes,
+        "Phase": [0] * len(periods)}]}}]}
+    vessel.update(extra or {})
+    path.write_text(yaml.safe_dump({"VesselTypes": [vessel]}), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("bad_periods, bad_amplitudes, extra", [
+    ([5, 16, 25, 25], [0.2, 1.6, 1, 1], None),
+    ([5, 16, 25], [0.2, 1.6, 1], {"RAOWaveUnit": None}),
+    ([5, 16, 25], [0.2, -1.6, 1], None),
+])
+def test_cli_fails_a_file_whose_extraction_is_rejected(
+        tmp_path, bad_periods, bad_amplitudes, extra):
+    """Review round 5: a rejected file must not count as passed in the CLI."""
+    import subprocess
+    import sys
+
+    script = Path(__file__).resolve().parents[3] / "scripts" / "rao_quality_check.py"
+    bad = _rao_file(tmp_path / "bad.yml", bad_periods, bad_amplitudes, extra)
+    ok = _rao_file(tmp_path / "ok.yml", [5, 10, 25], [0.2, 1.6, 1])
+    report = RAODataValidators().validate_displacement_rao_quality(
+        yaml.safe_load(bad.read_text()), vessel_type=VesselType.SHIP)
+    assert report.overall_status == "UNKNOWN"
+
+    run = subprocess.run(
+        [sys.executable, str(script), str(bad), str(ok), "--vessel-type", "ship",
+         "--fail-on-warning", "--no-report"],
+        capture_output=True, text=True, cwd=tmp_path, timeout=120)
+    assert "BATCH SUMMARY: 1/2 files passed" in run.stdout, run.stdout + run.stderr
+    assert run.returncode == 1
+    ok_only = subprocess.run(
+        [sys.executable, str(script), str(ok), "--vessel-type", "ship",
+         "--fail-on-warning", "--no-report", "-q"],
+        capture_output=True, text=True, cwd=tmp_path, timeout=120)
+    assert ok_only.returncode == 0, ok_only.stdout + ok_only.stderr
