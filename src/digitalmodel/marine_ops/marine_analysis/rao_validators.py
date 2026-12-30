@@ -211,32 +211,27 @@ _OBLIQUE_PROJECTION = {
     'roll': (np.sin, 90.0),
     'pitch': (np.cos, -90.0),
 }
-# A projected amplitude below the inactive PASS limit (0.1) is checked as inactive,
-# because a 5 % relative tolerance on a near-zero amplitude is not meaningful.
-_OBLIQUE_ACTIVE_MIN = 0.1
 
 
 def _oblique_expectation(
-    dof: str, heading: float, convention: 'PhaseConvention' = None
+    dof: str, heading: float, convention: PhaseConvention = PhaseConvention.ORCINA
 ) -> LongPeriodExpectation:
-    """Long-wave expectation for surge, sway, roll or pitch at any wave heading.
+    """Project surge, sway, roll or pitch at a finite real oblique heading in degrees.
 
-    Accepted domain: ``dof`` one of surge, sway, roll, pitch; ``heading`` a real,
-    finite angle in degrees (any multiple of 360 is equivalent).
+    Accept Orcina lags or ISO_6954 leads. The caller uses the cardinal table
+    for exact multiples of 90 degrees. Every oblique projection is active.
     """
-    if dof not in _OBLIQUE_PROJECTION:
+    if not isinstance(dof, str) or dof not in _OBLIQUE_PROJECTION:
         raise ValueError(f"No long-wave projection for {dof!r}")
+    if convention is not PhaseConvention.ORCINA and convention is not PhaseConvention.ISO_6954:
+        raise ValueError(f"Unsupported phase convention {convention!r}")
     heading = validate.finite("heading", heading)
     project, lag = _OBLIQUE_PROJECTION[dof]
     projection = float(project(np.deg2rad(heading)))
-    amplitude = abs(projection)
     phase = lag if projection > 0 else -lag
-    if convention == PhaseConvention.ISO_6954:
+    if convention is PhaseConvention.ISO_6954:
         phase = -phase
-    active = amplitude >= _OBLIQUE_ACTIVE_MIN
-    return LongPeriodExpectation(
-        dof, heading, amplitude if active else 0.0, phase if active else 0.0, active
-    )
+    return LongPeriodExpectation(dof, heading, abs(projection), phase, is_active=True)
 
 
 # Default for backward compatibility (Orcina/OrcaFlex)

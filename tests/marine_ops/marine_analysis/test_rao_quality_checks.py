@@ -770,23 +770,46 @@ def test_oblique_iso_leads_are_negated_lags():
     assert report.overall_status == "PASS"
 
 
-def test_near_cardinal_small_projection_is_checked_as_inactive():
-    # sin 3 deg = 0.0523 is below the 0.1 inactive limit; sin 10 deg = 0.1736 is active.
-    for heading, amplitude, active in [(3, np.sin(np.deg2rad(3)), False), (10, np.sin(np.deg2rad(10)), True)]:
-        lag = 90 if active else 0
-        row = [60, np.cos(np.deg2rad(heading)), 90, amplitude, lag, 1, 0,
-               amplitude, lag, np.cos(np.deg2rad(heading)), -90, 0, 0]
-        report = _ship_quality({"RAODirection": heading, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]})
-        sway = next(c for c in report.phase_checks if c.dof == "sway")
-        assert sway.expected_amplitude == pytest.approx(amplitude if active else 0)
-        assert all(c.status == "PASS" for c in report.phase_checks if c.dof != "yaw")
+@pytest.mark.parametrize("amplitude, lag, status, error_pct, phase_error", [
+    (0.099, -90, "FAIL", 13.589761, 180),
+    (0.08715574274765817, 90, "PASS", 0, 0),
+    (0.08715574274765817, -90, "FAIL", 0, 180),
+])
+def test_near_cardinal_sway_and_roll(amplitude, lag, status, error_pct, phase_error):
+    # Orcina, RAO quality checks, very long waves. At 5° sway and roll have
+    # amplitude sin(5°) and lag +90°. Yaw has amplitude sin(10°) / 2.
+    row = [60, 0.9961946981, 90, amplitude, lag, 1, 0,
+           amplitude, lag, 0.9961946981, -90, 0.0868240888, 180]
+    report = _ship_quality({"RAODirection": np.int32(5), "RAOPeriodOrFrequency, RAOSurgeAmp": [row]})
+    checks = {check.dof: check for check in report.phase_checks}
+    assert report.overall_status == status
+    for dof in ("sway", "roll"):
+        check = checks[dof]
+        assert check.status == status
+        assert check.expected_amplitude == pytest.approx(0.08715574274765817)
+        assert check.expected_phase == 90
+        assert check.amplitude_error == pytest.approx(error_pct)
+        assert check.phase_error == phase_error
 
 
-@pytest.mark.parametrize("heading", [True, np.bool_(True), np.nan, None, "45", 45j,
+def test_near_beam_negative_projection_reverses_surge_and_pitch():
+    # cos(95°) = -sin(5°), so the crest lags reverse.
+    for dof, lag in [("surge", -90), ("pitch", 90)]:
+        check = _oblique_expectation(dof, 95)
+        assert check.is_active
+        assert check.expected_amplitude == pytest.approx(0.08715574274765817)
+        assert check.expected_phase == lag
+
+
+@pytest.mark.parametrize("invalid", [True, np.bool_(True), np.nan, None, "45", 45j,
                                      np.timedelta64(45), np.datetime64("2026-01-01"), np.ma.masked])
-def test_oblique_expectation_refuses_invalid_heading(heading):
+def test_oblique_expectation_refuses_invalid_arguments(invalid):
     with pytest.raises((TypeError, ValueError)):
-        _oblique_expectation("surge", heading)
+        _oblique_expectation("surge", invalid)
+    with pytest.raises((TypeError, ValueError)):
+        _oblique_expectation(invalid, 45)
+    with pytest.raises((TypeError, ValueError)):
+        _oblique_expectation("surge", 45, invalid)
 
 
 def test_oblique_expectation_accepts_numpy_integer_heading():
