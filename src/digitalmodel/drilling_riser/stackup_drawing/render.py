@@ -1870,7 +1870,10 @@ class _Renderer:
                 "adapter": " (not established: adapter-derived, string incomplete).",
                 "assumed": " (not established: assumed).",
                 "derived": " (not established: derived).",
-            }.get(rt["closure_residual_m"].basis, " (source-flagged).")
+            }.get(
+                self.s.unestablished_basis("closure_residual_m") or "",
+                " (source-flagged).",
+            )
             closure += (
                 [_txt("; residual ")]
                 + self._ref("closure_residual_m", 2, " m", signed=True)

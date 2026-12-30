@@ -2774,10 +2774,6 @@ def _number_problem(fld: str, value: float, txt: str, sp: ET.Element) -> Optiona
     return None
 
 
-#: Closure-residual bases that are not independent evidence of a nonzero
-#: residual: the adapter computed it from the same data, an assumed value has
-#: no establishing source and a derived value restates other inputs.
-_NOT_EVIDENCE_BASES = ("adapter", "assumed", "derived")
 
 
 def _totals_domain(spec: StackupDrawingSpec) -> list[str]:
@@ -3005,12 +3001,15 @@ def _check_length_sums(spec, k, sum_len, sum_el, vals, fail, note, open_item):
         if flag is not None and _known(flag.value):
             vals["closure_residual_source_m"] = flag.value
             vals["closure_residual_basis"] = flag.basis
+            # The basis or the linked design-data item's source class: an
+            # assumed D-item is not evidence even with the basis omitted.
+            unestablished = spec.unestablished_basis("closure_residual_m")
             if abs(resid - float(flag.value)) > LEN_TOL_M:
                 fail(
                     k,
                     f"closure residual {resid:.4f} m != flagged {flag.value} ({flag.source})",
                 )
-            elif abs(resid) > 0.01 and flag.basis in _NOT_EVIDENCE_BASES:
+            elif abs(resid) > 0.01 and unestablished is not None:
                 # An adapter-computed, assumed or derived residual has no
                 # establishing source: matching it is an identity, not
                 # evidence. Closure is open, not passed.
@@ -3023,7 +3022,7 @@ def _check_length_sums(spec, k, sum_len, sum_el, vals, fail, note, open_item):
                     open_item(
                         k,
                         f"stack-up does NOT close to the drill floor: residual {resid:+.3f} m "
-                        f"with basis {flag.basis!r} ({flag.source}), not independent "
+                        f"with basis {unestablished!r} ({flag.source}), not independent "
                         "evidence; closure not established",
                     )
             elif abs(resid) > 0.01:

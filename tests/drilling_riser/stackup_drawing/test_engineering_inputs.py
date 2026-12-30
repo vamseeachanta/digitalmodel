@@ -10,7 +10,7 @@ import pytest
 from digitalmodel.drilling_riser.stackup_drawing import reconcile, render
 from digitalmodel.drilling_riser.stackup_drawing.reconcile import _check_totals
 from digitalmodel.drilling_riser.stackup_drawing.render import ElevationTransform, Layout
-from digitalmodel.drilling_riser.stackup_drawing.schema import NOT_FOUND
+from digitalmodel.drilling_riser.stackup_drawing.schema import NOT_FOUND, StackupDrawingSpec
 from digitalmodel.drilling_riser.stackup_drawing.workflow import router
 
 from .conftest import row_cell
@@ -273,6 +273,57 @@ def test_unestablished_residual_cannot_pass_closure(spec, basis):
     assert report["result"] == "pass_with_open_items", totals
     assert any("closure not established" in item for item in totals["open_items"])
     assert not any("source's own flag" in n for n in totals["notes"])
+
+
+
+# Round 3, point 1: the residual's basis may be omitted (the schema then
+# defaults it to "workbook"), but its design-data item D-23 is still
+# source_class "assumed" with no establishing reference. The item's class,
+# not the default basis, decides: closure stays open (1523 - 1525 = -2 m).
+@pytest.mark.parametrize("omit_basis", [True, False], ids=["omitted", "workbook"])
+def test_assumed_item_residual_cannot_pass_closure(spec, omit_basis):
+    _set(spec, 1, top_el_m=23, joint_length_m=1)
+    _set(spec, 16, bottom_el_m=-1498, joint_length_m=13)
+    spec.components[15].nested_in = spec.components[16].id
+    _ref(spec, "rkb_node_above_mudline_m", 1523)
+    _ref(spec, "stackup_length_m", 1523)
+    _ref(spec, "closure_residual_m", -2)
+    item = spec.design_item("D-23")
+    item.source_class = "assumed"
+    item.note = spec.design_item("D-19").note
+    data = spec.to_dict()
+    ref = data["reference_totals"]["closure_residual_m"]
+    if omit_basis:
+        del ref["basis"]
+    else:
+        ref["basis"] = "workbook"
+    ref["source"] = "unverified design assumption"
+    spec = StackupDrawingSpec.from_json(json.dumps(data))
+    assert spec.reference_totals["closure_residual_m"].basis == "workbook"
+    assert spec.validate() == []
+    svg = render(spec)
+    assert "(not established: assumed)" in svg
+    assert "(source-flagged)" not in svg
+    report = reconcile(spec, svg)
+    totals = report["checks"]["d_totals"]
+    assert totals["values"]["closure_residual_m"] == -2
+    assert report["result"] == "pass_with_open_items", totals
+    assert any("closure not established" in m for m in totals["open_items"])
+    assert not any("source's own flag" in n for n in totals["notes"])
+
+
+
+def test_unestablished_basis_domain(spec):
+    # Fixture: D-23 is an owner decision, basis workbook -> established.
+    assert spec.unestablished_basis("closure_residual_m") is None
+    assert spec.unestablished_basis("no_such_total") is None
+    spec.design_item("D-23").source_class = "assumed"
+    assert spec.unestablished_basis("closure_residual_m") == "assumed"
+    spec.reference_totals["closure_residual_m"].basis = "adapter"
+    assert spec.unestablished_basis("closure_residual_m") == "adapter"
+    for bad in (None, 1, True, b"closure_residual_m"):
+        with pytest.raises(TypeError):
+            spec.unestablished_basis(bad)
 
 
 def _totals(spec):
