@@ -110,9 +110,9 @@ def test_geometric_stiffness_matches_hand_value_and_finite_difference(
     dH = 1e-4 * H
     dX = _grounded_reach(H + dH, h, line.length) - _grounded_reach(H - dH, h, line.length)
     assert stiffness.geometric_stiffness == pytest.approx(2 * dH / dX, rel=1e-5)
-    assert stiffness.elastic_stiffness == pytest.approx(850000.0 / suspended, rel=REL)
-    # Series combination with the elastic term EA/s.
-    expected_h = 1 / (1 / k_geom + suspended / 850000.0)
+    assert stiffness.elastic_stiffness == pytest.approx(850000.0 / line.length, rel=REL)
+    # Series combination with the frictionless elastic term EA/L.
+    expected_h = 1 / (1 / k_geom + line.length / 850000.0)
     assert stiffness.horizontal_stiffness == pytest.approx(expected_h, rel=1e-9)
 
 
@@ -394,3 +394,14 @@ def test_check_touchdown_reach_keeps_precision_for_tiny_span():
     )
     assert limit["max_horizontal_reach"] == pytest.approx(reference, rel=1e-14)
     assert limit["max_horizontal_reach"] < length
+
+
+def test_cli_rejects_two_tension_definitions():
+    # At w = 0.981 kN/m and z = 100 m, H = 1500 requires T = 1598.1 kN.
+    result = CliRunner().invoke(cli, [
+        "catenary", "--water-depth", "100", "--line-length", "600",
+        "--line-weight", "100", "--horizontal-tension", "1500",
+        "--fairlead-tension", "1079.1",
+    ])
+    assert result.exit_code != 0
+    assert "--horizontal-tension" in result.output and "--fairlead-tension" in result.output
