@@ -3,6 +3,7 @@
 """PipeSpanInput builder from a stored OrcaFlex text model (#9055), solver-free."""
 import copy
 import math
+import re
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -62,19 +63,24 @@ def test_worked_case_from_yaml_file(model_file):
         assert getattr(inp, key) == value
 
 
-def test_indexed_length_cannot_screen_the_unedited_span(tmp_path):
-    # OrcaFlex variation models use one-based section indices.
+@pytest.mark.parametrize("edit", ["Length[2]", "length[2]", "LENGTH[2]"])
+@pytest.mark.parametrize("from_file", [True, False])
+def test_indexed_length_cannot_screen_the_unedited_span(tmp_path, edit, from_file):
+    # OrcaFlex variation models use one-based section indices, and data
+    # names are case-insensitive, so every case of Length[2] is an edit.
     model = _model()
     line = model["Lines"][0]
     line[SECTIONS] = [["Jumper6", length, 1] for length in (2, 4, 2)]
-    line["Length[2]"] = 8
-    path = tmp_path / "jumper.yml"
-    path.write_text(yaml.safe_dump(model, sort_keys=False), encoding="utf-8")
-    with pytest.raises(ValueError, match=r"Length\[2\]"):
-        build_jumper_span_input(path, "Jumper", ENV)
+    line[edit] = 8
+    source = model
+    if from_file:
+        source = tmp_path / "jumper.yml"
+        source.write_text(yaml.safe_dump(model, sort_keys=False), encoding="utf-8")
+    with pytest.raises(ValueError, match=re.escape(edit)):
+        build_jumper_span_input(source, "Jumper", ENV)
 
     # Applying the edit to the table gives 2 + 8 + 2 m, over the span limit.
-    line[SECTIONS][1][1] = line.pop("Length[2]")
+    line[SECTIONS][1][1] = line.pop(edit)
     span = build_jumper_span_input(model, "Jumper", ENV)
     assert span.span_length_m == 12
     assert FreespanVIVFatigue(span).assess().span_utilization == pytest.approx(1.2284, abs=1e-4)
@@ -191,3 +197,33 @@ def test_edge_values_from_decimal_inputs():
     solid = build_jumper_span_input(_model(ID=0.0, MassPerUnitLength=0.17463),
                                     "Jumper", ENV)
     assert solid.wt_m == pytest.approx(0.1683 / 2.0)
+
+
+@pytest.mark.parametrize("name", [None, "", False])
+def test_unnamed_line_cannot_supply_a_span(name):
+    model = _model()
+    if name is None:
+        del model["Lines"][0]["Name"]
+    else:
+        model["Lines"][0]["Name"] = name
+    with pytest.raises(ValueError, match="name"):
+        build_jumper_span_input(model, name, ENV)
+
+
+@pytest.mark.parametrize("name", ["", True])
+def test_line_type_needs_a_name(name):
+    model = _model(Name=name)
+    model["Lines"][0][SECTIONS] = [[name, 30, 1]]
+    with pytest.raises(ValueError, match="name"):
+        build_jumper_span_input(model, "Jumper", ENV)
+
+
+def test_ambiguous_section_tables_have_no_unique_span():
+    model = _model()
+    line = model["Lines"][0]
+    # The first table totals 5 + 20 + 5 = 30 m, the second totals 60 m.
+    line["LineType, Length"] = [["Jumper6", 60]]
+    with pytest.raises(ValueError, match="section table"):
+        build_jumper_span_input(model, "Jumper", ENV)
+    del line[SECTIONS]
+    assert build_jumper_span_input(model, "Jumper", ENV).span_length_m == 60

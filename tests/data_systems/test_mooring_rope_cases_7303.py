@@ -105,6 +105,49 @@ def test_worked_matrix_has_eighteen_cases_and_each_bridges():
     assert sorted({s.environment.waves.trains[0].height for s in specs}) == [2.0, 4.0, 6.0]
 
 
+def _wave_matrix(states, composite=False):
+    args = dict(water_depths_m=[200], sea_states=states, **LAYOUT)
+    if composite:
+        wire = rope.rope_segment("wire", 32, length_m=1000)
+        return rope.expand_composite_matrix(legs={"wire": [wire]}, **args)
+    return rope.expand_matrix(components=[("wire", 32)], line_length_m=1000, **args)
+
+
+@pytest.mark.parametrize("key", ["heading_deg", "hs_m", "tp_s"])
+@pytest.mark.parametrize("bad", [None, math.nan, math.inf])
+def test_finite_dynamic_waves(key, bad):
+    with pytest.raises((ValueError, TypeError), match=key):
+        _wave_matrix([dict(SEA_STATES[0], **{key: bad})])
+
+
+def test_missing_heading_cannot_default_to_zero():
+    wave = dict(SEA_STATES[0])
+    del wave["heading_deg"]
+    with pytest.raises((ValueError, TypeError), match="heading_deg"):
+        _wave_matrix([wave])
+    case = _wave_matrix(SEA_STATES[:1])[0]
+    case["environment"]["wave"] = wave
+    with pytest.raises((ValueError, TypeError), match="heading_deg"):
+        rope.to_orcaflex(case)
+
+
+@pytest.mark.parametrize("composite", [False, True])
+def test_only_none_selects_static(composite):
+    assert "wave" not in _wave_matrix(None, composite)[0]["environment"]
+    with pytest.raises(ValueError, match="sea_states"):
+        _wave_matrix([], composite)
+
+
+@pytest.mark.parametrize("composite", [False, True])
+def test_directional_wave_ids(composite):
+    waves = [dict(SEA_STATES[0], heading_deg=h) for h in (0, 90)]
+    cases = _wave_matrix(waves, composite)
+    assert len({c["case_id"] for c in cases}) == 2
+    assert [rope.to_orcaflex(c).environment.waves.trains[0].direction for c in cases] == [0, 90]
+    with pytest.raises(ValueError, match="duplicate"):
+        _wave_matrix(waves * 2, composite)
+
+
 def _wave_cases(*waves):
     return rope.expand_matrix(components=[("wire", 32)], line_length_m=1000,
                               water_depths_m=[200], sea_states=list(waves), **LAYOUT)
@@ -150,3 +193,31 @@ def test_signed_zero_does_not_create_a_second_wave_case():
     wave = dict(SEA_STATES[0], hs_m=np.int32(0), heading_deg=np.int32(90))
     with pytest.raises(ValueError, match="duplicate"):
         _wave_cases(wave, dict(wave, hs_m=-0.0))
+
+
+@pytest.mark.parametrize("theory,height,period,seconds", [
+    ("airy", "height_m", "period_s", 8),
+    ("jonswap", "hs_m", "tz_s", 6),
+])
+def test_export_uses_the_wave_period_supplied(theory, height, period, seconds):
+    case = _wave_matrix(None)[0]
+    case["load_case"]["type"] = "dynamic"
+    wave = {"theory": theory, height: np.int32(2), period: np.int32(seconds),
+            "heading_deg": np.int32(90)}
+    case["environment"]["wave"] = wave
+    train = rope.to_orcaflex(case).environment.waves.trains[0]
+    assert (train.height, train.direction) == (2, 90)
+    assert (train.period, train.tp, train.tz) == (
+        wave.get("period_s"), None, wave.get("tz_s"))
+    for field in (height, period, "heading_deg"):
+        case["environment"]["wave"] = {k: v for k, v in wave.items() if k != field}
+        with pytest.raises((ValueError, TypeError), match=field):
+            rope.to_orcaflex(case)
+        for bad in (True, np.bool_(False), np.ma.masked, math.nan, math.inf, None, 1j,
+                    "bad", np.timedelta64(1, "s"), np.datetime64("2026-01-01")):
+            case["environment"]["wave"] = {**wave, field: bad}
+            with pytest.raises((ValueError, TypeError), match=field):
+                rope.to_orcaflex(case)
+    case["environment"]["wave"] = {**wave, period: 0}
+    with pytest.raises(ValueError, match=period):
+        rope.to_orcaflex(case)

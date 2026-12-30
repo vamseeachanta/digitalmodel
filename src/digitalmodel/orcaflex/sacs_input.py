@@ -205,6 +205,8 @@ class UnifSpan:
         """Distance of the resultant from member end A [m]."""
         span = self.end_m - self.start_m
         total = self.w_start + self.w_end
+        if total == 0.0:
+            raise SacsInputError("UNIF centroid is undefined for zero resultant force")
         return self.start_m + span * (self.w_start + 2.0 * self.w_end) / (3.0 * total)
 
 
@@ -491,6 +493,8 @@ def _wf_section(line: str, where: str) -> dict[str, float]:
 
 def parse_sacinp(source: str | Path) -> SacsModel:
     """Parse a sacinp file path, or its text when ``source`` has newlines."""
+    if not isinstance(source, (str, Path)) or not str(source).strip():
+        raise SacsInputError("source must be a non-empty sacinp path or deck")
     text = source if isinstance(source, str) and "\n" in source else Path(source).read_text(encoding="latin-1")
     model = SacsModel()
     case = ""
@@ -553,7 +557,10 @@ def parse_sacinp(source: str | Path) -> SacsModel:
                 raise SacsInputError(f"{where}: SECT {sid} type {_cols(line, 15, 18).strip()!r}; WF only")
             if not sid or sid in sections:
                 raise SacsInputError(f"{where}: blank or duplicate SECT {sid}")
-            sections[sid] = _wf_section(line, where)
+            try:
+                sections[sid] = _wf_section(line, where)
+            except OverflowError as exc:
+                raise SacsInputError(f"{where}: SECT WF {sid} dimensions out of range") from exc
         elif line.startswith("GRUP "):
             gid = _cols(line, 6, 8).strip()
             _blank(line, 9, 9, "tapered GRUP", where)
@@ -686,6 +693,7 @@ def _parse_load(line: str, case: str, where: str) -> Load:
         return Load(case, label, kind, (_cols(line, 8, 11).strip(),), force_kn=tuple(vals[:3]),  # type: ignore[arg-type]
                     moment_knm=tuple(vals[3:]))  # type: ignore[arg-type]
     if kind == "UNIF":
+        _blank(line, 45, 45, "data beyond LOAD UNIF final intensity", where)
         direction = line[5].strip().upper() or "Z"
         if direction not in "XYZ":
             raise SacsInputError(f"{where}: UNIF direction {direction!r}; X, Y or Z only")
