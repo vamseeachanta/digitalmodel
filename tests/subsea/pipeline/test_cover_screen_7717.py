@@ -276,8 +276,7 @@ def test_invalid_required_download_is_refused(overrides):
         screen(**overrides)
 
 
-# The October 2010 F109 clause attributions are assumed pending a direct
-# check of page 9. The comparisons below test the screen's interpretation.
+# DNV-RP-F109, October 2010, page 9, sections 3.2 and 3.3.
 F109 = "DNV-RP-F109 (October 2010)"
 
 
@@ -286,7 +285,7 @@ def test_f109_flotation_in_water_eq_3_1():
     assert water["safety_factor"] == 1.1
     assert water["utilisation"] == pytest.approx(1.1 / 2.2, rel=1e-12)
     assert water["status"] == "pass"
-    assert water["basis"] == f"{F109} Sec. 3.2, Eq. (3.1) (assumed)"
+    assert water["basis"] == f"{F109} Sec. 3.2, Eq. (3.1)"
     light = screen(pipe_specific_gravity=1.05,
                    pipe_submerged_weight_n_per_m=0.05 * BUOYANCY)["vertical_stability_in_water"]
     assert light["utilisation"] == pytest.approx(1.1 / 1.05, rel=1e-12)
@@ -298,17 +297,17 @@ def test_f109_sinking_light_pipe_needs_no_further_analysis():
     sink = screen(pipe_specific_gravity=1.5)["sinking"]
     assert sink["status"] == "pass"
     assert sink["soil_specific_gravity"] == pytest.approx(sg_soil, rel=1e-12)
-    assert sink["basis"] == f"{F109} Sec. 3.3 (assumed)"
+    assert sink["basis"] == f"{F109} Sec. 3.3"
     heavy = screen()["sinking"]  # 2.2 > 1.8954: depth of sinking not established
     assert heavy["status"] == "not established"
-    assert heavy["basis"] == f"{F109} Sec. 3.3 (assumed)"
+    assert heavy["basis"] == f"{F109} Sec. 3.3"
 
 
 def test_f109_liquefied_backfill_minimum_ratio():
     flot = screen()["liquefied_backfill"]
     assert flot["f109_minimum_ratio"] == 1.0
     assert flot["f109_status"] == "pass"
-    assert flot["basis"] == f"{F109} Sec. 3.3 (assumed)"
+    assert flot["basis"] == f"{F109} Sec. 3.3"
     assert screen(pipe_specific_gravity=1.5)["liquefied_backfill"]["f109_status"] == "fail"
 
 
@@ -394,18 +393,19 @@ def test_layer_above_crown_displaces_no_soil_on_raised_bedding():
     assert soil_sg == pytest.approx(1 + 9000 / (RHO_W * G), rel=1e-12)
 
 
-def test_denser_lower_sand_prevents_false_flotation_pass():
+@pytest.mark.parametrize("thicknesses", [(0.3,), (0.1, 0.2)], ids=["unsplit", "split"])
+def test_denser_lower_sand_prevents_false_flotation_pass(thicknesses):
     # Archimedes in two fluids, Fluid Mechanics FE Review, p. 12:
     # https://inside.mines.edu/UserFiles/File/FEexam/FE%20Fluids%20Review_notes%20and%20problems113pdf.pdf#page=12
     # Half of pi r² in each sand gives 10000 pi r² - w_s net upward.
-    layers = [dict(UPPER, name="base", thickness_m=0.1),
-              dict(UPPER, name="middle", thickness_m=0.2),
-              _sand("top", np.int32(1))]
+    layers = [dict(UPPER, name=f"base {i}", thickness_m=t) for i, t in enumerate(thicknesses)]
+    layers.append(_sand("top", np.int32(1)))
     case = dict(SPLIT_CASE, pipe_specific_gravity=1.92,
-                pipe_submerged_weight_n_per_m=2614.717361)
+                pipe_submerged_weight_n_per_m=0.92 * RHO_W * G * math.pi * 0.3**2)
     result = screen(**case, layers=layers, flotation_safety_factor=np.int32(1))
     flot = result["liquefied_backfill"]
     assert flot["status"] == flot["f109_status"] == "fail"
+    assert flot["layer"] == "top"
     assert flot["soil_specific_gravity"] == pytest.approx(1.994845085832125, rel=1e-12)
     assert flot["ratio"] == pytest.approx(0.962480752834547, rel=1e-12)
     assert result["sinking"]["soil_specific_gravity"] == flot["soil_specific_gravity"]
@@ -478,6 +478,30 @@ def test_pipe_inputs_within_agreement_are_checked():
 def test_pipe_weight_and_sg_refuse_non_real_values(name, bad):
     with pytest.raises((TypeError, ValueError)):
         screen(**{name: bad})
+
+
+@pytest.mark.parametrize("name", [
+    "required_download_n_per_m", "required_download", "flotation_safety_factor",
+    "berm_crest_width_m", "berm_side_slope_h_per_v", "uplift_friction_angle_deg",
+    "uplift_roughness", "uplift_remoulded_shear_strength_n_per_m2",
+    "uplift_clay_roughness", "uplift_jetted_clay",
+])
+def test_optional_inputs_must_be_omitted_instead_of_null(name):
+    with pytest.raises((TypeError, ValueError), match=name):
+        screen(**{name: None})
+
+
+def test_null_particle_size_is_refused():
+    with pytest.raises((TypeError, ValueError), match="particle_size_mm"):
+        screen(layers=[dict(LAYERS[1], particle_size_mm=None)])
+
+
+def test_null_jetted_clay_option_is_refused_even_on_sand():
+    jet = dict(roughness=0, trench_width_m=1, fluidised_height_m=1,
+               consolidation_coefficient_m2_per_year=1, time_years=1,
+               wall_friction_angle_deg=30, k_gamma=None)
+    with pytest.raises((TypeError, ValueError), match="k_gamma"):
+        screen(uplift_jetted_clay=jet)
 
 
 def test_download_equal_to_rounding_passes():

@@ -13,17 +13,20 @@ from the top of the bedding upward. The screen reports:
   crown. The shear term that adds to it, DNV-RP-F110 (October 2007) App. B.3,
   is reported for uniform rock fill or one sand layer with a friction angle
   (``uplift_resistance.py``); the download check keeps the zero-shear term;
-- flotation in water, assumed DNV-RP-F109 (October 2010) Sec. 3.2, Eq. (3.1).
-  The screen checks gamma_W b / (w_s + b) = gamma_W / s_g <= 1.00 with
-  gamma_W = 1.1. If the supplied pipe specific gravity and the one from
-  submerged weight and buoyancy differ by more than 0.1 % (assumed),
-  the check is not established.
-- flotation in fully liquefied backfill, assumed F109 Sec. 3.3. The pipe
-  displaces area A_i in layer i out of its total cross-section A. The effective saturated
-  soil SG is 1 + sum(gamma'_i A_i) / (rho_w g A) by Archimedes' principle.
-  Compare pipe SG divided by this SG with 1.00 and with the caller's safety
-  factor, which the screen requires to be at least 1.0.
-- sinking, assumed F109 Sec. 3.3. A pipe lighter than the displaced soil
+- flotation in water, DNV-RP-F109 (October 2010) Sec. 3.2, Eq. (3.1).
+  The screen checks gamma_W b / (w_s + b) = gamma_W / s_g <= 1.00. It uses
+  gamma_W = 1.1, the factor given when a low probability of negative buoyancy
+  is undocumented. If the supplied and weight-derived pipe specific gravities
+  differ by more than 0.1 % of the larger value (assumed tolerance), the
+  water check is not established.
+- flotation in liquefiable backfill, F109 Sec. 3.3. When burial is required,
+  the pipe should be at least as heavy per unit volume as the saturated soil.
+  The screen assumes full liquefaction and applies Archimedes' principle to
+  the area A_i displaced in each layer out of the pipe cross-section A.
+  The effective soil SG is 1 + sum(gamma'_i A_i) / (rho_w g A). Compare pipe
+  SG divided by this SG with 1.00 and with the caller's safety factor, which
+  the screen requires to be at least 1.0.
+- sinking, F109 Sec. 3.3. A pipe lighter than the displaced soil
   passes the sinking screen. Otherwise sinking depth is not established
   without a bearing check. Equality to 1e-9 relative (common.limits)
   passes the minimum flotation ratio and does not establish sinking.
@@ -42,14 +45,14 @@ c (h2 - h1) + s [2 Hb (h2 - h1) - (h2^2 - h1^2)] between heights h1 and h2
 above the seabed. The crest must be at least the pipe diameter, so that the
 vertical block over the pipe lies inside the berm.
 
-The F109 clause attributions await direct confirmation of page 9.
+Both F109 sections appear on page 9 of the October 2010 edition.
 Units are SI. Heights are measured up from the trench bottom.
 """
 
 from __future__ import annotations
 
 import math
-from typing import Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import LIMIT_REL_TOL, strictly_below, within_limit
@@ -66,13 +69,16 @@ from digitalmodel.subsea.pipeline.uplift_resistance import (
 #: Standard gravity, m/s^2 (CGPM 1901, exact).
 G = 9.80665
 
-#: DNV-RP-F109 (October 2010) edition label and assumed Sec. 3.2 water factor.
+#: DNV-RP-F109 (October 2010) edition label and Sec. 3.2 water factor.
 F109 = "DNV-RP-F109 (October 2010)"
 F109_GAMMA_W = 1.1
 
 #: Relative agreement the screen assumes between ``pipe_specific_gravity`` and
 #: the specific gravity (w_s + b) / b from the submerged weight and diameter.
 SG_AGREEMENT_REL_TOL = 1e-3
+
+# Only omitted options skip validation. An explicit None is a missing value.
+_OMITTED: Any = object()
 
 #: Materials recognised for a layer; silt and clay draw a warning.
 MATERIALS = ("sand", "gravel", "rock", "silt", "clay")
@@ -116,17 +122,17 @@ def buried_pipe_cover_screen(
     trench_side_slope_h_per_v: float,
     bedding_thickness_m: float,
     layers: Sequence[Mapping],
-    required_download_n_per_m: float | None = None,
-    required_download: Mapping | None = None,
-    flotation_safety_factor: float | None = None,
+    required_download_n_per_m: float = _OMITTED,
+    required_download: Mapping = _OMITTED,
+    flotation_safety_factor: float = _OMITTED,
     seawater_density_kg_per_m3: float = 1025.0,
-    berm_crest_width_m: float | None = None,
-    berm_side_slope_h_per_v: float | None = None,
-    uplift_friction_angle_deg: float | None = None,
-    uplift_roughness: float | None = None,
-    uplift_remoulded_shear_strength_n_per_m2: float | None = None,
-    uplift_clay_roughness: float | None = None,
-    uplift_jetted_clay: Mapping | None = None,
+    berm_crest_width_m: float = _OMITTED,
+    berm_side_slope_h_per_v: float = _OMITTED,
+    uplift_friction_angle_deg: float = _OMITTED,
+    uplift_roughness: float = _OMITTED,
+    uplift_remoulded_shear_strength_n_per_m2: float = _OMITTED,
+    uplift_clay_roughness: float = _OMITTED,
+    uplift_jetted_clay: Mapping = _OMITTED,
 ) -> dict:
     """Screen a trench and cover stack over a buried pipe (see module docstring).
 
@@ -156,8 +162,8 @@ def buried_pipe_cover_screen(
     with ``uplift_clay_roughness`` (r in [0, 1]) reports the ploughed-clay
     resistance of F110 Table B-8 (``uplift_resistance.ploughed_clay_uplift``).
     For one jetted clay layer, ``uplift_jetted_clay`` is a mapping with every
-    key of ``JETTED_CLAY_KEYS`` (and optionally ``k_gamma``) and reports the
-    F110 Table B-8 jetting row with the App. B.4.6 consolidation
+    key of ``JETTED_CLAY_KEYS`` and optional fields from ``JETTED_CLAY_OPTIONAL``.
+    It reports the F110 Table B-8 jetting row with the App. B.4.6 consolidation
     (``uplift_resistance.jetted_clay_uplift``); D, the cover H and the layer's
     submerged unit weight come from the screen. ``trench_width_m`` is B of
     Eq. (B.33), given by the caller because the trench here is a trapezoid.
@@ -174,19 +180,21 @@ def buried_pipe_cover_screen(
     submerged weight, trench and berm side slopes and bedding thickness finite
     and non-negative, with the bedding no thicker than the trench is deep; the
     required download finite and positive; the flotation safety factor finite
-    and at least 1.0; a layer's ``particle_size_mm`` None or finite and
-    positive. Remoulded shear strength is finite and positive. The jetted
-    clay model takes finite scalars in the ranges of ``jetted_clay_uplift``.
+    and at least 1.0. Particle size and remoulded shear strength are finite
+    and positive. Jetted clay inputs must be finite even when the model
+    does not apply. For a single eligible clay layer the ranges of
+    ``jetted_clay_uplift`` also apply.
     ``uplift_friction_angle_deg`` is finite in (0, 90) deg,
     ``uplift_roughness`` in [-1, 0] and ``uplift_clay_roughness`` in [0, 1].
     Each is checked whenever given. Each layer is a mapping. The sand and clay
     models need their one layer to start strictly below the springline; the
-    rock range needs one rock layer holding the springline. Booleans, NaN,
-    None for a required input, complex, date, time and timedelta values
-    (Python or NumPy), masked entries and text are refused for every numeric
-    input. A pipe specific gravity and submerged weight that disagree by more
-    than ``SG_AGREEMENT_REL_TOL`` are accepted, with a warning, but the water
-    flotation check is then not established.
+    rock range needs one rock layer holding the springline. Omit unused
+    arguments and optional fields. Explicit None, booleans, NaN, complex,
+    date, time and timedelta values (Python or NumPy), masked entries and
+    text are refused for every numeric input. When specific gravities differ
+    by more than ``SG_AGREEMENT_REL_TOL`` times the larger value, the screen
+    warns and withholds the water verdict. Soil checks still use the supplied
+    pipe specific gravity and download uses the submerged weight.
     """
     d = _v.positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
     w_sub = _v.non_negative("pipe_submerged_weight_n_per_m",
@@ -200,32 +208,32 @@ def buried_pipe_cover_screen(
         raise ValueError("bedding_thickness_m must not exceed trench_depth_m")
     rho_w = _v.positive("seawater_density_kg_per_m3", seawater_density_kg_per_m3)
     length = 1000.0  # quantities are reported per km
-    if required_download is not None and required_download_n_per_m is not None:
-        raise ValueError("give required_download or required_download_n_per_m, not both")
-    if isinstance(required_download, Mapping) and "value" in required_download:
+    req = None
+    if required_download is not _OMITTED:
+        if required_download_n_per_m is not _OMITTED:
+            raise ValueError("give required_download or required_download_n_per_m, not both")
+        if not isinstance(required_download, Mapping) or "value" not in required_download:
+            raise ValueError("required_download must be a mapping with value and unit")
         # Normalize NumPy scalars before the shared unit conversion.
         value = _v.positive("required_download.value", required_download["value"])
         required_download = {**required_download, "value": value}
-    req_from_input = _read_required_download(required_download)
+        req = _v.positive("required_download", _read_required_download(required_download))
+    elif required_download_n_per_m is not _OMITTED:
+        req = _v.positive("required_download_n_per_m", required_download_n_per_m)
     if not isinstance(layers, Sequence) or isinstance(layers, (str, bytes)) or not layers:
         raise ValueError("layers must be a non-empty sequence of cover layer mappings")
-    if uplift_friction_angle_deg is not None:
-        _v.in_range("uplift_friction_angle_deg", uplift_friction_angle_deg, 0.0, 90.0,
-                    low_inclusive=False, high_inclusive=False)
-    if uplift_roughness is not None:
-        _v.in_range("uplift_roughness", uplift_roughness, -1.0, 0.0)
-    if uplift_clay_roughness is not None:
-        _v.in_range("uplift_clay_roughness", uplift_clay_roughness, 0.0, 1.0)
-    if (flotation_safety_factor is not None
-            and _v.positive("flotation_safety_factor", flotation_safety_factor) < 1.0):
-        raise ValueError(
-            "flotation_safety_factor must be at least 1.0, the screen's assumed "
-            "floor (assumed F109 Sec. 3.3 gives no factor)")
+    sf = None
+    if flotation_safety_factor is not _OMITTED:
+        sf = _v.positive("flotation_safety_factor", flotation_safety_factor)
+        if sf < 1.0:
+            raise ValueError(
+                "flotation_safety_factor must be at least 1.0, the screen's assumed "
+                "floor (F109 Sec. 3.3 gives no factor)")
     if width < d:
         raise ValueError(f"trench bottom width {width} m is narrower than the pipe {d} m")
-    if (berm_crest_width_m is None) != (berm_side_slope_h_per_v is None):
+    if (berm_crest_width_m is _OMITTED) != (berm_side_slope_h_per_v is _OMITTED):
         raise ValueError("give both berm_crest_width_m and berm_side_slope_h_per_v, or neither")
-    has_berm = berm_crest_width_m is not None
+    has_berm = berm_crest_width_m is not _OMITTED
     if has_berm:
         crest = _v.positive("berm_crest_width_m", berm_crest_width_m)
         berm_slope = _v.non_negative("berm_side_slope_h_per_v", berm_side_slope_h_per_v)
@@ -264,9 +272,9 @@ def buried_pipe_cover_screen(
         t = _v.positive(f"layer {name!r} thickness_m", layer.get("thickness_m"))
         gamma = _v.positive(f"layer {name!r} submerged_unit_weight_n_per_m3",
                                  layer.get("submerged_unit_weight_n_per_m3"))
-        size = layer.get("particle_size_mm")
-        if size is not None:
-            size = _v.positive(f"layer {name!r} particle_size_mm", size)
+        size = None
+        if "particle_size_mm" in layer:
+            size = _v.positive(f"layer {name!r} particle_size_mm", layer["particle_size_mm"])
         parsed.append((name, material, z, z + t, gamma, size))
         z += t
     z_top = z
@@ -343,7 +351,7 @@ def buried_pipe_cover_screen(
                 "utilisation_by_weight": water_util_weight,
                 "buoyancy_n_per_m": buoyancy,
                 "specific_gravity_from_weight": sg_from_weight,
-                "basis": f"{F109} Sec. 3.2, Eq. (3.1) (assumed)"}
+                "basis": f"{F109} Sec. 3.2, Eq. (3.1)"}
     if math.isclose(sg_pipe, sg_from_weight, rel_tol=SG_AGREEMENT_REL_TOL):
         in_water["status"] = ("pass" if within_limit(water_util, 1.0)
                               and within_limit(water_util_weight, 1.0) else "fail")
@@ -356,7 +364,7 @@ def buried_pipe_cover_screen(
         warnings.append(f"{mismatch}; the specific gravity checks use "
                         "pipe_specific_gravity and the download uses the submerged weight")
 
-    sinking = {"status": "not established", "basis": f"{F109} Sec. 3.3 (assumed)",
+    sinking = {"status": "not established", "basis": f"{F109} Sec. 3.3",
                "reason": "sinking in liquefied backfill needs a bearing check of the "
                          "liquefied layer, which this screen does not make"}
     if springline_layer is None:  # bedding reaches above the springline
@@ -369,33 +377,28 @@ def buried_pipe_cover_screen(
         liquefied = {"layer": springline_layer, "soil_specific_gravity": sg_soil,
                      "ratio": ratio, "f109_minimum_ratio": 1.0,
                      "f109_status": "pass" if within_limit(1.0, ratio) else "fail",
-                     "basis": f"{F109} Sec. 3.3 (assumed)"}
+                     "basis": f"{F109} Sec. 3.3"}
         sinking["soil_specific_gravity"] = sg_soil
         if strictly_below(ratio, 1.0):
             sinking.update(status="pass", reason="pipe lighter than the displaced "
                            "saturated soil under the full liquefaction assumption")
-        if flotation_safety_factor is None:
+        if sf is None:
             liquefied.update(status="not established",
                              reason="no flotation safety factor supplied")
         else:
-            sf = _v.positive("flotation_safety_factor", flotation_safety_factor)
             liquefied.update(required_ratio=sf, status="pass" if within_limit(sf, ratio) else "fail")
 
     available = _v.finite("available download", w_sub + overburden)
-    if required_download_n_per_m is None and req_from_input is None:
+    if req is None:
         download = {"available_n_per_m": available, "status": "not established",
                     "reason": "no required download supplied"}
     else:
-        if req_from_input is not None:
-            req = _v.positive("required_download", req_from_input)
-        else:
-            req = _v.positive("required_download_n_per_m", required_download_n_per_m)
         download = {"available_n_per_m": available, "required_n_per_m": req,
                     "basis": "assumed total download including submerged pipe weight. "
                              "Do not enter soil resistance alone.",
                     "margin_n_per_m": available - req,
                     "status": "pass" if within_limit(req, available) else "fail"}
-        if req_from_input is not None:
+        if required_download is not _OMITTED:
             download["required_input"] = dict(required_download)
 
     def _one_layer(material: str) -> bool:
@@ -408,9 +411,10 @@ def buried_pipe_cover_screen(
                     or bottom >= z_centre
                     or math.isclose(bottom, z_centre, rel_tol=1e-9, abs_tol=1e-12))
 
-    clay = uplift_remoulded_shear_strength_n_per_m2 is not None
-    jetted = uplift_jetted_clay is not None
-    if jetted and (clay or uplift_friction_angle_deg is not None):
+    clay = uplift_remoulded_shear_strength_n_per_m2 is not _OMITTED
+    jetted = uplift_jetted_clay is not _OMITTED
+    sand = uplift_friction_angle_deg is not _OMITTED
+    if jetted and (clay or sand):
         raise ValueError("give uplift_jetted_clay alone: not with uplift_friction_angle_deg "
                          "or uplift_remoulded_shear_strength_n_per_m2")
     if jetted:
@@ -419,22 +423,28 @@ def buried_pipe_cover_screen(
                 <= set(JETTED_CLAY_KEYS + JETTED_CLAY_OPTIONAL)):
             raise ValueError(f"uplift_jetted_clay must give {', '.join(JETTED_CLAY_KEYS)}, "
                              f"optionally {', '.join(JETTED_CLAY_OPTIONAL)}, and nothing else")
-    if clay and uplift_friction_angle_deg is not None:
+        for key, value in uplift_jetted_clay.items():
+            _v.finite(key, value)  # the model checks the full domain where it applies
+    if clay and sand:
         raise ValueError("give uplift_friction_angle_deg (sand) or "
                          "uplift_remoulded_shear_strength_n_per_m2 (clay), not both")
     if clay:
         _v.positive("uplift_remoulded_shear_strength_n_per_m2",
                     uplift_remoulded_shear_strength_n_per_m2)
+        if uplift_clay_roughness is _OMITTED:
+            raise ValueError("uplift_clay_roughness must be supplied for ploughed clay")
+    if uplift_clay_roughness is not _OMITTED:
         _v.in_range("uplift_clay_roughness", uplift_clay_roughness, 0.0, 1.0)
-    elif uplift_clay_roughness is not None:
-        raise ValueError("uplift_clay_roughness requires uplift_remoulded_shear_strength_n_per_m2")
-    if uplift_friction_angle_deg is not None:
+        if not clay:
+            raise ValueError("uplift_clay_roughness requires uplift_remoulded_shear_strength_n_per_m2")
+    if sand:
         _v.in_range("uplift_friction_angle_deg", uplift_friction_angle_deg, 0.0, 90.0,
                     low_inclusive=False, high_inclusive=False)
-        if uplift_roughness is not None:
-            _v.in_range("uplift_roughness", uplift_roughness, -1.0, 0.0)
-    elif uplift_roughness is not None:
-        raise ValueError("uplift_roughness requires uplift_friction_angle_deg")
+    roughness = None
+    if uplift_roughness is not _OMITTED:
+        roughness = _v.in_range("uplift_roughness", uplift_roughness, -1.0, 0.0)
+        if not sand:
+            raise ValueError("uplift_roughness requires uplift_friction_angle_deg")
     one_layer = (berm_height == 0.0 and springline_layer is not None
                  and springline_layer == parsed[-1][0])
     one_clay_layer = _one_layer("clay")
@@ -451,9 +461,6 @@ def buried_pipe_cover_screen(
                         "Table B-8 jetted-clay value" if w.startswith(head) else w
                         for w in warnings]
     elif jetted:
-        for key, value in uplift_jetted_clay.items():
-            if value is not None or key in JETTED_CLAY_KEYS:
-                _v.finite(key, value)  # full domain is checked where the model applies
         uplift = {"status": "not established", "model": "jetted clay",
                   "reason": "the DNV-RP-F110 Table B-8 jetting model is applied to one "
                             "clay layer from below the springline to the top of the cover, "
@@ -476,7 +483,7 @@ def buried_pipe_cover_screen(
                   "reason": "the DNV-RP-F110 Table B-8 ploughed-clay model is applied to one "
                             "clay layer from below the springline to the top of the cover, "
                             "without a berm"}
-    elif uplift_friction_angle_deg is None and parsed[-1][1] == "rock":
+    elif not sand and parsed[-1][1] == "rock":
         if one_layer:
             uplift = rock_uplift(pipe_outer_diameter_m=d, cover_height_m=cover,
                                  submerged_unit_weight_n_per_m3=parsed[-1][4],
@@ -486,7 +493,7 @@ def buried_pipe_cover_screen(
             uplift = {"status": "not established", "model": "rock",
                       "reason": "F110 rock uplift needs one rock layer from the springline "
                                 "to the cover surface without a berm"}
-    elif uplift_friction_angle_deg is None:
+    elif not sand:
         uplift = {"status": "not established",
                   "reason": "no uplift_friction_angle_deg supplied; the overburden is the "
                             "zero-shear term only (DNV-RP-F110, October 2007, App. B.3)"}
@@ -499,7 +506,7 @@ def buried_pipe_cover_screen(
         uplift = sand_uplift_spread(
             pipe_outer_diameter_m=d, cover_height_m=cover,
             submerged_unit_weight_n_per_m3=parsed[-1][4],
-            friction_angle_deg=uplift_friction_angle_deg, roughness=uplift_roughness)
+            friction_angle_deg=uplift_friction_angle_deg, roughness=roughness)
         uplift["status"] = "established"
         uplift["layer"] = parsed[-1][0]
 
@@ -520,9 +527,9 @@ def buried_pipe_cover_screen(
             "overburden: vertical block of pipe width above the springline",
             "flotation and sinking assume full liquefaction and weight each layer by "
             "displaced volume. The springline label uses the upper layer at an interface",
-            f"pipe_specific_gravity and (w_s + b) / b agree within "
-            f"{SG_AGREEMENT_REL_TOL:.1%} (assumed tolerance)",
-            "pipe_specific_gravity is one content case: assumed F109 Sec. 3.3 checks sinking "
+            f"water check requires pipe_specific_gravity and (w_s + b) / b to agree "
+            f"within {SG_AGREEMENT_REL_TOL:.1%} of the larger value (assumed tolerance)",
+            "pipe_specific_gravity is one content case. F109 Sec. 3.3 checks sinking "
             "with maximum and flotation with minimum content density",
             "berm: symmetric trapezoid centred over the pipe; each layer above the "
             "seabed is a horizontal slice of it",
