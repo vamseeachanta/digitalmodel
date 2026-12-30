@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 from .sn_library import (
     SNCurveRecord,
     _bilinear_cycles,
-    _switch_stress,
+    _CurveParameters,
     get_library_curve,
     require_confirmed_curve,
     search_curves as _search_curves,
@@ -70,8 +70,8 @@ class CurveInfo(BaseModel):
     endurance_limit: Optional[float] = None
 
 
-class SNCurve(BaseModel):
-    """Full S-N curve parameters for engineering calculations.
+class SNCurve(_CurveParameters):
+    """Full S-N curve parameters. Supply m2 and log_a2 together.
 
     Attributes
     ----------
@@ -95,8 +95,9 @@ class SNCurve(BaseModel):
         Cycle count at slope change (N_D); ``None`` for a single-slope
         curve with no knee.
     endurance_limit : float | None
-        CAFL in MPa as the standard states it (DNV-RP-C203: the fatigue
-        limit at 1e7 cycles). Not the slope-change stress.
+        Positive stress in MPa when supplied. ABS E and F use it to switch
+        branches. DNV-RP-C203 uses the knee count for the switch and gives
+        the fatigue limit at 1e7 cycles here.
     thickness_ref : float
         Reference thickness for correction (mm).
     thickness_exponent : float
@@ -108,18 +109,9 @@ class SNCurve(BaseModel):
         refuses it, and also refuses a withdrawn library ``curve_id`` (#5886).
     """
 
-    curve_id: str
-    standard: str
     weld_class: str = ""
     environment: str = "air"
-    m1: float
-    log_a1: float
-    m2: Optional[float] = None
-    log_a2: Optional[float] = None
-    knee_point: Optional[float] = 1e7
-    endurance_limit: Optional[float] = None
-    thickness_ref: float = 25.0
-    thickness_exponent: float = 0.25
+    knee_point: Optional[float] = Field(default=1e7, gt=0, allow_inf_nan=False)
     note: str = ""
     unconfirmed: Optional[str] = None
 
@@ -173,6 +165,7 @@ def _record_to_sncurve(rec: SNCurveRecord) -> SNCurve:
         m2=rec.m2,
         log_a2=rec.log_a2,
         knee_point=rec.n_transition,
+        cutoff_mpa=rec.cutoff_mpa,
         endurance_limit=rec.endurance_limit,
         thickness_ref=rec.thickness_ref,
         thickness_exponent=rec.thickness_exponent,
@@ -255,7 +248,10 @@ def calculate_endurance(
         if S >= S_s:  N = 10^(log_a1) · S^(-m1)
         else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
 
-    For single-slope curves, one slope is used throughout.
+    For single-slope curves, one slope is used throughout. Supply finite,
+    nonnegative stresses after any thickness correction. Curve parameters
+    are rechecked at calculation time, including the positive cut-off in MPa
+    required for Eurocode 3.
 
     Parameters
     ----------
@@ -268,7 +264,7 @@ def calculate_endurance(
     Returns
     -------
     float or np.ndarray
-        Allowable number of cycles. ``inf`` for zero/negative stress.
+        Allowable number of cycles. ``inf`` at zero or below a cut-off.
 
     Raises
     ------
@@ -276,7 +272,7 @@ def calculate_endurance(
         If ``curve.unconfirmed`` is set or ``curve.curve_id`` is a withdrawn
         library curve (#5886 review).
     ValueError
-        If ``stress_range`` contains NaN (#6489).
+        If ``stress_range`` contains negative or nonfinite values (#6489).
     TypeError
         If ``stress_range`` is None, boolean, text, a date or timedelta
         (including ``np.timedelta64`` and NaT) or another non-numeric type.
@@ -289,19 +285,7 @@ def calculate_endurance(
     >>> calculate_endurance(c, 100.0)  # ≈ 1.46e6
     """
     require_confirmed_curve(curve.curve_id, curve.unconfirmed)
-    s_switch = _switch_stress(
-        curve.standard,
-        curve.log_a1,
-        curve.m1,
-        curve.m2,
-        curve.log_a2,
-        curve.knee_point,
-        curve.endurance_limit,
-        curve.curve_id,
-    )
-    return _bilinear_cycles(
-        stress_range, curve.log_a1, curve.m1, curve.m2, curve.log_a2, s_switch
-    )
+    return _bilinear_cycles(curve, stress_range, curve.knee_point)
 
 
 def compare_curves(
@@ -337,12 +321,11 @@ def compare_curves(
     >>> len(data.endurance_cycles)  # one array per curve
     2
     """
-    stress_ranges = np.asarray(stress_ranges, dtype=float)
     curves = [get_curve(name) for name in names]
     endurance_arrays = [calculate_endurance(c, stress_ranges) for c in curves]
 
     return ComparisonData(
         curve_names=list(names),
-        stress_ranges=stress_ranges.tolist(),
+        stress_ranges=np.asarray(stress_ranges, dtype=float).tolist(),
         endurance_cycles=endurance_arrays,
     )

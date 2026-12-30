@@ -28,6 +28,9 @@ CHANGES = [{
         "a reversed V_R range, below the peak; reversed and non-finite bounds are "
         "now refused. n_modes refused a NumPy integer; it is now accepted."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "The S-N lookup now rejects missing and non-text identifiers. The worked results for named curves are unchanged.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", *MODULES, "docs/agent-pack.md")] + [
     "src/digitalmodel/orcaflex/viv_screening.py",

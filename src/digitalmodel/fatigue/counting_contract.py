@@ -220,6 +220,9 @@ def check_counting_contract(
     with zero-range rows to satisfy conservation.
     """
     violations: list[str] = []
+    residual_policy = ResidualPolicy(residual_policy)
+    if not all(np.isfinite(values).all() for values in (signal, result.ranges, result.counts)):
+        raise ValueError("signal, ranges and counts must be finite")
     span = peak_to_valley_span(signal)
     reversals = reversals_with_endpoints(signal)
     expected_half_cycles = max(len(reversals) - 1, 0)
@@ -315,6 +318,8 @@ def _aggregate(
     counts: np.ndarray,
     decimals: int = 9,
 ) -> list[tuple[float, float, float]]:
+    if not all(np.isfinite(values).all() for values in (ranges, means, counts)):
+        raise ValueError("ranges, means and counts must be finite")
     acc: dict[tuple[float, float], float] = {}
     for rng, mean, cnt in zip(ranges, means, counts):
         key = (round(float(rng), decimals), round(float(mean), decimals))

@@ -98,7 +98,7 @@ Figure 1. FATLAS welded-steel tests (CC BY 4.0) against the C203 class curves. D
 Table 3. FATLAS chain tests (R3 to R5; corrosion grade 1 counts as new) against the studless T-N curve N = 6.0e10 S^-3 used in `mooring_resilience.screening`.
 
 Limits of this comparison:
-- **Area basis.** FATLAS records the stress range as given in its source spreadsheet and does not state the area basis. The comparison assumes the same nominal-area basis as the code curve. If the data are on a one-bar area basis instead, each margin in Table 3 is larger, so Table 3 is the lower bound.
+- **Area basis.** FATLAS records the stress range as given in its source spreadsheet and does not state the area basis. The comparison assumes the same nominal-area basis as the code curve. If the data use one bar, conversion to the nominal two-bar area halves stress. At slope 3 the life factors in Table 3 are upper bounds and the converted factors are one eighth as large.
 - **Chain type.** FATLAS does not record whether the chain is studless or studlink. The studless curve, the lower of the two DNV-OS-E301 chain curves, is used.
 - **Slope.** The tests span a narrow stress range and their free slope (1.4 to 2.4) is flatter than m = 3. The fixed-slope margins therefore apply near the tested 37 to 152 MPa band.
 - **mooring_fatigue.** `mooring_fatigue.workflow` takes a caller-selected curve and has no default. Its `DNVGL-OS-E301:studless_chain` curve is the one in Table 3.

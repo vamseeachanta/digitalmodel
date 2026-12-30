@@ -33,7 +33,7 @@ import numpy as np
 from pylife.materiallaws.woehlercurve import WoehlerCurve
 
 from .damage import miner_damage
-from .rainflow import rainflow_count
+from .rainflow import _checked_series, rainflow_count
 
 
 class SNCurve(Protocol):
@@ -136,7 +136,7 @@ def _samples(history: StressHistory, basis: CurveBasis) -> np.ndarray:
     try:
         if _contains_complex(history.samples):
             raise ValueError("history must contain real stress samples")
-        signal = np.asarray(history.samples, dtype=float)
+        signal = _checked_series(history.samples)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("history must contain real numeric samples") from exc
     # A stress excursion needs two samples; singleton histories cannot define it.

@@ -31,7 +31,7 @@ from digitalmodel.fatigue.scf_library import (
     scf_fillet_weld_toe,
     scf_shoulder_fillet,
 )
-from digitalmodel.fatigue.sn_library import get_library_curve
+from digitalmodel.fatigue.sn_library import UnconfirmedSNCurveError, get_catalog, get_library_curve
 
 
 def _named(assumptions, *words):
@@ -210,20 +210,22 @@ def test_location_without_assumption_still_passes():
 
 
 # ------------------------------------------------------ ISO 19902 CP knee
-def test_iso19902_cp_knee_jump_is_stated_and_the_curve_is_unchanged():
+def test_iso19902_cp_knee_jump_prevents_use():
     """T1 with CP: log a1 = 12.48 - 0.2, log a2 = 16.13 - 0.2, knee 1e7.
     Segment 1 at 1e7 cycles: S = 10^((12.28 - 7)/3) = 57.54 MPa.
     Segment 2 at that stress: N = 10^(15.93 - 5 log10 57.54) = 1.349e7.
     Life jumps x1.349 across the switch; the segments meet at 66.83 MPa,
     6.38e6 cycles. In air the same class jumps x0.992 (rounding)."""
-    curve = get_library_curve("ISO19902:T1:seawater_cp")
+    curve = get_catalog().filter(standard="ISO 19902", environment="seawater_cp", curve_class="T1")[0]
     assert (curve.log_a1, curve.log_a2, curve.n_transition) == pytest.approx(
         (12.28, 15.93, 1e7)
     )
     s_knee = 10 ** ((12.28 - 7.0) / 3.0)
     assert s_knee == pytest.approx(57.54, abs=0.01)
-    above = curve.cycles(curve.switch_stress)
-    below = curve.cycles(curve.switch_stress * (1 - 1e-9))
+    above = 10**curve.log_a1 / curve.switch_stress**curve.m1
+    below = 10**curve.log_a2 / curve.switch_stress**curve.m2
+    with pytest.raises(UnconfirmedSNCurveError, match="4949"):
+        curve.cycles(curve.switch_stress)
     assert above == pytest.approx(1.0e7, rel=1e-3)
     assert below / above == pytest.approx(1.349, abs=1e-3)
     assert "not held" in curve.note
@@ -232,7 +234,9 @@ def test_iso19902_cp_knee_jump_is_stated_and_the_curve_is_unchanged():
 
 @pytest.mark.parametrize("cls", ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"])
 def test_every_iso19902_cp_record_states_the_jump(cls):
-    curve = get_library_curve(f"ISO19902:{cls}:seawater_cp")
+    with pytest.raises(UnconfirmedSNCurveError, match="4949"):
+        get_library_curve(f"ISO19902:{cls}:seawater_cp")
+    curve = get_catalog().filter(standard="ISO 19902", environment="seawater_cp", curve_class=cls)[0]
     ratio = 10 ** (curve.log_a2 - 5 * math.log10(curve.switch_stress)) / 10 ** (
         curve.log_a1 - 3 * math.log10(curve.switch_stress)
     )

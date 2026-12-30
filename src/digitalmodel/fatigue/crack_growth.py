@@ -163,8 +163,8 @@ def paris_law_life(C, m, delta_K, a_initial, a_critical, da_step=None, *, thresh
     a_critical : float
         Critical crack size at failure (m).
     da_step : float, optional
-        Crack increment per integration step (m).  Default is
-        ``(a_critical - a_initial) / 1000``.
+        Fixed crack increment (m). The default uses 1000 logarithmically
+        spaced intervals to resolve rapid early changes in growth rate.
     threshold : float, optional
         Nonnegative DeltaK cutoff (MPa*sqrt(m)); equality arrests growth.
 
@@ -190,8 +190,10 @@ def paris_law_life(C, m, delta_K, a_initial, a_critical, da_step=None, *, thresh
         raise ValueError("a_initial must be less than a_critical.")
 
     if da_step is None:
-        da_step = (a_critical - a_initial) / 1000.0
-    da_step = scalar(da_step, "da_step", positive=True)
+        # geomspace pins both endpoints, including exact arrival at threshold.
+        depths = iter(np.geomspace(a_initial, a_critical, 1001)[1:])
+    else:
+        da_step = scalar(da_step, "da_step", positive=True)
     law = dict(
         c=C,
         m=m,
@@ -205,7 +207,7 @@ def paris_law_life(C, m, delta_K, a_initial, a_critical, da_step=None, *, thresh
     if callable(delta_K):
         _dk_func = delta_K
     else:
-        _dk_val = float(delta_K)
+        _dk_val = scalar(delta_K, "delta_K")
         def _dk_func(a):
             return _dk_val
 
@@ -215,7 +217,7 @@ def paris_law_life(C, m, delta_K, a_initial, a_critical, da_step=None, *, thresh
     dk = _dk_func(a)
 
     while a < a_critical:
-        end = min(a + da_step, a_critical)
+        end = float(next(depths)) if da_step is None else min(a + da_step, a_critical)
         if end <= a:
             raise ValueError("da_step cannot advance the crack depth")
         dk_end = _dk_func(end)
@@ -288,7 +290,11 @@ def inspection_interval(
         - total_history: DataFrame of full crack growth history
         - detectable_history: DataFrame from a_detectable onward
     """
-    require_inputs(safety_factor=(safety_factor, 'positive'))  # #5364
+    from digitalmodel.common.validate import finite
+
+    safety_factor = finite("safety_factor", safety_factor)
+    if safety_factor < 1:
+        raise ValueError("safety_factor must be at least 1")
     if a_detectable < a_initial:
         raise ValueError("a_detectable must be >= a_initial.")
     if a_detectable >= a_critical:

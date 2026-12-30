@@ -1,0 +1,1 @@
+- Fatigue assessments now sum unbinned cycles, resolve short-crack growth, apply splash exposure once, correct weld and joint factors, and reject invalid histories and curve inputs. The S–N catalogue rechecks the Eurocode cut-off at calculation time, uses the ABS 22.000 mm plate reference for B, E and F, and withholds unconfirmed ISO protected-seawater and ABS branches.

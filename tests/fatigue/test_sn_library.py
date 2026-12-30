@@ -149,9 +149,11 @@ class TestStressRangeDomain:
         curve = get_library_curve("DNV-RP-C203:F:air")
         assert curve.cycles(value) == pytest.approx(curve.cycles(100.0), rel=1e-12)
 
-    def test_non_positive_stress_keeps_infinite_life(self):
+    def test_zero_stress_keeps_infinite_life(self):
         curve = get_library_curve("DNV-RP-C203:F:air")
-        n = curve.cycles(np.array([0.0, -5.0], dtype=np.float64))
+        with pytest.raises(ValueError, match="stress_range"):
+            curve.cycles(np.array([0.0, -5.0], dtype=np.float64))
+        n = curve.cycles(np.array([0.0], dtype=np.float64))
         assert np.all(np.isinf(n))
 
     # --- #6602 after-merge read: object dtype holding real numbers ----------

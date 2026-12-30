@@ -1,5 +1,5 @@
 """
-Tests for Hotspot Stress Methodology — DNV-RP-C203 (2021) Section 4.3
+Tests for Hotspot Stress Methodology — IIW surface read-out points
 
 TDD: tests validate existing hotspot_stress.py implementation.
 Covers Type A surface extrapolation and Type B through-thickness linearisation.
@@ -28,7 +28,7 @@ from digitalmodel.fatigue.hotspot_stress import (
 # ── Test: Type A — Linear surface extrapolation ─────────────────────────────
 
 class TestLinearExtrapolation:
-    """DNV-RP-C203 Eq. 4.1: sigma_hs = 1.67 * sigma_0.4t - 0.67 * sigma_1.0t"""
+    """IIW linear: sigma_hs = 1.67 * sigma_0.4t - 0.67 * sigma_1.0t"""
 
     def test_basic_linear_extrapolation(self):
         """Known hand calculation: 0.4t=200 MPa, 1.0t=180 MPa.
@@ -54,18 +54,17 @@ class TestLinearExtrapolation:
         )
         assert result.hotspot_stress == pytest.approx(S, abs=0.01)
 
-    def test_linear_gradient_positive(self):
-        """When stress decreases away from weld toe, gradient is positive."""
+    def test_linear_gradient_decreasing(self):
+        """When stress decreases away from weld toe, gradient is negative."""
         result = extrapolate_hotspot_linear(
             plate_thickness=25.0,
             stress_at_04t=200.0,
             stress_at_10t=180.0,
         )
-        # gradient = (200-180)/(25.0-10.0) = (200-180)/(0.6*25) = 20/15 = 1.333
-        assert result.gradient > 0
+        assert result.gradient == pytest.approx(-20 / 15, abs=0.0001)
 
     def test_linear_result_method_string(self):
-        """Result method should mention linear and DNV-RP-C203."""
+        """Result method should mention linear and IIW."""
         result = extrapolate_hotspot_linear(25.0, 200.0, 180.0)
         assert "linear" in result.method.lower() or "Linear" in result.method
 
@@ -81,7 +80,7 @@ class TestLinearExtrapolation:
 # ── Test: Type A — Quadratic surface extrapolation ──────────────────────────
 
 class TestQuadraticExtrapolation:
-    """DNV-RP-C203 Eq. 4.2: sigma_hs = 2.52*s_0.4t - 2.24*s_0.9t + 0.72*s_1.4t"""
+    """IIW quadratic: sigma_hs = 2.52*s_0.4t - 2.24*s_0.9t + 0.72*s_1.4t"""
 
     def test_basic_quadratic_extrapolation(self):
         """Hand calc: 0.4t=200, 0.9t=185, 1.4t=170.
@@ -128,7 +127,7 @@ class TestExtrapolateHotspot:
             method="linear",
         )
         result = extrapolate_hotspot(inp)
-        # The polynomial fit at x=0 should be close to the DNV formula
+        # The polynomial fit at x=0 should be close to the IIW formula
         # Not exact due to different extrapolation method (polyfit vs coefficients)
         assert result.hotspot_stress == pytest.approx(213.3, abs=1.5)
 
@@ -360,7 +359,7 @@ class TestThroughThicknessPolynomials:
 # ── Test: Recommended read-out distances ────────────────────────────────────
 
 class TestRecommendedReadoutDistances:
-    """DNV-RP-C203 Table 4-1 read-out point spacing."""
+    """IIW read-out point spacing."""
 
     def test_linear_readout_distances(self):
         """Linear: 2 points at 0.4t and 1.0t."""

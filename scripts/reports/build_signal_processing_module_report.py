@@ -44,6 +44,9 @@ CHANGES = [{
 }, {
     "revision": "D", "date": "2026-12-26",
     "change": "Describe grouped cycles, phase availability and the frequency limits of the FFT examples.",
+}, {
+    "revision": "E", "date": "2026-12-27",
+    "change": "The counting checks now reject nonfinite data and apply the selected residual policy to text inputs. The worked results are unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (

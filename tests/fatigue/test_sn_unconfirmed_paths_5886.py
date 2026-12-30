@@ -18,10 +18,12 @@ from digitalmodel.fatigue.sn_library import (
 )
 from digitalmodel.fatigue.sn_library_api import SNCurve, calculate_endurance
 
-#: Every withdrawn library row: 6 API RP 2A + 1 BS 7608 + 7 ASME VIII-2 = 14.
+#: Every withdrawn library row: 6 API RP 2A + 1 BS 7608 + 7 ASME VIII-2 + 8 ISO + 8 ABS.
 WITHDRAWN = sorted(
     [f"API-RP-2A:{cls}:air" for cls in ["X", "X'", "E", "ET", "K", "K2"]]
     + ["BS7608:S1:free_corrosion"]
+    + [f"ISO19902:T{i}:seawater_cp" for i in range(1, 9)]
+    + [f"ABS:{cls}:{env}" for cls in "ACDG" for env in ("air", "seawater_cp")]
     + [
         f"ASME-VIII:{cls}:air"
         for cls in [
@@ -36,8 +38,8 @@ def _record(curve_id: str) -> SNCurveRecord:
     return next(c for c in get_catalog().curves if c.curve_id == curve_id)
 
 
-def test_withdrawn_set_is_fourteen_rows():
-    assert len(WITHDRAWN) == 14
+def test_withdrawn_set_is_complete():
+    assert len(WITHDRAWN) == 30
     assert sorted(c.curve_id for c in get_catalog().curves if c.unconfirmed) == WITHDRAWN
 
 

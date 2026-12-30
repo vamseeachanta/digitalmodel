@@ -79,11 +79,13 @@ def test_api_x_thickness_and_edition():
 def test_api_x_numpy_inputs(dtype):
     rec = get_library_curve(X_ID)
     s = np.array([100, 50, 0, -5], dtype=dtype)
-    n = rec.cycles(s)
+    with pytest.raises(ValueError, match="stress_range"):
+        rec.cycles(s)
+    n = rec.cycles(s[:3])
     assert n[0] == pytest.approx(1.998471e6, rel=1e-6, abs=0)
     # 50**4.38 = 10**7.441489 = 2.763685e7; 1.15e15 / 2.763685e7 = 4.161110e7
     assert n[1] == pytest.approx(4.161110e7, rel=1e-6, abs=0)
-    assert np.isinf(n[2]) and np.isinf(n[3])
+    assert np.isinf(n[2])
     assert rec.cycles(np.int32(100)) == pytest.approx(1.998471e6, rel=1e-6, abs=0)
 
 

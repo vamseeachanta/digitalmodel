@@ -14,8 +14,8 @@ Two approaches:
   stress distribution through the plate thickness into membrane + bending.
 
 Read-out points returned by ``recommended_readout_distances``:
-  - 0.4t and 1.0t (linear), 0.4t, 0.9t and 1.4t (quadratic), or 0.4t, 1.0t
-    and 1.5t (fine mesh)
+  - IIW linear at 0.4t and 1.0t, quadratic at 0.4t, 0.9t and 1.4t.
+    The DNV linear pair at 0.5t and 1.5t is a separate procedure.
 
 References
 ----------
@@ -113,7 +113,7 @@ def extrapolate_hotspot_linear(
 ) -> HotspotResult:
     """Two-point linear extrapolation to the weld toe.
 
-    DNV-RP-C203 (2021) Eq. 4.1::
+    IIW linear extrapolation::
 
         σ_hs = 1.67 · σ_{0.4t} − 0.67 · σ_{1.0t}
 
@@ -138,11 +138,11 @@ def extrapolate_hotspot_linear(
     hs = 1.67 * stress_at_04t - 0.67 * stress_at_10t
     d1 = 0.4 * plate_thickness
     d2 = 1.0 * plate_thickness
-    gradient = (stress_at_04t - stress_at_10t) / (d2 - d1)
+    gradient = (stress_at_10t - stress_at_04t) / (d2 - d1)
 
     return HotspotResult(
         hotspot_stress=round(hs, 3),
-        method="Linear extrapolation (DNV-RP-C203 Eq. 4.1)",
+        method="Linear extrapolation (IIW)",
         read_points={"0.4t": stress_at_04t, "1.0t": stress_at_10t},
         gradient=round(gradient, 4),
     )
@@ -156,7 +156,7 @@ def extrapolate_hotspot_quadratic(
 ) -> HotspotResult:
     """Three-point quadratic extrapolation to the weld toe.
 
-    DNV-RP-C203 (2021) Eq. 4.2::
+    IIW quadratic extrapolation::
 
         σ_hs = 2.52 · σ_{0.4t} − 2.24 · σ_{0.9t} + 0.72 · σ_{1.4t}
 
@@ -171,15 +171,15 @@ def extrapolate_hotspot_quadratic(
     -------
     HotspotResult
     """
+    plate_thickness = positive("plate_thickness", plate_thickness)
     hs = 2.52 * stress_at_04t - 2.24 * stress_at_09t + 0.72 * stress_at_14t
 
-    d1 = 0.4 * plate_thickness
-    d2 = 0.9 * plate_thickness
-    gradient = (stress_at_04t - stress_at_09t) / (d2 - d1)
+    # Derivatives of the Lagrange basis at x/t = 0 for 0.4, 0.9, 1.4.
+    gradient = (-4.6 * stress_at_04t + 7.2 * stress_at_09t - 2.6 * stress_at_14t) / plate_thickness
 
     return HotspotResult(
         hotspot_stress=round(hs, 3),
-        method="Quadratic extrapolation (DNV-RP-C203 Eq. 4.2)",
+        method="Quadratic extrapolation (IIW)",
         read_points={
             "0.4t": stress_at_04t,
             "0.9t": stress_at_09t,
@@ -337,7 +337,7 @@ def recommended_readout_distances(
 ) -> List[float]:
     """Return recommended stress read-out distances from the weld toe.
 
-    Per DNV-RP-C203 (2021) Table 4-1.
+    IIW surface extrapolation, see S0308016122002599, Table 1.
 
     Parameters
     ----------
@@ -346,7 +346,7 @@ def recommended_readout_distances(
     method : str
         ``"linear"`` → 2 points (0.4t, 1.0t).
         ``"quadratic"`` → 3 points (0.4t, 0.9t, 1.4t).
-        ``"fine_mesh"`` → IIW fine mesh (0.4t, 1.0t, 1.5t).
+        ``"fine_mesh"`` → IIW quadratic fine mesh (0.4t, 0.9t, 1.4t).
 
     Returns
     -------
@@ -356,9 +356,7 @@ def recommended_readout_distances(
     t = positive("plate_thickness", plate_thickness)
     if method == "linear":
         return [0.4 * t, 1.0 * t]
-    elif method == "quadratic":
+    elif method in ("quadratic", "fine_mesh"):
         return [0.4 * t, 0.9 * t, 1.4 * t]
-    elif method == "fine_mesh":
-        return [0.4 * t, 1.0 * t, 1.5 * t]
     else:
         raise ValueError(f"Unknown method '{method}'")

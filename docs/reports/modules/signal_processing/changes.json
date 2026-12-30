@@ -18,5 +18,10 @@
     "change": "Describe grouped cycles, phase availability and the frequency limits of the FFT examples.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "The counting checks now reject nonfinite data and apply the selected residual policy to text inputs. The worked results are unchanged.",
+    "date": "2026-12-27",
+    "revision": "E"
   }
 ]

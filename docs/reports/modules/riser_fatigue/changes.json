@@ -13,5 +13,10 @@
     "change": "The touchdown calculation rejects masked bins. Reports preserve short histogram periods and fractional cycles.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "The S-N lookup now rejects missing and non-text identifiers. The worked results for named curves are unchanged.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]

@@ -32,8 +32,8 @@ ROOT = Path(__file__).resolve().parents[4]
 EXAMPLE = ROOT / "examples/workflows/riser-fatigue/input.yml"
 CHANGES = {
     "report": "Riser fatigue module analysis",
-    "revision": "A",
-    "date": "2026-10-22",
+    "revision": "B",
+    "date": "2026-12-27",
     "changes": [
         {
             "section": "Supplied-response fatigue screening",
@@ -46,6 +46,11 @@ CHANGES = {
             "change": "Independent arithmetic checks, identifier-based location labels, UTF-8 and LF "
                       "reproduction, and engineering table presentation are added.",
             "reason": "The screening evidence remains reproducible across platforms and input ordering.",
+        },
+        {
+            "section": "Calculation traceability",
+            "change": "Refresh the S-N lookup digest after the curve identifier check.",
+            "reason": "The example uses named curves and gives the same damage.",
         },
     ],
 }
@@ -335,9 +340,11 @@ neither is established by the synthetic example or the existing regression check
 <table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead>
 <tbody><tr><td>Initial</td><td>2026-10-21</td><td>Supplied-response fatigue screening is documented
 to distinguish damage arithmetic from riser response and design qualification.</td></tr>
-<tr><td>{CHANGES["revision"]}</td><td>{CHANGES["date"]}</td><td>Portable report reproduction,
+<tr><td>A</td><td>2026-10-22</td><td>Portable report reproduction,
 identifier-based location labels and independent arithmetic checks are added to make the
-screening evidence reproducible; table presentation and scope wording are corrected.</td></tr></tbody></table>
+screening evidence reproducible; table presentation and scope wording are corrected.</td></tr>
+<tr><td>{CHANGES["revision"]}</td><td>{CHANGES["date"]}</td><td>The S-N lookup now rejects
+invalid identifiers. Damage for the named curves is unchanged.</td></tr></tbody></table>
 </section>
 
 <section id="s2"><h2>2. Introduction</h2>

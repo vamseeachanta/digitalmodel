@@ -43,7 +43,7 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 from digitalmodel.citations import Citation
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
 from . import c203_sn_tables as c203
 
 
@@ -307,7 +307,7 @@ def environment_correction(
         assumptions += [_CP_ESTIMATE_ASSUMPTION, _CP_ENDURANCE_ASSUMPTION]
 
         # Check CP potential
-        if inp.cp_potential > -750:
+        if finite("cp_potential", inp.cp_potential) > -750:
             # Insufficient CP — closer to free corrosion
             life_f *= 0.8
             log_a_adj -= 0.1
@@ -423,13 +423,16 @@ def apply_environment_to_sn(
     round them only for display.
     For air and seawater-CP, ``life_factor`` includes the temperature life
     ratio R_T^m at a fixed stress on the segment, besides the environment and
-    zone factors. The temperature ratio and the tabulated CP shift are already
+    zone factors. The zone and temperature ratios and the tabulated CP shift are already
     in the returned ``log_a``: do not apply them again to a life computed from
     the returned curve.
     No upper temperature validity bound is enforced; a positive equation
     result alone does not establish that the standard applies at the
     supplied temperature.
     """
+    log_a = finite("log_a", log_a)
+    if endurance_limit is not None:
+        endurance_limit = positive("endurance_limit", endurance_limit)
     free_corrosion = inp.environment.lower() == "free_corrosion"
     if not free_corrosion:
         # Checked before any factor: a signed slope would raise life (#5787 r3).
@@ -469,6 +472,7 @@ def apply_environment_to_sn(
         if t_factor < 1.0:
             description += "; R_T^m is in log_a: do not apply it again"
 
+    new_log_a += math.log10(zone_factor(inp.zone.lower()))
     if endurance_limit is not None:
         # The factor includes R_T: the curve stress falls by R_T at every life.
         new_el = endurance_limit * result.endurance_limit_factor

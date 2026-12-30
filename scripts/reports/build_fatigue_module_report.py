@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="00f7863b5f561712dd77160b3bd02c83a3ed1810",
+    reviewed_revision="13233f892e8880f3adc4f145e8d87bb240929c11",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -93,6 +93,8 @@ SPEC = kit.ReportSpec(
               "Reviewed source revision e4b68435e6 combines the stress range checks "
               "from revision M with audit 037. S-N curves preserve unsigned slopes, "
               "validate inputs and handle the Gerber and Walker limits. "
+              "The squash merge of #8747 on main (ad46127193) matches all "
+              "nine source hashes for revision N. "
               "The worked results are unchanged."},
              {"revision": "O", "date": "2026-12-28", "change":
               "Reviewed source revision 6a3b62e635 retains revision N and adds "
@@ -109,7 +111,10 @@ SPEC = kit.ReportSpec(
               "infinity, including in object histories. Histograms retain single "
               "ranges and clear prior counts. Mean stress extraction applies the "
               "gate. Batch totals preserve distinct ranges. The worked results "
-              "are unchanged."}],
+              "are unchanged."},
+             {"revision": "R", "date": "2026-12-30", "change":
+              "Record main commit 13233f892e for revision Q after the squash merge of #8731. "
+              "All nine bound source hashes match. The worked results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"
