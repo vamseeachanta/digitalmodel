@@ -173,6 +173,12 @@ def test_fault_oracle_on_committed_and_replayed_results():
     assert_fault_oracle(builder().calculate()["fault"])
 
 
+def test_table_9_uses_h17_source_power():
+    kva = 3 ** 0.5 * 13_200 * 6740 / 1000
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"100 × 1500 / {kva:,.1f} [H17]" in page
+
+
 def test_wrong_fault_value_fails_oracle():
     case = builder().calculate()["fault"]
     case["with_source"]["fault_current_a"] = case["infinite_bus"]["fault_current_a"]  # source left out
@@ -568,3 +574,41 @@ def test_report_records_revision_t():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "[H25]" in text and "Table 5i." in text
     assert "Revision T reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def assert_campus_oracle(ce):
+    """H26: mid-year NPV, IRR and payback of a three-year flow by hand (revision V)."""
+    # Flows -100, 60, 60 (USD million) at mid-year: index i is discounted by (1 + r)^(i + 0.5).
+    hand_npv = -100 / 1.1**0.5 + 60 / 1.1**1.5 + 60 / 1.1**2.5
+    assert hand_npv == pytest.approx(3.939928, abs=5e-7)
+    assert ce["npv_10pct_mm"] == pytest.approx(hand_npv, rel=1e-12)
+    # The half-year factor cancels at the root: 60 x^2 + 60 x - 100 = 0 with x = 1 / (1 + r).
+    x = (-60 + math.sqrt(60**2 + 4 * 60 * 100)) / (2 * 60)
+    assert 1 / x - 1 == pytest.approx(0.130662, abs=5e-7)
+    assert ce["irr"] == pytest.approx(1 / x - 1, rel=1e-9)
+    # Cumulative -100, -40, +20: positive 40 / 60 of the way through index 2.
+    assert ce["payback_years"] == pytest.approx(2 + 40 / 60, rel=1e-12)
+    # A late negative year that takes the total below zero again cancels the payback.
+    assert ce["payback_years_late_loss"] is None
+    # F26 (open): cumulative 10, 5, 25 is never negative, yet the module gives None, not 0.
+    assert ce["f26_payback_never_negative"] is None
+
+
+def test_campus_oracle_on_committed_and_replayed_results():
+    assert_campus_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["campus_economics"])
+    assert_campus_oracle(builder().calculate()["campus_economics"])
+
+
+def test_npv_at_year_end_fails_oracle():
+    case = builder().calculate()["campus_economics"]
+    case["npv_10pct_mm"] = sum(f / 1.1 ** (i + 1) for i, f in enumerate([-100.0, 60.0, 60.0]))  # year-end, not mid-year
+    with pytest.raises(AssertionError):
+        assert_campus_oracle(case)
+
+
+def test_report_records_revision_v():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "V" and "campus_economics" in changes[-1]["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "[H26]" in text and "Table 5k." in text and "<b>F26, open.</b>" in text
+    assert "Revision V reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
