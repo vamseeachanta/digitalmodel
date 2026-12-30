@@ -12,6 +12,7 @@ on synthetic seabeds whose values are illustrative test inputs, not data;
 the result must equal ``static_embedment`` for the same inputs.
 """
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.pipe_embedment import static_embedment
@@ -173,3 +174,22 @@ def test_reject_inconsistent_declared_unit():
     case["soil"]["values"]["su_mudline_pa"].update(value=2, unit="kPa")
     with pytest.raises(PipeSoilInputError, match="su_mudline_pa"):
         case_embedment(case, water_unit_weight_kn_m3=WATER, water_unit_weight_source=WATER_SOURCE)
+
+
+def test_declared_si_values_accept_numpy_integers():
+    case = cases()[0]
+    case["soil"]["values"]["su_mudline_pa"]["value"] = np.int32(2000)
+    out = case_embedment(case, water_unit_weight_kn_m3=WATER, water_unit_weight_source=WATER_SOURCE)
+    assert out["status"] == "computed"
+    assert out["inputs"]["su_mudline_kpa"] == 2.0
+
+
+def test_case_numbers_are_checked_before_unit_conversion():
+    for bad in (True, np.bool_(True), "0.3", "bad", np.ma.masked, None, np.nan,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1 + 0j):
+        for group, field in (("geometry", "outer_diameter_m"),
+                             ("load_case", "submerged_weight_n_per_m")):
+            case = cases()[0]
+            case[group][field] = bad
+            with pytest.raises(PipeSoilInputError, match=field):
+                case_embedment(case, water_unit_weight_kn_m3=WATER, water_unit_weight_source=WATER_SOURCE)

@@ -8,14 +8,13 @@ a tip spring (Q-z, kN against displacement). Compression and downward
 displacement are positive.
 
 Method (load-transfer marching from the tip): choose a tip displacement
-``z_b``; the tip carries ``Q(z_b)``. Going up one element of length h, the
-axial force grows by the mobilised shaft friction ``t(z_mid) p h`` and the
-displacement grows by the elastic shortening ``(P_bottom + P_top) / 2 * h / EA``.
-On a two-point t-z spring (linear rise, then a plateau) the rising branch
-is integrated exactly from the hyperbolic solution of EA w'' = k p w and the
-element is split where the spring yields, so the result does not depend on
-the element length. Other springs use the midpoint displacement, iterated to
-convergence; an element too long for it to converge is refused.
+``z_b``; the tip carries ``Q(z_b)``. Going up the pile, the force F and displacement z
+satisfy F' = p t(z) and z' = F / EA. For strictly rising t-z curves such as
+sand, integrate each linear branch exactly up to the next knot or the end
+of the element, then apply constant friction beyond the peak.
+Other curves, including softening clay, use midpoint friction and the
+mean of the end forces for shortening. An element too long for midpoint
+iteration to converge is refused.
 The head load and displacement at each chosen tip displacement give one point of the
 load-displacement curve, so the curve is traced without a stiffness matrix
 and follows a softening (clay residual) branch.
@@ -39,6 +38,7 @@ loading (tension capacity is not established in this package).
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -69,48 +69,48 @@ def _tip_displacements(values: Any) -> list[float]:
     return out
 
 
-def _linear_elastic_step(curve: list[tuple[float, float]], p: float, ea: float, h: float,
-                         force: float, z: float) -> tuple[float, float, float] | None:
-    """Exact march over the rising branch of a two-point t-z spring.
+def _rising_step(curve: list[tuple[float, float]], p: float, ea: float, h: float,
+                 force: float, z: float) -> tuple[float, float]:
+    """Return top force and displacement on a strictly rising spring.
 
-    On ``t = a + k z`` (k > 0) the element obeys EA w'' = k p w with
-    w = z + a / k, so from the element bottom (w0, F) the solution is
-    w(x) = w0 cosh(lam x) + b sinh(lam x), F(x) = EA lam (w0 sinh + b cosh),
-    lam = sqrt(k p / EA), b = F / (EA lam). The spring yields where w reaches
-    w_y = z_y + a / k, at x_y = ln((w_y + sqrt(w_y^2 - w0^2 + b^2)) / (w0 + b)) / lam,
-    and there F_y = EA lam sqrt(w_y^2 - w0^2 + b^2). The step covers
-    min(h, x_y) whatever the element length; the plateau above x_y is constant
-    friction, which the midpoint iteration then integrates exactly.
-
-    Returns ``(length, force_top, z_top)``, or None when the curve is not two
-    points rising from a non-negative intercept or ``z`` is not on its rising branch.
+    The march supplies checked nonnegative (z, t) pairs from the origin,
+    positive perimeter, stiffness and length, and nonnegative force and
+    displacement. On each slope k, w = t/k satisfies w'' = (k p / EA) w.
+    With b = F / (EA lambda), w + b grows as exp(lambda x) and
+    b² - w² is constant. These give the distance and force at the next knot.
     """
-    if len(curve) != 2:
-        return None
-    (z_0, t_0), (z_y, t_y) = curve
-    if not (z_0 <= z < z_y) or t_0 < 0.0 or t_y <= t_0:
-        return None
-    k = (t_y - t_0) / (z_y - z_0)
-    shift = (t_0 - k * z_0) / k
-    w0 = z + shift
-    w_y = z_y + shift
-    lam = math.sqrt(k * p / ea)
-    b = force / (ea * lam)
-    if w0 + b <= 0.0:
-        return h, force, z
-    root = math.sqrt(w_y * w_y - w0 * w0 + b * b)
-    crossing = math.log((w_y + root) / (w0 + b)) / lam
-    if crossing < h:
-        return crossing, ea * lam * root, z_y
-    x = lam * h
-    w = w0 * math.cosh(x) + b * math.sinh(x)
-    force_top = ea * lam * (w0 * math.sinh(x) + b * math.cosh(x))
-    return h, force_top, min(w - shift, z_y)
+    for (z0, t0), (end, t1) in pairwise(curve):
+        if z >= end:
+            continue
+        k = (t1 - t0) / (end - z0)
+        lam = math.sqrt(k * p / ea)
+        w = t0 / k + (z - z0)
+        b = force / (ea * lam)
+        if w + b == 0:
+            return force, z
+        delta = end - z
+        gain = delta * (2 * w + delta)
+        b_end = math.sqrt(b * b + gain)
+        # Rationalise b_end - b for a start just below the knot.
+        crossing = math.log1p((delta + gain / (b_end + b)) / (w + b)) / lam
+        if crossing >= h:
+            x = lam * h
+            dz = 2 * w * math.sinh(x / 2)**2 + b * math.sinh(x)
+            return ea * lam * (w * math.sinh(x) + b * math.cosh(x)), min(z + dz, end)
+        force, z = ea * lam * b_end, end
+        h -= crossing
+    friction = curve[-1][1] * p * h
+    return force + friction, z + (force + friction / 2) * h / ea
 
 
 def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
            ea: float, tip_displacement: float, free_length: float = 0.0) -> dict[str, Any]:
-    """Head load and displacement for one tip displacement (segments top to bottom)."""
+    """March the validated model from a finite nonnegative toe displacement.
+
+    Both public callers validate positive lengths, perimeters and stiffness,
+    nonnegative free length and nonnegative spring pairs increasing in
+    displacement from the origin. A lower subpile may be empty at the toe.
+    """
     force = _interpolate(tip, tip_displacement)
     tip_force = force
     z = tip_displacement
@@ -119,14 +119,11 @@ def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
         h = segment["thickness_m"]
         p = segment["perimeter_m"]
         curve = segment["tz_kpa"]
-        elastic = _linear_elastic_step(curve, p, ea, h, force, z)
-        if elastic is not None:
-            length, force_top, z_top = elastic
+        if all(a[1] < b[1] for a, b in pairwise(curve)):
+            force_top, z = _rising_step(curve, p, ea, h, force, z)
             shaft += force_top - force
-            force, z = force_top, z_top
-            h -= length
-            if h <= 0.0:
-                continue
+            force = force_top
+            continue
         z_mid = z
         for _ in range(_MAX_ITERATIONS):
             friction = _interpolate(curve, z_mid) * p * h
@@ -208,8 +205,8 @@ def load_displacement_curve(
 def _softening_brackets(segments, tip, ea, samples):
     """Propagate spring knots from the tip, using the element law of the march.
 
-    Midpoint elements are affine between knots. A two-point rising spring
-    can yield partway along an element. Above it, locate knots by marching
+    Midpoint elements are affine between knots. A rising spring can
+    cross several knots in one element. Above it, locate knots by marching
     the lower pile again, since interpolation then misses the yield front.
 
     Inputs checked by head_displacement_at_load have finite positive stiffness,
@@ -226,12 +223,12 @@ def _softening_brackets(segments, tip, ea, samples):
         h = segment["thickness_m"]
         area = segment["perimeter_m"] * h
         curve = segment["tz_kpa"]
-        bilinear = len(curve) == 2 and curve[-1][1] > 0
         mid, friction = np.asarray(curve).T
-        # A bilinear spring is fully yielded when its bottom reaches z_y.
+        rising = all(a[1] < b[1] for a, b in pairwise(curve))
+        # The exact march starts on the branch at the bottom displacement.
         # Only midpoint springs need the transformation
         # z_bottom + F_bottom h/(2EA) = z_mid - t(z_mid) p h²/(4EA).
-        compliance = 0.0 if bilinear else h / (2 * ea)
+        compliance = 0.0 if rising else h / (2 * ea)
         bottom = z + force * compliance
         knots = mid - friction * area * compliance / 2
         if np.any(np.diff(knots) <= 0):
@@ -266,7 +263,7 @@ def _softening_brackets(segments, tip, ea, samples):
                 fraction = (knot - left[i]) / (right[i] - left[i])
                 crossings.append(tips[i] + fraction * (tips[i + 1] - tips[i]))
         refined = np.unique(np.concatenate([tips, *crossings])) if crossings else tips
-        nonlinear = nonlinear or bilinear
+        nonlinear = nonlinear or rising
         if nonlinear:
             tips = refined
             lower_pile = segments[index:]

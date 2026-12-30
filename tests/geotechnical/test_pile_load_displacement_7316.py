@@ -110,14 +110,12 @@ def test_head_displacement_at_a_working_load():
     answer = head_displacement_at_load(result, working)
     assert answer["status"] == "established"
     assert answer["head_load_kn"] == pytest.approx(working, rel=1e-9)
-    # Worked example (pinned): D 1.5 m, L 20 m, dense sand, EA 1.0e7 kN, load 9236.3 kN.
-    # Independent midpoint balance on 80 elements. At each spring knot t,
-    # tabulate z_mid - t p h²/(4 EA) against t and interpolate at
-    # z_bottom + F_bottom h/(2 EA). Tip z = 10.447765 mm is below the
-    # 15 mm shaft peak, so only part of the shaft reaches full friction.
-    assert answer["tip_kn"] == pytest.approx(5129.59923, rel=1e-7)
-    assert answer["shaft_kn"] == pytest.approx(4106.68317, rel=1e-7)
-    assert answer["head_displacement_m"] == pytest.approx(0.026077732, rel=1e-7)
+    # Independent integration of z' = F/EA, F' = p t(z) over each 1 m soil
+    # slice (DOP853 and a scalar root solve for the target head force).
+    # The toe moves 10.44787544 mm, below the 15 mm shaft peak.
+    assert answer["tip_kn"] == pytest.approx(5129.622924, rel=1e-8)
+    assert answer["shaft_kn"] == pytest.approx(4106.659478, rel=1e-8)
+    assert answer["head_displacement_m"] == pytest.approx(0.026077825552, rel=1e-8)
     over = head_displacement_at_load(result, 2.0 * static["total_capacity_kn"])
     assert over["status"] == "not established"
     assert over["head_displacement_m"] is None
@@ -178,6 +176,29 @@ def test_free_length_must_be_finite_and_not_negative(bad):
     with pytest.raises((TypeError, ValueError), match="free_length_m"):
         load_displacement_curve(segments, tip, axial_stiffness_kn=2.0e7,
                                 tip_displacements_m=[0.001], free_length_m=bad)
+
+
+@pytest.mark.parametrize("h", [40.0, 5.0, 0.05])
+def test_sand_settlement_across_all_rising_branches(h):
+    from digitalmodel.geotechnical.pile_load_transfer import qz_curve, tz_curve
+
+    d, ea, load = .3, np.int32(950000), np.int32(875)
+    curve = tz_curve("sand", d, 100)
+    tip = qz_curve(d, 5000 * math.pi * d**2 / 4)
+    segment = {"thickness_m": h, "perimeter_m": math.pi * d, "tz_kpa": curve}
+    trace = load_displacement_curve([segment] * round(40 / h), tip, ea)
+    answer = head_displacement_at_load(trace, load)
+    assert answer["status"] == "established"
+    # Independent shooting solution of EA z'' = p t(z) over 40 m. Check
+    # settlement via F_head² - F_toe² = 2 EA p integral(t dz). The five
+    # trapezoids to 3 mm sum to 0.187875 kPa m, then t stays at 100 kPa.
+    toe = 4.3959614695e-7
+    force = tip[1][1] * toe / tip[1][0]
+    area = (float(load)**2 - force**2) / (2 * ea * math.pi * d)
+    head = .003 + (area - .187875 + 15 * toe**2 / .00048) / 100
+    assert answer["head_displacement_m"] == pytest.approx(head, abs=1e-11)
+    assert answer["tip_displacement_m"] == pytest.approx(toe, rel=1e-8, abs=1e-15)
+    assert answer["head_load_kn"] == pytest.approx(load, rel=1e-9)
 
 
 def _compressible_sand_pile(h):

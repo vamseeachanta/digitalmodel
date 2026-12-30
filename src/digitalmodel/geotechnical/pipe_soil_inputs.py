@@ -382,12 +382,11 @@ def pipe_soil_case_matrix(
 
 
 def _water_unit_weight(value: Any, source: Any) -> tuple[float, str]:
-    if (isinstance(value, bool) or not isinstance(value, (int, float))
-            or not math.isfinite(value) or value <= 0):
-        raise PipeSoilInputError("water_unit_weight_kn_m3 must be a finite positive number")
+    """Require a positive finite real weight and a nonblank text source."""
+    value = _positive_finite("water_unit_weight_kn_m3", value)
     if not isinstance(source, str) or not source.strip():
         raise PipeSoilInputError("water_unit_weight_source must name where the value comes from")
-    return float(value), source.strip()
+    return value, source.strip()
 
 
 # Soil inputs of static_embedment by drainage, with the factor from the case's SI unit.
@@ -433,6 +432,12 @@ def case_embedment(
     ``missing`` names each input with its reason. A weight beyond the method
     limit is also ``not established``.
 
+    Numeric inputs must be finite Python or NumPy real scalars in the
+    declared SI units. Diameter, weights, lay stiffness and tension are
+    positive. Strength and friction use the selected method's limits,
+    with nonnegative strength gradient. Method 1 takes roughness in
+    [0, 1] and a positive bearing factor. Explicit gaps take precedence.
+
     Only ``touchdown`` includes touchdown load concentration through the lay
     factor. Both ``static`` and ``method1`` exclude it. All three methods
     exclude dynamic lay effects (see ``pipe_embedment``).
@@ -476,18 +481,20 @@ def case_embedment(
         v = record.get("value")
         if "unit" in record and record["unit"] != _unit_for(key):
             raise PipeSoilInputError(f"{key} requires {_unit_for(key)}, got {record['unit']!r}")
-        if isinstance(v, (int, float)) and not isinstance(v, bool):
-            got[key] = float(v) * factor
-        else:
-            missing[key] = ((values.get(key) or {}).get("reason")
-                            or "no row in the seabed record")
+        if v is None:
+            missing[key] = record.get("reason") or "no row in the seabed record"
+            continue
+        try:
+            got[key] = validate.non_negative(key, v) * factor
+        except (TypeError, ValueError) as exc:
+            raise PipeSoilInputError(str(exc)) from None
     lay: dict[str, float] = {}
     if method == "touchdown":
         geometry = case["geometry"]
         for key, (kw_name, factor) in _LAY_FACTOR.items():
             v = geometry.get(key)
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
-                lay[kw_name] = float(v) * factor
+            if v is not None:
+                lay[kw_name] = _positive_finite(key, v) * factor
             else:
                 missing[key] = "not given for the pipe (caller input)"
     if missing:
@@ -503,9 +510,9 @@ def case_embedment(
                   su_gradient_kpa_per_m=got["su_gradient_pa_per_m"])
     else:
         kw["friction_angle_deg"] = got["critical_state_friction_angle_deg"]
-    inputs = {"diameter_m": float(case["geometry"]["outer_diameter_m"]),
-              "submerged_weight_kn_per_m":
-                  float(case["load_case"]["submerged_weight_n_per_m"]) * 1e-3,
+    inputs = {"diameter_m": _positive_finite("outer_diameter_m", case["geometry"]["outer_diameter_m"]),
+              "submerged_weight_kn_per_m": _positive_finite(
+                  "submerged_weight_n_per_m", case["load_case"]["submerged_weight_n_per_m"]) * 1e-3,
               **kw, **lay, "water_unit_weight_kn_m3": gamma_w,
               "water_unit_weight_source": gamma_w_source}
     base = {"diameter_m": inputs["diameter_m"],

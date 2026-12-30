@@ -62191,7 +62191,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: seabed_spec_from_case
-  line: 602
+  line: 609
   families:
   - linear-wave-kinematics
   disposition: needs_review

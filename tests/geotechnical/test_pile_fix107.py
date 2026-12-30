@@ -206,6 +206,25 @@ def test_mixed_pile_peak_during_partial_yield():
     assert answer["head_displacement_m"] == pytest.approx(head, abs=1e-10)
 
 
+def test_softening_peak_above_a_partially_mobilised_sand_spring():
+    # Start at the 90 kPa knot with no toe force. On the last rising
+    # branch t(x) = 90 cosh(lambda x), reaching 100 kPa at x = 3.632903 m.
+    # Integrating the remaining constant traction gives F = 919.569212 kN
+    # and z = 7.152197 mm at the interface. Place the upper peak there.
+    p, ea = .3 * math.pi, 950000
+    force, z = 919.56921218339, .00715219716735
+    peak = force + 650 * p * 2
+    knot = z + (force + peak) / (2 * ea)
+    segments = [
+        dict(thickness_m=2, perimeter_m=p, tz_kpa=[(0, 0), (knot, 650), (2 * knot, 0)]),
+        dict(thickness_m=10, perimeter_m=p, tz_kpa=transfer.tz_curve("sand", .3, 100)),
+    ]
+    trace = settlement.load_displacement_curve(segments, [(0, 0), (.03, 0)], ea, [.0001, .03])
+    answer = settlement.head_displacement_at_load(trace, peak - 1e-6)
+    assert answer["status"] == "established"
+    assert answer["tip_displacement_m"] == pytest.approx(.0024, abs=1e-10)
+
+
 def test_refuse_invalid_values_when_reusing_a_trace():
     segment = dict(thickness_m=2, perimeter_m=3, tz_kpa=transfer.tz_curve("clay", 1, 100, .7))
     trace = settlement.load_displacement_curve([segment], transfer.qz_curve(1, 600), 1e7)
