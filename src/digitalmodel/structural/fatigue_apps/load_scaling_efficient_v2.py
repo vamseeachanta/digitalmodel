@@ -14,7 +14,8 @@ Output Structure:
   - file_metadata_mapping.csv: Maps each file to its metadata ID
 """
 
-from numbers import Integral, Real
+from numbers import Integral
+import re
 import pandas as pd
 import numpy as np
 import logging
@@ -23,32 +24,35 @@ from typing import Dict, List, Tuple, Optional, Any
 import json
 from datetime import datetime
 
+from digitalmodel.common import validate
+
 logger = logging.getLogger(__name__)
 
 
 def _validate_case(fc_number, strut_number):
+    """Require positive Python or NumPy integers for both identifiers."""
     for name, value in (("fc_number", fc_number), ("strut_number", strut_number)):
-        if not isinstance(value, Integral) or isinstance(value, bool) or value < 1:
+        try:
+            validate.positive(name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if not isinstance(value, Integral):
             raise ValueError(f"{name} must be a positive integer")
 
 
 def _validate_factors(wind_factor, wave_factor):
-    for name, factor in (("wind_factor", wind_factor), ("wave_factor", wave_factor)):
-        if (not isinstance(factor, Real) or isinstance(factor, bool)
-                or not np.isfinite(factor) or factor < 0):
-            raise ValueError(f"Invalid {name}")
+    """Require two finite nonnegative real scaling factors."""
+    try:
+        validate.non_negative("wind_factor", wind_factor)
+        validate.non_negative("wave_factor", wave_factor)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _paired_samples(time_series, scaled_tension):
-    """Validate and pair by position, independent of pandas index labels."""
-    for name, values in (("time_series", time_series), ("scaled_tension", scaled_tension)):
-        if (np.ma.is_masked(values) or not pd.api.types.is_list_like(values)
-                or pd.api.types.infer_dtype(values, skipna=False) not in
-                {"integer", "floating", "mixed-integer-float"}
-                or not np.isfinite(np.asarray(values, dtype=float)).all()):
-            raise ValueError(f"Expected finite samples in {name}")
-    times = np.asarray(time_series)
-    loads = np.asarray(scaled_tension)
+    """Pair nonempty finite vectors by position. Seconds increase and kN may be signed."""
+    times = validate.finite_values("time_series", time_series)
+    loads = validate.finite_values("scaled_tension", scaled_tension)
     if (times.ndim != 1 or loads.ndim != 1 or not len(times) or len(times) != len(loads)
             or not np.all(times[1:] > times[:-1])):
         raise ValueError("Expected paired samples with strictly increasing time")
@@ -94,24 +98,34 @@ class EfficientOutputWriterV2:
         Write scaled tension data with file-level metadata mapping.
         
         Args:
-            config_id: Configuration identifier
-            fc_number: Fatigue case number
-            strut_number: Strut number
-            time_series: Time array in seconds
-            scaled_tension: Scaled tension array in kN
-            wind_factor: Wind scaling factor
-            wave_factor: Wave scaling factor
-            wind_reference: Wind reference case ID
-            wave_reference: Wave reference case ID
+            config_id: Nonblank filename component, compared case-insensitively
+            fc_number: Positive integer fatigue case number
+            strut_number: Positive integer strut number
+            time_series: Nonempty vector of strictly increasing finite seconds
+            scaled_tension: Equal-length vector of signed finite loads in kN
+            wind_factor: Finite nonnegative wind scaling factor
+            wave_factor: Finite nonnegative wave scaling factor
+            wind_reference: Nonblank wind reference text
+            wave_reference: Nonblank wave reference text
             
         Returns:
             Dictionary with file information
         """
         
+        for name, value in (("config_id", config_id), ("wind_reference", wind_reference),
+                            ("wave_reference", wave_reference)):
+            if not isinstance(value, str) or not value.strip() or not value.isprintable():
+                raise ValueError(f"{name} must be nonblank text")
+        if re.search(r'[\\/:*?"<>|]', config_id):
+            raise ValueError("config_id must be a filename component")
         _validate_case(fc_number, strut_number)
-        key = (config_id, fc_number, strut_number)
-        if key in self._written:
-            raise ValueError(f"Duplicate load case {key}")
+        tension_filename = f"{config_id}_FC{fc_number:03d}_Strut{strut_number}_tension.csv"
+        tension_path = self.tensiondata_dir / tension_filename
+        # All cases share one directory. Check its filenames portably before
+        # changing metadata, even when the current filesystem distinguishes case.
+        path_key = tension_filename.casefold()
+        if path_key in self._written:
+            raise ValueError(f"Duplicate load case output path: {tension_filename}")
         time_series, scaled_tension = _paired_samples(time_series, scaled_tension)
         _validate_factors(wind_factor, wave_factor)
 
@@ -139,10 +153,6 @@ class EfficientOutputWriterV2:
             metadata_id = self.metadata_index[metadata_key]
             logger.debug(f"Reusing metadata ID={metadata_id}")
         
-        # Generate filename
-        tension_filename = f"{config_id}_FC{fc_number:03d}_Strut{strut_number}_tension.csv"
-        tension_path = self.tensiondata_dir / tension_filename
-        
         # Write ONLY time and tension data (no metadata ID in the file)
         tension_df = pd.DataFrame({
             "Time (s)": time_series,
@@ -151,7 +161,7 @@ class EfficientOutputWriterV2:
         
         # Write to CSV
         tension_df.to_csv(tension_path, index=False)
-        self._written.add(key)
+        self._written.add(path_key)
         
         # Add to file-metadata mapping
         self.file_metadata_mapping.append({

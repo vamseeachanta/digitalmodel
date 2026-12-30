@@ -114,7 +114,9 @@ def test_audit597_damaged_history(tmp_path, last):
     writer = EfficientOutputWriterV2(tmp_path)
     record = writer.write_scaled_tension("cfg", 1, 1, [0, 1], [10, 20], 1, 0, "wind", "wave")
     writer.finalize()
-    Path(record["tension_file"]).write_text("Time (s),Scaled Tension (kN)\n0,10\n" + last)
+    Path(record["tension_file"]).write_text(
+        "Time (s),Scaled Tension (kN)\n0,10\n" + last, encoding="utf-8"
+    )
     # The mapping promises two valid pairs. Losing the 20 kN peak loses the 10 kN range.
     with pytest.raises(ValueError):
         EfficientDataReaderV2(tmp_path).read_scaled_tension("cfg", 1, 1)
@@ -142,3 +144,34 @@ def test_audit597_ambiguous_saved_mapping(tmp_path):
     path.write_text(path.read_text().replace("cfg,2,1,2", "cfg,1,1,2"))
     with pytest.raises(ValueError, match="Duplicate"):
         EfficientDataReaderV2(tmp_path).read_scaled_tension("cfg", 1, 1)
+
+
+def test_case_insensitive_path_collision_preserves_peak(tmp_path):
+    writer = EfficientOutputWriterV2(tmp_path)
+    writer.write_scaled_tension("cfg", np.int32(1), 1, [0, 1], [0, 20], 1, 0, "wind", "wave")
+    with pytest.raises(ValueError, match="Duplicate"):
+        writer.write_scaled_tension("CFG", 1, np.int32(1), [0, 1], [0, 5], 0.25, 0, "wind", "wave")
+    assert len(writer.file_metadata_mapping) == len(writer.metadata_cache) == 1
+    assert len(list(writer.tensiondata_dir.glob("*.csv"))) == 1
+    writer.finalize()
+    data = EfficientDataReaderV2(tmp_path).read_scaled_tension("cfg", 1, 1)
+    assert data["Scaled Tension (kN)"].tolist() == [0, 20]
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("config_id", "../cfg"), ("config_id", np.bool_(True)),
+    ("wind_reference", None), ("wave_reference", " "),
+    ("fc_number", np.timedelta64(1, "s")), ("strut_number", np.timedelta64(1, "s")),
+    ("wind_factor", np.timedelta64(1, "ns")), ("wave_factor", np.timedelta64(1, "ns")),
+    ("time_series", [0, np.timedelta64(1, "ns")]),
+    ("scaled_tension", [0, np.timedelta64(1, "ns")]),
+])
+def test_invalid_case_inputs_leave_no_record(tmp_path, field, bad):
+    writer = EfficientOutputWriterV2(tmp_path)
+    args = dict(config_id="cfg", fc_number=1, strut_number=1, time_series=[0, 1],
+                scaled_tension=[0, 20], wind_factor=1, wave_factor=0,
+                wind_reference="wind", wave_reference="wave")
+    args[field] = bad
+    with pytest.raises(ValueError, match=field):
+        writer.write_scaled_tension(**args)
+    assert not writer.file_metadata_mapping and not writer.metadata_cache
