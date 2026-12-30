@@ -33,7 +33,7 @@ CHANGES = [{
     "change": "Resolve the surface wave load in deep water. Check peak shear and moment with eight points per panel.",
 }, {
     "revision": "D", "date": "2026-12-28",
-    "change": "Separate chart selections from solver methods, apply design wave ratios to sea state inputs and check a deep current peak with surface refinement.",
+    "change": "Separate chart selections from solver methods, apply design wave ratios to sea state inputs and add a regression test for peak shear and moment with the tabulated current integration from #9079.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -268,6 +268,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h2>Continual improvement</h2>
+<p>Compare peak shear and moment against independent integration as the regression set expands to more current profiles and water depths.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"

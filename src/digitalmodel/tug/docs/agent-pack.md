@@ -4,6 +4,7 @@
 |---|---|
 | Package | `src/digitalmodel/tug` |
 | Baseline code pin | `09089a121a16069c4b657d1a320a630a23ab1dd5` |
+| Section 2 citations for `bollard_pull.py`, `fendering.py` and `towline.py`, and the fender search note | `@f778f2637f` |
 | Status | DRAFT; implementation inventory and synthetic arithmetic only |
 | Analysis family | EC |
 | Import route | `digitalmodel.tug.<submodule>` |
@@ -91,7 +92,7 @@ a push fraction.
 | `towline_load` | Finite positive `bollard_pull_t` and optional `selected_mbl_t`, finite `dynamic_factor` at least unity; booleans, text and `None` refused (#6399); case-normalized `society` must be a `TOWLINE_RULES` key (`DNV`, `DNV-2010`, `ABS`); `LR` raises `ValueError` | `TowlineLoadResult`; the cited class factor, read at the bollard pull, multiplies design load; absent selection returns `None` for adequacy | [src/digitalmodel/tug/towline.py:L131-L205] |
 | `snapback_recoil_energy` | `line_load_t` finite and >= 0 (#6010); `line_length_m`, `line_mbl_t`, `elongation_at_break` finite and positive; Boolean values refused | kJ linear-spring energy proxy; no recoil velocity, exclusion-zone geometry or injury criterion | [src/digitalmodel/tug/towline.py:L208-L255] |
 | `PadeyeForce` | Required fields, no checks | `forward_t`, `transverse_t` positive to starboard, `vertical_t` positive up and `tension_t` | [src/digitalmodel/tug/towline.py:L259-L265] |
-| `bridle_forces` | Finite longitudinal `tow_force_t` ? 0, positive spacing and reach, signed rise | Pair of `PadeyeForce` records in port, starboard order | [src/digitalmodel/tug/towline.py:L268-L298] |
+| `bridle_forces` | Finite nonnegative `tow_force_t`, finite positive spacing and reach, finite signed rise | Pair of `PadeyeForce` records in port, starboard order | [src/digitalmodel/tug/towline.py:L268-L298] |
 | `WetTow` | Windage, hull geometry, Hs, flows, wave drift, track clearance and route | Shared load and drift inputs in SI units | [src/digitalmodel/tug/jackup_wet_tow.py:L29-L43] |
 | `Line` | MBL, amplification, payout, submerged weight and EA | Main or emergency line inputs | [src/digitalmodel/tug/jackup_wet_tow.py:L47-L54] |
 | `Tug` | Rating per tug, delivery fractions, lines and response in minutes | Single tug or one of two identical tugs | [src/digitalmodel/tug/jackup_wet_tow.py:L58-L70] |
