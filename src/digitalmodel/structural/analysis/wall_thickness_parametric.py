@@ -19,7 +19,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite, in_range, non_negative, positive, real
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 from digitalmodel.materials import legacy_pipe_db_grades_pa
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_result_table
 from digitalmodel.structural.analysis.wall_thickness import (
@@ -566,12 +566,13 @@ def _format_wall_summary(table: pd.DataFrame) -> pd.DataFrame:
         verdicts = []
         for ratio, flag in zip(table["max_utilisation"], table["is_safe"]):
             if pd.notna(ratio):
-                ratio = real("max_utilisation", ratio)
-                if ratio < 0:
-                    raise ValueError("max_utilisation must be nonnegative")
-            if pd.notna(ratio) and not within_limit(ratio, 1.0):
-                verdicts.append(False)
-            elif pd.isna(flag):
+                # The analyser reports unbounded demand as positive infinity.
+                if ratio != math.inf:
+                    ratio = non_negative("max_utilisation", ratio)
+                if not within_limit(ratio, 1.0):
+                    verdicts.append(False)
+                    continue
+            if pd.isna(flag):
                 verdicts.append(None)
             elif isinstance(flag, (bool, np.bool_)):
                 verdicts.append(flag)
