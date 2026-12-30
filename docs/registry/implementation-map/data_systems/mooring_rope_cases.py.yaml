@@ -1,7 +1,7 @@
 rejected_candidates.339: |
   - path: src/digitalmodel/data_systems/mooring_rope_cases.py
     symbol: to_orcaflex
-    line: 501
+    line: 533
     families:
     - *a4a6997f7bf
     disposition: needs_review
@@ -9,7 +9,7 @@ rejected_candidates.339: |
 rejected_candidates.1037: |
   - path: src/digitalmodel/data_systems/mooring_rope_cases.py
     symbol: to_orcaflex
-    line: 501
+    line: 533
     families:
     - *ada1ca9f368
     disposition: needs_review

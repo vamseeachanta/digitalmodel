@@ -1,7 +1,7 @@
 rejected_candidates.683: |
   - path: src/digitalmodel/technical_safety/blowdown_screen.py
     symbol: RuptureResult.lumped_model_valid
-    line: 240
+    line: 241
     families:
     - *a7fa80f5c67
     disposition: needs_review

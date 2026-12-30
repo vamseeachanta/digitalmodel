@@ -471,7 +471,7 @@ rejected_candidates.1338: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/subsea/pipeline/global_buckling/buckling_cases.py
     symbol: evaluate_case
-    line: 307
+    line: 314
     families:
     - dnv-rp-e305-on-bottom-stability
     disposition: needs_review

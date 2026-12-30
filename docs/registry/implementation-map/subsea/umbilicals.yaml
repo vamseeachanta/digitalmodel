@@ -16,7 +16,7 @@ rejected_candidates.680: |
 rejected_candidates.1341: |
   - path: src/digitalmodel/subsea/umbilicals/cable_cases.py
     symbol: evaluate_case
-    line: 286
+    line: 297
     families:
     - dnv-rp-e305-on-bottom-stability
     disposition: needs_review

@@ -1,7 +1,7 @@
 rejected_candidates.1345: |
   - path: src/digitalmodel/tug/stability_girting.py
     symbol: critical_towline_force
-    line: 133
+    line: 146
     families:
     - dnv-rp-e305-on-bottom-stability
     disposition: needs_review

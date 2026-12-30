@@ -1,7 +1,7 @@
 rejected_candidates.319: |
   - path: src/digitalmodel/riser_database/drilling_riser_stackups.py
     symbol: source_tensioners
-    line: 139
+    line: 163
     families:
     - *ad7fa84c98c
     disposition: needs_review
@@ -9,7 +9,7 @@ rejected_candidates.319: |
 rejected_candidates.818: |
   - path: src/digitalmodel/riser_database/drilling_riser_stackups.py
     symbol: source_current_profile
-    line: 152
+    line: 176
     families:
     - *a39dabc73ba
     disposition: needs_review

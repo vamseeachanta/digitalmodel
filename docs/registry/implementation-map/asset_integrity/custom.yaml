@@ -101,7 +101,7 @@ rejected_candidates.494: |
 rejected_candidates.1022: |
   - path: src/digitalmodel/asset_integrity/custom/MaterialProperties.py
     symbol: MaterialProperties._resolve_derating
-    line: 58
+    line: 60
     families:
     - *ada1ca9f368
     disposition: needs_review
