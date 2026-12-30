@@ -232,3 +232,39 @@ def test_cited_set_names_no_missing_waves():
                                       water_depths_m=[1500])
     gaps = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)["metadata"]["gaps"]
     assert not [g for g in gaps if "no waves are written" in g]
+
+
+@pytest.mark.parametrize(("hs", "tp", "override", "expected"), [
+    (13.1, 15.1, None, math.exp(5.75 - 1.15 * 15.1 / math.sqrt(13.1))),
+    (13.1, 15.1, 3.3, 3.3),  # Explicit default still overrides the raw train.
+    (4.0, 10.0, None, 1.0),  # Synthetic upper boundary, Tp / sqrt(Hs) = 5.
+])
+def test_jonswap_gamma_survives_spec_round_trip(tmp_path, hs, tp, override, expected):
+    sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
+                                      water_depths_m=[1500])
+    case = _case(hydrodynamic_sets=sets)
+    sea = case["environment"]["hydrodynamic_set"]
+    sea["hs_m"]["value"], sea["tp_s"]["value"] = hs, tp
+    spec = ProjectInputSpec.model_validate(sc.to_modular_spec(case, bridge=BRIDGE))
+    if override is not None:
+        spec.environment.waves.trains[0].gamma = override
+    saved = spec.model_dump(mode="json", exclude_none=True)
+    reloaded = ProjectInputSpec.model_validate(saved)
+    ModularModelGenerator.from_spec(reloaded).generate(tmp_path)
+    path = tmp_path / "includes" / "03_environment.yml"
+    train, = yaml.safe_load(path.read_text(encoding="utf-8"))["Environment"]["WaveTrains"]
+    assert train["WaveGamma"] == pytest.approx(expected, rel=1e-12)
+
+
+def test_zero_shear_stiffness_cannot_disable_clay_friction():
+    # OrcaFlex Environment, Seabed data. Zero shear stiffness disables friction.
+    with pytest.raises(ValueError, match="seabed_shear_stiffness_kn_m_m2"):
+        sc.to_modular_spec(_case(), bridge={**BRIDGE, "seabed_shear_stiffness_kn_m_m2": 0})
+
+
+def test_effective_segment_length_respects_riser_section_limit():
+    bridge = {**BRIDGE, "segment_length_m": 100.0, "line_length_m": 50.0}
+    spec = ProjectInputSpec.model_validate(sc.to_modular_spec(_case(), bridge=bridge))
+    assert spec.riser.lines[0].sections[0].segment_length == 50.0
+    with pytest.raises(ValueError, match="segment_length_m"):
+        sc.to_modular_spec(_case(), bridge={**bridge, "line_length_m": 1000.0})

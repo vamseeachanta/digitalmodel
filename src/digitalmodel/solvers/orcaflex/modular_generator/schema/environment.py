@@ -269,6 +269,14 @@ class WaveTrain(BaseModel):
         default=3.3, gt=1, le=7, description="JONSWAP gamma (typically 1-7)"
     )
 
+    @model_serializer(mode="wrap")
+    def _preserve_gamma_override(self, handler: SerializerFunctionWrapHandler) -> Any:
+        """Keep the default from overriding a raw JONSWAP gamma after reload."""
+        data = handler(self)
+        if native_wave_type(self.type) == "JONSWAP" and "gamma" not in self.model_fields_set:
+            data.pop("gamma", None)
+        return data
+
     @property
     def is_spectral(self) -> bool:
         """True for a spectral wave type (JONSWAP, Pierson-Moskowitz, ...)."""
