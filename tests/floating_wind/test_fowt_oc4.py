@@ -320,6 +320,15 @@ def test_oc4_changed_index_preserves_open_files(tmp_path, written_packages, monk
     monkeypatch.setattr(module, "COMMIT", "changed-reference")
     index = out / "index.json"
     receipt = out / ".oc4-index.sha256"
+    if os.name == "nt":
+        # An ordinary Windows handle lacks delete sharing: nothing is replaced.
+        with index.open("ab"):
+            with pytest.raises(PermissionError, match="rerun"):
+                module.main(["x", str(out)])
+        assert index.read_bytes() == (written_packages / index.name).read_bytes()
+        assert not list(out.glob(".oc4-previous-*"))
+        assert module.main(["x", str(out)]) == 0
+        return
     with index.open("ab") as editor:
         assert module.main(["x", str(out)]) == 0
         editor.write(b"late save")
@@ -331,6 +340,34 @@ def test_oc4_changed_index_preserves_open_files(tmp_path, written_packages, monk
     assert backups[0].read_bytes() == (written_packages / index.name).read_bytes() + b"late save"
     old_receipt = backups[0].parent / receipt.name
     assert old_receipt.read_bytes() == (written_packages / receipt.name).read_bytes()
+
+
+@pytest.mark.parametrize("filename", ["index.json", ".oc4-index.sha256"])
+def test_oc4_file_held_open_keeps_originals_and_asks_for_rerun(
+        tmp_path, written_packages, monkeypatch, filename):
+    """Windows refuses to rename a file another program holds open (WinError 32)."""
+    module = _package_writer("oc4_held_open")
+    out = shutil.copytree(written_packages, tmp_path / "packages")
+    monkeypatch.setattr(module, "COMMIT", "changed-reference")
+    held = out / filename
+    rename = Path.rename
+
+    def sharing_violation(path, target):
+        if path == held:
+            raise PermissionError(13, "The process cannot access the file", str(path))
+        return rename(path, target)
+
+    monkeypatch.setattr(Path, "rename", sharing_violation)
+    with pytest.raises(PermissionError, match="close index.json and .oc4-index.sha256.*rerun"):
+        module.main(["x", str(out)])
+    for name in ("index.json", ".oc4-index.sha256"):
+        assert (out / name).read_bytes() == (written_packages / name).read_bytes()
+    assert not list(out.glob(".oc4-previous-*")) and not list(out.glob(".oc4-stage-*"))
+    monkeypatch.setattr(Path, "rename", rename)
+    assert module.main(["x", str(out)]) == 0
+    content = (out / "index.json").read_bytes()
+    assert json.loads(content)["reference_commit"] == "changed-reference"
+    assert (out / ".oc4-index.sha256").read_bytes() == hashlib.sha256(content).hexdigest().encode()
 
 
 @pytest.mark.parametrize("position", [0, 1])

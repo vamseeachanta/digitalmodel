@@ -1,1 +1,1 @@
-- The OC4 run-package writer refuses concurrent edits to the index or receipt and keeps the previous pair in a `.oc4-previous-*` directory when replacing them.
+- The OC4 run-package writer refuses concurrent edits to the index or receipt and keeps the previous pair in a `.oc4-previous-*` directory when replacing them. If another program holds either file open without delete sharing (an ordinary open on Windows), it leaves both originals in place and raises `IndexInUseError` asking to close them and rerun.

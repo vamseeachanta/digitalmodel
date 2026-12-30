@@ -8,7 +8,10 @@ written. For each case: ``spec.yml``, the generated OrcaFlex model
 (``model/``) and ``run.md`` with the exact settings, the expected comparators
 and their tolerances. Nothing is run. Index publication requires hard links.
 When replacing a changed index, the writer keeps the previous index and
-receipt in a new .oc4-previous-* directory for recovery of late saves.
+receipt in a new .oc4-previous-* directory for recovery of late saves. If
+another program holds either file open without delete sharing (an ordinary
+open on Windows), the writer leaves both in place and asks for a rerun after
+they are closed.
 """
 from __future__ import annotations
 
@@ -149,12 +152,18 @@ def _check_index(index: Path, receipt: Path) -> bytes | None:
     raise FileExistsError(f"{index}: unowned or modified index or receipt")
 
 
+class IndexInUseError(PermissionError):
+    """The previous index or receipt could not be moved aside; nothing was replaced."""
+
+
 def _publish_index(out: Path, previous: bytes | None, content: bytes) -> None:
     """Publish generated JSON bytes in an existing package directory.
 
     previous is the verified index read before generation, or None for a
     first write. Keep moved originals even on success. An editor can still
-    write to an open file after the last comparison.
+    write to an open file after the last comparison. If an original cannot be
+    moved aside (on Windows, a handle opened without delete sharing), restore
+    both originals and raise IndexInUseError asking to close them and rerun.
     """
     if not isinstance(out, Path) or not isinstance(content, bytes) or (
         previous is not None and not isinstance(previous, bytes)
@@ -181,7 +190,14 @@ def _publish_index(out: Path, previous: bytes | None, content: bytes) -> None:
             if previous is not None:
                 recovery = Path(tempfile.mkdtemp(dir=out, prefix=".oc4-previous-"))
                 for target in files:
-                    moved[target] = target.rename(recovery / target.name)
+                    try:
+                        moved[target] = target.rename(recovery / target.name)
+                    except PermissionError as error:
+                        raise IndexInUseError(
+                            f"{target}: cannot move the previous file aside, usually because "
+                            "another program holds it open without delete sharing (Windows). "
+                            "Nothing was replaced; close index.json and .oc4-index.sha256 "
+                            "in every program and rerun the writer.") from error
                 # Inspect the actual files taken out of circulation, not the
                 # bytes read before the rename.
                 if _check_index(moved[index], moved[receipt]) != previous:
@@ -211,6 +227,17 @@ def _publish_index(out: Path, previous: bytes | None, content: bytes) -> None:
                     os.link(original, target, follow_symlinks=False)
                 except OSError as error:
                     exc.add_note(f"Could not restore {target}: {error}")
+            if isinstance(exc, IndexInUseError) and recovery is not None:
+                # The originals are back in place: drop the duplicate names so a
+                # retry leaves no stale recovery directory.
+                try:
+                    for target, original in moved.items():
+                        if target.samefile(original):
+                            original.unlink()
+                    recovery.rmdir()
+                    recovery = None
+                except OSError:
+                    pass
             if recovery:
                 exc.add_note(f"Preserved OC4 files in {recovery}")
             raise
