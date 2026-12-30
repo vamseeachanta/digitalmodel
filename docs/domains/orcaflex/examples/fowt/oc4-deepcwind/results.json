@@ -7,47 +7,47 @@
   -9.894318090911867
  ],
  "still_water": {
-  "surge": -0.0019371683443951647,
-  "heave": 0.0005008492004786044,
-  "pitch_deg": -0.07476690934013921,
+  "surge": -0.0019371683443203873,
+  "heave": 0.0005008492004796805,
+  "pitch_deg": -0.07476690934013946,
   "lines": [
    {
-    "horizontal": 900630.3100594878,
-    "vertical": 629003.1586268467,
-    "tension": 1098535.356263238,
+    "horizontal": 900630.3100594847,
+    "vertical": 629003.1586268457,
+    "tension": 1098535.3562632347,
     "span": 796.7238429098157,
-    "grounded_length": 245.03156739613803,
+    "grounded_length": 245.03156739613905,
     "utilisation": null
    },
    {
-    "horizontal": 900602.646748681,
-    "vertical": 628845.8479991781,
-    "tension": 1098422.6089609293,
+    "horizontal": 900602.6467486741,
+    "vertical": 628845.8479991759,
+    "tension": 1098422.6089609226,
     "span": 796.7483666246317,
-    "grounded_length": 245.1792406764348,
+    "grounded_length": 245.17924067643685,
     "utilisation": null
    },
    {
-    "horizontal": 900630.3100594878,
-    "vertical": 629003.1586268467,
-    "tension": 1098535.356263238,
+    "horizontal": 900630.3100594847,
+    "vertical": 629003.1586268457,
+    "tension": 1098535.3562632347,
     "span": 796.7238429098157,
-    "grounded_length": 245.03156739613803,
+    "grounded_length": 245.03156739613905,
     "utilisation": null
    }
   ]
  },
  "natural_periods": {
-  "surge": 113.68403132111585,
-  "heave": 17.277879364503537,
-  "pitch": 25.43366213014032,
-  "yaw": 79.79622285014078
+  "surge": 113.68403132100917,
+  "heave": 17.27787936452618,
+  "pitch": 25.433662130141865,
+  "yaw": 79.79622285071368
  },
  "natural_periods_infinite_frequency_added_mass": {
-  "surge": 107.90824265731203,
-  "heave": 17.199941922758494,
-  "pitch": 25.280957246315015,
-  "yaw": 76.38008958112172
+  "surge": 107.90824265721126,
+  "heave": 17.199941922758725,
+  "pitch": 25.28095724631859,
+  "yaw": 76.38008958109715
  },
  "openfast_linearisation_periods": {
   "surge": 106.892115,
@@ -59,52 +59,52 @@
  },
  "mooring_stiffness": [
   [
-   70133.69203846087,
+   70122.23119662958,
    -0.0,
-   5.52669531898573,
+   -2.6193447411060333e-07,
    -0.0,
-   -105024.75943241734,
+   -103183.75818606,
    -0.0
   ],
   [
    -0.0,
-   70111.96310328087,
+   70122.23119595437,
    -0.0,
-   101351.74482769798,
+   103183.75826696865,
    -0.0,
-   1338.3900478947908
+   7.101334631443024e-05
   ],
   [
-   5.527132574934512,
-   -1.1641532182693481e-08,
-   19080.207577033434,
-   1.1641532182693481e-06,
-   -1529.055181890726,
+   0.00043710460886359215,
+   -0.0,
+   19080.157783371396,
+   -0.0,
+   -0.0005599576979875565,
    -0.0
   ],
   [
    -0.0,
-   101350.12095784768,
-   0.0,
-   86702591.21844542,
-   0.0,
-   39139.91333916783
+   103183.7947666645,
+   -0.0,
+   86704122.22038954,
+   -0.0,
+   3.725290298461914e-05
   ],
   [
-   -105024.79616552591,
+   -103183.79476768896,
    -0.0,
-   -1529.054622258991,
-   0.0,
-   86707111.72241724,
+   -4.6566128730773926e-07,
+   9.313225746154785e-06,
+   86704122.22030573,
    -0.0
   ],
   [
+   -5.6843418860808015e-12,
+   0.005619384975830144,
    -0.0,
-   1338.3956739970017,
-   -0.0,
-   77677.61942503057,
-   -0.0,
-   116083652.59374808
+   0.11078489706051187,
+   2.2737367544323206e-09,
+   116082626.30132121
   ]
  ],
  "comparisons": [
@@ -151,107 +151,107 @@
   {
    "quantity": "Mooring vertical load at the undisplaced position",
    "unit": "N",
-   "computed": -1886852.1652528716,
+   "computed": -1886841.6167019266,
    "comparator": -1839000.0,
    "comparator_source": "Robertson et al. (2014), NREL/TP-5000-60601, Eq. (5-14) and (5-15), printed page 28",
    "tolerance": 0.03,
-   "deviation": 0.02602075326420423,
+   "deviation": 0.026015017238676764,
    "within_tolerance": true
   },
   {
    "quantity": "Mooring stiffness, surge",
    "unit": "N/m",
-   "computed": 70133.69203846087,
+   "computed": 70122.23119662958,
    "comparator": 70800.0,
    "comparator_source": "Robertson et al. (2014), NREL/TP-5000-60601, Eq. (5-14) and (5-15), printed page 28",
    "tolerance": 0.03,
-   "deviation": -0.009411129400270233,
+   "deviation": -0.00957300569732229,
    "within_tolerance": true
   },
   {
    "quantity": "Mooring stiffness, heave",
    "unit": "N/m",
-   "computed": 19080.207577033434,
+   "computed": 19080.157783371396,
    "comparator": 19100.0,
    "comparator_source": "Robertson et al. (2014), NREL/TP-5000-60601, Eq. (5-14) and (5-15), printed page 28",
    "tolerance": 0.03,
-   "deviation": -0.0010362525113385306,
+   "deviation": -0.0010388595093509757,
    "within_tolerance": true
   },
   {
    "quantity": "Mooring stiffness, pitch",
    "unit": "N m/rad",
-   "computed": 86707111.72241724,
+   "computed": 86704122.22030573,
    "comparator": 87300000.0,
    "comparator_source": "Robertson et al. (2014), NREL/TP-5000-60601, Eq. (5-14) and (5-15), printed page 28",
    "tolerance": 0.03,
-   "deviation": -0.006791389204842665,
+   "deviation": -0.006825633215283781,
    "within_tolerance": true
   },
   {
    "quantity": "Mooring stiffness, yaw",
    "unit": "N m/rad",
-   "computed": 116083652.59374808,
+   "computed": 116082626.30132121,
    "comparator": 117000000.0,
    "comparator_source": "Robertson et al. (2014), NREL/TP-5000-60601, Eq. (5-14) and (5-15), printed page 28",
    "tolerance": 0.03,
-   "deviation": -0.007832029113264293,
+   "deviation": -0.007840800843408475,
    "within_tolerance": true
   },
   {
    "quantity": "Mooring stiffness, surge-pitch",
    "unit": "N/rad",
-   "computed": -105024.75943241734,
+   "computed": -103183.75818606,
    "comparator": -108000.0,
    "comparator_source": "Robertson et al. (2014), NREL/TP-5000-60601, Eq. (5-14) and (5-15), printed page 28",
    "tolerance": 0.05,
-   "deviation": -0.02754852377391351,
+   "deviation": -0.04459483161055552,
    "within_tolerance": true
   },
   {
    "quantity": "Natural period, surge",
    "unit": "s",
-   "computed": 113.68403132111585,
+   "computed": 113.68403132100917,
    "comparator": 106.892115,
    "comparator_source": "OpenFAST linearisation in OpenFAST/r-test (basis.yml comparators)",
    "tolerance": 0.1,
-   "deviation": 0.06353991892775111,
+   "deviation": 0.06353991892675309,
    "within_tolerance": true
   },
   {
    "quantity": "Natural period, heave",
    "unit": "s",
-   "computed": 17.277879364503537,
+   "computed": 17.27787936452618,
    "comparator": 17.2833272,
    "comparator_source": "OpenFAST linearisation in OpenFAST/r-test (basis.yml comparators)",
    "tolerance": 0.05,
-   "deviation": -0.00031520756584771197,
+   "deviation": -0.0003152075645376954,
    "within_tolerance": true
   },
   {
    "quantity": "Natural period, pitch",
    "unit": "s",
-   "computed": 25.43366213014032,
+   "computed": 25.433662130141865,
    "comparator": 25.4474769,
    "comparator_source": "OpenFAST linearisation in OpenFAST/r-test (basis.yml comparators)",
    "tolerance": 0.05,
-   "deviation": -0.0005428738540158287,
+   "deviation": -0.0005428738539550985,
    "within_tolerance": true
   },
   {
    "quantity": "Natural period, yaw",
    "unit": "s",
-   "computed": 79.79622285014078,
+   "computed": 79.79622285071368,
    "comparator": 80.2215727,
    "comparator_source": "OpenFAST linearisation in OpenFAST/r-test (basis.yml comparators)",
    "tolerance": 0.1,
-   "deviation": -0.005302187872205808,
+   "deviation": -0.005302187865064383,
    "within_tolerance": true
   }
  ],
  "phase_ii_text_frequencies": {
   "surge": {
-   "computed_frequency": 0.008796310162289772,
+   "computed_frequency": 0.008796310162298026,
    "quoted": 0.01,
    "rounding_band": [
     0.005,
@@ -260,7 +260,7 @@
    "inside_band": true
   },
   "heave": {
-   "computed_frequency": 0.05787747320741488,
+   "computed_frequency": 0.05787747320733904,
    "quoted": 0.058,
    "rounding_band": [
     0.0575,
@@ -269,7 +269,7 @@
    "inside_band": true
   },
   "pitch": {
-   "computed_frequency": 0.03931797139095214,
+   "computed_frequency": 0.03931797139094975,
    "quoted": 0.04,
    "rounding_band": [
     0.035,

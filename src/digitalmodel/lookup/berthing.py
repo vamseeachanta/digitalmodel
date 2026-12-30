@@ -433,7 +433,10 @@ def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) 
     for key in _GRID_KEYS[name]:
         axis = _RENAME.get(key, key)
         # sweep() casts to float before calling the cell, losing booleans and time units.
-        out[axis] = [_f(v, axis) for v in over.get(axis, AXES[key])]
+        values = over.get(axis, AXES[key])
+        if isinstance(values, (bytes, bytearray)) or (isinstance(values, memoryview) and values.itemsize == 1):
+            raise TypeError(f"{axis} must be a numeric sequence, not encoded bytes")
+        out[axis] = [_f(v, axis) for v in values]
     return out
 
 
@@ -829,6 +832,10 @@ def lookup_energy(table: Table, outputs: Optional[Sequence[str]] = None,
     ``table.meta``), so an input the table does not cover, such as
     ``rated_energy_knm`` or ``structure``, is never dropped in silence.
 
+    Between nodes, trusted nonlinear results use the cell function to retain
+    the velocity law, hull geometry and log-log velocity curve. Grid limits
+    and flag boundaries still apply.
+
     In the step tables (``cc``, ``cs``) a cell whose weighted corners differ
     in an output straddles a step: the output is listed in ``flag_boundary``
     as ``"step in <output>"`` and the result is not trusted (call
@@ -876,4 +883,14 @@ def lookup_energy(table: Table, outputs: Optional[Sequence[str]] = None,
     if bad:
         raise ValueError(f"lookup of {bad} is not finite: the table has a non-finite cell there; "
                          "run check(table, invariants(name)) or call the cell function directly")
+    # Linear interpolation cannot preserve v², the PIANC contact geometry
+    # or the Brolsma log-log curve. Keep node values and all trust checks.
+    if res.trusted and any(clean[a] not in table.axes[a] for a in table.inputs):
+        cell = {"pianc2002": pianc_cell, "velocity": velocity_cell}.get(table.meta.get("table"))
+        if table.meta.get("table") == "energy":
+            if clean["velocity_m_s"] not in table.axes["velocity_m_s"] or "log10_energy" in res.values:
+                cell = energy_cell
+        if cell is not None:
+            direct = cell(**clean)
+            res.values = {c: direct[c] for c in res.values}
     return res
