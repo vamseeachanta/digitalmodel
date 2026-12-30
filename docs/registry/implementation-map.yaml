@@ -38972,7 +38972,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/mooring_rope_cases.py
   symbol: to_orcaflex
-  line: 501
+  line: 533
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -46889,14 +46889,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_results/schema.py
   symbol: _validate_run
-  line: 72
+  line: 85
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_results/schema.py
   symbol: validate_document
-  line: 315
+  line: 333
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -49584,7 +49584,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/technical_safety/blowdown_screen.py
   symbol: RuptureResult.lumped_model_valid
-  line: 240
+  line: 241
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -55156,7 +55156,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/mooring_rope_cases.py
   symbol: to_orcaflex
-  line: 501
+  line: 533
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -60175,7 +60175,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/lateral_pile_cases.py
   symbol: run_lateral_pile_case
-  line: 939
+  line: 948
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62590,7 +62590,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/on_bottom_stability/stability_cases.py
   symbol: evaluate_case
-  line: 711
+  line: 712
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62674,7 +62674,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/global_buckling/buckling_cases.py
   symbol: evaluate_case
-  line: 307
+  line: 314
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62891,7 +62891,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/umbilicals/cable_cases.py
   symbol: evaluate_case
-  line: 286
+  line: 297
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62933,7 +62933,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/stability_girting.py
   symbol: critical_towline_force
-  line: 133
+  line: 146
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -63353,7 +63353,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: seabed_spec_from_case
-  line: 599
+  line: 628
   families:
   - linear-wave-kinematics
   disposition: needs_review
