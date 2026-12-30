@@ -46,6 +46,7 @@ from digitalmodel.geotechnical.api_clay_table_py import api_soft_clay_table_py
 from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
 from digitalmodel.geotechnical.pisa_py import (
     DEFAULT_NORMALIZED_DISPLACEMENTS,
+    ClayGrid,
     PisaSpring,
     pisa_bothkennar_clay_hb,
     pisa_bothkennar_clay_mb,
@@ -245,7 +246,8 @@ def expand_case_matrix(base: Mapping[str, Any],
     template = copy.deepcopy(dict(base))
     for key in ("schema", "case_id", "matrix"):
         template.pop(key, None)
-    template["numerics"] = DEFAULT_NUMERICS | dict(template.get("numerics", {}))
+    raw = dict(template.get("numerics", {}))
+    template["numerics"] = DEFAULT_NUMERICS | raw
     paths = list(axes)
     columns = []
     for path in paths:
@@ -262,6 +264,9 @@ def expand_case_matrix(base: Mapping[str, Any],
         spec = copy.deepcopy(template)
         for path, value in zip(paths, combination):
             _set_path(spec, path, copy.deepcopy(value))
+        # Preserve omitted-grid refinement when replaying the recorded fractions.
+        if spec.get("soil", {}).get("method") in _PISA_CLAY and "pisa_normalized_displacements" not in raw:
+            spec["numerics"].setdefault("pisa_clay_grid", "adaptive")
         pairs = list(zip(paths, combination))
         cases.append({"schema": CASE_SCHEMA, "case_id": _case_id(pairs),
                       "matrix": {p: copy.deepcopy(v) for p, v in pairs}} | spec)
@@ -299,6 +304,7 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: Path | str) 
 
 def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
             numerics: Mapping[str, Any]) -> tuple[Curve, ...]:
+    """Build curves at finite nonnegative depths from the checked case and solver controls."""
     soil, geometry = spec["soil"], spec["geometry"]
     method = soil["method"]
     row = load_py_methods().get(method)
@@ -363,8 +369,11 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
         return _welch_reese_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                                    grid, cycles)
     if method in _PISA_INPUTS:
-        return _pisa_curves(method, soil["layers"], depths, geometry,
-                            tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
+        fractions = numerics["pisa_normalized_displacements"]
+        if method in _PISA_CLAY and (numerics is DEFAULT_NUMERICS
+                                     or numerics.get("pisa_clay_grid") == "adaptive"):
+            fractions = ClayGrid.ADAPTIVE
+        return _pisa_curves(method, soil["layers"], depths, geometry, fractions)
     raise ValueError(f"{method}: no spring builder in this generator yet")
 
 
@@ -544,7 +553,7 @@ def _checked_pisa_layers(method: str,
 
 def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
                  geometry: Mapping[str, Any],
-                 fractions: tuple[float, ...]) -> tuple[Curve, ...]:
+                 fractions: Sequence[float] | ClayGrid) -> tuple[Curve, ...]:
     """PISA distributed lateral load springs (``pisa_py``) at each solver node.
 
     Each layer carries its own su (clay) or effective unit weight and relative
@@ -558,7 +567,8 @@ def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple
     before sigma'_v is integrated, so a thin layer that holds no node is
     checked too); ``diameter_m`` and ``embedded_length_m`` finite and
     positive; ``depths`` finite and non-negative, all through
-    ``digitalmodel.common.validate``.
+    ``digitalmodel.common.validate``. Fixed fractions increase in (0, 1].
+    Adaptive clay sampling starts from the standard grid only.
     """
     ordered = _checked_pisa_layers(method, layers)
     diameter = validate.positive("geometry.diameter_m", geometry["diameter_m"])
@@ -939,6 +949,13 @@ def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, An
     if fractions.ndim != 1:
         raise ValueError("numerics.pisa_normalized_displacements must be one-dimensional")
     numerics["pisa_normalized_displacements"] = [float(f) for f in fractions]
+    if soil["method"] in _PISA_CLAY:
+        default = "fixed" if "pisa_normalized_displacements" in raw else "adaptive"
+        mode = numerics.setdefault("pisa_clay_grid", default)
+        if not isinstance(mode, str) or mode not in ("fixed", "adaptive"):
+            raise ValueError("pisa_clay_grid must be fixed or adaptive")
+        if mode == "adaptive" and not np.array_equal(fractions, DEFAULT_NORMALIZED_DISPLACEMENTS):
+            raise ValueError("adaptive clay sampling requires the default fractions")
     if "case_id" in spec and not isinstance(spec["case_id"], str):
         raise TypeError(f"case_id must be a string, got {spec['case_id']!r}")
     checked |= {"geometry": geometry, "load_case": load, "soil": soil, "numerics": numerics}
@@ -981,7 +998,11 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     finite and positive; ``modulus_kn_m2`` finite and positive; every numeric layer field finite (each method checks its own range);
     ``nodes`` a whole number >= 5, ``max_iterations`` and ``grid_points`` whole
     numbers >= 1, tolerances and ``grid_first_m`` positive, ``grid_ratio`` > 1,
-    ``relaxation`` in (0, 1], ``pisa_normalized_displacements`` non-negative finite values.
+    ``relaxation`` in (0, 1], PISA fractions finite and increasing in (0, 1].
+    An explicit ``pisa_normalized_displacements`` grid fixes the knots. With
+    no grid, clay p-y curves refine the default fractions. Generated cases
+    record ``pisa_clay_grid="adaptive"`` for replay when the grid is omitted.
+    A fixed grid accepts the recorded fractions without refinement.
     """
     spec, numerics = _checked_case(spec)
     geometry, load = spec["geometry"], spec["load_case"]

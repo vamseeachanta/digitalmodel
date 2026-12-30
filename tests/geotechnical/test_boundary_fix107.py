@@ -78,3 +78,18 @@ def test_cowden_accepts_numpy_integer_dimensions():
     curve = pisa_py.pisa_cowden_clay_py(
         depth_m=np.int32(0), su_kpa=np.int32(50), g0_kpa=np.int32(50000), diameter_m=np.int32(6))
     assert curve.resistance_at(1e-9) / 1e-9 == pytest.approx(10.6 * 50000, rel=.003)
+
+
+@pytest.mark.parametrize("spring,ultimate", [
+    (pisa_py.pisa_cowden_clay_py, 241.4),
+    (pisa_py.pisa_bothkennar_clay_py, 173.8),
+])
+def test_explicit_clay_grid_retains_every_requested_knot(spring, ultimate):
+    # Same fractions as the original case grid. The caller fixes the
+    # sampling even when the implicit grid would refine those intervals.
+    fractions = list(pisa_py.DEFAULT_NORMALIZED_DISPLACEMENTS)
+    args = dict(depth_m=0, su_kpa=50, g0_kpa=50000, diameter_m=np.int32(6))
+    fixed = spring(**args, normalized_displacements=fractions)
+    assert fixed.displacements_m == pytest.approx(
+        [0.0, *(ultimate * 50 * 6 / 50000 * f for f in fractions)])
+    assert spring(**args).displacements_m[1] < fixed.displacements_m[1]

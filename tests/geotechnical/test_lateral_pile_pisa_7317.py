@@ -211,3 +211,18 @@ def test_layer_lookup_checks_depth_and_limits_roundoff_to_pisa():
                 np.timedelta64(1, "s"), np.datetime64("2026-01-01")):
         with pytest.raises((TypeError, ValueError), match="depth"):
             _layer_at(layers, bad, soil["method"])
+
+
+def test_generated_clay_case_replays_default_and_explicit_sampling():
+    spec = clay_case(500, 121)
+    spec["soil"]["pisa_components"] = "distributed_load"
+    axis = {"geometry.diameter_m": [D]}
+    automatic, = expand_case_matrix(spec, axis)
+    default = run_lateral_pile_case(spec)["head_displacement_m"]
+    assert run_lateral_pile_case(automatic)["head_displacement_m"] == pytest.approx(default)
+    spec["numerics"]["pisa_normalized_displacements"] = list(
+        DEFAULT_NUMERICS["pisa_normalized_displacements"])
+    explicit, = expand_case_matrix(spec, axis)
+    fixed = run_lateral_pile_case(spec)["head_displacement_m"]
+    assert run_lateral_pile_case(explicit)["head_displacement_m"] == pytest.approx(fixed)
+    assert fixed > default  # A chord underestimates the concave resistance.
