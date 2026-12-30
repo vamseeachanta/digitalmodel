@@ -10,8 +10,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
-from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
+from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
 
 logger = logging.getLogger(__name__)
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -101,19 +102,17 @@ def load_jumper_data(
 
 def _checked_real(value: Any, name: str, *, positive: bool) -> float:
     """Refuse a boolean, non-finite, negative (or, if ``positive``, zero) input."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
-    value = float(value)
-    if not math.isfinite(value) or value < 0 or (positive and value == 0):
-        bound = "positive" if positive else "non-negative"
-        raise ValueError(f"{name} must be finite and {bound}, got {value!r}")
-    return value
+    check = _v.positive if positive else _v.non_negative
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def hs_to_tp(hs: float, config: Optional[Any] = None) -> float:
-    """Peak period Tp = coefficient * sqrt(Hs) [s], Hs in metres (finite, positive)."""
+    """Peak period [s] for finite positive wave height [m] and period coefficient."""
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
-    coeff = _cfg(config, "tp_coefficient", 4.0)
+    coeff = _checked_real(_cfg(config, "tp_coefficient", 4.0), "tp_coefficient", positive=True)
     return coeff * math.sqrt(hs)
 
 
@@ -276,32 +275,53 @@ def calc_phase_4_lowering(
     hs: float,
     config: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    g = _cfg(config, "gravity_m_s2", GRAVITY)
-    rho = _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY)
-    ca = _cfg(config, "ca_cylinder", CA_CYLINDER)
-    cable_w = _cfg(config, "cable_unit_weight_sub_n_per_m", CABLE_UNIT_WEIGHT_SUB)
+    """Screen lowering with finite real inputs and a wire factor in (0, 1].
+
+    Depth, rigging mass, added-mass coefficient, air mass and heave amplitude
+    must be nonnegative. Submerged weights are signed. Dimensions, gravity, density,
+    wire strength, Hs and the peak-period coefficient must be positive.
+    """
+    g = _v.positive("gravity_m_s2", _cfg(config, "gravity_m_s2", GRAVITY))
+    rho = _v.positive(
+        "seawater_density_kg_m3", _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY)
+    )
+    ca = _v.non_negative("ca_cylinder", _cfg(config, "ca_cylinder", CA_CYLINDER))
+    cable_w = _v.finite(
+        "cable_unit_weight_sub_n_per_m",
+        _cfg(config, "cable_unit_weight_sub_n_per_m", CABLE_UNIT_WEIGHT_SUB),
+    )
     wire_factor = _checked_real(
         _cfg(config, "wire_allowable_factor", WIRE_ALLOWABLE_FACTOR),
         "wire_allowable_factor", positive=True,
     )
     if wire_factor > 1:
         raise ValueError("wire_allowable_factor cannot exceed 1")
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
+    rigging_kg = _checked_real(
+        _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG), "rigging_mass_kg", positive=False,
+    )
     depth = _checked_real(depth, "water depth depth_m", positive=False)
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
 
-    od = common["od_m"]
-    length = jumper["length_m"]
-    static_tension = common["weight_per_meter"]["submerged_n_per_m"] * length
+    od = _v.positive("od_m", common["od_m"])
+    length = _v.positive("length_m", jumper["length_m"])
+    weight = _v.finite("submerged_n_per_m", common["weight_per_meter"]["submerged_n_per_m"])
+    air_mass = _v.non_negative("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    heave_rao = _v.non_negative(
+        "peak_amplitude_m_per_m",
+        vessel["motion_characteristics"]["heave_rao"]["peak_amplitude_m_per_m"],
+    )
+    wire_mbl_te = _checked_real(
+        vessel["crane_main"]["main_wire_mbl_te"], "main_wire_mbl_te", positive=True,
+    )
+
+    static_tension = weight * length
     static_tension += cable_w * depth
     static_tension += rigging_kg * g * (1 - rho / RIGGING_STEEL_DENSITY_KG_M3)
-    mass_total = common["mass_per_meter"]["total_air_kg_per_m"] * length + rigging_kg
+    mass_total = air_mass * length + rigging_kg
     added_mass = rho * math.pi / 4.0 * od**2 * length * ca
     omega = 2.0 * math.pi / hs_to_tp(hs, config=config)
-    heave_rao = vessel["motion_characteristics"]["heave_rao"]["peak_amplitude_m_per_m"]
     dynamic_load = (mass_total + added_mass) * omega**2 * heave_rao * (hs / 2.0)
     max_tension_te = (static_tension + dynamic_load) / (g * 1000.0)
-    wire_mbl_te = vessel["crane_main"]["main_wire_mbl_te"]
     allowable_te = wire_factor * wire_mbl_te
     utilisation = max_tension_te / allowable_te
 
