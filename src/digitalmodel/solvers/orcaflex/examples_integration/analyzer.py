@@ -4,6 +4,7 @@ Feature Analyzer Module
 Analyzes OrcaFlex YAML files to extract model features and characteristics.
 """
 
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -137,7 +138,8 @@ class FeatureAnalyzer:
         data, _ = orcaflex_load(yaml_path)
         validate_model(data)
         features["metadata"].update(name=yaml_path.stem, category=yaml_path.parent.name,
-                                    file_size=yaml_path.stat().st_size)
+                                    file_size=yaml_path.stat().st_size,
+                                    sha256=hashlib.sha256(yaml_path.read_bytes()).hexdigest())
         components = features["components"]
         for key in ("Vessels", "Lines"):
             components[key.lower()]["count"] = len(data.get(key, data.get(key.lower(), [])))

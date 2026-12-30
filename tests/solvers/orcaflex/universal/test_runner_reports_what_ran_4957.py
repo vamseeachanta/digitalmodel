@@ -538,9 +538,14 @@ def test_restart_flag_must_be_a_bool(flag):
         has_build_up(SimpleNamespace(StageDuration=[300, 600]), restart=flag)
 
 
-def test_restart_model_with_default_ramp_refuses_override(api, tmp_path):
+@pytest.mark.parametrize("key, encoding", [
+    ("RestartingFrom", "utf-8"),
+    ("RestartingFrom", "utf-8-sig"),
+    ('"RestartingFrom"', "utf-8"),
+])
+def test_restart_model_with_default_ramp_refuses_override(api, tmp_path, key, encoding):
     path = tmp_path / "child.yml"
-    path.write_text("RestartingFrom: parent.sim\n" + MODEL_TEXT, encoding="utf-8")
+    path.write_text(f"{key}: parent.yml\n" + MODEL_TEXT, encoding=encoding)
     wrapper = OrcaFlexModelWrapper()
     wrapper.load_file(path)
     with pytest.raises(ModelError):
@@ -548,9 +553,14 @@ def test_restart_model_with_default_ramp_refuses_override(api, tmp_path):
     assert wrapper.model.general.StageDuration == [10.0, 100.0]
 
 
-def test_batch_restart_model_with_default_ramp_refuses_override(api, tmp_path):
+@pytest.mark.parametrize("key, encoding", [
+    ("RestartingFrom", "utf-8"),
+    ("RestartingFrom", "utf-8-sig"),
+    ('"RestartingFrom"', "utf-8"),
+])
+def test_batch_restart_model_with_default_ramp_refuses_override(api, tmp_path, key, encoding):
     path = tmp_path / "child.yml"
-    path.write_text("RestartingFrom: parent.sim\n" + MODEL_TEXT, encoding="utf-8")
+    path.write_text(f"{key}: parent.yml\n" + MODEL_TEXT, encoding=encoding)
     result = solve_model(path, tmp_path, "dynamic", simulation_time=50.0)
     assert not result["success"] and "restart" in str(result["error"]) + repr(result)
     assert api.made[0].general.StageDuration == [10.0, 100.0]

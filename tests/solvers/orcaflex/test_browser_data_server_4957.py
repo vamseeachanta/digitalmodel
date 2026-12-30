@@ -208,3 +208,34 @@ def test_statistic_before_component_keeps_time_and_stress_out(server, monkeypatc
     result = _peak(server, monkeypatch, **{
         "dm_strut_dyn.csv": f"MaxFx (N),{other}\n900,90000000"}).get_json()
     assert result["max_force"] == 900
+
+
+@pytest.mark.parametrize("filename, first, second", [
+    ("dm_strut_dyn.csv", "GlobalFx Max", "Fy Max"),
+    ("A_strut.csv", "StrutFx", "Fy"),
+])
+def test_prefixed_force_components(server, monkeypatch, filename, first, second):
+    csv = f"{first} (N),{second} (N),{first}Time (s),{first}Stress (Pa)\n900,100,5000,90000000"
+    result = _peak(server, monkeypatch, **{filename: csv}).get_json()
+    assert (result["max_force"], result["force_column"]) == (900, first + " (N)")
+
+
+@pytest.mark.parametrize("cells", ["True,20\nFalse,10", ",20\n,10", "NaN,20", "bad,20"])
+def test_invalid_prefixed_column_fails_scan(server, monkeypatch, cells):
+    csv = f"GlobalFx Max (N),Fy Max (N)\n{cells}"
+    assert _peak(server, monkeypatch, **{"dm_strut_dyn.csv": csv}).status_code == 422
+
+
+def test_prefixed_column_numeric_domain(server, monkeypatch):
+    import numpy as np
+    import pandas as pd
+
+    for invalid in (True, np.bool_(False), np.ma.masked, None, np.nan, np.inf, 1j,
+                    np.timedelta64(5, "s"), np.datetime64("2020-01-01"), "bad"):
+        table = pd.DataFrame({"GlobalFx Max": pd.Series([invalid], dtype=object), "Fy Max": [100]})
+        monkeypatch.setattr(pd, "read_csv", lambda path: table)
+        with pytest.raises(ValueError):
+            server.module.process_single_strut_file("dm_strut_dyn.csv")
+    table = pd.DataFrame({"GlobalFx Max": np.array([-900], dtype=np.int32), "Fy Max": [100]})
+    result = server.module.process_single_strut_file("dm_strut_dyn.csv")
+    assert result["max_force"] == 900

@@ -273,3 +273,51 @@ def test_distinct_same_stem_legacy_example_is_kept(tmp_path, new_text, pattern):
     assert (combos["vessel_line_1_1"], combos[pattern]) == (1, 1)
     integrator.save_knowledge(saved)
     assert "model" in json.loads(integrator.knowledge_file.read_text())["examples"]
+
+
+@pytest.mark.parametrize("prefix", ["  # model", "  "])
+def test_yaml12_after_document_prefix(tmp_path, prefix):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+    from digitalmodel.solvers.orcaflex.yaml_utils import orcaflex_load
+
+    path = tmp_path / "run.yml"
+    header = f"{prefix}\n%YAML 1.2\n---\n"
+    path.write_text(header + "General: {StageDuration: [010, 060]}\n", encoding="utf-8")
+    assert FeatureAnalyzer().analyze_file(path)["analysis"]["time_domain_duration"] == 10 + 60
+    assert orcaflex_load(path)[1] == header.splitlines()
+
+
+@pytest.mark.parametrize("prefix", ["  # model", "  "])
+def test_yaml12_prefix_refuses_time_only_duration(tmp_path, prefix):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "run.yml"
+    path.write_text(f"{prefix}\n%YAML 1.2\n---\nGeneral: {{StageDuration: [10, 12:00:00.0]}}\n",
+                    encoding="utf-8")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises(ValueError, match="StageDuration"):
+        FeatureAnalyzer().analyze_file(path)
+
+
+@pytest.mark.parametrize("new_type", ["3DOF", "6DOF"])
+def test_unidentified_legacy_record_survives_reload(tmp_path, new_type):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer, KnowledgeIntegrator
+
+    analyzer = FeatureAnalyzer()
+    integrator = KnowledgeIntegrator(tmp_path / "db")
+    text = "Vessels: [{}]\nLines: [{}]\nBuoys: {B: {Type: 6DOF}}\n"
+    old = tmp_path / "A01" / "model.yml"
+    new = tmp_path / "B02" / "model.yml"
+    old.parent.mkdir()
+    new.parent.mkdir()
+    old.write_bytes(text.encode())
+    new.write_bytes(text.replace("6DOF", new_type).encode())
+    legacy = analyzer.analyze_file(old)
+    legacy["metadata"] = {"name": "model", "category": None, "file_size": len(text.encode())}
+    integrator.save_knowledge(integrator.integrate_examples([legacy]))
+    for _ in range(2):
+        integrator.save_knowledge(integrator.integrate_examples([analyzer.analyze_file(new)]))
+        saved = integrator.load_existing_knowledge()
+        assert sorted(saved["examples"]) == ["B02/model", "model"]
+        assert saved["examples"]["model"]["features"] == legacy
+        assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 2

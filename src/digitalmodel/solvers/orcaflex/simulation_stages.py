@@ -24,11 +24,11 @@ with a build-up stage and one main stage. Anything else is refused.
 from __future__ import annotations
 
 import math
-import re
 from pathlib import Path
 from typing import Any, List, Optional, Union
 
 from digitalmodel.common import validate
+from digitalmodel.solvers.orcaflex.yaml_utils import orcaflex_load
 
 
 def stage_durations(general: Any) -> List[float]:
@@ -57,8 +57,10 @@ def declares_restart(path: Union[str, Path, None]) -> bool:
     path = Path(path)
     if path.suffix.lower() not in {".yml", ".yaml"}:
         return False
-    text = path.read_text(encoding="utf-8", errors="replace")
-    return re.search(r"^RestartingFrom[ \t]*:", text, re.MULTILINE) is not None
+    data, _ = orcaflex_load(path)
+    if not isinstance(data, dict):
+        raise ValueError("Expected a top-level OrcaFlex YAML mapping")
+    return "RestartingFrom" in data
 
 
 _UNSET = object()

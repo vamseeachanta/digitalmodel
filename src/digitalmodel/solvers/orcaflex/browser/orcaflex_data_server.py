@@ -18,6 +18,8 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 import multiprocessing
 import time
 
+from digitalmodel.common import validate
+
 app = Flask(__name__)
 
 # Cross-origin requests are accepted only from pages served by this machine
@@ -637,7 +639,11 @@ def get_file_patterns(vessel_type):
         return jsonify({'vessel_type': vessel_type, 'patterns': []})
 
 def process_single_strut_file(file_path):
-    """Process a single strut file to find max force - used for parallel processing"""
+    """Read a strut CSV path and return the largest force magnitude in N.
+
+    Each selected channel must contain finite real observations in N
+    (also the unlabelled default), kN or MN. Reject incomplete channels.
+    """
     try:
         df = pd.read_csv(file_path)
         filename = os.path.basename(file_path)
@@ -652,11 +658,8 @@ def process_single_strut_file(file_path):
         fe_filename = None
         for col in df:
             label = col.lower()
-            # Force components may be written compactly, with the statistic
-            # before or after: FxMax, Fy_min, MaxFx. Summary files also name
-            # the strut itself, e.g. "Strut 1 Max (N)".
-            component = r"(?:(?<![a-z])|(?<=min)|(?<=max))f[xyz](?=min|max|[^a-z]|$)"
-            named = r"force|tension|" + component + (r"|strut" if is_summary else "")
+            # A component can follow any prefix, e.g. GlobalFx, MaxFx or StrutFx.
+            named = r"force|tension|f[xyz](?=min|max|[^a-z]|$)" + (r"|strut" if is_summary else "")
             if not re.search(named, label):
                 continue
             if re.search(r"time|stress|moment", label):
@@ -668,15 +671,16 @@ def process_single_strut_file(file_path):
             scale = {"N": 1, "kN": 1000, "MN": 1_000_000}.get(symbol)
             if scale is None:
                 raise ValueError(f"Unknown force unit in {col}")
-            values = pd.to_numeric(df[col], errors="coerce").abs() * scale
-            if values.empty or not np.isfinite(values).all():
+            values = validate.finite_values(col, df[col])
+            if not values.size:
                 raise ValueError(f"Incomplete force data in {col}")
-            index = values.idxmax()
-            if values[index] > max_force:
-                max_force = values[index]
+            index = np.abs(values).argmax()
+            peak = validate.finite(col, abs(float(values[index])) * scale)
+            if peak > max_force:
+                max_force = peak
                 max_col = col
                 if is_strut_dyn and 'fe_filename' in df:
-                    fe_filename = df.loc[index, 'fe_filename']
+                    fe_filename = df['fe_filename'].iloc[index]
 
         if max_col is not None:
             # Extract configuration from filename

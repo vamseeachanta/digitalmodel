@@ -174,7 +174,7 @@ def orcaflex_load(path: Path) -> tuple[dict, list[str]]:
         for line in f:
             stripped = line.rstrip('\n')
             if in_header:
-                if stripped.startswith(('%YAML', '#')) or stripped == '':
+                if stripped.startswith('%YAML') or not stripped.partition('#')[0].strip():
                     header_lines.append(stripped)
                     continue
                 if re.match(r'^---(?:\s|$)', stripped):
