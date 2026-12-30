@@ -47,3 +47,39 @@ def test_new_file_keeps_nothing(tmp_path):
     assert guarded_replace(path, None, b"100") is None
     assert path.read_bytes() == b"100"
     assert not list(tmp_path.glob(".recovery-*"))
+
+
+def test_restored_save_survives_a_second_save_after_restoration(tmp_path, monkeypatch):
+    # The second reader's case: 77 on disk, 100 to install, 84 saved just
+    # before the rename, then 91 installed atomically just after the
+    # restoration link. The recovery name is then the only copy of 84.
+    import os
+
+    from scripts.reusable import _guarded_replace as module
+
+    path = tmp_path / "capacity.txt"
+    path.write_bytes(b"77")
+    real_replace = Path.replace
+    real_link = os.link
+
+    def replace(self, target):
+        if self == path:
+            self.write_bytes(b"84")
+        return real_replace(self, target)
+
+    def link(src, dst, *args, **kwargs):
+        result = real_link(src, dst, *args, **kwargs)
+        if Path(dst) == path and Path(src).parent.name.startswith(".recovery-"):
+            second = tmp_path / "second.tmp"
+            second.write_bytes(b"91")
+            os.replace(second, path)
+        return result
+
+    monkeypatch.setattr(Path, "replace", replace)
+    monkeypatch.setattr(module.os, "link", link)
+    with pytest.raises(module.Conflict) as caught:
+        guarded_replace(path, b"77", b"100")
+    assert path.read_bytes() == b"91"
+    kept = list(tmp_path.glob(".recovery-*/capacity.txt"))
+    assert [p.read_bytes() for p in kept] == [b"84"]
+    assert str(kept[0]) in str(caught.value)

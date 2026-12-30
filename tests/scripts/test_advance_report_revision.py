@@ -389,3 +389,35 @@ def test_repeat_refuses_manifest_missing_a_bound_source(report, entry):
     assert json.loads((report / BUNDLE / "results.json").read_bytes()) == {
         "capacity": 100
     }
+
+
+@pytest.mark.parametrize("edit", ["calculation", "results", "fresh"])
+def test_repeat_refuses_an_edit_made_during_its_rebuild(report, monkeypatch, edit):
+    # The second reader's case: revision B delivers capacity 100. While the
+    # repeat --dry check rebuilds, the calculation changes to 80 before its
+    # import (100 would then be 25 % high), or results.json changes to 84.
+    # "fresh" isolates the comparison of the fresh results with the delivery.
+    assert run(report).returncode == 0
+    monkeypatch.setattr(tool, "ROOT", report)
+    results = report / BUNDLE / "results.json"
+    build = tool.run_builder
+
+    def concurrent_writer(builder, temp, name, needs_scratch):
+        if edit == "calculation":
+            (report / CALC).write_text(CAPACITY.format(80), encoding="utf-8")
+        output = build(builder, temp, name, needs_scratch)
+        if edit == "results":
+            results.write_text('{"capacity": 84}', encoding="utf-8")
+        if edit == "fresh":
+            (output / "results.json").write_text('{"capacity": 80}', encoding="utf-8")
+        return output
+
+    monkeypatch.setattr(tool, "run_builder", concurrent_writer)
+    with pytest.raises(ValueError) as caught:
+        tool.advance(report / "revision.yaml", True)
+    message = {
+        "calculation": "src/calc.py",
+        "results": "manifest does not match report files",
+        "fresh": "fresh calculation differs from results.json",
+    }[edit]
+    assert message in str(caught.value)

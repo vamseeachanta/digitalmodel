@@ -14,6 +14,9 @@ content. Supply approved text only. An identical request checks the delivery
 again without advancing it, and refuses it as stale when the builder, the kit
 or any calculation source bound by manifest.json has changed since the build,
 or when manifest.json omits a source that a fresh build of the builder binds.
+The fresh build must also bind the same source digests and compute the same
+results.json, and the delivered files and sources are read again after it,
+so an edit made while the check runs fails the check.
 results.json must be a non-empty JSON object with finite numbers. A file that
 another writer edits during the advance is kept, never overwritten or rolled
 back, and the run fails with a conflict. Each replaced file is kept in a
@@ -302,12 +305,18 @@ def run_builder(builder, temp, name, needs_scratch):
     return output
 
 
-def require_complete_sources(builder, needs_scratch, delivered):
-    """Refuse a delivered manifest that omits a source the builder binds.
+def verify_repeat(builder, folder, history, needs_scratch, delivered, inputs):
+    """Rebuild the current builder and require that it reproduces the delivery.
 
-    The expected set comes from a fresh build of the current builder, never
-    from the delivered manifest, so deleting an entry cannot hide a change.
+    Domain: ``delivered`` maps each of the five report file names to the bytes
+    read before checking; ``inputs`` is the delivered manifest's source map.
+    The expected source set and digests come from a fresh build, never from
+    the delivered manifest, so deleting an entry cannot hide a change. After
+    the build, the delivered files and every bound source are read again, so
+    an edit made while the builder ran is refused instead of passed.
     """
+    watched = {n: ROOT / n for n in inputs} | {"builder": builder}
+    before = {n: source_state(p) for n, p in watched.items() if p.is_file()}
     with tempfile.TemporaryDirectory() as temp:
         output = run_builder(builder, Path(temp), "expected", needs_scratch)
         manifest = json.loads(
@@ -316,12 +325,31 @@ def require_complete_sources(builder, needs_scratch, delivered):
         if not isinstance(manifest, dict):
             raise ValueError("builder wrote an invalid report manifest")
         expected = bound_sources(manifest)
-    missing = sorted(expected.keys() - delivered.keys())
+        fresh = check_results((output / "results.json").read_bytes())
+    missing = sorted(expected.keys() - inputs.keys())
     if missing:
         raise ValueError(
             "stale delivery: manifest omits " + ", ".join(missing)
             + "; advance the revision to rebuild it"
         )
+    for name, value in sorted(expected.items()):
+        if inputs[name] != value:
+            raise ValueError(
+                f"stale delivery: the fresh build read a different {name};"
+                " advance the revision to rebuild it"
+            )
+    for name, path in watched.items():
+        if (source_state(path) if path.is_file() else None) != before.get(name):
+            raise Conflict(f"{path.relative_to(ROOT)} changed during the check")
+    if fresh != check_results(delivered["results.json"]):
+        raise ValueError(
+            "stale delivery: a fresh calculation differs from results.json;"
+            " advance the revision to rebuild it"
+        )
+    check_bundle(folder, history, builder)
+    for name in ARTIFACTS:
+        if (folder / name).read_bytes() != delivered[name]:
+            raise Conflict(f"{name} changed during the check")
 
 
 def rebuild(builder, source, updated, folder, expected, needs_scratch, delivered, inputs):
@@ -385,7 +413,7 @@ def advance(path, dry):
     delivered = {name: (folder / name).read_bytes() for name in ARTIFACTS}
     inputs = check_bundle(folder, history, builder if repeat else None)
     if repeat:
-        require_complete_sources(builder, needs_scratch, inputs)
+        verify_repeat(builder, folder, history, needs_scratch, delivered, inputs)
         status, revision = "unchanged", current["revision"]
     else:
         if request["date"] < current["date"]:

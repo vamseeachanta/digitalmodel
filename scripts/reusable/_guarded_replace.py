@@ -15,8 +15,9 @@ def guarded_replace(path, expected, data, operation="publication"):
     path is an existing regular file (expected holds its bytes) or a vacant
     name (expected is None); data is the replacement bytes. Return the kept
     displaced file in a .recovery-* directory beside path, or None for a new
-    file. The displaced file is never deleted after success, because a save
-    through an editor's open handle can still arrive in it.
+    file. The displaced file is never deleted, after success or after a
+    conflict restored it, because a save through an editor's open handle or a
+    second save over the restored name could otherwise be lost.
     """
     message = f"{path.name} changed during {operation}; kept it"
     with tempfile.TemporaryDirectory(dir=path.parent) as directory:
@@ -49,7 +50,11 @@ def guarded_replace(path, expected, data, operation="publication"):
                     os.link(old, path, follow_symlinks=False)
                 except OSError:
                     raise Conflict(f"{message}. Previous file retained at {old}") from exc
-                old.unlink()
+                # Keep the recovery name too: another save can replace the
+                # restored name at once, and the recovery name would then be
+                # the only copy of the restored file.
+                if isinstance(exc, Conflict):
+                    raise Conflict(f"{message}. Copy retained at {old}") from exc
                 raise
             if old.read_bytes() != expected:
                 raise Conflict(f"Late save retained at {old}")
