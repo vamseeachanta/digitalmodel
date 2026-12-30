@@ -87,6 +87,32 @@ def test_line_held_by_own_friction_needs_no_mattress():
     assert r["status"] == "pass"
 
 
+@pytest.mark.parametrize("spacing", [20.0, None])
+def test_line_at_friction_limit_cannot_clear_an_unstable_mattress(spacing):
+    # #9036: line friction = 0.5 x (500 - 200) = 150 N/m, leaving no line load.
+    # The mattress still needs 30 kN against 0.5 x 50 = 25 kN available.
+    args = dict(LINE, line_horizontal_load_n_per_m=150.0, spacing_m=spacing)
+    r = mattress_restraint_spacing(**args, mattress_horizontal_load_kn=30, mattress_lift_kn=0)
+    assert r["unrestrained_line_load_n_per_m"] == 0
+    assert r["mattress_sliding_margin"] == pytest.approx(25 / 30)
+    assert r["mattress_restraint_kn"] == -5
+    assert r["status"] == "fail"
+    assert r["utilisation"] is None
+    lifted = mattress_restraint_spacing(**args, mattress_horizontal_load_kn=0, mattress_lift_kn=60)
+    assert lifted["status"] == "fail"
+    balanced = mattress_restraint_spacing(**args, mattress_horizontal_load_kn=25, mattress_lift_kn=0)
+    assert balanced["status"] == "pass"
+
+
+def test_method_bounds_contact_and_residual_loads():
+    # #9036: no contact friction on either surface under net uplift.
+    r = mattress_restraint_spacing(100, 750, 500, 0.5, 50, 5, 60, 0.5, 1.5, 20)
+    assert r["unrestrained_line_load_n_per_m"] == 100
+    assert r["mattress_restraint_kn"] == -5
+    assert "q = max(H_l - mu_l max(W_l - L_l, 0), 0)" in r["method"]
+    assert "R = mu_m max(W_m - L_m, 0) - H_m" in r["method"]
+
+
 def test_mattress_that_slides_gives_no_restraint():
     r = mattress_restraint_spacing(
         **LINE, mattress_horizontal_load_kn=30.0, mattress_lift_kn=0.0, spacing_m=10.0

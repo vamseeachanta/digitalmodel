@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 import numpy as np
 
 from .input_schemas import EnvironmentSpec
+from .formulations import _parabolic_midship_area
 
 
 class _NumericConfig(BaseModel):
@@ -35,12 +36,15 @@ class VesselConfig(_NumericConfig):
     beam: float = Field(..., gt=0, description="Vessel beam [m]")
     draft: float = Field(..., gt=0, description="Vessel draft [m]")
     block_coefficient: float = Field(..., gt=0, le=1, description="Block coefficient [-]")
+    midship_coefficient: Optional[float] = Field(None, gt=0, le=1, description="Midship area / (beam × draft)")
     name: Optional[str] = Field(None, description="Vessel name")
     
     @property
     def midship_area(self) -> float:
         """Calculate midship sectional area."""
-        return self.beam * self.draft * self.block_coefficient
+        return _parabolic_midship_area(
+            self.beam, self.draft, self.block_coefficient, self.midship_coefficient
+        )
     
     @property
     def displacement(self) -> float:
