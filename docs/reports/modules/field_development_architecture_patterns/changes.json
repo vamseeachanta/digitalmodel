@@ -3,5 +3,10 @@
     "change": "Initial module report for field_development/architecture_patterns.py: public API review of layout_distribution, tieback_stats_segmented, equipment_stats_by_concept and flowline_trends_by_depth, worked by hand on four synthetic project records. Fixes F1: layout_distribution and equipment_stats_by_concept grouped the raw concept text, so 'FPSO' and 'fpso' were separate rows while benchmarks.concept_probability_matrix merges them; both now use the same concept labels. Open finding F2: a metric with no data reports count 0 with min, max and mean 0.",
     "date": "2026-12-29",
     "revision": "A"
+  },
+  {
+    "change": "Fixes F2 in the shared benchmarks._describe: a metric with no data reported count 0 with min, max and mean 0.0, so the Semi concept read as zero trees per project although no tree count was given. min, max and mean are now None (not established) when the count is 0; this applies to subsea_architecture_stats, tieback_stats_segmented, equipment_stats_by_concept and flowline_trends_by_depth. Metrics with data are unchanged.",
+    "date": "2026-12-30",
+    "revision": "B"
   }
 ]

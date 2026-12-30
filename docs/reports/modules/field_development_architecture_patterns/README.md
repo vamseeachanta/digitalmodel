@@ -5,8 +5,8 @@ The [module report](index.html) reviews
 equipment and flowline statistics over project records the caller supplies. It
 works four synthetic records by hand and through the public API, and fixes F1:
 concept labels are now merged as in `benchmarks.concept_probability_matrix`
-("FPSO" and "fpso" are one concept). F2 (zero statistics for a metric with no
-data) stays open.
+("FPSO" and "fpso" are one concept). Revision B fixes F2: a metric with no
+data has min, max and mean None (not established), not zero.
 
 Rebuild from the repository root:
 
