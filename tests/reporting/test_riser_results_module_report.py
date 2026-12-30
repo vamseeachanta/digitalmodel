@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 from unittest.mock import Mock
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -134,6 +135,103 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision history" in text and "changes-panel" in text
 
 
+@pytest.mark.parametrize("slope, intercept", [(3, 2 * INTERCEPT), (2, INTERCEPT)])
+def test_named_fat80_rejects_recalculated_curve(slope, intercept):
+    from digitalmodel.riser_results import validate_document
+
+    fatigue = builder().calculate()["dynamic_fatigue"]
+    fatigue["sn_curve"].update(m=slope, log_a=math.log10(intercept))
+    for hot in fatigue["hot_spots"]:
+        hot["damage_per_year"] = MULTIPLIER * sum(
+            row["cycles"] * (row["stress_range_MPa"] * hot["scf"]) ** slope / intercept
+            for row in hot["range_histogram"]
+        )
+    fatigue["damage_per_year"] = max(h["damage_per_year"] for h in fatigue["hot_spots"])
+    fatigue["life_years"] = 1 / fatigue["damage_per_year"]
+    with pytest.raises(ValueError, match="FAT80"):
+        validate_document(fatigue, "fatigue")
+
+
+FAT80_NAME = "FAT80 single-slope screening benchmark"
+PAPER_URL = "https://strathprints.strath.ac.uk/52862/"
+RECORD_URI = "https://strathprints.strath.ac.uk/id/eprint/52862"
+PAPER_DOI = "10.1016/j.matdes.2015.04.046"
+OTHER_SOURCE = "Alternate benchmark citation"
+UNDERSCORED_NAME = "FAT80_single-slope_screening_benchmark"
+COMPACT_CITATION = PAPER_URL + " section 3.2.1/Figure 16"
+
+
+@pytest.mark.parametrize("name, source", [
+    pytest.param(FAT80_NAME + " ", OTHER_SOURCE, id="space"),
+    pytest.param(FAT80_NAME + "\t", OTHER_SOURCE, id="tab"),
+    pytest.param(FAT80_NAME + "\u00a0", OTHER_SOURCE, id="nonbreaking-space"),
+    pytest.param(FAT80_NAME.replace("-", " "), OTHER_SOURCE, id="space-for-hyphen"),
+    pytest.param(FAT80_NAME.replace("-", "\u2011"), OTHER_SOURCE, id="nonbreaking-hyphen"),
+    pytest.param(FAT80_NAME + "\u200b", OTHER_SOURCE, id="zero-width-space"),
+    pytest.param("FAT80", OTHER_SOURCE, id="short"),
+    pytest.param("FAT 80", OTHER_SOURCE, id="short-spaced"),
+    pytest.param(FAT80_NAME.upper(), OTHER_SOURCE, id="uppercase"),
+    pytest.param(FAT80_NAME.replace(" screening", "  screening"), OTHER_SOURCE, id="double-space"),
+    pytest.param("\t\u00a0".join(FAT80_NAME.lower().split()), OTHER_SOURCE, id="mixed"),
+    # Exercise each identifier alone as well as the two reported combinations.
+    pytest.param("IIW_FAT80", OTHER_SOURCE, id="leading-underscore"),
+    pytest.param(UNDERSCORED_NAME, OTHER_SOURCE, id="trailing-underscore"),
+    pytest.param("IIWFAT80", OTHER_SOURCE, id="prefix"),
+    pytest.param("FAT80MPa", OTHER_SOURCE, id="units"),
+    pytest.param("FAT 80MPa", OTHER_SOURCE, id="spaced-units"),
+    pytest.param("FAT80m3", OTHER_SOURCE, id="slope-suffix"),
+    pytest.param("Screening curve", PAPER_URL, id="url-only"),
+    pytest.param("Screening curve", RECORD_URI, id="record-uri"),
+    pytest.param("Screening curve", PAPER_DOI, id="doi-only"),
+    pytest.param("Screening curve", "Toumpis et al. 2015, https://doi.org/" + PAPER_DOI
+                 + " section 3.2.1 / Figure 16, IIW FAT80", id="doi-citation"),
+    pytest.param("Screening curve", "IIW FAT80, 80 MPa at 2 million cycles, m=3", id="source-class"),
+    pytest.param("Screening curve", "IIW_fat_80MPa", id="source-separators"),
+    pytest.param("Screening curve", RECORD_URI + " section 3.2.1 / Figure 16, IIW FAT80",
+                 id="record-citation"),
+    pytest.param("Screening curve", COMPACT_CITATION, id="compact-citation"),
+    pytest.param("Screening curve", PAPER_URL.rstrip("/").upper() + "#fig16", id="url-fragment"),
+    pytest.param("Screening curve", PAPER_URL + ", section 3.2.1 / Figure 16", id="comma-citation"),
+    pytest.param("Screening curve", PAPER_URL.replace("https:", "http:"), id="http-citation"),
+    pytest.param("Screening curve", "Toumpis et al. 2015, " + PAPER_URL, id="author-first"),
+    pytest.param("Screening curve", PAPER_URL.removeprefix("https://"), id="bare-address"),
+    pytest.param("IIW_FAT80", PAPER_URL, id="iiw-and-url"),
+    pytest.param(UNDERSCORED_NAME, COMPACT_CITATION, id="underscores-and-citation"),
+])
+def test_fat80_rejects_doubled_life_after_json_round_trip(tmp_path, name, source):
+    from digitalmodel.riser_results import read_document, validate_document
+
+    fatigue = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["dynamic_fatigue"]
+    fatigue["sn_curve"].update(name=name, source=source, log_a=math.log10(2 * INTERCEPT))
+    for hot in fatigue["hot_spots"]:
+        hot["damage_per_year"] /= 2
+    fatigue["damage_per_year"] /= 2
+    fatigue["life_years"] *= 2
+    path = tmp_path / "fatigue.json"
+    path.write_text(json.dumps(fatigue), encoding="utf-8")
+    with pytest.raises(ValueError, match="FAT80"):
+        validate_document(read_document(path), "fatigue")
+
+
+def test_fat80_accepts_matching_numpy_integers_without_renaming():
+    from digitalmodel.riser_results import validate_document
+
+    fatigue = builder().calculate()["dynamic_fatigue"]
+    curve = fatigue["sn_curve"]
+    name = f" {curve['name'].upper()} "
+    curve.update(name=name, m=np.int32(3))
+    fatigue["duration_s"] = np.int32(fatigue["duration_s"])
+    fatigue["hot_spots"][0]["range_histogram"][0]["cycles"] = np.int32(1)
+    validate_document(fatigue, "fatigue")
+    assert curve["name"] == name
+
+
+def test_fatigue_coverage_is_one_evaluated_sea():
+    fatigue = builder().calculate()["dynamic_fatigue"]
+    assert fatigue["sea_state"]["id"] == "S1"
+    assert "one sea state" in fatigue["limitations"]
+
+
 def test_touchdown_scope_matches_station_check():
     from digitalmodel.riser_results import validate_document
 
@@ -143,10 +241,14 @@ def test_touchdown_scope_matches_station_check():
     doc = data["dynamic_strength"]
     td = doc["touchdown"]
     assert td["dynamic_arc_min_m"] == td["dynamic_arc_max_m"] == 20
-    td.update(arc_length_m=10, utilisation=150 / 360)
-    with pytest.raises(ValueError, match="touchdown"):
+    for arc, utilisation in [(10, 150 / 360), (30, 0)]:
+        td.update(arc_length_m=arc, utilisation=utilisation)
+        with pytest.raises(ValueError, match="touchdown"):
+            validate_document(doc, "strength")
+    td.update(arc_length_m=10, dynamic_arc_min_m=10, utilisation=150 / 360)
+    with pytest.raises(ValueError, match="governing station"):
         validate_document(doc, "strength")
-    td["utilisation"] = 180 / 360
+    td.update(arc_length_m=20, utilisation=150 / 360)
     with pytest.raises(ValueError, match="touchdown"):
         validate_document(doc, "strength")
     assert "any structural or arithmetic inconsistency" not in page
