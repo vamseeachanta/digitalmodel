@@ -17,6 +17,7 @@ E 207 GPa, alpha 1.17e-5):
 """
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.pipeline.global_buckling import PipeSection
@@ -178,3 +179,20 @@ def test_force_rejects_impossible_absolute_temperatures():
     profile = _profile([0, 10000])
     with pytest.raises(ValueError, match="installation_temperature_c"):
         restrained_force_profile(_pipe(), profile, installation_temperature_c=-999)
+
+
+@pytest.mark.parametrize("pressure", [
+    {0: 12e6, 10000: 8e6}, {0: None, 10000: None}, {12e6, 8e6}, frozenset([12e6, 8e6]),
+])
+def test_pressure_profile_requires_ordered_values(pressure):
+    with pytest.raises(ValueError, match="internal_pressure_pa"):
+        restrained_force_profile(_pipe(), _profile([0, 10000]),
+                                 installation_temperature_c=4, internal_pressure_pa=pressure)
+
+
+def test_zero_dimensional_pressure_is_constant():
+    out = restrained_force_profile(_pipe(), _profile([0, 10000]),
+                                   installation_temperature_c=4, internal_pressure_pa=np.asarray(10e6))
+    assert out["internal_pressure_pa"] == [10e6, 10e6]
+    assert "constant internal pressure" in out["basis"]
+    assert out["restrained_force_n"] == pytest.approx([3472489.94, 2065513.94], rel=1e-8)
