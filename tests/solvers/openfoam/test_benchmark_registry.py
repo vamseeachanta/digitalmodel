@@ -289,3 +289,23 @@ def test_max_abs_integer_value_stays_exact_9148(tmp_path: Path) -> None:
     check = {"record": "r.json", "select": "a", "max_abs": 2**53, "unit": "1", "stored": "magnitude"}
     (result,) = br.check_evidence({"id": "X", "evidence": [check]}, tmp_path)
     assert not result.ok
+
+
+@pytest.mark.parametrize("bound", [float("nan"), float("inf"), -0.05, None, True])
+def test_verify_reports_invalid_max_abs_and_continues(tmp_path, capsys, bound):
+    record = tmp_path / "r.json"
+    record.write_text('{"err": 0.04, "other": 0.07}', encoding="utf-8")
+    check = {"record": str(record), "unit": "1", "stored": "magnitude"}
+    evidence = [
+        {**check, "select": "err", "max_abs": bound},
+        {**check, "select": "other", "max_abs": 0.05},
+    ]
+    entry = next(e for e in REGISTRY["entries"] if e["status"] == "passed")
+    path = tmp_path / "alternate.yaml"
+    path.write_text(yaml.safe_dump({"entries": [{**entry, "evidence": evidence}]}), encoding="utf-8")
+
+    assert br.main(["--registry", str(path), "verify"]) == 1
+    output = capsys.readouterr().out
+    assert "err: max_abs" in output
+    assert "other: |0.07| <= 0.05 1" in output
+    assert "2 problem(s)" in output

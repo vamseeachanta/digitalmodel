@@ -41,13 +41,34 @@ condition_id,wind_speed,wind_direction,hs,tp,wave_direction,occurrence_pct
 ```
 
 **Columns**:
-- `condition_id`: Unique identifier (1-81)
+- `condition_id`: Unique positive integer
 - `wind_speed`: Target wind speed in m/s
 - `wind_direction`: Wind direction in degrees
 - `hs`: Target significant wave height in meters
 - `tp`: Target peak period in seconds
 - `wave_direction`: Wave direction in degrees
 - `occurrence_pct`: Annual occurrence percentage
+
+The integrated CLI also accepts `Row`, `Wind Speed (m/s)`, `Wind Dir (°)`, `Hs (m)`, `Tp (s)`,
+`Wave Dir (°)` and `Occurrence (%)`. Conditions and weights CSVs require distinct headings
+after alias mapping and the same field count in every nonblank record as in the header.
+
+Supply at least one condition. Every record must have a finite, nonnegative occurrence
+percentage, and the total must be at most 100%. A quoted empty field (`""`) is a missing
+value even in a single-column file. Only empty lines are skipped.
+Wind speed and Hs must be nonnegative and Tp positive.
+The CLI accepts finite wind and wave directions in degrees. The sequential selector
+reduces the absolute bearing difference modulo 360° and takes the shorter arc.
+Requests for −90° and 270° both match `wind_-90deg` exactly. For wave references
+with the same peak period, the same rule applies to `wave_-90deg_Tp193cs`.
+An omitted environmental column takes its default (5 m/s, 0°, 0.15 m, 2.0 s, 0°).
+Blank cells in a supplied environmental column are invalid.
+
+Without IDs the CLI numbers CSV records from one. For a DataFrame without IDs,
+`process_configuration` adds one to each original index label, so index 1 still selects
+FC002 after filtering. Use explicit IDs if the index was reset or contains repeated,
+negative or noninteger labels. The DataFrame API splits exposure equally if the whole
+occurrence column is absent.
 
 #### 3. Time Series Data (Optional)
 If you have actual time series data, provide them in a directory structure:
