@@ -19501,7 +19501,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 73dc58160c0c3e72b7db4d2caef6fa534557bc4b40e16127a842b1e48a952840
+    file_sha256: 7d330a749baaa0632f5686007c95142e96c8d1d4dba68790339c76e3a42a8ae9
     body_sha256: 989c27af2134452ccc6aaa6b9363bbc00b6b3bf9ea14d74076b1c1e92034dc33
   - path: &a815483138c src/digitalmodel/structural/fatigue/fatigue_reliability.py
     symbol: failure_probability

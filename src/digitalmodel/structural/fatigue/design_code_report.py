@@ -322,33 +322,46 @@ class DesignCodeReport:
         )
 
     def _sn_chart_json(self) -> str:
+        """Plot the checked power-law curve and uncorrected occupied bins.
+
+        The normalized payload supplies a positive finite SCF and finite,
+        positive ranges and counts. It lacks the means needed to apply a
+        Goodman, Gerber or Soderberg correction to the operating points.
+        """
         curve = self.payload["sn_curve"]
         hist = self.payload["histogram"]
         scf = self.payload["scf"]
+        correction = self.payload.get("mean_stress_correction")
         n_arr = np.logspace(3, 9, 200)
         s_arr = curve.get_stress_range(n_arr)
         # Past a cycle cap with no fatigue limit the range is 0 (#6738).
         keep = s_arr > 0
         n_arr, s_arr = n_arr[keep], s_arr[keep]
         line_trace = {"type": "scatter", "mode": "lines", "name": curve.name, "x": n_arr.tolist(), "y": s_arr.tolist(), "line": {"color": "#1f4e79", "width": 2.5}}
-        points_trace = {"type": "scatter", "mode": "markers", "name": "Operating points", "x": [], "y": [], "marker": {"size": [], "color": "#d9534f", "opacity": 0.72}}
-        if not hist.empty:
+        traces = [line_trace]
+        title = "S-N Curve"
+        if correction is not None:
+            title += f" ({correction.capitalize()} correction, operating points unavailable)"
+        elif not hist.empty:
+            title += " with Operating Point Cloud"
             eff = hist["range"].values * scf
             n_allow = [float(curve.get_allowable_cycles(v)) for v in eff]
             n_allow = [v if np.isfinite(v) else 1e9 for v in n_allow]
             counts = hist["count"].values
             sizes = 8 + 16 * (counts / max(float(counts.max()), 1.0))
-            points_trace["x"] = n_allow
-            points_trace["y"] = eff.tolist()
-            points_trace["marker"]["size"] = sizes.tolist()
+            traces.append({
+                "type": "scatter", "mode": "markers", "name": "Operating points",
+                "x": n_allow, "y": eff.tolist(),
+                "marker": {"size": sizes.tolist(), "color": "#d9534f", "opacity": 0.72},
+            })
         layout = {
-            "title": "S-N Curve with Operating Point Cloud",
+            "title": title,
             "xaxis": {"title": "Allowable Cycles N", "type": "log"},
             "yaxis": {"title": "Stress Range Δσ (MPa)", "type": "log"},
             "height": 430,
             "template": "plotly_white",
         }
-        return json.dumps({"data": [line_trace, points_trace], "layout": layout})
+        return json.dumps({"data": traces, "layout": layout})
 
     def _damage_table_html(self) -> str:
         contribs = self.payload["damage_contributions"]

@@ -1,5 +1,7 @@
 """Audit 594, synthetic N = 10^12 / S^3, so N(100 MPa) = 10^6 cycles."""
 
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -120,6 +122,8 @@ def test_missing_breakdown_data_are_displayed_as_unavailable(rows):
 @pytest.mark.parametrize("extra", [
     {"damage_contributions": None, "mean_stress_correction": "goodman"},
     {"mean_stress_correction": "goodman"},
+    {"mean_stress_correction": "gerber"},
+    {"mean_stress_correction": "soderberg"},
     {"damage_contributions": None},
     {"damage_contributions": []},
 ])
@@ -131,6 +135,13 @@ def test_report_does_not_infer_damage_from_unavailable_or_corrected_bins(curve, 
     assert "<strong>NOT EVALUATED</strong>" in html
     assert "Damage contributions unavailable" in html
     assert np.isnan(report.payload["life_years"])
+    chart = json.loads(report._sn_chart_json())
+    if "mean_stress_correction" in extra:
+        assert [trace["mode"] for trace in chart["data"]] == ["lines"]
+    else:
+        points = chart["data"][1]
+        assert points["x"] == pytest.approx([1e6])
+        assert points["y"] == [100]
 
 
 def test_null_breakdown_preserves_explicit_total_without_inventing_bins(curve):
@@ -143,6 +154,10 @@ def test_null_breakdown_preserves_explicit_total_without_inventing_bins(curve):
     assert "Damage contributions unavailable" in html
     assert "<strong>FAIL</strong>" in html
     assert report.payload["life_years"] == pytest.approx(20 / 1.2)
+    # The raw point would claim 10^6 cycles instead of 10^12 / 200^3 = 125000.
+    chart = json.loads(report._sn_chart_json())
+    assert [trace["mode"] for trace in chart["data"]] == ["lines"]
+    assert "Goodman" in chart["layout"]["title"]
 
 
 def test_report_refuses_to_substitute_default_curve_for_bilinear_curve():
