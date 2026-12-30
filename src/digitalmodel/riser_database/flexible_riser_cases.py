@@ -129,7 +129,16 @@ def _include(source_dir: Path, name: str) -> Any:
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
-    return next(item for item in items if item["Name"] == name)
+    """Find a nonblank text name in a list of YAML records, skipping unnamed records."""
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("extract_row requires a nonblank reference name")
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        raise TypeError("extract_row items must be a list of records")
+    for item in items:
+        candidate = item.get("Name")
+        if isinstance(candidate, str) and candidate == name:
+            return item
+    raise ValueError(f"extract_row: no record named {name!r}")
 
 
 def _normal_cd(line_type: dict[str, Any], tables: dict[str, list]) -> float:
@@ -178,15 +187,14 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     a complex value, bytes) is refused with TypeError, and an empty or
     unknown name with ValueError.
 
-    The lower line's End A must be on the same buoy as the upper line's
-    End B, at the same buoy-frame x and y (within ``_PAIR_XY_TOL_M``); a
-    lower line that starts elsewhere on the buoy belongs to another riser
-    (#7516 after-merge read). z is not compared: the cited A02 Steep S West
-    pair meets the buoy at z 0.178 and 0.127, 0.051 m apart. The two
-    connection points must be finite numbers (``validate.finite_values``).
-    A detailed lazy-S model whose up and down lines meet the arch on
-    opposite sides of its gutter (A02 Lazy S detailed, x -0.5 and +0.5) is
-    therefore refused; no such row is catalogued.
+    This extractor supports pairs whose lower End A and upper End B meet
+    the same buoy at the same buoy-frame x and y (within ``_PAIR_XY_TOL_M``).
+    The z coordinates can differ. The cited A02 Steep S West
+    pair meets the buoy at z 0.178 and 0.127, 0.051 m apart. Both
+    pairs of x and y coordinates must be finite (``validate.finite_values``).
+    A02 Lazy S detailed groups both north lines in the same riser set
+    (01_general.yml). Their connections are 1 m apart along the arch gutter
+    (x -0.5 and +0.5 m), so this geometry is unsupported.
     """
     for name, value in (("source_dir", source_dir), ("line_name", line_name),
                         ("lower_line_name", lower_line_name)):
@@ -204,7 +212,7 @@ def extract_row(source_dir: str | Path, line_name: str, *,
         raise ValueError("extract_row reads SI examples only")
     env = _include(source_dir, "03_environment.yml")["Environment"]
     lines = _include(source_dir, "07_lines.yml")["Lines"]
-    line_names = [item["Name"] for item in lines]
+    line_names = [item.get("Name") for item in lines]
     for name in (line_name, lower_line_name):
         if name is not None and name not in line_names:
             raise ValueError(f"extract_row: no line named {name!r} in {source_dir}")
@@ -236,7 +244,7 @@ def extract_row(source_dir: str | Path, line_name: str, *,
             raise ValueError(
                 f"End A of {lower_line_name!r} at buoy-frame x, y {lower_xy.tolist()} is not "
                 f"where End B of {line_name!r} meets buoy {end_b[0]!r} "
-                f"({upper_xy.tolist()}): the lines belong to different risers")
+                f"({upper_xy.tolist()}): unsupported connection geometry")
         if lower_b[0] != "Anchored":
             raise ValueError(f"End B of {lower_line_name!r} must be anchored")
     elif lower_line_name is not None:
@@ -974,9 +982,8 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
     Booleans, NumPy booleans, masked entries, NaN, infinity, ``None``,
     timedelta, datetime, complex values and text are refused with
     ``TypeError`` or ``ValueError``, as is a missing wave key. A case list
-    with two equal case IDs (for example offsets that agree to 6 significant
-    figures, which the ID tag cannot tell apart) is refused, because each
-    case ID names one output folder.
+    with IDs that coincide after case folding or offset rounding to 6
+    significant figures is refused because each ID names an output folder.
     """
     offsets = _offsets(vessel_offsets_m)
     waves = _waves(waves)
@@ -1040,7 +1047,7 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                                 "source_dir": row["source_dir"], "line_name": row["line_name"],
                                 "gaps": list(row["gaps"])},
                 })
-    ids = [case["case_id"] for case in cases]
+    ids = [case["case_id"].casefold() for case in cases]
     if len(set(ids)) != len(ids):
         repeated = sorted({case_id for case_id in ids if ids.count(case_id) > 1})
         raise ValueError(f"case IDs must be unique, got repeats {repeated}")

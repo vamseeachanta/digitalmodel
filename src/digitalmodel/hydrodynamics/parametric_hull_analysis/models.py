@@ -227,6 +227,9 @@ def classify_depth(water_depth: float, draft: float) -> DepthClassification:
     -------
     DepthClassification
     """
+    for name, value in (("water_depth", water_depth), ("draft", draft)):
+        if isinstance(value, (bool, np.bool_)) or np.ma.is_masked(value):
+            raise ValueError(f"{name} must be a measured dimension")
     if not np.isfinite(draft) or draft <= 0:
         raise ValueError("draft must be finite and > 0")
     if np.isnan(water_depth) or water_depth <= 0:

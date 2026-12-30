@@ -194,7 +194,9 @@ def reduction_sweep(
         coupled = bare - tank.moment_per_roll
         if not all(math.isfinite(v) for z in (bare, coupled) for v in (z.real, z.imag)):
             raise ValueError("derived impedance must be finite")
-        if bare == 0 or coupled == 0:
+        # At the bare pole, subtracting I omega² from C can leave roundoff.
+        resonant = damping == 0 and tank.forcing_period_s == vessel.natural_period_s
+        if resonant or bare == 0 or coupled == 0:
             raise ValueError(
                 "singular roll impedance; no finite response is established"
             )

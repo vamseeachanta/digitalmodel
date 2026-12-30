@@ -145,7 +145,8 @@ def prepare_campaign(spec: PassingShipSpec, matrix: dict, *, mooring_layout: dic
 def _calculator(spec: PassingShipSpec) -> PassingShipCalculator:
     def vessel(geometry: Any, draft: float) -> VesselConfig:
         return VesselConfig(length=geometry.loa, beam=geometry.beam, draft=draft,
-                            block_coefficient=geometry.block_coefficient)
+                            block_coefficient=geometry.block_coefficient,
+                            midship_coefficient=geometry.midship_coefficient)
     return PassingShipCalculator(
         vessel(spec.moored_vessel.hull, spec.moored_vessel.effective_draft()),
         vessel(spec.passing_ship.dimensions, spec.passing_ship.dimensions.draft),

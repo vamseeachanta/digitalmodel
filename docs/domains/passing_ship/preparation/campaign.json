@@ -28,7 +28,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -98,7 +99,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -138,7 +140,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -208,7 +211,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -248,7 +252,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -318,7 +323,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -358,7 +364,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -428,7 +435,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -468,7 +476,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -538,7 +547,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -578,7 +588,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -648,7 +659,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -688,7 +700,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -758,7 +771,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -798,7 +812,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -868,7 +883,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -908,7 +924,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -978,7 +995,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1018,7 +1036,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1088,7 +1107,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1128,7 +1148,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1198,7 +1219,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1238,7 +1260,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1308,7 +1331,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1348,7 +1372,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1418,7 +1443,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1458,7 +1484,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1528,7 +1555,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1568,7 +1596,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1638,7 +1667,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1678,7 +1708,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1748,7 +1779,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1788,7 +1820,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1858,7 +1891,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1898,7 +1932,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1968,7 +2003,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
