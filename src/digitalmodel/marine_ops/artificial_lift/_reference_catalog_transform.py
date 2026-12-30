@@ -7,6 +7,7 @@ import re
 from ._reference_catalog_io import decimal_text, is_numeric, read_rows, text
 from ._reference_catalog_manifest import counts
 from ._reference_catalog_quarantine import rod_quarantine_reason
+from .reference_catalog import _grade_key
 
 
 def rod_detail_rows(path):
@@ -16,7 +17,7 @@ def rod_detail_rows(path):
     for source_row, record in records:
         key = _parse_rod_label(record["Rod Grade"])
         values = tuple(
-            decimal_text(record[name])
+            decimal_text(record.get(name)) if is_numeric(record.get(name)) else ""
             for name in (
                 "Rod Area", "Unit Weight", "Modulus of Elast",
                 "Spd of Sound", "Tensil Strength",
@@ -31,8 +32,11 @@ def rod_detail_rows(path):
         if len({value[2] for value in values}) != 1:
             quarantine.extend(_conflict_rows(values))
             continue
-        # Area of another size (#5432): quarantine instead of a hand edit.
-        reason = rod_quarantine_reason(diameter, values[0][2][0])
+        properties = values[0][2]
+        if any(not value or Decimal(value) <= 0 for value in properties):
+            quarantine.extend(_conflict_rows(values, "missing or nonpositive rod property"))
+            continue
+        reason = rod_quarantine_reason(diameter, properties[0], grade, properties[1])
         if reason:
             quarantine.extend(_conflict_rows(values, reason))
             continue
@@ -84,7 +88,10 @@ def _parse_rod_label(value):
     diameter = decimal_text(match.group(2))
     if not grade or Decimal(diameter).as_tuple().exponent < -3:
         return None
-    return grade, diameter
+    try:
+        return _grade_key(grade), diameter
+    except ValueError:
+        return None
 
 
 def _conflict_rows(values, reason="conflicting normalized key"):
@@ -131,11 +138,11 @@ def _velocity_residual(area, weight, modulus_psi, catalog_velocity):
 def _quarantine_row(source_row, record, reason):
     return {
         "source_row": source_row, "raw_label": text(record.get("Rod Grade")),
-        "raw_area": decimal_text(record.get("Rod Area")),
-        "raw_unit_weight": decimal_text(record.get("Unit Weight")),
-        "raw_modulus": decimal_text(record.get("Modulus of Elast")),
-        "raw_sonic_velocity": decimal_text(record.get("Spd of Sound")),
-        "raw_tensile_strength": decimal_text(record.get("Tensil Strength")),
+        "raw_area": text(record.get("Rod Area")),
+        "raw_unit_weight": text(record.get("Unit Weight")),
+        "raw_modulus": text(record.get("Modulus of Elast")),
+        "raw_sonic_velocity": text(record.get("Spd of Sound")),
+        "raw_tensile_strength": text(record.get("Tensil Strength")),
         "reason": reason,
     }
 
@@ -204,7 +211,7 @@ def connection_lookup_rows(path, couplings):
 
 
 def _fraction_decimal(value):
-    raw = text(value).replace(" ", "")
+    raw = re.sub(r"^(\d+)\s+(?=\d+\s*/)", r"\1+", text(value)).replace(" ", "")
     if not raw:
         raise ValueError("blank fraction")
     whole, fraction = ("0", raw)
