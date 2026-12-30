@@ -696,8 +696,11 @@ def render(register: dict) -> dict[str, bytes]:
 def main(argv: list[str], root: Path = ROOT) -> int:
     outputs = render(build_register(root))  # Validate every input before replacing outputs.
     for name in outputs:
-        if not (root / name).resolve().is_relative_to(root.resolve()):
+        path = root / name
+        if not path.resolve().is_relative_to(root.resolve()):
             raise ValueError(f"{name}: path resolves outside the repository")
+        if path.is_symlink() or (path.exists() and path.stat().st_nlink > 1):
+            raise ValueError(f"{name}: refusing linked register output")
     if "--check" in argv:
         stale = [name for name, content in outputs.items() if not (root / name).is_file() or (root / name).read_bytes() != content]
         for name in stale:

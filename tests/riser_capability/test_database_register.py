@@ -172,6 +172,32 @@ def test_array_layout_cannot_silently_become_a_mapping(builder, inputs, path, ke
         builder.build_register(inputs)
 
 
+@pytest.mark.parametrize("remaining", [6, 0])
+def test_blank_csv_line_cannot_replace_a_record(builder, inputs, remaining):
+    relative = "data/vessels/processed/metocean_criteria.csv"
+    path = inputs / relative
+    assert builder.main([], inputs) == 0
+    lines = path.read_text().splitlines()
+    path.write_text("\n".join(lines[:remaining + 1]) + "\n\n")
+    assert builder.main(["--check"], inputs) == 1
+    count, _, status = builder.count_input(inputs, relative, "")
+    assert count == remaining
+    assert status == ("populated" if remaining else "empty")
+
+
+@pytest.mark.parametrize("link", ["symlink_to", "hardlink_to"])
+def test_register_output_cannot_overwrite_input(builder, inputs, link):
+    source = inputs / "data/riser_database/config_catalog.csv"
+    before = source.read_bytes()
+    output = inputs / OUTPUTS[1]
+    output.parent.mkdir(parents=True, exist_ok=True)
+    getattr(output, link)(source)
+    with pytest.raises(ValueError, match="link"):
+        builder.main([], inputs)
+    assert source.read_bytes() == before
+    assert not (inputs / OUTPUTS[0]).exists()
+
+
 def test_output_path_cannot_escape_repository(builder, inputs):
     folder = inputs / Path(OUTPUTS[0]).parent
     folder.parent.mkdir(parents=True, exist_ok=True)
