@@ -103,6 +103,24 @@ def test_unknown_endpoint_identifies_the_bad_reference():
         check_sheet({"L": LINE}, {}, [Connection("L", "unknown")], [])
 
 
+@pytest.mark.parametrize("flag", ["reducer", "spec_break"])
+def test_connection_marks_require_booleans(flag):
+    with pytest.raises(ValueError, match=flag):
+        Connection("a", "b", **{flag: "False"})
+
+
+@pytest.mark.parametrize("ends", [("a", "b"), ("b", "a")])
+def test_direct_pipe_sizes(ends):
+    lines = {"a": LINE, "b": '6"-PG-1002-A1A'}
+    assert found(lines, connections=[Connection(*ends)]) == [("size-mismatch", "a / b")]
+    assert not found(lines, connections=[Connection(*ends, reducer=True)])
+
+
+def test_boolean_is_not_one_inch():
+    with pytest.raises(ValueError, match="size"):
+        Item("valve", "HV-11", True)
+
+
 @pytest.mark.parametrize("bad", [float("nan"), 101, b"PT-101"], ids=repr)
 def test_non_text_tag_is_reported_invalid_not_a_crash(bad):
     # #8459: a NaN item tag raised AttributeError and a NaN index entry

@@ -15,13 +15,17 @@ are NOT_EVALUATED. The empirical fit is not a standards-derived value.
 | -------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Initial  | 2026-10-28 | Document the residual API and executable metric example so inventory drift and arithmetic inconsistencies can be detected. |
 | 1 | 2026-10-28 | Restore source filenames and the inventory evidence column; add locator and table guards and record the required failure sweep. |
+| 2 | 2026-12-26 | Record paired masks, shape checks, fit limits and boolean input handling. |
+| 3 | 2026-12-28 | Document how nullable observations affect fits and standalone metrics. |
+| 4 | 2026-12-28 | Record validation of nested array dtypes and preservation of row masks. |
+| 5 | 2026-12-29 | Clarify how the fit counts pairs when an entire column is missing. |
 
 | Header       | Value                                                                                       |
 | ------------ | ------------------------------------------------------------------------------------------- |
 | Module       | `residual`                                                                                  |
 | Repository   | `digitalmodel`                                                                              |
 | Package      | `src/digitalmodel/residual/`                                                                |
-| Source basis | `09089a121a16069c4b657d1a320a630a23ab1dd5`; implementation files are unchanged by this pack |
+| Source basis | `84bdf3e212121ef111d868aa1a5e4b6245f8a6a7` |
 | Status       | Draft for maintainer review; software consistency only; independent engineering clearance pending |
 
 ## 1. Purpose and scope
@@ -31,8 +35,8 @@ are NOT_EVALUATED. The empirical fit is not a standards-derived value.
 The metrics report RMSE, correlation, RMSE reduction and a strict comparison
 against a supplied noise floor. No timing, sensor alignment, coordinate transform
 or unit conversion is supplied by this package.
-[src/digitalmodel/residual/model.py:L93-L165]
-[src/digitalmodel/residual/skill.py:L13-L52]
+[src/digitalmodel/residual/model.py:L94-L173]
+[src/digitalmodel/residual/skill.py:L16-L96]
 
 The registry points to the Python package and its residual tests. There is no
 package-specific command or configuration router. The demonstrated route is
@@ -56,39 +60,52 @@ checker contract.
 
 | Public symbol              | Inputs and units                                                                                                                             | Output and convention                                                                                                | Evidence                                       |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `Correction`               | `value`: caller's channel unit; `status`, `reason`: strings                                                                                  | Frozen dataclass; default status `active`; escalated values may be raw predictions                                   | [src/digitalmodel/residual/model.py:L39-L53]   |
-| `Correction.escalated`     | Stored status                                                                                                                                | Boolean; status differs from `active`                                                                                | [src/digitalmodel/residual/model.py:L52-L53]   |
-| `ResidualModel`            | Coefficients, bounds, domain, pair count, fit errors and status                                                                              | Frozen dataclass; direct construction does not perform fit gates                                                     | [src/digitalmodel/residual/model.py:L57-L189]  |
-| `ResidualModel.active`     | Stored status                                                                                                                                | Boolean; status equals `active`                                                                                      | [src/digitalmodel/residual/model.py:L83-L84]   |
-| `ResidualModel.identity`   | Reason string; optional output bounds in channel units                                                                                       | Inactive identity fallback with `escalate:<reason>` status                                                           | [src/digitalmodel/residual/model.py:L88-L90]   |
-| `ResidualModel.fit`        | Equal-shaped measured/predicted arrays; output bounds and bias bound in channel units; dimensionless scale bounds; minimum finite pair count | Affine model with training domain and pre/post RMSE, or an escalated fallback; unequal shapes raise `ValueError`     | [src/digitalmodel/residual/model.py:L93-L149]  |
-| `ResidualModel.apply`      | Scalar prediction in the training channel unit                                                                                               | `Correction`; active in-domain output is clipped; escalated output is the raw scalar                                 | [src/digitalmodel/residual/model.py:L152-L165] |
-| `ResidualModel.provenance` | Model state                                                                                                                                  | Plain dictionary containing empirical markers, coefficients, bounds, domain, fit errors, pair count, status and note | [src/digitalmodel/residual/model.py:L168-L189] |
-| `rmse`                     | Equal-shaped float-convertible arrays in the same unit                                                                                       | Float RMSE in that unit; empty arrays give NaN; shapes are checked before subtraction                                | [src/digitalmodel/residual/skill.py:L13-L21]   |
-| `correlation`              | Paired float-convertible series                                                                                                              | Dimensionless Pearson coefficient; insufficient or constant series give NaN; no explicit equal-shape guard           | [src/digitalmodel/residual/skill.py:L24-L30]   |
-| `skill_gain`               | RMSE before and after in the same unit                                                                                                       | Float `before - after`; positive means error reduction                                                               | [src/digitalmodel/residual/skill.py:L33-L35]   |
-| `is_significant`           | RMSE before/after and noise sigma in the same unit                                                                                           | Boolean; gain must strictly exceed noise; invalid noise returns `False`                                              | [src/digitalmodel/residual/skill.py:L38-L52]   |
+| `Correction`               | `value`: caller's channel unit; `status`, `reason`: strings                                                                                  | Frozen dataclass; default status `active`; escalated values may be raw predictions                                   | [src/digitalmodel/residual/model.py:L40-L54]   |
+| `Correction.escalated`     | Stored status                                                                                                                                | Boolean; status differs from `active`                                                                                | [src/digitalmodel/residual/model.py:L53-L54]   |
+| `ResidualModel`            | Coefficients, bounds, domain, pair count, fit errors and status                                                                              | Frozen dataclass; direct construction does not perform fit gates                                                     | [src/digitalmodel/residual/model.py:L58-L197]  |
+| `ResidualModel.active`     | Stored status                                                                                                                                | Boolean; status equals `active`                                                                                      | [src/digitalmodel/residual/model.py:L84-L85]   |
+| `ResidualModel.identity`   | Reason string; optional output bounds in channel units                                                                                       | Inactive identity fallback with `escalate:<reason>` status                                                           | [src/digitalmodel/residual/model.py:L89-L91]   |
+| `ResidualModel.fit`        | Equal-shaped measured/predicted arrays; output bounds and bias bound in channel units; dimensionless scale bounds; minimum finite pair count | Affine model with training domain and pre/post RMSE, or an escalated fallback; unequal shapes raise `ValueError`     | [src/digitalmodel/residual/model.py:L94-L155]  |
+| `ResidualModel.apply`      | Scalar prediction in the training channel unit                                                                                               | `Correction`; active in-domain output is clipped; escalated output is the raw scalar                                 | [src/digitalmodel/residual/model.py:L158-L173] |
+| `ResidualModel.provenance` | Model state                                                                                                                                  | Plain dictionary containing empirical markers, coefficients, bounds, domain, fit errors, pair count, status and note | [src/digitalmodel/residual/model.py:L176-L197] |
+| `rmse`                     | Equal-shaped real numeric arrays in the same unit                                                                                       | Float RMSE in that unit; empty arrays give NaN; shapes are checked before subtraction                                | [src/digitalmodel/residual/skill.py:L57-L62]   |
+| `correlation`              | Paired real numeric series                                                                                                              | Dimensionless Pearson coefficient; insufficient or constant series give NaN; equal shapes required           | [src/digitalmodel/residual/skill.py:L65-L70]   |
+| `skill_gain`               | RMSE before and after in the same unit                                                                                                       | Float `before - after`; positive means error reduction                                                               | [src/digitalmodel/residual/skill.py:L73-L81]   |
+| `is_significant`           | RMSE before/after and noise sigma in the same unit                                                                                           | Boolean; gain must strictly exceed noise; invalid noise returns `False`                                              | [src/digitalmodel/residual/skill.py:L84-L96]   |
 
 Table: Public definitions and source-relative definition locators.
 
 | Setting or stored field    | Existing default or meaning                                                                           | Source                                         |
 | -------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `SCALE_MIN`, `SCALE_MAX`   | Dimensionless software bounds, 0.5 and 2.0; engineering suitability is NOT_EVALUATED                  | [src/digitalmodel/residual/model.py:L24-L26]   |
-| `BIAS_MAX`                 | 1.0 in the caller's channel unit; not a universal physical limit                                      | [src/digitalmodel/residual/model.py:L27-L27]   |
-| `MIN_PAIRS`                | 8 finite pairs; a software gate, not a statistical sample-size qualification                          | [src/digitalmodel/residual/model.py:L28-L29]   |
-| `lo`, `hi`                 | Output bounds default to 0.0 and positive infinity; scale/bias defaults are 1.0/0.0                   | [src/digitalmodel/residual/model.py:L64-L67]   |
-| Domain and fit errors      | Default domain is unbounded; default errors are NaN and pair count is zero; unfitted status escalates | [src/digitalmodel/residual/model.py:L68-L76]   |
-| Bound comparison tolerance | 1e-9 in the existing coefficient comparison; not an engineering allowance                             | [src/digitalmodel/residual/model.py:L131-L134] |
+| `SCALE_MIN`, `SCALE_MAX`   | Dimensionless software bounds, 0.5 and 2.0; engineering suitability is NOT_EVALUATED                  | [src/digitalmodel/residual/model.py:L25-L27]   |
+| `BIAS_MAX`                 | 1.0 in the caller's channel unit; not a universal physical limit                                      | [src/digitalmodel/residual/model.py:L28-L28]   |
+| `MIN_PAIRS`                | 8 finite pairs; a software gate, not a statistical sample-size qualification                          | [src/digitalmodel/residual/model.py:L29-L30]   |
+| `lo`, `hi`                 | Output bounds default to 0.0 and positive infinity; scale/bias defaults are 1.0/0.0                   | [src/digitalmodel/residual/model.py:L65-L68]   |
+| Domain and fit errors      | Default domain is unbounded; default errors are NaN and pair count is zero; unfitted status escalates | [src/digitalmodel/residual/model.py:L69-L77]   |
+| Bound comparison tolerance | 1e-9 in the existing coefficient comparison; not an engineering allowance                             | [src/digitalmodel/residual/model.py:L137-L140] |
 
 Table: Software defaults; each numeric value is attributed to its implementation.
 
 Measured and predicted channels must use compatible units, signs and aligned
 samples. Scale is dimensionless when their units match; bias, domain, clipping
 bounds, RMSE, gain and noise sigma use the channel unit. The generic arrays carry
-no unit, clock, frame or phase metadata. Fit filters nonfinite pairs; the standalone
-metrics do not share that filtering behavior.
-[src/digitalmodel/residual/model.py:L113-L129]
-[src/digitalmodel/residual/skill.py:L13-L52]
+no unit, clock, frame or phase metadata. Fit and metrics exclude pairs with a masked
+or boolean entry before float conversion. Fit also filters nonfinite pairs.
+Unmasked missing values, including pandas `NA` and Python `None`, become NaN.
+Standalone RMSE and correlation return NaN if any such value remains.
+
+`ResidualModel.fit` counts complete pairs across the entire array. There is no
+per-column coverage check. A fully missing column contributes zero pairs. The fit
+escalates for insufficient pairs only when the total falls below `min_pairs`
+(eight by default).
+
+Both input arrays must be rectangular and have the same shape. Only finite
+real observations form complete pairs. Text, complex numbers, dates and
+durations are invalid. Each row in a nested list or tuple is checked before
+stacking, so nanosecond arrays retain their time dtype for validation and
+masked entries stay excluded.
+[src/digitalmodel/residual/model.py:L114-L136]
+[src/digitalmodel/residual/skill.py:L16-L96]
 
 ## 3. Method and governing standards
 
@@ -97,20 +114,20 @@ Finite pairs are retained, insufficient pairs and constant predictions escalate,
 and fitted scale/bias are compared with caller bounds. The fit is rejected when
 coefficients exceed those bounds; coefficients are not silently clamped into an
 active fit. The active output alone is clipped to the output interval.
-[src/digitalmodel/residual/model.py:L113-L149]
-[src/digitalmodel/residual/model.py:L152-L165]
+[src/digitalmodel/residual/model.py:L114-L155]
+[src/digitalmodel/residual/model.py:L158-L173]
 
 RMSE is the square root of the mean squared elementwise error. Correlation
 delegates to NumPy's Pearson calculation. Gain is RMSE before minus RMSE after;
 `is_significant` implements `gain > noise_sigma` after validating the noise value.
 This name denotes the implemented threshold rule, not a statistical hypothesis
 test or a calibrated confidence level.
-[src/digitalmodel/residual/skill.py:L13-L52]
+[src/digitalmodel/residual/skill.py:L16-L96]
 
 No governing engineering standard or calibrated physical limit is established
 by the package. Provenance explicitly marks the fit as `data_driven`,
 `not_a_standard` and `not_cited`; these are metadata statements, not qualification.
-[src/digitalmodel/residual/model.py:L168-L189]
+[src/digitalmodel/residual/model.py:L176-L197]
 
 ## 4. Validated worked examples
 
@@ -131,8 +148,16 @@ For separate synthetic before/after errors, hand subtraction gives `5 - 3 = 2`,
 respectively, `False`, `True`, `False`: equality does not clear a strict threshold.
 All literals in this example come from these synthetic hand calculations.
 
+In the two-column fit below, the first column supplies eight pairs on the line
+`measured = 1.5 * predicted + 0.5`. The second supplies none. Together they meet
+the default minimum, and the active fit returns `1.5 * 4 + 0.5 = 6.5`. Fitting
+the missing column alone leaves zero pairs, so the model escalates and returns
+the raw prediction of 4.
+
 ```python
-from digitalmodel.residual import is_significant, rmse, skill_gain
+import numpy as np
+
+from digitalmodel.residual import ResidualModel, is_significant, rmse, skill_gain
 
 observed = [0, 0]
 predicted = [3, 4]
@@ -143,6 +168,12 @@ gain = skill_gain(before, after)
 boundary_cases = [(5, 3, 2), (5, 2, 2), (5, 4, 2)]
 boundary_gains = [skill_gain(pre, post) for pre, post, noise in boundary_cases]
 significant = [is_significant(pre, post, noise) for pre, post, noise in boundary_cases]
+
+x = np.arange(8, dtype=np.int32)
+predicted_matrix = np.column_stack((x, x))
+measured_matrix = np.column_stack((1.5 * x + 0.5, np.full(x.shape, np.nan)))
+pooled = ResidualModel.fit(measured_matrix, predicted_matrix)
+missing_only = ResidualModel.fit(measured_matrix[:, 1], predicted_matrix[:, 1])
 ```
 
 The executable check uses relative tolerance 1e-12 and zero absolute tolerance
@@ -212,27 +243,27 @@ rg -n --glob '*.py' 'except|continue|return None|return \[\]|return \{\}|= 0(\.0
 
 | Condition | Existing behavior and limitation | Evidence | Detection check |
 | --- | --- | --- | --- |
-| Empty RMSE inputs | Returns NaN rather than zero error | [src/digitalmodel/residual/skill.py:L19-L20] | E |
-| Empty, singleton or constant correlation series | Returns NaN; correlation skill is unavailable | [src/digitalmodel/residual/skill.py:L28-L29] | E |
-| Mismatched metric shapes | RMSE raises; correlation has no explicit shape guard | [src/digitalmodel/residual/skill.py:L13-L30] | E checks RMSE; no detection check exists for correlation shape mismatch; issue pending (1) |
-| Nonfinite metric inputs | Standalone metrics do not filter missing values; invalid errors must not qualify a gain | [src/digitalmodel/residual/skill.py:L13-L52] | no detection check exists; issue pending (1) |
-| Invalid noise | Negative or nonfinite sigma returns `False`; no independent before/after finite-value gate exists | [src/digitalmodel/residual/skill.py:L38-L52] | B checks a valid strict threshold only; no detection check exists for invalid noise; issue pending (1) |
-| Empty/short fit | Returns inactive identity with an insufficient-pairs reason | [src/digitalmodel/residual/model.py:L120-L121] | E, S |
-| Constant predicted training series | Returns inactive identity rather than a fitted slope | [src/digitalmodel/residual/model.py:L122-L123] | E |
-| Discarded nonfinite training pairs | Finite filtering drops pairs; retained count does not establish representativeness | [src/digitalmodel/residual/model.py:L117-L119] | no detection check exists; issue pending (1) |
-| Coefficient bounds exceeded | Stores a rejected fit, escalates and returns raw predictions on application | [src/digitalmodel/residual/model.py:L131-L140] [src/digitalmodel/residual/model.py:L157-L158] | F |
-| Out-of-domain query | Returns an escalated raw input rather than a clipped correction | [src/digitalmodel/residual/model.py:L161-L163] | O |
-| Nonfinite active query | Returns an escalated raw input which may itself be nonfinite | [src/digitalmodel/residual/model.py:L159-L160] | no detection check exists; issue pending (1) |
-| Invalid caller controls | Ordering/finiteness of bounds and minimum-pair suitability are not comprehensively validated | [src/digitalmodel/residual/model.py:L93-L149] | no detection check exists; issue pending (1) |
-| Direct dataclass construction | Can bypass fit gates; an `active` status alone does not establish qualification | [src/digitalmodel/residual/model.py:L39-L90] | no detection check exists; issue pending (1) |
-| Provenance mistaken for retained evidence | State dictionary has no dataset digest or held-out validation record | [src/digitalmodel/residual/model.py:L168-L189] | P checks empirical markers only; no detection check exists for retained evidence; issue pending (1) |
-| Software bounds and pair defaults | Scale/bias limits and minimum pairs are software defaults without engineering qualification; initializer only re-exports them | [src/digitalmodel/residual/model.py:L25-L29] [src/digitalmodel/residual/model.py:L73-L75] [src/digitalmodel/residual/model.py:L100-L102] | F, S check rejection; no detection check exists for engineering suitability; issue pending (1) |
-| Zero, identity and unbounded defaults | Default bias, output floor and pair count are zero; unbounded domains and NaN fit errors do not establish a trained model | [src/digitalmodel/residual/model.py:L64-L76] [src/digitalmodel/residual/model.py:L88-L90] [src/digitalmodel/residual/model.py:L98-L99] | no detection check exists for all default fields; issue pending (1) |
-| Caller array/scalar conversion | Float conversion accepts numeric input, not a locale-aware external-text format; invalid text may raise | [src/digitalmodel/residual/model.py:L113-L116] [src/digitalmodel/residual/model.py:L156-L156] [src/digitalmodel/residual/skill.py:L15-L16] [src/digitalmodel/residual/skill.py:L26-L27] | no detection check exists for formatted external text; issue pending (1) |
-| Internal count/result conversion and clipping | Casts operate on in-memory counts or arithmetic results; clipping can conceal a large pre-clip output | [src/digitalmodel/residual/model.py:L119-L129] [src/digitalmodel/residual/model.py:L164-L165] [src/digitalmodel/residual/skill.py:L21-L35] | G, B check ordinary arithmetic; C checks clipping |
-| Coefficient comparison tolerance | Floating comparison tolerance is a software boundary choice, not an engineering allowance | [src/digitalmodel/residual/model.py:L132-L133] | no detection check exists for tolerance-edge cases; issue pending (1) |
-| Nonfinite fitted coefficients | A fallback branch exists; the earlier bounds check can also reject these coefficients | [src/digitalmodel/residual/model.py:L131-L142] | no detection check exists; issue pending (1) |
-| Unit/alignment assumptions | Generic arrays carry no unit or sample-alignment metadata; compatible channel units and aligned pairs are caller obligations | [src/digitalmodel/residual/model.py:L93-L111] [src/digitalmodel/residual/skill.py:L13-L52] | no detection check exists; issue pending (1) |
+| Empty RMSE inputs | Returns NaN rather than zero error | [src/digitalmodel/residual/skill.py:L60-L61] | E |
+| Empty, singleton or constant correlation series | Returns NaN; correlation skill is unavailable | [src/digitalmodel/residual/skill.py:L68-L69] | E |
+| Mismatched metric shapes | RMSE and correlation raise ValueError | [src/digitalmodel/residual/skill.py:L48-L70] | E and `test_correlation_uses_corresponding_cells` |
+| Nonfinite metric inputs | Standalone metrics retain unmasked NaNs; invalid errors must not qualify a gain | [src/digitalmodel/residual/skill.py:L16-L96] | `test_nullable_observations_fit_only_complete_pairs` |
+| Invalid noise | Boolean, negative or nonfinite sigma returns `False` for valid RMSEs | [src/digitalmodel/residual/skill.py:L84-L96] | B and `test_boolean_noise_cannot_establish_significance` |
+| Empty/short fit | Returns inactive identity with an insufficient-pairs reason | [src/digitalmodel/residual/model.py:L127-L128] | E, S |
+| Constant predicted training series | Returns inactive identity rather than a fitted slope | [src/digitalmodel/residual/model.py:L129-L130] | E |
+| Discarded nonfinite training pairs | The total can meet the minimum even when a column has no complete pairs | [src/digitalmodel/residual/skill.py:L48-L54] [src/digitalmodel/residual/model.py:L124-L128] | B and `test_nullable_observations_fit_only_complete_pairs` |
+| Coefficient bounds exceeded | Stores a rejected fit, escalates and returns raw predictions on application | [src/digitalmodel/residual/model.py:L137-L146] [src/digitalmodel/residual/model.py:L165-L166] | F |
+| Out-of-domain query | Returns an escalated raw input rather than a clipped correction | [src/digitalmodel/residual/model.py:L169-L171] | O |
+| Nonfinite active query | Returns an escalated raw input which may itself be nonfinite | [src/digitalmodel/residual/model.py:L167-L168] | no detection check exists; issue pending (1) |
+| Invalid caller controls | Fit checks ordered output and scale limits, finite nonnegative bias limit and positive integer pair count | [src/digitalmodel/residual/model.py:L94-L155] | `test_invalid_fit_limits` |
+| Direct dataclass construction | Can bypass fit gates; an `active` status alone does not establish qualification | [src/digitalmodel/residual/model.py:L40-L91] | no detection check exists; issue pending (1) |
+| Provenance mistaken for retained evidence | State dictionary has no dataset digest or held-out validation record | [src/digitalmodel/residual/model.py:L176-L197] | P checks empirical markers only; no detection check exists for retained evidence; issue pending (1) |
+| Software bounds and pair defaults | Scale/bias limits and minimum pairs are software defaults without engineering qualification; initializer only re-exports them | [src/digitalmodel/residual/model.py:L26-L30] [src/digitalmodel/residual/model.py:L74-L76] [src/digitalmodel/residual/model.py:L101-L103] | F, S check rejection; no detection check exists for engineering suitability; issue pending (1) |
+| Zero, identity and unbounded defaults | Default bias, output floor and pair count are zero; unbounded domains and NaN fit errors do not establish a trained model | [src/digitalmodel/residual/model.py:L65-L77] [src/digitalmodel/residual/model.py:L89-L91] [src/digitalmodel/residual/model.py:L99-L100] | no detection check exists for all default fields; issue pending (1) |
+| Caller array/scalar conversion | Fit and metrics reject text, complex numbers and time arrays, including nested time arrays | [src/digitalmodel/residual/model.py:L114-L123] [src/digitalmodel/residual/model.py:L164-L164] [src/digitalmodel/residual/skill.py:L16-L54] | `test_non_numeric_observations_cannot_become_real_pairs`, `test_time_arrays_refused_before_stacking`, `test_nested_observations_keep_masks_and_missing_values` |
+| Internal count/result conversion and clipping | Casts operate on in-memory counts or arithmetic results; clipping can conceal a large pre-clip output | [src/digitalmodel/residual/model.py:L126-L136] [src/digitalmodel/residual/model.py:L172-L173] [src/digitalmodel/residual/skill.py:L62-L81] | G, B check ordinary arithmetic; C checks clipping |
+| Coefficient comparison tolerance | Floating comparison tolerance is a software boundary choice, not an engineering allowance | [src/digitalmodel/residual/model.py:L138-L139] | no detection check exists for tolerance-edge cases; issue pending (1) |
+| Nonfinite fitted coefficients | A fallback branch exists; the earlier bounds check can also reject these coefficients | [src/digitalmodel/residual/model.py:L137-L148] | no detection check exists; issue pending (1) |
+| Unit/alignment assumptions | Generic arrays carry no unit or sample-alignment metadata; compatible channel units and aligned pairs are caller obligations | [src/digitalmodel/residual/model.py:L94-L112] [src/digitalmodel/residual/skill.py:L16-L96] | no detection check exists; issue pending (1) |
 
 Table: Software limits; missing results are distinct from true zero error.
 
@@ -249,13 +280,13 @@ These are software limits, with no forecast-validity implication.
 
 - Gain equal to the noise floor is not significant under the implemented rule;
   preserve exact Boolean checks around that boundary.
-  [src/digitalmodel/residual/skill.py:L38-L52]
+  [src/digitalmodel/residual/skill.py:L84-L96]
 - Check the correction status before using its value: escalation returns raw
   input and does not promise output clipping.
-  [src/digitalmodel/residual/model.py:L152-L165]
+  [src/digitalmodel/residual/model.py:L158-L173]
 - An empirical fit's self-described provenance does not supply independent
   measured evidence or a standards basis.
-  [src/digitalmodel/residual/model.py:L168-L189]
+  [src/digitalmodel/residual/model.py:L176-L197]
 
 ## 8. Maintenance and qualification responsibility
 
@@ -275,8 +306,8 @@ source only; adapter integration and physical suitability were not tested here.
 | Source file   | Role and dependencies                                                                                      | Inspection boundary                                                                                  | Evidence |
 | ------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --- |
 | `__init__.py` | Public re-exports from `model` and `skill`                                                                 | Complete file; no additional function/class definitions; export list includes the software constants | `[src/digitalmodel/residual/__init__.py:L1-L42]` |
-| `model.py`    | NumPy, standard-library dataclasses/math/typing and local RMSE; private `_escalate` formats status strings | Complete file; public definitions appear in section 2                                                | [src/digitalmodel/residual/model.py:L1-L189]   |
-| `skill.py`    | NumPy array conversion, mean, correlation and finite checks                                                | Complete file; metric definitions appear in section 2                                                | [src/digitalmodel/residual/skill.py:L1-L52]    |
+| `model.py`    | NumPy, standard-library dataclasses/math/typing and local RMSE; private `_escalate` formats status strings | Complete file; public definitions appear in section 2                                                | [src/digitalmodel/residual/model.py:L1-L197]   |
+| `skill.py`    | NumPy metrics, pandas nulls and shared numeric validation                                                | Complete file; metric definitions appear in section 2                                                | [src/digitalmodel/residual/skill.py:L1-L96]    |
 
 Table: Complete package Python source inventory at the source basis above.
 
@@ -307,3 +338,7 @@ Table: Inspected test files and supported observations; execution counts accompa
 | Sibling modules                        | NOT_EVALUATED; seismic and uncertainty remain in the open parent issue                                               |
 
 Table: Open qualification and scope boundaries.
+
+## Continual improvement
+
+Quantify the effect of missing observations on held-out forecast skill across operating conditions.

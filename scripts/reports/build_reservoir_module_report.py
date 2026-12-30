@@ -34,6 +34,20 @@ CHANGES = [{
         "makes OOIP low by 4.7e-5, not high by 2.7e-5 (F4). No computed value "
         "changes."
     ),
+}, {
+    "revision": "C", "date": "2026-12-26",
+    "change": (
+        "Split sample thickness at zone tops and break beds and transitions at missing facies "
+        "(F2). Map rock codes to their assigned colors at midpoint depths. Check successive "
+        "known picks, exclude invalid fractions and missing flags, and reject boolean volumes "
+        "and factors."
+    ),
+}, {
+    "revision": "D", "date": "2026-12-28",
+    "change": (
+        "Require finite zone tops before splitting intervals. Preserve adjacent pay flags "
+        "when a sample is blank. The worked results are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_reservoir_module_report.py",
@@ -52,12 +66,12 @@ INVENTORY = {
     "cutoffs.sample_thickness": ("Depth, strictly increasing [length].", "Per-sample thickness between midpoints [length]."),
     "cutoffs.net_flag": ("Porosity [-]; Vsh [-]; phi_min 0.10; vsh_max 0.40.", "Net-reservoir flag; NaN fails."),
     "cutoffs.pay_flag": ("Porosity; Sw; Vsh [-]; phi_min 0.10; sw_max 0.60; vsh_max 0.40.", "Net-pay flag; NaN fails."),
-    "cutoffs.net_to_gross": ("Depth; flag.", "Flagged thickness / gross thickness [-]."),
-    "cutoffs.pay_zones": ("Depth; flag; minimum thickness.", "Contiguous intervals: top, base, thickness [length]."),
+    "cutoffs.net_to_gross": ("Increasing finite depths and aligned flags.", "Flagged thickness / gross thickness [-]."),
+    "cutoffs.pay_zones": ("Increasing finite depths, aligned flags and a finite nonnegative minimum thickness.", "Contiguous intervals: top, base, thickness [length]."),
     "cutoffs.cutoff_summary": ("Depth; porosity; Sw; Vsh; cutoffs.", "Gross, net, pay [length], N/G, pay/gross and thickness-weighted pay porosity and Sw."),
     "facies_analysis.facies_proportions": ("Depth; facies codes; weighting.", "Facies fraction over valid samples; sums to 1."),
     "facies_analysis.proportions_by_group": ("{well: (depth, facies)}.", "Facies thickness fraction per well."),
-    "facies_analysis.proportions_by_zone": ("Depth; facies; zone tops.", "Facies thickness fraction per zone."),
+    "facies_analysis.proportions_by_zone": ("Increasing finite depths, aligned facies and finite zone tops.", "Facies thickness fraction per zone."),
     "facies_analysis.facies_thickness_stats": ("Depth; facies.", "Bed count, total, mean and maximum bed thickness per facies (F2)."),
     "facies_analysis.transition_matrix": ("Facies sequence.", "Vertical transition counts or row probabilities."),
     "well_correlation.Tops": ("-", "Type alias {well: {formation: depth}}."),
@@ -233,12 +247,13 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic volumetric case (1,000 acre, 50 ft net pay, porosity 0.20, So 0.75, Boi 1.2 rb/STB) the OOIP is {w['ooip_stb']:,.0f} STB; raising the recovery factor from 0.22 to 0.30 adds {w['incremental_stb']:,.0f} STB [H]. On the unevenly sampled synthetic log the default cutoffs (porosity 0.10, Vsh 0.40, Sw 0.60) give {s['gross']:.3f} m gross, {s['net']:.3f} m net and {s['pay']:.3f} m pay, N/G {s['net_to_gross']:.4f} [H]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed: <code>pay_zones</code> placed zone edges at d &plusmn; dz/2, which is not the sample midpoint where spacing is uneven. Depths 0, 1, 3 and 4 m with the 1 m sample flagged gave 0.25 to 1.75 m; the edges are now {z1['top']:.3f} to {z1['base']:.3f} m. Zone thickness was right; zone positions were shifted. Four further findings are recorded in section 8.</p>
+<p>The original <code>pay_zones</code> placed zone edges at d &plusmn; dz/2, which is not the sample midpoint where spacing is uneven. Depths 0, 1, 3 and 4 m with the 1 m sample flagged gave 0.25 to 1.75 m; the edges are now {z1['top']:.3f} to {z1['base']:.3f} m. Zone thickness was right; zone positions were shifted. Four further findings are recorded in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
 <p>The package <code>{PACKAGE}</code> gives the volumetric OOIP in field units with recovery-factor arithmetic, porosity, Vsh and Sw cutoffs on depth-sampled logs, facies proportions and bed statistics, formation-top isochores with datum flattening and a thickness trend, and multi-well log plots [S]. The knowledge pack <a href="../../../../src/digitalmodel/reservoir/docs/agent-pack.md">agent-pack.md</a> records the volumetric contract [D]. This report covers the module-level public names of the five modules (the package has no <code>__all__</code>), one worked example and a porosity-cutoff sweep. The plots are listed but not evaluated. The separate <code>marine_ops/reservoir</code> package is outside this report.</p>
 <h2 id="s3">3. Input basis</h2>
+<p>Only true or numeric 1 counts as pay. A blank, null or masked flag contributes no pay thickness and leaves adjacent flags intact. A missing zone top is an error because the interval boundary is unknown.</p>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The volumetric case is the one in <code>tests/reservoir/test_volumetrics.py</code> [T]. The cutoff defaults are the function defaults [S]; they are screening values, not values from a cited standard or a field study.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
 <tr><td>Area; net pay</td><td>1,000; 50</td><td>acre; ft</td><td>[H]</td></tr>
@@ -274,14 +289,14 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>pay_zones([0, 1, 3, 4], [False, True, False, False])</code> returned top 0.25 m and base 1.75 m; the midpoint edges are 0.5 and 2.0 m. Edges now come from the same midpoints as <code>sample_thickness</code> [S, T].</li>
-<li><b>F2, open.</b> <code>facies_thickness_stats</code> drops missing samples before it finds beds, so a bed of A either side of a missing sample counts as one bed: depths 0 to 4 m, facies A, A, missing, A, A give {bed['beds']:.0f} bed of {bed['total']:.3f} m. It is recommended that a missing sample end a bed [S].</li>
+<li><b>F2, fixed.</b> <code>facies_thickness_stats</code> now ends a bed at a missing sample. At depths 0 to 4 m, facies A, A, missing, A, A yield {bed['beds']:.0f} beds of {bed['mean']:.3f} m each. The unknown interval from 1.5 to 2.5 m contributes no observed thickness [S, T].</li>
 <li><b>F3, open.</b> <code>incremental_recovery_stb</code> returns a negative volume when RF<sub>to</sub> is below RF<sub>from</sub>, without a flag or refusal [S].</li>
 <li><b>F4, open.</b> <code>BBL_PER_ACRE_FT</code> is 7,758. A barrel is 42 US gal &times; 231 in&sup3; = 9,702 in&sup3; = 5.614583 ft&sup3;, so an acre-foot is 43,560 / 5.614583 = 7,758.37 bbl [N]; the constant is that value rounded to 4 figures, and OOIP is low by 4.7e-5 of its value. The rounded value is the one in common field-unit use; the rounding is recorded, not changed [S].</li>
 <li><b>F5, open.</b> The package has no <code>__all__</code> and its initializer imports nothing; the inventory is read from module-level names [S].</li>
 <li>NOT_EVALUATED: the plots in <code>stratigraphic</code> and <code>plot_correlation</code>, Sw from resistivity, gas and condensate in place, probabilistic volumes, net-pay cutoffs for a given field, reserves classification and any reservoir simulation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 and F3 are small changes with a test each and are recommended as follow-up issues. Cutoffs for a project should come from core and test data for that reservoir; the defaults are screening values. Volumes from this package are deterministic estimates and should not be reported as reserves.</p>
+<p>F3 remains open for review. Cutoffs for a project should come from core and test data for that reservoir; the defaults are screening values. Volumes from this package are deterministic estimates and should not be reported as reserves.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -293,6 +308,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Check screening cutoffs against core and well-test measurements before applying them to a field.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -303,7 +320,7 @@ README = f"""# Reservoir module report
 The [module report](index.html) reviews `{PACKAGE}`, works a volumetric OOIP
 and recovery case, petrophysical cutoffs on an unevenly sampled log and a
 formation-top correlation by hand, and sweeps the porosity cutoff. It records
-one fixed defect (`pay_zones` edges for uneven spacing) and four open findings.
+the fixes to zone edges and beds across missing samples, and three open findings.
 
 Rebuild from the repository root:
 
@@ -315,6 +332,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_reservoir_module_report.py` checks the hand calculation
 against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare field cutoffs with core and well-test measurements.
 """
 
 

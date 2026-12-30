@@ -531,3 +531,169 @@ def test_report_pack_refuses_approval_before_writing(tmp_path):
     with pytest.raises(ValueError, match="Independent check"):
         router(_cfg(tmp_path, settings))
     assert not list((tmp_path / "results").glob("case_report.*"))
+
+
+def test_markdown_keeps_utilisation_column(tmp_path):
+    settings = _base_settings(tmp_path)
+    (tmp_path / "data/results.csv").write_text('Case,Hs (m),UC\n"LC1 | Beam\nA",0.65,1.25\n')
+    router(_cfg(tmp_path, settings))
+    assert r"| LC1 \| Beam A | 0.65 | 1.25 |" in (tmp_path / "results/case_report.md").read_text()
+
+
+def test_markdown_links_distinct_figures(tmp_path):
+    settings = _base_settings(tmp_path)
+    out = tmp_path / "results"
+    out.mkdir()
+    figures = settings["results"]["figures"] = []
+    for folder, uc in (("results", "0.76"), ("data", "1.25")):
+        path = f"{folder}/uc.svg"
+        (tmp_path / path).write_text(f"<svg><text>{uc}</text></svg>")
+        figures.append({"path": path})
+    for _ in range(2):
+        router(_cfg(tmp_path, settings))
+        links = re.findall(r"!\[.*?\]\((.*?)\)", (out / "case_report.md").read_text())
+        assert len(set(links)) == 2
+        assert [re.search(r"<text>(.*?)</text>", (out / link).read_text())[1]
+                for link in links] == ["0.76", "1.25"]
+
+
+def test_padded_revision_requires_independent_check(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["document"]["revision_history"] = [{"rev": "00 ", "approved": "Approved"}]
+    with pytest.raises(ValueError, match="Independent check"):
+        router(_cfg(tmp_path, settings))
+
+
+def test_text_units_flag_rejected(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["results"]["tables"][0]["units_row"] = "false"
+    with pytest.raises(ReportPackConfigError, match="units_row"):
+        router(_cfg(tmp_path, settings))
+
+
+def test_unplaced_results_refused(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["sections"][2]["title"] = "Design checks"
+    with pytest.raises(ReportPackConfigError, match="results"):
+        router(_cfg(tmp_path, settings))
+
+
+def test_second_pack_preserves_manifest(tmp_path):
+    settings = _base_settings(tmp_path)
+    router(_cfg(tmp_path, settings))
+    path = tmp_path / "results/report-layer-manifest.json"
+    original = path.read_bytes()
+    settings["manifest"]["input_source_ids"] = ["SECOND"]
+    cfg = _cfg(tmp_path, settings)
+    cfg["_config_file_path"] = str(tmp_path / "second.yml")
+    with pytest.raises(ReportPackConfigError, match="manifest"):
+        router(cfg)
+    assert path.read_bytes() == original
+    assert not list(path.parent.glob("second*"))
+
+
+def test_pack_preserves_content_source(tmp_path):
+    settings = _base_settings(tmp_path)
+    source = tmp_path / "results/case_report.md"
+    source.parent.mkdir()
+    source.write_text("Original analysis notes")
+    settings["sections"][0] = {"title": "Scope", "content_file": "results/case_report.md"}
+    with pytest.raises(ReportPackConfigError, match="input"):
+        router(_cfg(tmp_path, settings))
+    assert source.read_text() == "Original analysis notes"
+
+
+@pytest.mark.parametrize("kind", ["relative", "absolute", "hardlink", "file_uri", "repo_root"])
+def test_pack_preserves_manifest_source(tmp_path, monkeypatch, kind):
+    monkeypatch.setattr("digitalmodel.report_pack.workflow.REPO_ROOT", tmp_path.parent)
+    settings = _base_settings(tmp_path)
+    out = tmp_path / "results"
+    out.mkdir()
+    source = out / "case_report.md"
+    original = b"Upstream calculation record"
+    source.write_bytes(original)
+    alias = tmp_path / "data/record.md"
+    alias.hardlink_to(source)
+    pointers = {
+        "relative": "results/case_report.md",
+        "absolute": str(source),
+        "hardlink": "data/record.md",
+        "file_uri": source.as_uri(),
+        "repo_root": f"{tmp_path.name}/results/case_report.md",
+    }
+    settings["manifest"]["source_artifacts"] = {"calculation_record": pointers[kind]}
+    (tmp_path / "data/plot.svg").write_text(TINY_SVG)
+    settings["results"]["figures"] = [{"path": "data/plot.svg"}]
+    with pytest.raises(ReportPackConfigError, match="overwrite an input"):
+        router(_cfg(tmp_path, settings))
+    assert source.read_bytes() == original
+    assert list(out.iterdir()) == [source]
+
+
+def test_pack_does_not_create_an_absent_manifest_source(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["manifest"]["source_artifacts"] = {"record": "results/case_manifest.json"}
+    with pytest.raises(ReportPackConfigError, match="overwrite an input"):
+        router(_cfg(tmp_path, settings))
+    assert not (tmp_path / "results").exists()
+
+
+def test_non_file_manifest_sources_remain_pointers(tmp_path):
+    settings = _base_settings(tmp_path)
+    pointers = {
+        "record": "repo:results/case_report.md",
+        "external": "https://example.org/records/../../../results/case_report.md",
+    }
+    settings["manifest"]["source_artifacts"] = pointers
+    router(_cfg(tmp_path, settings))
+    manifest = json.loads((tmp_path / "results/report-layer-manifest.json").read_text())
+    assert manifest["source_artifacts"] == pointers
+
+
+@pytest.mark.parametrize("pointer", [None, False, float("nan"), "  ", "bad\x00path"])
+def test_manifest_source_requires_a_text_pointer(tmp_path, pointer):
+    settings = _base_settings(tmp_path)
+    settings["manifest"]["source_artifacts"] = {"calculation_record": pointer}
+    with pytest.raises(ReportPackManifestError, match="source_artifacts"):
+        load_pack(_cfg(tmp_path, settings))
+
+
+def test_appendix_letter_limit(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["appendices"] = [{"title": "Records", "files": ["data/results.csv"]}] * 27
+    with pytest.raises(ReportPackConfigError, match="26"):
+        router(_cfg(tmp_path, settings))
+
+
+@pytest.mark.parametrize("different_project", [True, False])
+def test_same_stem_cannot_replace_another_document(tmp_path, different_project):
+    out = tmp_path / "shared"
+    first, second = tmp_path / "one", tmp_path / "two"
+    settings = _base_settings(first)
+    settings["output_dir"] = str(out)
+    router(_cfg(first, settings))
+    original = {path.name: path.read_bytes() for path in out.iterdir()}
+
+    other = _base_settings(second)
+    other["output_dir"] = str(out)
+    other["document"]["number"] = "B0000-RPT-002-00"
+    if different_project:
+        other["document"].update(number="B0001-RPT-001-00", project="B0001")
+        other["manifest"].update(project="B0001", input_source_ids=["SECOND"])
+    (second / "data/new.svg").write_text(TINY_SVG)
+    other["results"]["figures"] = [{"path": "data/new.svg"}]
+    with pytest.raises(ReportPackConfigError, match="manifest"):
+        router(_cfg(second, other))
+    assert {path.name: path.read_bytes() for path in out.iterdir()} == original
+
+
+def test_manifest_without_document_identity_cannot_authorize_replacement(tmp_path):
+    out = tmp_path / "results"
+    out.mkdir()
+    path = out / "report-layer-manifest.json"
+    legacy = '{"generated_manifest":"case_manifest.json","project":"B0000"}'
+    path.write_text(legacy)
+    with pytest.raises(ReportPackConfigError, match="manifest"):
+        router(_cfg(tmp_path, _base_settings(tmp_path)))
+    assert path.read_text() == legacy
+    assert list(out.iterdir()) == [path]

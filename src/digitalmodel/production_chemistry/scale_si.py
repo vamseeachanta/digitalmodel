@@ -72,7 +72,7 @@ strength mol/L.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import Iterable, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
@@ -125,11 +125,11 @@ SCALE_FAMILIES: Tuple[str, ...] = (
 
 def _exact_bounds(
     name: str, value: object, low: int, high: Optional[int] = None
-) -> None:
+) -> float:
     """Refuse a non-finite ``value`` or one outside ``[low, high]``.
 
-    The shared helpers compare a float copy, but the brine keeps the value
-    as given: ``Fraction(2**54 + 1, 2**54)`` rounds to 1.0 and a tiny
+    Check the original value before returning a float for arithmetic.
+    ``Fraction(2**54 + 1, 2**54)`` rounds to 1.0 and a tiny
     negative Fraction or Decimal rounds to -0.0, so both passed the float
     check while the out-of-range value was kept.  The bounds are therefore
     compared on the original scalar (exact for int, Fraction, Decimal and
@@ -137,10 +137,11 @@ def _exact_bounds(
     The bounds are ints so that a Decimal compare never signals
     ``decimal.FloatOperation`` when a caller traps it.
     """
-    finite(name, value)
+    number = finite(name, value)
     if value < low or (high is not None and value > high):
         span = f"in [{low}, {high}]" if high is not None else f">= {low}"
         raise ValueError(f"{name} must be {span}, got {value!r}")
+    return number
 
 
 @dataclass
@@ -173,13 +174,18 @@ class BrineComposition:
         # NaN is refused, not passed through: a NaN SI means "family not
         # applicable" downstream, so a NaN input would read as no scaling.
         for name in ION_PROPERTIES:
-            _exact_bounds(f"{name} concentration (mg/L)", getattr(self, name), 0)
+            value = _exact_bounds(f"{name} concentration (mg/L)", getattr(self, name), 0)
+            setattr(self, name, value)
         if self.tds is not None:
-            _exact_bounds("tds (mg/L)", self.tds, 0)
+            self.tds = _exact_bounds("tds (mg/L)", self.tds, 0)
+            if self.tds == 0 and any(getattr(self, name) for name in ION_PROPERTIES):
+                raise ValueError("tds cannot be zero with dissolved ions")
         if self.ph is not None:
-            finite("ph", self.ph)
+            self.ph = finite("ph", self.ph)
         if self.co2_mole_fraction_gas is not None:
-            _exact_bounds("co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0, 1)
+            self.co2_mole_fraction_gas = _exact_bounds(
+                "co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0, 1
+            )
         # Density: None or NaN means "estimate from TDS".  A given value must
         # be a finite real (bool, inf, text, complex, timedelta refused) and
         # leave a water mass in (0, 1.05] kg/L: a litre of solution cannot
@@ -306,6 +312,11 @@ class CorrelationCoefficients:
     a_sqrt_i: float = 0.0
     a_i: float = 0.0
 
+    def __post_init__(self) -> None:
+        for coefficient in fields(self):
+            name = coefficient.name
+            object.__setattr__(self, name, finite(name, getattr(self, name)))
+
     def value(self, t_f: float, p_psia: float, i_molar: float) -> float:
         if i_molar < 0:
             raise ValueError("ionic strength must be >= 0")
@@ -355,13 +366,13 @@ DEFAULT_COEFFICIENTS: Mapping[str, CorrelationCoefficients] = {
     # In-situ pH estimate from the gas CO2 fraction:
     # pH = log10(mHCO3 / fCO2[psia]) + K(T,I); K = pKH + pK1 + 1.167198.
     # Database mean K = 8.990 / 9.237 / 9.553 / 9.980 at 25 / 60 / 100 /
-    # 150 degC.  The T coefficients are the exact sums of the calcite_ph and
+    # 150 degC.  The coefficients are the sums of the calcite_ph and
     # calcite_co2 ones, so K_ph_from_co2 = K_calcite_ph + K_calcite_co2 at
-    # I = 0 (substituting this pH into the measured-pH route gives the
+    # every ionic strength (substituting this pH into the measured-pH route gives the
     # gas-CO2 route); the a_p terms of those two cancel.
     "ph_from_co2": CorrelationCoefficients(
-        a0=8.736, a_t=2.87e-3, a_t2=5.862e-6, a_t3=-5.75e-9, a_sqrt_i=-0.51,
-        a_i=0.3,
+        a0=8.736, a_t=2.87e-3, a_t2=5.862e-6, a_t3=-5.75e-9, a_sqrt_i=-0.50,
+        a_i=0.20,
     ),
     # Sulfates & halite: SI = log10(m_cation * m_anion) + pKsp_cond(T,P,I).
     # Gypsum CaSO4.2H2O — pKsp(77F) ~ 4.58, solubility max near ~104F.
@@ -533,8 +544,10 @@ def saturation_indices(
     :data:`SCALE_FAMILIES`.  ``SI > 0`` means supersaturated (scaling
     tendency); families whose ions are absent return ``si = nan``.
     """
-    finite("t_f", t_f)
-    positive("p_psia", p_psia)
+    t_f = finite("t_f", t_f)
+    if t_f <= -459.67:
+        raise ValueError("t_f must be above absolute zero (-459.67 degF)")
+    p_psia = positive("p_psia", p_psia)
     coeffs = dict(DEFAULT_COEFFICIENTS)
     if coefficients:
         coeffs.update(coefficients)
@@ -626,8 +639,7 @@ def mix_brines(
     Each stream with a nonzero weight must have a finite, positive water
     mass, else ValueError.  No precipitation during mixing is modeled.
     """
-    if not 0.0 <= fraction_b <= 1.0:
-        raise ValueError("fraction_b must be in [0, 1]")
+    fraction_b = _exact_bounds("fraction_b", fraction_b, 0, 1)
     # Pure endpoints: return the selected stream unchanged, so that a
     # nonfinite value in the unused stream (0 x inf = nan) cannot leak in.
     if fraction_b == 0.0 or fraction_b == 1.0:
@@ -679,7 +691,7 @@ def mixing_sweep(
     """
     rows = []
     for f in fractions:
-        mixed = mix_brines(brine_a, brine_b, float(f))
+        mixed = mix_brines(brine_a, brine_b, f)
         res = saturation_indices(mixed, t_f, p_psia, coefficients)
         row: dict[str, float] = {"fraction_b": float(f)}
         for family in SCALE_FAMILIES:

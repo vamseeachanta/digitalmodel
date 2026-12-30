@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="8d0064e4232f7497c1bd0917328f3da1f5b9cd73",
+    reviewed_revision="328a70da75f0c91dbc7ca81527b3da8c7ff3afc6",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -57,7 +57,12 @@ SPEC = kit.ReportSpec(
               "item tag or index entry as invalid-tag. Binds branch commit 4ba15edf, to be rebound "
               "to its main merge. Worked values are unchanged."},
              {"revision": "J", "date": "2026-12-29", "change":
-              "Bind revision I to its squash commit 8d0064e4 on main. Worked values are unchanged."}],
+              "Bind revision I to its squash commit 8d0064e4 on main. Worked values are unchanged."},
+             {"revision": "K", "date": "2026-12-30", "change":
+              "Check direct pipe sizes, connection marks, nominal sizes and takeoff coordinates. "
+              "Resolve symbol selections without regard to case and reject unknown kinds. "
+              "Binds branch commit 328a70da, to be rebound to its main squash commit. "
+              "The worked results are unchanged."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4, the refusal of non-text tags (#8459)\n"

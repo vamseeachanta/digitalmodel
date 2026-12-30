@@ -15,6 +15,8 @@ Coordinates are SVG user units with y increasing downward.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from math import dist, isfinite
+from numbers import Real
 
 HOP_RADIUS = 7.0
 """Radius of a line-crossing jump, in user units."""
@@ -97,10 +99,13 @@ def signal(points: Sequence[tuple[float, float]]) -> str:
 
 def run_length(points: Sequence[tuple[float, float]]) -> float:
     """Total length of a polyline run, for line-list or takeoff estimates."""
-    total = 0.0
-    for (x1, y1), (x2, y2) in zip(points, points[1:]):
-        total += ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5
-    return total
+    if len(points) < 2:
+        raise ValueError("a run needs at least two points")
+    for x, y in points:
+        if any(isinstance(v, bool) or not isinstance(v, Real) or not isfinite(v)
+               for v in (x, y)):
+            raise ValueError("run coordinates must be finite numbers")
+    return sum(dist(a, b) for a, b in zip(points, points[1:]))
 
 
 def escape(text: str) -> str:

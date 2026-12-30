@@ -734,7 +734,7 @@ def test_co2_fraction_numpy_endpoints_still_valid():
 def test_negative_zero_and_numpy_integer_ions_still_valid():
     """-0.0 equals zero, as on base; NumPy integer ions keep their values."""
     np = pytest.importorskip("numpy")
-    BrineComposition(na=-0.0, tds=-0.0, ca=1_000.0, hco3=500.0, ph=7.0)
+    BrineComposition(na=-0.0, tds=-0.0, ph=7.0)
     brine = BrineComposition(
         na=np.uint16(10), ca=np.int64(1_000), hco3=np.int32(500), ph=np.int8(7)
     )
@@ -766,7 +766,7 @@ def test_exact_inputs_give_the_hand_calculated_calcite_si():
     = 1.464466387019.  Exact Fraction inputs at the bounds give the same SI.
     """
     exact = BrineComposition(
-        ca=Fraction(1_000), hco3=Fraction(500), ph=7, na=Fraction(0), tds=Fraction(0)
+        ca=Fraction(1_000), hco3=Fraction(500), ph=7, na=Fraction(0), tds=Fraction(1500)
     )
     result = saturation_indices(exact, 150.0, 1_000.0)["calcite"]
     assert result.details["ionic_strength_mol_l"] == pytest.approx(0.053999975713, abs=1e-12)
@@ -937,3 +937,69 @@ def test_decimal_co2_fraction_under_float_operation_trap_still_scores():
         )
     result = saturation_indices(brine, 150.0, 1_000.0)["calcite"]
     assert result.si == pytest.approx(1.464466387019, abs=1e-12)
+
+
+def test_saline_calcite_routes_agree():
+    # At I=1 the two ionic terms sum to -0.5 + 0.2 = -0.3.
+    ions = dict(na=22300.3, cl=34743.94, ca=400.78, hco3=610.16)
+    gas = BrineComposition(**ions, co2_mole_fraction_gas=0.01)
+    result = saturation_indices(gas, 77, 21)["calcite"]
+    assert result.si == pytest.approx(-0.032424, abs=1e-6)
+    measured = BrineComposition(**ions, ph=result.details["estimated_ph"])
+    assert saturation_indices(measured, 77, 21)["calcite"].si == pytest.approx(result.si)
+
+
+def test_zero_tds_cannot_hide_halite():
+    ions = dict(na=126445, cl=194991.5, ph=7)
+    with pytest.raises(ValueError, match="tds"):
+        BrineComposition(**ions, tds=0)
+    # 2 log10(5.5 / 0.883309) - 1.5764.
+    result = saturation_indices(BrineComposition(**ions), 77, 14.7)
+    assert result["halite"].si == pytest.approx(0.012100, abs=1e-6)
+
+
+def test_half_precision_barite():
+    # log10((1/137327)(96/96060)) + 9.775895.
+    water = BrineComposition(ba=np.float16(1), so4=np.float16(96), tds=200, ph=7)
+    assert saturation_indices(water, 77, 14.7)["barite"].si == pytest.approx(1.637867)
+
+
+def test_unsigned_ph_mixes_equal_hydrogen_concentrations():
+    ions = dict(ca=400.78, hco3=610.16)
+    water = mix_brines(BrineComposition(**ions, ph=np.uint8(7)), BrineComposition(**ions, ph=7), 0.5)
+    assert water.ph == pytest.approx(7)
+    assert saturation_indices(water, 77, 14.7)["calcite"].si == pytest.approx(0.772704)
+
+
+@pytest.mark.parametrize("key", ["ca", "ph", "co2_mole_fraction_gas"])
+def test_decimal_brine_scores(key):
+    inputs = dict(ca=1000, hco3=500, ph=7)
+    if key == "co2_mole_fraction_gas":
+        inputs[key] = 0.01
+    expected = saturation_indices(BrineComposition(**inputs), 150, 1000)["calcite"].si
+    inputs[key] = Decimal(str(inputs[key]))
+    assert saturation_indices(BrineComposition(**inputs), 150, 1000)["calcite"].si == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("field", ["a0", "a_t", "a_t2", "a_t3", "a_p", "a_sqrt_i", "a_i"])
+def test_calibration_requires_finite_coefficients(field):
+    with pytest.raises(ValueError, match=field):
+        CorrelationCoefficients(**{field: math.nan})
+
+
+@pytest.mark.parametrize("sweep", [False, True])
+def test_mixing_requires_numeric_fraction(sweep):
+    a = BrineComposition(ba=137.327, ph=7)
+    b = BrineComposition(so4=96.06, ph=7)
+    with pytest.raises(TypeError, match="fraction_b"):
+        if sweep:
+            mixing_sweep(a, b, [True])
+        else:
+            mix_brines(a, b, True)
+    assert mixing_sweep(a, b, [0.5]).si_barite.iloc[0] == pytest.approx(3.174406)
+
+
+@pytest.mark.parametrize("temperature", [-459.67, -999])
+def test_absolute_zero_excluded(temperature):
+    with pytest.raises(ValueError, match="t_f"):
+        saturation_indices(BrineComposition(ca=1000, hco3=500, ph=7), temperature, 1000)

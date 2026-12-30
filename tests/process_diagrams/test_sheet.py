@@ -275,6 +275,20 @@ def test_control_valve_requires_distinct_body_edges(sheet, coordinate):
     assert not sheet.loops()
 
 
+def test_bubble_kind_preserves_safety_function(sheet):
+    assert symbols.bubble(100, 100, "PZHH", "102", kind="SIS") == symbols.bubble(
+        100, 100, "PZHH", "102", kind="sis")
+    with pytest.raises(ValueError, match="kind"):
+        sheet.add_instrument(100, 100, "PT-101", kind="typo")
+    sheet.add_instrument(100, 100, "PT-101")
+    assert not sheet.lint()
+
+
+def test_solenoid_case():
+    assert symbols.control_valve(100, 100, actuator="SOLENOID") == symbols.control_valve(
+        100, 100, actuator="solenoid")
+
+
 def test_review_282_zone_row_limit(sheet):
     sheet.zone_rows = 8
     assert ">H</text>" in sheet.render()

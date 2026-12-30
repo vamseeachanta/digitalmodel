@@ -48,5 +48,10 @@
     "change": "Bind revision I to its squash commit 8d0064e4 on main. Worked values are unchanged.",
     "date": "2026-12-29",
     "revision": "J"
+  },
+  {
+    "change": "Check direct pipe sizes, connection marks, nominal sizes and takeoff coordinates. Resolve symbol selections without regard to case and reject unknown kinds. Binds branch commit 328a70da, to be rebound to its main squash commit. The worked results are unchanged.",
+    "date": "2026-12-30",
+    "revision": "K"
   }
 ]
