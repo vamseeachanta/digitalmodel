@@ -120,6 +120,8 @@ def read_ndbc_swden(path: str | Path,
     if header[:5] != ["#YY", "MM", "DD", "hh", "mm"]:
         raise ValueError(f"{path}: not an NDBC spectral density header")
     all_centres = [float(x) for x in header[5:]]
+    if not all(math.isfinite(c) for c in all_centres):
+        raise ValueError(f"{path}: centres_hz must be finite")
     keep = [i for i, c in enumerate(all_centres) if c >= NDBC_LOWEST_SUMMED_HZ]
     centres = [all_centres[i] for i in keep]
     records = []
@@ -270,8 +272,17 @@ def partition_heights(centres_hz: Sequence[float], density_m2_per_hz: Sequence[f
         raise ValueError("edges_hz must hold one more value than centres_hz")
     if len(density_m2_per_hz) != len(centres_hz):
         raise ValueError("density_m2_per_hz must hold one value per band")
-    if any(s < 0.0 for s in density_m2_per_hz):
-        raise ValueError("spectral density must not be negative")
+    if len(centres_hz) == 0:
+        raise ValueError("centres_hz must contain at least one band")
+    if any(not math.isfinite(c) or c <= 0.0 for c in centres_hz):
+        raise ValueError("centres_hz must be finite and positive")
+    if not all(math.isfinite(edge) for edge in edges_hz):
+        raise ValueError("edges_hz must be finite")
+    for i, centre in enumerate(centres_hz):
+        if not edges_hz[i] < centre < edges_hz[i + 1]:
+            raise ValueError(f"edges_hz must strictly bracket centres_hz[{i}]")
+    if any(not math.isfinite(s) or s < 0.0 for s in density_m2_per_hz):
+        raise ValueError("density_m2_per_hz must be finite and non-negative")
     if not separation_frequency_hz > 0.0:
         raise ValueError("separation_frequency_hz must be positive")
     widths = [edges_hz[i + 1] - edges_hz[i] for i in range(len(centres_hz))]

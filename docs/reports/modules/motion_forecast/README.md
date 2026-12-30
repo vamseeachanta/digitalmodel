@@ -27,9 +27,10 @@ input faults are fixed (F17: an infinite time stamp; F18: a NaN or boolean
 window length; F19: a negative, NaN or infinite `noise_std`).
 
 Revision H reviews `reference_compare`: a 1 m, 10 s cosine against s times
-itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
-fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
-refused instead of returning NaN in a bin with samples).
+itself gives nrmse = |1 - s| in each 20 s bin. Before F20, a NaN phase or
+heading or an infinite amplitude returned NaN in populated bins.
+`amplitude=True` was read as 1 m and could give zero error against the
+matching cosine. The comparator now rejects all these inputs.
 
 Revision `I` reviews `recalibrate`: a measured heave of 2 x + 0.5 against the
 forecast x gives gain 2 and bias 0.5, worked by hand, and F21 is fixed (a DOF
@@ -67,6 +68,14 @@ added stiffness, so a step of 8000 N on 2000 kg and 6000 N/m gives
 x = 1 - cos(2 t) m, peak 2 m. A flat damping of 500 to 3 rad/s gives
 K(0) = 3000 / pi, and Ogilvie's relation returns A_inf = 2000 within 0.012 %.
 No defect is found.
+
+Revision P works `workflow` by hand: the generic RAO at resonance has
+amplitude 1 / (2 zeta), lagging by 90 deg, times its roll-off and wave-number
+factors (heave 1.979656 m/m,
+pitch 3.126409 deg/m, roll 11.910291 deg/m). The report rounds resonance
+amplitudes and significant motions to 12 decimal places so that differences
+in the last binary digits do not affect a rebuild. Two findings are open: F26, an
+empty config runs a built-in sea, and F27, the generic RAO ignores the heading.
 
 Rebuild from the repository root:
 

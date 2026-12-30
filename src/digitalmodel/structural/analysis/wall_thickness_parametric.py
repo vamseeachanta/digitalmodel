@@ -19,7 +19,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from digitalmodel.common.validate import finite, in_range, non_negative, positive
-from digitalmodel.materials import legacy_pipe_db_grades_pa
+from digitalmodel.materials import smts_pa, smys_pa
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_result_table
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
@@ -34,11 +34,11 @@ from digitalmodel.structural.analysis.wall_thickness import (
 
 logger = logging.getLogger(__name__)
 
-# Material database (API 5L grades, Pa) — sourced from the canonical grade
-# matrix (issue #1089). Same legacy snapshot as pipe_db_client (US-customary
-# SMYS + PSL1-ish SMTS), scaled to Pa; preserved verbatim pending the
-# convergence sign-off in docs/domains/grade-table-migration-2026-06-28.md.
-API_5L_GRADES: Dict[str, Dict[str, float]] = legacy_pipe_db_grades_pa()
+# Same canonical yield and PSL2 tensile strengths as the pipe catalogue, in Pa.
+API_5L_GRADES: Dict[str, Dict[str, float]] = {
+    grade: {"smys": smys_pa(grade), "smts": smts_pa(grade, psl="PSL2")}
+    for grade in ("X42", "X52", "X60", "X65", "X70", "X80")
+}
 
 
 @dataclass
