@@ -329,3 +329,14 @@ def test_applied_load_does_not_override_exhaustion():
         for bad in INVALID:
             with pytest.raises((TypeError, ValueError)):
                 model.calculate_load_utilization([{key: bad}])
+
+
+def test_collapse_analysis_uses_remaining_wall():
+    # t_min = 0.5 - 0.1 = 0.400 in: Py = 2(60,000)(0.4)/12 = 4,000 psi,
+    # Pel = 2(30e6)(0.4/12)^3/0.91 = 2,442.00 psi, Pc = 1/hypot(1/Py, 1/Pel) = 2,084.28 psi.
+    assert analyzer(0, np.int32(0)).run_collapse_analysis()["combined_collapse"] == pytest.approx(3451.17, abs=0.01)
+    assert analyzer(0, 0.1).run_collapse_analysis()["combined_collapse"] == pytest.approx(2084.28, abs=0.01)
+    # An allowance that consumes the wall, or any non-real allowance, is refused.
+    for bad in [0.5, 0.6, -0.1, *INVALID]:
+        with pytest.raises((TypeError, ValueError)):
+            analyzer(0, bad).run_collapse_analysis()
