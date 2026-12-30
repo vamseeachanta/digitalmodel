@@ -77,7 +77,7 @@ def test_user_unit_names_must_be_text(tmp_path, key, value, system):
 
 @pytest.mark.parametrize("system", ["SI", "US"])
 def test_unit_names_under_si_or_us_are_an_error(tmp_path, system):
-    """SI and US fix their own units, so a stated unit name would be ignored."""
+    """The validator rejects inactive unit names under fixed systems."""
     result, errors = _run(tmp_path, f"General:\n  UnitsSystem: {system}\n  LengthUnits: ft\n")
     assert not result.valid
     assert [e.property for e in errors] == ["LengthUnits"]
@@ -252,3 +252,113 @@ def test_mixed_case_section_prevents_bare_fragment_evidence(tmp_path, strict_pro
     assert result.units == {}
     assert result.format_detected == "flat"
     assert [w.property for w in result.warnings] == ["UnitsSystem"]
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize(("general", "system", "status"), [
+    ("General: {UnitsSystem: SI}\ngeneral: {StageDuration: [10]}", "SI", "FAIL"),
+    ("General: {UnitsSystem: US, unitsSystem: SI}", "SI", "FAIL"),
+    ("General: {UnitsSystem: SI, unitsSystem: US}", "US", "NOT_EVALUATED"),
+    ("General: {UnitsSystem: SI, unitsSystem: ~}", None, "NOT_EVALUATED"),
+])
+def test_geometry_uses_recorded_selector(tmp_path, strict_profile, general, system, status):
+    """G0.6 compares the 110 m chord to 100 m only with explicit SI evidence."""
+    text = general + """
+Lines:
+- Name: L
+  StaticsStep1: User specified
+  StartingShapeX, StartingShapeY, StartingShapeZ:
+  - [0, 0, 0]
+  - [110, 0, 0]
+  LineType, Length, NumberOfSegments:
+  - [Chain, 100, 1]
+"""
+    result, _ = _run(tmp_path, text, strict_profile)
+    assert result.units.get("model.yml", {}).get("UnitsSystem") == system
+    arc, = [f for f in result.starting_shapes if f.check == "arc_length"]
+    assert arc.status == status
+    assert result.valid == (system != "SI")
+    if system == "SI":
+        assert arc.actual == (110 - 100) / 100
+        assert arc.limit == 0.1 / 100
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize(("sections", "prop"), [
+    ("Lines: [{Name: A, StaticsStep1: User specified}]\nlines: [{Name: B}]", "StartingShape"),
+    ("VesselTypes: [{Name: Main, ReferenceOrigin: [0,0,0]}]\n"
+     "vesseltypes: [{Name: Other}]", "ReferenceOrigin"),
+    ("Vessels: [{Name: A, VesselType: {}}]\nvessels: [{Name: B}]", "VesselType"),
+    ("LineTypes: {}\nlinetypes: [{Name: Chain}]", "LineTypes"),
+    ("lines: [{Name: A, StaticsStep1: User specified, StartingShapeX: [0, 1], "
+     "StartingShapeY: [0, 0]}]\nLines: []", "StartingShape"),
+])
+def test_every_object_section_is_checked(tmp_path, strict_profile, sections, prop):
+    result, _ = _run(tmp_path, sections, strict_profile)
+    assert not result.valid
+    assert [e.property for e in result.errors] == [prop]
+    if prop == "StartingShape":
+        assert [(f.line, f.status) for f in result.starting_shapes] == [("A", "FAIL")]
+
+
+def test_compatibility_checks_identical_section_keys_before_collapse(tmp_path):
+    result, _ = _run(tmp_path, "Lines: [{Name: A, StaticsStep1: User specified}]\nLines: []")
+    assert [e.property for e in result.errors] == ["StartingShape"]
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+def test_repeated_types_all_supply_references(tmp_path, strict_profile):
+    result, _ = _run(tmp_path, """\
+Lines: [{Name: A, LineType: Chain}]
+LineTypes: [{Name: Chain}]
+linetypes: [{Name: Rope}]
+Vessels: [{Name: B, VesselType: Main}]
+VesselTypes: [{Name: Main}]
+vesseltypes: [{Name: Other}]
+""", strict_profile)
+    assert result.issues == []
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize("depth", ["-2", ".nan"])
+def test_flat_section_keeps_bare_property_errors(tmp_path, strict_profile, depth):
+    text = f"general: {{UnitsSystem: SI}}\nWaveHs: 2.5\nWaterDepth: {depth}\n"
+    result, _ = _run(tmp_path, text, strict_profile)
+    assert result.format_detected == "flat"
+    assert not result.valid
+    assert {e.property for e in result.errors} == {"WaveHs", "WaterDepth"}
+    assert result.warnings == []
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize(("types", "objects", "ref"), [
+    ("LineTypes", "lines", "LineType"),
+    ("VesselTypes", "vessels", "VesselType"),
+])
+@pytest.mark.parametrize("name", ["[Chain]", "{}", ".nan", "true", "~", "2026-01-01", "0", "' '"])
+def test_invalid_type_name_is_a_diagnostic(tmp_path, strict_profile, types, objects, ref, name):
+    text = f"{types}: [{{Name: {name}}}]\n{objects}: [{{Name: A, {ref}: Chain}}]\n"
+    result, _ = _run(tmp_path, text, strict_profile)
+    assert not result.valid
+    error, = result.errors
+    assert error.property == "Name"
+    assert types in error.message
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+def test_earlier_include_still_defers_geometry(tmp_path, strict_profile):
+    result, _ = _run(tmp_path, """\
+General: [{includefile: defaults.yml}]
+general: {UnitsSystem: SI}
+Lines: [{Name: L, StaticsStep1: User specified}]
+""", strict_profile)
+    assert result.valid
+    finding, = result.starting_shapes
+    assert finding.status == "NOT_EVALUATED"
+    assert "dependencies" in finding.message
+
+
+@pytest.mark.parametrize("section", ["Vessels", "Lines"])
+def test_malformed_object_name_is_a_diagnostic(tmp_path, section):
+    result, _ = _run(tmp_path, f"{section}: [{{Name: [bad]}}]\nlines: []")
+    assert [e.property for e in result.errors] == ["Name"]
