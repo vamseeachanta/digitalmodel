@@ -150,31 +150,32 @@ def test_first_crossing_before_softening():
     trace = settlement.load_displacement_curve([segment], transfer.qz_curve(1, 600),
                                                 1e7, [.005, .02, .1])
     answer = settlement.head_displacement_at_load(trace, 840)
-    # Tip 252.613 kN + shaft 540 + 30(9.57957 - 8) kN at the first crossing.
-    assert answer["head_displacement_m"] == pytest.approx(.0096342, abs=1e-7)
-    assert answer["tip_kn"] == pytest.approx(252.613, abs=.001)
+    # The full shaft is on t = 50 + 5000 z. Invert the linear bar solution
+    # with Q = 150 + 150 (z_tip - .002)/.011 to find the first crossing.
+    assert answer["head_displacement_m"] == pytest.approx(.009640901671, abs=1e-11)
+    assert answer["tip_kn"] == pytest.approx(252.704806270, abs=1e-6)
     # Both sampled endpoints can fall below the load.
     short = settlement.load_displacement_curve([segment], transfer.qz_curve(1, 600),
                                                 1e7, [.005, .02])
     assert short["peak_head_load_kn"] < 840
     assert settlement.head_displacement_at_load(short, 840)["head_displacement_m"] == pytest.approx(
-        .0096342, abs=1e-7)
+        .009640901671, abs=1e-11)
 
 
 @pytest.mark.parametrize("load,tip_mm,head_mm,toe_kn", [
-    (np.int32(731), 2.638316767, 5.940194325, 141.546277907),
-    (731.468664795, 2.769521816, 6.103764395, 145.025199656),
+    (np.int32(731), 2.374339914, 5.634757892, 134.546891657),
+    (731.468664795, 2.398805853, 5.667619799, 135.195609742),
+    (np.int32(734), 2.583260637, 5.909703808, 140.086456290),
 ])
-def test_first_crossing_inside_mixed_soil_interval(load, tip_mm, head_mm, toe_kn):
-    # Independent DOP853 integration of z' = F/EA, F' = p min(100, 90 +
-    # 10 (z_mm - 2.4)/0.6) through 3 m of sand. In the 4 m of clay,
-    # z_mid = z_interface + (F_interface + load)/EA. Solve for the first
-    # toe motion where load = F_interface + 4 p (100 - 10 (z_mid_mm - 3)).
+@pytest.mark.parametrize("n_clay,n_sand", [(1, 1), (2, 3), (4, 6), (8, 12), (80, 120)])
+def test_first_crossing_inside_mixed_soil_interval(load, tip_mm, head_mm, toe_kn, n_clay, n_sand):
+    # Independent DOP853 integration of z' = F/EA, F' = p t(z) through
+    # 3 m of sand and 4 m of clay, solving for toe motion below the first
+    # maximum. Midpoint clay on a 2 m mesh missed the 734 kN crossing.
     p = .3 * math.pi
-    segments = [
-        dict(thickness_m=4, perimeter_m=p, tz_kpa=transfer.tz_curve("clay", .3, 100, .7)),
-        dict(thickness_m=3, perimeter_m=p, tz_kpa=transfer.tz_curve("sand", .3, 100)),
-    ]
+    clay = dict(thickness_m=4 / n_clay, perimeter_m=p, tz_kpa=transfer.tz_curve("clay", .3, 100, .7))
+    sand = dict(thickness_m=3 / n_sand, perimeter_m=p, tz_kpa=transfer.tz_curve("sand", .3, 100))
+    segments = [clay] * n_clay + [sand] * n_sand
     tip = transfer.qz_curve(.3, 350)
     trace = settlement.load_displacement_curve(segments, tip, 950000)
     samples = [point["tip_displacement_m"] for point in trace["points"]]
@@ -186,6 +187,31 @@ def test_first_crossing_inside_mixed_soil_interval(load, tip_mm, head_mm, toe_kn
         assert answer["tip_displacement_m"] * 1000 == pytest.approx(tip_mm, abs=1e-7)
         assert answer["tip_kn"] == pytest.approx(toe_kn, abs=1e-6)
         assert answer["shaft_kn"] == pytest.approx(load - toe_kn, abs=1e-6)
+
+
+def test_falling_spring_reaches_residual_inside_element():
+    # From rest at peak, z = .002 - .001 cos(x), F = sin(x). The spring
+    # reaches .5 kPa after pi/3 m, leaving half a metre at constant friction.
+    segment = dict(thickness_m=math.pi / 3 + .5, perimeter_m=np.int32(1),
+                   tz_kpa=[(0, 0), (.001, 1), (.0015, .5), (.003, .5)])
+    trace = settlement.load_displacement_curve([segment], [(0, 0), (.01, 0)], 1000, [.001])
+    point, = trace["points"]
+    force = math.sqrt(3) / 2
+    assert point["head_load_kn"] == pytest.approx(force + .25, abs=1e-12)
+    assert point["head_displacement_m"] == pytest.approx(.0015 + (force + .125) * .5 / 1000, abs=1e-14)
+
+
+@pytest.mark.parametrize("count", [1, 60])
+def test_compressible_clay_at_small_toe_motion(count):
+    # DOP853 integration over 60 m of uniform clay, starting at
+    # z_tip = 3.021450127e-9 m with Q = 87.5 z_tip / .0006.
+    segment = dict(thickness_m=60 / count, perimeter_m=.3 * math.pi,
+                   tz_kpa=transfer.tz_curve("clay", .3, 80, .7))
+    trace = settlement.load_displacement_curve([segment] * count, transfer.qz_curve(.3, 350), 950000)
+    answer = settlement.head_displacement_at_load(trace, np.int32(300))
+    assert answer["status"] == "established"
+    assert answer["tip_displacement_m"] == pytest.approx(3.021450127e-9, abs=1e-17)
+    assert answer["head_displacement_m"] == pytest.approx(.001556631552, abs=1e-12)
 
 
 def test_mixed_pile_with_long_bilinear_element():
@@ -207,49 +233,27 @@ def test_mixed_pile_with_long_bilinear_element():
     assert answer["head_displacement_m"] == pytest.approx(tip + shortening, abs=1e-11)
 
 
-def test_mixed_pile_peak_during_partial_yield():
-    # With zero toe force and 1 mm toe motion, solve z = z_tip cosh(lambda x)
-    # for yield. Above yield the lower element has constant shaft friction.
-    p, ea = .3 * math.pi, 950000
-    lam = math.sqrt(115 * p / (.00254 * ea))
-    elastic = math.acosh(.00254 / .001) / lam
-    plastic = 10 - elastic
-    force = ea * lam * .001 * math.sinh(lam * elastic)
-    z = .00254 + (force + 115 * p * plastic / 2) * plastic / ea
-    force += 115 * p * plastic
-    # Place the upper spring peak at that state's midpoint displacement.
-    peak = force + 650 * p * 2
-    head = z + (force + peak) / ea
-    knot = (z + head) / 2
+@pytest.mark.parametrize("lower,knot,load,tip_mm,head_mm,above_peak", [
+    ([(0, 0), (.00254, 115)], .005581510408873036, 1874.97, 1.210536795, 7.841209731, 1875),
+    (transfer.tz_curve("sand", .3, 100), .008765017988016018, 2049.699,
+     2.783778065, 10.869291588, 2050),
+])
+def test_softening_peak_above_partially_yielded_sand(lower, knot, load, tip_mm, head_mm, above_peak):
+    # Independent DOP853 integration through both soils gives peaks of
+    # 1874.970067 and 2049.699875 kN between the two toe samples. A
+    # midpoint spring incorrectly puts the entire upper layer at peak.
+    p = .3 * math.pi
     segments = [
         dict(thickness_m=2, perimeter_m=p, tz_kpa=[(0, 0), (knot, 650), (2 * knot, 0)]),
-        dict(thickness_m=10, perimeter_m=p, tz_kpa=[(0, 0), (.00254, 115)]),
+        dict(thickness_m=10, perimeter_m=p, tz_kpa=lower),
     ]
-    trace = settlement.load_displacement_curve(segments, [(0, 0), (.03, 0)], ea, [.0001, .03])
-    assert trace["peak_head_load_kn"] < peak
-    answer = settlement.head_displacement_at_load(trace, peak - 1e-6)
+    trace = settlement.load_displacement_curve(segments, [(0, 0), (.03, 0)], 950000, [.0001, .03])
+    assert trace["peak_head_load_kn"] < load
+    answer = settlement.head_displacement_at_load(trace, load)
     assert answer["status"] == "established"
-    assert answer["tip_displacement_m"] == pytest.approx(.001, abs=1e-10)
-    assert answer["head_displacement_m"] == pytest.approx(head, abs=1e-10)
-
-
-def test_softening_peak_above_a_partially_mobilised_sand_spring():
-    # Start at the 90 kPa knot with no toe force. On the last rising
-    # branch t(x) = 90 cosh(lambda x), reaching 100 kPa at x = 3.632903 m.
-    # Integrating the remaining constant traction gives F = 919.569212 kN
-    # and z = 7.152197 mm at the interface. Place the upper peak there.
-    p, ea = .3 * math.pi, 950000
-    force, z = 919.56921218339, .00715219716735
-    peak = force + 650 * p * 2
-    knot = z + (force + peak) / (2 * ea)
-    segments = [
-        dict(thickness_m=2, perimeter_m=p, tz_kpa=[(0, 0), (knot, 650), (2 * knot, 0)]),
-        dict(thickness_m=10, perimeter_m=p, tz_kpa=transfer.tz_curve("sand", .3, 100)),
-    ]
-    trace = settlement.load_displacement_curve(segments, [(0, 0), (.03, 0)], ea, [.0001, .03])
-    answer = settlement.head_displacement_at_load(trace, peak - 1e-6)
-    assert answer["status"] == "established"
-    assert answer["tip_displacement_m"] == pytest.approx(.0024, abs=1e-10)
+    assert answer["tip_displacement_m"] * 1000 == pytest.approx(tip_mm, abs=1e-7)
+    assert answer["head_displacement_m"] * 1000 == pytest.approx(head_mm, abs=1e-7)
+    assert settlement.head_displacement_at_load(trace, above_peak)["status"] == "not established"
 
 
 def test_refuse_invalid_values_when_reusing_a_trace():

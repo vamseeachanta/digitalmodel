@@ -82,19 +82,16 @@ def test_stiff_pile_reaches_the_static_capacity(profile, residual):
     assert point["shaft_kn"] == pytest.approx(shaft_peak, rel=1e-6)
 
 
-@pytest.mark.parametrize("subdivisions,head_mm,tip_kn", [
-    (4, 4.680031798, 5.490180520),
-    (8, 4.680026185, 5.490805232),
-    (16, 4.680028575, 5.490972938),
-])
-def test_clay_working_load_before_displacement_reversal(subdivisions, head_mm, tip_kn):
+@pytest.mark.parametrize("subdivisions", [4, 8, 16])
+def test_clay_working_load_before_displacement_reversal(subdivisions):
     case, = expand_cases(water_depths_m=[100], diameters_m=[1], penetrations_m=[60],
                          soil_profiles=[CLAY], tip_condition="plugged")
     trace = case_load_displacement(case, 5e6, .7, subdivisions=subdivisions)
     assert trace["points"][0]["head_load_kn"] > 1000
     answer = head_displacement_at_load(trace, np.int32(1000))
-    # Independent equilibrium: solve Ptop - Pbottom = pi h t(zmid) for each
-    # element, then solve for the tip motion giving a 1000 kN head load.
+    # Independent DOP853 solution of EA z'' = pi t(z) through the soil
+    # slices at 1000 kN. Subdivision of a uniform slice leaves it unchanged.
+    head_mm, tip_kn = 4.680028049, 5.491024865
     assert answer["status"] == "established"
     assert answer["head_displacement_m"] * 1000 == pytest.approx(head_mm, abs=1e-7)
     assert answer["tip_kn"] == pytest.approx(tip_kn, abs=1e-7)

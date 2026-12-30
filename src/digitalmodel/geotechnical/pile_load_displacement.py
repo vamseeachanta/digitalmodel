@@ -9,12 +9,9 @@ displacement are positive.
 
 Method (load-transfer marching from the tip): choose a tip displacement
 ``z_b``; the tip carries ``Q(z_b)``. Going up the pile, the force F and displacement z
-satisfy F' = p t(z) and z' = F / EA. For strictly rising t-z curves such as
-sand, integrate each linear branch exactly up to the next knot or the end
-of the element, then apply constant friction beyond the peak.
-Other curves, including softening clay, use midpoint friction and the
-mean of the end forces for shortening. An element too long for midpoint
-iteration to converge is refused.
+satisfy F' = p t(z) and z' = F / EA. Integrate each linear t-z branch exactly
+to the next knot or the end of the element. This includes the falling
+branch after peak clay friction and the plateau beyond the last knot.
 The head load and displacement at each chosen tip displacement give one point of the
 load-displacement curve, so the curve is traced without a stiffness matrix
 and follows a softening (clay residual) branch.
@@ -48,8 +45,6 @@ from digitalmodel.geotechnical.pile_load_transfer import _checked_curve, _interp
 
 METHOD = ("Load-transfer marching from the tip over t-z and Q-z springs; "
           "springs by API RP 2GEO (2011) Sec. 8.4")
-_MAX_ITERATIONS = 200
-_TOLERANCE_M = 1e-14
 _LOAD_MATCH_REL = 1e-9
 
 
@@ -67,35 +62,47 @@ def _tip_displacements(values: Any) -> list[float]:
     return out
 
 
-def _rising_step(curve: list[tuple[float, float]], p: float, ea: float, h: float,
-                 force: float, z: float) -> tuple[float, float]:
-    """Return top force and displacement on a strictly rising spring.
+def _step(curve: list[tuple[float, float]], p: float, ea: float, h: float,
+          force: float, z: float) -> tuple[float, float]:
+    """Advance the validated shaft law to the top of one element.
 
-    The march supplies checked nonnegative (z, t) pairs from the origin,
-    positive perimeter, stiffness and length, and nonnegative force and
-    displacement. On each slope k, w = t/k satisfies w'' = (k p / EA) w.
-    With b = F / (EA lambda), w + b grows as exp(lambda x) and
-    b² - w² is constant. These give the distance and force at the next knot.
+    The public entry points check finite positive p, EA and h and finite
+    nonnegative (z, t) pairs increasing in z from the origin. The initial
+    force and motion are nonnegative. On a branch of slope k the force
+    solves F'' = (p k / EA) F, with F' = p t and z' = F / EA.
     """
     for (z0, t0), (end, t1) in pairwise(curve):
         if z >= end:
             continue
         k = (t1 - t0) / (end - z0)
-        lam = math.sqrt(k * p / ea)
-        w = t0 / k + (z - z0)
-        b = force / (ea * lam)
-        if w + b == 0:
-            return force, z
         delta = end - z
-        gain = delta * (2 * w + delta)
-        b_end = math.sqrt(b * b + gain)
-        # Rationalise b_end - b for a start just below the knot.
-        crossing = math.log1p((delta + gain / (b_end + b)) / (w + b)) / lam
+        t = t0 + k * (z - z0) if k >= 0 else t1 - k * delta
+        if force == 0 and t == 0:
+            return force, z
+
+        # F dF = EA p t dz. The area to the next knot is a trapezoid.
+        gain = ea * p * delta * (t + t1)
+        end_force = math.sqrt(force * force + gain)
+        lam = math.sqrt(abs(k) * p / ea)
+        if k > 0:
+            # p t + lambda F grows exponentially. Rationalise the force
+            # increment to retain small distances just below a knot.
+            df = gain / (end_force + force)
+            crossing = math.log1p((p * k * delta + lam * df) / (p * t + lam * force)) / lam
+        else:
+            # On a falling branch tan(lambda x/2) = lambda EA dz / (F + F_end).
+            half = ea * delta / (end_force + force)
+            crossing = 2 * math.atan(lam * half) / lam if k else 2 * half
         if crossing >= h:
+            if not k:
+                friction = p * t * h
+                return force + friction, z + (force + friction / 2) * h / ea
+            sine, cosine = (math.sinh, math.cosh) if k > 0 else (math.sin, math.cos)
             x = lam * h
-            dz = 2 * w * math.sinh(x / 2)**2 + b * math.sinh(x)
-            return ea * lam * (w * math.sinh(x) + b * math.cosh(x)), min(z + dz, end)
-        force, z = ea * lam * b_end, end
+            s = sine(x) / lam
+            dz = (force * s + 2 * p * t * (sine(x / 2) / lam)**2) / ea
+            return force * cosine(x) + p * t * s, min(z + dz, end)
+        force, z = end_force, end
         h -= crossing
     friction = curve[-1][1] * p * h
     return force + friction, z + (force + friction / 2) * h / ea
@@ -107,39 +114,17 @@ def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
 
     Both public callers validate positive lengths, perimeters and stiffness,
     nonnegative free length and nonnegative spring pairs increasing in
-    displacement from the origin. A lower subpile may be empty at the toe.
+    displacement from the origin. The toe load comes from the checked
+    nonnegative tip spring.
     """
     force = _interpolate(tip, tip_displacement)
     tip_force = force
     z = tip_displacement
-    shaft = 0.0
     for segment in reversed(segments):
-        h = segment["thickness_m"]
-        p = segment["perimeter_m"]
-        curve = segment["tz_kpa"]
-        if all(a[1] < b[1] for a, b in pairwise(curve)):
-            force_top, z = _rising_step(curve, p, ea, h, force, z)
-            shaft += force_top - force
-            force = force_top
-            continue
-        z_mid = z
-        for _ in range(_MAX_ITERATIONS):
-            friction = _interpolate(curve, z_mid) * p * h
-            z_top = z + (2.0 * force + friction) / 2.0 * h / ea
-            new_mid = 0.5 * (z + z_top)
-            if abs(new_mid - z_mid) <= _TOLERANCE_M + 1e-12 * abs(new_mid):
-                z_mid = new_mid
-                break
-            z_mid = new_mid
-        else:
-            raise RuntimeError("element displacement did not converge; "
-                               "use shorter segments")
-        friction = _interpolate(curve, z_mid) * p * h
-        z = z + (2.0 * force + friction) / 2.0 * h / ea
-        force += friction
-        shaft += friction
+        force, z = _step(segment["tz_kpa"], segment["perimeter_m"], ea,
+                         segment["thickness_m"], force, z)
     return {"tip_displacement_m": tip_displacement, "tip_kn": tip_force,
-            "shaft_kn": shaft, "head_load_kn": force, "mudline_displacement_m": z,
+            "shaft_kn": force - tip_force, "head_load_kn": force, "mudline_displacement_m": z,
             "head_displacement_m": z + force * free_length / ea}
 
 
@@ -210,15 +195,18 @@ def _first_softening_bracket(segments, tip, ea, samples, target):
     elements = []
     for segment in reversed(segments):
         h, p, curve = segment["thickness_m"], segment["perimeter_m"], segment["tz_kpa"]
-        # At a midpoint spring, z_bottom + c F_bottom = z_mid - c p h t(z_mid)/2.
-        # Tabulate friction against the left side to bound it even across a peak.
-        c = h / (2 * ea)
-        law = None
-        if not all(a[1] < b[1] for a, b in pairwise(curve)):
-            law = [(z - c * p * h * t / 2, p * h * t) for z, t in curve]
-            if any(a[0] >= b[0] for a, b in pairwise(law)):
-                raise ValueError("ambiguous spring branch, use shorter segments")
-        elements.append((h, p, curve, c, law))
+        # For ordered starting states let d be the displacement difference.
+        # If -EA w²/p bounds the slope below, d'' + w² d >= 0 while d >= 0.
+        # Up to w h = pi/2, comparison with the sine/cosine solution gives
+        # d(h) >= 0 and EA d'(h) >= -EA w sin(w h) d(0). Only the force
+        # bounds need widening. On rising or flat springs w is zero.
+        falling = [(a, b, (u - v) / (b - a)) for (a, u), (b, v) in pairwise(curve) if u > v]
+        w = math.sqrt(p * max((k for _, _, k in falling), default=0.0) / ea)
+        count = max(1, math.ceil(2 * w * h / math.pi))
+        h /= count
+        allowance = ea * w * math.sin(w * h)
+        start, end = (falling[0][0], falling[-1][1]) if falling else (0, 0)
+        elements.extend([(h, p, curve, allowance, start, end)] * count)
 
     # Between toe spring knots the two endpoint forces bound the toe load.
     tips = sorted(set(samples).union(z for z, _ in tip if z < samples[-1]))
@@ -228,19 +216,13 @@ def _first_softening_bracket(segments, tip, ea, samples, target):
         lo, hi = pending.pop()
         z_min, z_max = lo, hi
         f_min, f_max = sorted((_interpolate(tip, lo), _interpolate(tip, hi)))
-        for h, p, curve, c, law in elements:
-            if law is None:
-                # Rising friction preserves order in both force and displacement,
-                # including when only part of the element has yielded.
-                f_min, z_min = _rising_step(curve, p, ea, h, f_min, z_min)
-                f_max, z_max = _rising_step(curve, p, ea, h, f_max, z_max)
-            else:
-                left, right = z_min + c * f_min, z_max + c * f_max
-                shaft = [_interpolate(law, left), _interpolate(law, right)]
-                shaft.extend(q for x, q in law if left < x < right)
-                f_min += min(shaft)
-                f_max += max(shaft)
-                z_min, z_max = left + c * f_min, right + c * f_max
+        for h, p, curve, allowance, start, end in elements:
+            lower, low_z = _step(curve, p, ea, h, f_min, z_min)
+            upper, high_z = _step(curve, p, ea, h, f_max, z_max)
+            # Only widen if a trajectory can touch a descending branch.
+            margin = allowance * (z_max - z_min) if z_min < end and high_z > start else 0.0
+            f_min, f_max = max(f_min, lower - margin), upper + margin
+            z_min, z_max = low_z, high_z
         if f_max < target:
             continue
         # Once the load range is within the matching tolerance, a real
