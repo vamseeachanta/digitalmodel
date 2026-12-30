@@ -21,6 +21,11 @@ from digitalmodel.common.source_digest import read_text_artifact
 
 _KEYS = ('LineType, Length, TargetSegmentLength',
          'LineType, Length, TargetSegmentLength, ClashCheck')
+_MODEL_KEYS = {name.casefold(): name for name in (
+    'General', 'UnitsSystem', 'LineTypes', 'Lines', 'Name', 'Representation',
+    'LengthAndEndOrientations', *_KEYS)}
+_SECTION_FIELDS = {field.strip().casefold() for key in _KEYS for field in key.split(',')}
+_SECTION_FIELDS.update({'numberofsections', 'numberofsegments'})
 
 
 _INT, _FLOAT = 'tag:yaml.org,2002:int', 'tag:yaml.org,2002:float'
@@ -40,6 +45,23 @@ _PLAIN = {
 
 class _Loader(yaml.SafeLoader):
     """SafeLoader that never reads a base-60 (``H:MM``) scalar as a number."""
+
+    def construct_mapping(self, node, deep=False):
+        """Load a YAML mapping node with case-insensitive OrcaFlex data names."""
+        self.flatten_mapping(node)
+        seen = set()
+        for key, _ in node.value:
+            if not isinstance(key, yaml.ScalarNode):
+                continue
+            name = key.value.casefold()
+            if name in seen:
+                raise ValueError(f'duplicate OrcaFlex key {key.value!r}')
+            if name in _MODEL_KEYS:
+                seen.add(name)
+        # Normalize keys only. A YAML alias can also use the same scalar as a value.
+        data = super().construct_mapping(node, deep=deep)
+        return {(_MODEL_KEYS.get(k.casefold(), k) if isinstance(k, str) else k): v
+                for k, v in data.items()}
 
     def construct_yaml_int(self, node):
         if ':' in str(node.value):
@@ -98,15 +120,23 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     """Return the section segmentation and node arc lengths of one OrcaFlex line.
 
     Accepted input: ``yml_texts`` a list or tuple of ``str`` OrcaFlex YAML
-    texts (one model file, or its include files) that together hold exactly
+    texts (one model or separate top-level blocks) that together hold exactly
     one ``General`` with ``UnitsSystem: SI``, a ``LineTypes`` list naming each
     type once, and exactly one line named ``line_name`` (a ``str``) with
     ``Representation: Finite element`` and a non-empty ``LineType, Length,
-    TargetSegmentLength`` table (a ``ClashCheck`` column is allowed). Each
-    section names a defined line type; length and target are finite positive
-    numbers (``~`` targets are refused). ``half_counts`` maps a 1-based
-    section number (whole number, NumPy integers allowed) to the segment count
-    the solver reported, only for sections whose ratio is k + 0.5 within
+    TargetSegmentLength`` table (``ClashCheck`` is allowed only as its fourth column).
+    ``LengthAndEndOrientations`` must be omitted or set to ``Explicit`` (any case).
+    Each section names a defined line type. Data names and object names are
+    case insensitive (OrcaFlex help, "The model"); ``line`` in the output is
+    the name as the deck spells it. ``LineTypes`` and ``Lines`` each appear
+    in at most one text, because a later object sequence replaces the
+    collection. A top-level block named after the line (any case) is an edit
+    to it and is refused. Duplicate model keys and section edits are refused. The selected line must have a standalone section
+    table. An ``IncludeFile`` on that line is refused because it can edit the
+    table at the insertion point and the texts carry no filenames to resolve it.
+    Length and target are finite positive numbers (``~`` targets are refused).
+    ``half_counts`` maps a 1-based section number (NumPy integers allowed)
+    to the reported segment count for sections whose ratio is k + 0.5 within
     rel_tol 1e-9, and only k or k + 1 (at least 1). A ratio that rounds to no
     segment is refused. Each row has exactly as many cells as its table key
     names (3, or 4 with ``ClashCheck``). Booleans, NaN, infinity, text
@@ -132,23 +162,54 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     half = {_whole('section number', k): _whole('reported count', v)
             for k, v in half_counts.items()}
     general, types, lines = [], [], []
+    seen = set()
     for data in map(_load, yml_texts):
+        # A top-level block named after an object edits it; it is not resolved here.
+        if any(isinstance(key, str) and key.casefold() == line_name.casefold()
+               for key in data):
+            raise ValueError(f'unsupported top-level edit to line {line_name!r}')
         if 'General' in data:
             general.append(data['General'])
-        types += data.get('LineTypes') or []
-        lines += [ln for ln in data.get('Lines') or []
-                  if isinstance(ln, dict) and ln.get('Name') == line_name]
+        for key, collection in (('LineTypes', types), ('Lines', lines)):
+            if key not in data:
+                continue
+            # A second object sequence replaces the first; that is not modelled.
+            if key in seen:
+                raise ValueError(f'{key} is given in more than one text')
+            seen.add(key)
+            items = data[key]
+            if not isinstance(items, list):
+                raise ValueError(f'{key} must be a list')
+            for item in items:
+                if not isinstance(item, dict) or not isinstance(item.get('Name'), str):
+                    raise ValueError(f'{key} entries need a text Name')
+                collection.append(item)
     if len(general) != 1 or not isinstance(general[0], dict) \
             or general[0].get('UnitsSystem') != 'SI':
         raise ValueError('the model must state General UnitsSystem: SI exactly once')
-    names = [t.get('Name') if isinstance(t, dict) else None for t in types]
-    if len(names) != len(set(names)) or None in names:
+    # OrcaFlex object names are case insensitive.
+    names = {t['Name'].casefold() for t in types}
+    if len(names) != len(types):
         raise ValueError('each line type must be named exactly once')
+    lines = [line for line in lines if line['Name'].casefold() == line_name.casefold()]
     if len(lines) != 1:
         raise ValueError(f'the model must hold exactly one line named {line_name!r}')
     line = lines[0]
+    if any(isinstance(key, str) and key.casefold() == 'includefile' for key in line):
+        raise ValueError(f'line {line_name!r} has an unresolved IncludeFile that may edit sections')
     if line.get('Representation') != 'Finite element':
         raise ValueError('only a finite element line has a segmented domain')
+    # Calculated lengths override the table with the distance between the ends.
+    mode = line.get('LengthAndEndOrientations', 'Explicit')
+    if not isinstance(mode, str) or mode.casefold() != 'explicit':
+        raise ValueError('LengthAndEndOrientations must be Explicit to use section lengths')
+    # OrcaFlex processes row edits in order. Only a standalone table is supported.
+    for key in line:
+        if not isinstance(key, str) or key in _KEYS:
+            continue
+        if any(field.partition('[')[0].strip().casefold() in _SECTION_FIELDS
+               for field in key.split(',')):
+            raise ValueError(f'unsupported section edit {key!r}')
     keys = [k for k in _KEYS if k in line]
     rows = line.get(keys[0]) if len(keys) == 1 else None
     if not isinstance(rows, list) or not rows:
@@ -158,7 +219,7 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     for number, row in enumerate(rows, 1):
         if not isinstance(row, list) or len(row) != width:
             raise ValueError(f'section {number} must list line type, length and target')
-        if not isinstance(row[0], str) or row[0] not in names:
+        if not isinstance(row[0], str) or row[0].casefold() not in names:
             raise ValueError(f'section {number} line type {row[0]!r} is not defined')
         length = _length(f'section {number} length', row[1])
         target = _length(f'section {number} target segment length', row[2])
@@ -182,7 +243,7 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
         nodes.append(start)
     if half:
         raise ValueError(f'half_counts names sections {sorted(half)} that are not on a half step')
-    return {'unit': 'm', 'line': line_name, 'sections': sections, 'nodes': nodes,
+    return {'unit': 'm', 'line': line['Name'], 'sections': sections, 'nodes': nodes,
             'readiness': 'NOT_EVALUATED'}
 
 

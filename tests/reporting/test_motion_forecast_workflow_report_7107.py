@@ -97,6 +97,31 @@ def test_workflow_report_precision():
     ]
 
 
+def test_boolean_is_not_a_resonance_period():
+    report = builder()
+    report.WORKFLOW["resonance_periods_s"]["heave"] = True
+    with pytest.raises((TypeError, ValueError), match="heave period"):
+        report.calculate_workflow()
+
+
+@pytest.mark.parametrize("bad", [float("nan"), -1.0])
+def test_invalid_significant_motion_is_refused(monkeypatch, bad):
+    from digitalmodel.motion_forecast import workflow
+
+    real = workflow.router
+
+    def router(cfg):
+        out = real(cfg)
+        if cfg:
+            results = out["motion_forecast"]["results"]
+            results["significant"] = dict(results["significant"], heave=bad)
+        return out
+
+    monkeypatch.setattr(workflow, "router", router)
+    with pytest.raises((TypeError, ValueError), match="heave"):
+        builder().calculate_workflow()
+
+
 def test_roll_off_dropped_fails_workflow_oracle():
     case = builder().calculate_workflow()
     case["generic_rao_at_resonance"]["heave"]["amplitude"] = 1 / (2 * 0.2)

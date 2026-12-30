@@ -43,6 +43,26 @@ def test_native_benchmark_single_file_deck():
     assert out['sections'][0]['segments'] == 600 and out['nodes'][-1] == 600.0
 
 
+@pytest.mark.parametrize('lowercase', [False, True], ids=['canonical', 'lowercase'])
+def test_c1_refuses_length_calculated_after_section_table(lowercase):
+    deck = C1.read_text(encoding='utf-8').replace('  LengthAndEndOrientations: Explicit\n', '')
+    header = 'LineType, Length, TargetSegmentLength'
+    mode = 'LengthAndEndOrientations'
+    if lowercase:
+        deck = deck.replace(header, header.lower())
+        mode = mode.lower()
+    # The fixed ends are hypot(520, 150) m apart, so the 600 m table is stale.
+    deck += f'  {mode}: Calculated from end positions\n'
+    with pytest.raises(ValueError, match='LengthAndEndOrientations'):
+        orcaflex_line_domain([deck], 'catenary_c1')
+
+
+@pytest.mark.parametrize('mode', ['.nan', 'null', 'false', '[]', '2026-01-01', 'Explicitly'])
+def test_refuses_invalid_length_mode(mode):
+    with pytest.raises(ValueError, match='LengthAndEndOrientations'):
+        orcaflex_line_domain([_yml() + f'  lengthandendorientations: {mode}\n'], 'L1')
+
+
 def test_native_half_ratio_is_not_settled_by_the_deck():
     deck = _deck('A01 Lazy wave riser')
     with pytest.raises(ValueError, match='section 1'):         # 50 / 4 = 12.5
@@ -166,6 +186,75 @@ def test_clash_check_row_and_numpy_integer_half_count():
     assert out['nodes'][-1] == 10.0 and len(out['nodes']) == 4
 
 
+@pytest.mark.parametrize('edit', [
+    'Length[1]: 20', 'TargetSegmentLength[1]: 2', 'NumberOfSections: 1',
+    'LineType[1]: other', 'NumberOfSegments[1]: 5', 'Length, TargetSegmentLength: [[20, 1]]',
+    'length[1]: 20', 'targetsegmentlength[1]: 2', 'NUMBEROFSECTIONS: 1',
+    'lInEtYpE[1]: other', 'numberOfSegments[1]: 5', 'length, TARGETsegmentLength: [[20, 1]]',
+    'ClashCheck, leNGth[1]: [[Yes, 20]]',
+])
+def test_refuses_section_edits_instead_of_reporting_the_original_mesh(edit):
+    deck = _yml('[[pipe, 10, 1], [pipe, 20, 1]]') + f'  {edit}\n'
+    with pytest.raises(ValueError, match='section'):
+        orcaflex_line_domain([deck], 'L1')
+
+
+@pytest.mark.parametrize('header, column', [
+    ('linetype, length, targetsegmentlength', 'ClashCheck'),
+    ('LineType, Length, TargetSegmentLength', 'cLASHcheck'),
+])
+def test_refuses_one_row_clash_column_after_two_sections(header, column):
+    deck = _yml('[[pipe, 10, 1], [pipe, 20, 1]]', key=header) + f'  {column}: [Yes]\n'
+    with pytest.raises(ValueError, match='unsupported section edit'):
+        orcaflex_line_domain([deck], 'L1')
+
+
+@pytest.mark.parametrize('directive', ['IncludeFile', 'includefile', 'INCLUDEfile'])
+@pytest.mark.parametrize('fragments', [[], ['Length[1]: 20\n']], ids=['missing', 'supplied'])
+def test_refuses_unresolved_line_include(fragments, directive):
+    # The edit continues inside L1. At a 1 m target it changes 10 segments to 20.
+    deck = _yml() + f'  {directive}: edit.yml\n'
+    with pytest.raises(ValueError, match='IncludeFile'):
+        orcaflex_line_domain([deck, *fragments], 'L1')
+
+
+@pytest.mark.parametrize('deck', [
+    'General: {UnitsSystem: SI}\n' + _yml(),
+    _yml() + '  LineType, Length, TargetSegmentLength: [[pipe, 20, 1]]\n',
+    _yml().replace('UnitsSystem: SI', 'UnitsSystem: Inch, UnitsSystem: SI'),
+    _yml() + 'gENERAL: {UnitsSystem: Inch}\n',
+    _yml().replace('UnitsSystem: SI', 'UnitsSystem: SI, unitssystem: Inch'),
+    _yml() + 'linetypes: []\n',
+    _yml() + 'LINES: []\n',
+    _yml() + '  name: L2\n',
+    _yml() + '  rEPRESENTATION: Analytic catenary\n',
+    _yml() + '  LengthAndEndOrientations: Calculated from end positions\n'
+             '  lengthandendorientations: Explicit\n',
+    _yml() + '  lineTYPE, Length, TARGETSEGMENTLENGTH: [[pipe, 20, 1]]\n',
+    _yml('[[pipe, 10, 1, Yes]]', key=CLASH) + f'  {CLASH.lower()}: [[pipe, 20, 1, Yes]]\n',
+])
+def test_refuses_duplicate_model_keys(deck):
+    with pytest.raises(ValueError, match='duplicate'):
+        orcaflex_line_domain([deck], 'L1')
+
+
+def test_data_names_ignore_case_but_object_names_are_preserved():
+    deck = _yml('[[Pipe, 10, 4]]', types='[{NAME: Pipe}]',
+                key='linetype, LENGTH, TargetSegmentLength').replace('Lines:', 'lines:')
+    out = orcaflex_line_domain([deck], 'L1', half_counts={np.int32(1): np.int32(2)})
+    assert out['line'] == 'L1' and out['sections'][0]['line_type'] == 'Pipe'
+    assert out['nodes'] == [0.0, 5.0, 10.0]
+
+
+@pytest.mark.parametrize('deck', [
+    _yml(types='.nan'), _yml().replace('Lines:\n', 'Lines: .nan\nOther:\n'),
+    _yml(types='[{Name: [pipe]}]'),
+])
+def test_invalid_collections_and_names_raise_value_error(deck):
+    with pytest.raises(ValueError):
+        orcaflex_line_domain([deck], 'L1')
+
+
 def test_file_extraction_binds_include_files_in_order():
     import hashlib
     from digitalmodel.orcaflex.composition_evidence import orcaflex_line_domain_from_files
@@ -193,3 +282,38 @@ def test_file_extraction_passes_half_counts_and_refuses_bad_paths(tmp_path):
     for paths in ([], str(deck), [tmp_path / 'absent.yml'], [bad], [b'half.yml'], None):
         with pytest.raises(ValueError):
             orcaflex_line_domain_from_files(paths, 'L1')
+
+
+@pytest.mark.parametrize('address', ['catenary_c1', 'CATENARY_C1', 'Catenary_C1'])
+def test_refuses_top_level_edit_addressed_to_the_line(address):
+    # The edit sets a 2 m target, so the line would mesh as 600 / 2 = 300 segments.
+    deck = C1.read_text(encoding='utf-8').replace(
+        'LineType, Length, TargetSegmentLength', 'linetype, length, targetsegmentlength')
+    edit = f'{address}:\n  TargetSegmentLength[1]: 2\n'
+    for texts in ([deck + edit], [deck, edit]):
+        with pytest.raises(ValueError, match='top-level'):
+            orcaflex_line_domain(texts, 'catenary_c1')
+
+
+def test_refuses_repeated_object_sequences_across_texts():
+    # A new Lines sequence replaces the collection, so catenary_c1 is no longer in it.
+    first = C1.read_text(encoding='utf-8').replace('Lines:', 'lines:')
+    second = ('Lines:\n- Name: NewLine\n  Representation: Finite element\n'
+              '  LineType, Length, TargetSegmentLength: [[catenary_c1_type, 100, 1]]\n')
+    with pytest.raises(ValueError, match='Lines'):
+        orcaflex_line_domain([first, second], 'catenary_c1')
+    types = 'LineTypes:\n- Name: catenary_c1_type\n'
+    with pytest.raises(ValueError, match='LineTypes'):
+        orcaflex_line_domain([first, types], 'catenary_c1')
+
+
+def test_line_names_match_without_case_but_only_once():
+    deck = _yml().replace('- Name: L1', '- Name: l1')
+    assert orcaflex_line_domain([deck], 'L1')['line'] == 'l1'
+    two = _yml() + (
+        '- Name: l1\n  Representation: Finite element\n'
+        '  LineType, Length, TargetSegmentLength: [[pipe, 10, 2]]\n')
+    with pytest.raises(ValueError, match='exactly one line'):
+        orcaflex_line_domain([two], 'L1')
+    with pytest.raises(ValueError, match='line type'):
+        orcaflex_line_domain([_yml(types='[{Name: pipe}, {Name: PIPE}]')], 'L1')

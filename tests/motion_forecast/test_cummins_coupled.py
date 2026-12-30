@@ -175,3 +175,20 @@ def test_kernel_matrix_bad_inputs_refused():
         b[1, 0, 0] = bad
         with pytest.raises((TypeError, ValueError)):
             retardation_kernel_matrix([0.0, 1.0], b.tolist(), [0.0])
+
+
+def test_rank_one_rigid_mass_is_not_positive_definite():
+    # [1, 3] outer product: determinant 9 - 9 = 0 even if eigvalsh rounds up.
+    with pytest.raises(ValueError, match="positive definite"):
+        simulate_cummins_coupled([[1, 3], [3, 9]], np.eye(2), np.eye(2),
+                                 np.zeros((1, 2, 2)), 0.1, np.ones((3, 2)))
+
+
+@pytest.mark.parametrize("newmark", [False, True])
+def test_rank_one_system_is_singular_despite_roundoff(newmark):
+    # Both systems reduce to B with determinant 25 * 225 - 75**2 = 0.
+    eye, zero = np.eye(2), np.zeros((2, 2))
+    delta = np.array([[25., 75.], [75., 225.]]) - eye
+    added, stiffness, dt = (zero, 4 * delta, 1.0) if newmark else (delta, zero, 0.1)
+    with pytest.raises(ValueError, match="singular"):
+        simulate_cummins_coupled(eye, added, stiffness, zero[None], dt, np.ones((2, 2)))
