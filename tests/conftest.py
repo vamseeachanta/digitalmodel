@@ -29,15 +29,22 @@ for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 # another worker is still writing it reads a truncated archive, and numpy raises
 # zipfile.BadZipFile, which escapes. capytaine reads the variable when it is
 # imported (``tabulation_cache_dir=cache_directory()`` is a default argument),
-# so it is set here, before any test module imports capytaine. An explicit
-# setting in the environment wins.
-if "CAPYTAINE_CACHE_DIR" not in os.environ:
+# so it is set here, before any test module imports capytaine. The xdist
+# controller loads this file before it starts the workers, which inherit its
+# environment, so the owning process id is recorded beside the directory and a
+# process that inherited another's directory makes its own. An explicit
+# setting in the environment (no owner recorded) wins.
+CAPYTAINE_CACHE_OWNER = "DIGITALMODEL_CAPYTAINE_CACHE_PID"
+_cache_owner = os.environ.get(CAPYTAINE_CACHE_OWNER)
+if "CAPYTAINE_CACHE_DIR" not in os.environ or (
+        _cache_owner is not None and _cache_owner != str(os.getpid())):
     import atexit
     import shutil
     import tempfile
 
     _capytaine_cache = tempfile.mkdtemp(prefix="capytaine-cache-")
     os.environ["CAPYTAINE_CACHE_DIR"] = _capytaine_cache
+    os.environ[CAPYTAINE_CACHE_OWNER] = str(os.getpid())
     atexit.register(shutil.rmtree, _capytaine_cache, ignore_errors=True)
 
 @pytest.hookimpl(wrapper=True)
