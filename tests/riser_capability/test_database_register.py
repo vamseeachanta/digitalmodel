@@ -185,6 +185,25 @@ def test_blank_csv_line_cannot_replace_a_record(builder, inputs, remaining):
     assert status == ("populated" if remaining else "empty")
 
 
+def test_empty_fields_cannot_replace_the_seventh_csv_record(builder, inputs):
+    relative = "data/vessels/processed/metocean_criteria.csv"
+    path = inputs / relative
+    # The middle column is entirely empty. The quoted newline belongs to one record.
+    six = 'name,unit,note\na,,\nb,,\nc,,\nd,,\n,,0\n,,"two\nlines"\n'
+    path.write_text(six + "g,,\n", encoding="utf-8")
+    assert builder.main([], inputs) == 0
+    path.write_text(six + ",,\n", encoding="utf-8")
+    assert builder.main(["--check"], inputs) == 1
+    assert builder.count_input(inputs, relative, "") == (6, "none", "populated")
+
+
+@pytest.mark.parametrize("blank", [",,", '"","",""', "  ,\t, ", " \t", '" \n ",,'])
+def test_blank_fields_leave_csv_catalogue_empty(builder, tmp_path, blank):
+    path = tmp_path / "catalogue.csv"
+    path.write_text(f"name,unit,note\n{blank}\n", encoding="utf-8")
+    assert builder.count_input(tmp_path, path.name, "") == (0, "none", "empty")
+
+
 @pytest.mark.parametrize("link", ["symlink_to", "hardlink_to"])
 def test_register_output_cannot_overwrite_input(builder, inputs, link):
     source = inputs / "data/riser_database/config_catalog.csv"
