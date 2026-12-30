@@ -1,0 +1,1 @@
+- The pipelay report test checks the current agent pack against the build manifest and the reviewed copy against its original digest (#9592).
