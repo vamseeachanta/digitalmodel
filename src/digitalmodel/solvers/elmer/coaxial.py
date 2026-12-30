@@ -238,32 +238,54 @@ def solve_coaxial(r_inner, r_outer, v_inner, v_outer, conductivity, workdir,
         sigma=sigma, r_inner=r_i, r_outer=r_o, divisions=count,
         v_inner=v_i, v_outer=v_o))
     (work / "ELMERSOLVER_STARTINFO").write_text("case.sif\n")
+    tables = (work / "line.dat", work / "scalars.dat")
+    previous = {path: _file_stamp(path) for path in tables if path.exists()}
     subprocess.run(["ElmerSolver", "case.sif"], **run)
-    data, columns = _read_saved(work / "line.dat")
-    scalars, names = _read_saved(work / "scalars.dat")
+    for path, stamp in previous.items():
+        if _file_stamp(path) == stamp:
+            raise ValueError(f"{path.name} was not updated by ElmerSolver")
+    load = "boundary sum: potential loads over bc inner"
+    data, columns = _read_saved(tables[0], "coordinate 1", "potential", "volume current 1")
+    scalars, names = _read_saved(tables[1], load)
     if len(scalars) != 1:
         raise ValueError("scalars.dat must contain one steady-state result")
     x = data[:, columns["coordinate 1"]]
     if x.size != count + 1:
         raise ValueError(f"line.dat has {x.size} samples, expected {count + 1}")
     order = np.argsort(x)
+    radii = x[order]
+    # SaveLine divides the requested segment uniformly. Allow interpolation
+    # and output rounding at the same relative tolerance as the endpoint check.
+    expected = np.linspace(r_i, r_o, count + 1)
+    if np.any(np.diff(radii) <= 0) or not np.allclose(radii, expected, rtol=1e-6, atol=0):
+        raise ValueError("line.dat radii do not match the requested polyline")
     return {
-        "r": x[order],
+        "r": radii,
         "potential": data[order, columns["potential"]],
         "current_density": data[order, columns["volume current 1"]],
-        "current_per_length": float(
-            scalars[0, names["boundary sum: potential loads over bc inner"]]),
+        "current_per_length": float(scalars[0, names[load]]),
     }
 
 
-def _read_saved(path: Path) -> tuple[np.ndarray, dict]:
+def _file_stamp(path: Path) -> tuple[int, int, int]:
+    stat = path.stat()
+    return stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
+def _read_saved(path: Path, *required: str) -> tuple[np.ndarray, dict]:
     """Read an Elmer SaveData table and its column names (from ``.names``)."""
     columns = {}
     names = path.with_name(path.name + ".names")
     for line in names.read_text().splitlines():
         head, _, label = line.partition(":")
         if head.strip().isdigit() and label.strip():
-            columns[label.strip()] = int(head) - 1
+            key, index = label.strip(), int(head) - 1
+            if key in columns or index in columns.values():
+                raise ValueError(f"{names.name} contains a duplicate column")
+            columns[key] = index
+    for key in required:
+        if key not in columns:
+            raise ValueError(f"{names.name} is missing {key}")
     data = np.loadtxt(path, ndmin=2)
     if not data.size:
         raise ValueError(f"{path.name} contains no results")

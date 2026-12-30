@@ -572,16 +572,26 @@ def concrete_stiffness_for_case(
     pipe_joint_length_m: float | None = None,
     field_joint_length_m: float | None = None,
 ) -> dict[str, Any]:
-    """CSF of the case's coating layer named ``layer`` (F105 Sec. 6.2.5 and 6.2.7).
+    """CSF of the case's coating layer named ``layer`` (F105 Sec. 6.2.5 and 6.2.7, assumed).
 
     The concrete sits on the diameter below it (steel OD plus inner layers).
     Reported only: :func:`evaluate_case` keeps the steel bending stiffness, as
-    F105 Sec. 6.2.3 normally disregards the coating's stiffening, unless the
-    caller sets ``case["geometry"]["concrete_stiffness_factor"]`` to its ``csf``.
+    F105 Sec. 6.2.3 (assumed pending verification against the publisher's
+    edition) normally disregards the coating's stiffening, unless the caller
+    sets ``case["geometry"]["concrete_stiffness_factor"]`` to its ``csf``.
+
+    Domain: ``layer`` is nonempty text naming exactly one of
+    ``case["geometry"]["coatings"]``; ``geometry.od_m`` and the ``thickness_m``
+    of each layer inside the named one pass ``digitalmodel.common.validate.positive``
+    (TypeError for Boolean, None, text, complex, datetime or timedelta,
+    ValueError for NaN, infinity, zero or negative). The numbers handed to
+    :func:`~.concrete_stiffening.concrete_stiffness_factor` meet its domain.
     """
     g, m = case["geometry"], case["material"]
-    diameter = g["od_m"]
-    coatings = g.get("coatings", [])
+    if not isinstance(layer, str) or not layer.strip():
+        raise ValueError(f"layer must be a nonempty layer name, got {layer!r}")
+    diameter = validate.positive("geometry.od_m", g["od_m"])
+    coatings = g.get("coatings") or []
     if sum(coating["name"] == layer for coating in coatings) > 1:
         raise ValueError(f"multiple coating layers named {layer!r}")
     for coating in coatings:
@@ -596,7 +606,8 @@ def concrete_stiffness_for_case(
                 pipe_joint_length_m=pipe_joint_length_m,
                 field_joint_length_m=field_joint_length_m,
             )
-        diameter += 2 * coating["thickness_m"]
+        diameter += 2 * validate.positive(f"coating {coating['name']!r} thickness_m",
+                                          coating["thickness_m"])
     raise ValueError(f"case {case['case_id']!r} has no coating layer named {layer!r}")
 
 
@@ -1007,7 +1018,7 @@ def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
 
 
 _COATING_GAP = (
-    f"{NOT_ESTABLISHED}: concrete stiffening of the coating ({STANDARD} Sec. 6.2, CSF); "
+    f"{NOT_ESTABLISHED}: concrete stiffening of the coating ({STANDARD} Sec. 6.2 assumed, CSF); "
     "bending stiffness is the steel pipe's, while the coating mass and the coated "
     "diameter enter the effective mass, added mass and onset screens"
 )
