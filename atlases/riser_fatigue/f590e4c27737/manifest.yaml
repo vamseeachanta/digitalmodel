@@ -1,4 +1,4 @@
-atlas_id: '671932728928'
+atlas_id: f590e4c27737
 basename: riser_fatigue
 physics: log_log
 response: annual_damage
@@ -26,12 +26,12 @@ validation:
   passes: true
 provenance:
   basename: riser_fatigue
-  code_version: ad23d0b97
+  code_version: c5155feba2
   standards:
   - id: DNV-RP-C203
     edition: 2011-10
   response_kwargs: {}
   workflow_id: riser-fatigue
-  content_fingerprint: 671932728928725ef2632b0d805676e085a635bb667c3f165aad25019c2adadf
+  content_fingerprint: f590e4c277373d1c74f12630af0cb072bae67fa3fae3f42078dbfa8d696d0234
   input_template_sha256: e91b3ae6c0f1aa92cf73f854a5de7c6e88569b147a8da4cf9f4f9778a37a525a
   content_fingerprint_scheme: ast-v2
