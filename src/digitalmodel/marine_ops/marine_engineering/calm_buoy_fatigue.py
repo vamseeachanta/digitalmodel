@@ -43,7 +43,7 @@ from typing import Dict, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import finite_values, non_negative_values
 
 from digitalmodel.mooring_fatigue.curves import (
     CHAIN,
@@ -142,10 +142,25 @@ class OrcaFlexTensionReader:
     _TIME_KEYWORDS = ("time", "Time", "TIME")
     _TENSION_SUFFIX = "Effective Tension"
 
+    @staticmethod
+    def _read_csv_frame(source: Union[str, Path, "io.StringIO"]) -> pd.DataFrame:
+        """Read a CSV path or stream with unique headers and finite real samples."""
+        # Reading the header as data preserves repeated bare names. With
+        # header=0 pandas silently renames the second occurrence to name.1.
+        raw = pd.read_csv(source, header=None, dtype=str, keep_default_na=False)
+        headers = raw.iloc[0].str.strip()
+        if headers.duplicated().any():
+            raise ValueError("Duplicate tension export header")
+        if (headers == "").any() or len(raw) < 2:
+            raise ValueError("Expected named columns and tension samples")
+        data = raw.iloc[1:].set_axis(headers, axis="columns").apply(pd.to_numeric)
+        finite_values("time and tension", data.to_numpy())
+        return data
+
     def read_csv(
         self, source: Union[str, Path, "io.StringIO"]
     ) -> Dict[str, np.ndarray]:
-        """Read tension time histories from a CSV file or file-like object.
+        """Read finite time and tension columns with unique line identifiers.
 
         Args:
             source: Path string, Path object, or file-like object (StringIO).
@@ -156,13 +171,15 @@ class OrcaFlexTensionReader:
         Raises:
             ValueError: If no time column is detected.
         """
-        df = pd.read_csv(source)
+        df = self._read_csv_frame(source)
         return self._parse_dataframe(df)
 
     def read_csv_with_time(
         self, source: Union[str, Path, "io.StringIO"]
     ) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
-        """Read a CSV export whose headers state time in s and tension in kN.
+        """Read a CSV path or stream with distinct tension lines in kN.
+
+        Require finite samples and strictly increasing time in seconds.
 
         Returns:
             (time_s, tensions_kN): the time column and line name -> tension.
@@ -171,7 +188,7 @@ class OrcaFlexTensionReader:
             ValueError: If the time header does not state ``(s)``, a tension
                 header does not state ``(kN)``, or time does not increase.
         """
-        df = pd.read_csv(source)
+        df = self._read_csv_frame(source)
         time_col = self._find_time_column(list(df.columns))
         if time_col is None:
             raise ValueError(
@@ -188,7 +205,7 @@ class OrcaFlexTensionReader:
                 + ", ".join(map(str, unstated))
             )
         time_s = df[time_col].to_numpy(dtype=float)
-        if len(time_s) < 2 or not np.all(np.isfinite(time_s)) or np.any(np.diff(time_s) <= 0.0):
+        if len(time_s) < 2 or np.any(np.diff(time_s) <= 0.0):
             raise ValueError("time (s) must be finite and strictly increasing")
         return time_s, self._parse_dataframe(df)
 
@@ -218,7 +235,7 @@ class OrcaFlexTensionReader:
         """Extract line tensions from a DataFrame.
 
         Args:
-            df: Raw DataFrame read from file.
+            df: Time and one or more finite numeric tension columns.
 
         Returns:
             Dict of line_name -> tension array.
@@ -233,12 +250,16 @@ class OrcaFlexTensionReader:
                 "No time column found. "
                 "Expected a column containing 'Time' or 'time'."
             )
+        if len(columns) < 2:
+            raise ValueError("Expected at least one tension column")
         result: Dict[str, np.ndarray] = {}
         for col in columns:
             if col == time_col:
                 continue
             line_name = self.parse_line_name(col)
-            result[line_name] = df[col].to_numpy(dtype=float)
+            if line_name in result:
+                raise ValueError(f"Duplicate tension line {line_name!r}")
+            result[line_name] = finite_values(line_name, df[col])
         return result
 
     def _find_time_column(self, columns: list) -> Optional[str]:
@@ -277,6 +298,18 @@ class RainflowFatigue:
     Uses the shared structural kernel.  Half-cycles from incomplete
     sequences are counted with weight 0.5.
     """
+
+    def repeated_cycles(self, tension):
+        """Close the repeated block at a maximum (NASA CR-189670, p. 17).
+
+        Tension is a 1-D history of at least two finite real samples in kN.
+        Every sample must be observed, including the closing sample.
+        """
+        data = finite_values("tension", tension)
+        if data.ndim != 1 or len(data) < 2:
+            raise ValueError("A repeated history needs at least two finite samples")
+        peak = int(np.argmax(data))
+        return self.count_cycles(np.concatenate((data[peak:], data[:peak + 1])))
 
     def count_cycles(
         self, tension: np.ndarray
@@ -469,6 +502,7 @@ def history_damage(
     """
     area_mm2 = _positive(area_mm2, "area_mm2")
     ranges_kN, counts = _paired_cycles(ranges_kN, counts)
+    curve = _sourced_curve(curve)
     if ranges_kN.size == 0:
         return 0.0
     stress_MPa = ranges_kN * 1000.0 / area_mm2
@@ -539,7 +573,10 @@ class ScatterDiagramFatigue:
         area_mm2 = nominal_area_mm2(curve, nominal_diameter_mm)
         design_life_s = _positive(design_life_years, "design_life_years") * SECONDS_PER_YEAR
 
-        prob_sum = float(scatter["probability"].sum())
+        probabilities = scatter["probability"].to_numpy(dtype=float)
+        if not np.all((probabilities >= 0) & (probabilities <= 1)):
+            raise ValueError("Each probability must be finite and in [0, 1]")
+        prob_sum = float(probabilities.sum())
         if abs(prob_sum - 1.0) > self._PROB_TOLERANCE:
             raise ValueError(
                 f"Scatter diagram probabilities sum to {prob_sum:.4f}; "
@@ -552,6 +589,8 @@ class ScatterDiagramFatigue:
             hs = float(row["Hs"])
             tp = float(row["Tp"])
             prob = float(row["probability"])
+            if prob == 0:
+                continue
             key = (hs, tp)
 
             if key not in tension_per_seastate_kN:
@@ -569,8 +608,10 @@ class ScatterDiagramFatigue:
             duration_s = _positive(duration_s, "history_duration_s")
 
             line_tensions = tension_per_seastate_kN[key]
+            if not line_tensions or (weighted and line_tensions.keys() != weighted.keys()):
+                raise ValueError("Every occupied sea state must cover the same lines")
             for line_name, tension in line_tensions.items():
-                ranges_kN, counts = self._rf.count_cycles(tension)
+                ranges_kN, counts = self._rf.repeated_cycles(tension)
                 damage = history_damage(curve, area_mm2, ranges_kN, counts)
                 weighted[line_name] = weighted.get(line_name, 0.0) + (
                     prob * damage * design_life_s / duration_s
@@ -778,7 +819,7 @@ def compute_fatigue_life(
     rf = RainflowFatigue()
     damages: Dict[str, float] = {}
     for line_name, tension in line_tensions.items():
-        ranges_kN, counts = rf.count_cycles(tension)
+        ranges_kN, counts = rf.repeated_cycles(tension)
         history = history_damage(curve, area_mm2, ranges_kN, counts)
         damages[line_name] = history * design_life_s / duration_s
 

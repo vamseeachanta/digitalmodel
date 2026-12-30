@@ -38,5 +38,15 @@
     "change": "Rebinds the reviewed source revision to main commit 6fb22c38 (the squash merge of #8848), which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit that the squash merge left off main. No reported value changes. F2 stays open.",
     "date": "2026-12-27",
     "revision": "H"
+  },
+  {
+    "change": "Repeated histories now close at the largest peak. The H6 histories already contain whole cycles, so both damage values are unchanged. The CSV readers reject duplicate headers and line names. The scatter calculation rejects incomplete line coverage and invalid probabilities. Revision 34b455f6 contains the updated fatigue reader and all other sources bound by this report.",
+    "date": "2026-12-27",
+    "revision": "I"
+  },
+  {
+    "change": "The repeated-history calculation now rejects any masked tension sample before counting cycles. Both H6 histories are fully observed and their damage values are unchanged. Revision 9c28e464 contains the source files for this report.",
+    "date": "2026-12-28",
+    "revision": "J"
   }
 ]

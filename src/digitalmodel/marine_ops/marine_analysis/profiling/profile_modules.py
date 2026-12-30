@@ -5,9 +5,9 @@ Comprehensive profiling tool that analyzes runtime, memory usage, and
 bottlenecks across all Phase 1 and Phase 2 modules.
 
 Usage:
-    python scripts/profile_marine_modules.py --module all
-    python scripts/profile_marine_modules.py --module wave_spectra
-    python scripts/profile_marine_modules.py --output outputs/profiling
+    python -m digitalmodel.marine_ops.marine_analysis.profiling.profile_modules --module all
+    python -m digitalmodel.marine_ops.marine_analysis.profiling.profile_modules --module wave_spectra
+    python -m digitalmodel.marine_ops.marine_analysis.profiling.profile_modules --output outputs/profiling
 
 Generates:
 - cProfile profiling data
@@ -18,6 +18,9 @@ Generates:
 """
 
 import time
+import re
+import math
+from uuid import uuid4
 import cProfile
 import pstats
 import io
@@ -43,12 +46,13 @@ except ImportError:
         import psutil
         import os
         process = psutil.Process(os.getpid())
-        mem_before = process.memory_info().rss / 1024 / 1024  # MB
+        mem_before = process.memory_info().rss / 1024 / 1024  # MiB
         func()
-        mem_after = process.memory_info().rss / 1024 / 1024  # MB
+        mem_after = process.memory_info().rss / 1024 / 1024  # MiB
         return max(mem_after, mem_before)
 
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     OCIMFDatabase, EnvironmentalForces, EnvironmentalConditions,
@@ -74,9 +78,46 @@ class PerformanceMetrics:
     meets_target: bool
     speedup_factor: float = 1.0
 
+    def __post_init__(self):
+        self.meets_target = timing_status(asdict(self))
+
     def to_dict(self) -> Dict:
         """Convert to dictionary."""
         return asdict(self)
+
+
+def timing_status(row):
+    """Use the profiler's strict time limit even when a saved flag is stale."""
+    if type(row.get("meets_target")) is not bool:
+        raise ValueError("meets_target must be boolean")
+    for key in ("execution_time_ms", "target_time_ms", "memory_usage_mb"):
+        value = row.get(key)
+        if type(value) not in (float, int) or not math.isfinite(value) or value < 0:
+            raise ValueError(f"Invalid measurement for {key}")
+    if row["target_time_ms"] == 0:
+        raise ValueError("Expected a positive target_time_ms")
+    return not within_limit(row["target_time_ms"], row["execution_time_ms"])
+
+
+def summarize(rows):
+    """Validate and refresh both the individual and aggregate verdicts."""
+    modules = {}
+    for row in rows:
+        row["meets_target"] = timing_status(row)
+        group = modules.setdefault(row["module_name"], {
+            "tests": 0, "passed": 0, "avg_time_ms": 0, "total_memory_mb": 0,
+        })
+        group["tests"] += 1
+        group["passed"] += row["meets_target"]
+        group["avg_time_ms"] += row["execution_time_ms"]
+        group["total_memory_mb"] += row["memory_usage_mb"]
+    for group in modules.values():
+        group["avg_time_ms"] /= group["tests"]
+        group["total_memory_mb"] /= group["tests"]
+    total = len(rows)
+    passed = sum(row["meets_target"] for row in rows)
+    return dict(total_tests=total, passed=passed, failed=total - passed,
+                pass_rate=100 * passed / total if total else 0, by_module=modules)
 
 
 class PerformanceProfiler:
@@ -99,7 +140,7 @@ class PerformanceProfiler:
         (self.output_dir / "charts").mkdir(exist_ok=True)
 
         self.metrics: List[PerformanceMetrics] = []
-        self.timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self.timestamp = datetime.now().strftime("%Y%m%d_%H%M%S") + "_" + uuid4().hex
 
         # Setup test data
         self._setup_test_data()
@@ -161,7 +202,7 @@ class PerformanceProfiler:
 
         # Target: <10ms
         target_ms = 10.0
-        meets_target = avg_time_ms < target_ms
+        meets_target = not within_limit(target_ms, avg_time_ms)
 
         metrics = PerformanceMetrics(
             module_name="wave_spectra",
@@ -176,7 +217,7 @@ class PerformanceProfiler:
         )
 
         print(f"Average Time: {avg_time_ms:.3f} ms (Target: {target_ms} ms)")
-        print(f"Memory Usage: {peak_memory_mb:.2f} MB")
+        print(f"Memory Usage: {peak_memory_mb:.2f} MiB")
         print(f"Status: {'[PASS]' if meets_target else '[FAIL]'}")
 
         self.metrics.append(metrics)
@@ -228,7 +269,7 @@ class PerformanceProfiler:
 
         # Target: <1ms
         target_ms = 1.0
-        meets_target = avg_time_ms < target_ms
+        meets_target = not within_limit(target_ms, avg_time_ms)
 
         metrics = PerformanceMetrics(
             module_name="environmental_loading",
@@ -243,7 +284,7 @@ class PerformanceProfiler:
         )
 
         print(f"Average Time: {avg_time_ms:.6f} ms (Target: {target_ms} ms)")
-        print(f"Memory Usage: {peak_memory_mb:.2f} MB")
+        print(f"Memory Usage: {peak_memory_mb:.2f} MiB")
         status_text = "[PASS]" if meets_target else "[FAIL]"
         print(f"Status: {status_text}")
 
@@ -301,7 +342,7 @@ class PerformanceProfiler:
 
         # Target: <10ms per line
         target_ms = 10.0
-        meets_target = avg_time_ms < target_ms
+        meets_target = not within_limit(target_ms, avg_time_ms)
 
         metrics = PerformanceMetrics(
             module_name="catenary",
@@ -316,7 +357,7 @@ class PerformanceProfiler:
         )
 
         print(f"Average Time: {avg_time_ms:.3f} ms (Target: {target_ms} ms)")
-        print(f"Memory Usage: {peak_memory_mb:.2f} MB")
+        print(f"Memory Usage: {peak_memory_mb:.2f} MiB")
         print(f"Status: {'[PASS]' if meets_target else '[FAIL]'}")
 
         self.metrics.append(metrics)
@@ -393,7 +434,7 @@ class PerformanceProfiler:
 
         # Target: <5ms
         target_ms = 5.0
-        meets_target = avg_time_ms < target_ms
+        meets_target = not within_limit(target_ms, avg_time_ms)
 
         metrics = PerformanceMetrics(
             module_name="hydrodynamic_coefficients",
@@ -408,7 +449,7 @@ class PerformanceProfiler:
         )
 
         print(f"Average Time: {avg_time_ms:.3f} ms (Target: {target_ms} ms)")
-        print(f"Memory Usage: {peak_memory_mb:.2f} MB")
+        print(f"Memory Usage: {peak_memory_mb:.2f} MiB")
         print(f"Status: {'[PASS]' if meets_target else '[FAIL]'}")
 
         self.metrics.append(metrics)
@@ -418,54 +459,22 @@ class PerformanceProfiler:
         """Save all metrics to JSON file."""
         metrics_file = self.output_dir / "metrics" / f"performance_metrics_{self.timestamp}.json"
 
+        rows = [m.to_dict() for m in self.metrics]
         data = {
             'timestamp': self.timestamp,
-            'metrics': [m.to_dict() for m in self.metrics],
-            'summary': self.generate_summary()
+            'metrics': rows,
+            'summary': summarize(rows),
+            'memory_unit': 'MiB'
         }
 
-        with open(metrics_file, 'w') as f:
+        with open(metrics_file, 'x', encoding='utf-8') as f:
             json.dump(data, f, indent=2)
 
         print(f"\n[OK] Metrics saved to: {metrics_file}")
 
     def generate_summary(self) -> Dict:
         """Generate performance summary."""
-        passed = sum(1 for m in self.metrics if m.meets_target)
-        total = len(self.metrics)
-
-        summary = {
-            'total_tests': total,
-            'passed': passed,
-            'failed': total - passed,
-            'pass_rate': passed / total * 100 if total > 0 else 0,
-            'by_module': {}
-        }
-
-        # Group by module
-        for metric in self.metrics:
-            module = metric.module_name
-            if module not in summary['by_module']:
-                summary['by_module'][module] = {
-                    'tests': 0,
-                    'passed': 0,
-                    'avg_time_ms': 0,
-                    'total_memory_mb': 0
-                }
-
-            summary['by_module'][module]['tests'] += 1
-            if metric.meets_target:
-                summary['by_module'][module]['passed'] += 1
-            summary['by_module'][module]['avg_time_ms'] += metric.execution_time_ms
-            summary['by_module'][module]['total_memory_mb'] += metric.memory_usage_mb
-
-        # Calculate averages
-        for module_data in summary['by_module'].values():
-            if module_data['tests'] > 0:
-                module_data['avg_time_ms'] /= module_data['tests']
-                module_data['total_memory_mb'] /= module_data['tests']
-
-        return summary
+        return summarize([m.to_dict() for m in self.metrics])
 
     def print_summary(self):
         """Print performance summary."""
@@ -484,7 +493,7 @@ class PerformanceProfiler:
             print(f"    Tests: {data['tests']}")
             print(f"    Passed: {data['passed']}")
             print(f"    Avg Time: {data['avg_time_ms']:.3f} ms")
-            print(f"    Avg Memory: {data['total_memory_mb']:.2f} MB")
+            print(f"    Avg Memory: {data['total_memory_mb']:.2f} MiB")
 
         print("\n" + "="*60)
 
@@ -516,9 +525,14 @@ def main(argv=None):
     parser.add_argument('--output', default='outputs/profiling',
                        help='Output directory for profiling results')
 
+    parser.add_argument('--run-id', help='Workflow identifier YYYYMMDD_HHMMSS_<UUID hex>')
     args = parser.parse_args(argv)
+    if args.run_id is not None and not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9a-f]{32}", args.run_id):
+        parser.error("Invalid workflow run identifier")
 
     profiler = PerformanceProfiler(output_dir=args.output)
+    if args.run_id is not None:
+        profiler.timestamp = args.run_id
 
     if args.module == 'all':
         profiler.run_all()

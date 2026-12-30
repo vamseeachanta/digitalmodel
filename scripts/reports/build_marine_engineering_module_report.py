@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="6fb22c388489d50bc812a6404687caeebd208884",
+    reviewed_revision="9c28e464d5388f5d2902fa2f1fb40c78843a6bad",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -67,7 +67,17 @@ SPEC = kit.ReportSpec(
              {"revision": "H", "date": "2026-12-27", "change":
               "Rebinds the reviewed source revision to main commit 6fb22c38 (the squash merge of #8848), "
               "which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit "
-              "that the squash merge left off main. No reported value changes. F2 stays open."}],
+              "that the squash merge left off main. No reported value changes. F2 stays open."},
+             {"revision": "I", "date": "2026-12-27", "change":
+              "Repeated histories now close at the largest peak. The H6 histories already "
+              "contain whole cycles, so both damage values are unchanged. The CSV readers reject "
+              "duplicate headers and line names. The scatter calculation rejects incomplete "
+              "line coverage and invalid probabilities. Revision 34b455f6 contains the "
+              "updated fatigue reader and all other sources bound by this report."},
+             {"revision": "J", "date": "2026-12-28", "change":
+              "The repeated-history calculation now rejects any masked tension sample before "
+              "counting cycles. Both H6 histories are fully observed and their damage values "
+              "are unchanged. Revision 9c28e464 contains the source files for this report."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"

@@ -46,8 +46,8 @@ def validate_excel_reference_case():
         length=1000,           # m
         horizontal_span=800,   # m
         vertical_span=100,     # m
-        weight_per_length=1962,  # N/m (76mm chain in water)
-        ea_stiffness=64e9      # N (studlink chain)
+        weight_per_length=1962,  # N/m, analytical fixture
+        ea_stiffness=64e9      # N, analytical fixture
     )
 
     print("\nInput Parameters:")
@@ -211,11 +211,15 @@ def test_physical_properties():
     # Test 4: Arc length between the endpoints, low point anywhere:
     # s = sqrt(Y^2 + (2a sinh(X/(2a)))^2); a*sinh(X/a) holds only with the low point at the anchor
     a = results.catenary_parameter
-    arc_length = np.hypot(params.vertical_span, 2.0 * a * np.sinh(params.horizontal_span / (2.0 * a)))
-    total_length = arc_length + results.elongation
-    length_ok = abs(total_length - params.length) / params.length < 1e-3
+    compliance = params.length / params.ea_stiffness
+    span = params.horizontal_span - results.horizontal_tension * compliance
+    rise = params.vertical_span - compliance * (
+        results.vertical_tension_fairlead - params.weight_per_length * params.length / 2
+    )
+    arc_length = np.hypot(rise, 2.0 * a * np.sinh(span / (2.0 * a)))
+    length_ok = abs(arc_length - params.length) / params.length < 1e-6
     tests_passed.append(length_ok)
-    print(f"4. Total Length (s + e = L):            {'✓ PASS' if length_ok else '✗ FAIL'}")
+    print(f"4. Unstretched arc length {arc_length:.6f} m: {'✓ PASS' if length_ok else '✗ FAIL'}")
 
     # Test 5: T = H cosh(u/a) is convex on the uniform u grid (an interior low point is allowed);
     # samples run anchor to fairlead, so the end samples must equal the end tensions
