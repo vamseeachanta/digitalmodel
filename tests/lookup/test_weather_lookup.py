@@ -422,3 +422,71 @@ def test_hourly_record_needs_one_complete_row_per_hour(tmp_path, row):
     path.write_text(f"time_utc,hs_m,tp_s\n2019-01-01T00:00,1,5\n{row}\n")
     with pytest.raises(ValueError, match="time_utc|tp_s"):
         wl.load_series(path)
+
+
+def test_equal_counts_can_hide_merged_windows_between_height_limits():
+    grid = {"hs_limit_m": [2, 2.5], "duration_h": [1, 3], "contingency_h": [0]}
+    table = wl.build_table("persistence_tool", grid, refine=False)
+    point = dict(hs_limit_m=2.05, duration_h=np.int32(3), contingency_h=np.int32(0))
+    # Count consecutive qualifying samples in the bundled three-hour excerpt.
+    hs = wl.load_series()[1][2080:2980:3]
+    edges = np.flatnonzero(np.diff(np.r_[False, np.array(hs) <= 2.05, False]))
+    lengths = 3 * (edges[1::2] - edges[::2])
+    assert lengths.tolist() == [3, 39, 12, 75, 27, 30, 30, 75, 42, 99]
+    direct = wl.tool_cell(**point)
+    for col in ("num_viable_windows", "num_windows"):
+        assert direct[col] == len(lengths) == 10
+        for limit in grid["hs_limit_m"]:
+            # At fixed Hs, either duration requires just one sample.
+            at_limit = wl.lookup_weather(table, [col], hs_limit_m=limit, duration_h=2, contingency_h=0)
+            assert at_limit.trusted and at_limit.values[col] == 12
+        result = wl.lookup_weather(table, [col], **point)
+        assert result.values[col] == pytest.approx(12)
+        assert not result.trusted and result.flag_boundary == [col]
+
+
+@pytest.mark.parametrize("axis,limits,point,endpoint_count,interior_count", [
+    ("tp_limit_s", [10, 21.05], dict(hs_limit_m=1.5, tp_limit_s=19.05, task_h=1, alpha=1), 241, 242),
+    ("alpha", [0.78, 0.8], dict(hs_limit_m=3, tp_limit_s=10, task_h=1, alpha=0.79), 460, 459),
+])
+def test_equal_access_counts_do_not_certify_interpolation(axis, limits, point, endpoint_count, interior_count):
+    grid = {k: [v] for k, v in point.items()}
+    grid[axis] = limits
+    table = wl.build_table("access", grid, refine=False)
+    direct = wl.access_cell(**point)
+    for col in ("window_count", "usable_window_count"):
+        assert [row[col] for row in table] == [endpoint_count, endpoint_count]
+        assert direct[col] == interior_count
+        result = wl.lookup_weather(table, [col], **point)
+        assert not result.trusted and result.flag_boundary == [col]
+
+
+@pytest.mark.parametrize("first,second", [
+    ("00:00", "01:00"),
+    ("2019-01-01", "2019-01-01T01:00"),
+    ("2018-12-31T23:00", "2019-01-01"),
+    ("2019-01-01T00:00:1", "2019-01-01T01:00:1"),
+])
+def test_hourly_record_requires_explicit_dates_and_times(tmp_path, first, second):
+    path = tmp_path / "hourly.csv"
+    path.write_text(f"time_utc,hs_m,tp_s\n{first},1,5\n{second},1,5\n")
+    with pytest.raises(ValueError, match="time_utc"):
+        wl.load_series(path)
+
+
+def test_lookup_weather_validates_point_and_column_types():
+    from datetime import datetime, timedelta
+
+    point = dict(hs_limit_m=np.int32(2), tp_limit_s=np.int32(10), task_h=np.int32(1), alpha=np.int32(1))
+    table = wl.build_table("access", {k: [v] for k, v in point.items()}, refine=False)
+    assert wl.lookup_weather(table, ["window_count"], **point).trusted
+    for bad in (False, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True), math.nan,
+                np.timedelta64(1, "h"), np.datetime64("2019-01-01"), timedelta(hours=1),
+                datetime(2019, 1, 1), 1 + 0j, "", None):
+        for axis in point:
+            with pytest.raises(ValueError, match=axis):
+                wl.lookup_weather(table, ["window_count"], **{**point, axis: bad})
+        with pytest.raises(ValueError, match="outputs"):
+            wl.lookup_weather(table, [bad], **point)
+    with pytest.raises(ValueError, match="outputs"):
+        wl.lookup_weather(table, False, **point)

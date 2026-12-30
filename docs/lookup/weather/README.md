@@ -60,6 +60,12 @@ Hs <= alpha × Hs limit and Tp <= Tp limit.
   to a fixed input are refused. Call the function if `result.trusted` is
   False, including outside the grid, across flag or scatter steps and where
   a requested value is missing.
+- Use the direct cell for window counts between Hs, Tp or alpha nodes.
+  Raising a limit can join runs or create new ones. Even equal endpoint
+  counts can hide a change, so the lookup lists the requested counts in
+  `flag_boundary` when the other checks pass. At fixed limits, equal counts
+  across task lengths remain valid because a longer task can only remove
+  qualifying runs.
 - Scatter tables: read at a node (a bin edge). Between edges the scatter value
   is constant. `op_dm_pct` (Tp limit) and `op_dm_hs_only_pct` are the Deckhand
   function, unrounded. `op_prob_pct` is `OperabilityInput` given probabilities.
@@ -150,6 +156,12 @@ gave the same result as the local server.
 
 ## Data and sources
 
+- `load_series(path)` reads the supplied CSV on every call. It requires
+  `time_utc`, `hs_m` and `tp_s`. Each timestamp must give a full date and
+  time (`YYYY-MM-DDTHH:MM` or a space in place of `T`, with optional seconds
+  and UTC offset). Times without an offset are UTC. Successive readings
+  must be one hour apart in UTC. Heights and periods must be finite and
+  positive. Leave a reading blank to record missing data.
 - **Series:** NDBC station 46042 (Monterey), historical
   standard meteorological data, 2019. WVHT is Hs, and DPD, the dominant
   period, is used as Tp. NDBC data are US Government work. The raw file is not
