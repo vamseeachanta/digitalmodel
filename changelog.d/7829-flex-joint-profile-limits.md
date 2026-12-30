@@ -1,0 +1,1 @@
+- The riser profile rejects non-monotone tapers, balances moments at small rotations and returns the limiting stiffness at zero rotation. The grid and joint table now check every input, including unused entries (#7829, follow-up to #7885).

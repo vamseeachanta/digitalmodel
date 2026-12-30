@@ -7,9 +7,12 @@ given in mm, kN, kNm, MPa and deg; the module works in SI (m, N, Pa, rad).
 from __future__ import annotations
 
 import math
+from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 
+from digitalmodel.riser import flex_joint_profile
 from digitalmodel.riser.flex_joint_profile import (
     march_grid,
     static_dynamic_joint_rotation,
@@ -33,12 +36,21 @@ GEOM = {
 }
 TENSION = {1: 1500e3, 2: 2500e3, 3: 2000e3}
 E = 207000e6
+CASE1 = dict(**GEOM[1], E=E, T=TENSION[1], k_fj=30 * KNM_PER_DEG,
+             theta=6 * DEG, steps=STEPS)
+BAD_VALUES = (
+    True, np.bool_(False), np.ma.masked, math.nan, math.inf, None,
+    timedelta(days=1), datetime(2026, 1, 1), np.timedelta64(1, "D"),
+    np.datetime64("2026-01-01"), 1 + 0j, "1.2 m", "1",
+)
 
 LINEAR = [
     # case, k_fj, theta, z_N, K_inf, K_sj, theta_fj, phi_0, M_0, M_L, phi_L, phi_N
     (1, 30, 6, 13080, 97.916847, 117.417558, 4.778979, 1.221021, 143.369357, 67.980585, 0.694284, 0.046890659),
     (2, 50, 8, 13080, 204.104257, 243.991476, 6.639416, 1.360584, 331.970817, 148.686747, 0.728498, 0.104572284),
-    (3, 1e6, 2, 13060, 117.164143, 142.332852, 0.000285, 1.999715, 284.625193, 142.947002, 1.220104, 0.052488518),
+    # The near-rigid joint needs M_0 / k_fj before rounding the angle to six decimals.
+    (3, 1e6, 2, 13060, 117.164143, 142.332852, 284.625193 / 1e6, 1.999715,
+     284.625193, 142.947002, 1.220104, 0.052488518),
 ]
 
 
@@ -53,6 +65,27 @@ def test_grid_has_306_nodes_and_hits_taper_ends(case):
     assert all(b > a for a, b in zip(z, z[1:]))
 
 
+@pytest.mark.parametrize("name", ["L1", "L", "steps", "counts"])
+def test_grid_refuses_invalid_inputs(name):
+    grid = dict(L1=0.3, L=3, steps=STEPS, counts=(80, 121, 104))
+    for value in BAD_VALUES:
+        if name in ("steps", "counts"):
+            value = (*grid[name][:2], value)
+        with pytest.raises((TypeError, ValueError), match=name):
+            march_grid(**(grid | {name: value}))
+
+
+def test_grid_requires_vectors_and_integer_counts():
+    with pytest.raises(ValueError, match="steps"):
+        march_grid(0.3, 3, np.full(3, np.nan))
+    with pytest.raises(ValueError, match="steps"):
+        march_grid(0.3, 3, np.array(STEPS)[:, None])
+    with pytest.raises(ValueError, match="counts"):
+        march_grid(0.3, 3, STEPS, counts=(80, 121, 0.5))
+    with pytest.raises(ValueError, match="reach"):
+        stress_joint_profile(**CASE1, counts=(1, 1, 1))
+
+
 @pytest.mark.parametrize("row", LINEAR, ids=["case1", "case2", "case3"])
 def test_linear_joint_golden(row):
     case, k_fj, theta, z_n, k_inf, k_sj, theta_fj, phi0, m0, m_l, phi_l, phi_n = row
@@ -61,7 +94,7 @@ def test_linear_joint_golden(row):
     assert r.z[-1] * 1e3 == pytest.approx(z_n, rel=1e-9)
     assert r.far_end_stiffness / KNM_PER_DEG == pytest.approx(k_inf, rel=1e-6)
     assert r.stress_joint_stiffness / KNM_PER_DEG == pytest.approx(k_sj, rel=1e-6)
-    assert r.joint_rotation / DEG == pytest.approx(theta_fj, rel=1e-6, abs=5e-7)
+    assert r.joint_rotation / DEG == pytest.approx(theta_fj, rel=1e-6)
     assert r.top_rotation / DEG == pytest.approx(phi0, rel=2e-6)
     assert r.top_moment / 1e3 == pytest.approx(m0, rel=1e-6)
     assert r.moment_at_taper_end / 1e3 == pytest.approx(m_l, rel=1e-6)
@@ -91,6 +124,49 @@ TABLE_DEG = [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 3, 4, 6, 8, 10, 12, 15]
 def _table(k_ref, alpha):
     ks = [round(k_ref * (th / 0.01) ** (-alpha), 4) for th in TABLE_DEG]
     return [th * DEG for th in TABLE_DEG], [k * KNM_PER_DEG for k in ks]
+
+
+SPLIT = dict(**GEOM[1], E=E, T=TENSION[1], k_0=40 * KNM_PER_DEG,
+             theta_s=5 * DEG, theta_d=3 * DEG, steps=STEPS,
+             rotations=(0, DEG, 2 * DEG, 4 * DEG), stiffnesses=(40 * KNM_PER_DEG,) * 4,
+             riser_stiffness=117 * KNM_PER_DEG)
+
+
+@pytest.mark.parametrize("name", [
+    "k_0", "theta_s", "theta_d", "riser_stiffness", "pre_run_joint_stiffness", "max_iterations",
+])
+def test_split_refuses_invalid_scalars_even_with_explicit_stiffness(name):
+    for value in BAD_VALUES:
+        with pytest.raises((TypeError, ValueError), match=name):
+            static_dynamic_joint_rotation(**(SPLIT | {name: value}))
+
+
+@pytest.mark.parametrize("name", ["rotations", "stiffnesses"])
+def test_split_checks_whole_table_including_unused_knots(name):
+    column = SPLIT[name]
+    for value in BAD_VALUES:
+        with pytest.raises(ValueError, match=name):
+            static_dynamic_joint_rotation(**(SPLIT | {name: (column[0], value, *column[2:])}))
+    for values in (np.full(4, np.nan), np.ma.masked_all(4), np.array(column)[:, None]):
+        with pytest.raises(ValueError, match=name):
+            static_dynamic_joint_rotation(**(SPLIT | {name: values}))
+
+
+def test_split_refuses_undefined_secant_with_two_zero_amplitudes():
+    with pytest.raises(ValueError, match="theta_s.*theta_d"):
+        static_dynamic_joint_rotation(**(SPLIT | {"theta_s": 0, "theta_d": 0}))
+
+
+def test_numpy_integers_preserve_decreasing_stiffness_interpolation():
+    # At the midpoint k equals k_0, so the correction factor is exactly one.
+    r = static_dynamic_joint_rotation(**(SPLIT | dict(
+        E=np.int64(E), T=np.int32(TENSION[1]), counts=np.array([80, 121, 104], dtype=np.int32),
+        theta_s=np.int32(0), theta_d=DEG, k_0=np.int64(2_000_000),
+        rotations=[0, 2 * DEG], stiffnesses=np.array([3_000_000, 1_000_000], dtype=np.uint64),
+        max_iterations=np.int32(1),
+    )))
+    assert r.dynamic_stiffness == pytest.approx(2_000_000)
+    assert r.joint_moment == pytest.approx(2_000_000 * DEG)
 
 
 @pytest.mark.parametrize("row", NONLINEAR, ids=["case4", "case5"])
@@ -144,11 +220,57 @@ def test_dynamic_rotation_outside_table_raises():
                                       rotations=rot, stiffnesses=stiff, steps=STEPS)
 
 
-def test_linear_joint_matches_series_share():
-    r = stress_joint_profile(**GEOM[1], E=E, T=TENSION[1], k_fj=30 * KNM_PER_DEG,
-                             theta=6 * DEG, steps=STEPS)
-    share = 6 * DEG / (1 + 30 * KNM_PER_DEG / r.stress_joint_stiffness)
-    assert r.joint_rotation == pytest.approx(share, rel=1e-9)
+def test_case1_monotone_taper_includes_limit():
+    # #7829: zero wall slope at L gives k_max = (t_top - t) / (L - L1)^2.
+    limit = (0.035 - 0.020) / (3.0 - 0.3) ** 2
+    assert stress_joint_profile(**(CASE1 | {"k": limit})).top_moment > 0
+    for k in (0.03, math.nextafter(limit, math.inf), -limit):
+        with pytest.raises(ValueError, match="k"):
+            stress_joint_profile(**(CASE1 | {"k": k}))
+
+
+@pytest.mark.parametrize("name", ["D", "t", "t_top", "L1", "L", "k", "E", "T", "k_fj", "theta"])
+def test_profile_refuses_invalid_scalars(name):
+    for value in BAD_VALUES:
+        with pytest.raises((TypeError, ValueError), match=name):
+            stress_joint_profile(**(CASE1 | {name: value}))
+
+
+# Linearise the #7829 step in mm and kN with unit rotation at each lower
+# node. For R = M/phi, a = h/(EI_1 + EI_2), m = R + T*h*(1 + a*R),
+# the next R is m/(1 + a*(R + m)). Start at sqrt(EI_N*T) and take 305 steps.
+CASE1_LIMIT_K = 117.42036203367243  # kNm/deg
+
+
+@pytest.mark.parametrize("degrees", [6, 1e-3, 1e-9, -1e-9, 1e-12, 1e-200])
+def test_linear_joint_matches_series_share(degrees):
+    theta = degrees * DEG
+    r = stress_joint_profile(**(CASE1 | {"theta": theta}))
+    share = theta / (1 + CASE1["k_fj"] / r.stress_joint_stiffness)
+    assert r.top_moment / 1e3 == pytest.approx(30 * share / DEG, rel=1e-9, abs=0)
+    assert r.joint_rotation == pytest.approx(share, rel=1e-9, abs=0)
+    assert r.residual < min(1e-9 * DEG, 1e-9 * abs(theta))
+    if abs(degrees) <= 1e-9:
+        assert r.stress_joint_stiffness / KNM_PER_DEG == pytest.approx(CASE1_LIMIT_K, rel=1e-12)
+
+
+def test_zero_rotation_returns_limiting_stiffness_and_unloaded_profile():
+    r = stress_joint_profile(**(CASE1 | {"theta": 0}))
+    assert r.stress_joint_stiffness / KNM_PER_DEG == pytest.approx(CASE1_LIMIT_K, rel=1e-12)
+    assert r.joint_rotation == r.top_rotation == r.residual == r.top_moment == 0
+    assert r.rotation_at_taper_end == r.moment_at_taper_end == 0
+    assert r.moment == r.phi == r.shear == (0.0,) * len(r.z)
+
+
+def test_documented_derivatives_follow_downward_depth():
+    r = stress_joint_profile(**CASE1)
+    # Case 1 has positive shear and moment. Both slopes are negative going down.
+    for i in range(1, len(r.z)):
+        assert r.z[i] > r.z[i - 1]
+        assert 0 < r.moment[i] < r.moment[i - 1]
+        assert 0 < r.phi[i] < r.phi[i - 1]
+    assert "dM/dz = -T sin(phi)" in flex_joint_profile.__doc__
+    assert "dphi/dz = -M / (E I)" in flex_joint_profile.__doc__
 
 
 def test_short_far_end_warns():
