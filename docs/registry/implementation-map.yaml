@@ -30419,17 +30419,17 @@ rejected_candidates:
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: &a3c32e7066b src/digitalmodel/hydrodynamics/diffraction/aqwa_deck_basis.py
   symbol: AqwaBasis.describe
-  line: 87
+  line: 89
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *a3c32e7066b
   symbol: read_aqwa_basis
-  line: 322
+  line: 324
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a3c32e7066b
   symbol: read_aqwa_basis
-  line: 322
+  line: 324
   reason: *a3f2430ac9e
   families: [*a453a1f09d6]
 - path: *af596d56e68
@@ -40323,7 +40323,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a3c32e7066b
   symbol: AqwaBasis
-  line: 43
+  line: 45
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -54848,7 +54848,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a3c32e7066b
   symbol: AqwaBasis
-  line: 43
+  line: 45
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
