@@ -355,6 +355,8 @@ def _reduced_smts(smts_psi: float, temperature_c, smts_derating_psi) -> float:
     """f_u = SMTS - f_u,temp, DNV-RP-F101 (2010) Sec. 2.6."""
     if temperature_c is not None and not _is_finite_number(temperature_c):
         raise ValueError(f"temperature_c={temperature_c!r} must be finite when given.")
+    if temperature_c is not None and temperature_c < -273.15:
+        raise ValueError("temperature_c cannot be below absolute zero (-273.15 degC).")
     if smts_derating_psi is None:
         if temperature_c is not None and temperature_c > DERATING_START_C:
             raise ValueError(
@@ -421,7 +423,8 @@ def dnv_f101_single_defect(
     _validate(D, t, d, L)
     _validate_strength_and_demand(smts_psi, maop_psi)
     f_u = _reduced_smts(smts_psi, temperature_c, smts_derating_psi)
-    dt = d / t
+    t = float(t)  # Promote before both d/t and the intact pressure product.
+    dt = float(d) / t
     Q = length_correction_factor(D, t, L)
     p_cap = _capacity(t, f_u, D, dt, Q)
     f2_basis = None
@@ -565,7 +568,8 @@ def dnv_f101_psf(
     if epsilon_d is not None and not _finite_in(epsilon_d, 0.0, math.inf):
         raise ValueError(f"epsilon_d={epsilon_d!r} must be finite and >= 0.")
     f_u = smts_psi
-    dt = d / t
+    t = float(t)
+    dt = float(d) / t
     from_table = [
         name for name, value in
         (("gamma_m", gamma_m), ("gamma_d", gamma_d), ("epsilon_d", epsilon_d))
@@ -688,6 +692,7 @@ def dnv_f101_interacting(
     Args:
         defects: list of ``(position_in, length_in, depth_in)`` tuples, where
             ``position_in`` is the axial start coordinate of each defect.
+            Axial intervals may touch but must not overlap.
         usage_factor: deprecated total F alias, as for
             :func:`dnv_f101_single_defect`. Omitted or None uses the legacy
             default F = 0.72 without a deprecation warning; an explicit numeric
@@ -736,6 +741,10 @@ def dnv_f101_interacting(
     lengths = np.array([it[1] for it in items], dtype=float)
     depths = np.array([it[2] for it in items], dtype=float)
     ends = starts + lengths
+    # The area sum counts each interval in full. Allow one rounding step
+    # at a shared endpoint (e.g. 0.1 + 0.2 versus 0.3).
+    if np.any(starts[1:] < np.nextafter(ends[:-1], -np.inf)):
+        raise ValueError("Axial defect intervals overlap; supply disjoint intervals.")
     limit = interaction_spacing_limit(D, t)
 
     candidates: List[dict] = []

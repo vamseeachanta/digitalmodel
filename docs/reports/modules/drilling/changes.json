@@ -53,5 +53,10 @@
     "change": "Part fix of F6: WellboreHydraulics takes an optional measured_depth (flow length along the hole, at least tvd, default tvd) and pressure_drop_annulus multiplies the friction gradient by it; ECD still divides by TVD. The vertical results H8 are unchanged. The flow-regime check and the 120 ft/min cleaning velocity stay open.",
     "date": "2026-12-29",
     "revision": "J"
+  },
+  {
+    "change": "Fix F9 in dual_gradient: the open-hole grid began one step below the mud line and kept only the supplied profile depths at or below that point, so a pore or fracture point inside the first step was never screened. Supplied depths below the mud line are now on the grid. The rest of dual_gradient stays under F3.",
+    "date": "2026-12-30",
+    "revision": "K"
   }
 ]

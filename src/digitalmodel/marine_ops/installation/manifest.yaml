@@ -102,3 +102,9 @@ functions:
     description: "Compare peak product bending stress in the J-tube bends with a declared allowable"
     inputs: [result, allowable_bending_stress_mpa]
     outputs: [status, utilisation]
+  - name: screen_lift_cases
+    clause: "DNV-RP-H103 (February 2014) §4.4.3.3 for the default slack margin"
+    equation: "T_min >= slack_ratio * T_static"
+    description: "Screen each item against its supplied static tension and stop at the first failed or missing sea state"
+    inputs: [cases, statics, limits, hs_floor, slack_ratio, group_by]
+    outputs: [LiftScreenResult]
