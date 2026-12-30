@@ -297,6 +297,30 @@ def test_open_box_keeps_registered_user_material():
     assert section["dimensions"] == dimensions
 
 
+@pytest.mark.parametrize("target, kind", [
+    ("EBEAM_B31", "B31"), ("EBEAM_B32", "B32"), ("custom", "B32"),
+])
+@pytest.mark.parametrize("last_wall", [.005, 0.])
+def test_box_requires_b32r_before_writing(tmp_path, target, kind, last_wall):
+    writer = mixed_writer()
+    writer.add_element_set("CUSTOM", [np.int32(1)])
+    writer.add_beam_section(target, "MAT", " b ox ", (.1, .2, .005, .005, .005, last_wall))
+    assert_rejected(writer, tmp_path, f"BOX.*{target}.*requires B32R.*{kind}")
+
+
+@pytest.mark.parametrize("ids, reason", [
+    ([], "nonempty"), ([np.int32(1), 0], "beam-only.*C3D4"),
+    ([1, 3], "requires B32R.*B31"), ([1, 5], "exported.*ID"),
+    ([1, np.timedelta64(1, "s")], "exported.*ID"), ([np.nan], "exported.*ID"),
+    (np.ma.masked_all(2, dtype=np.int32), "exported.*ID"),
+])
+def test_box_checks_resolved_members_before_writing(tmp_path, ids, reason):
+    writer = mixed_writer()
+    writer.add_element_set("custom", ids)
+    writer.add_beam_section("CUSTOM", "MAT", "BOX", (.1, .2, .005, .005, .005, 0.))
+    assert_rejected(writer, tmp_path, f"BOX.*CUSTOM.*{reason}")
+
+
 @pytest.mark.parametrize("open_wall", [None, 0, 1, 2, 3])
 def test_box_serializes_closed_or_one_open_wall(tmp_path, open_wall):
     # CalculiX 2.24 §6.3.2 permits a U or C profile.

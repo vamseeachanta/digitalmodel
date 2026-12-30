@@ -1,26 +1,27 @@
-"""Offline beam compatibility policy approved in issue #1676 (13 Nov 2026).
+"""Offline beam compatibility checks for CalculiX decks.
 
-CIRC/B31 follows the issue's observed CalculiX v2.21 rejection. It is a
-requested policy, not a universal prohibition established by the 2.22 manual.
-PIPE/B32R follows the approved review's inference from manual 2.22 section 6.3:
-general sections expand to C3D20R, the B32R expansion. This is an inference,
-not a direct normative element restriction or a new solver verification.
+CIRC/B31 follows the v2.21 rejection recorded in issue #1676.
+The CalculiX input reader checks every PIPE and BOX member for B32R
+before assigning the section (src/beamgeneralsections.f, lines 195–207).
 """
 
 from numbers import Integral
 
+from digitalmodel.common.validate import non_negative_values
+
 
 def validate_beam_sections(elements, element_sets, sections, *,
                            element_type_map, beam_types, shell_types):
-    """Validate CIRC/PIPE targets without changing mesh or writer state.
+    """Check normalized writer sections against the exported mesh and type map.
 
-    IDs are global zero-based indices counting only exported element groups.
+    CIRC requires B32 or B32R. PIPE and BOX require B32R. Each target must
+    resolve to a nonempty set of global zero-based integer IDs in the export.
     Names are case-insensitive, matching CalculiX: repeated explicit sets and
     generated sets of the same name form a union, including case variants.
     Retain raw IDs until validation: True and 1.0 compare equal to integer 1.
-    Other section shapes retain the writer's existing behavior.
+    RECT retains the writer's existing behavior.
     """
-    restricted = [s for s in sections if s["section_type"] in {"CIRC", "PIPE"}]
+    restricted = [s for s in sections if s["section_type"] != "RECT"]
     if not restricted:
         return
 
@@ -47,9 +48,9 @@ def validate_beam_sections(elements, element_sets, sections, *,
         ids = groups.get(target.upper(), [])
         if not ids:
             raise ValueError(f"{context} requires a nonempty resolved element set")
+        non_negative_values(f"{context}: exported element IDs", ids)
         for eid in ids:
-            if (not isinstance(eid, Integral) or isinstance(eid, bool)
-                    or eid < 0 or eid >= len(kinds)):
+            if not isinstance(eid, Integral) or eid >= len(kinds):
                 raise ValueError(
                     f"{context}: invalid exported element ID {eid!r}; "
                     "require an integer global zero-based index into the exported mesh"
@@ -66,9 +67,8 @@ def validate_beam_sections(elements, element_sets, sections, *,
                 "Issue #1676 policy follows recorded CalculiX v2.21 CIRC/B31 rejection; "
                 "writer documentation baseline is 2.22"
             )
-        if shape == "PIPE" and exported != {"B32R"}:
+        if shape in {"PIPE", "BOX"} and exported != {"B32R"}:
             raise ValueError(
                 f"{context} requires B32R; found exported type(s): {found}. "
-                "Use quadratic beams with quadratic_beam_type='B32R'. Issue #1676 policy follows the "
-                "approved review's inference from CalculiX 2.22 section 6.3"
+                "Use quadratic beams with quadratic_beam_type='B32R'."
             )

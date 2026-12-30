@@ -80,7 +80,7 @@ class INPWriter:
     "gmsh", B32 and B32R rows (start, end, midpoint) are validated and reordered
     only during serialization; caller arrays and other element types are unchanged.
     ``quadratic_beam_type`` names the CalculiX element written for "Line 3":
-    "B32" (default) or the reduced-integration "B32R" that PIPE sections need.
+    "B32" (default) or the reduced-integration "B32R" required for PIPE and BOX.
 
     Element groups without a CalculiX mapping make ``write`` fail (#2080).
     A caller that deliberately drops a group, such as boundary triangles of a
@@ -289,8 +289,8 @@ class INPWriter:
         PIPE retains outer radius and wall thickness. Issue #1676's approved
         review cites CalculiX 2.22 sections 6.2 and 7.3 for these dimensions.
         At write time, CIRC requires B32 or B32R under the issue's recorded v2.21
-        compatibility policy. PIPE requires B32R: construct the writer with
-        quadratic_beam_type="B32R" and quadratic beam elements.
+        compatibility policy. PIPE and BOX require a nonempty set of B32R
+        elements. Use quadratic beams with quadratic_beam_type="B32R".
 
         CalculiX 2.24 §§6.3.2, 6.3.3 and 7.3 define BOX and GENERAL. GENERAL
         requires U1 with I12 = 0, so this B31/B32/B32R writer rejects it.
