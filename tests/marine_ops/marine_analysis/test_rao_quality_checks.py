@@ -497,3 +497,50 @@ class TestIntegrationWithRealData:
 
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])
+
+
+def _ship_quality(entry, **units):
+    vessel = dict(units, Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
+    return RAODataValidators().validate_displacement_rao_quality(
+        {"VesselTypes": [vessel]}, vessel_type=VesselType.SHIP
+    )
+
+
+@pytest.mark.parametrize("angle,lag", [(45, 180), (135, 0)])
+def test_oblique_ship_yaw(angle, lag):
+    # Orcina RAO quality checks, slender ship limit |sin(2 beta)| / 2.
+    for amplitude, status in [(0, "FAIL"), (0.5, "PASS")]:
+        row = [60] + [0, 0] * 5 + [amplitude, lag]
+        report = _ship_quality({"RAODirection": angle, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]})
+        yaw = next(c for c in report.phase_checks if c.dof == "yaw")
+        assert yaw.expected_amplitude == pytest.approx(0.5)
+        assert yaw.expected_phase == lag
+        assert yaw.status == status
+
+
+@pytest.mark.parametrize("missing", [None, np.nan, np.inf])
+def test_missing_resonance_sample_invalidates_quality(missing):
+    report = _ship_quality(dict(Period=[5, 25, 16], Amplitude=[.2, 1, missing], Phase=[0]*3))
+    assert not report.validation.is_valid
+    assert report.overall_status != "PASS"
+    assert not report.peak_checks
+
+
+@pytest.mark.parametrize("axis,scale", [("frequency (Hz)", 1), ("frequency (rad/s)", 2*np.pi)])
+def test_frequency_peak_in_seconds(axis, scale):
+    # T = 1/f = 2 pi / omega. Keep the heave observation paired with its coordinate.
+    report = _ship_quality(
+        dict(Period=[scale*f for f in [.04, .10, .20]], Amplitude=[1, 1.6, .2], Phase=[0]*3),
+        WavesReferredToBy=axis,
+    )
+    assert report.peak_checks[0].peak_period == pytest.approx(10)
+    assert report.overall_status == "PASS"
+
+
+def test_radian_phase_in_degrees():
+    row = [25] + [0, 0]*2 + [1, np.pi/2] + [0, 0]*3
+    report = _ship_quality({"RAOPeriodOrFrequency, RAOSurgeAmp": [row]},
+                           RAOPhaseUnitsConvention="radians")
+    heave = next(c for c in report.phase_checks if c.dof == "heave")
+    assert heave.actual_phase == pytest.approx(90)
+    assert heave.status == "FAIL"

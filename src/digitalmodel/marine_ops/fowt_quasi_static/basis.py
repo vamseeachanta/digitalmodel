@@ -26,7 +26,8 @@ def parallel_axis(mass: float, center: Any) -> np.ndarray:
 def aggregate(basis: dict, reading: str) -> dict:
     """Aggregate platform, distributed tower and RNA at still water level."""
     system = basis["system"]
-    tower = np.asarray(system["tower_table"]["value"])
+    tower = np.asarray(system["tower_table"]["value"], dtype=float)
+    finite_all("tower_table", tower[:, [0, 3, 4]].ravel())
     nodes, weights = np.polynomial.legendre.leggauss(3)
     tower_integrals = np.zeros(4)
     for left, right in zip(tower[:-1], tower[1:]):

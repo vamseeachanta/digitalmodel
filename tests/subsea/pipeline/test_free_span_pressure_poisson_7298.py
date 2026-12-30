@@ -62,3 +62,46 @@ def test_pressure_term_lowers_the_sag_of_the_tensioned_span():
     without = span_cases.predicted_statics(spec)
     assert with_term["effective_tension_n"] > without["effective_tension_n"]
     assert with_term["midspan_sag_m"] < without["midspan_sag_m"]
+
+
+def test_dry_span_rejected_in_writer_and_statics():
+    with pytest.raises(ValueError, match="submerged"):
+        span_cases.expand_cases(
+            pipes=[{"name": "p12", "od_m": OD, "wt_m": 0.0159}], span_lengths_m=[40],
+            gaps_m=[3], current_velocities_ms=[0], water_depth_m=1)
+    case, spec = _spec(gap=3.0)
+    case["environment"]["water_depth_m"] = 1.0
+    spec["environment"]["water"]["depth"] = 1.0
+    with pytest.raises(ValueError, match="submerged"):
+        span_cases.to_modular_spec(case, bridge=BRIDGE)
+    with pytest.raises(ValueError, match="submerged"):
+        span_cases.predicted_statics(spec)
+
+
+def test_crown_at_surface_is_fully_submerged():
+    case, _ = _spec()
+    case["environment"]["water_depth_m"] = 0.5 + OD
+    spec = span_cases.to_modular_spec(case, bridge=BRIDGE)
+    # At the crown boundary the centreline pressure head is one radius.
+    term = 0.4 * 1025 * G * (OD / 2) * math.pi * OD**2 / 4
+    assert span_cases.predicted_statics(spec)["pressure_poisson_term_n"] == pytest.approx(term)
+
+
+@pytest.mark.parametrize("nu", [0.51, -0.01, math.nan, math.inf])
+def test_poisson_ratio_matches_riser_schema(nu):
+    case, spec = _spec()
+    with pytest.raises(ValueError, match="poisson_ratio"):
+        span_cases.to_modular_spec(case, bridge=dict(BRIDGE, poisson_ratio=nu))
+    spec["riser"]["line_types"][0]["poisson_ratio"] = nu
+    with pytest.raises(ValueError, match="poisson_ratio"):
+        span_cases.predicted_statics(spec)
+
+
+def test_pressure_alone_offsets_case_force_only_before_sag():
+    _, spec = _spec(force=0.0)
+    out = span_cases.predicted_statics(spec)
+    assert out["axial_force_n"] == pytest.approx(410_415.97, abs=0.01)
+    assert out["effective_tension_n"] == pytest.approx(443_326.27, abs=0.01)
+    assert any("before sag" in gap and "external-pressure" in gap
+               for gap in span_cases.MODULAR_BRIDGE_GAPS)
+    assert "EA eps = EA (L / L0 - 1)" in span_cases.predicted_statics.__doc__

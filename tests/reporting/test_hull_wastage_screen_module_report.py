@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.hull_wastage_screen.screen import assess
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_hull_wastage_screen_module_report.py"
 REPORT = ROOT / "docs/reports/modules/hull_wastage_screen"
@@ -495,3 +497,37 @@ def test_workflow_retention_is_sequential_only():
     assert "sequential calls" in text
     assert "Concurrent writers require separate output folders" in text
     assert "exclusive file creation" in text
+
+
+def test_column_reaches_unity_before_tripping():
+    check = assess(builder().stiffened_case(74.76140619307833))["checks"]["buckling"]
+    assert check["column_utilization"] == pytest.approx(1.0)
+    assert check["torsional_utilization"] == pytest.approx(0.318800, abs=1e-6)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "reduces the stiffener-side column strength" in page
+    assert "trips first" not in page
+
+
+@pytest.mark.parametrize("member", [0, 1])
+def test_above_nominal_refusal_uses_lower_bound(member):
+    case = builder().stiffened_case(50)
+    for reading, status in [(12.1, "ACCEPT"), (12.2, "ACCEPT"), (12.201, "NOT_EVALUATED")]:
+        case["elements"][member]["measured_mm"] = reading
+        assert assess(case)["checks"]["buckling"]["status"] == status
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "a member whose lower bound exceeds nominal" in page
+
+
+def test_stiffened_panel_source_qualification():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "October 2010 clause and equation numbers are assumed" in page
+    assert "Eq. 7.34 against the October 2002 edition amended in October 2008" in page
+
+
+def test_thin_web_at_euler_limit_requires_renewal():
+    # 50 (800 × 8.8 + 150 × 0.8) = 358000 N exceeds pi² EI/L² = 343875 N.
+    result = assess(builder().stiffened_case(50, web_measured=1.0))
+    check = result["checks"]["buckling"]
+    assert check["status"] == result["status"] == "RENEW"
+    assert check["governing_mode"] == "column" and "Euler" in check["reason"]
+    json.dumps(result, allow_nan=False)

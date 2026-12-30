@@ -22,6 +22,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from digitalmodel.common.validate import non_negative, positive
+
 G = 9.80665
 RHO_SEA = 1025.0
 
@@ -91,8 +93,12 @@ def crossflow_damping_with_current(hull: Hull, cd: float, amplitude_m: float, pe
     For small sway this tends to 0.5 rho Cd L T Uc.
     """
     _positive(cd=cd, amplitude_m=amplitude_m, period_s=period_s)
-    if along_current_m_s < 0:
-        raise ValueError("current speed must not be negative")
+    along_current_m_s = non_negative("current speed", along_current_m_s)
+    if along_current_m_s == 0:
+        return crossflow_damping(hull, cd, amplitude_m, period_s)
+    # At least four midpoint samples per quadrant for the work integral.
+    if not isinstance(points, (int, np.integer)) or points < 16:
+        raise ValueError("points must be an integer of at least 16")
     angle = 2 * math.pi * (np.arange(points) + 0.5) / points
     vmax = 2 * math.pi / period_s * amplitude_m
     v = vmax * np.cos(angle)
@@ -177,7 +183,9 @@ def _long_wave_jump(length_m, k, c, panels, velocity, bank_m, reflection=1.0):
     return x, dx, jump
 
 
-def _long_wave_setup(hull, period_s, mode, blockage_m):
+def _long_wave_setup(hull, period_s, mode, blockage_m, bank_m=None):
+    if bank_m is not None and positive("bank_m", bank_m) <= hull.beam_m / 2:
+        raise ValueError("bank_m must exceed half the beam")
     _positive(period_s=period_s)
     if mode not in ("sway", "yaw"):
         raise ValueError("mode must be sway or yaw")
@@ -203,7 +211,7 @@ def long_wave_sway(hull: Hull, period_s: float, panels: int = 120, mode: str = "
     """
     if not 0 <= bank_reflection <= 1:
         raise ValueError("bank_reflection must lie between 0 and 1")
-    omega, k, c, velocity = _long_wave_setup(hull, period_s, mode, blockage_m)
+    omega, k, c, velocity = _long_wave_setup(hull, period_s, mode, blockage_m, bank_m)
     x, dx, jump = _long_wave_jump(hull.length_m, k, c, panels, velocity, bank_m, bank_reflection)
     weight = velocity(x)
     # F = -i w rho h J + rho S dV/dt, and F = (i w A - B) V, time factor exp(-i w t)
@@ -215,7 +223,7 @@ def long_wave_sway(hull: Hull, period_s: float, panels: int = 120, mode: str = "
 def long_wave_radiated_damping(hull: Hull, period_s: float, panels: int = 120, mode: str = "sway",
                                bank_m: float | None = None, directions: int = 720) -> float:
     """The same damping from the energy flux of the far waves; an independent check."""
-    omega, k, c, velocity = _long_wave_setup(hull, period_s, mode, None)
+    omega, k, c, velocity = _long_wave_setup(hull, period_s, mode, None, bank_m)
     x, dx, jump = _long_wave_jump(hull.length_m, k, c, panels, velocity, bank_m)
     theta = 2 * math.pi * (np.arange(directions) + 0.5) / directions
     amp = k * np.sin(theta) / 4 * (np.exp(-1j * k * np.outer(np.cos(theta), x)) @ jump) * dx

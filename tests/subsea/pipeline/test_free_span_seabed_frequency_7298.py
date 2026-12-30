@@ -22,6 +22,7 @@ import math
 import pytest
 
 from digitalmodel.subsea.pipeline.free_span.span_cases import (
+    evaluate_case,
     expand_cases,
     seabed_span_frequency_for_case,
     soil_stiffness_for_case,
@@ -31,8 +32,8 @@ from digitalmodel.subsea.pipeline.free_span.span_cases import (
 OD, WT, L = 0.3239, 0.0159, 20.0
 
 
-def _case(**overrides):
-    case = expand_cases(pipes=[{"name": "p1", "od_m": OD, "wt_m": WT}],
+def _case(pipe=None, **overrides):
+    case = expand_cases(pipes=[{"name": "p1", "od_m": OD, "wt_m": WT, **(pipe or {})}],
                         span_lengths_m=[L], gaps_m=[0.5], current_velocities_ms=[0.5],
                         water_depth_m=100.0, content_density_kgm3=0.0)[0]
     case = with_soil_stiffness(case, soil_stiffness_for_case(
@@ -72,13 +73,30 @@ def test_compression_lowers_frequency_by_axial_factor():
 
 
 def test_concrete_stiffness_factor_enters_frequency_and_pcr():
-    out = seabed_span_frequency_for_case(_case(geometry={"concrete_stiffness_factor": 0.25}))
-    # beta falls by log10(1.25), so Leff changes; check the Sec. 6.7.2 form at that Leff.
+    case = _case(
+        pipe={"coatings": [{"name": "concrete", "thickness_m": 0.025, "density_kgm3": 2400.0}]},
+        geometry={"concrete_stiffness_factor": 0.25})
+    # The normal-class catalogue drives the pinned-pinned allowable span.
+    assert case["criteria"]["gamma_k"]["value"] == 1.15
+    assert evaluate_case(case)["allowable_span_m"] == pytest.approx(19.593879, abs=1e-6)
+
+    out = seabed_span_frequency_for_case(case)
+    # Empty pipe, added mass coefficient 1 at this gap. Water sees the coated diameter.
+    coated = OD + 2 * 0.025
+    pipe = math.pi / 4 * (7850 * (OD**2 - (OD - 2 * WT)**2) + 2400 * (coated**2 - OD**2))
+    water = math.pi / 4 * 1025 * coated**2
+    me = pipe + water
+    assert out["m_effective_kgm"] == pytest.approx(me, rel=1e-12)
     ei = 207e9 * math.pi / 64 * (OD**4 - (OD - 2 * WT) ** 4)
-    for direction in ("cross_flow", "in_line"):
-        le = out[direction]["leff_m"]
+    # Firm undrained clay (Table 7-6, nu = 0.5). Compute Leff independently
+    # so an error in the returned length cannot cancel on both sides.
+    scale = (2 * pipe / water + 1) / 3 * math.sqrt(coated)
+    for direction, stiffness in (("cross_flow", 3000e3 / 0.5), ("in_line", 2600e3 * 1.5)):
+        beta = math.log10(stiffness * scale * L**4 / (1.25 * ei))
+        le = L * 4.73 / (-0.066 * beta**2 + 1.02 * beta + 0.63)
+        assert out[direction]["leff_m"] == pytest.approx(le, rel=1e-12)
         assert out[direction]["fn_hz"] == pytest.approx(
-            3.56 * math.sqrt(1.25) * math.sqrt(ei / (205.229308 * le**4)), rel=1e-6)
+            3.56 * math.sqrt(1.25 * ei / (me * le**4)), rel=1e-12)
         assert out[direction]["critical_buckling_load_n"] == pytest.approx(
             1.25 * 4.0 * math.pi**2 * ei / le**2, rel=1e-12)
 
