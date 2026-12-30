@@ -6,9 +6,10 @@ wall-sided box barge of constant breadth. The wave surface is
 ``s = +1`` (hogging), ``-1`` (sagging) or ``0`` (still water); ``H`` and the
 wave length are the caller's. Local buoyancy per metre is
 ``rho * B * (T + theta * (x - L / 2) + eta(x))``. Mean draft ``T`` and trim
-slope ``theta`` are solved so that the discrete force and moment balance the
-weight using the same trapezoidal quadrature as the sampled shear and
-bending. Positive moment denotes hogging.
+slope ``theta`` are solved so that force and moment balance the weight for
+the load taken as linear between stations; shear and bending are the exact
+integrals of that load (``still_water_sf_bm``), so frames between stations
+match the station values. Positive moment denotes hogging.
 
 This is the classical static balance on a wave (E. V. Lewis (ed.),
 *Principles of Naval Architecture*, Vol. I, SNAME, longitudinal strength:
@@ -32,6 +33,9 @@ from digitalmodel.common import validate
 from digitalmodel.naval_architecture.hull_girder_screening import (
     StillWaterResult,
     _cumtrapz,
+    _linear_closure,
+    _moment,
+    still_water_sf_bm,
 )
 
 _CASE_SIGN = {"still": 0.0, "hogging": 1.0, "sagging": -1.0}
@@ -89,7 +93,7 @@ def box_barge_wave_bending(
     and length are the caller's (a wave as long as the barge is the usual
     choice); the still case ignores them after validation. Stations are
     paired at each weight step and spaced evenly inside each strip; the
-    cosine buoyancy converges with ``stations_per_strip`` (trapezoidal rule);
+    cosine buoyancy, linear between stations, converges with ``stations_per_strip``;
     a wave case with fewer than 20 stations per wave length is refused. The
     bottom and deck checks use the continuous waterline, not only the stations.
     ``equilibrium`` holds the case, wave, mean draft at midlength, trim slope
@@ -99,8 +103,8 @@ def box_barge_wave_bending(
     Supply finite real measurements. Breadth, depth, density and wavelength
     are positive. Wave height and strip weights per metre are nonnegative.
     WeightStrip ends increase from zero and total weight must be positive.
-    stations_per_strip is an integer of at least two. Peaks are sampled at
-    the stations, as in the barge longitudinal strength tool.
+    stations_per_strip is an integer of at least two. Peaks include the
+    zero-shear points between stations.
     """
     if not isinstance(case, str) or case not in _CASE_SIGN:
         raise ValueError("case must be 'still', 'hogging' or 'sagging'")
@@ -148,21 +152,9 @@ def box_barge_wave_bending(
 
     # Linear part of the buoyancy balances what the wave buoyancy leaves.
     rest = weight - wave_b
-    # Solve the two discrete balances in the same order as the barge tool.
-    # Even roundoff can switch the signed peak between symmetric stations.
-    force = _cumtrapz(rest, x)
-    target = _cumtrapz(force, x)[-1]
-    arm = x - mid
-    uniform = _cumtrapz(np.ones_like(x), x)
-    trim = _cumtrapz(arm, x)
-    a1, p1 = uniform[-1], trim[-1]
-    a2, p2 = _cumtrapz(uniform, x)[-1], _cumtrapz(trim, x)[-1]
-    det = a1 * p2 - p1 * a2
-    if abs(det) < 1e-12:
-        raise ValueError("degenerate station grid for closure correction")
-    mean = (force[-1] * p2 - p1 * target) / det
-    gradient = (a1 * target - force[-1] * a2) / det
-    linear = mean + gradient * arm
+    # Close force and moment with the same exact piecewise-linear integrals
+    # that still_water_sf_bm and the frame evaluator use (review r7.1).
+    linear = _linear_closure(x, _cumtrapz(rest, x)[-1], _moment(rest, x)[-1])
     mean_draft = float(np.interp(mid, x, linear) / rho_b)
     trim_slope = float((linear[-1] - linear[0]) / (rho_b * length))
     draft = _draft_extrema(
@@ -173,26 +165,9 @@ def box_barge_wave_bending(
     if float(np.max(draft)) > depth_m:
         raise ValueError("the waterline reaches the deck edge; deck immersion is not modelled")
 
-    # These are cosine samples. Use the barge tool's trapezoids for both
-    # integrals, including the end residuals reported to the caller.
     buoyancy = validate.non_negative_values("buoyancy", linear + wave_b)
-    shear = _cumtrapz(weight - buoyancy, x)
-    moment = _cumtrapz(shear, x)
-    displacement = validate.positive("displacement", _cumtrapz(weight, x)[-1])
-    force_fraction = float(shear[-1] / displacement)
-    moment_fraction = float(moment[-1] / (displacement * length))
-    i_sf = np.argmax(np.abs(shear))
-    i_hog, i_sag = np.argmax(moment), np.argmin(moment)
-    return StillWaterResult(
-        x_m=tuple(xs), weight_per_m_t=tuple(ws), buoyancy_per_m_t=tuple(buoyancy.tolist()),
-        shear_force_t=tuple(shear.tolist()), bending_moment_t_m=tuple(moment.tolist()),
-        displacement_t=displacement, lcg_m=float(_cumtrapz(weight * x, x)[-1] / displacement),
-        max_shear_t=float(shear[i_sf]), x_max_shear_m=xs[i_sf],
-        max_hogging_t_m=float(moment[i_hog]), x_max_hogging_m=xs[i_hog],
-        max_sagging_t_m=float(moment[i_sag]), x_max_sagging_m=xs[i_sag],
-        closure_shear_fraction=force_fraction, closure_moment_fraction=moment_fraction,
-        closure_correction_applied=False,
-        closure_ok=abs(force_fraction) <= 1e-9 and abs(moment_fraction) <= 1e-9,
+    return still_water_sf_bm(
+        x, weight, buoyancy, closure_correction=False, closure_tolerance=1e-9,
         equilibrium={
             "method": "box_on_cosine_wave",
             "case": case,

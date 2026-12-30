@@ -46,7 +46,7 @@ def test_barge_wave_rows_agree_with_the_cosine_wave_closed_form():
     # a = H / 2, k = 2 pi / L, gives M(u) = (rho B a / k^2)(1 + cos k u): midship
     # M = rho B H L^2 / (4 pi^2); EI w'' = -M g measured from the end chord gives
     # w(mid) = g rho B a (L^2 / 8 + 2 / k^2) / (k^2 E I). The engine integrates the
-    # stations by the trapezoidal rule (400 per strip), so 1e-4 covers the difference.
+    # load taken linear between 400 stations per strip, so 1e-4 covers the difference.
     length, rho, breadth, amp = 100.0, 1.025, 20.0, 2.5
     k = 2.0 * math.pi / length
     moment = rho * breadth * 5.0 * length**2 / (4.0 * math.pi**2)
