@@ -1,1 +1,1 @@
-- Reject incompatible strut tension units, invalid samples and double-counted fatigue exposure. Withhold overall life when strut histories are incomplete and reject invalid configuration weights or lives.
+- The integrated fatigue reader rejects missing physical columns, invalid samples and incompatible force units anywhere in the selected tension header. Batch drivers reject double-counted exposure. Withhold overall life when strut histories are incomplete and reject invalid configuration weights or lives.

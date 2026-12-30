@@ -71,10 +71,11 @@ def _validate_condition(condition):
 
 
 def _select_conditions(conditions, max_conditions):
-    if max_conditions is not None and (
-        isinstance(max_conditions, bool) or not isinstance(max_conditions, Integral) or max_conditions < 1
-    ):
-        raise ValueError("max_conditions must be a positive integer or None")
+    """Select the first positive integer count of conditions, or all for None."""
+    if max_conditions is not None:
+        if isinstance(max_conditions, bool) or not isinstance(max_conditions, Integral):
+            raise ValueError("max_conditions must be a positive integer or None")
+        positive("max_conditions", max_conditions)
     return conditions[:max_conditions]
 
 
@@ -93,7 +94,7 @@ class ProductionDataHandler:
     """Handles production data loading and processing"""
     
     def __init__(self, base_path: str = None, sample_timesteps: int = 1000):
-        """Initialize the production data handler"""
+        """Use a data directory (None for discovery) and an integer sample count >= 2."""
         if base_path is None:
             # Production data lives under DIGITALMODEL_PRIVATE_DATA.
             prod_path = Path(os.environ.get("DIGITALMODEL_PRIVATE_DATA", "<project_data>")) / "ctr9" / "fatigue_wsp_method" / "07c_fatigue" / "csv"
@@ -110,7 +111,11 @@ class ProductionDataHandler:
         else:
             self.base_path = Path(base_path)
         
-        if not isinstance(sample_timesteps, Integral) or sample_timesteps < 2:
+        if (
+            isinstance(sample_timesteps, bool)
+            or not isinstance(sample_timesteps, Integral)
+            or finite("sample_timesteps", sample_timesteps) < 2
+        ):
             raise ValueError("sample_timesteps must be an integer of at least 2")
         self.sample_timesteps = sample_timesteps
         
@@ -167,7 +172,19 @@ class ProductionDataHandler:
     
     def load_strut_data(self, config_name: str, ref_dir: str, strut_num: int,
                        use_sample: bool = True) -> Tuple[np.ndarray, np.ndarray]:
-        """Load effective tension data for a specific strut"""
+        """Read finite seconds and kN for a positive integer strut.
+
+        Supply nonempty configuration and reference names and a Boolean
+        sampling flag. Unitless legacy tension headers assume kN.
+        """
+        for name, value in (("config_name", config_name), ("ref_dir", ref_dir)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a nonempty directory name")
+        if not isinstance(use_sample, (bool, np.bool_)):
+            raise TypeError("use_sample must be a Boolean")
+        positive("strut_num", strut_num)
+        if not isinstance(strut_num, Integral):
+            raise ValueError("strut_num must be an integer")
         file_path = self.base_path / config_name / ref_dir / f"Strut{strut_num}.csv"
         
         if not file_path.exists():
@@ -201,11 +218,17 @@ class ProductionDataHandler:
             logger.error(f"Error loading {file_path}: {e}")
             return np.array([]), np.array([])
 
-        # Legacy headers omit the unit. Explicit force units must match the kN table.
-        unit = re.search(r"[(\[]([^()\[\]]+)[)\]]\s*$|(?:^|[ _])([mkM]?N|lbf|kips?)\s*$", tension_col)
-        if unit and (unit[1] or unit[2]).strip() != "kN":
+        # A unit may precede the location or occur alongside another label.
+        # Check every declaration so a later kN cannot hide a conflicting MN.
+        units = re.findall(
+            r"[(\[]([^()\[\]]*)[)\]]"
+            r"|\b([a-zA-Zµ]?N|(?i:lbf|kgf|kips?|(?:kilo|mega)?newtons?))\b",
+            tension_col.replace("_", " "),
+        )
+        if any((label or symbol).strip() not in {"kN", "Vessel End"} for label, symbol in units):
             raise ValueError(f"Expected tension in kN, got {tension_col!r}")
-        return time_data, finite_values("tension", tension_data)
+        return finite_values("time", time_data), finite_values("tension", tension_data)
+
 
 class IntegratedFatigueProcessor:
     """Integrated processor with rainflow counting and fatigue damage calculation"""
@@ -232,28 +255,40 @@ class IntegratedFatigueProcessor:
         self.fatigue_conditions = self.load_fatigue_conditions()
     
     def load_fatigue_conditions(self) -> List[FatigueCondition]:
-        """Load fatigue conditions from CSV"""
+        """Read the six required physical columns and an optional integer Row.
+
+        Speeds and heights are nonnegative. Period is positive for nonzero
+        waves and otherwise nonnegative. Directions are finite degrees and
+        occurrence is a percentage in [0, 100]. An absent file uses sample data.
+        """
         fatigue_file = Path("input/fatigue_conditions.csv")
-        
         if not fatigue_file.exists():
             return self.create_sample_fatigue_conditions()
-        
+
         df = read_unique_csv(fatigue_file)
+        fields = {
+            "wind_speed": "Wind Speed (m/s)",
+            "wind_dir": "Wind Dir (°)",
+            "hs": "Hs (m)",
+            "tp": "Tp (s)",
+            "wave_dir": "Wave Dir (°)",
+            "occurrence": "Occurrence (%)",
+        }
+        missing = [field for field in fields.values() if field not in df.columns]
+        if missing:
+            raise ValueError(f"Missing required fatigue columns: {', '.join(missing)}")
+
         conditions = []
-        
-        for _, row in df.iterrows():
-            conditions.append(FatigueCondition(
-                id=int(row.get('Row', len(conditions) + 1)),
-                wind_speed=finite("Wind Speed", row.get('Wind Speed (m/s)', 5.0)),
-                wind_dir=finite("Wind Dir", row.get('Wind Dir (°)', 0.0)),
-                hs=finite("Hs", row.get('Hs (m)', 0.15)),
-                tp=finite("Tp", row.get('Tp (s)', 2.0)),
-                wave_dir=finite("Wave Dir", row.get('Wave Dir (°)', 0.0)),
-                occurrence=finite("Occurrence", row.get('Occurrence (%)', 1.0))
-            ))
-        
+        for number, row in enumerate(df.to_dict("records"), 1):
+            row_id = row.get("Row", number)
+            if not finite("Row", row_id).is_integer():
+                raise ValueError("Row must be an integer")
+            values = {name: finite(field, row[field]) for name, field in fields.items()}
+            condition = FatigueCondition(id=int(row_id), **values)
+            _validate_condition(condition)
+            conditions.append(condition)
         return conditions
-    
+
     def create_sample_fatigue_conditions(self) -> List[FatigueCondition]:
         """Create sample fatigue conditions for testing"""
         sample_conditions = [

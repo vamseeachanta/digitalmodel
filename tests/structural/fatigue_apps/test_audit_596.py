@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.structural.fatigue_apps import integrated_processor as batch
@@ -13,6 +14,10 @@ from digitalmodel.structural.fatigue_apps.integrated_processor_with_naming impor
 
 CASE = batch.FatigueCondition(1, 10, 0, 0.5, 2.7, 0, 100)
 SEA = SeaState("SS001", 10, 0, 0.5, 2.7, 0, 100)
+PHYSICAL_FIELDS = {
+    "Wind Speed (m/s)": 10, "Wind Dir (°)": 0, "Hs (m)": 0.5,
+    "Tp (s)": 2.7, "Wave Dir (°)": 0, "Occurrence (%)": 100,
+}
 
 
 def history(folder, unit, values):
@@ -69,11 +74,96 @@ def test_tension_must_be_numeric(processors, tmp_path, values):
         processors[0].process_fatigue_condition("cfg", CASE, 1)
 
 
-@pytest.mark.parametrize("field", ["Occurrence (%)", "Wind Speed (m/s)"])
-def test_condition_csv_cannot_turn_false_into_zero(processors, tmp_path, field):
-    (tmp_path / "input/fatigue_conditions.csv").write_text(f"Row,{field}\n1,False\n")
-    with pytest.raises((ValueError, TypeError), match="Occurrence|Wind Speed"):
+@pytest.mark.parametrize("header", [
+    "Effective Tension (MN) at Vessel End", "Effective Tension [MN] at Vessel End",
+    "MN Vessel End Effective Tension", "Effective Tension_N_Vessel End",
+    "Effective Tension lbf at Vessel End", "Effective Tension (MN) at Vessel End (kN)",
+    "FST Vessel [MN] tension", "Vessel End Effective Tension (kN) / MN",
+])
+def test_incompatible_unit_anywhere_in_selected_header(processors, tmp_path, header):
+    path = tmp_path / "cfg/wind_0deg/Strut1.csv"
+    path.write_text(f"Time (s),{header}\n0,0\n0.1,0.1\n0.2,0\n")
+    with pytest.raises(ValueError, match="kN"):
+        processors[0].process_fatigue_condition("cfg", CASE, np.int32(1))
+
+
+@pytest.mark.parametrize("header", [
+    "Effective Tension (kN) at Vessel End", "Effective Tension [kN] at Vessel End",
+    "Effective Tension kN at Vessel End", "Effective Tension at Vessel End",
+    "Effective Tension (Vessel End) (kN)",
+])
+def test_valid_csv_one_cycle(processors, tmp_path, header):
+    path = tmp_path / "cfg/wind_0deg/Strut1.csv"
+    path.write_text(f"Time (s),{header}\n0,0\n0.1,100\n0.2,0\n")
+    pd.DataFrame([PHYSICAL_FIELDS]).to_csv("input/fatigue_conditions.csv", index=False)
+    plain, _ = processors
+    condition, = plain.load_fatigue_conditions()
+    assert condition == CASE
+    row = plain.process_fatigue_condition("cfg", condition, np.int32(1))
+    assert row["damage"] == pytest.approx(100**3 / 10**12)
+    assert row["fatigue_life_years"] == pytest.approx(0.3 * 10**6 / (365.25 * 86400))
+
+
+@pytest.mark.parametrize("field", PHYSICAL_FIELDS)
+def test_missing_physical_column(processors, field):
+    row = PHYSICAL_FIELDS.copy()
+    del row[field]
+    pd.DataFrame([row]).to_csv("input/fatigue_conditions.csv", index=False)
+    with pytest.raises(ValueError) as error:
         processors[0].load_fatigue_conditions()
+    assert field in str(error.value)
+
+
+@pytest.mark.parametrize("field", [*PHYSICAL_FIELDS, "Row"])
+@pytest.mark.parametrize("value", [False, np.nan, "", "bad", "1j", "2026-01-01", "01:00"])
+def test_invalid_condition_cell(processors, field, value):
+    row = {**PHYSICAL_FIELDS, field: value}
+    pd.DataFrame([row]).to_csv("input/fatigue_conditions.csv", index=False)
+    with pytest.raises((ValueError, TypeError), match=field.split()[0]):
+        processors[0].load_fatigue_conditions()
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(3, "s"),
+    np.datetime64("2026-01-01"), 1j, "bad", 1.5, 0, -1,
+])
+def test_invalid_strut_number(processors, bad):
+    with pytest.raises((TypeError, ValueError), match="strut_num"):
+        processors[0].data_handler.load_strut_data("cfg", "wind_0deg", bad)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("config_name", " "), ("ref_dir", ""), ("use_sample", np.nan),
+])
+def test_bad_history_arguments(processors, field, value):
+    arguments = dict(config_name="cfg", ref_dir="wind_0deg", strut_num=1)
+    arguments[field] = value
+    with pytest.raises((ValueError, TypeError), match=field):
+        processors[0].data_handler.load_strut_data(**arguments)
+
+
+@pytest.mark.parametrize("column", ["time", "tension"])
+def test_blank_history_column(processors, tmp_path, column):
+    path = tmp_path / "cfg/wind_0deg/Strut1.csv"
+    samples = ",0\n,100\n,0\n" if column == "time" else "0,\n0.1,\n0.2,\n"
+    path.write_text("Time (s),Vessel End Effective Tension (kN)\n" + samples)
+    with pytest.raises(ValueError, match=column):
+        processors[0].process_fatigue_condition("cfg", CASE, 1)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(3, "s"), np.bool_(True), np.ma.masked, np.nan, 3j])
+def test_non_numeric_limits(tmp_path, bad):
+    with pytest.raises((TypeError, ValueError), match="sample_timesteps"):
+        batch.ProductionDataHandler(tmp_path, sample_timesteps=bad)
+    with pytest.raises((TypeError, ValueError), match="max_conditions"):
+        batch._select_conditions([CASE], bad)
+
+
+def test_numpy_integer_limits(processors):
+    handler = batch.ProductionDataHandler(".", sample_timesteps=np.int32(2))
+    _, tension = handler.load_strut_data("cfg", "wind_0deg", np.int32(1))
+    np.testing.assert_array_equal(tension, [0, 100])
+    assert batch._select_conditions([CASE, CASE], np.int32(1)) == [CASE]
 
 
 @pytest.mark.parametrize("limit", [True, 0, -1, 1, None, "1"])
