@@ -174,8 +174,13 @@ def test_gitleaks_configuration_exists_and_extends_defaults():
     config = tomllib.loads(path.read_text(encoding="utf-8"))
     assert config["extend"]["useDefault"] is True
     assert "path" not in config["extend"]
-    assert "rules" not in config
     assert "allowlist" not in config
+    # A rule entry may only exempt paths from one default rule (30 Dec 2026, secret scan of each pull request):
+    # no new or replaced pattern, no regex or stopword exemption, and a reason for each entry.
+    for rule in config.get("rules", []):
+        assert set(rule) == {"id", "allowlist"}, rule.get("id")
+        assert set(rule["allowlist"]) == {"description", "paths"}, rule["id"]
+        assert rule["allowlist"]["description"].strip() and rule["allowlist"]["paths"], rule["id"]
 
 
 def test_security_hook_identifiers_regression_pin():

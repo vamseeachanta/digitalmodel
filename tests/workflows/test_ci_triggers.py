@@ -329,6 +329,9 @@ def test_pull_request_dependency_caches_follow_the_lockfile() -> None:
                 continue
             if "uses" in job:  # The base-change workflow calls two jobs checked here.
                 continue
+            if name == "secret-scan.yml":  # downloads one pinned binary; installs no dependencies
+                assert not any("uses" in step for step in job["steps"])
+                continue
             if name == "store-data-tests.yml":
                 setup = next(step for step in job["steps"] if step.get("uses", "").startswith("actions/setup-python@"))
                 assert setup["with"]["cache"] == "pip"
