@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "ca4298ea8cbe1de3b97cede16ac66b3d2a24587b34e9a9db662a9f661f85d62d",
     "changes.json": "c5eb094401429cda460a3fff49c83e20eaf6092ee42bb75c627055292ce3afdf",
-    "index.html": "5f3686348e0e4853cc7a0bb8db7cc5aed224a6377c3545682762237cfa88d60a",
+    "index.html": "55fe85325a37bcdfa76306a39ed0ff5685b14161e8793b96b76b55f434cb8cc8",
     "results.json": "5dae53716fd7387f1f1bea24ef860f12253a07105cfc0b7f71720743297440e3"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -17,7 +17,7 @@
     "docs/domains/orcaflex/wind/fowt-oc3-hywind/basis.yml": "c6e5bc65cf19687e4d1b09f545d77623bde9ded177820185beabd23c267f900c",
     "docs/domains/orcaflex/wind/fowt-oc3-hywind/generator_data.yml": "d5c8722bbd61bf2eebde533145d5a09581dc7f3ccb3735c4f8d2100c60ba6b47",
     "docs/domains/orcaflex/wind/fowt-oc4/basis.yml": "b8c8d0591fd3e686966a045d86ad56ef4604132d7e4ffdc0567a261f2bcf5fb2",
-    "scripts/reports/build_floating_wind_module_report.py": "bd5865bf72ba74eb1f1e571d295b10eda763b4a9df76f176c56472fc405a230e",
+    "scripts/reports/build_floating_wind_module_report.py": "be6d45bf9ff83f3852242ebb5304d1311161b390d5ffd1d5b39b82f8e0b3d6eb",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/economies_of_scale.yml": "b2765ab83955fb2e8e7129747db3216608913957caaeffd1dab971a76636bc50",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml": "c13964744481826177d8304d797baedea1de70fe816764a26551ab1d35a32efe",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/standardization.yml": "387dd285f35ef18e2031b7ad7600177bab68890529b781abbe5d422e0b596d2e",
@@ -77,6 +77,6 @@
     "tests/floating_wind/test_tlp_inputs_7105.py": "98f0a350b888722749e8cc99bc199e5797d9e4648e32d28c6ca88cb322ea7ab7",
     "tests/floating_wind/test_tradespace_economics_report_7105.py": "9476fd011c4506b257051d6065996dc6d5e4ee617ed1470d6d356c35f0ac1019",
     "tests/floating_wind/test_tradespace_report_7105.py": "ad6ba4c1c450d920186933c3d35bb82aca6b980dee5996d0ca59c4bb1d37fe34",
-    "tests/reporting/test_floating_wind_module_report.py": "9f369414de63af31ba7f9d2240cf1f1c40ffb2d07ba66752daca11e49893f755"
+    "tests/reporting/test_floating_wind_module_report.py": "4e6326e7fd3ae3d9112117e70ce892cdfaa456df89e7a9ff96f99d1303ec3b99"
   }
 }
