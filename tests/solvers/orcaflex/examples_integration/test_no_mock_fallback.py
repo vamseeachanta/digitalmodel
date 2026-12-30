@@ -489,3 +489,84 @@ def test_replacement_buoy_sequence_is_counted(tmp_path):
     path.write_text("Buoys: [{Name: Old, Type: 6DOF}]\n---\nbuoys: [{Name: New, Type: 3DOF}]\n")
     buoys = FeatureAnalyzer().analyze_file(path)["components"]["buoys"]
     assert (buoys["6d_buoys"], buoys["3d_buoys"]) == (0, 1)
+
+
+@pytest.mark.parametrize("edit, seconds, dynamic", [
+    ("DynamicsEnabled*: No", 0, False),
+    ("dynamicsSolutionMethod*: Frequency domain", 0, False),
+    ("StageDuration*: [10, 50]", 10 + 50, True),
+    ("StageDuration[2]*: 50", 10 + 50, True),
+    ("StageCount*: 1", 10, True),
+])
+def test_marked_settings_are_applied(tmp_path, edit, seconds, dynamic):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "child.yml"
+    path.write_text(f"BaseFile: parent.yml\nGeneral:\n  StageDuration: [10, 100]\n  {edit}\n")
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    result = FeatureAnalyzer().analyze_file(path)["analysis"]
+    assert (result["time_domain_duration"], result["dynamic_analysis"]) == (seconds, dynamic)
+
+
+@pytest.mark.parametrize("edit", [
+    "StageDuration*: [.nan, 100]", "StageDuration*: []", "StageDuration[3]*: 5",
+    "StageCount*: 0", "DynamicsEnabled*: 1", "DynamicsSolutionMethod*: bad",
+])
+def test_marked_settings_are_validated(tmp_path, edit):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text(f"General:\n  StageDuration: [10, 100]\n  {edit}\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises(ValueError):
+        FeatureAnalyzer().analyze_file(path)
+
+
+@pytest.mark.parametrize("master, objects, count", [
+    ("IncludeFile: obj.yml\n", "Lines: {New: Line1, Line1: {IncludeTorsion: Yes}}\n", 1),
+    ("Lines: [{Name: A}]\nIncludeFile: obj.yml\n", "Lines: {New: B, B: {Length: 5}}\n", 2),
+    ("Lines: {A: {}}\nIncludeFile: obj.yml\n", "Lines: {New: B}\n", 2),
+    ("Lines: [{Name: A}, {Name: B}]\nIncludeFile: obj.yml\n", "Lines: {Deleted: A}\n", 1),
+    ("Lines: {A: {}, B: {}}\nIncludeFile: obj.yml\n", "Lines: {Delete: B}\n", 1),
+])
+def test_object_directives_are_applied(tmp_path, master, objects, count):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "master.yml"
+    path.write_text(master)
+    (tmp_path / "obj.yml").write_text(objects)
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    assert FeatureAnalyzer().analyze_file(path)["components"]["lines"]["count"] == count
+
+
+@pytest.mark.parametrize("text", [
+    "Lines: [{Name: Line1}]\n---\nLines: [null, null]\n",
+    "Lines: [null]\n",
+    "Buoys: [{Name: B}, 5]\n",
+    "Vessels: [.nan]\n",
+    "Lines: [{Name: A}]\n---\nLines: {New: A}\n",
+    "Lines: [{Name: A}]\n---\nLines: {Deleted: Z}\n",
+    "Lines: {New: null}\n",
+    "Lines: {New: [A, B]}\n",
+    "Lines: {New: 5}\n",
+])
+def test_missing_or_unresolved_objects_are_refused(tmp_path, text):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text(text)
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises(ValueError):
+        FeatureAnalyzer().analyze_file(path)
+
+
+@pytest.mark.parametrize("method, seconds", [("Implicit", 8 + 16), ("explicit", 8 + 16)])
+def test_saved_short_form_solution_method_is_time_domain(tmp_path, method, seconds):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text(f"General:\n  DynamicsSolutionMethod: {method}\n  StageDuration:\n    - 8\n    - 16\n")
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    result = FeatureAnalyzer().analyze_file(path)["analysis"]
+    assert result["time_domain_duration"] == seconds and result["dynamic_analysis"] is True
+    assert [r["metadata"]["name"] for r in FeatureAnalyzer().analyze_directory(tmp_path)] == ["model"]

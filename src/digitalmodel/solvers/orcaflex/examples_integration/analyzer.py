@@ -19,15 +19,40 @@ from digitalmodel.solvers.orcaflex.simulation_stages import model_entries
 logger = logging.getLogger(__name__)
 
 
+def _object_name(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Object directives require one object name")
+    return value
+
+
 def _apply_objects(objects: list | dict, edits: dict) -> None:
-    """Apply a mapping of named edits to a sequence or mapping of objects."""
+    """Apply named edits and the New and Deleted directives to a collection.
+
+    A mapping collection gains unknown names; a sequence refuses them.
+    """
     if not isinstance(objects, (dict, list)) or not isinstance(edits, dict):
         raise ValueError("Expected named object edits")
     if isinstance(objects, list):
-        named = {obj["Name"]: obj for obj in objects if isinstance(obj, dict) and "Name" in obj}
+        named = {obj["Name"]: obj for obj in objects if "Name" in obj}
     else:
         named = objects
     for name, properties in edits.items():
+        if name == "New":
+            name = _object_name(properties)
+            if name in named:
+                raise ValueError(f"Object already exists: {name}")
+            named[name] = {"Name": name} if isinstance(objects, list) else {}
+            if isinstance(objects, list):
+                objects.append(named[name])
+            continue
+        if name in ("Deleted", "Delete"):
+            name = _object_name(properties)
+            if name not in named:
+                raise ValueError(f"Unknown object: {name}")
+            removed = named.pop(name)
+            if isinstance(objects, list):
+                objects.remove(removed)
+            continue
         if name not in named and isinstance(objects, list):
             raise ValueError(f"Unknown object: {name}")
         current = named.setdefault(name, {})
@@ -42,7 +67,9 @@ def load_example(path: Path) -> Dict:
     StageCount and one-based indices must be positive integers. An expanded
     table needs an explicit duration for every new row still present at EOF.
     DynamicsEnabled is a yes/no switch. DynamicsSolutionMethod selects implicit
-    or explicit time domain, or frequency domain.
+    or explicit time domain (also written Implicit or Explicit), or frequency
+    domain. Vessels, Lines and Buoys rows are mappings; New and Deleted take
+    one object name.
     """
     data = {}
     # Keep only assigned rows. A large count alone must not allocate a table.
@@ -51,11 +78,14 @@ def load_example(path: Path) -> Dict:
     for section, value in model_entries(path):
         if section != "General":
             # A sequence replaces the entire collection. Only named edits merge.
-            if (section in {"Vessels", "Lines", "Buoys"}
-                    and section in data and not isinstance(value, list)):
-                _apply_objects(data[section], value)
-            else:
+            if section not in {"Vessels", "Lines", "Buoys"}:
                 data[section] = value
+            elif isinstance(value, list):
+                if not all(isinstance(row, dict) for row in value):
+                    raise ValueError(f"{section} rows must be object mappings")
+                data[section] = value
+            else:
+                _apply_objects(data.setdefault(section, {}), value)
             continue
         general = data.setdefault("General", {})
         for name, setting in value:
@@ -102,6 +132,8 @@ def load_example(path: Path) -> Dict:
         method = general["DynamicsSolutionMethod"]
         if not isinstance(method, str) or method.casefold() not in {
             "explicit time domain", "implicit time domain", "frequency domain",
+            # Saved text data files write the time-domain methods in short form.
+            "explicit", "implicit",
         }:
             raise ValueError("Unknown General.DynamicsSolutionMethod")
     if count:

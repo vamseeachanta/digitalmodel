@@ -72,6 +72,7 @@ def stage_durations(general: Any) -> List[float]:
 def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[str, Any]]:
     """Read a local YAML path in order, retaining repeated General assignments.
 
+    A trailing '*' (a setting marked as changed) is dropped from the name.
     Includes must resolve below the model directory. A General include supplies
     properties directly, whereas a top-level include supplies model sections.
     The restart guard need not construct unrelated object tables.
@@ -94,7 +95,9 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
                 name = key.value
                 if not isinstance(name, str):
                     raise ValueError("Expected an OrcaFlex property name")
-                base, bracket, index = name.partition("[")
+                # Orcina marks settings changed by hand with a trailing '*'.
+                base, bracket, index = name.removesuffix("*").partition("[")
+                base = base.removesuffix("*")
                 name = _DATA_NAMES.get(base.casefold(), base) + bracket + index
                 if name == "IncludeFile":
                     target = reader.constructor.construct_object(node, deep=True)

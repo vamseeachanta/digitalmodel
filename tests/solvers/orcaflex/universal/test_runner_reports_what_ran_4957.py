@@ -339,6 +339,9 @@ def test_numpy_integer_seconds_apply_to_main_stage():
     "  IncludeFile: missing.yml\n",
     "---\nGeneral: {StartTime: .nan}\n",
     "---\nGeneral: {RampStartTime: null}\n",
+    "---\nGeneral: {RampFinishTime*: 1000}\n",
+    "---\nGeneral: {rampstarttime*: 911}\n",
+    "---\nGeneral: {StartTime*: .nan}\n",
 ])
 def test_later_restart_timing_is_checked_before_writing(api, tmp_path, route, override):
     path = tmp_path / "child.yml"
