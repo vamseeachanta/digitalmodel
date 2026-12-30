@@ -1,5 +1,6 @@
 """Triangulate STEP and IGES faces through the existing optional OCCT binding."""
 
+from math import isclose
 from pathlib import Path
 import re
 
@@ -44,9 +45,59 @@ def _unit(name: str) -> LengthUnit | None:
     return _NAMES[key]
 
 
+def _check_step_model(model) -> None:
+    """Check the declarations and points before OCCT substitutes defaults."""
+    from OCP import StepData
+    from OCP.StepBasic import (
+        StepBasic_ConversionBasedUnitAndLengthUnit,
+        StepBasic_SiUnitAndLengthUnit,
+    )
+    from OCP.STEPConstruct import STEPConstruct_UnitContext
+    from OCP.StepGeom import StepGeom_CartesianPoint
+    from OCP.StepRepr import StepRepr_RepresentationContext
+
+    length_types = (
+        StepBasic_SiUnitAndLengthUnit,
+        StepBasic_ConversionBasedUnitAndLengthUnit,
+    )
+    for i in range(1, model.NbEntities() + 1):
+        entity = model.Value(i)
+        if model.IsErrorEntity(i):
+            if isinstance(entity, StepGeom_CartesianPoint):
+                raise CadReadError("Invalid STEP point coordinate")
+            if isinstance(entity, length_types):
+                raise UnitsError("Invalid STEP unit declaration")
+        if not isinstance(entity, StepRepr_RepresentationContext) or not hasattr(
+            entity, "NbUnits"
+        ):
+            continue
+        # FileUnits reports only the last length in each context.
+        units = [entity.UnitsValue(j) for j in range(1, entity.NbUnits() + 1)]
+        if None in units:
+            raise UnitsError("Unresolved STEP unit reference")
+        lengths = [unit for unit in units if isinstance(unit, length_types)]
+        if len(lengths) > 1:
+            raise UnitsError("Mixed STEP length units")
+        if lengths and isinstance(lengths[0], StepBasic_ConversionBasedUnitAndLengthUnit):
+            unit = lengths[0]
+            name = _unit(unit.Name().ToCString())
+            context = STEPConstruct_UnitContext()
+            # OCCT 7.8 added explicit local factors. LengthFactor is in mm.
+            if hasattr(StepData, "StepData_Factors"):
+                context.ComputeFactors(unit, StepData.StepData_Factors())
+            else:
+                context.ComputeFactors(unit)
+            metres = context.LengthFactor() * METRES_PER_UNIT["mm"]
+            if not (
+                name and context.LengthDone() and isclose(metres, METRES_PER_UNIT[name])
+            ):
+                raise UnitsError("STEP length unit name and conversion factor conflict")
+
+
 def _step_units(reader, supplied: LengthUnit | None) -> tuple[UnitDecision, float]:
     from OCP.TColStd import TColStd_SequenceOfAsciiString as Strings
 
+    _check_step_model(reader.StepModel())
     lengths = Strings()
     reader.FileUnits(lengths, Strings(), Strings())
     declarations = {

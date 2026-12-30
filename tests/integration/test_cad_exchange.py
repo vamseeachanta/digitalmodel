@@ -1,5 +1,7 @@
 """Independent dimensions for synthetic OCCT exports. No external CAD files."""
 
+import re
+
 import pytest
 
 from digitalmodel.cad import CadReadError, UnitsError, read_cad
@@ -87,8 +89,6 @@ def test_corrupt_exchange(tmp_path, suffix):
 
 
 def test_step_without_length_context_needs_caller(tmp_path):
-    import re
-
     path = box(tmp_path / "no_length.step")
     # Remove only the length reference, retaining both angular units.
     text, edits = re.subn(
@@ -101,6 +101,60 @@ def test_step_without_length_context_needs_caller(tmp_path):
     shape = read_cad(path, units="cm")
     assert shape.unit_decision.basis == "caller"
     assert max(shape.points) == pytest.approx((10, 20, 30))
+
+
+def test_step_missing_vertex_coordinate(tmp_path):
+    path = box(tmp_path / "missing.step")
+    text = path.read_text()
+    vertex = re.search(r"VERTEX_POINT\('',(#\d+)\)", text)[1]
+    point = f"{vertex} = CARTESIAN_POINT('',("
+    assert point + "0.," in text
+    path.write_text(text.replace(point + "0.,", point + "$,"))
+    # A missing X coordinate cannot establish a vertex at X = 0 m.
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+def test_step_bad_prefix_is_not_metres(tmp_path):
+    path = box(tmp_path / "bad-prefix.step")
+    path.write_text(path.read_text().replace(".MILLI.", ".BAD."))
+    with pytest.raises(UnitsError):
+        read_cad(path)
+
+
+@pytest.mark.parametrize("extra", ["#900", "#999"])
+def test_step_conflicting_or_unresolved_context_unit(tmp_path, extra):
+    path = box(tmp_path / "mixed.step")
+    # 1000 mm = 1 m, while 1000 m = 1000 m. #999 has no definition.
+    text, edits = re.subn(
+        r"(GLOBAL_UNIT_ASSIGNED_CONTEXT\s*\(\(#\d+,)", rf"\1{extra},", path.read_text()
+    )
+    assert edits == 1
+    text = text.replace(
+        "ENDSEC;\nEND-ISO",
+        "#900 = ( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT($,.METRE.) );\nENDSEC;\nEND-ISO",
+    )
+    path.write_text(text)
+    with pytest.raises(UnitsError):
+        read_cad(path)
+
+
+@pytest.mark.parametrize("factor", ["1.", "-1."])
+def test_step_inch_factor_must_agree_with_name(tmp_path, factor):
+    path = box(tmp_path / "inch.step")
+    text = path.read_text().replace(
+        "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) );",
+        """( CONVERSION_BASED_UNIT('INCH',#900) LENGTH_UNIT() NAMED_UNIT(#901) );
+#900 = LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(25.4),#902);
+#901 = DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.);
+#902 = ( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) );""",
+    )
+    path.write_text(text)
+    # NIST SP 811 (2008), Appendix B.8. 1000 in × 0.0254 m/in = 25.4 m.
+    assert max(x for x, _, _ in read_cad(path).points) == pytest.approx(25.4)
+    path.write_text(text.replace("LENGTH_MEASURE(25.4)", f"LENGTH_MEASURE({factor})"))
+    with pytest.raises(UnitsError):
+        read_cad(path)
 
 
 def test_iges_name_must_agree_with_flag(tmp_path):

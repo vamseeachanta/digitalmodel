@@ -1,0 +1,1 @@
+- The STEP reader rejects invalid point coordinates, malformed or conflicting length declarations and conversion factors that disagree with the named unit.
