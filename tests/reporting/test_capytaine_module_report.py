@@ -136,7 +136,11 @@ def test_reviewed_revision_holds_the_bound_sources():
 
 
 def test_reviewed_revision_is_a_commit_of_main():
-    """A squash merge drops the branch commit, so the revision must be on main (#9588)."""
+    """A squash merge drops the branch commit, so the revision must be on main (#9588).
+
+    A full clone then reports "not a commit of this repository" from
+    ``check_reviewed_revision``; this test names the cause instead.
+    """
     module = builder()
     git = module.kit._git
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
