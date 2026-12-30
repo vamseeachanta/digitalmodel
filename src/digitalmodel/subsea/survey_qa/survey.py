@@ -214,29 +214,36 @@ def calibrate(survey: Survey, *, order: str) -> PatchResult:
         raise ValueError("choose S-44 order Exclusive, Special, 1a, 1b or 2")
     depth = _positive(survey.depth_m, "depth")
     fast, slow = _speeds(survey.speeds_m_s)
-    rows = survey.slope_samples
-    if not isinstance(rows, (tuple, list)) or len(rows) != len(survey.acquisition.ping_s):
+    samples = survey.slope_samples
+    if not isinstance(samples, (tuple, list)) or len(samples) != len(survey.acquisition.ping_s):
         raise ValueError("one slope observation required per ping")
-    for row in rows:
+    # Use the validated floats so unsigned coordinate differences can be negative.
+    rows = []
+    for row in samples:
         if not isinstance(row, SlopeSample):
             raise ValueError("invalid slope observation")
-        _positive(row.depth_m, "slope depth")
-        _finite(row.fast_x_m, "fast_x_m")
-        _finite(row.slow_x_m, "slow_x_m")
-        _finite(row.reverse_x_m, "reverse_x_m")
+        rows.append(SlopeSample(
+            _positive(row.depth_m, "slope depth"),
+            _finite(row.fast_x_m, "fast_x_m"),
+            _finite(row.slow_x_m, "slow_x_m"),
+            _finite(row.reverse_x_m, "reverse_x_m"),
+        ))
     if len({row.depth_m for row in rows}) < 2:
         raise ValueError("slope observations must span distinct depths")
     if not isinstance(survey.flat, ReciprocalSwaths):
         raise ValueError("missing flat swaths")
     if not isinstance(survey.targets, (tuple, list)) or len(survey.targets) != 2:
         raise ValueError("two target observations required")
+    targets = []
     for point in survey.targets:
         if not isinstance(point, Feature):
             raise ValueError("invalid target observation")
-        _positive(point.depth_m, "feature depth")
-        _finite(point.x_m, "feature x_m")
-        _finite(point.y_m, "feature y_m")
-    first, second = survey.targets
+        targets.append(Feature(
+            _finite(point.y_m, "feature y_m"),
+            _finite(point.x_m, "feature x_m"),
+            _positive(point.depth_m, "feature depth"),
+        ))
+    first, second = targets
     if not min(first.y_m, second.y_m) < 0 < max(first.y_m, second.y_m):
         raise ValueError("parallel lines must straddle the target")
     latency = estimate_latency(
@@ -268,6 +275,7 @@ def calibrate(survey: Survey, *, order: str) -> PatchResult:
         fsum((point_x(first), first.y_m * h, -point_x(second), -second.y_m * h))
     )
     # On a plane, an along-track registration error dx gives dz = slope * dx.
+    slope = abs(float(survey.acquisition.slope))
     gaps = [
         abs(a - b) for a, b in zip(corrected.forward_depth_m, corrected.reverse_depth_m)
     ]
@@ -278,7 +286,7 @@ def calibrate(survey: Survey, *, order: str) -> PatchResult:
             row.slow_x_m - slow * latency - row.depth_m * p,
             row.reverse_x_m + shift,
         )
-        gaps.append(abs(survey.acquisition.slope) * (max(xs) - min(xs)))
+        gaps.append(slope * (max(xs) - min(xs)))
     gaps.append(
         abs(fsum((first.depth_m, -first.y_m * r, -second.depth_m, second.y_m * r)))
     )

@@ -4,8 +4,8 @@
  "invariants_total": 109,
  "violations_total": 0,
  "build_seconds": {
-  "base": 26.69853019300001,
-  "refined": 91.47814800599997
+  "base": 43.99116359999999,
+  "refined": 143.61551186699995
  },
  "tables": {
   "pull": {
@@ -131,7 +131,7 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 71975452,
-     "meta": 1473,
+     "meta": 1479,
      "parquet": 726403
     }
    }
@@ -290,7 +290,7 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 660570,
-     "meta": 10246,
+     "meta": 10247,
      "parquet": 173780
     }
    }
@@ -532,9 +532,9 @@
    "max": 0.012568291272035985
   },
   "lookup_us": {
-   "pull_table": 8788.327825999999,
-   "unit_tables": 83.17753249997395,
-   "direct_cell": 82.00129549999247
+   "pull_table": 14277.851950000013,
+   "unit_tables": 135.9454055000242,
+   "direct_cell": 61.53017900004443
   }
  },
  "continuity": [
