@@ -3,7 +3,7 @@
 | Header | Value |
 |---|---|
 | Package | `src/digitalmodel/subsea/rov` |
-| Code pin | `702217ed268516c24206631314cc9ce55ceb4791` |
+| Code pin | `1c6f6db570226b5296acb75b488f4e3f7ebcff10` |
 | Status | DRAFT; software screening behavior, engineering qualification incomplete |
 | Analysis family | EC |
 | Import | `digitalmodel.subsea.rov` |
@@ -65,7 +65,7 @@ row cites the definition and is checked by the existing AST checker.
 | `OperabilityResult` | Required `operability_pct` percent, `hs_oplim` m, `n_operable`, `n_total` cell counts | Frozen weighted percentage plus unweighted counts | [src/digitalmodel/subsea/rov/seastate_limits.py:L137-L155] |
 | `scatter_operability` | Nonempty sequence of mappings with `hs` m and `probability` nonnegative weight; positive total weight; positive `hs_limit` m; `alpha=1.0` in (0,1]; finite real inputs | `OperabilityResult`; normalizes arbitrary weights; missing mapping keys raise `KeyError`, invalid checked domains raise `ValueError` | [src/digitalmodel/subsea/rov/seastate_limits.py:L158-L222] |
 | `RaoOperabilityResult` | Required significant single-amplitude `v_significant`, `v_oplim`, `margin` m/s, dimensionless `utilisation`, `operable` bool | Frozen response screen; velocity amplitude convention must match caller limit | [src/digitalmodel/subsea/rov/seastate_limits.py:L226-L248] |
-| `rao_based_operability` | Forecast and RAO provider; required positive `velocity_limit` m/s; keyword `deployment_offset=(0.0,0.0,0.0)` m, `alpha=1.0` in (0,1], `dt=0.2` s; finite real inputs, at least two intervals and four per shortest period | `RaoOperabilityResult` from full-window vertical-velocity variance; imports NumPy and motion_forecast lazily; dependency errors propagate | [src/digitalmodel/subsea/rov/seastate_limits.py:L259-L390] |
+| `rao_based_operability` | Forecast and RAO provider; required positive `velocity_limit` m/s; keyword `deployment_offset=(0.0,0.0,0.0)` m, `alpha=1.0` in (0,1], `dt=0.2` s; positive finite depth in m or `None` or `+inf` for deep water, at least two intervals and four per shortest period | `RaoOperabilityResult` from full-window vertical-velocity variance; imports NumPy and motion_forecast lazily; dependency errors propagate | [src/digitalmodel/subsea/rov/seastate_limits.py:L259-L391] |
 | `InterventionTask` | Required task/equipment/interface labels, `duration_steps`, `weather_window_steps`; `dependencies=()`; counts and labels validated by factory/planner | Frozen task; identifiers are labels, not validated asset/interface connections | [src/digitalmodel/subsea/rov/intervention_sequence.py:L40-L78] |
 | `InterventionTask.from_operation_periods` | Required labels, keyword positive integer `planned_steps`, nonnegative integer `contingency_steps`; excludes bool; `dependencies=()`; validates labels and duplicate dependencies | Task duration equals planned count; weather cover equals planned plus contingency; graph resolution remains in planner | [src/digitalmodel/subsea/rov/intervention_sequence.py:L51-L78] |
 | `ScheduledTask` | Required labels, `start_hours`, `end_hours` h from forecast origin | Frozen scheduled task; execution end excludes contingency cover | [src/digitalmodel/subsea/rov/intervention_sequence.py:L82-L89] |
@@ -107,7 +107,7 @@ not engineering constants.
   is compared inclusively with the alpha-adjusted velocity limit. The
   requested step controls the resolution check only.
   This does not calculate contact or snatch loads.
-  [src/digitalmodel/subsea/rov/seastate_limits.py:L363-L390]
+  [src/digitalmodel/subsea/rov/seastate_limits.py:L364-L391]
 - Planning C: each Hs sample covers a full uniform interval. Execution occupies
   the task duration; contingency reserves forecast cover without occupying the
   resource. Complete-campaign waiting fraction is elapsed minus working time,
@@ -278,10 +278,11 @@ Open detection gaps remain under #3335; no production behavior changes here.
 | `src/digitalmodel/subsea/rov/seastate_limits.py:201` | Scatter cells require finite heights and weights | `test_scatter_refuses_non_finite_probability` |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:263` | Default deployment offset is the zero reference point in metres | R1 exercises the default; R2 compares an explicit origin and lever arm |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:265` | Response default alpha 1.0 is an identity, not a qualified allowance | R1 checks default-limit decisions; no detection check exists for response alpha reduction (#3335) |
-| `src/digitalmodel/subsea/rov/seastate_limits.py:354` | The requested step must resolve the shortest period | `test_unresolved_component_frequency_is_refused` |
-| `src/digitalmodel/subsea/rov/seastate_limits.py:380` | Partial periods can have nonzero mean velocity | `test_partial_period_launch_uses_whole_window` and `test_phased_launch_includes_cross_terms` |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:335` | Positive finite depth propagates the waves at that depth. `None` and `+inf` both select deep water | `test_deep_water_forecasts_give_the_same_launch_decision` and `test_launch_depth_preserves_finite_depth_and_rejects_invalid_values` |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:355` | The requested step must resolve the shortest period | `test_unresolved_component_frequency_is_refused` |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:381` | Partial periods can have nonzero mean velocity | `test_partial_period_launch_uses_whole_window` and `test_phased_launch_includes_cross_terms` |
 | `src/digitalmodel/subsea/rov/seastate_limits.py:233` | Caller velocity limit must use the same significant single-amplitude m/s convention | R1 checks inequalities only; no detection check exists for a mismatched amplitude convention (#3335) |
-| `src/digitalmodel/subsea/rov/seastate_limits.py:320` | The response requires finite inputs | `test_rao_operability_refuses_out_of_domain_inputs` and `test_launch_validates_wave_fields_before_reconstruction` |
+| `src/digitalmodel/subsea/rov/seastate_limits.py:320` | The velocity limit, time step, allowance and wave components must be finite | `test_rao_operability_refuses_out_of_domain_inputs` and `test_launch_validates_wave_fields_before_reconstruction` |
 | `src/digitalmodel/subsea/rov/intervention_sequence.py:14` | Samples are full uniform intervals; step_hours and output times use hours | P3 checks half-hour interval arithmetic; no detection check exists for mixed units (#3335) |
 | `src/digitalmodel/subsea/rov/intervention_sequence.py:167` | Window search begins with zero consecutive operable samples | P3 checks the required continuous window |
 | `src/digitalmodel/subsea/rov/intervention_sequence.py:169` | A failed sample resets the contiguous run to zero | P3 checks a broken window followed by a complete one |
@@ -315,7 +316,7 @@ checks finite Hs, limit, alpha and interval values before delegation. Extreme
 finite arithmetic and output finiteness are not comprehensively guarded.
 [src/digitalmodel/subsea/rov/seastate_limits.py:L115-L126]
 [src/digitalmodel/subsea/rov/seastate_limits.py:L185-L214]
-[src/digitalmodel/subsea/rov/seastate_limits.py:L319-L390]
+[src/digitalmodel/subsea/rov/seastate_limits.py:L319-L391]
 [src/digitalmodel/subsea/rov/intervention_sequence.py:L146-L161]
 
 Tasks are processed in stable dependency order with input-order ties. This is
