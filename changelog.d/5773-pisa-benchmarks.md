@@ -1,0 +1,1 @@
+- Check all four Bothkennar clay springs against Burd et al. (2020) Table 12 and compare Dunkirk sand pile C1 with the 3D loads in Table 2 at both density limits.

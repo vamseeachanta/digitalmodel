@@ -114,6 +114,39 @@ def test_ashrae_class_by_upper_supply_limit():
     assert ashrae_liquid_class(46.0) == "W+"
 
 
+@pytest.mark.parametrize("coolant, cp", [
+    # Mean 37.5 degC. Interpolate NIST water at 0.101325 MPa between 37 and 38 degC.
+    (" WaTeR ", (4179.24 + 4179.28) / 2),
+    # CoolProp v7.2.0 MPG.json specific_heat at 310.65 K, mass fractions 0.25 and 0.50.
+    ("pg25", 3962.667913),
+    ("pg50", 3597.389668),
+])
+def test_builtin_coolant_screen(coolant, cp):
+    # Facility water determines the class independently of the 15 to 60 degC loop.
+    for facility, expected in [(1, "not established"), (2, "W17")]:
+        result = liquid_cooling_loop_screen(
+            1, coolant, 15, 45, ONE_BRANCH, [0], facility_supply_temp_c=facility,
+        )
+        assert result["ashrae"]["class"] == expected
+        assert result["coolant"]["name"] == coolant.strip().lower()
+        assert result["coolant"]["evaluated_at_c"] == 37.5
+        assert result["temperatures"]["return_temp_c"] == 60
+        assert result["flow"]["mass_flow_kg_s"] == pytest.approx(1000 / (cp * 45), rel=1e-9)
+
+    # Both means are in range. Only one endpoint is outside in each case.
+    for supply, rise in [(14.99, 45), (15, 45.01)]:
+        with pytest.raises(ValueError, match="15.*60"):
+            liquid_cooling_loop_screen(1, coolant, supply, rise, ONE_BRANCH, [0])
+
+
+def test_stated_coolant_outside_water_range():
+    stated = {"density_kg_m3": 1020, "cp_j_kgk": 3900, "dynamic_viscosity_pa_s": 0.0015,
+              "source": "synthetic coolant"}
+    result = liquid_cooling_loop_screen(1, stated, 10, 55, ONE_BRANCH, [0])
+    assert result["coolant"]["source"] == stated["source"]
+    assert result["flow"]["mass_flow_kg_s"] == pytest.approx(1000 / (3900 * 55))
+
+
 def test_junction_headroom_and_approach():
     r = liquid_cooling_loop_screen(
         it_load_kw=100.0, coolant="water", supply_temp_c=30.0, target_dt_c=10.0,

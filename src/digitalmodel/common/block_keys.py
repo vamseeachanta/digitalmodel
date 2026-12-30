@@ -17,7 +17,7 @@ from typing import Any
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 _OUTPUTS = {"directory": None, "summary_json": None}
-_VESSEL = dict.fromkeys(("length", "beam", "draft", "block_coefficient", "name"))
+_VESSEL = dict.fromkeys(("length", "beam", "draft", "block_coefficient", "midship_coefficient", "name"))
 
 BLOCK_KEYS: dict[str, dict[str, Any]] = {
     "weather_window": {

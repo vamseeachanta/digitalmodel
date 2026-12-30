@@ -431,6 +431,7 @@ def component_direction_distribution(path: str | Path, rows: Sequence[dict[str, 
             swell_deg.append(float(part["swell_dir_deg"]))
             wind_hs.append(float(part["wind_sea_hs_m"]))
             wind_deg.append(float(part["wind_sea_dir_deg"]))
+    hours = (rows[-1]["time_utc"] - rows[0]["time_utc"]) // _HOUR + 1 if rows else 0
     sectors = round(360.0 / DIRECTION_SECTOR_WIDTH_DEG)
     return {
         "basis": "spectral_peak_from_direction_swpd_wwpd_magnetic_north",
@@ -439,7 +440,7 @@ def component_direction_distribution(path: str | Path, rows: Sequence[dict[str, 
         "sector_centres_deg": [DIRECTION_SECTOR_WIDTH_DEG * k for k in range(sectors)],
         "hs_edges_m": list(HS_EDGES_M),
         "valid_hours": len(swell_hs),
-        "missing_hours": len(rows) - len(swell_hs),
+        "missing_hours": hours - len(swell_hs),
         "swell_counts": count_direction_table(swell_hs, swell_deg),
         "wind_sea_counts": count_direction_table(wind_hs, wind_deg),
     }
@@ -637,6 +638,10 @@ def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH,
     (``geospatial_lat_min`` -21.699431, ``geospatial_lon_min`` 114.098621,
     ``water_depth`` 54.0).
     """
+    rows = read_hourly(path)
+    maximum = max((r["hs_m"] for r in rows if r["hs_m"] is not None and r["tp_s"] is not None),
+                  default=None)
+    peak = f"{maximum:g} m" if maximum is not None else "not established (no valid Hs/Tp pairs)"
     record = _dotwa_record(
         path, "dotwa-exmouth-2006-2009",
         {"publisher_id": "EXMOUTH", "latitude_deg": -21.6994,
@@ -645,7 +650,7 @@ def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH,
             "long-term statistics: the record covers 2.9 years (Oct 2006 to Aug 2009);"
             " the 2011 file of the buoy is not counted",
             "tropical cyclone extremes: a 2.9-year record does not establish return-period"
-            " values; the largest hourly Hs in the record is 5.66 m",
+            f" values; the largest hourly Hs in the record is {peak}",
             "total-sea wave direction: the WAVE-PARAMETERS files hold no direction"
             " variable; component_direction counts the swell and wind-sea peak"
             " directions of the Waverider FV01 files, referenced to magnetic north"
@@ -655,7 +660,7 @@ def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH,
         ],
     )
     record["component_direction"] = component_direction_distribution(
-        components, read_hourly(path), "dotwa-exmouth-waverider-fv01-2006-2009")
+        components, rows, "dotwa-exmouth-waverider-fv01-2006-2009")
     return record
 
 
@@ -1372,8 +1377,18 @@ def _check_components(row: dict[str, Any]) -> None:
     table = row.get("component_direction")
     if table is None:
         return
-    if table["valid_hours"] + table["missing_hours"] != row["record"]["record_hours"]:
-        raise CatalogueValidationError("component direction hours do not sum to the record")
+    if any(table[key] != row["record"][key] for key in ("valid_hours", "missing_hours")):
+        raise CatalogueValidationError("component direction hours differ from the Hs/Tp record")
+    try:
+        _strictly_increasing(table["hs_edges_m"], "component direction Hs edges")
+    except ValueError as exc:
+        raise CatalogueValidationError(str(exc)) from None
+    width = table["sector_width_deg"]
+    centres = table["sector_centres_deg"]
+    if not math.isclose(len(centres) * width, 360.0) or any(
+        not math.isclose(centre, k * width) for k, centre in enumerate(centres)
+    ):
+        raise CatalogueValidationError("component direction sectors must cover 360 degrees from north")
     for key in ("swell_counts", "wind_sea_counts"):
         counts = table[key]
         if len(counts) != len(table["hs_edges_m"]) - 1 or any(
@@ -1483,15 +1498,23 @@ def expand_matrix(
     return cases
 
 
-def write_catalogue(directory: str | Path = DEFAULT_CATALOGUE) -> Path:
-    """Rewrite ``data.json`` of the catalogue from the held hourly files."""
+def write_catalogue(directory: str | Path = DEFAULT_CATALOGUE,
+                    path: str | Path = NDBC_44008_2023) -> Path:
+    """Write ``data.json`` in an existing directory using the NDBC 44008 2023 hourly file.
+
+    Both arguments accept strings or paths. The input CSV (optionally gzipped)
+    must be a different file from the output, including through links.
+    """
     target = Path(directory) / "data.json"
+    path = Path(path)
+    if target.exists() and target.samefile(path):
+        raise ValueError("catalogue output must differ from the NDBC input file")
     document = {
         "schema_version": 1,
         "database": DATABASE,
         "units": {"hs": "m", "tp": "s", "record": "h", "latitude": "deg", "longitude": "deg",
                   "water_depth": "m"},
-        "records": [builder() for builder in RECORD_BUILDERS],
+        "records": [builder(path) if builder is build_record else builder() for builder in RECORD_BUILDERS],
     }
     target.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
     return target
