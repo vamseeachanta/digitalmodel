@@ -160,6 +160,20 @@ def _parse_yaml(text: str) -> dict:
     return yaml.safe_load(text)
 
 
+SOURCE_DEFINITION_FIELDS = ("publisher", "title", "locator")
+
+
+def _source_definition(value) -> bool:
+    """True only for a mapping whose publisher, title and locator are non-blank text.
+
+    Refuses None, NaN, numbers, dates, lists, bare strings and blank fields: none of
+    them says where a method comes from.
+    """
+    return isinstance(value, dict) and all(
+        isinstance(value.get(field), str) and value[field].strip() for field in SOURCE_DEFINITION_FIELDS
+    )
+
+
 def read_json(root: Path, relative: str) -> dict:
     return json.loads(input_file(root, relative).read_text(encoding="utf-8"))
 
@@ -323,7 +337,7 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 raise ValueError(f"{relative}: duplicate method id {mid}")
             seen.add(mid)
             if "source_ids" in row:
-                unresolved = sorted(sid for sid in row["source_ids"] if not known.get(sid))
+                unresolved = sorted(sid for sid in row["source_ids"] if not _source_definition(known.get(sid)))
                 if unresolved:
                     raise ValueError(f"{relative}: {mid} source ids {unresolved} are missing or empty in sources.yml")
                 continue
