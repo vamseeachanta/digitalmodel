@@ -85,7 +85,7 @@
     "revision": "Q"
   },
   {
-    "change": "Reviewed source revision moved to 29403aa994 for audit 594. Repeated stress levels now share a count in two nonlinear damage models, including a histogram indexed by stress range. Stress histories use floating-point arithmetic. The worked example is unchanged.",
+    "change": "Reviewed source revision moved to cc15bd867c for audit 594. Repeated stress levels now share a count in two nonlinear damage models, including a histogram indexed by stress range or held in a narrow integer column. Stress histories use floating-point arithmetic. The worked example is unchanged.",
     "date": "2026-12-30",
     "revision": "R"
   }
