@@ -186,3 +186,30 @@ def test_sweep_invalid_capacity(sweep_settings, swl):
     results, _ = jc.run_parametric_sweep([vessel], PIPE, [SPAN], config)
     with pytest.raises(ValueError, match="SWL"):
         workflow._case_row(results[0])
+
+
+def test_splash_requires_physical_inputs_before_adding_rigging():
+    import numpy as np
+
+    # At rest only the 2 t jumper and the wave slamming term load the hook.
+    settings = dict(vars(CONFIG), v_lowering=np.int32(0))
+    result = jc.calc_phase_3_splash(JUMPER, COMMON, VESSEL, np.int32(1), SimpleNamespace(**settings))
+    slam = 0.5 * 1000 * 3 * 0.25 * 10 * (math.pi / 4)**2
+    assert result["utilisation"] == pytest.approx((2000 * 10 + slam) / (10 * 1000 * 100))
+
+    for bad in (True, np.bool_(True), np.ma.masked, math.nan, math.inf, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        for field in ("gravity_m_s2", "seawater_density_kg_m3", "cs_slamming",
+                      "cd_cylinder", "v_lowering", "daf_splash", "rigging_mass_kg",
+                      "splash_submerged_length_m", "tp_coefficient"):
+            config = SimpleNamespace(**{**settings, field: bad})
+            with pytest.raises((TypeError, ValueError), match=field):
+                jc.calc_phase_3_splash(JUMPER, COMMON, VESSEL, 1, config)
+        with pytest.raises((TypeError, ValueError), match="od_m"):
+            jc.calc_phase_3_splash(JUMPER, dict(COMMON, od_m=bad), VESSEL, 1, CONFIG)
+        with pytest.raises((TypeError, ValueError), match="length_m"):
+            jc.calc_phase_3_splash(dict(length_m=bad), COMMON, VESSEL, 1, CONFIG)
+    for mass in (0, -1, None, math.nan):
+        common = dict(COMMON, mass_per_meter={"total_air_kg_per_m": mass})
+        with pytest.raises((TypeError, ValueError), match="total_air_kg_per_m"):
+            jc.calc_phase_3_splash(JUMPER, common, VESSEL, 1, CONFIG)

@@ -95,6 +95,23 @@ def test_api_replay_matches_hand_calculation():
     assert_oracle(builder().calculate())
 
 
+def test_assumed_readiness_changes_light_string_winner():
+    from digitalmodel.field_development.rig_capability import assess
+
+    candidates = [{"id": key, "source": key, "overrides": {"ht_track_record": 0.2}}
+                  for key in CLASSES]
+    out = assess({"program": {"well_design": {"heaviest_string_lbf": 500_000}},
+                  "candidate_rigs": candidates})
+    # Common contribution 0.55 + 0.2 x 0.2, plus 0.25 times 2/9, 1/15 or zero.
+    assert [(r["rig_id"], r["fit_score"]) for r in out["ranked_rigs"][:3]] == [
+        ("pten_apex", 0.6456), ("precision_st1500", 0.6067), ("hp_flexrig", 0.59)]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "assumed HT readiness" in page
+    assert "optional 7,500 psi" in page
+    assert "omnidirectional walking" in page
+    assert "marketing-grade contractor figures" not in page
+
+
 def test_wrong_value_fails_oracle():
     data = builder().calculate()
     data["cases"]["light_string"]["ranked_rigs"][0]["fit_score"] = 0.66
