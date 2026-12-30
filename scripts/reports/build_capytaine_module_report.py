@@ -22,7 +22,7 @@ SPEC = kit.ReportSpec(
     title="Capytaine module analysis",
     subtitle="Open-source BEM wrapper: API inventory, coupled RAO solve, natural period, screening helpers",
     package=PACKAGE,
-    reviewed_revision="8d7cb7385043494b34e54fa135dd54986cbf5674",
+    reviewed_revision="ba85b4ddf9061487e6171899ac099076a17f5086",
     builder="scripts/reports/build_capytaine_module_report.py",
     report_test="tests/reporting/test_capytaine_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -43,7 +43,12 @@ SPEC = kit.ReportSpec(
              {"revision": "D", "date": "2026-12-26", "change":
               "Distinguish four band edges from two centres and pair flags by natural period "
               "after JSON reload. Correct property access and check tolerances. Reject malformed "
-              "synthetic inputs and invalid results. Computed values are unchanged."}],
+              "synthetic inputs and invalid results. Computed values are unchanged."},
+             {"revision": "E", "date": "2026-12-30", "change":
+              "Reviewed revision rebound from the pre-squash branch commit 8d7cb738, which "
+              "is not a commit of main, to its squash commit ba85b4dd on main (#9588). "
+              "All 17 bound sources have the same bytes at both commits; no computed "
+              "value changed."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/capytaine`, checks the manual RAO solve,\n"
                   "rigid-body mass transfer, natural-period iteration and screening helpers\n"
