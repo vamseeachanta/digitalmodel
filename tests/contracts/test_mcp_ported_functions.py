@@ -982,6 +982,8 @@ def _check_barge_strength(fn):
     result = fn(BargeDimensions(32.0, 12.0, 4.0, 1.0), elements, {"fig_51_3": strips})
     condition = result.conditions["fig_51_3"]
     assert result.governing_condition == "fig_51_3"
+    # B / D = 12 / 4 = 3, not above the four of ABS 3-2-1/1.
+    assert result.special_consideration is False
     assert math.isclose(condition.max_sagging_t_m, -1920.0 / 7.0, rel_tol=REL_TOL)
     assert math.isclose(condition.x_max_sagging_m, 96.0 / 7.0, rel_tol=REL_TOL)
     assert math.isclose(result.section.inertia_m4, 0.88, rel_tol=REL_TOL)
