@@ -113,11 +113,15 @@ rho*V of the wetted mesh, where V = integral(z n_z dA) over the full body
 `equilibrium_checks.check_mass_displacement`: abs(m - rho*V) <= tolerance *
 rho*V. `buoyancy_relative_tolerance` defaults to 0.01, a stated screening value
 and not a class-rule criterion; set it from the mass budget and mesh
-resolution. Status `WARN` (outside the tolerance) or `NOT_EVALUATED` (the mesh
-is not a closed, outward wetted surface) raises `BuoyancyMismatchWarning`. Both
-models are still written, because a moored or deliberately trimmed benchmark
-need not float freely at its mesh draft. For the example above, V = 1 m3 and
-rho*V = 1025 kg, so the status is `PASS`.
+resolution. For the example above, V = 1 m3 and rho*V = 1025 kg, so the
+status is `PASS`.
+
+Both `WARN` and `NOT_EVALUATED` raise `BuoyancyMismatchWarning`. The writer
+still produces both decks for a mass mismatch or an open hull. A crossed
+wetted panel blocks generation before either solver runs its writer.
+`write_pair` then returns only the path to `consistency.json`. The report
+sets `consistent` to false and records `NOT_EVALUATED`, the panel index and
+`blocks_generation` in `buoyancy`. It omits the unreliable displacement.
 
 Lid panels must face upwards on the exterior free surface. The shared numeric
 factor sets AQWA DAMP and OrcaWave epsilon. AQWA alone uses the gap length,

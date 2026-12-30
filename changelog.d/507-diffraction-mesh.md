@@ -1,1 +1,1 @@
-- Diffraction mesh packaging preserves occupied suffixes when hull names collide. Buoyancy checks reject crossed wetted panels before deck generation.
+- Diffraction mesh packaging preserves occupied names and separates hulls whose filenames differ only in case. Crossed wetted panels block paired deck generation and leave a `NOT_EVALUATED` buoyancy report.

@@ -17,6 +17,7 @@ normal is vacuous for a closed body, where the mean is zero.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -78,6 +79,25 @@ def _mesh_from_quads(quads):
         name="synthetic",
         format_origin=MeshFormat.GDF,
     )
+
+
+def test_orientation_rejects_invalid_geometry_before_array_conversion():
+    box = _mesh_from_quads(_box_panels())
+    mesh = SimpleNamespace(vertices=box.vertices, panels=box.panels.astype(np.int32))
+    assert orientation_report(mesh).volume == pytest.approx(1)
+    for field in ("vertices", "panels"):
+        values = getattr(mesh, field)
+        for bad in (np.ma.masked, np.bool_(True), True, np.timedelta64(1, "ns"),
+                    np.datetime64("NaT"), np.nan, None, 1 + 2j, "invalid"):
+            invalid = values.tolist()
+            invalid[0][0] = bad
+            with pytest.raises(ValueError, match=field):
+                orientation_report(SimpleNamespace(**{**vars(mesh), field: invalid}))
+    with pytest.raises(ValueError, match="vertices"):
+        orientation_report(SimpleNamespace(vertices=mesh.vertices[:, :2], panels=mesh.panels))
+    for field in ("rtol", "z_tol"):
+        with pytest.raises((TypeError, ValueError), match=field):
+            orientation_report(mesh, **{field: np.timedelta64(1, "ns")})
 
 
 def _flip(quads, indices):

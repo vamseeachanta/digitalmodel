@@ -268,6 +268,46 @@ class TestDestinationCollisions:
         assert paths[0].samefile(source)
         assert paths[1].read_bytes() == other.read_bytes()
 
+    @pytest.mark.parametrize("quality_gates", [True, False])
+    @pytest.mark.parametrize("third_name", ["a_2.gdf", "A_3.gdf"])
+    @pytest.mark.parametrize("linked", [True, False])
+    def test_suffix_then_basename_keeps_each_hull(
+        self, tmp_path, quality_gates, third_name, linked
+    ):
+        """A later basename cannot take a skipped or assigned suffix."""
+        box = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()
+        inputs = ["one/a.gdf", "two/a.gdf", f"three/{third_name}"]
+        hulls = [box.replace(b"-1.000000", f"-{d}.000000".encode()) for d in (1, 2, 3)]
+        for name, hull in zip(inputs, hulls):
+            path = tmp_path / name
+            path.parent.mkdir()
+            path.write_bytes(hull)
+        out = tmp_path / "out"
+        out.mkdir()
+        occupied = out / "a_2.gdf"
+        if linked:
+            occupied.hardlink_to(tmp_path / inputs[1])
+        else:
+            occupied.write_bytes(box)
+        original = occupied.read_bytes()
+        data = _multibody_spec_data(*inputs[:2])
+        data["bodies"].append({"vessel": _spec_data(inputs[2])["vessel"]})
+        spec = DiffractionSpec.model_validate(data)
+
+        packaged, paths, _ = package_spec_meshes(
+            spec, out, tmp_path, quality_gates=quality_gates
+        )
+
+        assert [(tmp_path / name).read_bytes() for name in inputs] == hulls
+        assert occupied.read_bytes() == original
+        assert paths[1] == (occupied if linked else out / "a_3.gdf")
+        if linked:
+            assert paths[1].samefile(tmp_path / inputs[1])
+        # The package must still resolve to three files on a case-insensitive volume.
+        assert len({path.name.casefold() for path in paths}) == 3
+        assert [out / b.vessel.geometry.mesh_file for b in packaged.bodies] == paths
+        assert [path.read_bytes() for path in paths] == hulls
+
     def test_same_file_referenced_twice_is_fine(self, tmp_path: Path):
         """Two references to the SAME file are not a collision."""
         (tmp_path / "mesh.gdf").write_text("shared")

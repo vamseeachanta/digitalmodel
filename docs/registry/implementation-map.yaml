@@ -13694,23 +13694,23 @@ families:
     body_sha256: 68adb4277b0fab7e13084f33f83505b23cca4a2952d2fb36ea6006fe85e67ab9
   - path: &a9f9c0e6586 src/digitalmodel/hydrodynamics/diffraction/mesh_orientation.py
     symbol: _refuse_if_unreliable
-    line: 426
+    line: 446
     kind: function
     what: *a1df6f6ab14
     signals: *adbecefad1d
     relation: independent
     module: *a37c5301771
-    file_sha256: c327190146e6cf73ab065ac0e7b794ca468fe8f931e568cd169bded4dd0aae5f
+    file_sha256: d0b8837da99667369745a183a2db2c4216b8f5cec1f6fe5de5bd7ff9d5cd21ac
     body_sha256: 3130df7f15fef81cc450581f4c915cfe8f2bdbb3c7cba3bc3e230b660f9bb7c1
   - path: *a9f9c0e6586
     symbol: repair_gdf_text
-    line: 510
+    line: 530
     kind: function
     what: *a1df6f6ab14
     signals: *adbecefad1d
     relation: independent
     module: *a37c5301771
-    file_sha256: c327190146e6cf73ab065ac0e7b794ca468fe8f931e568cd169bded4dd0aae5f
+    file_sha256: d0b8837da99667369745a183a2db2c4216b8f5cec1f6fe5de5bd7ff9d5cd21ac
     delegates_to:
     - {path: *a9f9c0e6586, symbol: _refuse_if_unreliable}
     body_sha256: 76067a5e1e1018a3b7be0527694a2c0e221a2a2ec9db2a0081e890540acd325c
@@ -13722,7 +13722,7 @@ families:
     signals: *af478a817c4
     relation: independent
     module: *a37c5301771
-    file_sha256: f74b5a1ccf312d5f7198babc9f995cf2c0dc6cfa855ff117eef4b62496730d22
+    file_sha256: d50a7a915f59756965b40addc8b0fa766ef786cd184e31f0e0a373307e53df3c
     body_sha256: cab5849a4cf6c926cd3def00fbd48ea9de51102d8a72d6cec8362c5cb7174339
   - path: *a81c266e8ec
     symbol: _iter_mesh_slots
@@ -13732,7 +13732,7 @@ families:
     signals: *adbecefad1d
     relation: independent
     module: *a37c5301771
-    file_sha256: f74b5a1ccf312d5f7198babc9f995cf2c0dc6cfa855ff117eef4b62496730d22
+    file_sha256: d50a7a915f59756965b40addc8b0fa766ef786cd184e31f0e0a373307e53df3c
     body_sha256: 04ba8fa70e186f87dcc929948a7de3e6dcd719b9dcf22f2d137f973e83ee186a
   - path: *a81c266e8ec
     symbol: _check_supported_formats
@@ -13742,7 +13742,7 @@ families:
     signals: *af478a817c4
     relation: independent
     module: *a37c5301771
-    file_sha256: f74b5a1ccf312d5f7198babc9f995cf2c0dc6cfa855ff117eef4b62496730d22
+    file_sha256: d50a7a915f59756965b40addc8b0fa766ef786cd184e31f0e0a373307e53df3c
     delegates_to:
     - {path: *a81c266e8ec, symbol: _iter_mesh_slots}
     - {path: *a81c266e8ec, symbol: *ac23f89ccc3}
@@ -44551,14 +44551,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
   symbol: BenchmarkLid
-  line: 59
+  line: 63
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
   symbol: BenchmarkInput.validate_grid
-  line: 90
+  line: 125
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -59391,14 +59391,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
   symbol: BuoyancyMismatchWarning
-  line: 55
+  line: 59
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
   symbol: buoyancy_check
-  line: 129
+  line: 164
   families:
   - *a07dc977c19
   disposition: needs_review

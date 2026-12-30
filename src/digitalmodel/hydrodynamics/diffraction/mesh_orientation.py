@@ -37,6 +37,8 @@ from typing import Iterable, Sequence
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values, non_negative, non_negative_values
+
 __all__ = [
     "OrientationReport",
     "UnreliableOrientation",
@@ -186,10 +188,24 @@ def panel_vector_areas(
 def _triangle_terms(
     vertices: np.ndarray, panels: Sequence[Sequence[int]]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Per-triangle vector areas and centroids, with their owning panel index."""
-    verts = np.asarray(vertices, dtype=float)
+    """Triangulate finite xyz triples using zero-based integer panel indices.
+
+    Each panel has at least three corners. An empty panel list yields no terms.
+    """
+    verts = finite_values("vertices", vertices)
+    if verts.shape == (0,) and len(panels) == 0:
+        verts = verts.reshape(0, 3)
+    if verts.ndim != 2 or verts.shape[1] != 3:
+        raise ValueError("vertices must contain xyz triples")
     vecs, cens, owner = [], [], []
     for i, panel in enumerate(panels):
+        indices = non_negative_values("panels", panel)
+        if (
+            indices.ndim != 1 or len(indices) < 3
+            or np.asarray(panel).dtype.kind not in "iu"
+            or np.any(indices >= len(verts))
+        ):
+            raise ValueError(f"panels[{i}] must contain at least three valid vertex indices")
         triangles = _panel_triangles(verts, panel)
         if len(triangles) == 2:
             # Check panel ordering (WAMIT v7.4 §6.1). In a crossed planar quad
@@ -367,11 +383,15 @@ def _waterplane_area(
 def orientation_report(
     mesh, rtol: float = 1e-6, z_tol: float = 1e-7
 ) -> OrientationReport:
-    """Assess whether a panel mesh is consistently outward-oriented."""
-    vertices = np.asarray(mesh.vertices, dtype=float)
-    panels = [list(p) for p in np.asarray(mesh.panels)]
+    """Assess a mesh of finite xyz triples and zero-based integer panels.
 
-    tri_vecs, tri_cens, tri_owner = _triangle_terms(vertices, panels)
+    Relative volume and absolute waterline tolerances are finite and non-negative.
+    """
+    rtol = non_negative("rtol", rtol)
+    z_tol = non_negative("z_tol", z_tol)
+    panels = mesh.panels
+    tri_vecs, tri_cens, tri_owner = _triangle_terms(mesh.vertices, panels)
+    vertices = np.asarray(mesh.vertices, dtype=float)
     flip, components, boundary, non_manifold, boundary_keys = _consistency_flips(panels)
 
     signs = np.where(flip, -1.0, 1.0)

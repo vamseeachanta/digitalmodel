@@ -158,28 +158,51 @@ class _DestinationNames:
     directories would silently overwrite each other and every spec slot would
     end up pointing at the last-copied file. Distinct sources claiming the
     same name get a deterministic ``_2``, ``_3``, ... suffix instead; repeat
-    references to the same source reuse their name.
+    references to the same source reuse their name. When packaging into a
+    directory, reserve existing entries (including broken links) up front.
+    Fold case so the package also works on case-insensitive solver volumes.
     """
 
     def __init__(self, output_dir: Path | None = None) -> None:
-        self._output_dir = output_dir
-        self._claimed: dict[str, Path] = {}
+        """Reserve an existing output directory, or plan names only for AQWA."""
+        self._occupied = (
+            {path.name.casefold(): path for path in Path(output_dir).iterdir()}
+            if output_dir is not None else {}
+        )
+        self._claimed: dict[str, tuple[Path, str]] = {}
 
     def claim(self, base_name: str, source_resolved: Path) -> str:
+        """Assign a single filename to a resolved source path."""
+        if (
+            not isinstance(base_name, str) or not base_name or base_name == ".."
+            or Path(base_name).name != base_name or "\x00" in base_name
+        ):
+            raise ValueError("base_name must be a filename")
+        if not isinstance(source_resolved, Path) or not source_resolved.name:
+            raise ValueError("source_resolved must be a file path")
+        stem = Path(base_name).stem
+        suffix = Path(base_name).suffix
         candidate = base_name
         counter = 2
         while True:
-            previous = self._claimed.get(candidate)
-            # A generated suffix may already belong to a different hull on disk.
-            occupied = False
-            if candidate != base_name and self._output_dir is not None:
-                dest = self._output_dir / candidate
-                occupied = dest.exists() or dest.is_symlink()
-            if previous == source_resolved or (previous is None and not occupied):
-                self._claimed[candidate] = source_resolved
-                return candidate
-            stem = Path(base_name).stem
-            suffix = Path(base_name).suffix
+            key = candidate.casefold()
+            previous = self._claimed.get(key)
+            if previous is not None:
+                if previous[0] == source_resolved:
+                    return previous[1]
+            else:
+                existing = self._occupied.get(key)
+                if existing is None:
+                    self._claimed[key] = (source_resolved, candidate)
+                    return candidate
+                # A conversion must never replace a link to its input.
+                if (
+                    existing.suffix.lower() == source_resolved.suffix.lower()
+                    and existing.is_file()
+                    and existing.samefile(source_resolved)
+                ):
+                    self._claimed[key] = (source_resolved, existing.name)
+                    return existing.name
             candidate = f"{stem}_{counter}{suffix}"
             counter += 1
 
@@ -231,10 +254,10 @@ def package_spec_meshes(
     solver target via ``MeshPipeline.prepare_for_solver``. Unsupported
     formats raise ``ValueError`` with the supported-format list before
     anything is written, and a missing file raises ``FileNotFoundError`` that
-    names every missing mesh (D2-24). Distinct sources that would package
-    to the same filename get deterministic ``_2``/``_3`` suffixes (and their
-    spec references rewritten accordingly) instead of silently overwriting
-    each other.
+    names every missing mesh (D2-24). Existing entries are reserved, including
+    links. A link to the same solver-ready mesh can be reused. Conflicts
+    ignoring case get deterministic ``_2``/``_3`` suffixes and the corresponding
+    spec references are rewritten.
 
     With *quality_gates* enabled (#608), every packaged panel mesh runs the
     geometry quality checks and every ``.fdf`` zone a structural check: a FAIL verdict raises ``MeshQualityError`` and
