@@ -190,11 +190,11 @@ def test_reviewed_baseline_survives_squash(report):
         changed = "src/digitalmodel/common/limits.py"
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
     # Pin the reviewed dependencies independently of the rebuilt manifests.
-    # Assessment and pipelay both postdate the limits.py change in #8946.
+    # Assessment, pipelay and the subsea squash (#9124) postdate the limits.py change in #8946.
     sources[changed] = {
         "src/digitalmodel/common/limits.py": (
             "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
-            if report in {"assessment", "pipelay"} else
+            if report in {"assessment", "pipelay", "subsea_trees_connectors"} else
             "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
         ),
         "src/digitalmodel/common/validate.py": (
