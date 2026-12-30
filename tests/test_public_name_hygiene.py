@@ -79,7 +79,7 @@ def _scan(root, paths, restricted=RESTRICTED_HASHES, joined=JOINED_HASHES):
     return findings
 
 
-def test_tracked_public_names():
+def _public_inventory():
     root = Path(__file__).resolve().parents[1]
     env = os.environ.copy()
     for binding in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"):
@@ -92,7 +92,22 @@ def test_tracked_public_names():
     paths = sorted({name for name in names if name and (
         (root / name).exists() or (root / name).is_symlink()
     )})
-    findings = _scan(root, paths)
+    return root, paths
+
+
+@pytest.fixture(scope="module")
+def public_inventory():
+    return _public_inventory()
+
+
+# Share one inventory and spread large files across the gate's timed cases.
+SCAN_PARTS = 4
+
+
+@pytest.mark.parametrize("batch", [slice(i, None, SCAN_PARTS) for i in range(SCAN_PARTS)])
+def test_tracked_public_names(public_inventory, batch):
+    root, paths = public_inventory
+    findings = _scan(root, paths[batch])
     assert not findings, "\n".join(f"{name}: {digest}" for name, digest in findings)
 
 
@@ -139,7 +154,7 @@ def test_guard_ignores_foreign_git_bindings(tmp_path, monkeypatch, binding):
     monkeypatch.setitem(globals(), "__file__", str(local / "tests" / "guard.py"))
     monkeypatch.setitem(globals(), "_scan", scan_synthetic_names)
     with pytest.raises(AssertionError, match=r"local\.txt:"):
-        test_tracked_public_names()
+        test_tracked_public_names(_public_inventory(), slice(None))
     assert inventories == [[".gitignore", "local.txt", "pending.txt", "shared.txt"]]
     assert os.environ == caller_env
     assert {path: path.read_bytes() for path in preserved} == before
