@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_mooring_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/mooring_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "e8eca8ae70d94fd157fe63925f299274a496ef51"
+REVISION = "24637c960f2744db2c7274fac1ca80f0f032784b"
 
 # Synthetic fixture [H]. g = 9.81 m/s2 is the documented implementation
 # convention, so w = 100 * 9.81 / 1000 = 0.981 kN/m and a = 981 / w = 1000 m.

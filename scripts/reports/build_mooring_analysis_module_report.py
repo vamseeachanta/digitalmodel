@@ -15,7 +15,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/mooring_analysis"
-REVIEWED_REVISION = "e8eca8ae70d94fd157fe63925f299274a496ef51"
+REVIEWED_REVISION = "24637c960f2744db2c7274fac1ca80f0f032784b"
 CHANGES = [{
     "revision": "A", "date": "2026-12-18",
     "change": (
