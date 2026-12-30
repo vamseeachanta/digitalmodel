@@ -162,6 +162,8 @@ gave the same result as the local server.
   `T`, with optional seconds and UTC offset). Times without an offset are UTC.
   Successive readings must be one hour apart in UTC. Heights and periods
   must be finite and positive. Leave a reading blank to record missing data.
+  Each row must have no more fields than the header, and every quoted field
+  must be closed; otherwise `load_series` raises `ValueError`.
 - **Series:** NDBC station 46042 (Monterey), historical
   standard meteorological data, 2019. WVHT is Hs, and DPD, the dominant
   period, is used as Tp. NDBC data are US Government work. The raw file is not

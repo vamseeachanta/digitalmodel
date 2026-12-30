@@ -218,28 +218,38 @@ def _read_series(path: str | Path) -> tuple:
     """
     if not isinstance(path, (str, Path)) or not path:
         raise ValueError("path must name an hourly CSV")
-    times, hs, tp = [], [], []
     with open(path, newline="", encoding="ascii") as fh:
-        reader = csv.DictReader(fh)
-        # DictReader keeps only the last value for a repeated column name.
-        headers = reader.fieldnames or []
-        for name in ("time_utc", "hs_m", "tp_s"):
-            if headers.count(name) != 1:
-                raise ValueError(f"hourly CSV requires exactly one {name} column")
-        for row in reader:
-            stamp = row.get("time_utc")
-            # A parser can supply today's date or midnight for an incomplete stamp.
-            if not stamp or not re.fullmatch(
-                r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?"
-                r"(?:Z|[+-]\d{2}:?[0-5]\d)?", stamp
-            ):
-                raise ValueError("time_utc requires an explicit date and time")
-            times.append(stamp)
-            for name, values in (("hs_m", hs), ("tp_s", tp)):
-                raw = row.get(name)
-                if raw is None:
-                    raise ValueError(f"hourly CSV lacks {name}")
-                values.append(math.nan if raw == "" else _axis(name, float(raw)))
+        try:
+            return _parse_series(csv.DictReader(fh, strict=True))
+        except csv.Error as exc:
+            # strict parsing stops an unterminated quote from eating later hours.
+            raise ValueError(f"hourly CSV is malformed: {exc}") from exc
+
+
+def _parse_series(reader) -> tuple:
+    times, hs, tp = [], [], []
+    # DictReader keeps only the last value for a repeated column name.
+    headers = reader.fieldnames or []
+    for name in ("time_utc", "hs_m", "tp_s"):
+        if headers.count(name) != 1:
+            raise ValueError(f"hourly CSV requires exactly one {name} column")
+    for row in reader:
+        # DictReader files surplus fields under None, e.g. an unquoted "1,8".
+        if None in row:
+            raise ValueError("hourly CSV row has more fields than the header")
+        stamp = row.get("time_utc")
+        # A parser can supply today's date or midnight for an incomplete stamp.
+        if not stamp or not re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?"
+            r"(?:Z|[+-]\d{2}:?[0-5]\d)?", stamp
+        ):
+            raise ValueError("time_utc requires an explicit date and time")
+        times.append(stamp)
+        for name, values in (("hs_m", hs), ("tp_s", tp)):
+            raw = row.get(name)
+            if raw is None:
+                raise ValueError(f"hourly CSV lacks {name}")
+            values.append(math.nan if raw == "" else _axis(name, float(raw)))
     if not times:
         raise ValueError("hourly CSV has no readings")
     stamps = pd.to_datetime(times, utc=True, format="ISO8601", errors="coerce")

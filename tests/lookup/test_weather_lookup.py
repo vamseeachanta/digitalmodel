@@ -451,6 +451,25 @@ def test_hourly_record_needs_one_complete_row_per_hour(tmp_path, row):
         wl.load_series(path)
 
 
+def test_hourly_record_rejects_surplus_fields(tmp_path):
+    # An unquoted decimal-comma height would otherwise read as Hs 1 m, Tp 8 s.
+    path = tmp_path / "hourly.csv"
+    path.write_text("time_utc,hs_m,tp_s\n2019-01-01T00:00,1,8,15\n")
+    with pytest.raises(ValueError, match="more fields"):
+        wl.load_series(path)
+
+
+def test_hourly_record_rejects_unterminated_quote(tmp_path):
+    # Lenient parsing would fold the second hour into the open note.
+    path = tmp_path / "hourly.csv"
+    rows = ["2019-01-01T00:00,1,8,{}", "2019-01-01T01:00,3,15,rough"]
+    path.write_text("time_utc,hs_m,tp_s,note\n" + "\n".join(rows).format('"ok') + "\n")
+    with pytest.raises(ValueError, match="malformed"):
+        wl.load_series(path)
+    path.write_text("time_utc,hs_m,tp_s,note\n" + "\n".join(rows).format('"ok"') + "\n")
+    assert wl.load_series(path)[1] == (1, 3)
+
+
 def test_equal_counts_can_hide_merged_windows_between_height_limits():
     grid = {"hs_limit_m": [2, 2.5], "duration_h": [1, 3], "contingency_h": [0]}
     table = wl.build_table("persistence_tool", grid, refine=False)
