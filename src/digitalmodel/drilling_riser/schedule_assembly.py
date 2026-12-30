@@ -147,20 +147,6 @@ def _circle_area_m2(diameter_in: float) -> float:
     return math.pi / 4.0 * (diameter_in * _IN_TO_M) ** 2
 
 
-def _is_buoyed(component: dict[str, Any]) -> bool:
-    """True for a buoyant joint type or positive buoyancy coverage.
-
-    ``buoyancy_coverage_pct`` is absent, or a finite real in [0, 100];
-    booleans, NaN, text and other values are refused.
-    """
-    if component.get("component_type") == "riser_joint_buoyant":
-        return True
-    coverage = component.get("buoyancy_coverage_pct")
-    if coverage is None:
-        return False
-    return _v.in_range("buoyancy_coverage_pct", coverage, 0, 100) > 0.0
-
-
 @dataclass(frozen=True)
 class StringGeometry:
     """Fluid-column geometry for the 16Q internal-fluid term. Elevations are
@@ -173,11 +159,15 @@ class StringGeometry:
 
     @property
     def mud_column_m(self) -> float:
-        return self.drill_floor_above_mudline_m - self.string_base_above_mudline_m
+        """Mud head [m] from finite drill floor and base elevations [m]."""
+        floor = _v.finite("drill_floor_above_mudline_m", self.drill_floor_above_mudline_m)
+        return floor - _v.finite("string_base_above_mudline_m", self.string_base_above_mudline_m)
 
     @property
     def seawater_column_m(self) -> float:
-        return self.water_depth_m - self.string_base_above_mudline_m
+        """Seawater head [m] from finite nonnegative depth and finite base elevation [m]."""
+        depth = _v.non_negative("water_depth_m", self.water_depth_m)
+        return depth - _v.finite("string_base_above_mudline_m", self.string_base_above_mudline_m)
 
 
 @dataclass(frozen=True)
@@ -206,10 +196,13 @@ class ScheduleAssembly:
         )
 
     def minimum_top_tension_16q_kn(self, mud_density_kg_m3: float) -> float:
-        """Minimum top tension [kN] with ABS 2017 Eq. 3.2 default tolerances."""
-        if any(_is_buoyed(item.component) and item.component.get("buoyancy_uplift_kn") is None
-               for item in self.model.items):
-            raise ValueError("buoyancy uplift not established for buoyed joints")
+        """Minimum top tension [kN] with ABS 2017 Eq. 3.2 default tolerances.
+
+        Mud density [kg/m³], internal area [m²] and fluid columns [m] are
+        finite and nonnegative. The finite project factor is at least one.
+        The model must establish gross weight and buoyancy separately.
+        """
+        mud_density_kg_m3 = _v.non_negative("mud_density_kg_m3", mud_density_kg_m3)
         gross, uplift = self.model.gross_submerged_weight_and_uplift()
         geometry = self.geometry
         t_srmin_kn = minimum_slip_ring_tension(

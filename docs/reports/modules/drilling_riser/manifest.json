@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "02055b7b3aca5ef180b211152282904c79cf06c92610144725ee6cde89a9e010",
     "changes.json": "bc9bf0e3f31354d523ce0d8b3ac0fae16833a8c4ea5e7411bf0177883193315b",
-    "index.html": "7cbbeaa371130889de72a8a879f4a2ed8657ffe70660d7ef47f674ec7c89fcbe",
+    "index.html": "1d7541d314b19772e14fa9a3f58f796452a7c6f27c430039e5e9aa12bc8b8c71",
     "results.json": "dd2e2d8b4e3a0b088d28b310d772b00363914625e9b6d370155ea65711ddd2fd"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -12,7 +12,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_drilling_riser_module_report.py": "a7cb4e5fc758e6810c8af923a3ba23329fde06772c49882054fd452fb32a2419",
     "src/digitalmodel/drilling_riser/__init__.py": "cf7fb9df87bf9c1d826a58d36f3ada95ed19d45756426b9695c5ec8a30c3355e",
-    "src/digitalmodel/drilling_riser/assembly.py": "e536ae7b0e2ad0d0ac46e841efe6864b78e0e59cf7992a574149ebd471fbaf47",
+    "src/digitalmodel/drilling_riser/assembly.py": "8ce9ed6f77daf33f7ebfa0766d97b1df16d3665b366e15eafb7e2e5249b2d136",
     "src/digitalmodel/drilling_riser/conductor_capacity.py": "4bcdf1992480e54cc2b181e2e37ed3938014733e2a7ca16fd4bef7d90df223ec",
     "src/digitalmodel/drilling_riser/conductor_response.py": "28fec021580dd320d824f6bc8dd77cd5a1395067f369b86372976dd4ff1817f4",
     "src/digitalmodel/drilling_riser/damping.py": "5a75e73f0b0984192d70c4acc05a3adf359b961838707eecd8c3658c83f50a9f",

@@ -291,6 +291,54 @@ def test_a_foundation_adds_the_conductor_top(spec):
     assert w5.missing_channels(doc, foundation=True) == ["range_graphs.Conductor"]
 
 
+@pytest.mark.parametrize("analysis", ["statics", "dynamics"])
+@pytest.mark.parametrize("length_ft,capacities", [(33.3, (5000, 3000)), (33.2, (3000, 5000))])
+def test_extracted_conductor_boundary_uses_weaker_section(spec, analysis, length_ft, capacities):
+    """W5 stores the shared node at 10.1498 m (down) or 10.1194 m (up)."""
+    from digitalmodel.drilling_riser.postprocess.checks import FT_KIP_KNM
+    from digitalmodel.drilling_riser.postprocess.evaluate import evaluate_case
+
+    foundation = _foundation()
+    boundary = length_ft * .3048
+    foundation.sections[0].length_m = boundary
+    foundation.sections[0].segment_length_m = boundary / 5
+    nodes = [boundary * i / 5 for i in range(6)] + [boundary + 2 * i for i in range(1, 6)]
+    mids = [(a + b) / 2 for a, b in zip(nodes, nodes[1:])]
+    model = _drilling_model()
+    model["Conductor"]._ranges = {
+        "Z": (nodes, [-x for x in nodes]),
+        "Shear force": (nodes, [10] * len(nodes)),
+        "Effective tension": (mids, [50] * len(mids)),
+        "Bend moment": (nodes, [100] * 5 + [4000 * FT_KIP_KNM] + [200] * 5),
+    }
+    doc = w5.extract(model, spec.model_copy(update={"foundation": foundation}), analysis, OFX)
+    assert w5.missing_channels(doc, foundation=True) == []
+    cases = {None: {"channels": {"w5": doc}}}
+    row = dict(id="CR-20", check_key="conductor_bending", limit=dict(wellhead_system_ft_kips=5250), unit="ft-kips")
+    sections = [
+        dict(name="a", arc_from_m=0, arc_to_m=boundary, capacity_ft_kips=np.int32(capacities[0])),
+        dict(name="b", arc_from_m=boundary, arc_to_m=foundation.depth_m, capacity_ft_kips=np.int32(capacities[1])),
+    ]
+    for order in (sections, sections[::-1]):
+        ctx = dict(wellhead_point="stack:datum", conductor_sections=order)
+        result = evaluate_case(cases, row, ctx)
+        assert result.status == "FAIL", result.reason
+        assert result.allowable == 3000
+        assert result.u == pytest.approx(4000 / 3000)
+
+    # The next distinct stored station inside the stronger section belongs to it alone.
+    graph = doc["range_graphs"]["Conductor"]
+    graph["arc_m"][5] = 10.1497 if length_ft == 33.3 else 10.1195
+    result = evaluate_case(cases, row, ctx)
+    assert result.status == "PASS" and result.u == pytest.approx(4000 / 5000)
+    for bad in (-1e-7, True, np.bool_(True), np.ma.masked, None, np.nan, np.inf,
+                np.timedelta64(1, "s"), np.datetime64("2000-01-01"), 1j, "bad"):
+        graph["arc_m"][0] = bad
+        assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
+    graph.pop("arc_m")
+    assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
+
+
 def test_drift_off_series_are_sampled_once_a_second(spec):
     times = [0.5 * i for i in range(5)]  # 0, 0.5, 1, 1.5, 2 s
     ramp = [10.0 * i for i in range(5)]

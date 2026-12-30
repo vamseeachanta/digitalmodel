@@ -23,6 +23,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from digitalmodel.drilling_riser.global_model.w5_channels import compact
 from digitalmodel.drilling_riser.postprocess.channels import (
     MissingChannel,
     contents,
@@ -269,9 +270,9 @@ def connector_tmp(w, row, ctx) -> CheckValue:
 def conductor_bending(w, row, ctx) -> CheckValue:
     """Check finite wellhead and conductor moments against positive finite capacities.
 
-    Sections span ordered, nonnegative arc lengths in metres. At a shared
-    boundary the lowest capacity in ft-kips governs. Times, when present,
-    are finite seconds.
+    Named sections span ordered, finite nonnegative arcs in metres. The
+    lowest capacity in ft-kips governs at both the original boundary and
+    its stored W5 coordinate. Times, when present, are finite seconds.
     """
     try:
         wh_point = ctx["wellhead_point"]
@@ -291,7 +292,8 @@ def conductor_bending(w, row, ctx) -> CheckValue:
             name = sec["name"]
             if not isinstance(name, str) or not name.strip():
                 raise NotEvaluated("missing conductor section name")
-            sections.append((start, end, cap, name))
+            # Match the writer's precision without widening the tolerance for nearby stations.
+            sections.append((start, end, compact((start, end)), cap, name))
     except MissingChannel:
         raise
     except (KeyError, TypeError, ValueError) as exc:
@@ -300,8 +302,10 @@ def conductor_bending(w, row, ctx) -> CheckValue:
     wh = _ratio(wh_m / FT_KIP_KNM, wh_cap, "ft-kips", location=wh_point, time_s=time_s)
     cd = None
     for arc, m in range_series(w, "Conductor", "m", "max"):
-        match = min(((cap, name) for start, end, cap, name in sections
-                     if start - 1e-6 <= arc <= end + 1e-6), default=None)
+        if arc < 0:
+            raise NotEvaluated("negative conductor arc")
+        match = min(((cap, name) for start, end, stored_ends, cap, name in sections
+                     if start - 1e-6 <= arc <= end + 1e-6 or arc in stored_ends), default=None)
         if match is None:
             raise NotEvaluated(f"conductor arc {arc} m is outside the section map")
         cap, name = match
