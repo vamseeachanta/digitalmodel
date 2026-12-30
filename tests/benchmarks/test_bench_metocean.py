@@ -528,3 +528,27 @@ def test_explicit_peak_weekday():
     # Friday 6 March is outside the 48 h cluster of the 1 March peak.
     case = dict(inputs, peaks=[*inputs["peaks"], ["2020-W10-5", 2.5]])
     assert run._metocean_statistics(case)()[100] == pytest.approx(8.620854, abs=1e-6)
+
+
+@pytest.mark.parametrize("stamp, expected", [
+    # Monday 2 March is 24 h after the 1 March 2.0 m peak: one cluster, max 2.5 m.
+    ("2020-W10-1", 7.356791),
+    # Friday 6 March is 120 h after 1 March: a seventh isolated peak.
+    ("2020-W10-5", 8.620854),
+])
+def test_weekday_peak_levels_by_hand(stamp, expected):
+    """T100 = u + loc + scale ln(n T / N) with loc = min(e), scale = mean(e) - loc."""
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    u = inputs["threshold"]
+    excess = [value - u for _, value in inputs["peaks"]]  # 1, 2, 1.5, 3, 2.5, 4
+    if stamp.endswith("-1"):
+        excess[0] = 2.5 - u  # Monday: 1.5, 2, 1.5, 3, 2.5, 4 -> loc 1.5, scale 0.916667
+    else:
+        excess.append(2.5 - u)  # Friday: n = 7 -> loc 1, scale 15.5 / 7 - 1 = 1.214286
+    n_years = inputs["last_year"] - inputs["first_year"] + 1
+    loc = min(excess)
+    scale = sum(excess) / len(excess) - loc
+    level = u + loc + scale * math.log(len(excess) * 100 / n_years)
+    assert level == pytest.approx(expected, abs=1e-6)
+    case = dict(inputs, peaks=[*inputs["peaks"], [stamp, 2.5]])
+    assert run._metocean_statistics(case)()[100] == pytest.approx(level, rel=1e-9)
