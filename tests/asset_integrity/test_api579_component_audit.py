@@ -317,3 +317,101 @@ def test_excel_lml_keeps_blank_background_cells_as_gaps(tmp_path):
     row = _profile(grid=None, io=path, sheet_name=0, sIndex=[0, 2], cIndex=[0, 1])
     # Background: 0.4, 0.4 and 0.4; the blank cell is left out.
     assert row["tc"] == pytest.approx(0.4)
+
+
+def test_allowance_uses_last_passing_sample_on_pressure_plateau():
+    component = API579_components({})
+    # Both 0.050 and 0.100 in meet 400 psi. The next segment loses
+    # 100 psi in 0.050 in, so 350 psi permits another 0.025 in.
+    for demand, expected in [(400, 0.100), (350, 0.125)]:
+        value, status = component._allowable_fca(
+            demand, [0, 0.05, 0.10, 0.15], [500, 400, 400, 300])
+        assert value == pytest.approx(expected)
+        assert status["status"] == "BRACKETED"
+
+
+@pytest.mark.parametrize("field", ["wt_to_nominal_outside_loss_area", "wt_to_nominal_loss_area"])
+@pytest.mark.parametrize("bad", [True, None, "0.6", math.nan, -0.1])
+def test_simulated_wall_requires_numeric_nonnegative_ratios(tmp_path, field, bad):
+    component = API579_components(_gml_cfg(tmp_path, None))
+    patch = dict(grid_length=8, axial_length=2, circumferencial_length=5,
+                 wt_to_nominal_outside_loss_area=1, wt_to_nominal_loss_area=0.6)
+    with pytest.raises((TypeError, ValueError), match=field):
+        component.simulate_wt_grid({**patch, field: bad})
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("Design_WT", True), ("Design_WT", -1), ("Design_WT", 0),
+    ("Design_WT", math.nan), ("Nominal_OD", True), ("Nominal_OD", None),
+    ("Nominal_OD", 1.0),
+])
+def test_simulation_requires_physical_pipe(tmp_path, field, bad):
+    cfg = _gml_cfg(tmp_path, None)
+    cfg.Outer_Pipe["Geometry"][field] = bad
+    with pytest.raises((TypeError, ValueError), match="Design_WT|Nominal_OD|Nominal_ID"):
+        API579_components(cfg).simulate_wt_grid(dict(
+            grid_length=4, axial_length=2, circumferencial_length=2,
+            wt_to_nominal_outside_loss_area=1, wt_to_nominal_loss_area=0.6))
+
+
+def test_gml_ceiling_uses_pipe_circumference_without_duplicate_od(tmp_path):
+    cfg = _gml_cfg(tmp_path, [[0.350, 0.312, 0.350, 0.350]])
+    cfg.default["settings"]["AssessmentLengthCeilingFactor_Circumference"] = 0.05
+    # 0.05 * pi * 4 = 0.628 in < 1 in pitch, hence the minimum stands alone.
+    assert _gml(cfg)["GML_MAWP"][0][0]["MAWP"] == pytest.approx(312)
+
+
+@pytest.mark.parametrize("bad", [math.nan, True, -0.1, "0.05"])
+def test_invalid_ceiling_cannot_disable_gml_window_limit(tmp_path, bad):
+    with pytest.raises((TypeError, ValueError), match="AssessmentLengthCeilingFactor"):
+        _uneven_gml(tmp_path, [0, 1, 2, 3, 4, 5], ceiling=bad)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("Design_WT", True), ("Design_WT", -1), ("Design_WT", 0),
+    ("NominalID", True), ("NominalID", 0), ("NominalID", -1), ("NominalID", 240),
+])
+def test_lml_requires_one_physical_bore_for_both_levels(field, bad):
+    cfg = _profile_cfg([0, 1, 2, 5, 10])
+    geometry = cfg.Geometry if field == "NominalID" else cfg.Outer_Pipe["Geometry"]
+    geometry[field] = bad
+    component = API579_components(cfg)
+    component.getMAWP = lambda t, cfg: 1000 * t
+    with pytest.raises((TypeError, ValueError), match=field):
+        component.lml()
+
+
+def test_lml_level_two_uses_pipe_bore_when_legacy_id_is_null():
+    cfg = _profile_cfg([0, 1, 2])
+    cfg.Geometry["NominalID"] = None
+    component = API579_components(cfg)
+    component.getMAWP = lambda t, cfg: 1000 * t
+    row = component.lml()["Result"]["LML"][0][0]
+    # ID = 25 - 2 * 0.500 = 24 in. Full interval mean = (0.300 + 0.350)/2.
+    # r = 0.325 / 0.500, Mt = 1 + 1.285 / sqrt(24 * 0.500).
+    mt = 1 + 1.285 / math.sqrt(12)
+    assert row["MAWPr, L2"] == pytest.approx(500 * 0.65 * mt / (mt - 0.35) / 0.9)
+
+
+@pytest.mark.parametrize("columns", [[0, math.nan, 2], [0, 0, 2], [0, True, 2], ["a", "b", "c"]])
+def test_lml_extent_needs_distinct_numeric_stations(columns):
+    with pytest.raises(ValueError, match="circumferential coordinates"):
+        _profile(cIndex=[0, 2], grid={
+            "values": [[0.3, 0.4, 0.5], [0.3, 0.4, 0.5], [0.4, 0.4, 0.5]],
+            "columns": columns})
+
+
+def test_lml_axial_extent_rejects_text_before_subtraction():
+    with pytest.raises(ValueError, match="axial coordinates"):
+        _profile(grid={"values": [[0.3, 0.5], [0.3, 0.5], [0.4, 0.5]],
+                       "index": ["a", "b", "c"]})
+
+
+def test_lml_empty_flaw_list_cannot_be_marked_evaluated():
+    from digitalmodel.asset_integrity.API579 import API579
+
+    cfg = _profile_cfg([0, 1, 2])
+    cfg.default["Analysis"] = dict(GML=dict(Circumference=False), LML=True, B31G=False)
+    cfg.LML["LTA"] = []
+    with pytest.raises(ValueError, match="LTA"):
+        API579(cfg)

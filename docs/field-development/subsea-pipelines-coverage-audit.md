@@ -71,7 +71,9 @@ counted in each.
   `geotechnical/on_bottom_stability.py` named in the issue was removed in
   `56e775d04eb`. No displacement-based (dynamic) method exists.
 - **Free span** (`src/digitalmodel/subsea/pipeline/free_span/`):
-  `SpanFatigueDamage` sums in-line and cross-flow damage on C203 S-N curves.
+  `SpanFatigueDamage` calculates annual damage for one direction using a
+  C203 S-N curve. `FreespanVIVFatigue.assess` sums the in-line and cross-flow
+  results.
   Sibling modules cover onset screening, natural frequency, VIV response,
   allowable length and ULS stress.
 - **Buckling** (`src/digitalmodel/subsea/pipeline/`): `LateralBuckling` and

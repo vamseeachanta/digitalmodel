@@ -8,5 +8,10 @@
     "change": "PR #8964 closes F3 and narrows F4. water_depth=True is now refused with a ValueError. Weight keys match a host ignoring case and separator, so {'Subsea Tieback': 1.0} now weights Subsea_Tieback (0.90 x 75.167 + 10 = 77.65, TLP 78.30, FPSO 77.40, Semi 74.11); a key naming no host, such as ETLP, is still ignored without a warning. Base-case scores are unchanged.",
     "date": "2026-12-27",
     "revision": "B"
+  },
+  {
+    "change": "Correct the source of the worked example and identify which hosts gain 4.00 points at 10 km. The calculated scores are unchanged.",
+    "date": "2026-12-29",
+    "revision": "C"
   }
 ]

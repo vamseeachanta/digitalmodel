@@ -8,6 +8,7 @@ never builder output.
 """
 import cmath
 import copy
+import hashlib
 import importlib.util
 import json
 import math
@@ -132,6 +133,29 @@ def test_reviewed_revision_holds_the_bound_sources():
         module.kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as exc:
         pytest.skip(str(exc))
+
+
+def test_reviewed_revision_is_a_commit_of_main():
+    """A squash merge drops the branch commit, so the revision must be on main (#9588).
+
+    A full clone then reports "not a commit of this repository" from
+    ``check_reviewed_revision``; this test names the cause instead.
+    """
+    module = builder()
+    git = module.kit._git
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    revision = manifest["reviewed_source_revision"]
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+        pytest.skip("shallow checkout cannot prove ancestry")
+    main = "refs/remotes/origin/main"
+    if git("rev-parse", "--verify", "--quiet", main).returncode:
+        pytest.skip("origin/main is unavailable, cannot prove ancestry")
+    for path in module.SPEC.sources:
+        shown = git("show", f"{main}:{path}")
+        if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
+            pytest.skip(f"this change binds {path} bytes that main does not hold yet")
+    assert git("merge-base", "--is-ancestor", revision, main).returncode == 0, \
+        f"{revision} is not an ancestor of {main}"
 
 
 def test_findings_name_their_issues():

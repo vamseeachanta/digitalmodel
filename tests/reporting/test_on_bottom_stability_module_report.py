@@ -114,6 +114,12 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
 
 
+def test_printed_weight_gate():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert page.index("w &gt; 0") < page.index("η<sub>h</sub> =")
+    assert "w ≤ 0 fails" in page
+
+
 def test_sweep_changes_kc_only():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     for row in data["sweep"]:
