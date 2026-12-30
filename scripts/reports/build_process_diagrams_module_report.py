@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="8d0064e4232f7497c1bd0917328f3da1f5b9cd73",
+    reviewed_revision="c811e76121041188331dc84431a03039ea4394a1",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -62,7 +62,7 @@ SPEC = kit.ReportSpec(
                "Fixes F5 (#8198): the instrument bubble is drawn from the parsed tag, letter "
                "block on top and loop number alone below, both upper case, so a (SIS) suffix "
                "is no longer drawn on the loop line. Section 2 now says the package loads NumPy "
-               "on import. Binds the merge of main into the F5 branch, which holds the merged "
+               "on import. Binds branch commit c811e761, which holds the merged "
                "sheet.py and __init__.py bytes, to be rebound to its main merge."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
