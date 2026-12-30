@@ -45,14 +45,45 @@ def _route(data: dict) -> dict:
 @pytest.mark.parametrize("value", [
     yaml.safe_load("off"), yaml.safe_load("yes"), np.bool_(False),
     np.ma.masked, np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
-    timedelta(seconds=1), datetime(2026, 1, 1), 1 + 0j, "bad", None,
+    timedelta(seconds=1), datetime(2026, 1, 1), 1 + 0j, "bad",
+    -0.1, float("nan"), float("inf"),
 ])
-def test_invalid_friction_edit_preserves_chain_coefficient(value):
+def test_invalid_friction_edit_refused_at_generation(value, tmp_path):
+    generator = ModularModelGenerator(EXAMPLE)
+    generator.spec.mooring.lines[0].segments[0].seabed_lateral_friction = value
+    with pytest.raises(ValueError, match="seabed_lateral_friction"):
+        generator.generate(tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("value", [np.int32(0), None])
+def test_valid_friction_edit_generates(value, tmp_path):
+    generator = ModularModelGenerator(EXAMPLE)
+    generator.spec.mooring.lines[0].segments[0].seabed_lateral_friction = value
+    generator.generate(tmp_path / "out")
+
+
+@pytest.mark.parametrize("field", ["axial_stiffness", "length", "breaking_load"])
+def test_switch_assignment_is_not_converted_to_one(field):
+    """Assignment is not revalidated, as on main: yes is never stored as 1.0."""
     segment = ModularModelGenerator(EXAMPLE).spec.mooring.lines[0].segments[0]
-    segment.seabed_lateral_friction = np.int32(0)
-    with pytest.raises(ValidationError, match="seabed_lateral_friction"):
-        segment.seabed_lateral_friction = value
-    assert segment.seabed_lateral_friction == 0.0
+    segment.__setattr__(field, yaml.safe_load("yes"))
+    assert getattr(segment, field) is True
+
+
+def test_serialized_spec_reloads_with_material_friction():
+    spec = ModularModelGenerator(EXAMPLE).spec
+    for reloaded in (
+        type(spec).model_validate_json(spec.model_dump_json()),
+        type(spec)(**spec.model_dump()),
+        type(spec)(**yaml.safe_load(yaml.safe_dump(spec.model_dump(mode="json")))),
+    ):
+        out = MooringRouter().route(reloaded.mooring)
+        friction = {
+            lt["name"].split("_")[0]: lt["properties"]["SeabedLateralFrictionCoefficient"]
+            for lt in out["line_types"]
+        }
+        assert friction == {"chain": 1.0, "polyester": 0.3}
 
 
 def test_router_emits_clump_types_and_sorted_attachments(mooring):

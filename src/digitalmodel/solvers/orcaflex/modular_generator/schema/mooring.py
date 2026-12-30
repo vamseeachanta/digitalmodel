@@ -46,7 +46,7 @@ class ChainGrade(str, Enum):
     R5 = "R5"
 
 
-class MooringSegment(BaseModel, validate_assignment=True):
+class MooringSegment(BaseModel):
     """Mooring line segment definition.
 
     Attributes:
@@ -98,8 +98,14 @@ class MooringSegment(BaseModel, validate_assignment=True):
 
     @field_validator("seabed_lateral_friction", mode="before")
     @classmethod
-    def validate_friction(cls, value: object) -> float:
-        """Supplied friction must be a finite, nonnegative real scalar, including zero."""
+    def validate_friction(cls, value: object) -> float | None:
+        """Friction is None (material default) or a finite, nonnegative real scalar.
+
+        None keeps the serialized default reloadable; hmpe and nylon still
+        require a value through ``validate_explicit_fibre_data``.
+        """
+        if value is None:
+            return None
         try:
             return validate.non_negative("seabed_lateral_friction", value)
         except TypeError as exc:
