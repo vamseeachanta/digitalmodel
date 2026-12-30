@@ -375,8 +375,11 @@ class TestBrowserRender:
 
 
 @pytest.mark.parametrize("radius", [3.5, math.sqrt(66) / 2])
-def test_bend_label_tracks_rendered_arc(radius):
-    data = frame_to_json(build_gt1r_frame_3d(bend_clr=radius))
+def test_bend_label_tracks_rendered_arc(frame, radius):
+    # The viewer also accepts edited geometry, independent of builder checks.
+    for bend in frame.bend_members():
+        bend.bend_clr = radius
+    data = frame_to_json(frame)
     members = {m["id"]: m for m in data["members"]}
     for member_id in (13, 15):
         member = members[member_id]
