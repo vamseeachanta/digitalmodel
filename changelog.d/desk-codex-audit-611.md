@@ -1,0 +1,1 @@
+- B401 lookups retain small current demands and net masses and reject temperatures at or below absolute zero. Bending pressure tables reject malformed axes and API ovality fractions of 1 or more.

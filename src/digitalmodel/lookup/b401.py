@@ -165,7 +165,10 @@ def _coordinate(name: str, value: float) -> float:
     """Check physical inputs before the sweep or interpolation casts them."""
     try:
         if name == "temperature_c":
-            return finite(name, value)
+            temperature = finite(name, value)
+            if temperature <= -273.15:
+                raise ValueError("temperature_c must be above absolute zero")
+            return temperature
         if name == "depth_m":
             return non_negative(name, value)
         return positive(name, value)
@@ -249,14 +252,29 @@ def b401_cell(
                res.number_of_anodes_final) == 0:
             raise ValueError("area_m2 or design_life_years underflows the sizing calculation")
         u = res.utilization_factor
+        # The sizing report rounds to 0.0001 A and 0.001 kg. At 50 increments
+        # or less, half an increment can cost 1% or more. Keep kernel precision.
+        initial = res.initial_current_demand_A
+        mean = res.current_demand_A
+        final = res.final_current_demand_A
+        mass = res.total_anode_mass_kg
+        if initial <= 0.005:
+            initial = kernel.current_demand(area, i_ci, f_ci)
+        if mean <= 0.005:
+            mean = kernel.current_demand(area, i_cm, f_cm)
+        if final <= 0.005:
+            final = kernel.current_demand(area, i_cf, f_cf)
+        if mass <= 0.05:
+            mass = kernel.anode_mass(kernel.current_demand(area, i_cm, f_cm), life,
+                                     params.anode_capacity_Ah_kg, u)
         row.update({
             f"f_ci_{cat}": f_ci,
             f"f_cm_{cat}": f_cm,
             f"f_cf_{cat}": f_cf,
-            f"I_ci_{cat}": res.initial_current_demand_A,
-            f"I_cm_{cat}": res.current_demand_A,
-            f"I_cf_{cat}": res.final_current_demand_A,
-            f"mass_{cat}": res.total_anode_mass_kg,
+            f"I_ci_{cat}": initial,
+            f"I_cm_{cat}": mean,
+            f"I_cf_{cat}": final,
+            f"mass_{cat}": mass,
             # Eq. 2 from the unrounded demand A i_cm f_cm, for the RowRule check.
             f"mass_eq2_{cat}": area * i_cm * f_cm * life * kernel.HOURS_PER_YEAR
             / (CAPACITY_AH_KG * u),
@@ -320,9 +338,12 @@ def build_table(
     g = {}
     for a, default in AXES.items():
         values = grid.get(a, default)
-        if isinstance(values, (str, bytes, Mapping)) or not hasattr(values, "__iter__"):
+        if isinstance(values, (str, bytes, Mapping)):
             raise ValueError(f"{a} must contain numeric coordinates")
-        g[a] = [_coordinate(a, v) for v in values]
+        try:
+            g[a] = [_coordinate(a, v) for v in values]
+        except TypeError as exc:
+            raise ValueError(f"{a} must contain numeric coordinates") from exc
     table = sweep(
         b401_cell,
         g,
