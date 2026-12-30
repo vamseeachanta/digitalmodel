@@ -6,6 +6,8 @@ Stress and Strain, Table 8.1). Each function returns a dict with the keys
 listed in its docstring. Any consistent units; ``E I`` is the flexural
 rigidity, ``l`` the span, ``x`` the position measured from the left support
 (or from the free end for cantilevers), loads positive downwards.
+Station values use the loaded segment containing x. The older dx_beyond,
+dx_mid and Mx_beyond keys are aliases for the corresponding station values.
 
 Implemented cases (AISC case numbers):
 
@@ -28,6 +30,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
+
 __all__ = [
     "rectangle_second_moment",
     "simple_uniform",
@@ -49,95 +53,107 @@ __all__ = [
 #: Exact propped-cantilever (and two-span) uniform-load coefficient: the
 #: maximum deflection is ``w l^4 / (PROPPED_UNIFORM_DMAX_DIVISOR * E I)`` at
 #: ``x / l = (1 + sqrt(33)) / 16`` from the pinned end. The tables round the
-#: divisor to 185, which is 0.2 % low.
+#: divisor to 185 (exact 184.63), which makes the tabulated maximum deflection 0.2 % low.
 _XI = (1.0 + math.sqrt(33.0)) / 16.0
 PROPPED_UNIFORM_DMAX_DIVISOR = 48.0 / (_XI * (1.0 - 3.0 * _XI**2 + 2.0 * _XI**3))
 
 
-def _pos(**values: float) -> None:
-    for name, value in values.items():
-        if not (math.isfinite(value) and value > 0.0):
-            raise ValueError(f"{name} must be finite and > 0, got {value}")
-
-
-def _within(x: float, length: float) -> None:
-    if not 0.0 <= x <= length:
-        raise ValueError(f"x must lie in [0, l], got {x}")
+def _span(l: float, x: float, ei: float, *, half: bool = False) -> tuple[float, float, float]:
+    """Convert before taking powers so fixed-width integer dimensions cannot wrap."""
+    l = positive("l", l)
+    return l, in_range("x", x, 0, l / 2 if half else l), positive("ei", ei)
 
 
 def rectangle_second_moment(width: float, depth: float) -> float:
     """Second moment of a solid rectangle about its width axis, ``b d^3 / 12``."""
-    _pos(width=width, depth=depth)
-    return width * depth**3 / 12.0
+    return positive("width", width) * positive("depth", depth)**3 / 12.0
 
 
 def simple_uniform(w: float, l: float, x: float, ei: float) -> dict[str, float]:
     """Case 1. Keys: R, Vx, Mmax, Mx, dmax, dx."""
-    _pos(l=l, ei=ei); _within(x, l)
+    w = finite("w", w)
+    l, x, ei = _span(l, x, ei)
     return {"R": w * l / 2, "Vx": w * (l / 2 - x), "Mmax": w * l**2 / 8, "Mx": w * x / 2 * (l - x),
             "dmax": 5 * w * l**4 / (384 * ei), "dx": w * x / (24 * ei) * (l**3 - 2 * l * x**2 + x**3)}
 
 
 def simple_center_load(p: float, l: float, x: float, ei: float) -> dict[str, float]:
     """Case 7 (``x <= l/2``). Keys: R, Mmax, Mx, dmax, dx."""
-    _pos(l=l, ei=ei); _within(x, l / 2)
+    p = finite("p", p)
+    l, x, ei = _span(l, x, ei, half=True)
     return {"R": p / 2, "Mmax": p * l / 4, "Mx": p * x / 2, "dmax": p * l**3 / (48 * ei),
             "dx": p * x / (48 * ei) * (3 * l**2 - 4 * x**2)}
 
 
 def simple_point_load(p: float, a: float, b: float, x: float, ei: float) -> dict[str, float]:
-    """Case 8. Keys: R1, R2, Mmax, Mx (x <= a), dmax, da, dx (x <= a), dx_beyond (x >= a).
+    """Case 8. Keys: R1, R2, Mmax, Mx, dmax, da, dx, dx_beyond.
 
     ``dmax`` is taken with the longer segment as ``a`` in the tabulated
     expression, so it is the same for a load at ``a`` or at ``b``.
     """
-    _pos(a=a, b=b, ei=ei)
+    p, ei = finite("p", p), positive("ei", ei)
+    a, b = positive("a", a), positive("b", b)
     l = a + b
-    _within(x, l)
+    x = in_range("x", x, 0, l)
     big, small = max(a, b), min(a, b)
-    return {"R1": p * b / l, "R2": p * a / l, "Mmax": p * a * b / l, "Mx": p * b * x / l,
+    # Take the free body from the support on the same side of the load.
+    s, opposite = (x, b) if x <= a else (l - x, a)
+    mx = p * opposite * s / l
+    dx = mx / (6 * ei) * (l**2 - opposite**2 - s**2)
+    return {"R1": p * b / l, "R2": p * a / l, "Mmax": p * a * b / l, "Mx": mx,
             "dmax": p * big * small * (big + 2 * small) * math.sqrt(3 * big * (big + 2 * small)) / (27 * ei * l),
-            "da": p * a**2 * b**2 / (3 * ei * l), "dx": p * b * x / (6 * ei * l) * (l**2 - b**2 - x**2),
-            "dx_beyond": p * a * (l - x) / (6 * ei * l) * (2 * l * x - x**2 - a**2)}
+            "da": p * a**2 * b**2 / (3 * ei * l), "dx": dx, "dx_beyond": dx}
 
 
 def simple_two_symmetric_loads(p: float, a: float, l: float, x: float, ei: float) -> dict[str, float]:
-    """Case 9. Keys: R, Mmax, Mx (x <= a), dmax, dx (x <= a), dx_mid (a <= x <= l - a)."""
-    _pos(a=a, l=l, ei=ei)
+    """Case 9. Keys: R, Mmax, Mx, dmax, dx, dx_mid."""
+    p, a = finite("p", p), positive("a", a)
+    l, x, ei = _span(l, x, ei)
     if 2 * a > l:
         raise ValueError("2 a must not exceed l")
-    return {"R": p, "Mmax": p * a, "Mx": p * x, "dmax": p * a / (24 * ei) * (3 * l**2 - 4 * a**2),
-            "dx": p * x / (6 * ei) * (3 * l * a - 3 * a**2 - x**2),
-            "dx_mid": p * a / (6 * ei) * (3 * l * x - 3 * x**2 - a**2)}
+    s = min(x, l - x)
+    if s <= a:
+        dx = p * s / (6 * ei) * (3 * l * a - 3 * a**2 - s**2)
+    else:
+        dx = p * a / (6 * ei) * (3 * l * s - 3 * s**2 - a**2)
+    return {"R": p, "Mmax": p * a, "Mx": p * min(s, a),
+            "dmax": p * a / (24 * ei) * (3 * l**2 - 4 * a**2), "dx": dx, "dx_mid": dx}
 
 
 def cantilever_uniform(w: float, l: float, x: float, ei: float) -> dict[str, float]:
     """Case 12. Keys: R, Vx, Mmax, Mx, dmax, dx."""
-    _pos(l=l, ei=ei); _within(x, l)
+    w = finite("w", w)
+    l, x, ei = _span(l, x, ei)
     return {"R": w * l, "Vx": w * x, "Mmax": w * l**2 / 2, "Mx": w * x**2 / 2, "dmax": w * l**4 / (8 * ei),
             "dx": w / (24 * ei) * (x**4 - 4 * l**3 * x + 3 * l**4)}
 
 
 def cantilever_end_load(p: float, l: float, x: float, ei: float) -> dict[str, float]:
     """Case 13. Keys: R, Mmax, Mx, dmax, dx."""
-    _pos(l=l, ei=ei); _within(x, l)
+    p = finite("p", p)
+    l, x, ei = _span(l, x, ei)
     return {"R": p, "Mmax": p * l, "Mx": p * x, "dmax": p * l**3 / (3 * ei),
             "dx": p / (6 * ei) * (2 * l**3 - 3 * l**2 * x + x**3)}
 
 
 def cantilever_point_load(p: float, a: float, b: float, x: float, ei: float) -> dict[str, float]:
-    """Case 14. Keys: R, Mmax, Mx (x > a), dmax, da, dx (x < a), dx_beyond (x > a)."""
-    _pos(b=b, ei=ei)
+    """Case 14. Keys: R, Mmax, Mx, dmax, da, dx, dx_beyond."""
+    p, ei = finite("p", p), positive("ei", ei)
+    a, b = non_negative("a", a), positive("b", b)
     l = a + b
-    _within(x, l)
-    return {"R": p, "Mmax": p * b, "Mx": p * (x - a), "dmax": p * b**2 / (6 * ei) * (3 * l - b),
-            "da": p * b**3 / (3 * ei), "dx": p * b**2 / (6 * ei) * (3 * l - 3 * x - b),
-            "dx_beyond": p * (l - x) ** 2 / (6 * ei) * (3 * b - l + x)}
+    x = in_range("x", x, 0, l)
+    if x <= a:
+        dx = p * b**2 / (6 * ei) * (3 * l - 3 * x - b)
+    else:
+        dx = p * (l - x) ** 2 / (6 * ei) * (3 * b - l + x)
+    return {"R": p, "Mmax": p * b, "Mx": p * max(x - a, 0.0), "dmax": p * b**2 / (6 * ei) * (3 * l - b),
+            "da": p * b**3 / (3 * ei), "dx": dx, "dx_beyond": dx}
 
 
 def propped_uniform(w: float, l: float, x: float, ei: float) -> dict[str, float]:
     """Case 15. Keys: R1, R2, Vx, Mmax, M1, Mx, dmax, dx."""
-    _pos(l=l, ei=ei); _within(x, l)
+    w = finite("w", w)
+    l, x, ei = _span(l, x, ei)
     r1 = 3 * w * l / 8
     return {"R1": r1, "R2": 5 * w * l / 8, "Vx": r1 - w * x, "Mmax": w * l**2 / 8, "M1": 9 * w * l**2 / 128,
             "Mx": r1 * x - w * x**2 / 2, "dmax": w * l**4 / (PROPPED_UNIFORM_DMAX_DIVISOR * ei),
@@ -145,17 +161,24 @@ def propped_uniform(w: float, l: float, x: float, ei: float) -> dict[str, float]
 
 
 def propped_center_load(p: float, l: float, x: float, ei: float) -> dict[str, float]:
-    """Case 16. Keys: R1, R2, Mmax, M1, Mx (x < l/2), Mx_beyond (x > l/2), dmax, d_load, dx, dx_beyond."""
-    _pos(l=l, ei=ei); _within(x, l)
+    """Case 16. Keys: R1, R2, Mmax, M1, Mx, Mx_beyond, dmax, d_load, dx, dx_beyond."""
+    p = finite("p", p)
+    l, x, ei = _span(l, x, ei)
+    if x <= l / 2:
+        mx = 5 * p * x / 16
+        dx = p * x / (96 * ei) * (3 * l**2 - 5 * x**2)
+    else:
+        mx = p * (l / 2 - 11 * x / 16)
+        dx = p / (96 * ei) * (x - l) ** 2 * (11 * x - 2 * l)
     return {"R1": 5 * p / 16, "R2": 11 * p / 16, "Mmax": 3 * p * l / 16, "M1": 5 * p * l / 32,
-            "Mx": 5 * p * x / 16, "Mx_beyond": p * (l / 2 - 11 * x / 16),
-            "dmax": p * l**3 / (48 * ei * math.sqrt(5)), "d_load": 7 * p * l**3 / (768 * ei), "dx": p * x / (96 * ei) * (3 * l**2 - 5 * x**2),
-            "dx_beyond": p / (96 * ei) * (x - l) ** 2 * (11 * x - 2 * l)}
+            "Mx": mx, "Mx_beyond": mx, "dmax": p * l**3 / (48 * ei * math.sqrt(5)),
+            "d_load": 7 * p * l**3 / (768 * ei), "dx": dx, "dx_beyond": dx}
 
 
 def fixed_uniform(w: float, l: float, x: float, ei: float) -> dict[str, float]:
     """Case 23. Keys: R, Vx, Mmax (ends), M1 (centre), Mx, dmax, dx."""
-    _pos(l=l, ei=ei); _within(x, l)
+    w = finite("w", w)
+    l, x, ei = _span(l, x, ei)
     return {"R": w * l / 2, "Vx": w * (l / 2 - x), "Mmax": w * l**2 / 12, "M1": w * l**2 / 24,
             "Mx": w / 12 * (6 * l * x - l**2 - 6 * x**2), "dmax": w * l**4 / (384 * ei),
             "dx": w * x**2 / (24 * ei) * (l - x) ** 2}
@@ -163,7 +186,8 @@ def fixed_uniform(w: float, l: float, x: float, ei: float) -> dict[str, float]:
 
 def fixed_center_load(p: float, l: float, x: float, ei: float) -> dict[str, float]:
     """Case 24 (``x <= l/2``). Keys: R, Mmax, Mx, dmax, dx."""
-    _pos(l=l, ei=ei); _within(x, l / 2)
+    p = finite("p", p)
+    l, x, ei = _span(l, x, ei, half=True)
     return {"R": p / 2, "Mmax": p * l / 8, "Mx": p / 8 * (4 * x - l), "dmax": p * l**3 / (192 * ei),
             "dx": p * x**2 / (48 * ei) * (3 * l - 4 * x)}
 
@@ -174,9 +198,10 @@ def fixed_point_load(p: float, a: float, b: float, x: float, ei: float) -> dict[
     ``dmax`` uses the longer segment as ``a`` in the tabulated expression, so
     it is the same for a load at ``a`` or at ``b``.
     """
-    _pos(a=a, b=b, ei=ei)
+    p, ei = finite("p", p), positive("ei", ei)
+    a, b = positive("a", a), positive("b", b)
     l = a + b
-    _within(x, a)
+    x = in_range("x", x, 0, a)
     big, small = max(a, b), min(a, b)
     r1 = p * b**2 / l**3 * (3 * a + b)
     m1 = p * a * b**2 / l**2
@@ -188,6 +213,6 @@ def fixed_point_load(p: float, a: float, b: float, x: float, ei: float) -> dict[
 
 def two_span_uniform(w: float, l: float, ei: float) -> dict[str, float]:
     """Case 29, each span ``l``. Keys: R1, R2, V2, M1 (centre support), M2 (span), dmax."""
-    _pos(l=l, ei=ei)
+    w, l, ei = finite("w", w), positive("l", l), positive("ei", ei)
     return {"R1": 3 * w * l / 8, "R2": 10 * w * l / 8, "V2": 5 * w * l / 8, "M1": w * l**2 / 8,
             "M2": 9 * w * l**2 / 128, "dmax": w * l**4 / (PROPPED_UNIFORM_DMAX_DIVISOR * ei)}

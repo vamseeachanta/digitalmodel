@@ -89,3 +89,20 @@ def test_no_result_is_counted_as_failed_not_raised():
     assert sorted(t.task_id for t in proc.failed_tasks) == ["cfg_S1_FC003", "cfg_S2_FC003"]
     assert proc.get_performance_metrics()["failed_tasks"] == 2
 
+
+
+@pytest.mark.parametrize("group", ["process_by_configuration", "process_by_strut"])
+def test_grouping_keeps_all_missing_cases(group):
+    class Partial:
+        def process_fatigue_condition(self, config_name, condition, strut_num):
+            if config_name == "B" and strut_num == 2:
+                return _result(config_name, strut_num, condition.id)
+
+    proc = ParallelFatigueProcessor(Partial(), 1, use_threading=True, show_progress=False)
+    getattr(proc, group)(["A", "B"], [1, 2], [_condition(1)])
+    # Two configurations times two struts, only B2 has data.
+    assert {task.task_id for task in proc.failed_tasks} == {
+        "A_S1_FC001", "A_S2_FC001", "B_S1_FC001",
+    }
+    assert proc.get_performance_metrics()["total_tasks"] == 4
+    assert proc.get_performance_metrics()["failed_tasks"] == 3

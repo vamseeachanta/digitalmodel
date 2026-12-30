@@ -165,6 +165,26 @@ def test_inclination_carries_on_across_joint_types():
     assert 40000.0 * LBF_FT - two["torque_at_bottom_n_m"] == pytest.approx(loss, rel=1e-9)
 
 
+@pytest.mark.parametrize("top, rate, valid", [
+    (12.784, 1.90, False), (12.783999, 1.90, True),
+    (50.8, -1.25, True), (50.799999, -1.25, False),
+])
+def test_bottom_inclination_includes_zero_and_excludes_ninety(top, rate, valid):
+    # DP-6.625-05, 125 x 32 ft = 1219.2 m. Build 77.216 deg or drop 50.8 deg.
+    joint = next(r["id"] for r in lsj.load_joints() if r["spec_no"] == "DP-6.625-05")
+    contact = {"inclination_deg": top, "friction_factor": 0.25, "build_rate_deg_per_30m": rate}
+
+    def screen():
+        return lsj.tension_screen([(joint, 125)], surface_torque_n_m=40000 * LBF_FT,
+                                  wall_contact=contact, **INPUTS)
+
+    if valid:
+        assert screen()["torque_at_bottom_n_m"] > 0
+    else:
+        with pytest.raises(ValueError, match="inclination at the bottom"):
+            screen()
+
+
 def test_turn_at_build_cancellation_exhausts_surface_torque():
     # DP-6.625-04, integrated by composite Simpson over 65536 equal intervals.
     contact = {"inclination_deg": 2.0, "friction_factor": 0.25,

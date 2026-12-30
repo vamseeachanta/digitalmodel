@@ -910,7 +910,8 @@ class TestLegacyPoolSize:
         assert manager.get_metrics()['pool_size'] == expected
 
     @pytest.mark.parametrize("bad", [
-        0, -1, 1.5, 0.999, float("nan"), float("inf"), None, True, False,
+        0, -1, 1.5, 0.999, 10.000000001, 0.999999999,
+        float("nan"), float("inf"), None, True, False,
         "10", "ten", b"10", 1 + 0j, "np_bool", "masked", "timedelta", "datetime",
     ])
     def test_malformed_pool_size_is_refused(self, bad):

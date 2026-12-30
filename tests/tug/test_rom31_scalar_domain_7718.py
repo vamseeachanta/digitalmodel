@@ -100,7 +100,7 @@ def test_form_factors_past_the_limits_are_refused(kw):
 ])
 def test_power_on_a_band_edge_uses_that_band(cv, scale, band):
     out = bollard_pull_from_brake_power(brake_power_kw=cv * KW_PER_CV * scale, propeller="schottel")
-    assert out["status"] == "cited" and out["band_cv"] == band
+    assert out["status"] == "assumed" and out["band_cv"] == band
     assert any("edge of both bands" in g for g in out["gaps"]) == (cv == 2000)
 
 

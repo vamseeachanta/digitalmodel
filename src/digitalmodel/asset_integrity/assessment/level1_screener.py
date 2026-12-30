@@ -33,6 +33,8 @@ from __future__ import annotations
 import math
 from numbers import Real
 
+import numpy as np
+
 from digitalmodel.common.limits import within_limit
 
 _SUPPORTED_CODES = {"B31.8", "B31.4", "ASME_VIII_DIV1"}
@@ -75,6 +77,8 @@ class Level1Screener:
         b31_design_factor: float = _B31_DESIGN_FACTOR,
         weld_joint_efficiency: float = _ASME8_WELD_JOINT_EFF,
     ) -> None:
+        if not isinstance(design_code, str):
+            raise ValueError("design_code must be a supported code name")
         normalised_code = design_code.strip().upper().replace("-", "_")
         # Accept "ASME VIII DIV1" etc. by normalising spaces
         normalised_code = normalised_code.replace(" ", "_")
@@ -107,18 +111,22 @@ class Level1Screener:
     def t_min(self) -> float:
         """Calculate the code-required minimum wall thickness (inches)."""
         if self._code == "B31.8":
-            return self._t_min_b31(
+            required = self._t_min_b31(
                 temperature_derating=1.0,
                 longitudinal_joint_factor=1.0,
             )
-        if self._code == "B31.4":
-            return self._t_min_b31(
+        elif self._code == "B31.4":
+            required = self._t_min_b31(
                 temperature_derating=None,
                 longitudinal_joint_factor=1.0,
             )
-        if self._code == "ASME_VIII_DIV1":
-            return self._t_min_asme8_ug27()
-        raise AssertionError(f"Unhandled code: {self._code}")  # should not reach
+        elif self._code == "ASME_VIII_DIV1":
+            required = self._t_min_asme8_ug27()
+        else:
+            raise AssertionError(f"Unhandled code: {self._code}")
+        if not 0 < required < self._od / 2:
+            raise ValueError("t_min must be positive and leave a positive inside diameter")
+        return required
 
     def evaluate(self, tmm_in: float) -> dict:
         """Compare minimum measured thickness to code-required minimum.
@@ -135,6 +143,8 @@ class Level1Screener:
                 design_code (str): Design code used
         """
         tmm_in = _nonnegative_finite(tmm_in, "tmm_in")  # zero = through-wall
+        if tmm_in >= self._od / 2:
+            raise ValueError("tmm_in must leave a positive inside diameter")
         t_min_val = self.t_min()
         margin = tmm_in - t_min_val
         verdict = "ACCEPT" if within_limit(t_min_val, tmm_in) else "FAIL_LEVEL_1"
@@ -195,7 +205,8 @@ class Level1Screener:
 
 def _positive_finite(value, name: str) -> float:
     """Return ``value`` as a float; reject booleans, non-finite and nonpositive."""
-    if isinstance(value, bool) or not isinstance(value, Real):
+    # NumPy durations are Real and can cast to raw nanosecond counts.
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a finite positive number; got {value!r}")
     value = float(value)
     if not math.isfinite(value) or value <= 0.0:
@@ -205,7 +216,7 @@ def _positive_finite(value, name: str) -> float:
 
 def _nonnegative_finite(value, name: str) -> float:
     """Return ``value`` as a float; reject booleans, non-finite and negative."""
-    if isinstance(value, bool) or not isinstance(value, Real):
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a finite nonnegative number; got {value!r}")
     value = float(value)
     if not math.isfinite(value) or value < 0.0:

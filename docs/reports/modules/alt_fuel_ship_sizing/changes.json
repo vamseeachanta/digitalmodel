@@ -15,8 +15,38 @@
     "revision": "C"
   },
   {
-    "change": "Table 2 LH2 sources corrected. The density 70.85 kg/m3 and NBP 20.28 K were shown as sourced from NBS Monograph 168 and Leachman et al. (2009), which give 70.78 and 70.828 kg/m3 and 20.268 and 20.271 K for parahydrogen; both are now marked assumed with the published values beside them (F11). The LHV 119.96 MJ/kg is now derived from the CODATA enthalpy of formation of water; the latent heat 446 kJ/kg is cited to Leachman Table 13. No computed result changes.",
+    "change": "Adds wind_assist. The worked example folds the wind angle, interpolates thrust and caps each bin before weighting. F11 rejects invalid wind inputs and undefined saving fractions. F12 prevents excess probability from giving a saving above shaft demand.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "Fixes F4 in the shared tonnage equations: gross_tonnage and tonnage took a bool volume or dimension (True as 1 m3 or 1 m) and returned inf or NaN for inputs whose products overflow (1e308 m3; a draught and depth whose 4d and 3D overflow). Both now raise ValueError, as the naval_architecture facade does. The worked tonnage cases are unchanged.",
+    "date": "2026-12-28",
+    "revision": "E"
+  },
+  {
+    "change": "Fixes F3 in the shared tonnage equations: tonnage accepted a moulded draught above the moulded depth and capped (4d/3D)^2 at 1, where the naval_architecture facade refuses it. tonnage now raises ValueError for d > D; d = D and the Reg 4 unity cap for 0.75 D < d <= D are unchanged. The worked tonnage cases are unchanged.",
+    "date": "2026-12-28",
+    "revision": "F"
+  },
+  {
+    "change": "Reviews constants: each of the twelve fuel constants is re-read from the NIST Chemistry WebBook (fluid tables at 0.101325 MPa; CODATA formation enthalpies) and agrees within 0.1 % (largest: methanol vaporization enthalpy, -0.097 %). Fixes F13 in the constants docstrings: the stated ammonia density span 681.9-682.8 kg/m3 excluded the NIST value 681.635 kg/m3, the methanol combustion enthalpy -726.1 kJ/mol is not a value NIST lists, and the methanol vaporization enthalpy was said to round from 1099 kJ/kg where NIST gives 1101.07 kJ/kg. No constant value changes; the worked cases are unchanged.",
+    "date": "2026-12-28",
+    "revision": "G"
+  },
+  {
+    "change": "Reviews workflow: the router on a 200 nm single passage at 10 kn returns the size_fuel_chain values and a fuel cost of price x required mass, worked by hand. Fixes F14: economics.fuel_price_per_kg bypassed the numeric parser, so the text 'nan' gave a NaN fuel cost, true a price of 1, a negative price a negative cost and the text '4750' was accepted; the price must now be a finite non-negative number. Fixes F15: a non-mapping fuel, economics, trade_study or tonnage section raised AttributeError; it now raises ValueError naming the section. The worked cases are unchanged.",
+    "date": "2026-12-29",
+    "revision": "H"
+  },
+  {
+    "change": "Fixes F5 in sail_forces: sail_forces_apparent and sail_forces_true returned the side force and heeling moment as magnitudes, so a side force towards the wind (a negative lift coefficient, or a broad apparent wind angle where L cos(AWA) outweighs D sin(AWA)) read as one to leeward. Both are now signed about the wind: positive to leeward, negative to windward; angles are still folded to [0, 180] deg. With CL -1.0, CD 0.1, 100 m2, 1.225 kg/m3, 10 m/s at 60 deg the side force is -2532.059 N, worked by hand. Every side force in the worked cases and the sweep is to leeward, so they are unchanged.",
+    "date": "2026-12-30",
+    "revision": "I"
+  },
+  {
+    "change": "Table 2 LH2 sources corrected. The preset density 70.85 kg/m3 and NBP 20.28 K differ from NBS Monograph 168 and Leachman et al. (2009), which give 70.78 and 70.828 kg/m3 and 20.268 and 20.271 K for parahydrogen; Table 2 marks both assumed with the published values beside them (F16). The LHV 119.96 MJ/kg is now derived from the CODATA enthalpy of formation of water; the latent heat 446 kJ/kg is cited to Leachman Table 13. No computed result changes.",
+    "date": "2026-12-30",
+    "revision": "J"
   }
 ]

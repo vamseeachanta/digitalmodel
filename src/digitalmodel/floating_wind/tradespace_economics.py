@@ -35,9 +35,9 @@ References
 
 from __future__ import annotations
 
-import math
 from typing import Any, Iterable
 
+from digitalmodel.common.validate import positive
 from digitalmodel.floating_wind.economics import ProjectEconomics, compute_lcoe
 from digitalmodel.floating_wind.screening import ScreeningResults, VariantScreening
 from digitalmodel.floating_wind.tradespace import (
@@ -71,11 +71,8 @@ def variant_lcoe(
     ``reference_steel_mass_t`` [t] must be finite and > 0: NaN gave a NaN LCOE
     and infinity dropped the substructure CAPEX without a note (F22, #7105).
     """
-    if not (math.isfinite(reference_steel_mass_t) and reference_steel_mass_t > 0.0):
-        raise ValueError(
-            f"reference_steel_mass_t must be finite and > 0, got {reference_steel_mass_t!r}"
-        )
-    scale = variant.properties.steel_mass_t / reference_steel_mass_t
+    reference = positive("reference_steel_mass_t", reference_steel_mass_t)
+    scale = positive("steel_mass_t", variant.properties.steel_mass_t) / reference
     capex = base_econ.capex.model_copy(
         update={"substructure": base_econ.capex.substructure * scale}
     )

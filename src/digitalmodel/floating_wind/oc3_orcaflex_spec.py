@@ -166,6 +166,59 @@ def _member_rows(data: dict, field: str, width: int):
         yield row
 
 
+def vertical_member_segments(
+    data: dict,
+    water_density_te_m3: float,
+    *,
+    axial_drag: str = "refuse",
+    marine_growth_depths: int | None = None,
+) -> tuple[float, list[tuple[float, float, float, float]]]:
+    """``(0.5 rho Cd, [(z1, d1, z2, d2), ...])`` for the HydroDyn members.
+
+    The checks of :func:`member_quadratic_damping`: each member is vertical on
+    the hull axis, with a positive diameter at each joint; ``axial_drag`` and
+    ``marine_growth_depths`` are read as described there. ``k`` is in
+    te/m^3, so ``k D v^2`` with D in m and v in m/s is kN per metre.
+    """
+    if axial_drag not in ("refuse", "omit"):
+        raise ValueError(f"axial_drag must be 'refuse' or 'omit', got {axial_drag!r}")
+    rho = _finite(water_density_te_m3, "water_density_te_m3", lower=0.0, strict=True)
+    if marine_growth_depths is not None and (
+        type(marine_growth_depths) is not int or marine_growth_depths < 0
+    ):
+        raise ValueError("marine_growth_depths must be a non-negative integer or None")
+    coeff = _hydro_value(data, "member_simple_coefficients")
+    if not isinstance(coeff, dict):
+        raise ValueError("member_simple_coefficients must be a mapping")
+    axial = _finite(coeff.get("SimplAxCd"), "SimplAxCd", lower=0.0)
+    growth = _finite(coeff.get("SimplCdMG"), "SimplCdMG", lower=0.0)
+    if (axial and axial_drag == "refuse") or (growth and marine_growth_depths != 0):
+        raise ValueError("axial or marine-growth member drag is not handled")
+    cd = _finite(coeff.get("SimplCd"), "SimplCd", lower=0.0)
+    joints = {}
+    for row in _member_rows(data, "member_joints", 4):
+        joints[row[0]] = tuple(_finite(c, f"member joint {row[0]} {axis}")
+                               for axis, c in zip("xyz", row[1:4]))
+    props = {row[0]: _finite(row[1], f"member property set {row[0]} diameter", lower=0.0, strict=True)
+             for row in _member_rows(data, "member_property_sets", 2)}
+    segments = []
+    for row in _member_rows(data, "members", 5):
+        try:
+            (x1, y1, z1), (x2, y2, z2) = joints[row[1]], joints[row[2]]
+            d1, d2 = props[row[3]], props[row[4]]
+        except KeyError as exc:
+            raise ValueError(f"member {row[0]} references an unknown joint or property set") from exc
+        if z1 == z2:
+            raise ValueError(f"member {row[0]} has zero vertical span")
+        if (x1, y1, x2, y2) != (0.0, 0.0, 0.0, 0.0):
+            raise ValueError(f"member {row[0]} is not on the vertical hull axis; not handled")
+        segments.append((z1, d1, z2, d2))
+    k = 0.5 * rho * cd
+    if cd > 0 and k == 0:
+        raise ValueError("member damping underflow")
+    return k, segments
+
+
 def member_quadratic_damping(
     data: dict,
     water_density_te_m3: float,
@@ -189,50 +242,26 @@ def member_quadratic_damping(
     (``NMGDepths 0``), so the ``SimplCdMG`` coefficient is unused.
     Water density and diameters must be positive, SimplCd non-negative,
     and these values and all joint coordinates finite.
+
+    The relative-velocity load with the surge-pitch coupling that this
+    diagonal form leaves out is
+    :func:`digitalmodel.floating_wind.member_relative_drag.member_relative_drag_load`.
     """
-    if axial_drag not in ("refuse", "omit"):
-        raise ValueError(f"axial_drag must be 'refuse' or 'omit', got {axial_drag!r}")
-    rho = _finite(water_density_te_m3, "water_density_te_m3", lower=0.0, strict=True)
-    if marine_growth_depths is not None and (
-        type(marine_growth_depths) is not int or marine_growth_depths < 0
-    ):
-        raise ValueError("marine_growth_depths must be a non-negative integer or None")
-    coeff = _hydro_value(data, "member_simple_coefficients")
-    if not isinstance(coeff, dict):
-        raise ValueError("member_simple_coefficients must be a mapping")
-    axial = _finite(coeff.get("SimplAxCd"), "SimplAxCd", lower=0.0)
-    growth = _finite(coeff.get("SimplCdMG"), "SimplCdMG", lower=0.0)
-    if (axial and axial_drag == "refuse") or (growth and marine_growth_depths != 0):
-        raise ValueError("axial or marine-growth member drag is not handled")
-    cd = _finite(coeff.get("SimplCd"), "SimplCd", lower=0.0)
-    joints = {}
-    for row in _member_rows(data, "member_joints", 4):
-        joints[row[0]] = tuple(_finite(c, f"member joint {row[0]} {axis}")
-                               for axis, c in zip("xyz", row[1:4]))
-    props = {row[0]: _finite(row[1], f"member property set {row[0]} diameter", lower=0.0, strict=True)
-             for row in _member_rows(data, "member_property_sets", 2)}
+    k, segments = vertical_member_segments(
+        data, water_density_te_m3, axial_drag=axial_drag,
+        marine_growth_depths=marine_growth_depths)
     area = inertia = 0.0
-    for row in _member_rows(data, "members", 5):
-        try:
-            (x1, y1, z1), (x2, y2, z2) = joints[row[1]], joints[row[2]]
-            d1, d2 = props[row[3]], props[row[4]]
-        except KeyError as exc:
-            raise ValueError(f"member {row[0]} references an unknown joint or property set") from exc
-        if z1 == z2:
-            raise ValueError(f"member {row[0]} has zero vertical span")
-        if (x1, y1, x2, y2) != (0.0, 0.0, 0.0, 0.0):
-            raise ValueError(f"member {row[0]} is not on the vertical hull axis; not handled")
+    for z1, d1, z2, d2 in segments:
         try:
             da, di = _column_integrals(z1, d1, z2, d2)
         except OverflowError as exc:
-            raise ValueError(f"member {row[0]} damping integral overflow") from exc
+            raise ValueError("member damping integral overflow") from exc
         area += da
         inertia += di
-    k = 0.5 * rho * cd
     surge, pitch = k * area, k * inertia
     if not all(math.isfinite(b) and b >= 0 for b in (surge, pitch)):
         raise ValueError("member damping must be finite and non-negative")
-    if cd > 0 and area > 0 and (surge == 0 or pitch == 0):
+    if k > 0 and area > 0 and (surge == 0 or pitch == 0):
         raise ValueError("member damping underflow")
     return [surge, surge, 0.0, pitch, pitch, 0.0]
 
@@ -250,6 +279,7 @@ def build_oc3_spec(basis: dict, data: dict, **kwargs) -> dict:
     kwargs.setdefault("name", "oc3_hywind_lc0_statics")
     spec = build_spec(basis, data, design=design, **kwargs)
     spec["fowt"]["hull"]["other_linear_damping"] = damping
-    spec["fowt"]["hull"]["other_quadratic_damping"] = member_quadratic_damping(
-        data, spec["environment"]["water"]["density"])
+    hull = spec["fowt"]["hull"]
+    drag = member_quadratic_damping(data, spec["environment"]["water"]["density"])
+    hull["other_quadratic_damping"] = [a + b for a, b in zip(hull["other_quadratic_damping"], drag)]
     return spec

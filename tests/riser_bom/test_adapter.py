@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 from dataclasses import asdict, replace
-from decimal import Decimal, Inexact, Rounded, localcontext
+from decimal import ROUND_DOWN, Decimal, Inexact, Overflow, Rounded, localcontext
 from pathlib import Path
 from textwrap import dedent
 from types import SimpleNamespace
@@ -40,6 +40,20 @@ def test_solved_suspended_length_includes_supplied_grounded_length(tmp_path):
         cost_bom(config, basis(), citation_root=cited_root(tmp_path))["total"]
         == "131.5"
     )
+
+
+def test_installed_length_ignores_caller_exponent_limit(tmp_path):
+    with localcontext(Emax=2, rounding=ROUND_DOWN) as ctx:
+        ctx.traps[Overflow] = False
+        config = configuration_from_lazy_wave(
+            SimpleNamespace(total_arc_length=900), grounded_length_m=435,
+            joint_length_m=12, coated_length_m=900, buoyancy_module_count=40,
+            ancillary_count=6, installation_days="3.5", citation=CITATION,
+        )
+    assert config.riser_length_m == 1335
+    result = cost_bom(config, basis(), citation_root=cited_root(tmp_path))
+    assert result["breakdown"][0]["quantity"] == "112"
+    assert result["total"] == "3204.5"  # 224 + 2700 + 200 + 42 + 38.5
 
 
 def lazy_wave_configuration(vertical_distance=100):
@@ -322,3 +336,25 @@ def test_adapter_retains_length_under_low_caller_precision():
             citation=CITATION,
         )
     assert config.riser_length_m == 25
+
+
+@pytest.mark.parametrize("angle,joints", [(36.86989764584402, 34), (36.86989764584403, 35)])
+def test_solved_joint_boundary(tmp_path, angle, joints):
+    # At sin(q)=3/5 the five spans give 3*96 + 2*54 + 12 = 408 m.
+    wave = replace(lazy_wave_configuration(108), hangoff_angle=angle,
+                   hog_bend_above_seabed=96, sag_bend_elevation=60,
+                   weight_without_buoyancy=200, weight_with_buoyancy=-200,
+                   hangoff_bend_radius=None)
+    config = configuration_from_lazy_wave(
+        wave, grounded_length_m=12, joint_length_m=12, coated_length_m=25,
+        buoyancy_module_count=4, ancillary_count=2, installation_days="1.5", citation=CITATION)
+    result = cost_bom(config, basis(), citation_root=cited_root(tmp_path))
+    assert result["breakdown"][0]["quantity"] == str(joints)
+    assert float(result["total"]) == 125.5 + 2 * joints
+
+
+@pytest.mark.parametrize("field", ["hangoff_angle", "weight_without_buoyancy", "sag_bend_elevation"])
+def test_boolean_wave_inputs(field):
+    wave = replace(lazy_wave_configuration(), **{field: True}, hangoff_bend_radius=None)
+    with pytest.raises(ValueError, match=field):
+        adapt_configuration(wave)

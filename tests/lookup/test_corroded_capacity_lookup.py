@@ -174,9 +174,9 @@ def test_range_probes_behave_as_expected():
     assert unexpected == []
 
 
-def test_range_probe_dnv_refuses_two_t_at_least_d():
+def test_range_probe_every_method_refuses_two_t_at_least_d():
     got = {p["method"]: p["got"] for p in cc.run_range_probes() if p["probe"] == "D/t 1.01"}
-    assert got == {"b31g": "accept", "mb31g": "accept", "dnvb": "refuse", "dnva": "refuse"}
+    assert got == {"b31g": "refuse", "mb31g": "refuse", "dnvb": "refuse", "dnva": "refuse"}
 
 
 def test_numpy_inputs_match_floats():
@@ -369,3 +369,67 @@ def test_tool_check_respects_temperature_limit():
     case = _capture_with("Q", math.sqrt(1 + 0.31 * 0.5**2))[0]
     case["args"]["pipe_temperature_c"] = 51
     assert cc.tool_check([case])["mismatches"]
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).eps == np.finfo(float).eps,
+                    reason="longdouble has no extra precision")
+@pytest.mark.parametrize("limit", [20, 50])
+def test_wide_length_just_above_branch(limit):
+    # ORNL/TM-2019/1192 Table 3.1. A long original B31G defect retains 1 - d/t.
+    length = np.nextafter(np.sqrt(np.longdouble(limit)), np.inf)
+    for row in (cc.cell(0.5, length, 50, 24, 52_000),
+                cc.build_table([0.5], [length], [50], [24], [52_000], refine=False)[0]):
+        assert row["z"] > limit
+        assert row["b31g_pf_psi"] == pytest.approx(2 * 1.1 * 52_000 / 50 * 0.5)
+        if limit == 50:
+            assert row["mb31g_long"]
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).eps == np.finfo(float).eps,
+                    reason="longdouble has no extra precision")
+def test_wide_depth_cannot_round_to_through_wall():
+    with pytest.raises(ValueError, match="d_t"):
+        cc.cell(np.nextafter(np.longdouble(1), 0), 1, 48, 24, 65_000)
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).eps == np.finfo(float).eps,
+                    reason="longdouble has no extra precision")
+def test_wide_depth_above_wall_is_refused():
+    with pytest.raises(ValueError, match="d"):
+        cc.direct_dnvb(24, 0.5, np.nextafter(np.longdouble(0.5), 1), 6, 77_600)
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).eps == np.finfo(float).eps,
+                    reason="longdouble has no extra precision")
+def test_wide_temperature_requires_derating_above_50():
+    with pytest.raises(ValueError, match="temperature"):
+        cc.direct_dnvb(24, 0.5, 0.25, 6, 77_600,
+                       temperature_c=np.nextafter(np.longdouble(50), 51))
+
+
+@pytest.mark.parametrize("axis", [bytearray(b"20"), memoryview(b"20")])
+def test_binary_axis_is_not_a_list_of_diameter_ratios(axis):
+    with pytest.raises(ValueError, match="D_t"):
+        cc.build_table([0.5], [1], axis, [24], [52_000], refine=False)
+
+
+@pytest.mark.parametrize("error", [{"is_error": True}, {"error": "failed"}])
+def test_error_with_numeric_capture_cannot_pass(error):
+    case = _capture_with("Q", math.sqrt(1 + 0.31 * 0.5**2))[0]
+    assert cc.tool_check([{**case, **error}])["mismatches"]
+
+
+def test_tool_check_cannot_accept_total_loss_as_agreement():
+    with pytest.raises(ValueError, match="rel"):
+        cc.tool_check(_capture_with("capacity_pressure_psi", 0), rel=1)
+
+
+@pytest.mark.parametrize("change", [
+    {"t_in": 0}, {"d_in": None}, {"b31g_refused": "False", "b31g_pf_psi": math.nan},
+    {"b31g_rsf": math.nan}, {"dnvb_rsf": 2.0}, {"through_wall": math.nan},
+    {"mb31g_rsf": None}, {"dnva_normal_ratio": True},
+])
+def test_invalid_capacity_record_does_not_pass(change):
+    table = cc.build_table([0.5], [1], [50], [24], [52_000], refine=False)
+    table[0].update(change)
+    assert not check(table, cc.invariants()).ok
