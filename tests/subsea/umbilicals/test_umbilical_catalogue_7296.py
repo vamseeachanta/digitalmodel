@@ -360,6 +360,23 @@ def _edit(directory, change):
     (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
 
 
+@pytest.mark.parametrize("end", ["End A", "End B"])
+def test_tether_cannot_extend_beyond_line(tmp_path, end):
+    directory = _copy(tmp_path)
+    config_id = "a02-pliant-s-umb-lower"
+
+    def set_attachment(data, distance):
+        row = next(c for c in data["configurations"] if c["id"] == config_id)
+        row["tether"].update(arclength_from=end, line_arclength_m=distance)
+
+    # A02 Pliant S, 07_lines.yml: the lower line has 9 m and 95 m sections.
+    _edit(directory, lambda data: set_attachment(data, 104))
+    assert uc.base_case_spec(config_id, directory)["structure"]["total_length_m"] == 104
+    _edit(directory, lambda data: set_attachment(data, 105))
+    with pytest.raises(CatalogueValidationError, match="line_arclength_m"):
+        uc.base_case_spec(config_id, directory)
+
+
 def test_rejects_section_with_unknown_line_type(tmp_path):
     directory = _copy(tmp_path)
     _edit(directory, lambda d: d["configurations"][0]["sections"][0].update(
