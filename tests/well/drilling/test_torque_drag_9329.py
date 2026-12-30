@@ -437,3 +437,73 @@ def test_rotating_torque_near_3d_reversal_does_not_depend_on_element_length():
     ]
     for value in values:
         assert value == pytest.approx(0.0361869610, rel=1e-8)
+
+
+@pytest.mark.parametrize("inclination_deg", [10.0, 40.0, 89.0])
+@pytest.mark.parametrize("max_len", [30.0, 10.0, 5.0, 1.0])
+def test_rotating_torque_on_straight_inclined_string_keeps_lateral_weight(
+    inclination_deg, max_len
+):
+    # Identical station tangents can give a dot product of 0.9999999999999999,
+    # whose acos (1.49e-8 rad) passed the straight-element cutoff and dropped
+    # the lateral weight. Closed form for a straight string in rotation:
+    # M = mu r w_b L sin(theta); at 40 deg 0.30 x 0.0635 x 290 x BF x 30 x
+    # sin(40 deg) / 1000 = 0.090247196 kN m.
+    survey = [(0, inclination_deg, 0), (30, inclination_deg, 0)]
+    sections = [StringSection(30, 290.0, 0.127)]
+    kw = _common(friction_open=0.30, max_element_length_m=max_len)
+    expected = 0.30 * 0.0635 * 290.0 * BF * 30.0 * math.sin(math.radians(inclination_deg)) / 1e3
+    out = soft_string_torque_drag(survey, sections, **kw)
+    profile = soft_string_profile(survey, sections, mode="rotate", **kw)
+    assert out["surface_torque_off_bottom_knm"] == pytest.approx(expected, rel=1e-12)
+    assert profile.surface_torque_knm == pytest.approx(expected, rel=1e-12)
+
+
+def test_straight_string_reference_value_at_40_degrees():
+    expected = 0.30 * 0.0635 * 290.0 * BF * 30.0 * math.sin(math.radians(40.0)) / 1e3
+    assert expected == pytest.approx(0.090247196, rel=1e-8)
+
+
+def test_angle_between_identical_tangents_is_exactly_zero():
+    t = torque_drag._tangent(40.0, 0.0)
+    assert torque_drag._angle(t, t) == 0.0
+    # 90 deg and a near-antiparallel pair keep their values.
+    assert torque_drag._angle((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)) == pytest.approx(math.pi / 2, rel=1e-15)
+    u = torque_drag._tangent(0.0, 0.0)
+    v = torque_drag._tangent(178.0, 0.0)
+    assert math.degrees(torque_drag._angle(u, v)) == pytest.approx(178.0, rel=1e-14)
+
+
+def test_adaptive_quadrature_stops_at_the_integrand_rounding_floor(monkeypatch):
+    # Top element of [(0, 0.1, 30), (30, 0.2, 30)] at 10 m elements. With the
+    # acos dogleg (0.0005817764174273226 rad, off by 1.6e-10 relative) the
+    # in-plane load cancels to about 1e-5 N/rad against terms of thousands,
+    # so a purely relative 1e-13 test never held and the recursion ran to
+    # 2**30 calls. The accurate dogleg gives 1.429253444689 N.
+    ta = (0.0015114987028135175, 0.0008726641829491543, 0.9999984769132877)
+    tb = (0.0020153308079483645, 0.0011635517844751342, 0.9999972922908238)
+    calls = []
+    original = torque_drag._adaptive
+
+    def counted(*args, **kw):
+        calls.append(1)
+        assert len(calls) < 10_000
+        return original(*args, **kw)
+
+    monkeypatch.setattr(torque_drag, "_adaptive", counted)
+    for delta in (0.0005817764174273226, torque_drag._angle(ta, tb)):
+        calls.clear()
+        value = torque_drag._rotating_normal(
+            ta, tb, delta, 2456.687898089172, 7370.037502037677, 0.0
+        )
+        assert value == pytest.approx(1.429253444689, rel=1e-8)
+
+
+def test_near_vertical_azimuthal_build_returns_the_straight_element_value():
+    # Reviewer case that exceeded an 18 s timeout; the element-mean
+    # predecessor returned 0.000245044 kN m.
+    survey = [(0, 0.1, 30), (30, 0.2, 30)]
+    sections = [StringSection(30, 290.0, 0.127)]
+    kw = _common(friction_open=0.30)
+    out = soft_string_torque_drag(survey, sections, **kw)
+    assert out["surface_torque_off_bottom_knm"] == pytest.approx(0.000245044, rel=1e-5)

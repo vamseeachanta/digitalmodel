@@ -30,8 +30,11 @@ weight pulls it toward the low side; in a build these oppose and in a drop
 they add. For inclination and azimuth increments dtheta and da in radians,
 the small-angle approximation is
 ``N = sqrt((F da sin(theta))^2 + (F dtheta - W sin(theta))^2)``.
-For finite station changes the exact dogleg D follows from the tangent
-dot product, ``cos(D) = cos(theta1) cos(theta2) + sin(theta1) sin(theta2) cos(da)``.
+For finite station changes the exact dogleg D satisfies
+``cos(D) = cos(theta1) cos(theta2) + sin(theta1) sin(theta2) cos(da)``; it is
+evaluated as ``D = 2 atan2(|t2 - t1|, |t2 + t1|)`` from the unit tangents,
+which stays accurate for nearly parallel tangents (identical tangents give
+D = 0 exactly, so a straight element keeps its full lateral weight).
 A weightless element under constant tension has N = F D. Agreement of the
 sign with the element convention printed in the paper is not checked here.
 
@@ -85,6 +88,7 @@ kg/m3; forces returned in kN, torques in kN.m.
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
@@ -265,7 +269,15 @@ def _dot(u, v) -> float:
 
 
 def _angle(u, v) -> float:
-    return math.acos(max(-1.0, min(1.0, _dot(u, v))))
+    """Angle between unit vectors, ``2 atan2(|v - u|, |v + u|)``.
+
+    Unlike ``acos(u . v)`` this is accurate for nearly parallel vectors:
+    identical tangents give exactly 0, where a rounded dot product of
+    0.9999999999999999 would give a spurious 1.49e-8 rad.
+    """
+    d = math.sqrt(sum((v[i] - u[i]) ** 2 for i in range(3)))
+    s = math.sqrt(sum((v[i] + u[i]) ** 2 for i in range(3)))
+    return 2.0 * math.atan2(d, s)
 
 
 def _slerp(t1, t2, beta: float, s: float) -> tuple[float, float, float]:
@@ -429,7 +441,11 @@ def _rotating_normal(ta, tb, delta, weight, f_top, midpoint):
         if side == 0.0:
             total += abs(primitive(hi) - primitive(lo))
         else:
-            total += _adaptive(lambda p: math.hypot(load(p), side), lo, hi)
+            # Q is a difference of terms up to |a| + amp, so the integrand
+            # carries an absolute rounding error of about eps * scale; a
+            # purely relative stopping test cannot be met below that floor.
+            floor = 64.0 * _EPS * (abs(a) + amp + side) * (hi - lo)
+            total += _adaptive(lambda p: math.hypot(load(p), side), lo, hi, floor)
     return total / delta
 
 
@@ -443,14 +459,26 @@ def _gauss(fn, lo, hi, n):
     return h * sum(w * fn(m + h * x) for x, w in _GL[n])
 
 
-def _adaptive(fn, lo, hi, depth=0):
-    """Integrate a smooth function to about 1e-13 relative accuracy."""
+_EPS = sys.float_info.epsilon
+
+
+def _adaptive(fn, lo, hi, floor=0.0, depth=0):
+    """Integrate a smooth function to about 1e-13 relative accuracy.
+
+    ``floor`` is the absolute rounding floor of the integral over [lo, hi];
+    it is halved with the interval, so the total absolute tolerance stays
+    at ``floor`` and the recursion ends once the estimates agree to within
+    the integrand's own rounding error.
+    """
     coarse = _gauss(fn, lo, hi, 10)
     fine = _gauss(fn, lo, hi, 20)
-    if depth >= 30 or abs(fine - coarse) <= 1.0e-13 * max(abs(fine), 1.0e-300):
+    tol = max(1.0e-13 * abs(fine), floor, 1.0e-300)
+    if depth >= 30 or abs(fine - coarse) <= tol:
         return fine
     mid = 0.5 * (lo + hi)
-    return _adaptive(fn, lo, mid, depth + 1) + _adaptive(fn, mid, hi, depth + 1)
+    return _adaptive(fn, lo, mid, 0.5 * floor, depth + 1) + _adaptive(
+        fn, mid, hi, 0.5 * floor, depth + 1
+    )
 
 
 def _balance(path, elements, mode, bit_force_n, bit_torque_nm):
