@@ -3,6 +3,7 @@
 
 import os
 import tempfile
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -17,6 +18,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
 )
 from digitalmodel.structural.analysis.wall_thickness_phases import (
     PhaseAnalysisRunner,
+    PhaseComparisonResult,
     PipeDefinition,
     create_standard_phases,
 )
@@ -239,10 +241,24 @@ def test_wall_chart_does_not_drop_exhausted_wall():
         _wall_chart(geometry=PipeGeometry(0.4, 0.02, 0.01), internal_pressure=5e6)
 
 
+def test_empty_phase_changelog_cites_chart_guard():
+    # Commit 1c3fb99f4 added the chart guard and its regression in #8743.
+    root = Path(__file__).resolve().parents[1]
+    fragment = root / "changelog.d/9284-empty-phase-report-test.md"
+    release = fragment if fragment.exists() else root / "CHANGELOG.md"
+    entries = release.read_text(encoding="utf-8").splitlines()
+    assert any("#9284" in line and "#8743" in line.partition("PhaseComparisonResult")[2]
+               for line in entries)
+
+
 def test_empty_phase_run_has_no_utilisation_to_compare():
     pipe = PipeDefinition(outer_diameter=0.4, wall_thickness=0.02,
                           grade="synthetic", smys=400e6, smts=500e6)
-    empty = PhaseAnalysisRunner(pipe, [], [DesignCode.ASME_B31_8]).run()
+    # The runner refuses an empty phase list (#8728), so build the empty
+    # comparison directly to check that the chart refuses it as well (#8743).
+    with pytest.raises(ValueError, match="at least one PipelinePhase"):
+        PhaseAnalysisRunner(pipe, [], [DesignCode.ASME_B31_8]).run()
+    empty = PhaseComparisonResult(pipe=pipe, phases=[], codes=[DesignCode.ASME_B31_8])
     for comparison in (empty, None):
         with pytest.raises(ValueError, match="comparison"):
             InteractiveReportBuilder().add_phase_comparison_chart(comparison)

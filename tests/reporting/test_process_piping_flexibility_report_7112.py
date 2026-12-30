@@ -55,7 +55,7 @@ def hand_h18():
         "allowable_stress_range_mpa": sa / 1e6,
         "required_leg_length_m": math.sqrt(3 * e * d * growth / sa),
         "legs": legs,
-        "simplified_criterion_value": 168.3 * (growth * 1e3) / (30.0 - 24.0) ** 2,
+        "simplified_criterion_value": 168.3 * (24_000 * 1.2e-5 * 130) / (30.0 - 24.0) ** 2,
     }
 
 
@@ -74,8 +74,8 @@ def check(screen):
     assert [leg["adequate"] for leg in screen["legs"]] == [True, False]
     assert screen["governing_leg_length_m"] == 3.0
     assert screen["nominal_wall_adequate"] is True
-    assert screen["simplified_criterion_satisfied"] is False
-    assert screen["formal_analysis_required"] is True
+    assert screen["simplified_criterion_satisfied"] is True
+    assert screen["formal_analysis_required"] is False
 
 
 def test_delivered_results_match_h18():
@@ -105,6 +105,8 @@ def test_report_names_revisions_r_and_s_and_h18():
     html = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "pipe_flexibility.py" in html
     assert "[H18]" in html
+    assert "168.3 × 37.44/(30 − 24)² = 175.032 &lt; 213.2" in html
+    assert "3 m leg still fails" in html
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     revisions = [c["revision"] for c in changes]
     # Later revisions (U: after-merge read of #7623) may follow T.

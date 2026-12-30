@@ -180,10 +180,11 @@ def test_opb_brace_governs_after_f3():
     assert result.governing == result.scf_brace == 2.119
 
 
-def test_short_chord_results_qualify_edition():
+def test_ty_results_qualify_edition():
     geom = scf.TubularJointGeometry(D=1000, T=50, d=500, t=25)
     for result in (
         scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=0.7),
+        scf.efthymiou_ty_ipb(geom),
         scf.efthymiou_ty_opb(geom),
     ):
         assert "DNV-RP-C203 (October 2011) App. B Table B-1" in result.method
