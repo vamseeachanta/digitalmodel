@@ -72,6 +72,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |
 | 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |
 | 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |
+| 47 | 2026-12-26 | Recount the five flexible jumpers after adding A03 Product N In and Product S In (#7302). |
 
 Table 1. Register revision history.
 
@@ -104,7 +105,7 @@ Table 1. Register revision history.
 | Pipeline lateral buckling | `data/f110_friction_bounds/data.json` | json | 6 | friction bound pairs | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline lateral buckling | `data/lateral_buckling/data.json` | json | 20 | mode constant rows | populated | citation_id per row resolved in sources.yml | none |
 | Rigid jumpers and spools | `data/rigid_jumpers/data.json` | json | 4 | records | populated | citation_id per row resolved in sources.yml | none |
-| Flexible jumpers | `data/flexible_jumpers/data.json` | json | 3 | records | populated | citation_id per row resolved in sources.yml | none |
+| Flexible jumpers | `data/flexible_jumpers/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
 | Soil | `data/spudcan_penetration/data.json` | json | 6 | records | populated | citation_id per row resolved in sources.yml | none |
