@@ -123,3 +123,10 @@ def test_refuses_malformed_footprint(fp):
 def test_refuses_unknown_support(support):
     with pytest.raises(ValueError):
         rack_floor_load_screen(**{**BASE, "support": support})
+
+
+def test_row_requires_space_for_one_complete_rack():
+    # floor(1.0 / 1.2) = 0 racks. At exact fit, 2P/(q b L) = 2/10.
+    with pytest.raises(ValueError, match="width"):
+        rack_floor_load_screen(1, (1, 1.2), 2, 1, 5, 0.15)
+    assert rack_floor_load_screen(1, (1, 1), 2, 1, 5, 0.15)["row_utilisation"] == 0.2

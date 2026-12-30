@@ -1,0 +1,1 @@
+- Plate self-weight keeps the full density and gravity product. Structural reports check wall inputs, individual utilisations, schedules and minima. Rack, sling, rainflow and solver comparisons reject invalid geometry, counts, indices and result data.

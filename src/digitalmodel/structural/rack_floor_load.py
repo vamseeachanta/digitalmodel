@@ -88,7 +88,7 @@ def rack_floor_load_screen(
 
     Accepted domain: every number real, finite and > 0 (bool, NaN, None,
     complex and text refused); ``footprint_m`` is ``(depth, width)`` with depth
-    not greater than ``aisle_pitch_m``; ``support`` one of
+    not greater than ``aisle_pitch_m`` and width fitting the span; ``support`` one of
     :data:`ACI_318_ONE_WAY_SPAN_DEPTH`. ``fy_mpa`` ``None`` means 60 000 psi.
     """
     w = positive("rack_weight_kn", rack_weight_kn)
@@ -112,6 +112,8 @@ def rack_floor_load_screen(
     u_conc = 2.0 * w / (q_allow * pitch * span)
     # Include exact fits such as 2.4 / 0.8 rounded just below three.
     count = math.floor(span / width + 1e-9)
+    if count == 0:
+        raise ValueError("footprint width must not exceed slab_span_m")
     u_row = u_conc
     if count >= 2:
         u_row = _row_moment(w, width, span, count) / (q_allow * pitch * span**2 / 8)
