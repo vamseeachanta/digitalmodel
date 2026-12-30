@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import copy
 import csv
+import datetime
 import importlib.util
 import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -55,6 +57,23 @@ def test_record_counts_agree_with_an_independent_recount(inventory):
     assert builder.record_count(paths["config_catalog"]) == catalog == 42
     line_pipe = json.loads(paths["line_pipe"].read_text(encoding="utf-8"))["records"]
     assert builder.record_count(paths["line_pipe"]) == len(line_pipe)
+
+
+@pytest.mark.parametrize("path", [
+    None, True, np.bool_(False), np.ma.masked, float("nan"), 1j, np.int64(1),
+    np.uint32(1), datetime.timedelta(days=1), np.timedelta64(1, "D"),
+    datetime.datetime(2025, 1, 1), np.datetime64("2025-01-01"), "bad\x00path",
+])
+def test_record_count_requires_a_path(path):
+    with pytest.raises(TypeError, match="path"):
+        builder.record_count(path)
+
+
+def test_record_count_rejects_unterminated_csv_field(tmp_path):
+    path = tmp_path / "catalogue.csv"
+    path.write_text('name,unit,note\na,,"unfinished\n', encoding="utf-8")
+    with pytest.raises(csv.Error):
+        builder.record_count(path)
 
 
 def test_an_empty_catalogue_is_not_reported_as_populated():
