@@ -1706,11 +1706,18 @@ def test_merge_base_diff_includes_destination_of_base_rename(tmp_path: Path) -> 
     with source.open("a") as test_file:
         test_file.write("\ndef test_new():\n    assert False\n")
     head = commit_all(tmp_path, "edit original path on pull request")
+    edited = source.read_bytes()
     result = run_detector(
         tmp_path, SCRIPT.parents[2] / "tests/DOMAINS.md", "--mode", "touched",
         "--base", tip, "--head", head, "--diff-from", "merge-base", "--output-format", "list",
     )
     assert result.returncode == 0, result.stderr
+
+    # Replay the merge to check where Git actually applies the edit.
+    subprocess.run(["git", "checkout", "-q", "--detach", tip], cwd=tmp_path, check=True)
+    subprocess.run(["git", "merge", "--no-commit", "--no-ff", head], cwd=tmp_path, check=True)
+    assert not source.exists()
+    assert destination.read_bytes() == edited
     assert set(result.stdout.splitlines()) == {"structural", "subsea"}
 
 
