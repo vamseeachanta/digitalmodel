@@ -82,6 +82,17 @@ def test_manual_rao_rejects_broadcast_shapes(monkeypatch, field, shape):
     _assert_rejected_before_solve(monkeypatch, bem, structural, field)
 
 
+@pytest.mark.parametrize("omegas", [
+    np.array([1, 2], dtype="timedelta64[s]"),
+    np.array([1000, 2000], dtype="timedelta64[ms]"),
+    np.array(["2026-12-27", "2026-12-28"], dtype="datetime64[D]"),
+])
+def test_manual_rao_rejects_temporal_frequencies(monkeypatch, omegas):
+    bem, structural = _inputs()
+    bem.omegas = omegas
+    _assert_rejected_before_solve(monkeypatch, bem, structural, "omegas")
+
+
 @pytest.mark.parametrize("field", FIELDS)
 @pytest.mark.parametrize("bad_value", [np.nan, np.inf, -np.inf])
 def test_manual_rao_rejects_nonfinite_arrays(monkeypatch, field, bad_value):
