@@ -28,11 +28,11 @@ from digitalmodel.common.validate import positive
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
 from .schema import (
+    FAT80_INTERCEPT, FAT80_NAME, FAT80_SLOPE, SN_SOURCE,
     Document, _CASE_FACTORS, _stress_zone, number, read_document, text, validate_document, vector,
 )
 
 METHOD_SOURCE = "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py:ApiRp2rdStrategy"
-SN_SOURCE = "https://strathprints.strath.ac.uk/52862/ section 3.2.1 / Figure 16"
 FACTOR_SOURCE = "docs/domains/risers/results-exchange/basis-v1.md#strength-screening-inputs"
 FACTORS = {
     "length": {"m": 1.0, "mm": 0.001},
@@ -140,8 +140,8 @@ def _fatigue(rows: list[Document], case: Document, options: Document,
         raise ValueError("fatigue history is shorter than frozen stationary duration")
     scf = _positive(options["scf"], "scf")
     # Study S-N basis cited in module docstring; stress is a range, not amplitude.
-    m = 3.0
-    intercept = 2_000_000 * 80.0**m
+    m = FAT80_SLOPE
+    intercept = FAT80_INTERCEPT
     year_multiplier = (8760 * 3600 / duration) * occurrence
     hot_spots = []
     for row in rows:
@@ -153,7 +153,7 @@ def _fatigue(rows: list[Document], case: Document, options: Document,
                           "damage_per_year": annual_damage})
     damage = max(hot["damage_per_year"] for hot in hot_spots)
     fatigue = {**common, "sea_state": dict(sea), "hot_spots": hot_spots,
-               "sn_curve": {"name": "FAT80 single-slope screening benchmark", "source": SN_SOURCE,
+               "sn_curve": {"name": FAT80_NAME, "source": SN_SOURCE,
                             "m": m, "log_a": math.log10(intercept), "thickness_correction": 1.0,
                             "thickness_basis": "not qualified; factor unity assumed"},
                "damage_per_year": damage, "life_years": 1 / damage if damage else None,
@@ -162,7 +162,7 @@ def _fatigue(rows: list[Document], case: Document, options: Document,
                "duration_s": duration, "annual_hours_basis": 8760,
                "rainflow_source": "src/digitalmodel/structural/rainflow_cycles.py",
                "aggregation": "one sea only; sum seas at identical station/fibre before taking a maximum",
-               "limitations": "screening sensitivity: three sea states, not a full fatigue analysis",
+               "limitations": "Screening covers one sea state per document. Full fatigue life is not established.",
                "regions_not_evaluated": ["buoyancy_transitions", "hog", "sag"],
                "run": dict(run)}
     validate_document(fatigue, "fatigue")
