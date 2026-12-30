@@ -625,13 +625,24 @@ def test_unpaired_face_at_a_contact_edge_is_refused():
         hydrostatics_at(hull, draft_m=5)
 
 
-def test_refined_bottom_patch_keeps_the_displacement():
-    # Split one bottom triangle into four. Its new edges do not match the
-    # original neighbours, so the patch and the rest are open components.
+@pytest.mark.parametrize("seed", [None, 5, 6, 0])
+def test_refined_bottom_patch_keeps_the_displacement(seed):
+    # The four smaller triangles meet three unsplit edges. Start with
+    # either reversed dry-deck triangle or a reversed triangle in the patch.
     h = _box(0, 100, -10, 10, 1, 11)
     a, b, c = h[0]
     m, n, p = (50, -10, 1), (100, 0, 1), (50, 0, 1)
-    mesh = [tri[::-1] for tri in [(a, m, p), (m, b, n), (n, c, p), (m, n, p)] + h[1:]]
-    rows = hydrostatic_table(mesh, [3, 5, 7])
+    mesh = [(a, m, p), (m, b, n), (n, c, p), (m, n, p)] + h[1:]
+    if seed is None:
+        mesh = [tri[::-1] for tri in mesh]
+    else:
+        mesh.insert(0, mesh.pop(seed)[::-1])
+    rows = hydrostatic_table(np.array(mesh, dtype=np.int32), [3, 5, 7])
     # 100 m x 20 m x draft x 1.025 t/m3: 6,150, 10,250 and 14,350 t.
     assert [r.displacement_t for r in rows] == pytest.approx([6150, 10250, 14350])
+
+
+def test_unmatched_bottom_edge_refuses_hydrostatics():
+    hull = _box(0, 100, -10, 10, 1, 11)
+    with pytest.raises(ValueError, match="open edge"):
+        hydrostatics_at(hull[1:], draft_m=5)

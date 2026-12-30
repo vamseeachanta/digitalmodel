@@ -7,8 +7,12 @@ from __future__ import annotations
 import csv
 import json
 import math
+import shutil
+import stat
+from contextlib import ExitStack
 from functools import partial
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from tempfile import TemporaryDirectory
 from typing import Any, Iterable
 
 from digitalmodel.common.validate import finite, finite_values
@@ -95,9 +99,11 @@ def write_turning_circle_results(
     Supply provenance and nonempty history and metrics tables with nonblank
     text case IDs, finite real measurements and metric status "ok" or "warning".
     Only a warning row may have an entire missed crossing group set to null.
-    JSON also requires metadata and a list of cases. Pass iterables of table
-    (csv/json) and chart (png/html) names, or empty iterables to skip either.
+    JSON also requires metadata and nonempty cases with finite real measurements.
+    Case depth and draft may be absent or null when unknown. Pass iterables of
+    table (csv/json) and chart (png/html) names, or empty iterables to skip either.
     Sidecar names must be bare file names, nonblank and unambiguous on Windows.
+    Existing destinations must be readable, writable regular files.
     """
     if not isinstance(result, dict):
         raise ValueError("result must be a turning-circle sweep dictionary")
@@ -115,6 +121,17 @@ def write_turning_circle_results(
         cases = result.get("cases")
         if not isinstance(cases, list) or not cases or not all(isinstance(c, dict) for c in cases):
             raise ValueError("cases must contain sweep case dictionaries")
+        for case in cases:
+            for field in ("speed_m_s", "speed_kn", "rudder_angle_deg", "duration_s", "dt_s"):
+                finite(f"cases.{field}", case.get(field))
+            for field in ("water_depth_m", "draft_m"):
+                if case.get(field) is not None:
+                    finite(f"cases.{field}", case[field])
+            nomoto = case.get("nomoto")
+            if not isinstance(nomoto, dict):
+                raise ValueError("cases.nomoto must contain the sweep coefficients")
+            for field in ("K_per_s", "T_s"):
+                finite(f"cases.nomoto.{field}", nomoto.get(field))
 
     sidecar_names = metadata.get("sidecars", {})
     if not isinstance(sidecar_names, dict):
@@ -139,14 +156,17 @@ def write_turning_circle_results(
     if "json" in table_formats:
         tables["json"] = output_path / "turning_circle_results.json"
     charts = _chart_paths(metadata, output_path, chart_formats)
-    paths = [*sidecars.values(), *tables.values()]
+    paths = [*tables.values(), sidecars["provenance"]]
     for files in charts.values():
         paths.extend(files.values())
+    paths.append(sidecars["artifact_manifest"])
 
     # Check components before resolve or stat, even when no files exist yet.
     # PureWindowsPath handles both separators and case on every platform.
     targets = set()
     identities = set()
+    destinations = {}
+    existing = set()
     for path in paths:
         windows = PureWindowsPath(path)
         if windows.drive.startswith(("\\\\?\\", "\\\\.\\")) or any(
@@ -155,9 +175,8 @@ def write_turning_circle_results(
             for part in windows.parts[1 if windows.anchor else 0:]
         ):
             raise ValueError(f"ambiguous Windows output path: {path}")
-        if path.is_dir():
-            raise ValueError(f"turning circle destination must name a file: {path}")
-        target = PureWindowsPath(path.resolve())
+        destinations[path] = path.resolve()
+        target = PureWindowsPath(destinations[path])
         if target in targets:
             raise ValueError("turning circle output paths collide")
         targets.add(target)
@@ -169,6 +188,11 @@ def write_turning_circle_results(
         if identity in identities:
             raise ValueError("turning circle output paths collide")
         identities.add(identity)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"turning circle destination must name a file: {path}")
+        if not info.st_mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH):
+            raise PermissionError(f"read-only turning circle destination: {path}")
+        existing.add(path)
 
     for table, columns in headers.items():
         rows = result.get(table)
@@ -219,14 +243,44 @@ def write_turning_circle_results(
         })
 
     output_path.mkdir(parents=True, exist_ok=True)
-    if "csv" in table_formats:
-        for table, columns in headers.items():
-            _write_csv(tables[f"{table}_csv"], columns, result[table])
-    if "json" in tables:
-        tables["json"].write_text(results_json, encoding="utf-8")
-    sidecars["provenance"].write_text(provenance_json, encoding="utf-8")
-    _write_charts(result, charts)
-    sidecars["artifact_manifest"].write_text(encode(artifacts), encoding="utf-8")
+    # Stage on the destination filesystem. Keep final names in the JSON and
+    # publish the manifest last, after every table and chart has succeeded.
+    with TemporaryDirectory(dir=output_path) as work:
+        stage = Path(work) / "new"
+        backup = Path(work) / "prior"
+        stage.mkdir()
+        backup.mkdir()
+        for path in existing:
+            # Probe actual access, including sharing locks, without truncation.
+            saved = backup / path.name
+            with path.open("r+b") as current, saved.open("wb") as previous:
+                shutil.copyfileobj(current, previous)
+            shutil.copystat(path, saved)
+        if "csv" in table_formats:
+            for table, columns in headers.items():
+                _write_csv(stage / tables[f"{table}_csv"].name, columns, result[table])
+        if "json" in tables:
+            (stage / tables["json"].name).write_text(results_json, encoding="utf-8")
+        (stage / sidecars["provenance"].name).write_text(provenance_json, encoding="utf-8")
+        _write_charts(result, {
+            name: {fmt: stage / path.name for fmt, path in files.items()}
+            for name, files in charts.items()
+        })
+        (stage / sidecars["artifact_manifest"].name).write_text(encode(artifacts), encoding="utf-8")
+
+        # A destination can become unavailable after the probe. Undo only
+        # completed replacements, in reverse order, if a later one fails.
+        with ExitStack() as rollback:
+            for path, target in destinations.items():
+                source = stage / path.name
+                if path in existing:
+                    shutil.copymode(backup / path.name, source)
+                source.replace(target)
+                if path in existing:
+                    rollback.callback((backup / path.name).replace, target)
+                else:
+                    rollback.callback(target.unlink)
+            rollback.pop_all()
     return manifest
 
 

@@ -34,11 +34,21 @@ table header. Both tables require a nonblank text `case_id`. Metrics require
 numbers. For a missed heading crossing, a warning row keeps every column
 and sets the crossing time and all corresponding distances to null.
 The JSON table also requires `metadata` and a nonempty list of `cases`.
+Each case records finite speeds in both units, rudder angle, duration,
+time step and both Nomoto coefficients. Depth and draft must be finite
+when supplied and can be null when unknown.
 
 Sidecar names must be bare file names, so every output goes directly into
 the output directory. Output paths must be distinct after resolving links
-and comparing names without regard to case. Avoid trailing spaces and periods in file and
-directory names. The writer rejects these even in an empty directory.
+and comparing names without regard to case. The writer rejects trailing
+spaces and periods in file and directory names even in an empty directory.
+
+Existing destinations must be readable, writable regular files. The writer
+checks access without truncating them, saves the previous files and stages
+the entire export in the output directory. It replaces the manifest last.
+If a replacement fails, the writer restores files already replaced and
+removes files newly published by that run. This rollback requires continued
+access to the directory and does not cover a process or power failure.
 
 ## Continual improvement
 

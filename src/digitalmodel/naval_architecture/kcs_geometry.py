@@ -57,6 +57,7 @@ import math
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
+from fractions import Fraction
 from operator import index
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Tuple
@@ -313,8 +314,8 @@ def orient_consistently(
     its outward direction independently. An edge with more than two incident
     faces can join separate hulls. Follow only two-face edges and require each
     hull to contribute one opposite pair at every contact it touches.
-    A component with an open edge has no volume of its own, so all open
-    components keep their relative input winding and share one sense.
+    Match collinear subdivisions of a shared edge at the vertex precision
+    without changing the triangles. Refuse open or inconsistent surfaces.
 
     Accept an empty sequence or finite real coordinates of shape (n, 3, 3).
     ``quantise`` is the integer number of decimal places for matching vertices.
@@ -329,78 +330,85 @@ def orient_consistently(
         return []
     if coords.ndim != 3 or coords.shape[1:] != (3, 3):
         raise ValueError("tris must have shape (n, 3, 3)")
-    # NumPy can discard a vertex mask nested two levels below the mesh.
-    if not isinstance(tris, np.ndarray):
-        for tri in tris:
-            for point in tri:
-                if np.ma.isMaskedArray(point):
-                    finite_values("tris", point)
     oriented = [(tuple(a), tuple(b), tuple(c)) for a, b, c in coords.tolist()]
 
-    verts: Dict[Tuple[float, ...], int] = {}
+    # Store each incident face and whether it runs from the smaller endpoint
+    # to the larger. Subdividing an edge preserves this direction.
+    edges = defaultdict(list)
+    for n, tri in enumerate(oriented):
+        corners = [tuple(round(c, quantise) for c in p) for p in tri]
+        for a, b in zip(corners, corners[1:] + corners[:1]):
+            if a == b:
+                raise ValueError("tris have a collapsed edge at this precision")
+            edges[min(a, b), max(a, b)].append((n, a < b))
 
-    def vid(p: Vec3) -> int:
-        key = tuple(round(c, quantise) + 0.0 for c in p)
-        if key not in verts:
-            verts[key] = len(verts)
-        return verts[key]
-
-    faces = [tuple(vid(p) for p in tri) for tri in oriented]
-    edge_map: Dict[Tuple[int, int], List[int]] = defaultdict(list)
-    for n, f in enumerate(faces):
-        for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
-            edge_map[(a, b) if a < b else (b, a)].append(n)
-
-    flipped = [False] * len(faces)
-    seen = [False] * len(faces)
-    open_faces: List[int] = []
-    for seed in range(len(faces)):
-        if seen[seed]:
+    # Only single-face edges need matching. Group by straight line using
+    # exact ratios of the rounded decimal coordinates. Lexicographic order
+    # along each line then gives the same segments on both sides of a seam.
+    lines = defaultdict(list)
+    for (a, b), incident in edges.items():
+        if len(incident) > 2 and len(incident) % 2:
+            raise ValueError(f"tris have an unpaired non-manifold edge {(a, b)}")
+        if len(incident) != 1:
             continue
-        seen[seed] = True
+        start = tuple(Fraction(str(x)) for x in a)
+        delta = tuple(Fraction(str(y)) - x for x, y in zip(start, b))
+        axis = next(i for i, d in enumerate(delta) if d)
+        slope = tuple(d / delta[axis] for d in delta)
+        intercept = tuple(x - start[axis] * d for x, d in zip(start, slope))
+        lines[slope, intercept].append((a, b))
+    for seam in lines.values():
+        points = sorted({p for edge in seam for p in edge})
+        position = {p: i for i, p in enumerate(points)}
+        for a, b in seam:
+            if position[b] == position[a] + 1:
+                continue
+            incident = edges.pop((a, b))
+            for i in range(position[a], position[b]):
+                edges[points[i], points[i + 1]].extend(incident)
+
+    neighbours = [[] for _ in oriented]
+    contacts = defaultdict(list)
+    for edge, incident in edges.items():
+        if len(incident) == 1:
+            raise ValueError(f"tris have an open edge {edge}")
+        if len(incident) > 2:
+            for n, forward in incident:
+                contacts[n].append((edge, forward))
+            continue
+        (n, first), (m, second) = incident
+        neighbours[n].append((m, first == second))
+        neighbours[m].append((n, first == second))
+
+    flipped = {}
+    for seed in range(len(oriented)):
+        if seed in flipped:
+            continue
+        flipped[seed] = False
         component = []
-        is_open = False
-        contacts: Dict[Tuple[int, int], List[int]] = defaultdict(list)
+        directions = defaultdict(list)
         stack = [seed]
         while stack:
             n = stack.pop()
             component.append(n)
-            f = faces[n]
             if flipped[n]:
-                f = (f[2], f[1], f[0])
                 oriented[n] = oriented[n][::-1]
-            directed = {(f[0], f[1]), (f[1], f[2]), (f[2], f[0])}
-            for a, b in directed:
-                key = (a, b) if a < b else (b, a)
-                incident = edge_map[key]
-                is_open = is_open or len(incident) == 1
-                if len(incident) > 2:
-                    contacts[key].append(a)
-                    continue
-                for m in incident:
-                    if m == n or seen[m]:
-                        continue
-                    g = faces[m]
-                    # Same direction on the shared edge => opposite orientation.
-                    if (a, b) in {(g[0], g[1]), (g[1], g[2]), (g[2], g[0])}:
-                        flipped[m] = True
-                    seen[m] = True
+            for edge, forward in contacts.get(n, ()):
+                directions[edge].append(forward ^ flipped[n])
+            for m, same_direction in neighbours[n]:
+                reverse = flipped[n] ^ same_direction
+                if m not in flipped:
+                    flipped[m] = reverse
                     stack.append(m)
+                elif flipped[m] != reverse:
+                    raise ValueError("tris have inconsistent winding")
 
-        for edge, starts in contacts.items():
-            if len(starts) != 2 or starts[0] == starts[1]:
+        for edge, pair in directions.items():
+            if len(pair) != 2 or pair[0] == pair[1]:
                 raise ValueError(f"tris have an ambiguous non-manifold edge {edge}")
-        if is_open:
-            open_faces.extend(component)
-        elif math.fsum(_flux_z(oriented[n], 0.0) for n in component) < 0.0:
+        if math.fsum(_flux_z(oriented[n], 0.0) for n in component) < 0.0:
             for n in component:
                 oriented[n] = oriented[n][::-1]
-    # An open component has no volume of its own, for example a refined patch
-    # whose split edges do not match its neighbours. Keep the open components'
-    # input winding relative to each other and choose one sense for all of them.
-    if math.fsum(_flux_z(oriented[n], 0.0) for n in open_faces) < 0.0:
-        for n in open_faces:
-            oriented[n] = oriented[n][::-1]
     return oriented
 
 

@@ -4,6 +4,8 @@
 import csv
 import json
 import math
+import os
+import stat
 import zipfile
 from importlib import resources
 from pathlib import Path
@@ -304,6 +306,50 @@ def test_turning_sidecar_collision_preserves_files(tmp_path):
     assert list(tmp_path.iterdir()) == [tmp_path / name]
 
 
+def test_read_only_metrics_preserves_both_turning_csvs(tmp_path):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    result = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
+    history = tmp_path / "turning_circle_time_history.csv"
+    metrics = tmp_path / "turning_circle_metrics.csv"
+    for path in (history, metrics):
+        path.write_bytes(b"prior")
+    mode = metrics.stat().st_mode
+    try:
+        metrics.chmod(stat.S_IREAD)
+        with pytest.raises(PermissionError):
+            tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
+    finally:
+        metrics.chmod(mode)
+    assert history.read_bytes() == metrics.read_bytes() == b"prior"
+    assert set(tmp_path.iterdir()) == {history, metrics}
+
+
+@pytest.mark.parametrize("blocked", ["turning_circle_metrics.csv", "artifact_manifest.json"])
+def test_failed_turning_replacement_restores_previous_export(tmp_path, monkeypatch, blocked):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    result = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
+    prior = {
+        "turning_circle_time_history.csv": b"prior history",
+        "turning_circle_metrics.csv": b"prior metrics",
+        "artifact_manifest.json": b"prior manifest",
+    }
+    for name, content in prior.items():
+        (tmp_path / name).write_bytes(content)
+    replace = os.replace
+
+    def block_destination(src, dst):
+        if Path(dst) == tmp_path / blocked:
+            raise PermissionError("destination locked after preflight")
+        return replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", block_destination)
+    with pytest.raises(PermissionError, match="locked"):
+        tc.write_turning_circle_results(result, tmp_path, ("csv", "json"), ())
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == prior
+
+
 def test_turning_hard_link_collision_preserves_all_files(tmp_path):
     from digitalmodel.naval_architecture import turning_circle as tc
 
@@ -417,6 +463,26 @@ def test_turning_invalid_json_preserves_csv(tmp_path):
     metrics.write_bytes(b"prior")
     with pytest.raises(ValueError):
         tc.write_turning_circle_results(result, tmp_path, ("csv", "json"), ())
+    assert list(tmp_path.iterdir()) == [metrics]
+    assert metrics.read_bytes() == b"prior"
+
+
+def test_invalid_turning_case_measurements_preserve_csv(tmp_path):
+    import numpy as np
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    result = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
+    metrics = tmp_path / "turning_circle_metrics.csv"
+    metrics.write_bytes(b"prior")
+    case = result["cases"][-1]
+    for record, field in ((case, "duration_s"), (case["nomoto"], "T_s")):
+        original = record[field]
+        for value in (True, np.bool_(False), None, np.nan, np.ma.masked, 1j,
+                      np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "bad"):
+            record[field] = value
+            with pytest.raises((TypeError, ValueError), match=field):
+                tc.write_turning_circle_results(result, tmp_path, ("csv", "json"), ())
+        record[field] = original
     assert list(tmp_path.iterdir()) == [metrics]
     assert metrics.read_bytes() == b"prior"
 

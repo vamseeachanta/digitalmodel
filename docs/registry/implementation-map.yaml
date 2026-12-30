@@ -46259,7 +46259,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/turning_circle_artifacts.py
   symbol: _validate_formats
-  line: 423
+  line: 477
   families:
   - *a7fa80f5c67
   disposition: needs_review
