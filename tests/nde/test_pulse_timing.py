@@ -126,3 +126,15 @@ def test_numpy_real_samples_accepted():
     pressures = np.array([0.1, -0.5, 0.2], dtype=np.float32)
     assert pulse_peak_time(times, pressures) == 1.0
     assert pulse_peak_time(np.arange(3), [np.int64(1), np.int64(4), np.int64(2)]) == 1.0
+
+
+@pytest.mark.parametrize("index", [0, 1])
+@pytest.mark.parametrize("kind", ["duration", "mapping"])
+def test_samples_cannot_be_duration_ticks_or_mapping_keys(index, kind):
+    import numpy as np
+
+    args = [[0, 1, 2], [0, -4, 1]]
+    args[index] = (np.array([0, 1000, 2000], dtype="timedelta64[ns]")
+                   if kind == "duration" else dict(enumerate(args[index])))
+    with pytest.raises(TypeError):
+        pulse_peak_time(*args)
