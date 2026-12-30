@@ -341,7 +341,7 @@ def assert_plate_oracle(data):
     assert [rows[c]["verdict"] for c in (CN301, C201)] == [False, True]
     close(p["spread_ratio"], h[CN301] / h[C201])
     assert p["most_onerous_code"] == CN301 and p["verdict_changes"] is True
-    # The two slenderness values differ only by 0.525 against sqrt(3 (1 - nu^2)) / pi = 0.525935.
+    # The slenderness coefficients are 0.525 and sqrt(3 (1 - nu^2)) / pi.
     close(rows[CN301]["reduced_slenderness"] / rows[C201]["reduced_slenderness"],
           (3.0 * 0.91) ** 0.5 / 3.141592653589793 / 0.525)
     assert [s["breadth_over_thickness"] for s in p["sweep"]] == [40.0, 53.333333, 80.0]
@@ -362,6 +362,26 @@ def test_committed_plate_results_match_hand_calculation():
     assert "5.8 Unstiffened plate in longitudinal compression (revision I)" in text
     assert "Table 21." in text and "Table 7d." in text
     assert "plate_buckling.py</code> (revision I)" in text
+
+
+def test_plate_spread_includes_slenderness():
+    h = plate_hand()
+    # At the same slenderness above 1, the Note resistance is fy / (sqrt(2) * lambda_p).
+    shared = h["cx"] * 2**0.5 * h["lambda_p"]
+    assert shared == pytest.approx(1.143957703)
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"same slenderness gives a spread of {shared:.6f}" in text
+    assert f"different slenderness coefficients raise it to {h[CN301] / h[C201]:.6f}" in text
+    assert "formula alone" not in text
+
+
+def test_plate_clause_is_assumed():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    revision = next(c["change"] for c in changes if c["revision"] == "I")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    example = text.split("<h3>5.8 ")[1].split("<h3>5.9 ")[0]
+    for section in (revision, example):
+        assert "C201 Sec. 6.2 (assumed" in section
 
 
 def test_api_replay_matches_plate_hand_calculation():

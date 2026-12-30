@@ -6,6 +6,7 @@
 import hashlib
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -76,6 +77,25 @@ def test_wrong_value_fails_oracle():
     data["cited"]["per_train"]["fuel_heat_mw"] = 175.0 * 0.41  # efficiency applied the wrong way
     with pytest.raises(AssertionError):
         assert_oracle(data)
+
+
+@pytest.mark.parametrize("destination", ["", "   "])
+@pytest.mark.parametrize("cli", [False, True])
+def test_blank_destination_preserves_files(tmp_path, monkeypatch, destination, cli):
+    module = builder()
+    monkeypatch.chdir(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_bytes(b"Project documentation\n")
+    if cli:
+        monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--output-dir", destination])
+        with pytest.raises(SystemExit) as error:
+            module.main()
+        assert error.value.code == 2
+    else:
+        with pytest.raises(ValueError, match="output"):
+            module.build(destination)
+    assert list(tmp_path.iterdir()) == [readme]
+    assert readme.read_bytes() == b"Project documentation\n"
 
 
 def test_rebuild_is_byte_identical(tmp_path):

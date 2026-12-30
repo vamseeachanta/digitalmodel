@@ -330,7 +330,7 @@ def _summary(results: dict) -> str:
 
 
 def _render(results: dict, inventory: list, basis: dict, revisions: dict) -> str:
-    version = tomllib.loads((ROOT / 'pyproject.toml').read_text())["project"]["version"]
+    version = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding="utf-8"))["project"]["version"]
     revision_html = _revision_history(revisions)
     method = (f'<p>Digitalmodel {escape(version)} is used to integrate the distributed '
               'weight minus buoyancy along the free-ended hull <a href="#i1">[I1]</a>. '
@@ -380,9 +380,9 @@ def build(output_dir: Path, *, basis_path: Path = DEMO / "allowable-basis.json",
           revisions_path: Path = DEMO / "revisions.json",
           settings_path: Path = DEMO / "screening_input.yml") -> dict:
     """Write the deterministic report and its numerical and integrity records."""
-    settings = yaml.safe_load(settings_path.read_text())["hull_girder_screening"]
-    basis = json.loads(basis_path.read_text())
-    revisions = json.loads(revisions_path.read_text())
+    settings = yaml.safe_load(settings_path.read_text(encoding="utf-8"))["hull_girder_screening"]
+    basis = json.loads(basis_path.read_text(encoding="utf-8"))
+    revisions = json.loads(revisions_path.read_text(encoding="utf-8"))
     inventory = allowable_inventory(settings, basis)
     _fixture(settings)
     _revision_history(revisions)
@@ -409,7 +409,7 @@ def build(output_dir: Path, *, basis_path: Path = DEMO / "allowable-basis.json",
         "schema": "hull-girder-report/1", "report_revision": revisions["revision"],
         "strength_disposition": results["strength_disposition"],
         "inputs": {path: _digest(ROOT / path) for path in INPUTS},
-        "project_version": tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"],
+        "project_version": tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"],
         "outputs": {name: _digest(output_dir / name) for name in ("report.html", "results.json")},
         "source_records": basis["sources"],
         "rights": basis["rights"], "reporting_conventions": basis["reporting_conventions"],
@@ -425,11 +425,11 @@ def build(output_dir: Path, *, basis_path: Path = DEMO / "allowable-basis.json",
 
 def verify_manifest(output_dir: Path) -> None:
     """Read back every owned input and output digest without path escapes."""
-    manifest = json.loads((output_dir / "manifest.json").read_text())
+    manifest = json.loads((output_dir / "manifest.json").read_text(encoding="utf-8"))
     if (set(manifest["inputs"]) != set(INPUTS)
             or set(manifest["outputs"]) != {"report.html", "results.json"}):
         raise ValueError("manifest inventory mismatch")
-    if manifest["project_version"] != tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]:
+    if manifest["project_version"] != tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]:
         raise ValueError("manifest project version mismatch")
     for directory, records in ((ROOT, manifest["inputs"]), (output_dir, manifest["outputs"])):
         for name, record in records.items():

@@ -289,10 +289,16 @@ the hand calculation against `results.json`, a byte-identical rebuild and the ma
 """
 
 
+def _output_path(value):
+    if isinstance(value, str) and not value.strip():
+        raise ValueError("output directory must not be blank")
+    return Path(value)
+
+
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    output_dir = _output_path(output_dir)
     data = calculate()
-    output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
@@ -309,7 +315,7 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=_output_path, required=True)
     build(parser.parse_args().output_dir)
 
 

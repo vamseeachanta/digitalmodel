@@ -5,8 +5,8 @@
       "sha256": "df6d78a8d3c8082d28224ad7b0d30515b0deb192af7057471c323424a5ccd37a"
     },
     "examples/workflows/hull-girder-report-pack/build_report.py": {
-      "bytes": 27299,
-      "sha256": "f11ba4aaee2345710adafa3ee91a65eded6e5e4a83e633faebe5e3bf0e3f725f"
+      "bytes": 27411,
+      "sha256": "9b226c60653a22473e4b00262f73a3c8dc37ac74650ef294484cfcba7fa85291"
     },
     "examples/workflows/hull-girder-report-pack/revisions.json": {
       "bytes": 1210,
