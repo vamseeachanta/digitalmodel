@@ -9,6 +9,7 @@ The ninth revision updated damage accumulation. Revisions J through M cover
 S-N stress range checks, numeric sequences and large integer coefficients.
 Revision N covers slope and mean stress checks. Revision O checks spectral
 bins and modal inputs and gives zero cyclic range for static spectra.
+Revision Q covers rainflow gaps, masks, gates and range counts.
 The worked example gives the same results.
 
 ## Rebuild

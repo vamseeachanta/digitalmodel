@@ -4216,14 +4216,14 @@ families:
     body_sha256: 47ca72c61995d65c2ae0837600d317923d6406ede1c18e4f83ede29fe3e08405
   - path: &a2334d5836c src/digitalmodel/structural/fatigue_apps/integrated_processor.py
     symbol: &afe80b6deab IntegratedFatigueProcessor.process_fatigue_condition
-    line: 286
+    line: 284
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 6ba476fb0163c6b80b72056ac217ef4ea18b8e67e09cf2a6558bfabe8612c0ee
-    body_sha256: ca6e994b143b363fe05d69c8ac3a301225efc38448fc564aed7c85fee8ddabaf
+    file_sha256: fb8679709c50072835b7a6baca2511e26c79435ace6df46543a97c2c59c2391b
+    body_sha256: 5fed7cf3ee3dcc5987b4e77ec38ad5d8bdb8be5dbda34190a973b688b617a93c
   - path: &a76a9fb70ee src/digitalmodel/structural/fatigue_apps/integrated_processor_with_naming.py
     symbol: &ae2ecafcbbf IntegratedFatigueProcessorWithNaming._process_condition_base
     line: 83
@@ -7145,23 +7145,23 @@ families:
     body_sha256: efc22993ff186e3336bf884e8d6fe55be76868da05f0413c2940b5953f0b9633
   - path: &ac9db3dcdcc src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py
     symbol: SingleToModularConverter._write_master_file
-    line: 217
+    line: 242
     kind: writer
     what: *ae08252f3a6
     signals: *aa3ea9723a0
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 0bb6351a7c34149a3e6ea2bb632704314ec1bfd3e00923207d5abe9ad46f4582
+    file_sha256: de9ebc7c14eb5178597b1264256926f36b0e8e71607ffc3cc65ca20cf3015006
     body_sha256: 7e31752aa24dc360eae3378244f3b7a4d4523e135ed565b571e0269c0ef0a59d
   - path: *ac9db3dcdcc
     symbol: SingleToModularConverter._write_parameters_file
-    line: 249
+    line: 274
     kind: writer
     what: *ae08252f3a6
     signals: *a6cb00a24cb
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 0bb6351a7c34149a3e6ea2bb632704314ec1bfd3e00923207d5abe9ad46f4582
+    file_sha256: de9ebc7c14eb5178597b1264256926f36b0e8e71607ffc3cc65ca20cf3015006
     body_sha256: fb594b0fc634f9ca84482daec349bbd1c8119f2328daebabb7d3a5e8946d4441
   - path: &a4f2a1c0c21 src/digitalmodel/solvers/orcaflex/inverse_resolver.py
     symbol: _resolve_mooring
@@ -15103,31 +15103,31 @@ families:
     body_sha256: 7712948f3da73d622131a0948fddf6fc6afd8550d38d54139fcca8fc913b9589
   - path: &ae41ff6a6ca src/digitalmodel/structural/fatigue/scatter_fatigue.py
     symbol: _resolve_wave_spectrum_func
-    line: 302
+    line: 315
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: structural/fatigue
-    file_sha256: a2e7208d36cbd0400e3c3066e1976f4638f94f762c3d1dfa3275894d3c4679d7
+    file_sha256: 0736afab4690448a1633d784e0d4c836187fbe7d35643aa86d3d21b1471e93ec
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/structural/fatigue/scatter_fatigue.py:L302-L342'
+      evidence: 'src/digitalmodel/structural/fatigue/scatter_fatigue.py:L315-L355'
     body_sha256: a293d80f7a156b4db8e8cf835bd47b4af64206e5b3e6e6dfb613989f1457a97c
   - path: *ae41ff6a6ca
     symbol: _resolve_wave_spectrum_func._jonswap_wrapper
-    line: 326
+    line: 339
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: structural/fatigue
-    file_sha256: a2e7208d36cbd0400e3c3066e1976f4638f94f762c3d1dfa3275894d3c4679d7
+    file_sha256: 0736afab4690448a1633d784e0d4c836187fbe7d35643aa86d3d21b1471e93ec
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/structural/fatigue/scatter_fatigue.py:L326-L340'
+      evidence: 'src/digitalmodel/structural/fatigue/scatter_fatigue.py:L339-L353'
     body_sha256: 1a001708f5b013b1dae706118ed12c438fe5bdabaa22e36725886e56faf4b4f9
   - path: *add56802170
     symbol: orcaflexModel
@@ -15616,7 +15616,7 @@ families:
     signals: *abc3c78ebae
     relation: test_helper
     module: tests
-    file_sha256: 61e4945accf9297b0743bd2f23c6a7ec7b2e537ceeff2b8262690954eda49e2a
+    file_sha256: 2d74f1558b4e11e0d9579225abecb7d4175ec264a4daba71bdf74935e4398084
     defects:
     - {issue: 2543, affected: not_checked, evidence: 'tests/structural/fatigue/test_scatter_fatigue.py:L42-L54'}
     body_sha256: aa02bd8940f1f634621cf5d9b4f96181af019bb82925647d6a92562aef93ed1e
@@ -18977,14 +18977,14 @@ families:
     body_sha256: 6fa6bacf824d02cc90a04e20909d57326ef158f93fdc66328179fa6e31061042
   - path: &a863c7ab417 src/digitalmodel/signal_processing/signal_analysis/cli.py
     symbol: rainflow_cmd
-    line: 26
+    line: 70
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: fde5a944317e7ac02ec337fa266e69e256316504549873c28ea19d7d44765c1e
-    body_sha256: ef1fe359383c14063faf8bd9a2912d77c0fdbe52992f3652607d7da6e96d9ded
+    file_sha256: 7f950738a745b04ac18f7901a3a6ec66205608b590efec30c3131423fbc8e85f
+    body_sha256: 966cfbf7e801fd600a2b6f015bd26fd2e2a9d41ad21138318ca512a15d849911
   - path: &a7560d26556 src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py
     symbol: &a8b42a3c232 RainflowCounter.count_cycles
     line: 41
@@ -19630,60 +19630,60 @@ families:
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
   - path: *a99c85b63ba
     symbol: *a8b42a3c232
-    line: 112
+    line: 113
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: caller
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
     delegates_to:
     - {path: *a99c85b63ba, symbol: &a2c50feb162 RainflowCounter._rainflow_count}
-    body_sha256: fada8021bdd37c800e87345c4f8be7a1573fd744f7c8f919143df265a2c5c1c2
+    body_sha256: 6b612e70c2a9920994d145b4fc19609c08bc455bc261f6c7e5c7c08fbd94d652
   - path: *a99c85b63ba
     symbol: *a2c50feb162
-    line: 198
+    line: 228
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
     body_sha256: 85694030f62337cf979d64975b3355a365fd9d110fe0a2450822a3e2bcd83c87
   - path: *a99c85b63ba
     symbol: RainflowCounter.extract_cycles_with_means
-    line: 389
+    line: 422
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: caller
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
     delegates_to:
     - {path: *a99c85b63ba, symbol: *a8b42a3c232}
     body_sha256: 0a769566186b1842aeb0b362329a6a929f9be0e001f420d76df84d3e20a583eb
   - path: *a99c85b63ba
     symbol: rainflow_count
-    line: 575
+    line: 603
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
     body_sha256: 6a24e39c31ed266fae65b41bafc3b9e3810a7e6172212d8dfc82c90de9254d8d
   - path: *a99c85b63ba
     symbol: rainflow_with_means
-    line: 601
+    line: 629
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
     body_sha256: 588bae2cdef75c6e501dc20f700a58988fd737abc2400951adc6b89a72f32363
   - path: *ae41ff6a6ca
     symbol: scatter_fatigue_damage
@@ -19693,29 +19693,29 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: a2e7208d36cbd0400e3c3066e1976f4638f94f762c3d1dfa3275894d3c4679d7
-    body_sha256: 415fd0737cd8bba2850270f9c082da6a095291babbcb67b148cabd6dc75eccd5
+    file_sha256: 0736afab4690448a1633d784e0d4c836187fbe7d35643aa86d3d21b1471e93ec
+    body_sha256: 27aeb58589afbc29b0329e767615f0731584f5d156b1aa2f04908bf0c78f33d5
   - path: &aaec54cb23b src/digitalmodel/structural/fatigue/skill.py
     symbol: fatigue_assessment
-    line: 232
+    line: 235
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 40baed81687a05305ded60e8eabc549cab7d4bbe27530bf7691dca2edfd93410
+    file_sha256: ccda2fe9dca43d0da334eeb5b71143c7831f7b8171158c8343e8603dd51f00a6
     delegates_to:
     - {path: *aaec54cb23b, symbol: _validate_input}
     body_sha256: 7a41e59c1e3cbb68f8a8262ef0febf8e06eec22b2a7defee26346e349aeb7136
   - path: &a5d8892052d src/digitalmodel/structural/fatigue/sn_curve_plotter.py
     symbol: main
-    line: 397
+    line: 441
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: independent
     module: structural/fatigue
-    file_sha256: 8609fe17bb124c446e86917323b6a796c31df87bde131c97270abd261a69078f
+    file_sha256: 591bad2715abdadf0c4d657537b31944819024025ff6112a32f243351d2889c9
     body_sha256: abb5c139eb13f090ae53e5758ac7a50360280f5b4481100069df1c0026f34f2c
   - path: *a72abaf30f8
     symbol:
@@ -19917,55 +19917,55 @@ families:
     body_sha256: 40cb1ce6443bd46ba6a1b8ea39800569a7d2bbfeee26bac2c01177ca6207d716
   - path: src/digitalmodel/structural/fatigue_apps/__main__.py
     symbol: run_analysis
-    line: 250
+    line: 257
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 44be84a9c885fbd10e353db9befa68a41435710a6703e3c3f1468737aca4db15
+    file_sha256: ae2a80b2e44c338061fcebe3d863f22983802b1d7a97c93e8a4a2c23a7e10545
     delegates_to:
     - {path: *a2334d5836c, symbol: main}
-    body_sha256: 2849344c5f78824c05cbfe27090cadc412f3808b7efa8ae14b44054f63226f1b
+    body_sha256: 60d18979f506241c8a3147cef847937eaa015682037472365a82858b2be84164
   - path: &a34a2998b82 src/digitalmodel/structural/fatigue_apps/fatigue_damage.py
     symbol: SNCurve._load_sn_parameters
-    line: 78
+    line: 106
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: ab2ec709af38ea2160159e1930b3e246f4cc2e3c8696f9f810492e3ac6750252
-    body_sha256: 36d71a6e349ba064aa431b4a9c058e36dde5a9521aa0a64e921d379dda8d29be
+    file_sha256: 3b5448330aab321e4c5356b76e16e2c3a930c4b115dd5c3910717710e0d585f5
+    body_sha256: 6c147447bd43190808474288cd7fbd70a82c8d724e837d567f03b7db2057059f
   - path: *a34a2998b82
     symbol: SNCurve.calculate_cycles_to_failure
-    line: 131
+    line: 156
     kind: function
     what: *a0b83b0ff16
     signals: *ae576e525ff
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: ab2ec709af38ea2160159e1930b3e246f4cc2e3c8696f9f810492e3ac6750252
-    body_sha256: b8448afa2dda555f96b52476d7a5036493185931fad80aeb8bc62ecad91f66f0
+    file_sha256: 3b5448330aab321e4c5356b76e16e2c3a930c4b115dd5c3910717710e0d585f5
+    body_sha256: 416f25778c66866b3310a3523d9ffc9640fe657739142442e47d4bca8548cdc5
   - path: *a34a2998b82
     symbol: *af59c010717
-    line: 193
+    line: 296
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: ab2ec709af38ea2160159e1930b3e246f4cc2e3c8696f9f810492e3ac6750252
-    body_sha256: b2182a0045fb76c1a9a5d110ae2cac15135060af07f4fab71c4ddc37cc60d6b9
+    file_sha256: 3b5448330aab321e4c5356b76e16e2c3a930c4b115dd5c3910717710e0d585f5
+    body_sha256: 69a5e85c9a04818a8faae43796c60dcc9e6806025cdb9995d76f6dc608c18dbb
   - path: *a34a2998b82
     symbol: main
-    line: 528
+    line: 643
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: ab2ec709af38ea2160159e1930b3e246f4cc2e3c8696f9f810492e3ac6750252
+    file_sha256: 3b5448330aab321e4c5356b76e16e2c3a930c4b115dd5c3910717710e0d585f5
     body_sha256: d6e865d690593a20aaedfb223419da4bcf018edfb2fe883a60de06addcfbfcfc
   - path: &ab2bd70efce src/digitalmodel/structural/fatigue_apps/fatigue_damage_calculator.py
     symbol:
@@ -20049,24 +20049,24 @@ families:
     file_sha256: ad9b39b9ecc9a6a89c593937d0ea3d63e3fde2512804e68c951250ecb89133ef
   - path: *a2334d5836c
     symbol: *afe80b6deab
-    line: 286
+    line: 284
     kind: function
     what: *a0b83b0ff16
     signals: *ae576e525ff
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 6ba476fb0163c6b80b72056ac217ef4ea18b8e67e09cf2a6558bfabe8612c0ee
-    body_sha256: ca6e994b143b363fe05d69c8ac3a301225efc38448fc564aed7c85fee8ddabaf
+    file_sha256: fb8679709c50072835b7a6baca2511e26c79435ace6df46543a97c2c59c2391b
+    body_sha256: 5fed7cf3ee3dcc5987b4e77ec38ad5d8bdb8be5dbda34190a973b688b617a93c
   - path: *a2334d5836c
     symbol: main
-    line: 377
+    line: 400
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 6ba476fb0163c6b80b72056ac217ef4ea18b8e67e09cf2a6558bfabe8612c0ee
-    body_sha256: ae5a509d2107a545e912bd4a0e9b263e63f6d7842d95aee497a920fa8c5410cd
+    file_sha256: fb8679709c50072835b7a6baca2511e26c79435ace6df46543a97c2c59c2391b
+    body_sha256: 34d473382bc0a3c28ad0fe62f9ee498368f43f14de059f347b589cc4c8d9e351
   - path: *a76a9fb70ee
     symbol: *ae2ecafcbbf
     line: 83
@@ -20874,7 +20874,7 @@ families:
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 14a040b54bec53fd20b886e3601660c13e169f4023c50b2bbdfb226da36d6c4c
+    file_sha256: 4b729b4b77f71a09b4cfd21f5d36c9859c1b48172d48437f044dbf3ca72f9b58
     body_sha256: 16a8fc2dcc5abc82756b6bda6943f67c39f2fb5ca2e1cfd78d72c19df162ab34
   - path: *a2bf7c092e3
     symbol: TestOffshoreScenario.test_high_cycle_low_stress_result
@@ -20884,7 +20884,7 @@ families:
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 14a040b54bec53fd20b886e3601660c13e169f4023c50b2bbdfb226da36d6c4c
+    file_sha256: 4b729b4b77f71a09b4cfd21f5d36c9859c1b48172d48437f044dbf3ca72f9b58
     delegates_to:
     - {path: *aaec54cb23b, symbol: fatigue_assessment}
     body_sha256: a05f615c0d4d0ea797513841d142e39f0df247a95ea83ab3260ab4d0b546a5ba
@@ -20906,7 +20906,7 @@ families:
     signals: *a811d300025
     relation: test_helper
     module: tests
-    file_sha256: ee42684325cb7fec16ef5af5e0297017eab6774128c3111b333fe77b7017e9bf
+    file_sha256: 0b145ef562145538b9ca160cec5481e2b810d808b9ad8d6728d8b9eb50e24558
     body_sha256: 01c188e448f8b7509edf72a7f6e58450e658cc1fe1486ad5d2d1acc0c97792f4
   - path: *abcad9770ac
     symbol: simple_sn
@@ -20916,7 +20916,7 @@ families:
     signals: *a3c15e3ae40
     relation: test_helper
     module: tests
-    file_sha256: 61e4945accf9297b0743bd2f23c6a7ec7b2e537ceeff2b8262690954eda49e2a
+    file_sha256: 2d74f1558b4e11e0d9579225abecb7d4175ec264a4daba71bdf74935e4398084
     body_sha256: a8d2217ebd40f00cf49d246dc61d8003cbf585d8527ca995802fbeb0791ab1be
   - path: *abcad9770ac
     symbol: TestFatigueLife.test_fatigue_life_inverse_of_damage
@@ -20926,7 +20926,7 @@ families:
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 61e4945accf9297b0743bd2f23c6a7ec7b2e537ceeff2b8262690954eda49e2a
+    file_sha256: 2d74f1558b4e11e0d9579225abecb7d4175ec264a4daba71bdf74935e4398084
     delegates_to:
     - {path: *ae41ff6a6ca, symbol: scatter_fatigue_damage}
     body_sha256: 546116adb13fadde91b6804eaad5753ac4853c227b761fc81828c16356b54016
@@ -31768,7 +31768,7 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *a863c7ab417
   symbol: rainflow_cmd
-  line: 26
+  line: 70
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *a7560d26556
@@ -33034,17 +33034,17 @@ rejected_candidates:
   families: [*a71442a175b]
 - path: *a99c85b63ba
   symbol: RainflowCounter.__init__
-  line: 100
+  line: 101
   reason: *a0957e52299
   families: [*a71442a175b]
 - path: *a99c85b63ba
   symbol: RainflowBatch.__init__
-  line: 465
+  line: 501
   reason: *a0957e52299
   families: *adde808aa94
 - path: *aaec54cb23b
   symbol: _validate_input
-  line: 145
+  line: 146
   families: *adde808aa94
   reason: *aa4e066eaf8
 - path: src/digitalmodel/structural/fatigue/sn_comparison_report.py
@@ -33053,22 +33053,22 @@ rejected_candidates:
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.__init__
-  line: 30
+  line: 86
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.calculate_sn_points
-  line: 76
+  line: 134
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.plot_curves
-  line: 174
+  line: 218
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.create_comparison_plot
-  line: 306
+  line: 350
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a72abaf30f8
@@ -38195,7 +38195,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: submerged_weight_per_length
-  line: 31
+  line: 33
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -38580,14 +38580,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_internal_pressure
-  line: 115
+  line: 112
   families:
   - *ad7fa84c98c
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_external_pressure
-  line: 134
+  line: 131
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -43557,7 +43557,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/data_manager/configuration.py
   symbol: ConfigurationManager.validate_configuration
-  line: 318
+  line: 320
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -48604,14 +48604,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aaec54cb23b
   symbol: _validate_input
-  line: 145
+  line: 146
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a5d8892052d
   symbol: SNCurvePlotter._validate_data
-  line: 53
+  line: 109
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -48632,7 +48632,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/fatigue_apps/__main__.py
   symbol: validate_inputs
-  line: 210
+  line: 214
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50788,42 +50788,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: CycleStatistics
-  line: 53
+  line: 54
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: *a8b42a3c232
-  line: 112
+  line: 113
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter._combine_similar_cycles
-  line: 245
+  line: 270
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter.extract_cycles_with_means
-  line: 389
+  line: 422
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowBatch.get_combined_cycles
-  line: 541
+  line: 577
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aaec54cb23b
   symbol: _build_cycles_dataframe
-  line: 216
+  line: 219
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -50865,7 +50865,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a34a2998b82
   symbol: SNCurve.calculate_cycles_to_failure
-  line: 131
+  line: 156
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51474,42 +51474,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowParameters
-  line: 43
+  line: 44
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter
-  line: 92
+  line: 93
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter._rainflow_with_means
-  line: 425
+  line: 458
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowBatch
-  line: 458
+  line: 494
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aaec54cb23b
   symbol: _get_sn_curve
-  line: 187
+  line: 190
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a5d8892052d
   symbol: SNCurvePlotter
-  line: 22
+  line: 78
   families:
   - *a71442a175b
   disposition: needs_review
@@ -51551,7 +51551,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a34a2998b82
   symbol: SNCurve
-  line: 65
+  line: 93
   families:
   - *a71442a175b
   disposition: needs_review
@@ -52783,7 +52783,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/calculations/stress_calculations.py
   symbol: calculate_utilization
-  line: 332
+  line: 341
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -57690,7 +57690,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ae41ff6a6ca
   symbol: _resolve_wave_spectrum_func
-  line: 302
+  line: 315
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -61470,21 +61470,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: submerged_weight_per_length
-  line: 31
+  line: 33
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_friction_force
-  line: 79
+  line: 81
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_longitudinal_force_fully_restrained
-  line: 215
+  line: 212
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -61610,63 +61610,63 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling
-  line: 29
+  line: 28
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.get_friction_force
-  line: 58
+  line: 57
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.get_lateral_buckling
-  line: 80
+  line: 61
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.calculateLateralBuckling
-  line: 104
+  line: 85
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.get_longitudinal_force_and_stress
-  line: 342
+  line: 323
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.save_buckling_force_plot_imp
-  line: 432
+  line: 413
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.save_buckling_force_plot_met
-  line: 468
+  line: 449
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/pipe_sizing.py
   symbol: PipeSizing.buoyancySectionProperties
-  line: 181
+  line: 188
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/pipe_sizing.py
   symbol: PipeSizing.buoyancyFactorAndDiameter
-  line: 289
+  line: 298
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62198,7 +62198,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: seabed_spec_from_case
-  line: 593
+  line: 599
   families:
   - linear-wave-kinematics
   disposition: needs_review
@@ -62674,7 +62674,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_water_depth
-  line: 256
+  line: 253
   families:
   - linear-wave-kinematics
   disposition: needs_review
