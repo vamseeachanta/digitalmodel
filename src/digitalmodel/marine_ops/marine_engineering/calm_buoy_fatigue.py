@@ -656,7 +656,8 @@ class FatigueLifeReport:
         """
         results: Dict[str, MooringLineResult] = {}
         for line_name, damage in damages.items():
-            if damage <= 0.0:
+            damage = non_negative(f"damage for {line_name}", damage)
+            if damage == 0.0:
                 fatigue_life = math.inf
                 inspection_interval = math.inf
             else:

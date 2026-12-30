@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue import (
+    FatigueLifeReport,
     MinersRuleDamage,
     SNcurve,
     history_damage,
@@ -104,3 +105,11 @@ def test_cycle_validation_precedes_float_conversion(bad, field, method):
             history_damage(STUD, 100.0, cycles["ranges"], cycles["counts"])
         else:
             MinersRuleDamage(CURVE).compute(cycles["ranges"], cycles["counts"])
+
+
+@pytest.mark.parametrize("damage", [-0.1, math.nan, math.inf, -math.inf])
+def test_life_report_rejects_invalid_miner_sum(damage):
+    report = FatigueLifeReport(20, 3)
+    assert report.build({"L1": 0})["L1"].fatigue_life_years == math.inf
+    with pytest.raises(ValueError, match="damage"):
+        report.build({"L1": damage})

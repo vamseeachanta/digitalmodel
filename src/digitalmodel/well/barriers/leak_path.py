@@ -1,8 +1,12 @@
 """Directed leak-path screening with explicit failure events and consequence policy.
 
-Probability basis: NRC NUREG-0492 (1981), chapter XI pp.12-13 and eq.XI-24;
-Boolean operations: chapter VII. Constant failure rates, independent
-events, perfect periodic proof tests, instantaneous restoration, uniform demand
+Probability basis: a constant failure rate, so an unfailed event is failed
+by time t with probability 1 - exp(-lambda t) (an assumption), averaged over
+one proof-test interval (a derivation in this module). NRC NUREG-0492 (1981),
+chapter XI pp.12-13, gives the first-order limit lambda tau / 2 of that
+average and eq.XI-24 the independent-event product of a minimal cut set;
+the exact average is not attributed to it. Boolean operations: chapter VII.
+Independent events, perfect periodic proof tests, instantaneous restoration, uniform demand
 time and independent random test phases. These assumptions are not established
 for an installed well by running this calculation. No annual leak frequency,
 release rate, pressure-driven flow, fatality risk or acceptance verdict is given.
@@ -16,6 +20,7 @@ from functools import lru_cache
 from typing import Sequence
 
 from digitalmodel.citations import Citation
+from digitalmodel.common import validate
 
 from .basis import boolean, citation, number, positive_integer, text
 
@@ -143,7 +148,16 @@ _MODES = ("leak_in_closed_position", "failure_to_close", "external_leak")
 def pfd_average(rate: RateBand, proof_test_interval_h: float) -> ProbabilityBand:
     """Mean of 1 - exp(-lambda_DU * t) over one test interval.
 
-NUREG-0492 (1981), chapter XI pp.12-13, periodically tested components.
+The exponential failure model is an assumption and the interval average a
+derivation: q = 1 - (1 - exp(-x)) / x with x = lambda * tau. NUREG-0492
+(1981), chapter XI pp.12-13, periodically tested components, gives only its
+first-order limit lambda * tau / 2.
+
+Accepted domain, checked with :mod:`digitalmodel.common.validate`: each rate
+a finite real scalar >= 0 per hour (Python or NumPy integer or float), ordered
+low <= nominal <= high; the interval a finite real scalar > 0 hours. Booleans,
+NumPy booleans, masked entries, NaN, None, timedelta, datetime, complex values
+and text raise ValueError.
 The upper lambda*tau must be <=0.1; no clipping conceals invalid intervals.
 Perfect full proof tests and restoration are required. Zero interval is invalid;
 an explicit zero rate is valid. This is not an abandonment lifetime probability.
@@ -156,12 +170,17 @@ an explicit zero rate is valid. This is not an abandonment lifetime probability.
             raise ValueError("unknown public rate source_record")
         citation(rate.source_record)
     text("rate basis", rate.basis)
-    values = (rate.low_per_hour, rate.nominal_per_hour, rate.high_per_hour)
-    for value in values:
-        number("failure rate per hour", value)
+    try:
+        values = tuple(
+            validate.non_negative("failure rate per hour", value)
+            for value in (rate.low_per_hour, rate.nominal_per_hour, rate.high_per_hour)
+        )
+        proof_test_interval_h = validate.positive(
+            "proof_test_interval_h", proof_test_interval_h)
+    except TypeError as exc:  # The package reports every bad input as ValueError.
+        raise ValueError(str(exc)) from exc
     if not values[0] <= values[1] <= values[2]:
         raise ValueError("rate band must be ordered low <= nominal <= high")
-    number("proof_test_interval_h", proof_test_interval_h, positive=True)
     if values[2] * proof_test_interval_h > 0.1:
         raise ValueError("lambda*tau exceeds the 0.1 screening limit")
 

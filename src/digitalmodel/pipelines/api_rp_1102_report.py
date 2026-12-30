@@ -21,11 +21,11 @@ _REPORT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 
 
 def _stress(value) -> str:
-    return f"{value:,.1f}"
+    return f"{value:.4g}" if 0 < abs(value) < 10 else f"{value:,.1f}"
 
 
 def _ratio(value) -> str:
-    return f"{value:.3f}"
+    return f"{value:.4g}" if 0 < abs(value) < 0.1 else f"{value:.3f}"
 
 
 def _relation(markup, *symbols) -> Equation:

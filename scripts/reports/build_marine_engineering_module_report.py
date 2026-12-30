@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="b6c152bebf28a6da149eb8b3af992c510e11306a",
+    reviewed_revision="fcba79c8563fac883084e2cec94f98845159c08c",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -68,11 +68,12 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit 6fb22c38 (the squash merge of #8848), "
               "which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit "
               "that the squash merge left off main. No reported value changes. F2 stays open."},
-             {"revision": "I", "date": "2026-12-28", "change":
-              "Binds the #6365 fatigue range checks to branch commit b6c152be. "
-              "SNcurve.cycles_to_failure now rejects negative, infinite and boolean ranges "
-              "and raises ValueError on overflow. Zero still gives infinite life and NaN is still refused. "
-              "The worked results are unchanged. F2 stays open."}],
+             {"revision": "I", "date": "2026-12-27", "change":
+              "The fatigue life report rejects negative and nonfinite damage. Only zero damage gives infinite life in the worked model."},
+             {"revision": "J", "date": "2026-12-30", "change":
+              "Revision I named a branch commit that the squash merge of #9266 left off main. "
+              "The reviewed revision is now main commit fcba79c8, which holds every bound source. "
+              "The calculated results are unchanged."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
