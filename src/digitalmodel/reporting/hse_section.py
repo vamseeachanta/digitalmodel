@@ -27,6 +27,7 @@ import json
 import re
 from pathlib import Path
 from typing import Dict, List, Optional
+from urllib.parse import urlsplit
 
 from digitalmodel.reporting.skeleton import BlockSpec, ReportSkeleton, SectionSpec
 
@@ -58,11 +59,13 @@ def hse_section_spec(letter: str = "F") -> SectionSpec:
 
 def with_hse_section(skeleton: ReportSkeleton, letter: str = "F") -> ReportSkeleton:
     """Return ``skeleton`` with the HSE appendix as its last section."""
-    if any(s.key == HSE_SECTION_KEY for s in skeleton.sections):
+    expected = hse_section_spec(letter)
+    existing = [s for s in skeleton.sections if s.key == HSE_SECTION_KEY]
+    if existing:
+        if existing != [expected]:
+            raise ValueError("HSE section conflicts with the six required blocks")
         return skeleton
-    return skeleton.model_copy(
-        update={"sections": [*skeleton.sections, hse_section_spec(letter)]}
-    )
+    return skeleton.model_copy(update={"sections": [*skeleton.sections, expected]})
 
 
 def check_sidecar(sidecar: dict, *, allow_open: bool = False) -> List[str]:
@@ -75,7 +78,7 @@ def check_sidecar(sidecar: dict, *, allow_open: bool = False) -> List[str]:
         problems.append("no data source listed")
     for src in sources:
         name = src.get("source_id", "?")
-        if not str(src.get("url", "")).startswith("https://"):
+        if not _source_link(src.get("url")):
             problems.append(f"source {name}: no public link")
         if not _is_date(src.get("retrieved")):
             problems.append(f"source {name}: no date read")
@@ -119,10 +122,22 @@ def check_consistency(markdown: str, sidecar: dict) -> List[str]:
     the section is generated.
     """
     try:
-        markdown = "\n".join(body for _, body in _subsections(markdown).values())
+        sections = _subsections(markdown)
+        markdown = "\n".join(body for _, body in sections.values())
     except ValueError as exc:
         return [str(exc)]
     problems: List[str] = []
+    # The generator writes one row per lesson in sidecar order.
+    lesson_lines = sections[5][1].splitlines()
+    expected = [lesson.get("addressed_in") for lesson in sidecar.get("lessons") or []]
+    if expected or lesson_lines[0].startswith("|"):
+        table = [_cells(line) for line in lesson_lines]
+        if (
+            table[0][-1] != "Addressed in"
+            or any(len(row) != 3 for row in table)
+            or [row[2] for row in table[2:]] != expected
+        ):
+            problems.append("lesson responses differ from the sidecar")
     for src in sidecar.get("sources") or []:
         name = src.get("source_id", "?")
         url, read = str(src.get("url", "")), str(src.get("retrieved", ""))
@@ -139,7 +154,25 @@ def check_consistency(markdown: str, sidecar: dict) -> List[str]:
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
 # A link is plain https with URL-safe characters only: no quotes, brackets or
 # spaces, so nothing in the text can add an attribute to the anchor.
-_LINK = re.compile(r"https://[A-Za-z0-9\-._~:/?#@!$&*+,;=%]+")
+_LINK = re.compile(r"https://[A-Za-z0-9\-._~:/?#@!$&()*+,;=%]+")
+_HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+def _source_link(url: object) -> bool:
+    """Accept only complete links that the inline renderer can preserve."""
+    if not isinstance(url, str) or not _LINK.fullmatch(url):
+        return False
+    try:
+        parsed = urlsplit(url)
+        host = parsed.hostname
+        return bool(
+            host
+            and parsed.username is None
+            and parsed.port != 0
+            and all(_HOST_LABEL.fullmatch(label) for label in host.split("."))
+        )
+    except ValueError:
+        return False
 
 
 def _escape(text: str) -> str:
@@ -152,7 +185,9 @@ def _inline(text: str) -> str:
     parts: List[str] = []
     last = 0
     for match in _LINK.finditer(text):
-        url = match.group(0).rstrip(".,;:")
+        url = match.group(0)
+        if not text.startswith(" (read ", match.end()):
+            url = url.rstrip(".,;:")
         end = match.start() + len(url)
         parts.append(_escape(text[last : match.start()]))
         safe = html.escape(url, quote=True)
@@ -163,7 +198,8 @@ def _inline(text: str) -> str:
 
 
 def _cells(line: str) -> List[str]:
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    row = line.strip().removeprefix("|").removesuffix("|")
+    return [c.strip() for c in row.split("|")]
 
 
 def markdown_to_html(text: str) -> str:
@@ -186,12 +222,16 @@ def markdown_to_html(text: str) -> str:
                 i += 1
             head, body = rows[0], [r for r in rows[1:] if not set(r) <= set("|-: ")]
             out.append("<table><thead><tr>")
-            out += [f"<th>{_inline(c)}</th>" for c in _cells(head)]
+            headers = _cells(head)
+            out += [f"<th>{_inline(c)}</th>" for c in headers]
             out.append("</tr></thead><tbody>")
             for row in body:
+                cells = _cells(row)
+                if len(cells) != len(headers):
+                    raise ValueError("HSE table column count differs from its header")
                 out.append(
                     "<tr>"
-                    + "".join(f"<td>{_inline(c)}</td>" for c in _cells(row))
+                    + "".join(f"<td>{_inline(c)}</td>" for c in cells)
                     + "</tr>"
                 )
             out.append("</tbody></table>")

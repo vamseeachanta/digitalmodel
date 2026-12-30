@@ -55,6 +55,8 @@ def build_frame(model: SacsModel):
         if code:
             frame.def_support(jid, *(c == "1" for c in code))
     for gid, g in model.groups.items():
+        if g.named_section is not None:
+            raise SacsInputError(f"GRUP {gid}: frame analysis requires tubes, WF bending axes are unsupported")
         nu = g.young_kpa / (2.0 * g.shear_kpa) - 1.0
         frame.add_material(gid, g.young_kpa, g.shear_kpa, nu, 0.0)
         s = g.section
@@ -97,6 +99,12 @@ def build_frame(model: SacsModel):
 
     for case in cases:
         frame.add_load_combo(case, {case: 1.0})
+    # PyNiteFEA 2.0.2 connects every intervening node, even when the
+    # MEMBER card names only the two ends. Check its actual subdivision.
+    for member in frame.members.values():
+        member.descritize()
+        if len(member.sub_members) > 1:
+            raise SacsInputError(f"member {member.name}: PyNite would connect an intermediate node")
     return frame
 
 

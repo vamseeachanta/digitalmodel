@@ -1,0 +1,1 @@
+- Correct the drilling report’s F3 finding. H9 checks triplex pump output, annular volume and bottoms-up transit. Pipe capacity remains unchecked.

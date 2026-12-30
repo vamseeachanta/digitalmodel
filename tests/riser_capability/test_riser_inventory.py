@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import copy
 import csv
+import datetime
 import importlib.util
 import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -55,6 +57,23 @@ def test_record_counts_agree_with_an_independent_recount(inventory):
     assert builder.record_count(paths["config_catalog"]) == catalog == 42
     line_pipe = json.loads(paths["line_pipe"].read_text(encoding="utf-8"))["records"]
     assert builder.record_count(paths["line_pipe"]) == len(line_pipe)
+
+
+@pytest.mark.parametrize("path", [
+    None, True, np.bool_(False), np.ma.masked, float("nan"), 1j, np.int64(1),
+    np.uint32(1), datetime.timedelta(days=1), np.timedelta64(1, "D"),
+    datetime.datetime(2025, 1, 1), np.datetime64("2025-01-01"), "bad\x00path",
+])
+def test_record_count_requires_a_path(path):
+    with pytest.raises(TypeError, match="path"):
+        builder.record_count(path)
+
+
+def test_record_count_rejects_unterminated_csv_field(tmp_path):
+    path = tmp_path / "catalogue.csv"
+    path.write_text('name,unit,note\na,,"unfinished\n', encoding="utf-8")
+    with pytest.raises(csv.Error):
+        builder.record_count(path)
 
 
 def test_an_empty_catalogue_is_not_reported_as_populated():
@@ -172,3 +191,28 @@ def test_inventory_paths_are_owned_and_executed_by_the_subsea_gate(monkeypatch):
     gates = yaml.safe_load((ROOT / ".claude" / "quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
     assert "tests/riser_capability/" in gates["tests-subsea"]["test_roots"]
     assert " tests/riser_capability/ " in gates["tests-subsea"]["command"]
+
+
+@pytest.mark.parametrize("key", ["modules", "tests", "worked_configurations"])
+def test_blank_evidence_path_is_rejected(inventory, tmp_path, key):
+    changed = copy.deepcopy(inventory)
+    changed["riser_types"][0][key] = [""]
+    with pytest.raises(ValueError, match=key):
+        builder.load_inventory(_write(changed, tmp_path))
+
+
+def test_excluded_model_cannot_be_worked_evidence(inventory, tmp_path):
+    changed = copy.deepcopy(inventory)
+    folder = next(p for p in changed["excluded_model_folders"]["paths"] if p.endswith("/drilling"))
+    model = next((ROOT / folder).rglob("*.yml"))
+    changed["riser_types"][0]["worked_configurations"] = [str(model.relative_to(ROOT))]
+    with pytest.raises(ValueError, match="excluded"):
+        builder.load_inventory(_write(changed, tmp_path))
+
+
+@pytest.mark.parametrize("records", [[None], "N/A", [{}]])
+def test_missing_json_records_cannot_populate_catalogue(tmp_path, records):
+    path = tmp_path / "catalogue.json"
+    path.write_text(json.dumps({"records": records}), encoding="utf-8")
+    with pytest.raises(ValueError, match="records"):
+        builder.record_count(path)
