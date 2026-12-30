@@ -513,7 +513,7 @@ def test_adaptive_quadrature_stops_at_the_integrand_rounding_floor(monkeypatch, 
     # acos dogleg (0.0005817764174273226 rad, off by 1.6e-10 relative) the
     # in-plane load at the element top, Q(0) = f_top*delta + W*n0_z (load per
     # radian times the dogleg), cancels to about -1.3e-5 N (-0.02245 N/rad)
-    # against terms of thousands of newtons, so a purely relative 1e-13 test
+    # between terms of about 4.29 N (about 7,370 N/rad), so a purely relative 1e-13 test
     # never held and the recursion ran to 2**30 calls. The accurate dogleg
     # gives 1.429253444689 N.
     ta = (0.0015114987028135175, 0.0008726641829491543, 0.9999984769132877)
@@ -529,6 +529,11 @@ def test_adaptive_quadrature_stops_at_the_integrand_rounding_floor(monkeypatch, 
     wp = 2900.0 * (1.0 - 1200.0 / 7850.0)
     fp = wp * (math.sin(6.0 * dp) - math.sin(3.0 * dp)) / dp
     assert fp * dp - wp * math.sin(3.0 * dp) == pytest.approx(q_top, rel=1e-3)
+    # The cancelling terms are about 4.29 N each, or about 7,370 N/rad.
+    assert fp * dp == pytest.approx(4.287714014, rel=1e-9)
+    assert wp * math.sin(3.0 * dp) == pytest.approx(4.287727075, rel=1e-9)
+    assert fp == pytest.approx(7370.037502, rel=1e-9)
+    assert wp * math.sin(3.0 * dp) / dp == pytest.approx(7370.059953, rel=1e-9)
     calls = []
     original = torque_drag._adaptive
 
