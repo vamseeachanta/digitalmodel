@@ -59,7 +59,75 @@ def test_selector_matches_directory_boundaries_and_explicit_ignored_files(tmp_pa
     assert audit.selected_paths("pytest tests/a/test_x.py tests/ab --ignore=tests/ab/test_y.py",
                                 files, {"tests/a"}, tmp_path) == {"tests/a/test_x.py", "tests/ab/test_x.py"}
     assert audit.selected_paths("pytest", files, set(), tmp_path) == files
-    assert audit.selected_paths("pytest . --ignore=.", files, set(), tmp_path) == set()
+    assert audit.selected_paths("pytest . --ignore=.", files, set(), tmp_path) == files
+
+
+@pytest.mark.parametrize(("operand", "expected"), [
+    ("tests/a --ignore=tests/a/b/..", {"tests/a/test_one.py", "tests/a/b/test_nested.py"}),
+    ("tests/a/test_one.py --ignore=tests/a/b/../test_one.py", {"tests/a/test_one.py"}),
+    ("tests/a --ignore=tests --ignore=tests/a/b", {"tests/a/test_one.py"}),
+    ("tests/a/b/.. --ignore=tests/a/b", {"tests/a/test_one.py"}),
+])
+def test_ignore_skips_discovery_but_not_initial_paths(tmp_path, operand, expected):
+    files = {"tests/test_root.py", "tests/a/test_one.py", "tests/a/b/test_nested.py"}
+    for name in files:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    assert audit.selected_paths(f"pytest {operand}", files, set(), tmp_path) == expected
+
+
+@pytest.mark.parametrize("operand", ["tests/**/test_*.py", "tests/ --ignore=tests/a/b/../test_one.py"])
+def test_automatic_coverage_respects_shell_and_pytest_paths(selection_tree, operand):
+    root, _ = selection_tree
+    (root / "tests/a/b").mkdir(parents=True)
+    for path in ("tests/test_root.py", "tests/a/test_one.py", "tests/a/b/test_nested.py"):
+        (root / path).touch()
+    (root / ".github/workflows/paths.yml").write_text(
+        f"on: [push]\njobs:\n  check:\n    steps:\n      - run: pytest {operand}\n"
+    )
+    data = audit.inventory(root, require_base=False)
+    if "**" in operand:
+        assert any("paths.yml" in error for error in data["unknown"])
+        assert {"tests/test_root.py", "tests/a/b/test_nested.py"} <= set(data["automatic_orphans"])
+    else:
+        assert not data["unknown"]
+        assert data["automatic_orphans"] == ["tests/a/test_one.py"]
+
+
+@pytest.mark.parametrize("operands", [
+    "tests/a/b/.. tests/a/test_one.py",
+    "tests/a/test_one.py tests/a/b/..",
+    "tests/a tests/a/b/../test_one.py",
+    ". tests/a tests/a/test_one.py",
+])
+def test_overlapping_pytest_operands_leave_sibling_unselected(tmp_path, operands):
+    (tmp_path / "tests/a/b").mkdir(parents=True)
+    for name in ("tests/test_root.py", "tests/a/test_one.py", "tests/a/b/test_nested.py"):
+        (tmp_path / name).write_text("def test_example(): pass\n")
+    (tmp_path / "pytest.ini").write_text("[pytest]\ntestpaths=tests\n")
+    workflows = tmp_path / ".github/workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "paths.yml").write_text(
+        "on: [push]\njobs:\n  check:\n    steps:\n"
+        f"      - run: pytest {operands}\n"
+        "      - run: pytest tests/test_root.py\n"
+    )
+    data = audit.inventory(tmp_path, require_base=False)
+    assert audit.selection_violations(data, {"unselected": set()}) == [
+        "unselected: tests/a/b/test_nested.py"
+    ]
+
+
+def test_invalid_selector_inputs_are_refused(tmp_path):
+    with pytest.raises(TypeError):
+        audit.selected_paths(None, set(), set(), tmp_path)
+    with pytest.raises(TypeError):
+        audit.selected_paths("pytest", {float("nan")}, set(), tmp_path)
+    with pytest.raises(TypeError):
+        audit.selected_paths("pytest", set(), {False}, tmp_path)
+    with pytest.raises(TypeError):
+        audit.selected_paths("pytest", set(), set(), None)
 
 
 def test_file_selection_across_triggers(selection_tree):
