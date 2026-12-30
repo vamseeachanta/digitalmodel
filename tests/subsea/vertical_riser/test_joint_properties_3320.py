@@ -128,7 +128,7 @@ def test_explicit_si_steel_density():
 
 def test_legacy_generic_density_unit_keeps_imperial_steel():
     # Main's YAML declares Rho: kg/m3 for seawater and no SteelRho; steel stays
-    # 0.2817929 lb/in3 = 7800.0 kg/m3 (1 lb = 0.4536 kg, 1 in = 0.0254 m).
+    # 0.2817929 lb/in3 = 7800.13 kg/m3 (1 lb = 0.4536 kg, 1 in = 0.0254 m).
     model = riser(ROWS)
     model.cfg["default"] = {"units": {"Rho": "kg/m3"}}
     model.calculate_auxiliary_line_properties()

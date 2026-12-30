@@ -788,3 +788,90 @@ def test_dimensionless_display_precision(tmp_path):
     expected = ["0.750", "0.750", "1.040", "1.00004"]
     assert [t.text.split(": ")[-1].split()[0] for t in titles] == expected
     assert [line.strip("| ") for line in lines] == expected
+
+
+@pytest.mark.parametrize("extension", [".md", ".svg"])
+def test_csv_lock_never_exposes_a_new_report(tmp_path, monkeypatch, extension):
+    from digitalmodel.subsea.riser_study.plotting import _write_pair
+
+    report = tmp_path / ("checks" + extension)
+    data = tmp_path / "checks.csv"
+    _write_pair(tmp_path, [{"utilisation": 1.2}], data.name, report.name, b"1.2")
+    previous = {p: p.read_bytes() for p in (report, data)}
+    replace = Path.replace
+    mixed = []
+
+    def locked(source, target):
+        if target == data:
+            if report.exists() and report.read_bytes() != previous[report]:
+                mixed.append(report.read_bytes())
+            raise PermissionError("CSV locked")
+        if target == report and mixed:
+            raise PermissionError("reader locked the new report")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", locked)
+    with pytest.raises(PermissionError):
+        _write_pair(tmp_path, [{"utilisation": 0.8}], data.name, report.name, b"0.8")
+    assert not mixed
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == previous
+
+
+@pytest.mark.parametrize("extension", [".md", ".svg"])
+def test_second_lock_preserves_recoverable_export(tmp_path, monkeypatch, extension):
+    from digitalmodel.subsea.riser_study.plotting import _write_pair
+
+    report = tmp_path / ("checks" + extension)
+    data = tmp_path / "checks.csv"
+    _write_pair(tmp_path, [{"utilisation": 1.2}], data.name, report.name, b"1.2")
+    previous = {p.name: p.read_bytes() for p in (report, data)}
+    replace = Path.replace
+
+    def locked(source, target):
+        if target == report:
+            raise PermissionError("report unavailable")
+        if target == data and b"0.8" in data.read_bytes():
+            raise PermissionError("reader locked the new CSV")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", locked)
+    with pytest.raises(OSError, match="recover") as error:
+        _write_pair(tmp_path, [{"utilisation": 0.8}], data.name, report.name, b"0.8")
+    assert not report.exists()
+    backup, = (p for p in tmp_path.iterdir() if p.is_dir())
+    assert str(backup) in str(error.value)
+    for name, content in previous.items():
+        assert (backup / name).read_bytes() == content
+    with pytest.raises(FileExistsError):
+        _write_pair(tmp_path, [{"utilisation": 0.6}], data.name, report.name, b"0.6")
+
+
+def test_export_rejects_missing_or_invalid_numbers_and_accepts_int32(tmp_path):
+    import numpy as np
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row
+
+    def draw(point):
+        render_artifact(tmp_path, "mark", [point], title="Mark", x_title="x", y_title="y")
+
+    point = row("mark", "SCR", "static", 0, 1, "m", "-", "synthetic")
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError)):
+            draw(dict(point, y=bad))
+        with pytest.raises((TypeError, ValueError)):
+            render_table(tmp_path, "checks", [{"utilisation": bad}], title="Checks")
+    with pytest.raises(ValueError, match="y"):
+        draw({key: value for key, value in point.items() if key != "y"})
+    assert not list(tmp_path.iterdir())
+    draw(dict(point, y=np.int32(1)))
+    render_table(tmp_path, "checks", [{"utilisation": np.int32(1)}], title="Checks")
+    assert "1.000" in (tmp_path / "checks.md").read_text()
+
+
+def test_pair_refuses_invalid_numeric_cells_before_publication(tmp_path):
+    from digitalmodel.subsea.riser_study.plotting import _write_pair
+
+    for bad in (True, None, "bad", math.nan, 1j):
+        with pytest.raises((TypeError, ValueError), match="utilisation"):
+            _write_pair(tmp_path, [{"utilisation": bad}], "u.csv", "u.md", b"text")
+    assert not list(tmp_path.iterdir())

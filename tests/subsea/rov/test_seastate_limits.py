@@ -247,3 +247,54 @@ def test_mechanical_limits_require_qualified_evidence():
     assert "qualified" in rao_based_operability.__doc__
     assert "R 015" not in rao_based_operability.__doc__
     assert "R 015" not in sys.modules[rao_based_operability.__module__].__doc__
+
+
+@pytest.mark.parametrize("dt", [0.5, 0.01])
+def test_partial_period_launch_uses_whole_window(dt):
+    import math
+    from digitalmodel.motion_forecast import AnalyticRAO, WaveComponent, WaveForecast
+
+    forecast = WaveForecast([WaveComponent(math.pi / 6, 1.5, 0)], np.int32(21))
+    rao = AnalyticRAO({"heave": lambda w, b: 0.5})
+    result = rao_based_operability(forecast, rao, velocity_limit=0.545, dt=dt)
+    # v = -(pi/8) sin(pi t/6). Over 7 pi/2 radians the means of sin
+    # and sin squared are 2/(7 pi) and 1/2 respectively.
+    expected = math.pi / 4 * math.sqrt(0.5 - (2 / (7 * math.pi)) ** 2)
+    assert result.v_significant == pytest.approx(expected, abs=1e-12)
+    assert not result.operable
+
+
+def test_phased_launch_includes_cross_terms():
+    from digitalmodel.motion_forecast import AnalyticRAO, WaveComponent, WaveForecast
+
+    components = [WaveComponent(0.4 + 0.11*j, 0.1 + 0.02*j, 5.89*j) for j in range(8)]
+    forecast = WaveForecast(components, 60)
+    rao = AnalyticRAO({"heave": lambda w, b: 1})
+    result = rao_based_operability(forecast, rao, velocity_limit=0.725)
+    # Independent composite midpoint integration of the assumed velocity.
+    t = (np.arange(300_000) + 0.5) * 0.0002
+    v = sum(-c.omega * c.amplitude * np.sin(c.omega*t + c.phase) for c in components)
+    assert result.v_significant == pytest.approx(2 * np.std(v), abs=1e-9)
+    assert not result.operable
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), np.ma.masked, np.nan, None,
+                                 np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"])
+def test_launch_validates_wave_fields_before_reconstruction(bad):
+    from digitalmodel.motion_forecast import WaveComponent, WaveForecast
+
+    _, rao = _nyquist_case()
+    for field in ("omega", "amplitude", "heading", "phase"):
+        data = dict(omega=1, amplitude=1, heading=0, phase=0)
+        data[field] = bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            rao_based_operability(WaveForecast([WaveComponent(**data)], 20), rao, velocity_limit=1)
+
+
+def test_launch_rejects_invalid_providers():
+    forecast, rao = _nyquist_case()
+    for bad in (None, True, "bad", np.timedelta64(1, "s")):
+        with pytest.raises((TypeError, ValueError), match="forecast"):
+            rao_based_operability(bad, rao, velocity_limit=1)
+        with pytest.raises((TypeError, ValueError), match="rao"):
+            rao_based_operability(forecast, bad, velocity_limit=1)

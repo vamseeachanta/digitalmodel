@@ -188,7 +188,7 @@ def test_every_temperature_class_has_min_le_max():
 
 
 def test_elevated_pressure_needs_qualified_rating():
-    # APV Oilfield Catalogue p. 27, illustrative Y rating at 450 F.
+    # APV Oilfield Plug Valve manual, Appendix C, PDF p. 18. Illustrative Y rating at 450 F.
     with pytest.raises(ValueError, match="qualified"):
         tree_rating_check(4700, 5000, "Y", 40, 450)
     result = tree_rating_check(4700, 5000, "Y", 40, 450, qualified_pressure_psi=4525)

@@ -12,13 +12,14 @@ from __future__ import annotations
 from collections import defaultdict
 import csv
 import json
-import math
 from pathlib import Path
 import shutil
 import textwrap
 from tempfile import TemporaryDirectory
 from typing import Any
 import xml.etree.ElementTree as ET
+
+from digitalmodel.common import validate
 
 SVG = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG)
@@ -56,8 +57,39 @@ def write_json(path: Path, value: Any) -> None:
     path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def _write_pair(output, rows, csv_name, name, content):
-    """Finish both files on the destination filesystem before replacing either."""
+def _write_pair(output: Path, rows: list[dict[str, Any]], csv_name: str,
+                name: str, content: bytes) -> None:
+    """Publish uniform records and rendered bytes under sibling names.
+
+    Coordinates and measured values must be finite reals. Metadata may
+    contain text, in_scope and buoyed are flags and utilisation is either
+    nonnegative or marked "not in scope".
+
+    The report is absent while the CSV changes. A failed rollback leaves
+    the previous files in the named recovery directory and blocks retries.
+    """
+    if not isinstance(output, Path) or not isinstance(rows, list) or not all(
+            isinstance(row, dict) for row in rows):
+        raise TypeError("expected an output path and a list of row dictionaries")
+    if not rows or not rows[0] or any(row.keys() != rows[0].keys() for row in rows):
+        raise ValueError("expected nonempty rows with matching columns")
+    if (not isinstance(content, bytes) or not content
+            or any(not isinstance(n, str) or Path(n).name != n for n in (csv_name, name))
+            or not csv_name.endswith(".csv") or not name.endswith((".md", ".svg"))):
+        raise ValueError("expected local CSV and report names and nonempty report bytes")
+    for record in rows:
+        for field, value in record.items():
+            if field in ("in_scope", "buoyed"):
+                if not isinstance(value, bool):
+                    raise TypeError(f"{field} must be a flag")
+            elif field == "utilisation":
+                if not (isinstance(value, str) and value == "not in scope"):
+                    validate.non_negative(field, value)
+            elif field in ("x", "y", "direction_deg", "span_offset_m", "software",
+                           "analytical", "difference") or not isinstance(value, str):
+                validate.finite(field, value)
+    data, report = output / csv_name, output / name
+    backup = output / f".{csv_name}.recovery"
     with TemporaryDirectory(dir=output) as directory:
         staged = Path(directory)
         with (staged / csv_name).open("w", encoding="utf-8", newline="") as stream:
@@ -65,25 +97,37 @@ def _write_pair(output, rows, csv_name, name, content):
             writer.writeheader()
             writer.writerows(rows)
         (staged / name).write_bytes(content)
-        # Keep the previous pair so a failed second replacement (for example a
-        # CSV held open on Windows) restores both files rather than mixing runs.
-        backups = {}
-        for target in (name, csv_name):
-            if (output / target).exists():
-                backups[target] = staged / ("previous-" + target)
-                shutil.copy2(output / target, backups[target])
-        replaced = []
+        # Exclusive creation serialises publishers and protects earlier backups.
+        backup.mkdir()
+        keep_backup = False
         try:
-            for target in (name, csv_name):
-                (staged / target).replace(output / target)
-                replaced.append(target)
-        except BaseException:
-            for target in replaced:
-                if target in backups:
-                    backups[target].replace(output / target)
-                else:
-                    (output / target).unlink()
-            raise
+            if data.exists():
+                shutil.copy2(data, backup / csv_name)
+            if report.exists():
+                report.replace(backup / name)
+            published_csv = False
+            try:
+                (staged / csv_name).replace(data)
+                published_csv = True
+                (staged / name).replace(report)
+            except BaseException:
+                # Only put the old report back after the old CSV is in place.
+                keep_backup = True
+                try:
+                    if published_csv:
+                        if (backup / csv_name).exists():
+                            (backup / csv_name).replace(data)
+                        else:
+                            data.unlink()
+                    if (backup / name).exists():
+                        (backup / name).replace(report)
+                except OSError as exc:
+                    raise OSError(f"Export rollback failed. Please recover files from {backup}") from exc
+                keep_backup = False
+                raise
+        finally:
+            if not keep_backup:
+                shutil.rmtree(backup)
 
 
 def render_artifact(output: Path, token: str, rows: list[dict[str, Any]], *,
@@ -93,13 +137,18 @@ def render_artifact(output: Path, token: str, rows: list[dict[str, Any]], *,
                     note: str = "Exported results; method and allowable recorded in manifest.") -> dict[str, Any]:
     """Write a figure and its exact numeric table, returning its manifest entry.
 
+    Each mark requires finite real x and y. Annotations use the same units.
     Equal scale uses positive depth downwards. Category plots use explicit
     case indices in the table and draw unconnected result marks and ranges.
     """
     if not rows:
         raise ValueError("cannot render an empty figure")
-    if not all(math.isfinite(r[key]) for r in rows for key in ("x", "y")):
-        raise ValueError("plot coordinates must be finite")
+    if any("x" not in r or "y" not in r for r in rows):
+        raise ValueError("missing plot column x or y")
+    rows = [dict(r, x=validate.finite("x", r["x"]), y=validate.finite("y", r["y"]))
+            for r in rows]
+    annotations = [dict(a, x=validate.finite("x", a.get("x")), y=validate.finite("y", a.get("y")))
+                   for a in annotations or []]
     output.mkdir(parents=True, exist_ok=True)
     csv_name, svg_name = token + ".csv", token + ".svg"
     root = ET.Element(f"{{{SVG}}}svg", {
@@ -255,8 +304,16 @@ def _draw_panel(root: ET.Element, indexed_rows: list[tuple[int, dict[str, Any]]]
 
 def render_table(output: Path, token: str, rows: list[dict[str, Any]], *,
                  title: str) -> dict[str, Any]:
-    """Write an exact CSV and a readable Markdown table from the same rows."""
-    json.dumps(rows, allow_nan=False)
+    """Export uniform records with finite numeric fields and text metadata.
+
+    Utilisation is a nonnegative real or the explicit "not in scope" marker.
+    The in_scope flag and provenance fields carry their original values.
+    """
+    if not rows:
+        raise ValueError("cannot render an empty table")
+    # Normalize NumPy scalars for the Markdown formatter and JSON manifest.
+    rows = [{key: value if isinstance(value, (str, int, float)) else validate.finite(key, value)
+             for key, value in record.items()} for record in rows]
     output.mkdir(parents=True, exist_ok=True)
     csv_name, name = token + ".csv", token + ".md"
 

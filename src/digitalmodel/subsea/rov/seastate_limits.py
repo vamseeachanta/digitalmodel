@@ -289,19 +289,16 @@ def rao_based_operability(
         Weather-forecast allowance (0 < alpha <= 1, default 1.0), applied as
         ``v_oplim = alpha * velocity_limit`` (same semantics as the Hs path).
     dt:
-        Reconstruction time step [s], finite and positive. The grid step
-        actually used, ``horizon / round(horizon / dt)``, must satisfy
-        ``omega_max * step <= pi / 2`` (at least four samples per shortest
-        component period). At ``omega * step = pi`` every sample can fall on
-        a zero crossing. Below the bound, the sampled sum of each double- or
-        sum-frequency term exceeds its continuous-window value by at most a
-        factor ``x / sin(x) <= pi / 2``, and no term aliases to zero frequency.
+        Requested grid step [s], finite and positive. Require at least two
+        intervals and four per shortest period after rounding the interval
+        count. Integrate over the full horizon independently of this grid.
 
-    Accepted input domain: ``velocity_limit`` and ``dt`` finite and > 0;
-    ``alpha`` finite in (0, 1]; ``deployment_offset`` three finite reals;
-    component ``omega`` finite and >= 0. Booleans, NaN, None, text,
-    complex, timedelta and datetime values raise ``TypeError`` or
-    ``ValueError``.
+    Require a nonempty forecast with finite real origin, positive horizon,
+    finite end time, two reference coordinates and three offset coordinates.
+    Frequencies and amplitudes are nonnegative, phases and headings finite.
+    Depth is positive or omitted (None means deep water). The provider must
+    return finite complex transfer coefficients. Boolean, masked, time,
+    complex and text values are invalid for real inputs.
 
     Returns
     -------
@@ -315,41 +312,75 @@ def rao_based_operability(
     """
     import math
 
+    import numpy as np
+    from digitalmodel.motion_forecast import (
+        WaveComponent, WaveForecast, reconstruct_motion, vertical_motion_at,
+    )
+
     velocity_limit = _v.positive("velocity_limit", velocity_limit)
     alpha = _v.in_range("alpha", alpha, 0.0, 1.0, low_inclusive=False)
     dt = _v.positive("dt", dt)
-    if isinstance(deployment_offset, (str, bytes)) or len(deployment_offset) != 3:
-        raise ValueError("deployment_offset must be three finite coordinates")
-    deployment_offset = tuple(
-        _v.finite(f"deployment_offset[{i}]", value) for i, value in enumerate(deployment_offset)
-    )
-    if not forecast.components:
-        raise ValueError("forecast has no wave components")
-    omega_max = max(_v.non_negative("component omega", c.omega) for c in forecast.components)
+    if not callable(getattr(rao, "H", None)):
+        raise TypeError("rao must provide H(dof, omega, heading)")
+    required = ("components", "horizon", "origin_time", "phase_reference_location", "water_depth")
+    if not all(hasattr(forecast, field) for field in required):
+        raise TypeError("forecast must provide the WaveForecast fields")
+    offset = _v.finite_values("deployment_offset", deployment_offset)
+    reference = _v.finite_values("phase_reference_location", forecast.phase_reference_location)
+    if offset.shape != (3,) or reference.shape != (2,):
+        raise ValueError("expected three deployment coordinates and two reference coordinates")
     horizon = _v.positive("forecast horizon", forecast.horizon)
-    step = horizon / max(1, int(round(horizon / dt)))  # grid of reconstruct_motion
+    origin = _v.finite("origin_time", forecast.origin_time)
+    _v.finite("end time", origin + horizon)
+    depth = forecast.water_depth
+    if depth is not None:
+        depth = _v.positive("water_depth", depth)
+    components = []
+    for c in forecast.components:
+        if not all(hasattr(c, field) for field in ("omega", "amplitude", "phase", "heading")):
+            raise TypeError("forecast components must provide the WaveComponent fields")
+        omega = _v.non_negative("component omega", c.omega)
+        amplitude = _v.non_negative("component amplitude", c.amplitude)
+        phase = _v.finite("component phase", c.phase)
+        heading = _v.finite("component heading", c.heading)
+        # Shift the time origin so small quadrature steps survive a large epoch.
+        phase += math.remainder(_v.finite("origin phase", omega * origin), math.tau)
+        components.append(WaveComponent(omega, amplitude, phase, heading))
+    if not components:
+        raise ValueError("forecast has no wave components")
+    omega_max = max(c.omega for c in components)
+    intervals = round(_v.finite("interval count", horizon / dt))
+    step = horizon / max(1, intervals)
     if omega_max * step > math.pi / 2:
         raise ValueError(
             f"time step {step!r} s does not resolve omega {omega_max!r} rad/s; "
             f"need step <= pi / (2 * omega) = {math.pi / (2 * omega_max)!r} s"
         )
 
-    import numpy as np
-    from digitalmodel.motion_forecast import reconstruct_motion, vertical_motion_at
+    if intervals < 2:
+        raise ValueError("dt must resolve at least two intervals over the forecast")
 
     class VelocityRAO:
         def H(self, dof, omega, heading):
             # Differentiate exp(i omega t) before summing the harmonics.
             return 1j * omega * rao.H(dof, omega, heading)
 
-    rates = reconstruct_motion(forecast, VelocityRAO(), dt=dt)
-    if len(rates.t) < 3:
-        raise ValueError("dt must resolve at least two intervals over the forecast")
-    # The grid includes both endpoints. Sample [start, end) to count each
-    # phase once over a whole number of periods.
-    v = vertical_motion_at(rates, deployment_offset)[:-1]
-    v_significant = 2.0 * float(np.std(v))
-    v_oplim = alpha * velocity_limit
+    # Over a quarter-period panel the fastest term in v² spans at most pi
+    # radians. Eight-point Gauss-Legendre integrates polynomials through
+    # degree 15. Weight the summed velocity before centring to retain beats
+    # and the nonzero mean over partial cycles.
+    panels = max(1, math.ceil(omega_max * horizon / (math.pi / 2)))
+    nodes, weights = np.polynomial.legendre.leggauss(8)
+    times = (np.arange(panels)[:, None] + (nodes + 1) / 2) * (horizon / panels)
+    waves = WaveForecast(components, horizon, phase_reference_location=tuple(reference),
+                         water_depth=depth)
+    rates = reconstruct_motion(waves, VelocityRAO(), t_grid=times.ravel(),
+                               dofs=("heave", "pitch", "roll"))
+    velocity = vertical_motion_at(rates, tuple(offset)).reshape(times.shape)
+    mean = np.average(velocity.mean(axis=0), weights=weights)
+    variance = np.average(((velocity - mean)**2).mean(axis=0), weights=weights)
+    v_significant = _v.finite("significant velocity", 2 * math.sqrt(variance))
+    v_oplim = _v.positive("operational velocity limit", alpha * velocity_limit)
     return RaoOperabilityResult(
         v_significant=v_significant,
         v_oplim=v_oplim,
