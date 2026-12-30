@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 from scipy.optimize import brentq, least_squares
 
+from digitalmodel.common import validate
 from digitalmodel.marine_ops.marine_analysis.catenary.lazy_wave import (
     LazyWaveConfiguration,
     LazyWaveSolver,
@@ -58,10 +59,17 @@ def _excursion_span(span: float, offset: float | dict) -> float:
 
 
 def _lazy(data: dict, parameters: list[float] | np.ndarray) -> Any:
-    angle, sag, rise = parameters
-    depth = _positive(data, "water_depth_m")
-    weight = _positive(data, "submerged_weight_n_m")
-    factor = _positive(data, "buoyancy_factor")
+    """Evaluate a submerged excursion trial with positive depth, weight and buoyancy factor.
+
+    The trial gives the departure angle (0 to 90 degrees exclusive), positive
+    sag elevation and positive rise in metres. The crest must remain submerged.
+    """
+    angle, sag, rise = validate.finite_values("excursion parameters", parameters)
+    depth = validate.positive("water_depth_m", data["water_depth_m"])
+    weight = validate.positive("submerged_weight_n_m", data["submerged_weight_n_m"])
+    factor = validate.positive("buoyancy_factor", data["buoyancy_factor"])
+    if sag + rise >= depth:
+        raise ValueError("excursion hog bend must be below the water surface")
     return LazyWaveSolver().solve(
         LazyWaveConfiguration(
             hangoff_angle=float(angle),
