@@ -657,3 +657,47 @@ def test_phase_grid_needs_multiple_samples():
     with pytest.raises(ValueError, match="n_points"):
         plot_phase_tm_interaction(make_pipe(), [PipelinePhase("Test", 0, 0, 0, 0)],
                                   [DesignCode.API_RP_1111], n_points=0)
+
+
+def test_api_phase_uses_remaining_section():
+    pipe = PipeDefinition(.5, .02, "steel", 400e6, 500e6, corrosion_allowance=.004)
+    phase = PipelinePhase("Axial", 0, 0, 0, 276e6 * math.pi * .48 * .02)
+    fig = plot_phase_tm_interaction(pipe, [phase], [DesignCode.API_RP_1111], n_points=11)
+    # Pure axial stress T/A on t2=16 mm, A=pi*(D-t2)*t2. Allowable=288 MPa.
+    assert fig.data[0].x[8] == pytest.approx(phase.effective_tension / 1000)
+    assert fig.data[0].z[5, 8] == pytest.approx(1.18801652892562)
+    pipe.corrosion_allowance = .02
+    with pytest.raises(ValueError, match="wall"):
+        plot_phase_tm_interaction(pipe, [phase], [DesignCode.API_RP_1111], n_points=3)
+
+
+def test_phase_table_cannot_pass_above_unity():
+    pipe = PipeDefinition(.5, .02, "X65", 448e6, 531e6)
+    phase = PipelinePhase("Pressure", 60e6, 0, 0, 0)
+    result = PhaseAnalysisRunner(pipe, [phase], [DesignCode.DNV_ST_F101]).run()
+    assert result.results[0].wt_result.max_utilisation > 1
+    result.results[0].wt_result.is_safe = "False"
+    assert ">FAIL<" in generate_phase_report(result)
+
+
+def test_missing_phase_pipe():
+    args = (None, [PipelinePhase("Test", 0, 0, 0, 0)], [DesignCode.DNV_ST_F101])
+    with pytest.raises(TypeError, match="pipe"):
+        PhaseAnalysisRunner(*args).run()
+    with pytest.raises(TypeError, match="pipe"):
+        plot_phase_tm_interaction(*args)
+
+
+def test_phase_report_keys():
+    with pytest.raises(ValueError, match="name"):
+        PipelinePhase([], 0, 0, 0, 0)
+    with pytest.raises(ValueError, match="codes"):
+        PhaseAnalysisRunner(make_pipe(), [PipelinePhase("Test", 0, 0, 0, 0)],
+                            [DesignCode.API_RP_1111] * 2).run()
+
+
+def test_eighteen_phase_rows():
+    phases = [PipelinePhase(str(i), 0, 0, 0, 0) for i in range(18)]
+    fig = plot_phase_tm_interaction(make_pipe(), phases, [DesignCode.API_RP_1111], n_points=3)
+    # At zero demand the central cell of each of the 18 envelopes is zero.
+    assert [trace.z[1, 1] for trace in fig.data[::3]] == [0.] * 18
