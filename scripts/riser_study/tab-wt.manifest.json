@@ -140,9 +140,9 @@
   "checks_table": {
     "file": "tab-wt-checks.csv",
     "rows": 324,
-    "sha256": "2ea0c011bfbbe32bf7076d2f8b89307cf4b4066eb1cb95588b0b639e4109ac89"
+    "sha256": "6264315861ff3796571d7aca33b6ccf4865c724d66fe0e8fe8ffd1b59c0fc200"
   },
-  "commit": "203c59bd5fac16ec2f4e41c207c7f6a3f9ddb85a",
+  "commit": "5e3973d5abee108bf1e9a47f58cc5c7a747b83ce",
   "commit_scope": "HEAD source revision; sources digests bind the actual calculation bytes",
   "limits": [
     "Pressure-only module screens; not standard certification, procurement or dynamic resistance.",
@@ -3564,7 +3564,7 @@
       }
     ]
   },
-  "source_tree_dirty": true,
+  "source_tree_dirty": false,
   "sources": [
     {
       "path": "scripts/reporting/build_riser_pipe_comparison.py",
