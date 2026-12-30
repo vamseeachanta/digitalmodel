@@ -109,9 +109,9 @@ def test_expand_places_entries():
 
 def test_damping_redimensionalised_with_frequency(spec_dict, sources):
     _, data = sources
-    row = data["hydrodynamics"]["radiation_by_period_nondimensional"]["value"][10]
+    rows = data["hydrodynamics"]["radiation_by_period_nondimensional"]["value"]
     entry = spec_dict["fowt"]["hull"]["radiation"][11]
-    assert entry["period"] == row[0]
+    row = next(r for r in rows if r[0] == entry["period"])
     omega = 2 * math.pi / row[0]
     assert entry["damping"][2][2] == pytest.approx(1.025 * omega * row[7])
     assert entry["added_mass"][2][2] == pytest.approx(1.025 * row[2])
@@ -224,3 +224,27 @@ def test_section_order_puts_vessels_before_buoys(generated):
     order = list(generated)
     assert order.index("VesselTypes") < order.index("Vessels") < order.index("6DBuoys")
     assert order.index("LineTypes") < order.index("Lines")
+
+
+def test_iea15_radiation_screens_source_pairs_and_emitted_damping(spec_dict):
+    import numpy as np
+
+    entries = {e["period"]: e for e in spec_dict["fowt"]["hull"]["radiation"]}
+    # Pinned .1 at 1.444411 s has B15=742.8157, B51=-9.45554 and negative yaw damping.
+    assert 1.444411 not in entries
+    assert 2.792528 not in entries  # reciprocal within tolerance, indefinite upper triangle
+    assert len(entries) == 44  # 43 finite periods plus infinite frequency
+    for entry in entries.values():
+        assert min(np.linalg.eigvalsh(entry["damping"], UPLO="U")) >= 0
+    # The source distinguishes sway from surge and the two coupling directions.
+    row = entries[2.463995]
+    assert row["damping"][1][1] == pytest.approx(325.9429 * 1.025 * math.tau / 2.463995)
+    assert row["added_mass"][0][4] == pytest.approx(-95514.23 * 1.025)
+    assert row["added_mass"][4][0] == pytest.approx(-95447.16 * 1.025)
+
+
+def test_iea15_refuses_diagnostic_only_radiation(sources):
+    basis, data = copy.deepcopy(sources)
+    data["hydrodynamics"].pop("screened_radiation_nondimensional", None)
+    with pytest.raises(ValueError, match="screened"):
+        build_spec(basis, data)

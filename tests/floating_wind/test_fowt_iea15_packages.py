@@ -156,6 +156,8 @@ def test_wave_packages_include_wamit_import_output(tmp_path, monkeypatch):
         instructions = (folder / "run.md").read_text()
         assert f"`hydro/{import_name}`" in instructions
         assert "requested data" in instructions
+        assert "select first-order load RAOs only" in instructions
+        assert "screened added mass and damping" in instructions
         assert "centre of mass" in instructions
         assert "phase origins" in instructions
         assert "Wave load (1st order)" in instructions

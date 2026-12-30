@@ -45,7 +45,7 @@ Note for the linked propeller-rudder work: none of the sources read models thrus
 
 ## 4. Riser, flex-joint and wellhead loading; disconnect timing
 
-Limits checked (ABS 2015 [R1], slide 5): conductor bending stress; wellhead bending moment; lower flex-joint angle; upper flex-joint angle and moonpool contact; slip-joint stroke; tensioner stroke. Liu et al. cite an earlier conference paper (Ambrose et al.) for the same list. A consultancy method statement adds that conductor stress must not exceed yield in accidental conditions and that the lower package must lift clear on recoil.
+Limits checked (ABS 2015 [R1], slide 5): conductor bending stress; wellhead bending moment; lower flex-joint angle; upper flex-joint angle and moonpool contact; slip-joint stroke; tensioner stroke. Liu et al. [R3], p. 259, summarise Ambrose et al. [L8] differently. Their list includes structural casing bending moment in place of conductor bending stress and omits moonpool contact. A consultancy method statement adds that conductor stress must not exceed yield in accidental conditions and that the lower package must lift clear on recoil.
 
 Findings on which limit governs:
 
@@ -74,7 +74,7 @@ Disconnect durations on record: 58 s (2007 drillship drive-off, regulator accide
 
 - Generic probabilistic risk study of a Class 3 drilling unit in the Gulf of Mexico (Thigpen, Boyer and Stewart, PSAM 14, 2018 [R2]): loss of position with emergency disconnect in fewer than 5 of every 100 wells; the normal operating environment contributes over 90 % of that risk; drift-off is over 90 % of the risk by end state; human error is over 80 % in normal operation; generators and thrusters under 10 %. Drive-off is driven by two human errors: a wrong offset entered, and a wrong response to a degraded control system. Results are generic, not for any specific vessel.
 - Industry body annual review, IMCA M 269 (events reported for 2024): catalogue page read, statistics not shown there. Bulletin DPE 01/25 (16 Jan 2025): a record 217 event forms from 56 companies in 2024; top trigger causes electrical, mechanical and human; a "DP incident" is a loss of position or heading. No split between drive-off and drift-off is given in the pages read.
-- Olubitan, Loughney, Wang and Bell, ESREL 2018 (repository record): from industry reports and an accident databank for 2000 to 2016, position-reference failures and thruster failures each caused 20.6 % of loss-of-position incidents; for 2012 to 2016, 71.2 % of thruster-failure events ended as "time loss" rather than drive-off or drift-off.
+- Olubitan, Loughney, Wang and Bell, ESREL 2018 (repository record): from industry reports and an accident databank for 2000 to 2016, position-reference failures and thruster failures each caused 20.6 % of loss-of-position incidents; for 2012 to 2016, Table 5 records time loss in 74 of 104 classified outcomes (71.2 %). Section 3.5 reports 114 thruster-caused incidents and gives 105 classified incidents in the prose. The reason for the discrepancy with the table is not established.
 - Regulator accident report, drillship, 2 Dec 2007, 4,331 ft: corrupted data transferred between control consoles during routine maintenance; a different position reference became master; the system chased an erroneous position; the rig left its watch circle and exceeded the riser angle limit; disconnect took about 58 s; 550 bbl of brine released; a simulator programme for drift-off and drive-off was a corrective action.
 - Regulator investigation report, semi-submersible, 5 Jul 2005: unable to hold station against about 3 knots of current and rising wind while displacing the riser; disconnect ordered at 175 ft from well centre; 710 bbl of synthetic mud released; station-keeping criteria and rig selection for the environment found inadequate. The report describes a program that advises the red zone from vessel characteristics, environment, footprint, drive-off scenarios, recovery and maximum riser angle.
 
@@ -169,7 +169,7 @@ This mapping describes function names and docstrings on main. It does not supply
 | Riser top-force feedback | **Absent**: no feedback exchange with a vessel trajectory. |
 | Quasi-static limit check | `watch_circle_limit` in `src/digitalmodel/drilling_riser/drift_off.py`: flex-joint angle and riser stress only, against the six limits in section 4. |
 | Point of disconnect and red time | `drift_off_screen` in `src/digitalmodel/drilling_riser/drift_off.py`: `time_to_limit_s` is the limit time; `point_of_disconnect_m` is the EDS initiation offset; red lead time subtracts EDS duration and elapsed time. |
-| Yellow time | **Absent**: no yellow output. |
+| Yellow time | `drift_off_screen` has no yellow output. Separately, `watch_circles` in `src/digitalmodel/drilling_riser/operations_events.py` returns `yellow_time_s` and `yellow_offset_m`. |
 | Screening qualification | `SCREENING_DISCLAIMER` in `src/digitalmodel/drilling_riser/drift_off.py`: constant-acceleration lower-bound disclaimer; no coupled dynamic result. |
 | 2017 worked example | `test_reproduce_drive_off_worked_example` in `tests/drilling_riser/test_drive_off_worked_example.py`: incomplete-input, coupled reproduction stays skipped. |
 | Constructed drift-off benchmark | `test_kinematics_constructed_benchmark_not_a_reproduction` in `tests/drilling_riser/test_drift_off_constructed_benchmark.py`: injected force and radius check kinematics, not the force model. |
@@ -180,7 +180,7 @@ The operating-range caveat is the [propeller-rudder research note, section 1](pr
 
 ## 14. New gaps from the 2026-10-12 note, section 7
 
-Quoted from the second research note (2026-10-12); its worked-example values remain in the [constructed benchmark fixture](../../../tests/drilling_riser/fixtures/drift_off_constructed_benchmark.json).
+The module below refers to `drift_off_screen`. Quoted from the second research note (2026-10-12); its worked-example values remain in the [constructed benchmark fixture](../../../tests/drilling_riser/fixtures/drift_off_constructed_benchmark.json).
 
 > - The governing limit in W2006 is structural casing bending moment at 5.7 % of water depth, ahead of the flex-joint limits at 8.0 %. The module's limit search covers flex-joint angle and riser stress only, so it would return the larger radius.
 > - The module has no yellow-circle output.

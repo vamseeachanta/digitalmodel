@@ -1,12 +1,13 @@
 # ABOUTME: Synthetic coverage for regional tieback distance statistics.
 """Regional segmentation and independent depth/fluid statistics for #1779."""
 
+import json
 from copy import deepcopy
 
 import pytest
 
 from digitalmodel.field_development.architecture_patterns import tieback_stats_segmented
-from digitalmodel.field_development.benchmarks import SubseaProject
+from digitalmodel.field_development.benchmarks import SubseaProject, load_projects
 
 
 @pytest.fixture
@@ -129,3 +130,18 @@ def test_region_labels_are_used_verbatim():
         label: {"count": 1, "min": 5.0, "max": 5.0, "mean": 5.0}
         for label in labels
     }
+
+
+def test_nan_regions_leave_other_partitions_and_text_labels_intact():
+    records = [
+        {"name": str(i), "region": region, "tieback_distance_km": distance,
+         "fluid_type": "gas", "water_depth_m": 200}
+        for i, (region, distance) in enumerate([
+            (float("nan"), 12), (float("nan"), 18), ("NaN", 6),
+        ])
+    ]
+    result = tieback_stats_segmented(load_projects(records))
+    assert result["by_region"] == {"NaN": {"count": 1, "min": 6, "max": 6, "mean": 6}}
+    assert result["by_depth_band"]["0-300m"]["count"] == 3
+    assert result["by_fluid_type"]["gas"]["mean"] == 12
+    assert json.loads(json.dumps(result, allow_nan=False)) == result

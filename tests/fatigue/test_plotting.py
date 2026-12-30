@@ -158,3 +158,12 @@ def test_histogram_empty_input_has_zero_total():
     assert ax.get_title() == "Damage per Bin — Total D = 0.0000"
     assert damage.empty
     assert damage.attrs == {}
+
+
+@pytest.mark.parametrize("bins", [[0.125, np.nan], [np.nan, np.nan]])
+def test_histogram_missing_bins_require_explicit_total(damage, bins):
+    damage["damage"] = bins
+    with pytest.raises(ValueError, match="damage"):
+        plotting.plot_damage_histogram(damage)
+    damage.attrs["total_damage"] = 0.375
+    assert plotting.plot_damage_histogram(damage).get_title().endswith("0.3750")

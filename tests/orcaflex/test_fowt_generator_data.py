@@ -260,3 +260,15 @@ def test_extraction_reproduces_committed_file(tmp_path, extractor):
     out = tmp_path / "generator_data.yml"
     extractor.main(["x", os.environ["DIGITALMODEL_IEA15_RAW"], str(out)])
     assert out.read_bytes() == DATA.read_bytes()
+
+
+def test_screened_periods_account_for_every_source_period(data):
+    hydro = data["hydrodynamics"]
+    screened = hydro["screened_radiation_nondimensional"]
+    rejected = screened["excluded_reciprocity_s"]
+    assert len(rejected) == 55 and 1.444411 in rejected
+    assert screened["excluded_damping_s"] == [2.731821, 2.792528]
+    retained = [row[0] for row in screened["value"]]
+    assert sorted(retained + rejected + screened["excluded_damping_s"]) == [
+        row[0] for row in hydro["radiation_by_period_nondimensional"]["value"]
+    ]

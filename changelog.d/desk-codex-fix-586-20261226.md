@@ -1,0 +1,1 @@
+- Check solver marks and fixtures during collection, reject incomplete drift runs and missing fatigue bins, exclude missing region labels, correct drive-off references, screen IEA 15 MW radiation matrices and revalidate edited floating wind inputs.

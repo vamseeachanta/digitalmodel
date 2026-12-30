@@ -81,6 +81,10 @@ def run_constant_drift(case: ConstantDriftCase) -> tuple[float, float]:
     OpenDrift is installed separately. A missing transitive dependency retains
     its original ModuleNotFoundError. Constant forcing needs no network reader.
     """
+    duration = timedelta(seconds=case.duration_s)
+    steps = round(case.duration_s / case.time_step_s)
+    if timedelta(seconds=case.time_step_s) * steps != duration or not duration:
+        raise ValueError("time_step_s cannot represent the requested duration at microsecond precision")
     try:
         from opendrift.models.oceandrift import OceanDrift
         from opendrift.readers.reader_constant import Reader
@@ -117,16 +121,20 @@ def run_constant_drift(case: ConstantDriftCase) -> tuple[float, float]:
     model.seed_elements(lon=case.longitude_deg, lat=case.latitude_deg, time=time,
                         number=1, z=0, wind_drift_factor=case.wind_drift_factor,
                         current_drift_factor=1, terminal_velocity=0)
-    model.run(duration=timedelta(seconds=case.duration_s),
-              time_step=case.time_step_s, time_step_output=case.time_step_s)
-    return _final_coordinates(model)
+    model.run(duration=duration, time_step=case.time_step_s, time_step_output=case.time_step_s)
+    return _final_coordinates(model, steps, time + duration)
 
 
-def _final_coordinates(model) -> tuple[float, float]:
-    # OpenDrift can return normally after an error beyond the first time step.
-    if model.steps_calculation != model.expected_steps_calculation:
+def _final_coordinates(model, steps: int, end: datetime) -> tuple[float, float]:
+    # The backend can truncate or extend its schedule and still finish normally.
+    if not model.steps_calculation == model.expected_steps_calculation == steps:
         raise RuntimeError("OpenDrift did not complete the requested duration")
     final = model.result.isel(trajectory=0, time=-1)
+    # xarray may store time as datetime64[ns] or datetime64[us].
+    from numpy import datetime64
+
+    if final.time.values != datetime64(end):
+        raise RuntimeError("OpenDrift did not complete at the requested time")
     coordinates = float(final.lon), float(final.lat)
     if not all(isfinite(value) for value in coordinates):
         raise RuntimeError("OpenDrift final coordinates must be finite")

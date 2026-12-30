@@ -11,10 +11,9 @@ Conventions and simplifications, all stated in the returned ``source_note``:
 
 * Rigid representation: hull mass properties are the whole-system values of
   ``basis.yml`` (platform, tower and RNA, adopted tower-top RNA reading).
-* WAMIT ``.1`` finite-frequency entries are held for 11, 33, 55, 15 and 66;
-  22, 44 and 24 are completed from the hull's three-fold symmetry
-  (A22=A11, A44=A55, A24=-A15). The zero- and infinite-frequency matrices
-  held in full show these relations to 0.1 % (tested).
+* The IEA 15 MW WAMIT table retains full source matrices at periods passing
+  reciprocity and upper-triangle damping passivity checks. Dynamic response
+  across the excluded frequencies is not established.
 * OrcaFlex other-damping is diagonal; the HydroDyn surge-pitch coupling
   entries of ``AddBQuad`` are not represented.
 * Seabed contact stiffness and line hydrodynamic settings that are model
@@ -59,8 +58,21 @@ def _v(node: dict) -> Any:
     return node["value"]
 
 
-def _expand(row: list[float]) -> tuple[list[list[float]], list[list[float]]]:
+def _radiation_rows(hydro: dict) -> list:
+    table = hydro["radiation_by_period_nondimensional"]
+    if table.get("coverage") == "diagnostic subset":
+        screened = hydro.get("screened_radiation_nondimensional", {}).get("value")
+        if not screened or any(len(row) != 3 for row in screened):
+            raise ValueError("IEA 15 MW radiation requires screened source matrices")
+        return screened
+    return table["value"]
+
+
+def _expand(row: list) -> tuple[list[list[float]], list[list[float]]]:
     """6x6 added mass and damping (non-dimensional) from one radiation row."""
+    if len(row) == 3:
+        return row[1], row[2]
+    # Other reference designs use the reduced, axisymmetric table.
     _, a11, a33, a55, a15, a66, b11, b33, b55, b15, b66 = row
     a = [[0.0] * 6 for _ in range(6)]
     b = [[0.0] * 6 for _ in range(6)]
@@ -89,7 +101,7 @@ def radiation_entries(data: dict, rho: float) -> list[dict]:
         "added_mass": _dimensional(_v(hydro["added_mass_infinite_frequency_nondimensional"]), rho),
         "damping": [[0.0] * 6 for _ in range(6)],
     }]
-    for row in hydro["radiation_by_period_nondimensional"]["value"]:
+    for row in _radiation_rows(hydro):
         period = row[0]
         omega = 2.0 * math.pi / period
         a, b = _expand(row)
@@ -117,7 +129,9 @@ IEA15_DESIGN: dict[str, Any] = {
     "source_note": (
         "basis.yml and generator_data.yml (IEA-15-240-RWT at {commit}; Allen et al. 2020 "
         "NREL/TP-5000-76773). Hull mass properties are whole-system values (rigid "
-        "representation). WAMIT 22, 44, 24 completed by three-fold symmetry; AddBQuad "
+        "representation). WAMIT screening retains 43 of 100 finite periods. "
+        "55 fail reciprocity and two more have indefinite mirrored damping. "
+        "Dynamic response across excluded periods is not established. AddBQuad "
         "off-diagonals dropped (OrcaFlex other damping is diagonal). Mooring Cd 2.0/0.4 and "
         "Ca 0.82/0.27 from the MoorDyn input LINE TYPES at the same revision. "
         "Nominal chain diameter {nominal} m is not used for hydrodynamics. "

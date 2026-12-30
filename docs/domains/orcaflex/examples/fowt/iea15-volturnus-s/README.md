@@ -22,10 +22,10 @@ Issue: [#3970](https://github.com/vamseeachanta/digitalmodel/issues/3970).
 | Pitch hydrostatic stiffness (weight term excluded) | 2.193 GN·m/rad | 2.19 GN·m/rad | +0.16 % | 3 % |
 | Still-water fairlead tension (lines 1; 2 and 3) | 2,415 kN; 2,429 kN | 2,437 kN | -0.91 %; -0.32 % | 2 % |
 | Fairlead tension at the undisplaced position | 2,436 kN | 2,437 kN | −0.06 % | 2 % |
-| Surge natural period | 135.3 s | 142.9 s | -5.3 % | 10 % |
-| Heave natural period | 20.45 s | 20.41 s | +0.2 % | 5 % |
-| Pitch natural period | 28.10 s | 27.78 s | +1.2 % | 5 % |
-| Yaw natural period | 88.8 s | 90.9 s | -2.4 % | 10 % |
+| Surge natural period | 135.56 s | 142.9 s | -5.1 % | 10 % |
+| Heave natural period | 20.66 s | 20.41 s | +1.2 % | 5 % |
+| Pitch natural period | 28.13 s | 27.78 s | +1.3 % | 5 % |
+| Yaw natural period | 88.97 s | 90.9 s | -2.1 % | 10 % |
 
 Table 1. Licence-free results against Allen et al. (2020) section 1 and
 Tables 1, 2, 3, 6 and 11.
@@ -36,8 +36,8 @@ heave 20.2 s to 20.6 s, pitch 27.4 s to 28.2 s and yaw 87 s to 95 s.
 Every value in Table 1 lies within its tolerance. The system mass is within
 its 1 % tolerance, but its +0.87 % deviation is what sets the still-water
 draft: at the model's own mass the platform sits 0.382 m below the published
-20 m draft, outside the 0.05 m draft tolerance (LC0 below). All four periods also lie
-inside the rounding band of the published frequency. Under the steady rated
+20 m draft, outside the 0.05 m draft tolerance (LC0 below). Heave at 20.66 s exceeds the rounding band of the published frequency
+but remains within the 5 % comparison tolerance. Under the steady rated
 rotor thrust of 2.457 MN, the platform settles 22.3 m downwind with a 5.3° mean
 pitch. The upwind line tension rises to 4,389 kN, 19.7 % of its 22,286 kN
 minimum breaking load. No published table gives these offsets, so they are
@@ -89,8 +89,8 @@ Orcina's K03 example:
 
 - **Hull**: an OrcaFlex Vessel. Its VesselType carries mass, inertia, centre of
   mass, displaced volume, centre of buoyancy, the heave/roll/pitch hydrostatic
-  stiffness, frequency-dependent added mass and radiation damping at 101
-  periods, and the HydroDyn quadratic damping.
+  stiffness, frequency-dependent added mass and radiation damping at 43
+  finite periods plus the infinite-frequency limit, and the HydroDyn quadratic damping.
 - **Tower and rotor-nacelle assembly**: carried as part of one rigid body
   (the rigid representation). A second spec,
   [`spec-flexible.yml`](spec-flexible.yml), models the tower as a
@@ -130,8 +130,11 @@ The checks in `src/digitalmodel/floating_wind/fowt_static_checks.py` read the
 generated spec itself, so they test the numbers the generator writes into the
 model. The mooring is solved with an elastic catenary on a frictionless seabed.
 Natural periods come from a coupled surge-heave-pitch eigen-solution, with
-added mass taken from the WAMIT table at each mode's own frequency. Every value
-is in [`results.json`](results.json).
+added mass interpolated in frequency between the zero-frequency matrix and
+the longest retained period (13.96263 s) for all four modes. The source data
+fail reciprocity at 55 periods. Two more periods give indefinite damping after
+mirroring. Dynamic response across these gaps is not established. The full
+results are in [`results.json`](results.json).
 
 ### Still-water equilibrium (LC0)
 
@@ -168,18 +171,18 @@ At the undisplaced position the computed tensions are 2,436 kN (−0.06 %).
 
 | Mode | This model | Repository BEM analysis (#2473) | Allen Table 11 |
 |---|---|---|---|
-| Surge | 135.3 s | 135.1 s (+0.2 %) | 142.9 s (−5.3 %) |
-| Heave | 20.45 s | 20.39 s (+0.3 %) | 20.41 s (+0.2 %) |
-| Pitch | 28.10 s | 27.93 s (+0.6 %) | 27.78 s (+1.2 %) |
-| Yaw | 88.8 s | 88.6 s (+0.3 %) | 90.9 s (−2.4 %) |
+| Surge | 135.56 s | 135.1 s (+0.4 %) | 142.9 s (−5.1 %) |
+| Heave | 20.66 s | 20.39 s (+1.3 %) | 20.41 s (+1.2 %) |
+| Pitch | 28.13 s | 27.93 s (+0.7 %) | 27.78 s (+1.3 %) |
+| Yaw | 88.97 s | 88.55 s (+0.5 %) | 90.9 s (−2.1 %) |
 
 Table 5. Rigid-body natural periods. Percentages are this model's difference
 from each comparator.
 
 The repository's earlier analysis computed its added mass with Capytaine and
 its mooring with MoorPy. This check uses the public WAMIT data and an
-independent catenary. The two agree to within 0.6 % in every mode, and the
-mooring stiffness diagonals agree to within 1.2 %. The surge period's −5.3 %
+independent catenary. The two agree to within 1.35 % in every mode, and the
+mooring stiffness diagonals agree to within 1.2 %. The surge period's −5.1 %
 difference from Allen et al. lies inside the published value's rounding band
 (133 s to 154 s).
 
@@ -244,7 +247,8 @@ Not established:
 - **Wave response in LC4 and LC5.** The generated VesselType carries no load
   RAOs, so the generated wave-case models have first-order wave loading
   switched off. The wave packages require a licensed import of the first-order
-  WAMIT `.out` text file, after which `run.md` switches the vessel's Wave load
+  load RAOs from the WAMIT `.out` text file, retaining the screened radiation
+  matrices. Then `run.md` switches the vessel's Wave load
   (1st order) effect on. The numeric `.1`, `.3` and `.hst` files are
   retained for reference. The generated `run.md` specifies the requested data,
   property restoration and reference-origin checks. Mean wave drift is not
@@ -286,9 +290,9 @@ such as saved solver results, is refused and left as it is.
 | Package | Expected comparator |
 |---|---|
 | `LC0_statics` | Surge 0.387 m, heave −0.382 m (set by the +0.87 % system mass; −0.004 m at Allen's mass), pitch −1.42°; fairlead tensions 2,415 and 2,429 kN (2 %) |
-| `LC1_surge_decay` | Period 135.3 s (5 %); Allen 142.9 s (10 %) |
-| `LC2_heave_decay` | Period 20.45 s (5 %); Allen 20.41 s (5 %) |
-| `LC3_pitch_decay` | Period 28.10 s (5 %); Allen 27.78 s (5 %) |
+| `LC1_surge_decay` | Period 135.56 s (5 %); Allen 142.9 s (10 %) |
+| `LC2_heave_decay` | Period 20.66 s (5 %); Allen 20.41 s (5 %) |
+| `LC3_pitch_decay` | Period 28.13 s (5 %); Allen 27.78 s (5 %) |
 | `LC4a_rated_thrust_statics` | Surge 22.34 m, pitch 5.33°, upwind tension 4,389 kN (3 %) |
 | `LC4_operating` | Mean surge 17.46 m, mean pitch 3.26° (5 %); standard deviations recorded |
 | `LC5_parked_extreme` | No published comparator; statistics recorded |
