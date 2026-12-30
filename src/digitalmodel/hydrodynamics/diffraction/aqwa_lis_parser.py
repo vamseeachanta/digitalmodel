@@ -304,6 +304,15 @@ class AQWALISParser:
         # Repeated displacement titles continue the current heading below.
         table_text = "\n".join(self._table_span(section_marker, pos) for pos in positions)
 
+        # AQWA prints displacement RAOs in m/m and deg/m with phase in degrees.
+        # A table that declares other units is refused rather than relabelled.
+        for declared in re.findall(r"AMPLITUDE IN ([^;)\n]*)", table_text, re.I):
+            if [u.strip().upper() for u in declared.split(",")] != ["M/M", "DEGREES/M"]:
+                raise ValueError(f"Unsupported RAO amplitude units: {declared.strip()}")
+        for declared in re.findall(r"PHASE IN ([^;)\n]*)", table_text, re.I):
+            if declared.strip().upper() != "DEGREES":
+                raise ValueError(f"Unsupported RAO phase units: {declared.strip()}")
+
         rao_dict = {}
         current_heading = None
         dofs = ("surge", "sway", "heave", "roll", "pitch", "yaw")
@@ -317,6 +326,8 @@ class AQWALISParser:
             if key in rao_dict:
                 raise ValueError(f"Ambiguous repeated RAO row at {key}")
             pairs = values[-12:]
+            # Amplitudes are magnitudes; only the phases carry a sign.
+            validate.non_negative_values("RAO amplitude", pairs[::2])
             rao_dict[key] = dict(zip(dofs, zip(pairs[::2], pairs[1::2])))
 
         if not rao_dict:

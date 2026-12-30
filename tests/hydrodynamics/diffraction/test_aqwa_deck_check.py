@@ -506,6 +506,9 @@ def test_complete_phase_exponent(tmp_path):
     ("3.80E+06", "inf", "finite"),
     ("20.94   0.300   1.20E+06", "10.00   0.300   1.20E+06", "period"),
     ("20.94   0.300     90.00", "10.00   0.300     90.00", "period"),
+    ("0.8800", "-0.8800", "non-negative|nonnegative"),
+    ("DEGREES/M;", "RADIANS/M;", "amplitude units"),
+    ("PHASE IN DEGREES", "PHASE IN RADIANS", "phase units"),
 ])
 def test_checked_rows_require_valid_data(tmp_path, old, new, reason):
     path = _sample_listing(tmp_path)
