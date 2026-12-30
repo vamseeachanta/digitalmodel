@@ -193,7 +193,7 @@ def test_unselected_register_rows_cannot_inflate_fleet(tmp_path, field, value):
     assert not (tmp_path / "riser-joint-ffs.html").exists()
 
 
-def _synthetic_report(tmp_path, rows):
+def _synthetic_report(tmp_path, rows, *, grid="12.7,12.7\n", joint_id="J"):
     from digitalmodel.asset_integrity.riser_joint_report import run_report
 
     spec = yaml.safe_load(EXAMPLE.read_text())["riser_joint_ffs"]["report"]
@@ -201,12 +201,29 @@ def _synthetic_report(tmp_path, rows):
         "component,joint_id,scan_location,min_life_years,corrosion_rate_mm_per_year\n"
         + rows
     )
-    (tmp_path / "grid.csv").write_text("12.7,12.7\n")
+    (tmp_path / "grid.csv").write_text(grid)
     spec.update(
         register_csv=str(tmp_path / "register.csv"), campaign_water_depth_ft=5,
-        scans=[dict(joint_id="J", scan_location="A", grid_csv=str(tmp_path / "grid.csv"))],
+        scans=[dict(joint_id=joint_id, scan_location="A", grid_csv=str(tmp_path / "grid.csv"))],
     )
     return run_report(spec, dict(analysis_root_folder=EXAMPLE.parent, result_folder=tmp_path))
+
+
+def test_blank_station_counts_against_coverage(tmp_path):
+    # Two 12.700 mm readings over three axial stations cannot establish full coverage.
+    result = _synthetic_report(tmp_path, "Line A,J,A,10,0\n", grid="12.7\n\n12.7\n")
+    placement = result["joint_governing"][0]
+    assert placement["measured_coverage"] == pytest.approx(2 / 3)
+    assert placement["verdict"] == "NOT_EVALUATED"
+
+
+def test_report_preserves_joint_id_digits(tmp_path):
+    # Joint 1 has 10 years and covers three years. Joint 001 has one year.
+    result = _synthetic_report(
+        tmp_path, "Line A,001,B,1,0\nLine A,1,A,10,0\n", joint_id=1,
+    )
+    assert result["scans"][0]["joint_governing_life_years"] == 10
+    assert result["rollup"]["n_joints"] == 2
 
 
 def test_numeric_joint_minimum_with_text_in_other_component(tmp_path):

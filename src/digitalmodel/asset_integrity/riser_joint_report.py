@@ -69,7 +69,10 @@ def _read_grid(raw_path, base, sources):
     data = _read_source(raw_path, base, sources)
     try:
         # Avoid inferring a column of flags as booleans and then 1/0 mm.
-        grid = pd.read_csv(io.BytesIO(data), header=None, dtype=str).astype(float)
+        # An empty axial station still contributes to the coverage denominator.
+        grid = pd.read_csv(
+            io.BytesIO(data), header=None, dtype=str, skip_blank_lines=False
+        ).astype(float)
     except (ValueError, pd.errors.EmptyDataError) as exc:
         raise ValueError("grid must contain numeric wall thickness in mm") from exc
     values = grid.to_numpy()
@@ -345,7 +348,7 @@ def _calculate(spec, base):
     numeric = ("min_life_years", "corrosion_rate_mm_per_year")
     register = pd.read_csv(
         io.BytesIO(_read_source(spec["register_csv"], base, sources)),
-        dtype=dict.fromkeys(numeric, str),
+        dtype=dict.fromkeys((*numeric, "joint_id"), str),
     )
     for column in numeric:
         register[column] = pd.to_numeric(register[column], errors="coerce")
@@ -354,6 +357,9 @@ def _calculate(spec, base):
     scans, placements = [], []
     for scan in spec["scans"]:
         grid = _read_grid(scan["grid_csv"], base, sources)
+        # Match the register's literal IDs, preserving significant leading zeros.
+        if type(scan["joint_id"]) is int:
+            scan = {**scan, "joint_id": str(scan["joint_id"])}
         result, placement = _scan_result(scan, spec, grid, register)
         scans.append(result)
         placements.append(placement)
