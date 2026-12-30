@@ -2,7 +2,7 @@
 """Regenerate the connected-tank page using committed analytical sources and sanitized CFD evidence.
 
 Run: python scripts/capabilities/build_dual_tank_sloshing_study.py
-No solver, network access or third-party package is required. The model module
+The shared input validators require NumPy. No solver or network is needed. The model module
 is loaded by file so optional hydrodynamics package dependencies are unnecessary.
 """
 from __future__ import annotations
@@ -18,6 +18,8 @@ import sys
 from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[2]
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT / "src"))
 MODEL_PATH = ROOT / "src/digitalmodel/hydrodynamics/utube_tank.py"
 TEST_PATH = ROOT / "tests/hydrodynamics/test_utube_tank.py"
 REDUCTION_PATH = ROOT / "scripts/cfd/reduce_tld_two_peak.py"
@@ -451,7 +453,7 @@ def render():
         ('Calibration cases (aggregate results only)', c["cases"]),
         ("Calibrated loss-law RMS (%)", c["loss_rms"]),
         ("Refitted linear-in-area law RMS (%)", c["linear_rms"]),
-        ("Closed-form moment RMS (%)", c["moment_rms"]),
+        ("Earlier moment correlation RMS (%)", c["moment_rms"]),
         ("Moment fit applies from forcing period (s)", c["moment_min_period"]),
         ("Degradation reported below about (s)", c["degrades_below"]),
         ("Effective-length inflation from forced-sweep peak (times)", c["length_inflation"]),
@@ -505,6 +507,7 @@ do not establish a design ranking.</p>
 <p>Draft for maintainer review.</p>
 <h2 id="revisions">Revision history</h2>
 <table><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr>
+<tr><td>Harmonic balance</td><td>2026-12-27</td><td>Both volume components use the same forcing. Moment and roll curves updated.</td></tr>
 <tr><td>Related pages</td><td>2026-10-27</td><td>Link to the generic hull roll screening estimate added for related anti-roll context.</td></tr>
 <tr><td>Display precision</td><td>2026-10-23</td><td>Damping-axis labels distinguished and comparison percentages rounded to one decimal place; source precision retained in the evidence record.</td></tr>
 <tr><td>Evidence</td><td>2026-10-23</td><td>Archived CFD reductions added with provenance and evidence-class limits to distinguish measurements from illustrative predictions.</td></tr>
@@ -575,6 +578,10 @@ and connected-tank comparison is not established.</p>
 <h2 id="limits">Validity band</h2>
 <p class="callout">The moment model degrades below about {c["degrades_below"]} s and the CAUSE IS NOT ESTABLISHED.
 An earlier explanation was withdrawn. The residual also depends on roll amplitude.</p>
+<p>The earlier fit predates the common forcing correction. In the
+<a href="../../../tests/hydrodynamics/test_utube_tank.py">reference cases</a>,
+quadrature errors exceed 15 % at 22, 24, 26 and 40 s, reaching 22.21 % at 26 s.
+Accuracy of the revised curves is not established by the earlier fit.</p>
 <p>The reported moment RMS applies at forcing periods of {c["moment_min_period"]} s or longer for the
 <a href="../../../src/digitalmodel/hydrodynamics/utube_tank.py">published calibration</a>.
 Intermediate periods are not qualified by that aggregate statistic. Even inside the band, transfer

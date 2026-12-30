@@ -173,5 +173,10 @@
     "change": "Adds the ITI barge and MIT/NREL TLP builders (iti_barge_orcaflex_spec, mit_nrel_tlp_orcaflex_spec): the member drag of each, one vertical cylinder below still water, worked by hand (H32), and the refusal of a non-zero AddCLin. No defect was found.",
     "date": "2026-12-28",
     "revision": "AI"
+  },
+  {
+    "change": "Adds the OC4-DeepCwind builder (oc4_orcaflex_spec): the whole-system mass, centre of mass and inertia tensor aggregated by hand from the four held components (H33). No defect was found.",
+    "date": "2026-12-29",
+    "revision": "AJ"
   }
 ]

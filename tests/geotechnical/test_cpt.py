@@ -4,7 +4,7 @@
 
 G22 = Guide to Cone Penetration Testing, seventh edition (2022), pp. 23, 27,
 30-32, 41, 48-49 and 53. R09 = Interpretation of cone penetration tests —
-a unified approach (2009), equations 5-7. See the documentation source links.
+a unified approach (2009), equations 2 and 5-7. See the documentation source links.
 Numerical comparison tolerances below concern arithmetic, not design acceptance.
 """
 
@@ -182,7 +182,7 @@ def corrected_row(qn=1000000, fs=10000, effective=100000):
 
 
 def test_normalisation_at_reference_pressure():
-    """R09 eqs.5-7: effective=pa=100 kPa makes Qtn=qn/pa=10 for any n.
+    """R09 eqs. 2 and 5-7: effective=pa=100 kPa makes Qtn=qn/pa=10 for any n.
 
     Fr=100*10/1000=1%; Ic=sqrt((3.47-1)^2+1.22^2);
     n=min(1,0.381*Ic+0.05-0.15). Expected values use this closed form.
@@ -198,7 +198,7 @@ def test_normalisation_at_reference_pressure():
 
 
 def test_nontrivial_iteration_constructed_fixed_point():
-    """Independent inverse of R09 eqs.5-7, not a production-code result.
+    """Independent inverse of R09 eqs. 2 and 5-7, not a production-code result.
 
     Choose Ic=2, effective/pa=4 => n=0.381*2+0.05*4-0.15=0.812.
     Choose log10 Qtn=2.47 => (3.47-log10 Qtn)^2=1.
@@ -681,6 +681,8 @@ def test_database_round_trip_preserves_values_units_and_provenance(tmp_path):
     assert float(bq.value_or_range) == pytest.approx(0.09)
     assert "2022" in qt.test_or_derivation_method
     assert "qt on p. 23, Rf on p. 27 and qn and Bq on p. 31" in qt.test_or_derivation_method
+    fr = db.lookup("parameter", "Normalised friction ratio Fr")[0]
+    assert "eqs. 2 and 5-7" in fr.test_or_derivation_method
     assert "0.8" in db.lookup("parameter", "Cone area ratio a")[0].value_or_range
     assert (
         db.lookup("parameter", "Drainage regime")[0].value_or_range

@@ -38,5 +38,10 @@
     "change": "F3 settled at the source: ITTC 7.5-04-01-01.1 Revision 06 (2021), Annex E, E.2, Eq. (E-8), page 38 of 77, corrects the anemometer wind to the reference height by the exponent 1/9 (Z_ref normally 10 m). The 300 m cap is Circ.896's own. The 2017 edition named in Circ.896 footnote 5 is not read. No computed value changes.",
     "date": "2026-12-29",
     "revision": "H"
+  },
+  {
+    "change": "F1 follow-up. Rig rejects non-finite max_aws_mps and spin_ratio settings. The force calculations accept finite NumPy real scalars and Rig accepts positive NumPy integer counts. Both reject NumPy durations.",
+    "date": "2026-12-29",
+    "revision": "J"
   }
 ]

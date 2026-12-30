@@ -76,6 +76,14 @@ def test_bollard_point_is_finite():
     assert result.fallback is None
 
 
+def test_zero_thrust_bollard_loading_is_undefined():
+    # Both loading ratios have zero thrust over zero dynamic pressure.
+    result = point(speed=0.0, vessel=replace(VESSEL, kt_coeffs=(0.0,)))
+    assert result.regime == "bollard"
+    assert result.T == result.slipstream_axial == 0.0
+    assert result.C_th_primary is result.C_T_fallback is None
+
+
 def test_bollard_slipstream_continuity():
     thrust, advance = 367360.0, 1e-3
     loading = thrust / (0.5 * 1025.0 * advance**2 * (4.0 * math.pi))
