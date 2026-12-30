@@ -1,1 +1,1 @@
-- Reject flat appendage components after unit conversion or alongside solid parts, and check FAT80 source citations on fatigue validation and export retry.
+- Reject flat appendage components after unit conversion or alongside solid parts, including exactly coplanar inclined strips, and keep a previous hull export when an appendage is refused. Check FAT80 source citations on fatigue validation and export retry.
