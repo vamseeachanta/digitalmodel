@@ -160,8 +160,8 @@ def en_1993_1_1(inputs: Mapping[str, Any]) -> CodeRun:
     fy, d, t = inputs["yield_strength_mpa"], inputs["outside_diameter_mm"], inputs["wall_thickness_mm"]
     limit = 90 * 235 / fy  # EN 1993-1-1 Table 5.2, class 3 limit for a tube in compression: d/t <= 90 eps^2
     if d / t > limit:
-        raise NotAvailable(f"d/t = {d / t:.4g} is above 90 eps^2 = {limit:.4g}: a class 4 tube (EN 1993-1-1 "
-                           "Table 5.2) needs an effective area, which check_column_buckling does not take")
+        raise NotAvailable(f"d/t = {d / t:.4g} is above 90 eps^2 = {limit:.4g}. A class 4 tube (EN 1993-1-1 "
+                           "Table 5.2) requires shell verification under EN 1993-1-6")
     area, inertia, radius = _section(inputs)
     # ultimate_strength and density are not used by the column check; MaterialProperties requires them.
     material = MaterialProperties(yield_strength=fy, ultimate_strength=fy, youngs_modulus=inputs["youngs_modulus_mpa"],
@@ -187,7 +187,8 @@ def en_1993_1_1(inputs: Mapping[str, Any]) -> CodeRun:
     return CodeRun(res.utilization, bool(res.passes),
                    _steps(chi, gamma_m, gamma_f, fy, inputs["effective_length_m"] * 1000 / radius,
                           design_force / area, res.critical_stress),
-                   f"{EC3}, 6.3.1.2 (flexural buckling), eq. 6.47 to 6.49 ({_EC3_FN})", notes)
+                   f"{EC3}, resistance 6.3.1.1(3), eq. 6.47, reduction factor 6.3.1.2(1), eq. 6.49, "
+                   f"slenderness 6.3.1.3(1), eq. 6.50 ({_EC3_FN})", notes)
 
 
 TUBULAR_COLUMN = ModuleEntry(

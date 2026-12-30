@@ -62,6 +62,24 @@ def test_worked_case_from_yaml_file(model_file):
         assert getattr(inp, key) == value
 
 
+def test_indexed_length_cannot_screen_the_unedited_span(tmp_path):
+    # OrcaFlex variation models use one-based section indices.
+    model = _model()
+    line = model["Lines"][0]
+    line[SECTIONS] = [["Jumper6", length, 1] for length in (2, 4, 2)]
+    line["Length[2]"] = 8
+    path = tmp_path / "jumper.yml"
+    path.write_text(yaml.safe_dump(model, sort_keys=False), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"Length\[2\]"):
+        build_jumper_span_input(path, "Jumper", ENV)
+
+    # Applying the edit to the table gives 2 + 8 + 2 m, over the span limit.
+    line[SECTIONS][1][1] = line.pop("Length[2]")
+    span = build_jumper_span_input(model, "Jumper", ENV)
+    assert span.span_length_m == 12
+    assert FreespanVIVFatigue(span).assess().span_utilization == pytest.approx(1.2284, abs=1e-4)
+
+
 def test_mapping_and_eix_route():
     od, id_ = 0.1683, 0.1429
     i_m4 = math.pi / 64.0 * (od**4 - id_**4)

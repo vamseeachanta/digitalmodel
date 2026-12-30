@@ -1,0 +1,1 @@
+- `box_barge_wave_bending` checks the bottom and the deck against the continuous waterline between stations and refuses a grid with fewer than 20 stations per wave length (review of #9495, #9477).
