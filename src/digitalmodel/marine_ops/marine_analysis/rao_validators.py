@@ -822,6 +822,10 @@ class RAODataValidators:
         masks, time values, complex values and text via common.validate.
 
         General.UnitsSystem supports SI (metres, default) and US (feet).
+        RAOOrigin and PhaseOrigin are finite real (x, y, z) vectors in
+        model length units. An omitted RAOOrigin defaults to (0, 0, 0)
+        and an omitted PhaseOrigin to RAOOrigin. Horizontal coordinates
+        must match because the phase checks assume no wave travel time.
         Only an absent RAOWaveUnit assumes rotations per unit maximum slope.
         "amplitude" requires finite periods and uses the deep-water slope
         k = omega^2 / g per metre. Rotation and phase angles accept degrees
@@ -847,6 +851,15 @@ class RAODataValidators:
             raos_list = disp_raos.get('RAOs', [])
             if not raos_list:
                 return None
+
+            # Orcina, Vessel types: RAOs, RAO phase origin. The crest reaches
+            # horizontally displaced origins at different times in general.
+            origin = validate.finite_values("RAOOrigin", disp_raos.get("RAOOrigin", (0, 0, 0)))
+            phase_origin = validate.finite_values("PhaseOrigin", disp_raos.get("PhaseOrigin", origin))
+            if origin.shape != (3,) or phase_origin.shape != (3,):
+                raise ValueError("RAOOrigin and PhaseOrigin must each have three coordinates")
+            if not np.array_equal(origin[:2], phase_origin[:2]):
+                raise ValueError("Horizontal offsets between RAOOrigin and PhaseOrigin are unsupported")
 
             # DOF mapping (OrcaFlex order)
             dof_names = ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']

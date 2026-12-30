@@ -856,3 +856,39 @@ def test_cli_fails_a_file_whose_extraction_is_rejected(
          "--fail-on-warning", "--no-report", "-q"],
         capture_output=True, text=True, cwd=tmp_path, timeout=120)
     assert ok_only.returncode == 0, ok_only.stdout + ok_only.stderr
+
+
+def test_displaced_phase_origin_cannot_pass_as_coincident():
+    # Orcina, Vessel types: RAOs, RAO phase origin. At 30 s, k = (2*pi/30)^2/g
+    # gives 0.256282637075 degrees/m, so 100 m changes the lead by -25.628264°.
+    row = [0.20943951023931953, 1, -90, 0, 0, 1, 0, 0, 0, 0.2562826370750292, 90, 0, 0]
+    disp = dict(RAOOrigin=np.zeros(3, dtype=np.int32), PhaseOrigin=[-100, 0, 0],
+                RAOs=[{"RAODirection": 0, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}])
+    vessel = dict(RAOWaveUnit="amplitude", RAOResponseUnits="degrees",
+                  WavesReferredToBy="frequency (rad/s)", RAOPhaseConvention="leads",
+                  Draughts=[{"DisplacementRAOs": disp}])
+    data = {"General": {"UnitsSystem": "SI"}, "VesselTypes": [vessel]}
+    check = RAODataValidators().validate_displacement_rao_quality
+    report = check(data, vessel_type=VesselType.SHIP)
+    assert report.overall_status == "UNKNOWN"
+    assert not report.validation.is_valid and not report.phase_checks
+    assert "PhaseOrigin" in report.validation.errors[0]
+
+    disp["RAOOrigin"] = np.array([-100, 0, 0], dtype=np.int32)
+    assert check(data, vessel_type=VesselType.SHIP).overall_status == "PASS"
+
+
+@pytest.mark.parametrize("key", ["RAOOrigin", "PhaseOrigin"])
+@pytest.mark.parametrize("origin", [
+    None, [0, 0], [[0, 0, 0]], [0, 1, 0], [0, 0, None], [0, 0, np.nan], [0, 0, np.inf],
+    [0, 0, False], [0, 0, np.bool_(False)], [0, 0, np.timedelta64(0, "s")],
+    [0, 0, np.datetime64("2000-01-01")], [0, 0, 0j], [0, 0, "bad"],
+    np.ma.array([0, 0, 0], mask=[False, False, True]),
+])
+def test_invalid_displacement_origin_is_refused(key, origin):
+    entry = dict(Direction=90, Period=[30], Amplitude=[1], Phase=[0])
+    disp = {"RAOOrigin": [0, 0, 0], "PhaseOrigin": [0, 0, 0], "RAOs": [entry]}
+    disp[key] = origin
+    vessel = {"Draughts": [{"DisplacementRAOs": disp}]}
+    with pytest.raises(ValueError, match=key):
+        RAODataValidators()._extract_orcaflex_raos({"VesselTypes": [vessel]})
