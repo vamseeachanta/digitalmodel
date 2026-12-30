@@ -172,3 +172,35 @@ def test_inventory_paths_are_owned_and_executed_by_the_subsea_gate(monkeypatch):
     gates = yaml.safe_load((ROOT / ".claude" / "quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
     assert "tests/riser_capability/" in gates["tests-subsea"]["test_roots"]
     assert " tests/riser_capability/ " in gates["tests-subsea"]["command"]
+
+
+@pytest.mark.parametrize("count", [0, 6])
+def test_blank_csv_line_is_not_a_record(tmp_path, count):
+    path = tmp_path / "observations.csv"
+    path.write_text("id\n" + "1\n" * count + "\n", encoding="utf-8")
+    assert builder.record_count(path) == count
+
+
+@pytest.mark.parametrize("key", ["modules", "tests", "worked_configurations"])
+def test_blank_evidence_path_is_rejected(inventory, tmp_path, key):
+    changed = copy.deepcopy(inventory)
+    changed["riser_types"][0][key] = [""]
+    with pytest.raises(ValueError, match=key):
+        builder.load_inventory(_write(changed, tmp_path))
+
+
+def test_excluded_model_cannot_be_worked_evidence(inventory, tmp_path):
+    changed = copy.deepcopy(inventory)
+    folder = next(p for p in changed["excluded_model_folders"]["paths"] if p.endswith("/drilling"))
+    model = next((ROOT / folder).rglob("*.yml"))
+    changed["riser_types"][0]["worked_configurations"] = [str(model.relative_to(ROOT))]
+    with pytest.raises(ValueError, match="excluded"):
+        builder.load_inventory(_write(changed, tmp_path))
+
+
+@pytest.mark.parametrize("records", [[None], "N/A", [{}]])
+def test_missing_json_records_cannot_populate_catalogue(tmp_path, records):
+    path = tmp_path / "catalogue.json"
+    path.write_text(json.dumps({"records": records}), encoding="utf-8")
+    with pytest.raises(ValueError, match="records"):
+        builder.record_count(path)

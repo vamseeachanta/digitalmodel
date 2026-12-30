@@ -39,6 +39,7 @@ def load_inventory(path: Path = SOURCE) -> dict:
     database_ids = [row["id"] for row in data["databases"]]
     if len(set(database_ids)) != len(database_ids):
         raise ValueError("database ids must be unique")
+    excluded = [(ROOT / p).resolve() for p in data["excluded_model_folders"]["paths"]]
     seen = set()
     for entry in data["riser_types"]:
         name = entry["id"]
@@ -55,7 +56,14 @@ def load_inventory(path: Path = SOURCE) -> dict:
             raise ValueError(f"{name}: not_established must name the missing evidence")
         for key in PATH_KEYS:
             for item in entry[key]:
-                if not (ROOT / item).exists():
+                if not isinstance(item, str) or not item.strip():
+                    raise ValueError(f"{name}: {key} path must be nonblank")
+                evidence = (ROOT / item).resolve()
+                if evidence == ROOT or not evidence.is_relative_to(ROOT):
+                    raise ValueError(f"{name}: {key} path must be inside the repository")
+                if key == "worked_configurations" and any(evidence.is_relative_to(p) for p in excluded):
+                    raise ValueError(f"{name}: excluded model cannot be a worked configuration")
+                if not evidence.exists():
                     raise ValueError(f"{name}: {key} path does not exist: {item}")
         for item in entry["databases"]:
             if item not in database_ids:
@@ -96,9 +104,14 @@ def record_count(path: Path) -> int | None:
     """Count data records; None where this script has no counter for the format."""
     if path.suffix == ".csv":
         with path.open(encoding="utf-8", newline="") as handle:
-            return max(0, sum(1 for _ in csv.reader(handle)) - 1)
+            rows = csv.reader(handle)
+            next(rows, None)  # header
+            return sum(1 for row in rows if any(cell.strip() for cell in row))
     if path.suffix == ".json":
-        return len(json.loads(path.read_text(encoding="utf-8"))["records"])
+        records = json.loads(path.read_text(encoding="utf-8"))["records"]
+        if not isinstance(records, list) or any(not isinstance(r, dict) or not r for r in records):
+            raise ValueError(f"{path}: records must be an array of nonempty mappings")
+        return len(records)
     return None
 
 
