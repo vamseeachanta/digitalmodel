@@ -377,6 +377,7 @@
    "src/digitalmodel/solvers/orcaflex/output_control.py"
   ],
   "buckling-parametric": [
+   "src/digitalmodel/_compat.py",
    "src/digitalmodel/base_configs/modules/buckling_parametric/buckling_parametric.yml",
    "src/digitalmodel/base_configs/workflow_keys.yml",
    "src/digitalmodel/codes.py",

@@ -39,18 +39,18 @@ ranges are optional; without them the result gives the value and no verdict.
 
 | Quantity | reference | foundation | foundation, fatigue sets the wall |
 |---|---|---|---|
-| Diameter | 9.1 m | 8.6 m | 6.2 m |
+| Diameter | 9.3 m | 8.6 m | 6.2 m |
 | Wall | 102.000 mm, constant | 93.000 to 126.000 mm | 69.000 to 230.000 mm |
-| Embedment | 41.0 m (4.5 D) | 35.0 m | 35.0 m |
-| Mass per pile | 2,036 t | 1,852 t | 2,268 t |
-| First frequency | 0.173 Hz | 0.168 Hz | 0.157 Hz |
+| Embedment | 41.85 m (4.5 D) | 35.0 m | 35.0 m |
+| Mass per pile | 2,102 t | 1,852 t | 2,268 t |
+| First frequency | 0.176 Hz | 0.168 Hz | 0.157 Hz |
 | Lateral utilisation (limit 1.0) | not checked | 0.90 | 0.93 |
 | Axial utilisation (limit 1.0) | not checked | 0.54 | 0.86 |
 | Pile head rotation, characteristic extreme load | not checked | 0.47 deg | 0.63 deg |
 | Design fatigue factor x wave damage (limit 1.0) | not checked | 14.6 | 0.99 |
-| Share of capital cost built from quantities | 28.9% | 28.3% | 29.7% |
-| Capital cost | 4,447 USD/kW | 4,394 USD/kW | 4,514 USD/kW |
-| LCOE (fixed charge rate) | 107.3 USD/MWh | 106.4 USD/MWh | 108.4 USD/MWh |
+| Share of capital cost built from quantities | 29.2% | 28.3% | 29.7% |
+| Capital cost | 4,466 USD/kW | 4,394 USD/kW | 4,514 USD/kW |
+| LCOE (fixed charge rate) | 107.6 USD/MWh | 106.4 USD/MWh | 108.4 USD/MWh |
 
 Table 2. Reference case with and without the checks, 2023 USD. The last column
 sets `fatigue_sets_wall: true`.

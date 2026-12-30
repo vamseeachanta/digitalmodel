@@ -3,8 +3,9 @@
 
 """On-bottom stability static checks and compatibility wrappers.
 
-The canonical F109 surface implements clause 3.6.2 Eqs. (3.38)-(3.39)
-with explicit factors, eligible initial-state resistance and peak demands.
+The F109 clause references are assumed. The supplied map assigns the
+no-slip checks to 3.6.2 Eqs. (3.38)-(3.39) and initial-state resistance
+to 3.6.1 and 3.6.5. Edition-specific verification remains open.
 Generalised displacement and dynamic methods remain OPEN; the historical
 ``generalized_stability_check`` name is a deprecated static alias.
 

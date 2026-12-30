@@ -1,0 +1,1 @@
+- Reject unsupported RC layouts, incomplete displacement blocks and unsupported midbody sections. Count only valid environmental measurements toward loading completeness. Supplied wave periods must be finite and positive. Protect wind archives and separate stations. Clarify the mesh dependence of RC couples and the drag assumption in free-span stress calculations.
