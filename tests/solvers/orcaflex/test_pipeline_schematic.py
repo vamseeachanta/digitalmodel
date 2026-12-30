@@ -696,3 +696,97 @@ def test_invalid_buoy_offset_is_refused(straight_pipe, value):
     _rewrite(straight_pipe, "InitialPosition: [0, 0, 25]", f"InitialPosition: [0, {value}, 25]")
     with pytest.raises((ValueError, TypeError)):
         straight_pipe.parse_model()
+
+
+@pytest.mark.parametrize("variation", [False, True], ids=["inline", "base-file"])
+def test_indexed_length_places_all_zone_markers(straight_pipe, variation):
+    # Orcina text data examples use one-based indices. Node 4 is at 3 * (120 / 4) m.
+    path = straight_pipe.yaml_file
+    for k in range(1, 5):
+        _rewrite(straight_pipe, f"[{25 * k}, 0, -20, 0, 90, 0]", f"[{30 * k}, 0, -20, 0, 90, 0]")
+    _rewrite(straight_pipe, "Fixed, 100,", "Fixed, 120,")
+    _rewrite(straight_pipe, "25, End B", "90, End A")
+    if variation:
+        edit = path.with_name("edit.yml")
+        edit.write_text("BaseFile: pipe.yml\nLines:\n  pipeline:\n    Length[1]: 120\n")
+        straight_pipe = PipelineSchematicGenerator(str(edit))
+    else:
+        _rewrite(straight_pipe, "[pipe, 100, 4]", "[pipe, 100, 4]\n    Length[1]: 120")
+    for zone in ("Start", "Middle", "End"):
+        assert _marker(straight_pipe, f"Buoyancy Zone {zone}").position == pytest.approx((90, 0, -20))
+
+
+@pytest.mark.parametrize("table", [
+    "Length, TargetSegmentLength: [[100, 25]]",
+    "Length, NumberOfSegments: [[100, 4]]",
+    "Length: [100]\n    NumberOfSegments: [4]",
+])
+def test_sections_without_line_type(straight_pipe, table):
+    _rewrite(straight_pipe, "LineType, Length, NumberOfSegments:\n      - [pipe, 100, 4]", table)
+    assert _marker(straight_pipe, "Buoyancy Zone Start").x == 75  # 100 - 25 from End B
+
+
+@pytest.mark.parametrize("column,value", [("NumberOfSegments", 2), ("TargetSegmentLength", 30)])
+def test_second_section_edits_use_one_based_rows(column, value):
+    pipeline = {
+        f"LineType, Length, {column}": [["pipe", 40, 2 if column == "NumberOfSegments" else 20],
+                                       ["pipe", 40, 1 if column == "NumberOfSegments" else 40]],
+        "Length[2]": np.int32(60),
+        f"{column}[2]": np.int32(value),
+    }
+    arcs = PipelineSchematicGenerator._node_reference_arcs(pipeline, np.int32(5))
+    assert arcs.tolist() == [0, 20, 40, 70, 100]
+
+
+@pytest.mark.parametrize("key", ["Length[0]", "Length[2]", "Length[x]", "Length[1:2]", "NumberOfSegments[-1]"])
+def test_unresolved_section_edit_is_refused(key):
+    pipeline = {"LineType, Length, NumberOfSegments": [["pipe", 100, 4]], key: 120}
+    with pytest.raises(ValueError, match="section"):
+        PipelineSchematicGenerator._node_reference_arcs(pipeline, 5)
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(5, "s"),
+    np.datetime64("2026-01-01"), 5 + 0j, "bad", -1, 0,
+])
+@pytest.mark.parametrize("key", ["Length[1]", "NumberOfSegments[1]", "TargetSegmentLength[1]"])
+def test_invalid_indexed_section_value_is_refused(key, value):
+    pipeline = {"LineType, Length, NumberOfSegments": [["pipe", 100, 4]], key: value}
+    with pytest.raises((ValueError, TypeError)):
+        PipelineSchematicGenerator._node_reference_arcs(pipeline, 5)
+
+
+@pytest.mark.parametrize("value", [np.timedelta64(5, "s"), 5 + 0j, np.ma.masked, np.array([5])])
+def test_node_count_must_be_a_real_scalar(value):
+    with pytest.raises((ValueError, TypeError)):
+        PipelineSchematicGenerator._node_reference_arcs({"LineType, Length, NumberOfSegments": [["pipe", 100, 4]]}, value)
+
+
+@pytest.mark.parametrize("origin", ["[50, 10]", "[50]"])
+def test_seabed_origin_replaces_base_pair(straight_pipe, origin):
+    _rewrite(straight_pipe, "WaterSurfaceZ: 5, SeabedOriginDepth: 20",
+             "WaterSurfaceZ: 0, SeabedOriginDepth: 100, SeabedOrigin: [0, 0], SeabedSlope: 0")
+    edit = straight_pipe.yaml_file.with_name("edit.yml")
+    edit.write_text(f"BaseFile: pipe.yml\nEnvironment:\n  SeabedOrigin: {origin}\n")
+    variation = PipelineSchematicGenerator(str(edit))
+    if origin == "[50]":
+        with pytest.raises(ValueError, match="SeabedOrigin"):
+            variation.create_elevation_view()
+    else:
+        assert list(variation.create_elevation_view().data[1].y) == [-100, -100]
+        assert variation._seabed_origin() == (50, 10)
+
+
+def test_variation_keeps_base_objects_when_replacing_coordinates(straight_pipe):
+    base = {"Winches": [{"Name": "pull"}], "Environment": {"SeabedOrigin": [0, 0]}}
+    edit = {"Winches": [{"Name": "lower"}], "Environment": {"SeabedOrigin": [50, 10]}}
+    straight_pipe._merge_yaml(base, edit)
+    assert edit["Winches"] == [{"Name": "lower"}, {"Name": "pull"}]
+    assert edit["Environment"]["SeabedOrigin"] == [50, 10]
+
+
+def test_missing_segmentation_and_conflicting_count_are_refused():
+    for table in ({"Length, LineType": [[100, "pipe"]]},
+                  {"Length, TargetSegmentLength": [[100, 25]], "NumberOfSegments[1]": 2}):
+        with pytest.raises((ValueError, TypeError)):
+            PipelineSchematicGenerator._node_reference_arcs(table, 5)

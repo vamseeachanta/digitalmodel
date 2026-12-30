@@ -54,7 +54,12 @@ def _finite(value: Any) -> bool:
 
 
 def _table(mapping: dict, required: tuple[str, ...]) -> list[dict] | None:
-    """Read combined YAML headers or parallel arrays, without broadcasting."""
+    """Read a YAML mapping by a tuple of required column names.
+
+    Accept one combined table or equal-length lists. Keep optional
+    segmentation columns even when the caller only needs Length.
+    Numeric domains depend on the columns and are checked by the caller.
+    """
     candidates = []
     for key, rows in mapping.items():
         if not isinstance(key, str) or "," not in key:
@@ -82,6 +87,7 @@ def _table(mapping: dict, required: tuple[str, ...]) -> list[dict] | None:
         parsed = [dict(zip(required, values)) for values in zip(*arrays)]
         # Preserve optional segmentation and coordinate-frame columns.
         optional = {
+            ("Length",): ("NumberOfSegments", "TargetSegmentLength"),
             ("LineType", "Length"): ("NumberOfSegments", "TargetSegmentLength"),
             ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ"):
                 ("ConnectionzRelativeTo",),

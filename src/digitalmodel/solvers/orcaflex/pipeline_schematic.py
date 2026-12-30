@@ -15,6 +15,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
 import base64
+import re
 import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -185,7 +186,13 @@ class PipelineSchematicGenerator:
             print(f"Warning: Could not load base file {base_file_path}: {e}")
 
     def _merge_yaml(self, base: Dict, overlay: Dict) -> None:
-        """Merge base YAML data with overlay, modifying base in place."""
+        """Fill missing keys in the overlay from a base model, both YAML mappings.
+
+        A variation replaces coordinate vectors and table rows as complete lists.
+        Numeric values are checked by the consumers of the merged model.
+        """
+        if not isinstance(base, dict) or not isinstance(overlay, dict):
+            raise TypeError("base and overlay must be YAML mappings")
         for key, value in base.items():
             if key not in overlay:
                 overlay[key] = value
@@ -197,10 +204,11 @@ class PipelineSchematicGenerator:
                 self._merge_lines(value, overlay)
             elif isinstance(value, dict) and isinstance(overlay.get(key), dict):
                 self._merge_yaml(value, overlay[key])
-            elif isinstance(value, list) and isinstance(overlay.get(key), list):
-                # For other lists, add unique items from base
+            elif isinstance(value, list) and isinstance(overlay[key], list):
+                # Only object records can be inherited individually. A vector
+                # or table supplied by the variation replaces the entire list.
                 for item in value:
-                    if item not in overlay[key]:
+                    if isinstance(item, dict) and item not in overlay[key]:
                         overlay[key].append(item)
 
     def _merge_lines(self, base_lines, overlay: Dict) -> None:
@@ -519,30 +527,53 @@ class PipelineSchematicGenerator:
         Orcina Line data, Structure: a section of unstretched ``Length`` L has
         ``round(L / TargetSegmentLength)`` equal segments, or ``NumberOfSegments``
         when the target is ``~``; consecutive sections share their boundary node.
-        Accepted input: a ``LineType, Length`` table whose lengths are finite and
-        positive, with a finite positive target or a positive whole segment count
-        per section, and one starting-shape row per node (sum of segments + 1).
-        Anything else raises, because a line-relative marker cannot then be put
-        on a node.
+        The pipeline mapping must supply positive finite section lengths and a
+        positive finite target or positive whole segment count per row. LineType
+        is optional. One-based edits to these quantities use the same domains.
+        The positive whole row count must equal the total segment count plus one.
         """
-        sections = _table(pipeline, ("LineType", "Length"))
+        if not isinstance(pipeline, dict):
+            raise TypeError("pipeline must be a YAML mapping")
+        node_count = positive("starting shape row count", node_count)
+        if not node_count.is_integer():
+            raise ValueError("starting shape row count must be a whole number")
+        node_count = int(node_count)
+        sections = _table(pipeline, ("Length",))
         if not sections:
             raise ValueError("pipeline markers need the line's section lengths and segmentation")
+
+        # _table returns fresh rows. Apply inline and inherited edits before
+        # dividing a section into segments, without changing the source model.
+        for key, value in pipeline.items():
+            if not isinstance(key, str) or "[" not in key:
+                continue
+            column = key.partition("[")[0].strip()
+            if column not in ("Length", "NumberOfSegments", "TargetSegmentLength"):
+                continue
+            match = re.fullmatch(rf"{column}\[([1-9][0-9]*)\]", key)
+            if not match or int(match[1]) > len(sections):
+                raise ValueError(f"unresolved section edit {key!r}")
+            sections[int(match[1]) - 1][column] = positive(key, value)
+
         arcs = [0.0]
-        for index, section in enumerate(sections):
-            length = positive(f"section {index + 1} Length (m)", section["Length"])
+        for index, section in enumerate(sections, 1):
+            length = positive(f"section {index} Length (m)", section["Length"])
             target = section.get("TargetSegmentLength")
-            if target is not None and target != "~":
-                ratio = length / positive(f"section {index + 1} TargetSegmentLength (m)", target)
+            if target is not None and not (isinstance(target, str) and target == "~"):
+                if f"NumberOfSegments[{index}]" in pipeline:
+                    raise ValueError("cannot edit a section count controlled by TargetSegmentLength")
+                target = positive(f"section {index} TargetSegmentLength (m)", target)
+                ratio = finite("segment ratio", length / target)
                 count = max(1, int(np.floor(ratio + 0.5)))
             else:
-                count = section.get("NumberOfSegments")
-                positive(f"section {index + 1} NumberOfSegments", count)
-                if not float(count).is_integer():
-                    raise ValueError(f"section {index + 1} NumberOfSegments must be a whole number, got {count!r}")
+                count = positive(f"section {index} NumberOfSegments", section.get("NumberOfSegments"))
+                if not count.is_integer():
+                    raise ValueError(f"section {index} NumberOfSegments must be a whole number, got {count!r}")
                 count = int(count)
+            if len(arcs) + count > node_count:
+                raise ValueError("sections define more nodes than the starting shape")
             start = arcs[-1]
-            arcs.extend(start + length * k / count for k in range(1, count + 1))
+            arcs.extend(start + length * (k / count) for k in range(1, count + 1))
         if len(arcs) != node_count:
             raise ValueError(f"starting shape has {node_count} rows but the sections define {len(arcs)} nodes")
         return np.array(arcs)
