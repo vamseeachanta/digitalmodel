@@ -12,8 +12,10 @@ missing; zero is supplied. Undrained and drained strengths cannot be combined.
 Optional `cpt` uses existing `CPTData` fields: `depth_m`, `qc_pa`, `fs_pa`,
 `u2_pa` (nullable entries), and required `area_ratio`; omitted `u2_pa` remains missing.
 Duplicate/unknown keys, object tags, invalid units and nonfinite values are rejected.
-Exponent notation needs a decimal point (`1.0e+3`): YAML 1.1 reads `1e3` as text,
-which is rejected as not a finite number.
+Write measurements as plain numbers. The loader rejects ambiguous integers
+such as `010` and time forms such as `1:30` and `1:30.0`, even with a YAML 1.2
+directive. Use `10` or `10.0` for ten. Exponent notation needs a decimal point
+(`1.0e+3`) because the loader reads `1e3` as text.
 
 `soil_profile_adapters.from_cpt(data, layers)` attaches the existing CPT object;
 `to_cpt(profile)` returns it without classification or inferred strengths.
@@ -31,3 +33,7 @@ line is added. Add slope geometry and `water_table_m` before analysing a submerg
 seabed; otherwise the bulk weights act as dry weights.
 The adapters raise `ValueError` when the argument is not a `SoilProfile`.
 These records do not implement correlations, cyclic curves, GEF or AGS4 ingestion.
+
+## Continual improvement
+
+Keep round-trip examples for each supported profile format when the YAML parser changes.

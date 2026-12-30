@@ -79,15 +79,19 @@ def assess_forecast_window(
     if end <= start:
         raise ValueError("end must be after start")
     # The provider returns whole days; keep only the period asked for.
-    records = [record for record in client.query_by_date(
-        start, end, location, parameters=["wave_height"])
-        if start <= record["timestamp"] <= end]
+    records, times = [], []
+    for record in client.query_by_date(start, end, location, parameters=["wave_height"]):
+        stamp = _utc(record["timestamp"])
+        if start <= stamp <= end:
+            records.append(record)
+            times.append(stamp)
     if len(records) < 2:
         raise ValueError("the forecast holds fewer than two samples in this period")
-    times = [record["timestamp"] for record in records]
     step = times[1] - times[0]
     if step.total_seconds() <= 0 or any(b - a != step for a, b in zip(times, times[1:])):
         raise ValueError("forecast times must increase by a constant step")
+    if times[0] - start >= step or end - times[-1] >= step:
+        raise ValueError("incomplete forecast coverage at requested boundaries")
     step_hours = step.total_seconds() / 3600.0
     # Check each sample before use: float() would turn True or "1.0" into a calm hour.
     heights = [_reading(record["wave_height"]) for record in records]

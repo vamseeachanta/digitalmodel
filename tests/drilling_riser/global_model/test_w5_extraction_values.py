@@ -97,6 +97,69 @@ def test_range_graphs_keep_each_result_on_its_own_grid(spec):
     assert "m_min" not in dyn and dyn["axis_of"]["te_min"] == "arc1_m"
 
 
+@pytest.mark.parametrize("analysis", ["statics", "dynamics"])
+@pytest.mark.parametrize("line,var,values,expected", [
+    ("Conductor", "m", [100, 200, 10000], 2.458540),
+    ("Riser", "vm", [100000, 200000, 400000], 400 / 371.85),
+])
+def test_unmapped_envelope_cannot_borrow_midpoints(spec, analysis, line, var, values, expected):
+    from digitalmodel.drilling_riser.postprocess.evaluate import evaluate_case
+
+    doc = w5.extract(_drilling_model(), spec.model_copy(update={"foundation": _foundation()}), analysis, OFX)
+    graph = doc["range_graphs"][line]
+    key = var if analysis == "statics" else var + "_max"
+    graph[key] = values
+    cases = {None: {"channels": {"w5": doc}}}
+    ctx = dict(wellhead_point="stack:datum", conductor_sections=[
+        dict(name="upper", arc_from_m=0, arc_to_m=10, capacity_ft_kips=5000),
+        dict(name="lower", arc_from_m=10, arc_to_m=20, capacity_ft_kips=3000)])
+    row = (dict(id="CR-20", check_key="conductor_bending", limit=dict(wellhead_system_ft_kips=5250), unit="kN m")
+           if var == "m" else dict(id="CR-07", check_key="von_mises", limit=dict(value=371.85), unit="MPa"))
+    # At 20 m, 10000 kN m / (3000 ft-kips × 1.355818) or 400 MPa / 371.85 MPa.
+    full = evaluate_case(cases, row, ctx)
+    assert full.status == "FAIL" and full.u == pytest.approx(expected)
+    assert not w5.missing_channels(doc, foundation=True)
+
+    graph[key] = values[:-1]
+    del graph["axis_of"][key]
+    if var == "vm":
+        del graph["arc_m"]  # z_m still names the missing node grid.
+    assert evaluate_case(cases, row, ctx).status == "NOT_EVALUATED"
+    assert f"range_graphs.{line}.{key}" in w5.missing_channels(doc, foundation=True)
+
+
+def test_equivalent_winch_needs_every_tension_sample(spec):
+    spec.tensioners.representation = "vertical_force"
+    model = _drilling_model()
+    winch = model["Tensioner1"]
+    winch.name = "TopTensioner"
+    winch._history["Tension"] = [3000, 3100, 3200, 3800]
+    doc = w5.extract(model, spec, "dynamics", OFX)
+    stats = doc["tensioners"]["TopTensioner"]["stats"]
+    assert stats["max"] == 3800 and stats["n"] == doc["time"]["samples"] == 4
+    assert not w5.missing_channels(doc, foundation=False)
+    stats.update(n=3, max=3200)
+    assert "tensioners.TopTensioner" in w5.missing_channels(doc, foundation=False)
+    winch._history["Tension"].pop()
+    with pytest.raises(ValueError, match="TopTensioner"):
+        w5.extract(model, spec, "dynamics", OFX)
+
+
+@pytest.mark.parametrize("value", [None, float("nan")])
+def test_equivalent_winch_requires_static_tension(spec, value):
+    spec.tensioners.representation = "vertical_force"
+    model = _drilling_model()
+    winch = model["Tensioner1"]
+    winch.name = "TopTensioner"
+    doc = w5.extract(model, spec, "statics", OFX)
+    for result in ({}, {"static": value}):
+        doc["tensioners"]["TopTensioner"] = result
+        assert "tensioners.TopTensioner" in w5.missing_channels(doc, foundation=False)
+    winch._static["Tension"] = value
+    with pytest.raises((TypeError, ValueError), match="TopTensioner"):
+        w5.extract(model, spec, "statics", OFX)
+
+
 def test_dynamic_channels_hold_coincident_rows(spec):
     m = _drilling_model()
     doc = w5.extract(m, spec, "dynamics", OFX)

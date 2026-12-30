@@ -302,14 +302,13 @@ def _mapdl_cores(cores) -> int:
 
 
 def _mapdl_command(work_dir: Path, cores) -> tuple[Path, list[str]] | None:
-    """Write the deck and return it with the exact argv; None without MAPDL."""
+    """Resolve the deck path and argv without modifying the staging directory."""
     cores = _mapdl_cores(cores)
     exe = mapdl_executable()
     if exe is None:
         return None
     work_dir = Path(work_dir).resolve()
     deck = work_dir / "block.inp"
-    deck.write_text(cases.apdl_deck())
     return deck, [exe, "-b", "-smp", "-np", str(cores), "-j", "bench",
                   "-dir", str(work_dir), "-i", str(deck), "-o", str(work_dir / "bench.out")]
 
@@ -323,6 +322,7 @@ def mapdl_launch_packet(work_dir: Path, cores: int) -> LaunchPacket | None:
     if staged is None:
         return None
     deck, command = staged
+    deck.write_text(cases.apdl_deck())
     return record_launch_packet(command, {"deck": deck}, cwd=work_dir)
 
 
@@ -353,10 +353,13 @@ def run_mapdl(work_dir: Path, cores: int, approved_launch_packet=None) -> dict:
     deck, command = staged
     try:
         if approved_launch_packet is None:
+            deck.write_text(cases.apdl_deck())
             packet = record_launch_packet(command, {"deck": deck}, cwd=work_dir)
         else:
             packet = verify_launch_packet(approved_launch_packet, command,
                                           {"deck": deck}, cwd=work_dir)
+            if deck.read_text() != cases.apdl_deck():
+                raise LaunchPacketMismatch("generated MAPDL deck differs from the approved deck")
     except (LaunchPacketMismatch, ValueError) as exc:
         return {"ok": False, "failure_kind": "launch_packet",
                 "error": f"MAPDL launch refused: {exc}"}

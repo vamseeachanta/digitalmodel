@@ -6,6 +6,7 @@ moored_vessel:
   beam: 25.0           # meters
   draft: 9.0           # meters
   block_coefficient: 0.75
+  midship_coefficient: 0.75  # Independent example area assumption
   name: "Generic Cargo Vessel"
 
 passing_vessel:
@@ -13,6 +14,7 @@ passing_vessel:
   beam: 20.0          # meters
   draft: 7.0          # meters
   block_coefficient: 0.72
+  midship_coefficient: 0.72  # Independent example area assumption
   name: "Supply Vessel"
 
 environment:

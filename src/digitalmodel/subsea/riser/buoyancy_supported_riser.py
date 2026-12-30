@@ -292,14 +292,25 @@ def _solve_equilibrium(c, removed, factor):
     x = 0.0
     if initial != 0:
         direction = math.copysign(1, initial)
-        bound = min(length, c["host_x_m"])
-        for i in range(1, 100):
-            trial = direction * bound * i / 100
+        # Only motion toward the host shortens the horizontal span to zero.
+        bound = min(length, c["host_x_m"]) if direction > 0 else length
+        step = bound / 100
+        distance = 0.0
+        while True:
+            # Approach the open tether/span limit or the first taut chord
+            # without stepping over a root in the last interval.
+            probe = min(distance + step, (distance + bound) / 2)
+            if not distance < probe < bound:
+                raise ValueError("no equilibrium bracket in the suspended span")
+            trial = direction * probe
+            rise = c["depth_m"] - math.sqrt(length**2 - trial**2)
+            if math.hypot(c["host_x_m"] - trial, rise) >= c["jumper_length_m"]:
+                bound = probe
+                continue
             if direction * residual(trial) <= 0:
                 x = brentq(residual, *sorted((0, trial)))
                 break
-        else:
-            raise ValueError("no equilibrium bracket in the suspended span")
+            distance = probe
     r, scr, radius, jumper = forces(x)
     if r.slack or abs(residual(x)) > 1e-9*uplift:
         raise ValueError("no taut closed equilibrium")
