@@ -120,23 +120,23 @@ class TestGasLiftInstabilityDetection:
 
 class TestChokeCriticalityDetection:
 
-    def test_subcritical_choke_no_flag(self):
+    def test_critical_choke_flagged(self):
         # pressure ratio = 200/800 = 0.25 < 0.528 critical
         test = make_flowing_test(
             separator_pressure_psi=200,
             flowing_wellhead_pressure_psi=800,
         )
         flags = detector.detect(test)
-        assert NonlinearityFlag.CHOKE_NEAR_CRITICAL not in flags
+        assert NonlinearityFlag.CHOKE_NEAR_CRITICAL in flags
 
-    def test_near_critical_choke_flagged(self):
+    def test_subcritical_choke_no_flag(self):
         # pressure ratio = 700/800 = 0.875 > 0.528 critical
         test = make_flowing_test(
             separator_pressure_psi=700,
             flowing_wellhead_pressure_psi=800,
         )
         flags = detector.detect(test)
-        assert NonlinearityFlag.CHOKE_NEAR_CRITICAL in flags
+        assert NonlinearityFlag.CHOKE_NEAR_CRITICAL not in flags
 
 
 class TestHighWatercutDetection:
@@ -163,7 +163,7 @@ class TestMultipleFlagsSimultaneous:
             gas_rate_mscfd=1000,  # high GOR → no slug
             water_rate_bwpd=50,   # low watercut
             flowing_wellhead_pressure_psi=800,
-            separator_pressure_psi=150,
+            separator_pressure_psi=500,
         )
         flags = detector.detect(test)
         assert flags == []

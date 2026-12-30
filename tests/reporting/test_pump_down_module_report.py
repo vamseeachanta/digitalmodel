@@ -117,6 +117,16 @@ def test_manifest_binds_artifacts_and_sources():
         assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
 
 
+def test_figure_stops_at_static_force_balance():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    stall = (hand(0.04, 0)["static_driving_force_N"] - 672) / 1.008
+    assert f"stalls at {stall:.2f} m" in page
+    speed = hand(0.04, 100)["line_speed_m_s"]
+    assert f"98.0,{170 - 140 * speed / 15:.1f}" in page
+    # At stall and at the next table point (500 m) the line is on the axis.
+    assert f"{70 + 560 * stall / 2000:.1f},170.0 210.0,170.0" in page
+
+
 def test_report_has_ten_sections_and_revision_table():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for k in range(1, 11):

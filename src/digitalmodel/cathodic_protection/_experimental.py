@@ -39,5 +39,5 @@ def require_experimental(flag: bool, model: str, reason: str, standard: str) -> 
     standard : str
         Standard (and clause) a replacement must follow, e.g. ``"EN 50162 Table 1"``.
     """
-    if not flag:
+    if flag is not True:
         raise ExperimentalModelError(model, reason, standard)

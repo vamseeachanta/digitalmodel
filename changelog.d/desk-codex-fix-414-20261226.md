@@ -1,0 +1,1 @@
+- The fatigue CLI selects the same wind and wave histories for equivalent headings and rejects conditions and weights CSV records whose field counts differ from the header.

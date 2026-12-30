@@ -210,6 +210,30 @@ def test_invalid_operations_are_rejected(operations, match):
         allowable_hs_table(_rao_set(), operations, tp_range_s=[8], headings=[0])
 
 
+@pytest.mark.parametrize("hidden_phase", [0.0, 180.0])
+def test_point_transfer_rejects_masked_pitch_phase(hidden_phase):
+    rao = _rao_set(heave=1.0, pitch=0.3)
+    rao.pitch.phase[:, 0] = hidden_phase
+    op = _operation(point_m=(100, 0, 0))
+    # For a known phase, Hs = 2 * limit / |heave - offset * pitch_rad|.
+    gain = abs(1 - 100 * np.deg2rad(0.3) * np.cos(np.deg2rad(hidden_phase)))
+    frame = allowable_hs_table(rao, [op], tp_range_s=[8], headings=[0])
+    assert frame.hs_limit_m.iloc[0] == pytest.approx(2 / gain)
+
+    rao.pitch.phase = np.ma.array(rao.pitch.phase)
+    rao.pitch.phase[:, 0] = np.ma.masked
+    with pytest.raises(ValueError, match="phase"):
+        allowable_hs_table(rao, [op], tp_range_s=[8], headings=[0])
+
+
+def test_point_transfer_rejects_masked_offset():
+    point = np.ma.array([100, 0, 0], mask=[True, False, False])
+    with pytest.raises(ValueError, match="point"):
+        allowable_hs_table(
+            _rao_set(pitch=0.3), [_operation(point_m=point)], tp_range_s=[8], headings=[0],
+        )
+
+
 def test_point_transfer_rejects_mismatched_grids_and_bad_phase():
     rao = _rao_set()
     rao.pitch.phase[0, 0] = np.nan
