@@ -13,6 +13,7 @@ This module implements the core load scaling methodology:
 
 import os
 import logging
+import re
 from numbers import Integral
 import yaml
 import pandas as pd
@@ -92,6 +93,7 @@ class LoadScalingProcessor:
         self.reference_metadata = None
         self.fatigue_seastates = None
         self.reference_data = {}
+        self.reference_times = {}
         self.results = []
         
     def _load_config(self) -> Dict[str, Any]:
@@ -150,7 +152,7 @@ class LoadScalingProcessor:
         file_path = os.path.join(data_folder, file_name)
         
         # Check cache first
-        cache_key = f"{config}_{env_ref}_Strut{strut}"
+        cache_key = (config, env_ref, str(strut))
         if cache_key in self.reference_data:
             return self.reference_data[cache_key]
             
@@ -175,11 +177,23 @@ class LoadScalingProcessor:
             if not tensions.size or tensions.dtype.kind not in "iuf" or not np.isfinite(tensions).all():
                 raise ValueError(f"Expected finite tension samples in {tension_column}")
             # Superposition and both export formats use kN.
-            header = tension_column.rstrip()
-            if header.endswith(("(MN)", "[MN]")):
-                tensions = tensions * 1000.0
-            elif header.endswith(("(N)", "[N]")):
-                tensions = tensions / 1000.0
+            units = re.findall(
+                r"(?:[(\[]\s*|_)(MN|kN|N|lbf|kips?|kgf|tf)(?=\s*[])]|\s*$)", tension_column
+            )
+            if units:
+                scale = {"N": 0.001, "kN": 1.0, "MN": 1000.0}
+                if len(set(units)) != 1 or units[0] not in scale:
+                    raise ValueError(f"Unsupported tension units in {tension_column}")
+                tensions = tensions * scale[units[0]]
+
+            for column in df:
+                if column.strip().lower() in {"time", "time (s)", "time [s]"}:
+                    times = df[column].to_numpy()
+                    if (times.dtype.kind not in "iuf" or not np.isfinite(times).all()
+                            or not np.all(times[1:] > times[:-1])):
+                        raise ValueError(f"Invalid time samples in {column}")
+                    self.reference_times[cache_key] = times
+                    break
             self.reference_data[cache_key] = tensions
             return tensions
             
@@ -270,15 +284,15 @@ class LoadScalingProcessor:
         Returns:
             ScalingFactors object with calculated factors
         """
-        # Get reference values
-        wind_ref_data = self.reference_metadata[
-            self.reference_metadata['env reference'] == wind_ref
-        ].iloc[0]
-        
-        wave_ref_data = self.reference_metadata[
-            self.reference_metadata['env reference'] == wave_ref
-        ].iloc[0]
-        
+        def reference_row(name):
+            rows = self.reference_metadata[self.reference_metadata["env reference"] == name]
+            if len(rows) != 1:
+                raise ValueError(f"Expected one reference for {name}, found {len(rows)}")
+            return rows.iloc[0]
+
+        wind_ref_data = reference_row(wind_ref)
+        wave_ref_data = reference_row(wave_ref)
+
         # Wind scaling: (V_fatigue / V_reference)^2
         v_fatigue = _number(fatigue_state['Wind Speed (m/s)'], "Wind Speed (m/s)")
         v_reference = _number(wind_ref_data['Vw [m/s]'], "Vw [m/s]", positive=True)
@@ -347,15 +361,19 @@ class LoadScalingProcessor:
         # Apply scaling: Effective_tension = scaled_wind + scaled_wave
         if len(wind_tensions) != len(wave_tensions):
             raise ValueError("Wind and wave histories must have equal sample counts")
+        # Use the configured grid only for histories without recorded times.
+        series = self.config.get("processing", {}).get("time_series", {})
+        step = _number(series.get("time_step_seconds", 0.1), "time_step_seconds", positive=True)
+        grid = np.arange(len(wind_tensions)) * step
+        wind_time = self.reference_times.get((config, wind_ref, str(strut)), grid)
+        wave_time = self.reference_times.get((config, wave_ref, str(strut)), grid)
+        if wind_time is not wave_time and not np.allclose(wind_time, wave_time, rtol=0, atol=1e-9):
+            raise ValueError("Wind and wave sample times must match")
+        time_vector = wind_time.copy()
         scaled_wind = wind_tensions * scaling_factors.wind_factor
         scaled_wave = wave_tensions * scaling_factors.wave_factor
         scaled_tension = scaled_wind + scaled_wave
-        
-        # Create time vector
-        time_step = self.config.get('processing', {}).get('time_series', {}).get('time_step_seconds', 0.1)
-        time_step = _number(time_step, "time_step_seconds", positive=True)
-        time_vector = np.arange(len(scaled_tension)) * time_step
-        
+
         # Create load case result
         fc_number = fatigue_idx + 1
         return LoadCase(
@@ -510,7 +528,9 @@ class LoadScalingProcessor:
         logger.info("Starting load scaling analysis...")
         
         try:
-            # Load input data
+            self.results.clear()
+            self.reference_data.clear()
+            self.reference_times.clear()
             self.load_input_data()
             
             # Process all load cases

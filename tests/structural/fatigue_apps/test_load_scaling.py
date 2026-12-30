@@ -356,3 +356,71 @@ def test_documented_rainflow_hand_off_reads_the_written_tension_files(processor,
     # [860, 920, 740] kN: half cycles of 60 and 180 kN
     assert summary["total_cycles"].iloc[0] == pytest.approx(1.0)
     assert summary["max_range"].iloc[0] == pytest.approx(180.0)
+
+
+@pytest.mark.parametrize("column", ["Tension (MN) at Vessel End", "Tension_MN"])
+def test_audit597_force_unit_in_channel_name(processor, tmp_path, column):
+    p = processor()
+    p.config["input_data"]["reference_seastate"]["tension_column"] = column
+    pd.DataFrame({column: [0.1, 0.11, 0.09]}).to_csv(
+        tmp_path / "refs/cfg_mwl_wind01_Strut1.csv", index=False
+    )
+    # 0.1 MN = 100 kN, so the first load is 0.25 * 100 + 0.5 * 50.
+    np.testing.assert_allclose(p.apply_scaling("cfg", 0, 1).scaled_tension, [50, 47.5, 52.5])
+
+
+def test_audit597_pounds_force_are_not_kn(processor, tmp_path):
+    p = processor()
+    column = "Effective Tension (lbf)"
+    p.config["input_data"]["reference_seastate"]["tension_column"] = column
+    pd.DataFrame({column: [100, 110, 90]}).to_csv(
+        tmp_path / "refs/cfg_mwl_wind01_Strut1.csv", index=False
+    )
+    with pytest.raises(ValueError, match="lbf"):
+        p.apply_scaling("cfg", 0, 1)
+
+
+@pytest.mark.parametrize("times", [[0, 1, 2], [0, 0.25, 1], [0, 0, 1], [0, np.nan, 1]])
+def test_audit597_incompatible_sample_times(processor, tmp_path, times):
+    p = processor()
+    for ref, ts in [("wind01", times), ("wave01", [0, 0.5, 1])]:
+        pd.DataFrame({"Time": ts, "Effective Tension (kN)": TENSIONS[ref]}).to_csv(
+            tmp_path / f"refs/cfg_mwl_{ref}_Strut1.csv", index=False
+        )
+    # The second sum needs both samples at 0.5 s.
+    with pytest.raises(ValueError, match="time"):
+        p.apply_scaling("cfg", 0, 1)
+
+
+def test_audit597_preserve_reference_times(processor, tmp_path):
+    p = processor()
+    for ref in ["wind01", "wave01"]:
+        pd.DataFrame({"time": [5, 5.5, 6], "Effective Tension (kN)": TENSIONS[ref]}).to_csv(
+            tmp_path / f"refs/cfg_mwl_{ref}_Strut1.csv", index=False
+        )
+    case = p.apply_scaling("cfg", 0, 1)
+    assert case.time_vector.tolist() == [5, 5.5, 6]
+    assert case.scaled_tension.tolist() == [50, 47.5, 52.5]
+
+
+def test_audit597_duplicate_reference_speed(processor):
+    p = processor()
+    # Same file, two divisors. (5/20)^2 = 1/16 but (5/10)^2 = 1/4.
+    p.reference_metadata.loc[0, ["Wind Dir [deg]", "Vw [m/s]"]] = [90, 20]
+    p.reference_metadata.loc[1, ["Wind Dir [deg]", "env reference"]] = [10, "wind01"]
+    with pytest.raises(ValueError, match="wind01"):
+        p.apply_scaling("cfg", 0, 1)
+
+
+def test_audit597_fresh_histories_on_repeat_run(processor, tmp_path):
+    p = processor()
+    p.config["input_data"]["vessel_configurations"] = {"configs": [{"id": "cfg"}], "struts": [1]}
+    p.config["output"] = {"base_folder": str(tmp_path / "out")}
+    p.run()
+    pd.DataFrame({"Effective Tension (kN)": [200, 220, 180]}).to_csv(
+        tmp_path / "refs/cfg_mwl_wind01_Strut1.csv", index=False
+    )
+    p.run()
+    # Replacing 100 kN with 200 kN adds 0.25 * 100 = 25 kN.
+    assert p.results[0].scaled_tension[0] == 75
+    assert len(p.results) == 2

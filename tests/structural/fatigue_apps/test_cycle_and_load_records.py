@@ -65,3 +65,80 @@ def test_invalid_data_cannot_enter_file_mapping(tmp_path, time, loads, factor):
     with pytest.raises(ValueError):
         writer.write_scaled_tension("cfg", 1, 1, time, loads, factor, 0, "wind", "wave")
     assert not writer.metadata_cache
+
+
+def test_audit597_pair_by_sample_position(tmp_path):
+    import pandas as pd
+
+    writer = EfficientOutputWriterV2(tmp_path)
+    writer.write_scaled_tension("cfg", 1, 1, pd.Series([0, 1], index=[1, 2]),
+                                pd.Series([10, 20]), 1, 0, "wind", "wave")
+    writer.finalize()
+    data = EfficientDataReaderV2(tmp_path).read_scaled_tension("cfg", 1, 1)
+    assert data.iloc[:, :2].values.tolist() == [[0, 10], [1, 20]]
+
+
+def test_audit597_masked_tension(tmp_path):
+    writer = EfficientOutputWriterV2(tmp_path)
+    loads = np.ma.array([10, 20], mask=[False, True])
+    with pytest.raises(ValueError, match="scaled_tension"):
+        writer.write_scaled_tension("cfg", 1, 1, [0, 1], loads, 1, 0, "wind", "wave")
+    assert not writer.metadata_cache
+
+
+@pytest.mark.parametrize("case,strut", [(True, 1), (1, True), (0, 1), (1, -1), (None, 1)])
+def test_audit597_invalid_case_key(tmp_path, case, strut):
+    writer = EfficientOutputWriterV2(tmp_path)
+    writer.write_scaled_tension("cfg", 1, 1, [0, 1], [10, 20], 1, 0, "wind", "wave")
+    writer.finalize()
+    reader = EfficientDataReaderV2(tmp_path)
+    with pytest.raises(ValueError):
+        reader.read_scaled_tension("cfg", case, strut)
+    with pytest.raises(ValueError):
+        writer.write_scaled_tension("cfg", case, strut, [0, 1], [10, 5], 0.5, 0, "wind", "wave")
+
+
+def test_audit597_duplicate_case_cannot_replace_peak(tmp_path):
+    writer = EfficientOutputWriterV2(tmp_path)
+    writer.write_scaled_tension("cfg", 1, 1, [0, 1], [10, 20], 1, 0, "wind", "wave")
+    with pytest.raises(ValueError, match="Duplicate"):
+        writer.write_scaled_tension("cfg", 1, 1, [0, 1], [10, 5], 0.5, 0, "wind", "wave")
+    writer.finalize()
+    assert EfficientDataReaderV2(tmp_path).read_scaled_tension("cfg", 1, 1).iloc[1, 1] == 20
+
+
+@pytest.mark.parametrize("last", ["", "1,NaN\n", "0,20\n", "1,bad\n"])
+def test_audit597_damaged_history(tmp_path, last):
+    from pathlib import Path
+
+    writer = EfficientOutputWriterV2(tmp_path)
+    record = writer.write_scaled_tension("cfg", 1, 1, [0, 1], [10, 20], 1, 0, "wind", "wave")
+    writer.finalize()
+    Path(record["tension_file"]).write_text("Time (s),Scaled Tension (kN)\n0,10\n" + last)
+    # The mapping promises two valid pairs. Losing the 20 kN peak loses the 10 kN range.
+    with pytest.raises(ValueError):
+        EfficientDataReaderV2(tmp_path).read_scaled_tension("cfg", 1, 1)
+
+
+@pytest.mark.parametrize("bad", ["NaN", "-1", "False", ""])
+def test_audit597_invalid_saved_factor(tmp_path, bad):
+    writer = EfficientOutputWriterV2(tmp_path)
+    writer.write_scaled_tension("cfg", 1, 1, [0, 1], [0, 20], 1, 0, "wind", "wave")
+    writer.finalize()
+    path = tmp_path / "metadata/metadata_lookup.csv"
+    # The square of a speed ratio must be finite and nonnegative.
+    path.write_text(path.read_text().replace("1,1,0,wind", f"1,{bad},0,wind"))
+    with pytest.raises(ValueError, match="wind_factor"):
+        EfficientDataReaderV2(tmp_path).read_scaled_tension("cfg", 1, 1)
+
+
+def test_audit597_ambiguous_saved_mapping(tmp_path):
+    writer = EfficientOutputWriterV2(tmp_path)
+    for case, peak in [(1, 20), (2, 5)]:
+        writer.write_scaled_tension("cfg", case, 1, [0, 1], [0, peak], peak / 20, 0, "wind", "wave")
+    writer.finalize()
+    path = tmp_path / "metadata/file_metadata_mapping.csv"
+    # Mapping the quarter-load file to case 1 hides 15 kN of its peak.
+    path.write_text(path.read_text().replace("cfg,2,1,2", "cfg,1,1,2"))
+    with pytest.raises(ValueError, match="Duplicate"):
+        EfficientDataReaderV2(tmp_path).read_scaled_tension("cfg", 1, 1)

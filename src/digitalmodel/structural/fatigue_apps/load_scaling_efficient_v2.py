@@ -14,7 +14,7 @@ Output Structure:
   - file_metadata_mapping.csv: Maps each file to its metadata ID
 """
 
-from numbers import Real
+from numbers import Integral, Real
 import pandas as pd
 import numpy as np
 import logging
@@ -24,6 +24,35 @@ import json
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
+
+
+def _validate_case(fc_number, strut_number):
+    for name, value in (("fc_number", fc_number), ("strut_number", strut_number)):
+        if not isinstance(value, Integral) or isinstance(value, bool) or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+
+
+def _validate_factors(wind_factor, wave_factor):
+    for name, factor in (("wind_factor", wind_factor), ("wave_factor", wave_factor)):
+        if (not isinstance(factor, Real) or isinstance(factor, bool)
+                or not np.isfinite(factor) or factor < 0):
+            raise ValueError(f"Invalid {name}")
+
+
+def _paired_samples(time_series, scaled_tension):
+    """Validate and pair by position, independent of pandas index labels."""
+    for name, values in (("time_series", time_series), ("scaled_tension", scaled_tension)):
+        if (np.ma.is_masked(values) or not pd.api.types.is_list_like(values)
+                or pd.api.types.infer_dtype(values, skipna=False) not in
+                {"integer", "floating", "mixed-integer-float"}
+                or not np.isfinite(np.asarray(values, dtype=float)).all()):
+            raise ValueError(f"Expected finite samples in {name}")
+    times = np.asarray(time_series)
+    loads = np.asarray(scaled_tension)
+    if (times.ndim != 1 or loads.ndim != 1 or not len(times) or len(times) != len(loads)
+            or not np.all(times[1:] > times[:-1])):
+        raise ValueError("Expected paired samples with strictly increasing time")
+    return times, loads
 
 
 class EfficientOutputWriterV2:
@@ -37,6 +66,7 @@ class EfficientOutputWriterV2:
             base_output_dir: Base directory for outputs
         """
         self.base_output_dir = Path(base_output_dir)
+        self._written = set()
         self.metadata_cache = {}
         self.metadata_index = {}
         self.file_metadata_mapping = []  # Maps files to metadata IDs
@@ -78,20 +108,12 @@ class EfficientOutputWriterV2:
             Dictionary with file information
         """
         
-        for name, values in (("time_series", time_series), ("scaled_tension", scaled_tension)):
-            if (not pd.api.types.is_list_like(values)
-                    or pd.api.types.infer_dtype(values, skipna=False) not in
-                    {"integer", "floating", "mixed-integer-float"}
-                    or not np.isfinite(np.asarray(values, dtype=float)).all()):
-                raise ValueError(f"Expected finite samples in {name}")
-        times = np.asarray(time_series)
-        if (not len(times) or len(times) != len(scaled_tension)
-                or not np.all(times[1:] > times[:-1])):
-            raise ValueError("Expected paired samples with strictly increasing time")
-        for name, factor in (("wind_factor", wind_factor), ("wave_factor", wave_factor)):
-            if (not isinstance(factor, Real) or isinstance(factor, bool)
-                    or not np.isfinite(factor) or factor < 0):
-                raise ValueError(f"Invalid {name}")
+        _validate_case(fc_number, strut_number)
+        key = (config_id, fc_number, strut_number)
+        if key in self._written:
+            raise ValueError(f"Duplicate load case {key}")
+        time_series, scaled_tension = _paired_samples(time_series, scaled_tension)
+        _validate_factors(wind_factor, wave_factor)
 
         # Keep a JSON-compatible key without rounding or ambiguous ID separators.
         metadata_key = json.dumps([float(wind_factor), float(wave_factor),
@@ -129,6 +151,7 @@ class EfficientOutputWriterV2:
         
         # Write to CSV
         tension_df.to_csv(tension_path, index=False)
+        self._written.add(key)
         
         # Add to file-metadata mapping
         self.file_metadata_mapping.append({
@@ -316,6 +339,8 @@ class EfficientDataReaderV2:
             keep_default_na=False, float_precision="round_trip",
         )
         self.metadata_dict = self.metadata_df.set_index('metadata_id').to_dict('index')
+        for row in self.metadata_dict.values():
+            _validate_factors(row["wind_factor"], row["wave_factor"])
         
         logger.info(f"Loaded {len(self.metadata_dict)} metadata entries")
     
@@ -332,8 +357,12 @@ class EfficientDataReaderV2:
         self.file_mapping = {}
         for _, row in self.mapping_df.iterrows():
             key = (row['config'], row['fc_number'], row['strut_number'])
+            _validate_case(row["fc_number"], row["strut_number"])
+            if key in self.file_mapping:
+                raise ValueError(f"Duplicate load case {key}")
             self.file_mapping[key] = {
                 'filename': row['filename'],
+                'data_points': row['data_points'],
                 'metadata_id': row['metadata_id']
             }
         
@@ -354,6 +383,7 @@ class EfficientDataReaderV2:
         Returns:
             DataFrame with all original columns reconstructed
         """
+        _validate_case(fc_number, strut_number)
         # Look up file and metadata
         key = (config_id, fc_number, strut_number)
         
@@ -371,6 +401,10 @@ class EfficientDataReaderV2:
         
         tension_df = pd.read_csv(tension_path, float_precision="round_trip")
         
+        if len(tension_df) != file_info["data_points"]:
+            raise ValueError(f"Unexpected sample count in {file_info['filename']}")
+        _paired_samples(tension_df["Time (s)"], tension_df["Scaled Tension (kN)"])
+
         # Get metadata
         if metadata_id not in self.metadata_dict:
             raise ValueError(f"Metadata ID {metadata_id} not found")
