@@ -625,10 +625,14 @@ def test_damaged_line_must_be_identified_and_inactive(removed):
 @pytest.mark.parametrize("removed", ["B ", "B", "\tB"])
 def test_removed_line_matches_padded_active_id(removed):
     case = dict(condition="damaged", case_id="m", basis_sha256="a",
-                active_lines=["A", "B "], removed_line=removed)
-    result = dict(metric(case), tensions_kn={"A": 500, "B ": 300})
+                active_lines=["A", "B "], removed_line=removed,
+                environment={"source": "synthetic"})
+    result = dict(metric(case), tensions_kn={"A": 500, "B ": 300}, offset_xy_m=[0, 1])
     out = assess_case(case, result, capacities_kn={"A": 1000, "B ": 1000},
                       limit={"ratio": 0.6, "source": "synthetic"})
+    report = render_report([case], {"m": out}, revision="00", date="2026-10-20")
+    assert "<td>m</td><td>NOT_EVALUATED</td>" in report
+    assert "<td>removed line still active</td>" in report
     assert out["status"] == "NOT_EVALUATED"
     assert out["reason"] == "removed line still active"
     assert out["utilisation"] is None

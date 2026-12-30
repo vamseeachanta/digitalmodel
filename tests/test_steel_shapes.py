@@ -108,17 +108,20 @@ def test_reject_invalid_dimensions(catalog, value):
 
 
 @pytest.mark.parametrize("family,area", [("HSS_RECT", 80), ("L", 30)])
-def test_area_uses_family_width_even_with_an_extra_flange(catalog, family, area):
+def test_area_uses_family_width_even_with_an_extra_flange(catalog, family, area, tmp_path):
     row = next(r for r in catalog["sections"] if r["family"] == family)
     # Synthetic solid limits are 10 x 6 = 60 and 5 x 5 = 25 square inches.
     row["dimensions"]["bf"] = 10
     valid_area = row["area"]
     row["area"] = area
+    path = tmp_path / "conflicting-widths.json"
+    path.write_text(json.dumps(catalog))
     with pytest.raises(ValueError, match="area"):
-        validate_catalog(catalog)
+        get_section_data(row["name"], catalog_path=path)
     row["dimensions"]["bf"] = 1
     row["area"] = valid_area
-    validate_catalog(catalog)
+    path.write_text(json.dumps(catalog))
+    assert get_section_data(row["name"], catalog_path=path)["area"] == valid_area
 
 
 @pytest.mark.parametrize("family", ["W", "S", "HP", "C", "L", "HSS_RECT"])

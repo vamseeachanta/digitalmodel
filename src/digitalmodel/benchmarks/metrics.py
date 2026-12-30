@@ -76,8 +76,9 @@ def compute_time_domain_stats(
 
     Raises
     ------
-    ValueError: If *signal* is empty or holds NaN or infinity.
-    TypeError: If *signal* is masked, complex, boolean, a time value or text.
+    ValueError
+        If *signal* is empty, contains a masked entry or has any value
+        outside the finite real domain.
     """
     signal = finite_values("signal", signal)
     if signal.size == 0:
@@ -228,8 +229,10 @@ def compare_frequency_domain(
 
     Raises
     ------
-    ValueError: If arrays are empty, nonfinite or shapes are incompatible.
-    TypeError: If an array is masked, complex, boolean, a time value or text.
+    ValueError
+        If the frequency grid is empty or not one-dimensional, the arrays
+        have different shapes, only one phase array is supplied, or any
+        entry is masked or outside the finite real domain.
     """
     frequency_hz = finite_values("frequency_hz", frequency_hz)
     rao_reference = finite_values("rao_reference", rao_reference)
