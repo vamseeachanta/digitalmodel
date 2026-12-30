@@ -38,6 +38,9 @@ def _copy_index(index: pd.Index) -> pd.Index:
     # RangeIndex.copy(deep=True) still shares the cached NumPy values.
     if isinstance(index, pd.RangeIndex):
         return pd.RangeIndex(index.start, index.stop, index.step, name=index.name)
+    if isinstance(index, pd.CategoricalIndex):
+        # A deep copy separates the codes but still shares the category labels.
+        return index.rename_categories(_copy_index(index.categories))
     return index.copy(deep=True)
 
 
