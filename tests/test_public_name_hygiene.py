@@ -26,6 +26,9 @@ RESTRICTED_HASHES = frozenset({
     "28e5a4ee543a9b61f2fd66b86982d883772021ee993211a145177a5e9b797f43",
     "283b78411df2113a33488285d63db0fe42e2048fdc57db3244112b72ecc79469",
     "59c28daef7df40a3ad997fe277e272b53bce9fd3086728a31a70c43c66e6ca37",
+    # At the base of #3516 (d34bda5cf18d), find the path for blob 39fe7a8abeb3.
+    # SHA-256 of WORDS.findall(basename.lower())[5] gives the digest below.
+    # Line 352 of scripts/consolidate_docs_log.txt contains that same basename.
     "c8ca92e73d0e9f249c3283cff8ef16d8d45da8f36cf289fd585b903f7cd5e7cb",
 })
 # Only compound names accept joining; unrelated symbol parts stay separate.
