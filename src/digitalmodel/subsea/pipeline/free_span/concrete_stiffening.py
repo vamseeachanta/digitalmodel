@@ -15,11 +15,11 @@ Equations (values and locators only):
   1.0 m and concrete thickness at most 150 mm.
 
 Where CSF enters F105: the approximate natural frequency and critical buckling
-load of Sec. 6.7.2 and the unit stress amplitude of Sec. 6.7.4 and 6.7.5. This
+load of Sec. 6.7.2 and the unit stress amplitude of Sec. 6.7.4 and 6.7.5
+(clause locators assumed). This
 module only computes CSF. ``PipeSpanInput.concrete_stiffness_factor`` applies it
-as an opt-in (default 0). Sec. 6.2.3 states that the positive effect
-of the coating on stiffness is normally disregarded, and Sec. 6.2.5 requires the
-field-joint bending stresses to be accounted for when it is used.
+as an opt-in (default 0). Check field-joint bending when taking credit for
+concrete stiffness (Sec. 6.2.5 assumed pending verification).
 
 Units: SI (m, Pa, N m2). Every input is a caller input; nothing is defaulted.
 """
@@ -43,8 +43,8 @@ FIELD_JOINT_LENGTH_RANGE_M = (0.5, 1.0)  # Sec. 6.2.5 validity
 NOTES = (
     f"{STANDARD} Sec. 6.2.3: the positive effect of the coating on stiffness and "
     "strength is normally disregarded",
-    f"{STANDARD} Sec. 6.2.5: when the stiffening is used, the increased bending "
-    "stresses at the field joints must also be accounted for",
+    f"{STANDARD} Sec. 6.2.5 assumed pending verification. Check increased bending "
+    "stresses at the field joints when using stiffening",
     f"{STANDARD} Sec. 6.2.7: EI_conc is the initial, uncracked stiffness",
 )
 
@@ -86,7 +86,8 @@ def concrete_stiffness_factor(
     ``concrete_inner_diameter_m`` is the diameter the concrete sits on (steel OD
     plus any corrosion coating). ``corrosion_coating`` is ``"asphalt"`` or
     ``"pp_pe"``. Joint lengths are optional; when omitted, those validity
-    conditions are reported as not checked.
+    conditions are reported as not checked. ``within_validity`` is None for an
+    incomplete check unless a known violation makes it False.
     """
     od = _positive("steel_od_m", steel_od_m)
     wt = _positive("steel_wt_m", steel_wt_m)
@@ -108,7 +109,7 @@ def concrete_stiffness_factor(
     csf = kc * (ei_conc / ei_steel) ** CSF_EXPONENT
 
     warnings: list[str] = []
-    valid = True
+    valid = None if pipe_joint_length_m is None or field_joint_length_m is None else True
     if t_conc > MAX_CONCRETE_THICKNESS_M:
         valid = False
         warnings.append(f"concrete thickness {t_conc * 1000:.3f} mm exceeds 150 mm: "

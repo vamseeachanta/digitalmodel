@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.validate import finite, positive
+
 __all__ = [
     "force_coefficient",
     "wind_yaw_coefficient",
@@ -47,35 +49,37 @@ __all__ = [
 
 def force_coefficient(drag_coefficient: float, density: float, area: float) -> float:
     """``c = 1/2 C rho A`` (force per speed squared)."""
-    return 0.5 * drag_coefficient * density * area
+    return 0.5 * finite("drag_coefficient", drag_coefficient) * positive("density", density) * positive("area", area)
 
 
 def wind_yaw_coefficient(drag_coefficient: float, density: float, lateral_area: float, length: float) -> float:
     """``c = 1/2 C rho A_L L`` (moment per speed squared)."""
-    return 0.5 * drag_coefficient * density * lateral_area * length
+    return force_coefficient(drag_coefficient, density, lateral_area) * positive("length", length)
 
 
 def current_force_coefficient(drag_coefficient: float, density: float, length: float, draft: float) -> float:
     """``c = 1/2 C rho L T``."""
-    return 0.5 * drag_coefficient * density * length * draft
+    area = positive("length", length) * positive("draft", draft)
+    return force_coefficient(drag_coefficient, density, area)
 
 
 def current_yaw_coefficient(drag_coefficient: float, density: float, length: float, draft: float) -> float:
     """``c = 1/2 C rho L^2 T``."""
-    return 0.5 * drag_coefficient * density * length**2 * draft
+    return current_force_coefficient(drag_coefficient, density, length, draft) * length
 
 
 def heading_force_coefficients(density: float, area: float, drag_coefficient: float,
                                heading_deg: float) -> tuple[float, float]:
     """``(1/2 rho A C cos(beta), 1/2 rho A C sin(beta))`` for heading ``beta`` in degrees."""
-    q = 0.5 * density * area * drag_coefficient
-    beta = math.radians(heading_deg)
+    q = force_coefficient(drag_coefficient, density, area)
+    beta = math.radians(finite("heading_deg", heading_deg))
     return q * math.cos(beta), q * math.sin(beta)
 
 
 def lever_moment(force: float, point_height: float, axis_height: float) -> float:
     """Moment ``F (z_c - z_g)`` of a force at ``z_c`` about an axis at ``z_g``."""
-    return force * (point_height - axis_height)
+    lever = finite("point_height", point_height) - finite("axis_height", axis_height)
+    return finite("force", force) * lever
 
 
 def offset_yaw_moment(force_x: float, force_y: float, longitudinal_offset: float,
@@ -87,15 +91,20 @@ def offset_yaw_moment(force_x: float, force_y: float, longitudinal_offset: float
     ``transverse_offset`` ``y`` to port of the centreline. Positive ``N`` turns
     the bow to port. A force along the line through midships gives zero.
     """
-    return longitudinal_offset * force_y - transverse_offset * force_x
+    x = finite("longitudinal_offset", longitudinal_offset)
+    y = finite("transverse_offset", transverse_offset)
+    return x * finite("force_y", force_y) - y * finite("force_x", force_x)
 
 
 def radii_of_gyration(beam: float, length: float, roll_ratio: float = 0.34,
                       pitch_ratio: float = 0.25, yaw_ratio: float = 0.26) -> tuple[float, float, float]:
     """Estimated ``(k_xx, k_yy, k_zz) = (a B, b L, c L)``."""
-    return roll_ratio * beam, pitch_ratio * length, yaw_ratio * length
+    length = positive("length", length)
+    return (positive("roll_ratio", roll_ratio) * positive("beam", beam),
+            positive("pitch_ratio", pitch_ratio) * length,
+            positive("yaw_ratio", yaw_ratio) * length)
 
 
 def mass_moment_of_inertia(mass: float, radius_of_gyration: float) -> float:
     """``I = k^2 m``."""
-    return radius_of_gyration * radius_of_gyration * mass
+    return positive("radius_of_gyration", radius_of_gyration)**2 * positive("mass", mass)

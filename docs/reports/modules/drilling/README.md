@@ -1,6 +1,6 @@
 # Drilling module analysis
 
-[index.html](index.html) — Casing seats, static kick tolerance, maximum anticipated surface pressure (MASP) and annular hydraulics
+[index.html](index.html) — Casing seats, static kick tolerance, maximum anticipated surface pressure (MASP), annular hydraulics, pump output and bottoms-up, swab and surge, primary cementing
 
 Rebuild from the repository root in the test environment. Save the input YAML at the path shown below.
 

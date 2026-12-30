@@ -1543,6 +1543,15 @@ def test_report_records_revision_y_and_f49_to_f51():
         assert marker in page
 
 
+def test_anchor_table_limits_hard_group_and_qualifies_source():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    section = page.split("<h3>Drag anchors and suction caissons")[1].split("Table 4ah.")[0]
+    assert "Eq. 7-2 and Table 7.5-1" in section and "assumed" in section
+    assert "The hard group (assumed: sand or very stiff to hard clay)" in section
+    assert "The hard group covers" not in section
+    assert "hard group (API key stiff_clay) [kN]</td><td>933.692" in section
+
+
 def assert_spudcan_oracle(data):
     """Revision AB: Hu (2015) Eq. 5 at zero sand thickness and the circular-plate sand pressure."""
     sp = data["spudcan"]
