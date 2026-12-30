@@ -19,6 +19,13 @@ CURVE = PowerLawSNCurve("synthetic", 1e12, 3)
 BLOCK = np.array([[100., 0., 800_000.]])
 
 
+def _invalid_curve(field, value):
+    # Exercise validation in the consumer even when the constructor rejects the input.
+    curve = PowerLawSNCurve("bad", 1e12, 3)
+    setattr(curve, field, value)
+    return curve
+
+
 @pytest.mark.parametrize("cycles", [None, []])
 def test_malformed_cycle_table(cycles):
     with pytest.raises(ValueError, match="cycle"):
@@ -103,7 +110,7 @@ def test_no_evidence_is_not_a_pass(payload):
 @pytest.mark.parametrize("bad", [
     {"damage": -1}, {"damage": False}, {"damage": "0"}, {"dff": 0},
     {"design_life_years": -1}, {"life_years": -10}, {"scf": 0}, {"A": -1},
-    {"sn_curve": PowerLawSNCurve("bad", 1e12, 3, cutoff_cycles=0)},
+    {"sn_curve": _invalid_curve("cutoff_cycles", 0)},
     {"m": 0}, {"fatigue_limit": math.nan},
     {"histogram": [{"range": 100, "count": -4}]},
     {"histogram": [{"range": True, "count": 10}]},
@@ -129,8 +136,8 @@ def test_bad_probability(pf):
 @pytest.mark.parametrize("function", [failure_probability, monte_carlo_fatigue, sensitivity_analysis])
 @pytest.mark.parametrize("bad", [
     {"stress_range": 0}, {"design_life": math.nan}, {"cov_stress": -1},
-    {"cov_sn": math.nan}, {"sn_curve": PowerLawSNCurve("bad", -1, 3)},
-    {"sn_curve": PowerLawSNCurve("bad", 1e12, 0)},
+    {"cov_sn": math.nan}, {"sn_curve": _invalid_curve("A", -1)},
+    {"sn_curve": _invalid_curve("m", 0)},
 ])
 def test_invalid_lognormal_parameters(function, bad):
     args = {"sn_curve": CURVE, "stress_range": 100, "design_life": 1e6, **bad}

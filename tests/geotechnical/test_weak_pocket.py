@@ -178,3 +178,23 @@ def test_missing_layer_strength_is_unresolved():
     assert result.status == 'unresolved'
     assert 'layers[1].top_su_kpa' in result.missing_inputs
     assert result.cases == ()
+
+
+def test_decimal_preload_reaches_peak_and_recovers():
+    # 6.34 * 36 * 120 kN. The pocket recovers when 0.5 * (52 + 5*(z-2)) = 36.
+    result = screen(layers=(CohesiveLayer("upper", 0, 2, 0, 36),
+                            CohesiveLayer("lower", 2, 12, 52, 102)),
+                    pocket=WeakPocket("lower", (0.5,), 2, 10, 75),
+                    area_m2=120, preload_kn=27388.8)
+    preload = result.cases[0].reactions[0]
+    assert preload.reduced_penetration_m == pytest.approx(6)
+    assert preload.load_reaches_drop
+    assert preload.drop.duration_s == pytest.approx(40)
+
+
+def test_equal_boundary_strengths_do_not_trigger_drop():
+    # 0.75 * 60 = 45 kPa on both sides of the interface.
+    result = screen(layers=(CohesiveLayer("upper", 0, 2, 0, 45),
+                            CohesiveLayer("lower", 2, 12, 60, 110)),
+                    pocket=WeakPocket("lower", (0.75, 0.5), 2, 10, 75), area_m2=120)
+    assert result.first_flag_factor == 0.5

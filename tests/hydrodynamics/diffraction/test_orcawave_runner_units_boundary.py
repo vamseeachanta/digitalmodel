@@ -151,3 +151,75 @@ class TestFrequencyHandlingUnchanged:
         # 0.10, 0.20, 0.30 Hz -> ascending rad/s
         assert np.all(np.diff(values) > 0)
         assert np.allclose(values, 2 * np.pi * np.array([0.10, 0.20, 0.30]))
+
+
+@pytest.mark.parametrize("field,shape", [
+    ("frequencies", (3, 1)), ("headings", (1, 2)), ("headings", (0,)),
+    ("addedMass", (4, 6, 6)), ("addedMass", (3, 6, 5)),
+    ("damping", (2, 6, 6)), ("damping", (3, 12, 12)),
+    ("displacementRAOs", (3, 2, 6)), ("displacementRAOs", (2, 4, 6)),
+    ("displacementRAOs", (2, 3, 7)), ("displacementRAOs", (2, 3, 5)),
+])
+def test_reject_unfamiliar_layout(field, shape):
+    native = _fake_diffraction()
+    setattr(native, field, np.ones(shape))
+    with pytest.raises(ValueError, match=field):
+        _runner()._build_results_from_object(native, [])
+
+
+@pytest.mark.parametrize("field", [
+    "frequencies", "headings", "addedMass", "damping", "displacementRAOs",
+])
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2020-01-01"), 1j, "bad",
+])
+def test_reject_invalid_array_cell(field, bad):
+    native = _fake_diffraction()
+    array = getattr(native, field).real.astype(object)
+    array.flat[-1] = bad
+    setattr(native, field, array)
+    with pytest.raises(ValueError, match=field):
+        _runner()._build_results_from_object(native, [])
+
+
+def test_reject_missing_response_column():
+    native = _fake_diffraction()
+    native.displacementRAOs[:, :, 0] = complex(1, np.nan)
+    with pytest.raises(ValueError, match="displacementRAOs"):
+        _runner()._build_results_from_object(native, [])
+
+
+@pytest.mark.parametrize("populate_live", [True, False])
+def test_refuse_extra_response_column_on_read(tmp_path, populate_live):
+    native = _fake_diffraction()
+    native.headings = native.headings.astype(np.int32)
+    native.displacementRAOs = np.zeros((2, 3, 7), dtype=complex)
+    if not populate_live:
+        saved = native.frequencies
+        native.frequencies = []
+        native.LoadResults = lambda path: setattr(native, "frequencies", saved)
+    with pytest.raises(ValueError, match="displacementRAOs"):
+        _runner()._diffraction_to_results(native, tmp_path / "a.owr", tmp_path / "a.yml")
+
+
+@pytest.mark.parametrize("bad", [np.int32(0), -0.1])
+def test_reject_nonpositive_frequency(bad):
+    native = _fake_diffraction()
+    native.frequencies[0] = bad
+    with pytest.raises(ValueError, match="frequencies"):
+        _runner()._build_results_from_object(native, [])
+
+
+@pytest.mark.parametrize("files", [None, "a.owr", [False], [" "], ["a\0b"]])
+def test_reject_invalid_source_files(files):
+    with pytest.raises(ValueError, match="source_files"):
+        _runner()._build_results_from_object(_fake_diffraction(), files)
+
+
+@pytest.mark.parametrize("field", ["owr_path", "data_file"])
+def test_reject_missing_result_path(field, tmp_path):
+    paths = dict(owr_path=tmp_path / "a.owr", data_file=tmp_path / "a.dat")
+    paths[field] = None
+    with pytest.raises(ValueError, match=field):
+        _runner()._diffraction_to_results(_fake_diffraction(), **paths)
