@@ -67,6 +67,8 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "fpso_mooring_full": [],
     "viv_analysis": [{"id": "DNV-RP-F105", "edition": "2017-06"},
                      {"id": "DNV-RP-C205", "edition": "2010-10"}],
+    # DNV archive identifier DNV-RP-H103:201402. The exponential persistence
+    # model is a screening assumption, not a verified clause requirement.
     "weather_window": [{"id": "DNV-OS-H101", "edition": "2011-10"},
                        {"id": "DNV-RP-H103", "edition": "2014-02"}],
     "mudmat_bearing_capacity": [
