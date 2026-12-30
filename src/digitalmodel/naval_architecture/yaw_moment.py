@@ -19,6 +19,8 @@ from typing import Any, Iterable
 
 import yaml
 
+from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.common.workflow_inputs import numeric_sequence
 from digitalmodel.naval_architecture.maneuverability import rudder_normal_force
 
 KNOT_TO_M_PER_S = 0.514444
@@ -86,13 +88,6 @@ class YawMomentInput:
     raw: dict[str, Any]
 
 
-def _validate_finite(name: str, value: float) -> float:
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite, got {value}")
-    return value
-
-
 def behind_hull_flag(rudder: dict) -> bool:
     """Read ``rudder.behind_hull`` as a YAML boolean; default true when absent.
 
@@ -102,20 +97,6 @@ def behind_hull_flag(rudder: dict) -> bool:
     value = rudder.get("behind_hull", True)
     if not isinstance(value, bool):
         raise ValueError(f"rudder.behind_hull must be true or false, got {value!r}")
-    return value
-
-
-def _validate_positive(name: str, value: float) -> float:
-    value = _validate_finite(name, value)
-    if value <= 0:
-        raise ValueError(f"{name} must be > 0, got {value}")
-    return value
-
-
-def _validate_nonnegative(name: str, value: float) -> float:
-    value = _validate_finite(name, value)
-    if value < 0:
-        raise ValueError(f"{name} must be >= 0, got {value}")
     return value
 
 
@@ -133,19 +114,23 @@ def rudder_yaw_moment(
     """Calculate preliminary rudder-induced yaw moment about CG.
 
     Positive axes convention is ``+x`` forward, ``+y`` port, ``+z`` up, and
-    positive yaw moment turns the bow to port. The existing maneuverability
-    helper returns a signed scalar rudder normal force, so this wrapper makes
-    the scalar-to-transverse direction mapping explicit.
+    positive yaw moment turns the bow to port. Project the signed normal
+    force onto +y with cos(rudder angle) for ``port`` or its negative for
+    ``starboard``, then multiply by the signed longitudinal arm.
+
+    Numeric inputs are finite real scalars. Speed is nonnegative, density,
+    area and span are positive, and angle and arm may have either sign.
+    ``behind_hull`` is a Python bool.
     """
 
-    velocity_m_s = _validate_nonnegative("velocity_m_s", velocity_m_s)
-    rho_kg_m3 = _validate_positive("rho_kg_m3", rho_kg_m3)
-    rudder_area_m2 = _validate_positive("rudder_area_m2", rudder_area_m2)
-    rudder_span_m = _validate_positive("rudder_span_m", rudder_span_m)
-    rudder_angle_deg = _validate_finite("rudder_angle_deg", rudder_angle_deg)
-    x_rudder_from_cg_m = _validate_finite(
-        "x_rudder_from_cg_m", x_rudder_from_cg_m
-    )
+    velocity_m_s = non_negative("velocity_m_s", velocity_m_s)
+    rho_kg_m3 = positive("rho_kg_m3", rho_kg_m3)
+    rudder_area_m2 = positive("rudder_area_m2", rudder_area_m2)
+    rudder_span_m = positive("rudder_span_m", rudder_span_m)
+    rudder_angle_deg = finite("rudder_angle_deg", rudder_angle_deg)
+    x_rudder_from_cg_m = finite("x_rudder_from_cg_m", x_rudder_from_cg_m)
+    if not isinstance(behind_hull, bool):
+        raise ValueError(f"behind_hull must be true or false, got {behind_hull!r}")
     if positive_force_direction not in SUPPORTED_FORCE_DIRECTIONS:
         raise ValueError(
             "positive_force_direction must be 'port' or 'starboard', "
@@ -165,6 +150,7 @@ def rudder_yaw_moment(
         if positive_force_direction == "port"
         else -scalar_normal_force_N
     )
+    transverse_force_N *= math.cos(math.radians(rudder_angle_deg))
     yaw_moment_Nm = x_rudder_from_cg_m * transverse_force_N
     return YawMomentResult(
         scalar_normal_force_N=scalar_normal_force_N,
@@ -240,7 +226,11 @@ def load_yaw_moment_input(path: str | Path) -> YawMomentInput:
 
 
 def validate_yaw_moment_input(payload: dict[str, Any]) -> YawMomentInput:
-    """Validate the documented yaw-moment input contract."""
+    """Validate a yaw sweep mapping with the scalar domains of rudder_yaw_moment.
+
+    Speeds (kn or m/s) and angles (degrees) are nonempty one-dimensional
+    sequences of finite reals. Speeds must be nonnegative.
+    """
 
     if not isinstance(payload, dict):
         raise ValueError("yaw moment input must be a YAML mapping")
@@ -269,7 +259,10 @@ def validate_yaw_moment_input(payload: dict[str, Any]) -> YawMomentInput:
 
     speeds = sweep["speeds"]
     speed_units = speeds.get("units")
-    speed_values = [_validate_nonnegative("speed", v) for v in speeds["values"]]
+    speed_values = [
+        non_negative("speed", v)
+        for v in numeric_sequence("speed", speeds["values"])
+    ]
     if speed_units == "kn":
         speeds_kn = speed_values
         speeds_m_s = [v * KNOT_TO_M_PER_S for v in speed_values]
@@ -301,21 +294,14 @@ def validate_yaw_moment_input(payload: dict[str, Any]) -> YawMomentInput:
         case_id=case_id,
         case_description=str(case.get("description", "")),
         vessel=dict(payload.get("vessel", {})),
-        rudder_area_m2=_validate_positive("rudder.area_m2", rudder["area_m2"]),
-        rudder_span_m=_validate_positive("rudder.span_m", rudder["span_m"]),
-        x_rudder_from_cg_m=_validate_finite(
-            "rudder.x_from_cg_m", rudder["x_from_cg_m"]
-        ),
+        rudder_area_m2=positive("rudder.area_m2", rudder["area_m2"]),
+        rudder_span_m=positive("rudder.span_m", rudder["span_m"]),
+        x_rudder_from_cg_m=finite("rudder.x_from_cg_m", rudder["x_from_cg_m"]),
         behind_hull=behind_hull_flag(rudder),
-        rho_kg_m3=_validate_positive(
-            "environment.rho_kg_m3", environment["rho_kg_m3"]
-        ),
+        rho_kg_m3=positive("environment.rho_kg_m3", environment["rho_kg_m3"]),
         speeds_m_s=speeds_m_s,
         speeds_kn=speeds_kn,
-        rudder_angles_deg=[
-            _validate_finite("rudder_angle_deg", value)
-            for value in sweep["rudder_angles_deg"]
-        ],
+        rudder_angles_deg=numeric_sequence("rudder_angle_deg", sweep["rudder_angles_deg"]),
         positive_force_direction=positive_force_direction,
         output_directory=str(outputs.get("directory", "results/yaw_moment")),
         table_formats=table_formats,

@@ -54,12 +54,11 @@ a parameter (default 10 yr) rather than a hard-coded code citation.
 
 from __future__ import annotations
 
-import datetime as _dt
 import math
 import re
 from collections.abc import Set
 from dataclasses import asdict, dataclass, field
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from typing import Any, Mapping, Optional, Sequence
 
@@ -212,20 +211,19 @@ class RBIScreeningResult:
         return out
 
 
-def _pof_edges(name: str, edges: Sequence[float]) -> tuple[float, ...]:
-    values = tuple(_v.non_negative(f"{name}[{i}]", v) for i, v in enumerate(edges))
-    if len(values) != 4 or any(a <= b for a, b in zip(values, values[1:])):
-        raise ValueError(f"{name} requires four strictly descending edges")
+def _pof_edges(name: str, edges: Sequence[float]) -> tuple[Fraction, ...]:
+    if getattr(edges, "ndim", 1) != 1:
+        raise ValueError(f"{name} requires a one-dimensional sequence")
+    values = exact_edges(name, edges)
+    if len(values) != 4 or values[-1] < 0 or any(a <= b for a, b in zip(values, values[1:])):
+        raise ValueError(f"{name} requires four nonnegative strictly descending edges")
     return values
 
 
-def _band_descending(value: float, reference: float, edges: Sequence[float]) -> int:
+def _band_descending(ratio: Fraction, edges: Sequence[Fraction]) -> int:
     """Compare decimal input ratios without moving equality across an edge."""
-    if math.isinf(value):  # unbounded life at a demonstrated zero rate
-        return 1
-    ratio = Fraction(str(value)) / Fraction(str(reference))
     for i, edge in enumerate(edges):
-        if ratio >= Fraction(str(edge)):
+        if ratio >= edge:
             return i + 1
     return len(edges) + 1
 
@@ -286,13 +284,19 @@ def pof_category(
     :func:`screen_component` carries it as ``pof_basis`` (#3279 A37).
     """
     if rsf is not None:
-        rsf = _v.in_range("rsf", rsf, 0, 1)
+        rsf = exact_value("rsf", rsf)
+        if not 0 <= rsf <= 1:
+            raise ValueError("rsf must be in [0, 1]")
     if rsf_a is not None:
-        rsf_a = _v.in_range("rsf_a", rsf_a, 0, 1, low_inclusive=False)
+        rsf_a = exact_value("rsf_a", rsf_a)
+        if not 0 < rsf_a <= 1:
+            raise ValueError("rsf_a must be in (0, 1]")
     life_edges = _pof_edges("life_ratio_edges", params.life_ratio_edges)
     strength_edges = _pof_edges("rsf_margin_edges", params.rsf_margin_edges)
     if corrosion_rate_mm_yr is not None:
-        corrosion_rate_mm_yr = _v.non_negative("corrosion_rate_mm_yr", corrosion_rate_mm_yr)
+        corrosion_rate_mm_yr = exact_value("corrosion_rate_mm_yr", corrosion_rate_mm_yr)
+        if corrosion_rate_mm_yr < 0:
+            raise ValueError("corrosion_rate_mm_yr must be nonnegative")
     subscores: dict[str, Optional[int]] = {
         "rsf_margin": None,
         "life_ratio": None,
@@ -302,14 +306,18 @@ def pof_category(
     if rsf is not None:
         if rsf_a is None:
             raise ValueError("rsf_a must be positive when rsf is supplied")
-        subscores["rsf_margin"] = _band_descending(rsf, rsf_a, strength_edges)
+        subscores["rsf_margin"] = _band_descending(rsf / rsf_a, strength_edges)
 
     if remaining_life_yr is not None:
-        reference = _v.positive("reference_interval_yr", params.reference_interval_yr)
+        reference = exact_value("reference_interval_yr", params.reference_interval_yr)
+        if reference <= 0:
+            raise ValueError("reference_interval_yr must be positive")
         life = _v.real("remaining_life_yr", remaining_life_yr)
         if math.isnan(life) or life < 0 or (math.isinf(life) and corrosion_rate_mm_yr != 0):
             raise ValueError("remaining_life_yr must be nonnegative and finite unless rate is zero")
-        subscores["life_ratio"] = _band_descending(life, reference, life_edges)
+        subscores["life_ratio"] = 1 if math.isinf(life) else _band_descending(
+            exact_value("remaining_life_yr", remaining_life_yr) / reference, life_edges
+        )
 
     base_scores = [s for s in (subscores["rsf_margin"], subscores["life_ratio"]) if s]
     if not base_scores:
@@ -322,7 +330,9 @@ def pof_category(
     # None, not 0); an invalid rate is rejected rather than read as "low".
     bump: Optional[int] = None
     if corrosion_rate_mm_yr is not None:
-        threshold = _v.non_negative("high_corrosion_rate_mm_yr", params.high_corrosion_rate_mm_yr)
+        threshold = exact_value("high_corrosion_rate_mm_yr", params.high_corrosion_rate_mm_yr)
+        if threshold < 0:
+            raise ValueError("high_corrosion_rate_mm_yr must be nonnegative")
         bump = int(corrosion_rate_mm_yr >= threshold)
     subscores["corrosion_trend_bump"] = bump
     return min(5, category + (bump or 0)), subscores
@@ -368,6 +378,11 @@ def exact_edges(name: str, edges: object) -> tuple[Fraction, ...]:
     """Read ordered numeric cutoffs without treating bytes or keys as values."""
     if isinstance(edges, (str, bytes, bytearray, Mapping, Set)):
         raise ValueError(f"{name} must be an ordered sequence of numbers")
+    # Iterating a DataFrame yields its column labels, not its cells, so a
+    # headerless threshold table would supply 0, 1, 2, ... as edges. Refuse
+    # any table or array that is not one-dimensional before iterating it.
+    if isinstance(edges, pd.DataFrame) or getattr(edges, "ndim", 1) != 1:
+        raise ValueError(f"{name} must be a one-dimensional sequence of numbers")
     try:
         return tuple(exact_value(name, edge) for edge in edges)
     except TypeError as exc:
@@ -452,6 +467,11 @@ def screen_component(
     # None remaining life (zero corrosion rate) => effectively unbounded.
     remaining_life = plan.remaining_life_years
     life_for_pof = float("inf") if remaining_life is None else remaining_life
+    if remaining_life is not None and remaining_life > 0:
+        # Keep the planner's interval. Compare the unrounded wall/rate ratio
+        # at PoF edges, e.g. (10.700 - 10.000) / 0.07 is exactly 10 years.
+        margin = exact_value("current_mm", current_mm) - exact_value("required_mm", required_mm)
+        life_for_pof = margin / exact_value("corrosion_rate_mm_yr", corrosion_rate_mm_yr)
 
     pof, subscores = pof_category(
         rsf=rsf,
@@ -519,11 +539,11 @@ def screen_ffs_result(
     interval is then an RBI estimate only and must not be used for scheduling.
     """
     withheld = _source_gaps(result)
-    mm = 25.4
+    mm = Fraction("25.4")
     current_in = _v.positive("t_measured_min_in", result.t_measured_min_in)
     required_in = _v.positive("t_min_in", result.t_min_in)
-    current_mm = current_in * mm
-    required_mm = required_in * mm
+    current_mm = exact_value("t_measured_min_in", result.t_measured_min_in) * mm
+    required_mm = exact_value("t_min_in", result.t_min_in) * mm
     allowance_mm = current_mm - required_mm
 
     if corrosion_rate_in_per_yr is not None:
@@ -568,8 +588,8 @@ def screen_ffs_result(
                     raise ValueError("remaining_life_yr conflicts with recorded corrosion rate")
                 rate_mm_yr = recorded_rate * mm
             else:
-                rate_mm_yr = allowance_mm / life
-            if rate_mm_yr == 0.0:
+                rate_mm_yr = allowance_mm / exact_value("remaining_life_yr", result.remaining_life_yr)
+            if float(rate_mm_yr) == 0.0:
                 raise ValueError("remaining_life_yr implies an unrepresentable positive rate")
         else:
             raise ValueError("remaining_life_yr is inconsistent with the remaining wall allowance")
@@ -580,10 +600,14 @@ def screen_ffs_result(
         current_mm=current_mm,
         required_mm=required_mm,
         corrosion_rate_mm_yr=rate_mm_yr,
-        rsf=_v.finite("rsf", result.rsf),
-        rsf_a=_v.finite("rsf_a", result.rsf_a),
+        rsf=exact_value("rsf", result.rsf),
+        rsf_a=exact_value("rsf_a", result.rsf_a),
         params=params,
     )
+    # Keep the FFS record's numeric fields serializable after exact comparisons.
+    for key in ("current_mm", "required_mm", "corrosion_rate_mm_yr", "rsf", "rsf_a"):
+        if screened.inputs[key] is not None:
+            screened.inputs[key] = float(screened.inputs[key])
     screened.inputs["source_verdict"] = result.verdict
     screened.inputs["source_sufficiency_status"] = result.sufficiency_status
     if withheld:
@@ -643,16 +667,29 @@ _REGISTER_MEASURES = ("measured_avg_wt_mm", "min_required_wt_mm", "corrosion_rat
 _DECIMAL_TEXT = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
 
 
-def _register_measure(name: str, value: object) -> float:
-    """Read one register measurement: a real scalar or plain decimal text.
-
-    Text is parsed only when it is a plain decimal number; every value is then
-    checked by ``validate.finite``, which refuses bools, NaN, None, temporal
-    and complex values. Sign limits are left to :func:`screen_component`.
-    """
+def _register_measure(name: str, value: object) -> Fraction:
+    """Keep decimal CSV values exact until the screening comparisons."""
     if isinstance(value, str) and _DECIMAL_TEXT.fullmatch(value.strip()):
-        value = float(value.strip())
-    return _v.finite(name, value)
+        try:
+            value = Decimal(value.strip())
+        except InvalidOperation as exc:
+            raise ValueError(f"{name} is outside the decimal range") from exc
+    number = _v.finite(name, value)
+    if number == 0 and value != 0:
+        raise ValueError(f"{name} is too small to represent")
+    return exact_value(name, value)
+
+
+def _check_columns(frame: pd.DataFrame, name: str, required: tuple[str, ...],
+                   optional: tuple[str, ...] = ()) -> None:
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        raise ValueError(f"{name} has no rows")
+    missing = sorted(set(required) - set(frame.columns))
+    if missing:
+        raise ValueError(f"{name} missing columns {missing}")
+    repeated = sorted(set(frame.columns[frame.columns.duplicated()]) & set(required + optional))
+    if repeated:
+        raise ValueError(f"{name} repeats columns {repeated}")
 
 
 def rbi_rank_register(
@@ -683,14 +720,8 @@ def rbi_rank_register(
     interval, sorted most-critical first (risk score desc, remaining life
     asc). This is the "risk prioritization" phase-3 feed of the RBI cycle.
     """
-    if register_df.empty:
-        raise ValueError("register has no rows")
-    used = ("component", "joint_id", "scan_location", *_REGISTER_MEASURES)
-    repeated = sorted({str(c) for c in register_df.columns[register_df.columns.duplicated()]}
-                      & set(used))
-    if repeated:
-        # to_dict keeps only one of each repeated column, so the register is ambiguous.
-        raise ValueError(f"register repeats columns {repeated}")
+    _check_columns(register_df, "register", ("joint_id", *_REGISTER_MEASURES),
+                   ("component", "scan_location"))
     ids = register_df["joint_id"].astype("string").str.strip().str.lower()
     if ids.isna().any() or ids.isin(["", "nan", "none"]).any():
         raise ValueError("register requires a joint_id for each scan")
@@ -724,7 +755,7 @@ def rbi_rank_register(
                 "joint_id": joint,
                 "scan_location": rec.get("scan_location"),
                 "remaining_life_yr": res.inputs["remaining_life_yr"],
-                "corrosion_rate_mm_yr": rate,
+                "corrosion_rate_mm_yr": float(rate),
                 "pof_category": res.pof_category,
                 "cof_category": res.cof_category,
                 "cof_class": res.cof_class,
@@ -752,34 +783,37 @@ def summarize_ranking(ranked_df: pd.DataFrame) -> dict[str, Any]:
     summary drops straight into an RBI programme document.
 
     Raises ValueError when a row lacks a joint identifier, a known risk band, or
-    a finite interval or score: pandas would skip it and the totals would look
-    complete (#2334). Numbers may be real scalars or numeric text; bools,
+    a finite nonnegative interval, or when a score cannot be the product of
+    the supplied categories (#2334). Numbers may be real scalars or numeric text; bools,
     datetimes, timedeltas and complex values are refused.
     """
+    required = ("joint_id", "risk_band", "recommended_interval_yr", "risk_score", "pof_category")
+    _check_columns(ranked_df, "ranking", required, ("cof_category",))
     ids = ranked_df["joint_id"].astype("string").str.strip().str.lower()
-    raw = ranked_df[["recommended_interval_yr", "risk_score", "pof_category"]]
-    # pd.to_numeric turns datetimes and timedeltas into nanosecond counts.
-    temporal = [c for c in raw.columns if raw[c].dtype.kind in "mMc"]
-    if temporal:
-        raise ValueError(f"ranking requires numeric, not temporal or complex, {temporal}")
-    hidden = raw.astype(object).map(
-        lambda x: isinstance(x, (_dt.date, _dt.timedelta, np.datetime64, np.timedelta64, complex))
-    )
-    numbers = raw.apply(pd.to_numeric, errors="coerce")
+    bad = ids.isna() | ids.isin(["", "nan", "none"]) | ~ranked_df["risk_band"].isin(RISK_BANDS)
+    # Scores come from a 5 x 5 matrix. Even without the optional CoF column,
+    # a score must be the PoF times a whole consequence category from 1 to 5.
+    rows = []
+    columns = ["pof_category", "risk_score", "recommended_interval_yr"]
+    if "cof_category" in ranked_df:
+        columns.append("cof_category")
+    for i, row in enumerate(ranked_df[columns].itertuples(index=False, name=None)):
+        try:
+            pof, score, interval, *given_cof = (
+                _register_measure(name, value) for name, value in zip(columns, row)
+            )
+            category = exact_category("pof_category", pof)
+            cof = exact_category("cof_category", score / category)
+            if interval < 0 or (given_cof and given_cof[0] != cof):
+                bad.iloc[i] = True
+            rows.append((category, int(score), float(interval)))
+        except (TypeError, ValueError):
+            bad.iloc[i] = True
+    if bad.any():
+        raise ValueError(f"ranking has no rows or invalid rows: {list(ranked_df.index[bad])}")
+    numbers = pd.DataFrame(rows, columns=["pof_category", "risk_score", "recommended_interval_yr"])
     scores = numbers["risk_score"]
     intervals = numbers["recommended_interval_yr"]
-    bad = (
-        ids.isna()
-        | ids.isin(["", "nan", "none"])
-        | ~ranked_df["risk_band"].isin(list(RISK_BANDS))
-        | raw.astype(object).map(pd.api.types.is_bool).any(axis=1)
-        | hidden.any(axis=1)
-        | ~numbers["pof_category"].isin(range(1, 6))
-        | ~scores.isin(range(1, 26))
-        | ~intervals.between(0, math.inf, inclusive="left").fillna(False)
-    )
-    if ranked_df.empty or bad.any():
-        raise ValueError(f"ranking has no rows or invalid rows: {list(ranked_df.index[bad])}")
     band_counts = {band: 0 for band in RISK_BANDS}
     for band, n in ranked_df["risk_band"].value_counts().items():
         band_counts[str(band)] = int(n)

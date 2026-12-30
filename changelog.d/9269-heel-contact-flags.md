@@ -1,0 +1,1 @@
+- Fix `slack_tank_free_surface_screen` heel mode: the top-touch and bottom-uncover flags now come from the volume-conserving liquid surface, so a tank past its first contact no longer reports contact with the opposite boundary (Codex finding on #9292).

@@ -476,7 +476,9 @@ def test_reference_failing_report_sizes_recheck_and_removes_process_wording():
     for removed in REMOVED_VERIFICATION_TEXT:
         assert " ".join(removed.split()).lower() not in text.lower()
     assert "Increase at design" in text and "Retrofit" in text
-    assert not __import__("re").search(r"\d+\.\d+ kg", text)
+    # Additional net alloy uses the stated cylinder dimensions before rounding.
+    added_mass = (424 - 251) * math.pi * 0.05**2 * 1 * 2750
+    assert f"{added_mass:.12g} kg" in text
 
 
 def test_reference_failed_recheck_retains_report_and_discloses_limit(monkeypatch):
