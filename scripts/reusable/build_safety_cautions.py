@@ -1,4 +1,4 @@
-"""Build offline, two-line Deckhand cautions from the reviewed incident table."""
+"""Build two-line cautions for Python calculations from the reviewed incident table."""
 
 import argparse
 import json

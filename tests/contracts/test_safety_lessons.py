@@ -1,4 +1,4 @@
-"""Incident provenance and output contracts for the five Deckhand screens."""
+"""Check incident sources and cautions returned by five Python calculations."""
 
 import json
 from collections import Counter

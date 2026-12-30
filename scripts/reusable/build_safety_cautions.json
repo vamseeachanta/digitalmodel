@@ -1,6 +1,6 @@
 {
   "name": "build_safety_cautions",
-  "need": "Validate the incident lessons and build the short cautions for Deckhand tools.",
+  "need": "Validate incident lessons and build short cautions for Python calculation results.",
   "replaces": "Copying selected cautions and checking their citations by hand.",
   "input": "The lesson table, JSON schema and publisher and tool registry in data/safety_lessons.",
   "output": "Python constants for calculation results, or a JSON object keyed by tool with --json.",

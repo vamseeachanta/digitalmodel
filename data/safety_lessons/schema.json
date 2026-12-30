@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Incident lessons for Deckhand",
+  "title": "Incident lessons for Python calculation results",
   "$comment": "Use (?![\\s\\S]) for the exact end of a string. Some validators match $ before a final newline.",
   "type": "array",
   "uniqueItems": true,
