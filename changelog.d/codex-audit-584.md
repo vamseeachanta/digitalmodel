@@ -1,1 +1,1 @@
-- The pipeline defect screen rejects masked scan rows and missing or Boolean scalar arrays before they can count as thicknesses or axial positions.
+- The pipeline defect screen rejects masked scan rows, including rows in a rolling deque, and rejects missing or Boolean scalar arrays in thicknesses and axial positions.

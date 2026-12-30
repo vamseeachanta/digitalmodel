@@ -1,5 +1,6 @@
 """Regression cases for the PR 2338 review; synthetic inputs only."""
 
+from collections import deque
 from copy import deepcopy
 from pathlib import Path
 
@@ -208,6 +209,33 @@ def test_screen_rejects_masked_row_in_grid(reference):
     reference["grid"] = [row, np.ma.array(row, mask=[True, False]), row]
     with pytest.raises(ValueError, match="grid"):
         assess(reference)
+
+
+@pytest.mark.parametrize("hidden", [0.375, 0.075])
+def test_screen_rejects_masked_row_in_rolling_grid(reference, hidden):
+    # The same five measured cells must give no verdict for either hidden value.
+    row = [0.375, 0.375]
+    partial = np.ma.array([hidden, 0.375], mask=[True, False])
+    reference["grid"] = deque([row, partial, row], maxlen=3)
+    with pytest.raises(ValueError, match="grid"):
+        assess(reference)
+
+
+def test_screen_rejects_missing_column_in_rolling_grid(reference):
+    reference["grid"] = deque(
+        np.ma.array(row, mask=[True, False]) for row in reference["grid"]
+    )
+    with pytest.raises(ValueError, match="grid"):
+        assess(reference)
+
+
+def test_screen_accepts_complete_rolling_grid(reference):
+    reference["grid"] = deque(np.ma.array(row, mask=False) for row in reference["grid"])
+    reference["axial_positions_in"] = deque([np.int32(0), np.array(4), np.int32(8)])
+    decision = assess(reference)["decision"]
+    # Uniform 0.150 in loss along 8 in gives an area fraction of 0.4.
+    assert decision["verdict"] == "ACCEPT"
+    assert decision["demand_limits_psi"]["pressure"] == pytest.approx(825.388, abs=0.0005)
 
 
 @pytest.mark.parametrize("key,values", [

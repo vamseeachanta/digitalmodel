@@ -1,8 +1,10 @@
 """Input validation for the pipeline defect screen (inches/psi)."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import numpy as np
+
+from digitalmodel.common.validate import finite_values
 
 
 def _positive_value(inputs, key):
@@ -14,27 +16,29 @@ def _positive_value(inputs, key):
 
 
 def _measurement_array(inputs, key):
+    """Read finite real inch measurements from an array or non-text sequence.
+
+    The caller checks the grid shape, wall bounds and axial station order.
+    """
     if key not in inputs:
         raise ValueError(f"Missing measurement field: {key}")
     values = inputs[key]
-    # Stacking individual scan rows can discard their masks.
-    if np.ma.is_masked(values) or (
-        isinstance(values, (list, tuple)) and any(np.ma.is_masked(row) for row in values)
-    ):
-        raise ValueError(f"{key} contains masked measurements")
-    # Inspect scalar arrays before mixed sequences promote booleans to 0 or 1.
-    if not isinstance(values, np.ndarray):
-        for value in np.asarray(values, dtype=object).flat:
-            if isinstance(value, np.ndarray) and value.ndim == 0:
-                if np.ma.is_masked(value):
-                    raise ValueError(f"{key} contains masked measurements")
-                value = value.item()
-            if isinstance(value, (bool, np.bool_)):
-                raise ValueError(f"{key} contains boolean measurements")
-    array = np.asarray(values)
-    if array.dtype.kind not in "iuf":
-        raise ValueError(f"{key} requires real numerical measurements")
-    return array.astype(float)
+    if isinstance(values, np.ndarray):
+        return finite_values(key, values)
+    text_or_buffer = (str, bytes, bytearray, memoryview)
+    if not isinstance(values, Sequence) or isinstance(values, text_or_buffer):
+        raise ValueError(f"{key} requires a sequence of measurements")
+    # finite_values inspects lists before NumPy can drop row or cell masks.
+    # Snapshot rolling sequences, keeping masked arrays intact at either level.
+    values = list(values)
+    if key == "grid":
+        for index, row in enumerate(values):
+            if isinstance(row, np.ndarray):
+                continue
+            if not isinstance(row, Sequence) or isinstance(row, text_or_buffer):
+                raise ValueError("grid requires rows of measurements")
+            values[index] = list(row)
+    return finite_values(key, values)
 
 
 def validate(inputs):
