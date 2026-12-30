@@ -221,3 +221,33 @@ def test_validate_loaded_metadata_and_hash(tmp_path):
         doc["records"]["file"][field] = value
         sidecar.write_text(json.dumps(doc), encoding="utf-8")
         assert field in cli(tmp_path, "x", "--check", code=2)
+
+
+# SHA-256 of data/f109_soil_friction/data.json at origin/main 7509dabf15.
+# If the dataset changes on purpose, recompute with sha256sum and update this.
+F109_DATA_SHA256 = "96aeb8bd3ba05c93828d2ab716b879daee358a060df3c2e1073b0a112d435502"
+
+
+def test_example_matches_real_f109_dataset_and_its_citation():
+    yaml = pytest.importorskip("yaml")
+    example = json.loads(SCRIPT.with_suffix(".json").read_text(encoding="utf-8"))[
+        "example"
+    ]
+    _, _, filename, *flags = shlex.split(example)
+    data = ROOT / filename
+    assert hashlib.sha256(data.read_bytes()).hexdigest() == F109_DATA_SHA256
+    record = json.loads(cli(ROOT, filename, *flags))["records"]["file"]
+    assert record["sha256"] == F109_DATA_SHA256
+    assert not Path(str(data) + ".sources.json").exists()
+    rows = json.loads(data.read_text(encoding="utf-8"))["records"]
+    cited = {row["citation_id"] for row in rows}
+    assert cited == {"dnv-rp-f109-2010-sec-3-4-6"}
+    citation = yaml.safe_load(
+        (data.parent / "sources.yml").read_text(encoding="utf-8")
+    )["citations"]["dnv-rp-f109-2010-sec-3-4-6"]
+    assert record["source"] == citation["catalogue_number"] == "DNV-RP-F109"
+    assert citation["date"].startswith(record["edition"] + "-")
+    assert "Sec. 3.4.6" in citation["page"]
+    assert record["locator"] == "Clause 3.4.6 (assumed)"
+    assert record["retrieved"] == "2026-12-26"
+    assert "retrieved 2026-12-26" in citation["reuse_terms"]
