@@ -39,9 +39,9 @@ pipeline:
 #   fab_tol_pct: 12.5
 
 # ---------------------------------------------------------------------------
-# Material library reference (SMYS / SMTS per API 5L, MPa):
-#   X52:  SMYS=358  SMTS=455
-#   X60:  SMYS=413  SMTS=517
-#   X65:  SMYS=448  SMTS=531
-#   X70:  SMYS=482  SMTS=565
+# Material library reference (API 5L PSL2 yield and tensile strengths in MPa)
+#   X52:  SMYS=360  SMTS=460
+#   X60:  SMYS=415  SMTS=520
+#   X65:  SMYS=450  SMTS=535
+#   X70:  SMYS=485  SMTS=570
 # ---------------------------------------------------------------------------
