@@ -1,0 +1,5 @@
+rejected_candidates.184: |
+  - path: tests/data_systems/test_vessel_specs.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]

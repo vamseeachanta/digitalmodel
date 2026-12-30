@@ -1,0 +1,6 @@
+rejected_candidates.226: |
+  - path: *a6c4648f395
+    symbol: test_basic_sn_curve
+    line: 21
+    reason: *a0957e52299
+    families: [*a71442a175b]

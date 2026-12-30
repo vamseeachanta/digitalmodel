@@ -1,0 +1,119 @@
+cathodic-protection-calculations.22: |
+  - path: *a8873d21f9b
+    symbol: _ambient_anode_row
+    line: 611
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: &aa3ca3286c4 cathodic_protection/b401_tables.py
+    file_sha256: b39dbc4d5c26cc7d19adb58e9dcb41ac6f8959a65faca5acb7ab6b04abbbc1be
+    body_sha256: f626e30dba0d264ca323500e9d96857b38b7d40885bc872c65337505ddca7116
+  - path: *a8873d21f9b
+    symbol: design_current_density
+    line: 654
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *aa3ca3286c4
+    file_sha256: b39dbc4d5c26cc7d19adb58e9dcb41ac6f8959a65faca5acb7ab6b04abbbc1be
+    body_sha256: 61c0b48b239d9a6918a8f32965b32b1b61d4fe5f920db55bac5642955850075b
+  - path: *a8873d21f9b
+    symbol: &ad4f5ce9d60 reinforcement_current_density
+    line: 694
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *aa3ca3286c4
+    file_sha256: b39dbc4d5c26cc7d19adb58e9dcb41ac6f8959a65faca5acb7ab6b04abbbc1be
+    body_sha256: 2d3a9405713c1c3b9c674b5670f6f9f425e550f545ab65ebe4a3a856a1f0d6c6
+  - path: *a8873d21f9b
+    symbol: utilisation_factor
+    line: 866
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *aa3ca3286c4
+    file_sha256: b39dbc4d5c26cc7d19adb58e9dcb41ac6f8959a65faca5acb7ab6b04abbbc1be
+    body_sha256: 3a1f6fcae75c2562795fabf13de4f3c9e9f0ce7a349660871bdd608b91020d1c
+  - path: *a8873d21f9b
+    symbol: buried_current_density
+    line: 963
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *aa3ca3286c4
+    file_sha256: b39dbc4d5c26cc7d19adb58e9dcb41ac6f8959a65faca5acb7ab6b04abbbc1be
+    body_sha256: 934183f881282c073f46197f0c20b60b3da3a75f95f880dd2739249947614c18
+rejected_candidates.65: |
+  - path: *a8873d21f9b
+    symbol: AnodeTemperatureRow
+    line: 199
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8873d21f9b
+    symbol: anode_temperature_row
+    line: 562
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8873d21f9b
+    symbol: _anode_row
+    line: 635
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8873d21f9b
+    symbol: anode_capacity
+    line: 792
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8873d21f9b
+    symbol: &ae69f4c74ed anode_closed_circuit_potential
+    line: 830
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8873d21f9b
+    symbol: anode_resistance_citation
+    line: 889
+    reason: *a0957e52299
+    families: *ad83741651f
+rejected_candidates.895: |
+  - path: *a8873d21f9b
+    symbol: AnodeMaterial
+    line: 168
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a8873d21f9b
+    symbol: AnodeEnvironment
+    line: 175
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a8873d21f9b
+    symbol: AnodeShape
+    line: 182
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a8873d21f9b
+    symbol: coating_breakdown_constants
+    line: 731
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1217: |
+  - path: *a8873d21f9b
+    symbol: *ad4f5ce9d60
+    line: 694
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

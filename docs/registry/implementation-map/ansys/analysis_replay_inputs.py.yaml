@@ -1,0 +1,23 @@
+rejected_candidates.465: |
+  - path: src/digitalmodel/ansys/analysis_replay_inputs.py
+    symbol: validate_review
+    line: 46
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/analysis_replay_inputs.py
+    symbol: validate_mapping
+    line: 70
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1010: |
+  - path: src/digitalmodel/ansys/analysis_replay_inputs.py
+    symbol: _resolve_inventory
+    line: 95
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

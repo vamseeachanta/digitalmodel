@@ -212,7 +212,7 @@ RULES = {
     ".legal-uninspectable-baseline.txt": ("review content digests", None),
     "tests/OWNERS.toml": ("review test routing", None),
     ".claude/quality-gates.yaml": ("review gates", None),
-    "docs/registry/implementation-map.yaml": ("review curated classifications", None),
+    "docs/registry/implementation-map.yaml": ("run python scripts/reusable/implementation_map.py migrate --dry", None),
 }
 
 

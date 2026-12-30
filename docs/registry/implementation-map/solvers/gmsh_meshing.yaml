@@ -1,0 +1,57 @@
+rejected_candidates.649: |
+  - path: src/digitalmodel/solvers/gmsh_meshing/_msh2_contract.py
+    symbol: validate_msh2_contract
+    line: 60
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/gmsh_meshing/_tank_fixture_gmsh.py
+    symbol: _validated_member
+    line: 199
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/gmsh_meshing/_tank_fixture_gmsh.py
+    symbol: _validate_occ_volume
+    line: 315
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/gmsh_meshing/_tank_fixture_gmsh.py
+    symbol: _validate_reopened_mesh
+    line: 390
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/gmsh_meshing/spool_pilot.py
+    symbol: SolidMeasurements
+    line: 122
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/gmsh_meshing/spool_pilot.py
+    symbol: judge_solid
+    line: 155
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/gmsh_meshing/tank_fixture.py
+    symbol: TankFixtureSpec._validate_geometry
+    line: 150
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/gmsh_meshing/tank_fixture.py
+    symbol: TankFixtureSpec._validate_openings
+    line: 165
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

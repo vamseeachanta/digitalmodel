@@ -1,0 +1,347 @@
+rejected_candidates.112: |
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/rod_pump/analysis.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+rejected_candidates.393: |
+  - path: src/digitalmodel/marine_ops/artificial_lift/reference_catalog.py
+    symbol: _read_csv
+    line: 252
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.588: |
+  - path: src/digitalmodel/marine_ops/artificial_lift/_reference_catalog_manifest.py
+    symbol: validate_stage
+    line: 140
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator.validate_surface_card
+    line: 87
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator.validate_surface_unit
+    line: 109
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator.validate_surface_unit_geometry
+    line: 119
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator.validate_pump
+    line: 151
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator.validate_rod_string
+    line: 168
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator.validate_spm
+    line: 178
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator.validate_common
+    line: 188
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator._validate_inputs
+    line: 202
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator._validate_surface_card
+    line: 244
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator._validate_surface_unit
+    line: 257
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator._validate_pump
+    line: 263
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator._validate_rod_string
+    line: 273
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator._validate_spm
+    line: 279
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/base.py
+    symbol: BaseCalculator._validate_common
+    line: 285
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/benchmark/field_dataset.py
+    symbol: DataPermission.validate
+    line: 75
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/benchmark/measurements.py
+    symbol: cross_validation
+    line: 100
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/exceptions.py
+    symbol: ValidationError
+    line: 43
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/exceptions.py
+    symbol: invalid_value_error
+    line: 367
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/physics.py
+    symbol: DynacardPhysicsSolver._validate_inputs
+    line: 35
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/rod_buckling.py
+    symbol: RodBucklingCalculator._validated_vendor_offset
+    line: 192
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/rod_pump/analysis.py
+    symbol: ValidityError
+    line: 40
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/solver_guards.py
+    symbol: validate_stroke
+    line: 25
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.806: |
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/calculations.py
+    symbol: _cyclic_phase
+    line: 19
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/corners.py
+    symbol: CornerDetector._cyclic_indices
+    line: 249
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/feature_extraction.py
+    symbol: _bin_half_cycle
+    line: 301
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/power_consumption.py
+    symbol: PowerConsumptionCalculator._get_cyclic_load_factor
+    line: 288
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/pump_efficiency.py
+    symbol: PumpEfficiencyCalculator
+    line: 14
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1088: |
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/card_generators.py
+    symbol: resolve_mode
+    line: 876
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/adapter.py
+    symbol: _solve_downhole_card_si
+    line: 109
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/adapter.py
+    symbol: solve_downhole_card
+    line: 172
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/adapter.py
+    symbol: EverittJenningsContextSolver
+    line: 190
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/adapter.py
+    symbol: EverittJenningsContextSolver.solve
+    line: 220
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/solver.py
+    symbol: EverittJenningsSolver
+    line: 644
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/solver.py
+    symbol: EverittJenningsSolver.solve
+    line: 693
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/finite_difference.py
+    symbol: FiniteDifferenceSolver
+    line: 17
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/finite_difference.py
+    symbol: FiniteDifferenceSolver.solve
+    line: 46
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/finite_difference.py
+    symbol: solve_wave_equation_fd
+    line: 225
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/physics.py
+    symbol: DynacardPhysicsSolver
+    line: 20
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/physics.py
+    symbol: DynacardPhysicsSolver.solve_wave_equation
+    line: 71
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/power_consumption.py
+    symbol: PowerConsumptionCalculator._resolve_prime_mover_type
+    line: 145
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/power_consumption.py
+    symbol: PowerConsumptionCalculator._resolve_runtime
+    line: 174
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/solver.py
+    symbol: DynacardWorkflow._init_solver
+    line: 82
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/solver.py
+    symbol: DynacardWorkflow.compare_solvers
+    line: 282
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1279: |
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/solver.py
+    symbol: _normal_force_per_length
+    line: 518
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1394: |
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/units.py
+    symbol: rpm_to_omega
+    line: 117
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/units.py
+    symbol: omega_to_rpm
+    line: 122
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

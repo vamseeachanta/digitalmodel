@@ -1,0 +1,709 @@
+orcaflex-text-model-writers.11: |
+  - path: &a02be4da10c src/digitalmodel/hydrodynamics/hull_library/panel_catalog.py
+    symbol: PanelCatalog.to_yaml
+    line: 114
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: &aa1458d4dde hydrodynamics/hull_library
+    file_sha256: 709df020fbbf303022c61d02a6e1615ff01b404608fc256313ff92a2a73fa2f7
+    body_sha256: 6fb8ea086821cea6e01566d39635717c975939792bb302a12de844608e7bd804
+rao-readers-and-orcaflex-converters.8: |
+  - path: &af11e67b4d7 src/digitalmodel/hydrodynamics/hull_library/analysis_setup.py
+    symbol: _attempt_rao_lookup
+    line: 279
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 74b8010054935d3778e30af2928dac96a41c524c817db78f7d6e48ce779d7a65
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/analysis_setup.py:L279-L328'
+    body_sha256: aa97704137e8a4836d417ced6f6e2791b8a003d0349730b2e9eca9f5504fe8c8
+  - path: *af11e67b4d7
+    symbol: setup_hull_analysis
+    line: 336
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: caller
+    module: *aa1458d4dde
+    file_sha256: 74b8010054935d3778e30af2928dac96a41c524c817db78f7d6e48ce779d7a65
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/analysis_setup.py:L336-L478'
+    delegates_to:
+    - {path: *af11e67b4d7, symbol: _attempt_rao_lookup}
+    body_sha256: 93b093cf37a1693c04012fbe9f9d5683aa2dbbfc35911ea4e42eae1dd5cd8460
+  - path: &adb22a5e17b src/digitalmodel/hydrodynamics/hull_library/catalog.py
+    symbol: HullCatalog.compute_motions
+    line: 269
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: d56879669aa62138339c40fce9ab3b121d21515f60819df3437c6534e2dd60d6
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/catalog.py:L269-L343'
+    body_sha256: f785242171132695757d5ea788b79c0204189e1e54726eaacf6289eb470a8065
+  - path: *adb22a5e17b
+    symbol: HullCatalog.compute_accelerations
+    line: 349
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: d56879669aa62138339c40fce9ab3b121d21515f60819df3437c6534e2dd60d6
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/catalog.py:L349-L463'
+    body_sha256: dba2398b49c75222eeed4afd33f28ba64f8a800b964a7b4e316ec3049605e708
+  - path: &a8b822ef33a src/digitalmodel/hydrodynamics/hull_library/rao_database.py
+    symbol: RAODatabase.save_to_disk
+    line: 180
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 3ef9549cd84bb40ebdc2e6741e746289c17f8f6d4de536af15e7c0e1e6c031a9
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_database.py:L180-L224'
+    body_sha256: 177b63705935cdf3ebc854d0f93f217170197ccc24a51eb4cdeb858235f27fb7
+  - path: *a8b822ef33a
+    symbol: RAODatabase.load_from_disk
+    line: 226
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 3ef9549cd84bb40ebdc2e6741e746289c17f8f6d4de536af15e7c0e1e6c031a9
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_database.py:L226-L273'
+    body_sha256: 195d145b5a0e637d2f78c518122384d5c5bb63a8413efae5811708a7e0c76f2c
+  - path: *a093e965986
+    symbol: PipelineXlsxReader.read_rao_data
+    line: 181
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 58110a3eabe01b55dad3035f8a04254d8441b724d1af1f76934717c2e4bc6ed6
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_extractor.py:L181-L261'
+    body_sha256: 6ee7748d7ea65b9b6e5edaf0684846c0ff636e4fb62378b1d94118595913a947
+  - path: *a093e965986
+    symbol: NativeXlsxReader.read_rao_data
+    line: 357
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 58110a3eabe01b55dad3035f8a04254d8441b724d1af1f76934717c2e4bc6ed6
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_extractor.py:L357-L433'
+    body_sha256: eb9bdbe635d4113befd3f33352a4bc78a7474950d550749d011e77dd4766dc44
+  - path: *a093e965986
+    symbol: xlsx_to_rao_data
+    line: 543
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 58110a3eabe01b55dad3035f8a04254d8441b724d1af1f76934717c2e4bc6ed6
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_extractor.py:L543-L567'
+    body_sha256: a4daf7194b626ed96afa51c75f87a39ef0a1690056f133c63d9d12d7f4c55189
+  - path: *a093e965986
+    symbol: *abaf456846e
+    line: 570
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 58110a3eabe01b55dad3035f8a04254d8441b724d1af1f76934717c2e4bc6ed6
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_extractor.py:L570-L589'
+    body_sha256: f7ac54c0ed6b287ffb950b68173788be904bde542b06f4cdcb846c1244c501eb
+  - path: *a093e965986
+    symbol: &a3b6fb5fc3a populate_database_from_xlsx
+    line: 592
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 58110a3eabe01b55dad3035f8a04254d8441b724d1af1f76934717c2e4bc6ed6
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_extractor.py:L592-L636'
+    delegates_to: &a3c24ad8d73
+    - *a3283a0a8f0
+    body_sha256: 18c59bce53a7660613dbfab8451c28053d897cb68a082d0e14190af67426961f
+  - path: &a9fd80f0353 src/digitalmodel/hydrodynamics/hull_library/rao_fixture_comparison.py
+    symbol: compare_box_exports
+    line: 48
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 0d564233d9018912c1959680a639e48d4089ca62dae9ca391a9e852d524b9301
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_fixture_comparison.py:L48-L85'}
+    body_sha256: 014b8614c66fed4c1e6bfc020ea35dce964442cc85872b59fcb7cb20e2c8ba17
+  - path: *a2141a720cb
+    symbol: _read_units
+    line: 63
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: b425449d234a1b6420d1c2585d3711d5ec7d6fb631022cb24aaf9e1c8aa14e1d
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py:L63-L103'
+    body_sha256: 457f4e6206025e1c0bab70afb8f444af182f43c06e7b53bc1d485fc313a6a06a
+  - path: *a2141a720cb
+    symbol: _same_content
+    line: 201
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: b425449d234a1b6420d1c2585d3711d5ec7d6fb631022cb24aaf9e1c8aa14e1d
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py:L201-L205'
+    body_sha256: d6000f77e2e7744e574f94951ba5eb37a74e0f52194d028334dd0d07f80edcfb
+  - path: *a2141a720cb
+    symbol: store_fixture_entry
+    line: 219
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: caller
+    module: *aa1458d4dde
+    file_sha256: b425449d234a1b6420d1c2585d3711d5ec7d6fb631022cb24aaf9e1c8aa14e1d
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py:L219-L237'
+    delegates_to: &a3aaca9841a
+    - &ab608b8cdcf {path: *a2141a720cb, symbol: _same_content}
+    body_sha256: 58c89dc6f44ee86afb43d9ad8040ee9de09a42c28e5def1a3bd35d708efbad37
+  - path: *a2141a720cb
+    symbol: &a01b392b6b4 populate_fixture_database
+    line: 270
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: b425449d234a1b6420d1c2585d3711d5ec7d6fb631022cb24aaf9e1c8aa14e1d
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py:L270-L304'
+    delegates_to:
+    - {path: *a093e965986, symbol: *a3b6fb5fc3a}
+    - {path: *a9fd80f0353, symbol: compare_box_exports}
+    - {path: *a2141a720cb, symbol: store_fixture_entry}
+    body_sha256: e41d53d97eb63aa3b53d0f43a7a24f1d773c89b81cb418ed8dc082871d4fdd4a
+  - path: *a2141a720cb
+    symbol: _verify_readback
+    line: 307
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: caller
+    module: *aa1458d4dde
+    file_sha256: b425449d234a1b6420d1c2585d3711d5ec7d6fb631022cb24aaf9e1c8aa14e1d
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py:L307-L316'
+    delegates_to: *a3aaca9841a
+    body_sha256: 6ba39342a00ebad83d151e0c2ad932a6f7adef51e42c3e18fd972f757dd7d216
+  - path: *a2141a720cb
+    symbol: *a81622a43de
+    line: 319
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: b425449d234a1b6420d1c2585d3711d5ec7d6fb631022cb24aaf9e1c8aa14e1d
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py:L319-L362'
+    delegates_to:
+    - *ab608b8cdcf
+    - {path: *a2141a720cb, symbol: _verify_readback}
+    - {path: *a2141a720cb, symbol: *a01b392b6b4}
+    body_sha256: ac8d295b3f5a90f6a7b69e343d5c5b7afe8d9c8a0b46c8155c41cd916011d0c8
+  - path: &ad4de7ee5da src/digitalmodel/hydrodynamics/hull_library/rao_registry.py
+    symbol: RaoRegistry.register_rao
+    line: 62
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: caller
+    module: *aa1458d4dde
+    file_sha256: 415545b5fa36b5927e652e5c7a1da19b542a468982f9da1f605db08feb18357e
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_registry.py:L62-L110'
+    delegates_to:
+    - {path: *ad4de7ee5da, symbol: &ac88490a80d RaoRegistry._store_content}
+    body_sha256: 8fe70451183abc14af8023c61986c7065313c4875cb8b5ad465bc66ccafb3352
+  - path: *ad4de7ee5da
+    symbol: *ac88490a80d
+    line: 112
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 415545b5fa36b5927e652e5c7a1da19b542a468982f9da1f605db08feb18357e
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_registry.py:L112-L139'
+    delegates_to:
+    - {path: *ad4de7ee5da, symbol: &a530161c515 RaoRegistry.load_rao_data}
+    - &aab2c3c81b1 {path: *ad4de7ee5da, symbol: _read_payload}
+    body_sha256: e78baf9319022b1c5ddef526e557341713c70bc0baa08d057f3a58e4d906820c
+  - path: *ad4de7ee5da
+    symbol: *a530161c515
+    line: 191
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: caller
+    module: *aa1458d4dde
+    file_sha256: 415545b5fa36b5927e652e5c7a1da19b542a468982f9da1f605db08feb18357e
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_registry.py:L191-L212'
+    delegates_to:
+    - *aab2c3c81b1
+    body_sha256: 7db022cee71328affa953950c7e1fc36cb00ac1fb0bbca12f447c3fcd649c299
+  - path: *ad4de7ee5da
+    symbol: _read_payload
+    line: 278
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 415545b5fa36b5927e652e5c7a1da19b542a468982f9da1f605db08feb18357e
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/hull_library/rao_registry.py:L278-L287'
+    body_sha256: 0800aff97ef5d48519b8201cfb3e1174d9031b37b5fc79a44f2989d1473ac6b5
+irregular-frequency-treatment.6: |
+  - path: &ad10bc0d1d1 src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py
+    symbol: export_gdf
+    line: 41
+    kind: function
+    what: *a1df6f6ab14
+    signals: *adbecefad1d
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: dc4f7582039fde90c702aacf5e853dfea84a03b7a8ce2667395c9f65a2ef6ef2
+    body_sha256: 6ebeb395f5fcbdd15f0350948ef3549038e352e923e2dd27aa0484961e0f11b5
+  - path: *ad10bc0d1d1
+    symbol: export_orcawave
+    line: 94
+    kind: function
+    what: *a1df6f6ab14
+    signals: *adbecefad1d
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: dc4f7582039fde90c702aacf5e853dfea84a03b7a8ce2667395c9f65a2ef6ef2
+    body_sha256: 1c4d18da791361002aabad774b106967a221bec5cf29de3b9d61f51cd091b9ff
+  - path: src/digitalmodel/hydrodynamics/hull_library/mesh_refiner.py
+    symbol: _subdivide_once
+    line: 96
+    kind: function
+    what: *a1df6f6ab14
+    signals: *adbecefad1d
+    relation: independent
+    module: *aa1458d4dde
+    file_sha256: 82fa7105c5a29f927ed37a0e7e447befa2c1632143e4d1414ea29c9f799cad83
+    body_sha256: 0388ec5bf608c0377a612c3c168cb11d415409b5aa2bbcf123cec8f9460a15a1
+rejected_candidates.98: |
+  - path: *adb22a5e17b
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: *adb22a5e17b
+    symbol: HullCatalog._generate_spectrum
+    line: 481
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a02be4da10c
+    symbol: RaoReference.to_dict
+    line: 55
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: &a7bc7a21543 src/digitalmodel/hydrodynamics/hull_library/panel_inventory.py
+    symbol:
+    reason: *a060311478d
+    families: [*a4a6997f7bf]
+  - path: *a7bc7a21543
+    symbol: scan_aqwa_dat_directory
+    line: 164
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a7bc7a21543
+    symbol: _parse_aqwa_to_entry
+    line: 202
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a7bc7a21543
+    symbol: scan_orcaflex_vessels
+    line: 236
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a7bc7a21543
+    symbol: _parse_orcaflex_yaml
+    line: 285
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &a4c46e78306 src/digitalmodel/hydrodynamics/hull_library/rao_lookup_plots.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a4c46e78306
+    symbol: per_hull_rao_plot
+    line: 54
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a4c46e78306
+    symbol: per_hull_rao_plot
+    line: 54
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: *ad4de7ee5da
+    symbol: RaoRegistry._load_index
+    line: 44
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *ad4de7ee5da
+    symbol: RaoRegistry._save_index
+    line: 52
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *ad4de7ee5da
+    symbol: *ac88490a80d
+    line: 112
+    reason: *a0957e52299
+    families: *af82562913d
+rejected_candidates.387: |
+  - path: *a093e965986
+    symbol: PipelineXlsxReader.read_hydro_coefficients
+    line: 263
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a093e965986
+    symbol: NativeXlsxReader.read_hydro_coefficients
+    line: 435
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.575: |
+  - path: src/digitalmodel/hydrodynamics/hull_library/_cutout_geometry.py
+    symbol: validate_clearance
+    line: 144
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af11e67b4d7
+    symbol: _validate_input
+    line: 107
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af11e67b4d7
+    symbol: _validate_max_rao_scale_deviation
+    line: 127
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/barge_structure.py
+    symbol: BargeInput.validate
+    line: 130
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/column_pontoon_form.py
+    symbol: ColumnPontoonParameters.validate_geometry
+    line: 68
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/column_pontoon_form.py
+    symbol: ColumnPontoonParameters._validate_pontoons
+    line: 109
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/column_pontoon_primitives.py
+    symbol: _solid
+    line: 76
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/curvature_regions.py
+    symbol: _validated_inputs
+    line: 47
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/hull_surface_brep.py
+    symbol: _validate_grid
+    line: 58
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/line_generator/dxf_lines_reader.py
+    symbol: DxfLinesConfig.validate_layers
+    line: 41
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/line_generator/line_parser.py
+    symbol: StationOffset._validate_offsets
+    line: 42
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/lookup.py
+    symbol: _validate_target
+    line: 163
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/mesh_cutouts.py
+    symbol: _validate_shaft
+    line: 142
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py
+    symbol: validate_scaled_mesh
+    line: 181
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a02be4da10c
+    symbol: PanelCatalog.validate_unique_hull_ids
+    line: 104
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_form.py
+    symbol: MonohullFormParameters._validate_geometry
+    line: 72
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_hull.py
+    symbol: ParametricRange._validate_range
+    line: 43
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_rao_pilot.py
+    symbol: validate_receipt
+    line: 109
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_rao_pilot.py
+    symbol: validate_physical_points
+    line: 173
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/profile_schema.py
+    symbol: HullStation.validate_offsets
+    line: 79
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/profile_schema.py
+    symbol: HullProfile.validate_minimum_stations
+    line: 163
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/profile_schema.py
+    symbol: HullProfile.validate_block_coefficient
+    line: 174
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/profile_schema.py
+    symbol: HullProfile.validate_stations_within_dimensions
+    line: 185
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad4de7ee5da
+    symbol: _validate_rao
+    line: 235
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1069: |
+  - path: src/digitalmodel/hydrodynamics/hull_library/column_pontoon_form.py
+    symbol: ColumnPontoonParameters.resolved_tank_depth
+    line: 128
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/column_pontoon_form.py
+    symbol: ColumnPontoonParameters.resolved_spacing
+    line: 138
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_form.py
+    symbol: MonohullFormParameters._resolve_end_angles
+    line: 43
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_form_ends.py
+    symbol: solve_sac
+    line: 59
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_rao_pilot.py
+    symbol: bem_solver
+    line: 288
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_rao_pilot.py
+    symbol: _solver_type
+    line: 340
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_rao_pilot.py
+    symbol: _solver_type.PilotSolver
+    line: 344
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_rao_pilot.py
+    symbol: _solver_type.PilotSolver._build_solver
+    line: 345
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_rao_pilot.py
+    symbol: _solver_type.PilotSolver.solve
+    line: 348
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/hull_library/parametric_rao_pilot.py
+    symbol: solve_case
+    line: 387
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad4de7ee5da
+    symbol: RaoRegistry._resolve_reference_path
+    line: 214
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1259: |
+  - path: src/digitalmodel/hydrodynamics/hull_library/barge_structure.py
+    symbol: deck_beam_demands
+    line: 374
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

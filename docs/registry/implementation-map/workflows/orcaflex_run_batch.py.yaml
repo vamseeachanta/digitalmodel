@@ -1,0 +1,81 @@
+external-solver-batch-run-stacks.19: |
+  - path: *a18c502f2b0
+    symbol: router
+    line: 67
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: &ae7814d22f3 workflows/orcaflex_run_batch.py
+    file_sha256: 9555fabc97051cabba9277293b9b46281c7a37a17201ba235c3a9ee3d31fc2d5
+    delegates_to:
+    - {path: *a18c502f2b0, symbol: _resolve_models}
+    - {path: *a18c502f2b0, symbol: _write_summary}
+    body_sha256: 6fadd4e0617d8753ab7d0472b411f86c40f6753f23b792355835e455457e5185
+  - path: *a18c502f2b0
+    symbol: _resolve_models
+    line: 213
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *ae7814d22f3
+    file_sha256: 9555fabc97051cabba9277293b9b46281c7a37a17201ba235c3a9ee3d31fc2d5
+    body_sha256: 1a6bf3a10a19092d1f8f0035a1d5eb1d62798b6113222c0bb59fbdab2cc64c45
+  - path: *a18c502f2b0
+    symbol: _write_summary
+    line: 320
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *ae7814d22f3
+    file_sha256: 9555fabc97051cabba9277293b9b46281c7a37a17201ba235c3a9ee3d31fc2d5
+    body_sha256: a16d69ff75f514c3722358f16f02b6f28653bfac77566464082b4498dfb04b68
+rejected_candidates.172: |
+  - path: *a18c502f2b0
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a18c502f2b0
+    symbol: _MockOrcaFlexBatch.process_single_file
+    line: 381
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+rejected_candidates.368: |
+  - path: *a18c502f2b0
+    symbol: _MockOrcaFlexBatch
+    line: 376
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1179: |
+  - path: *a18c502f2b0
+    symbol: resolve_workers
+    line: 184
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a18c502f2b0
+    symbol: _resolve_path
+    line: 363
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a18c502f2b0
+    symbol: _resolve_dir
+    line: 370
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a18c502f2b0
+    symbol: _MockOrcaFlexBatch
+    line: 376
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

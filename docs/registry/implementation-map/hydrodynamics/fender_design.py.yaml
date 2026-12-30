@@ -1,0 +1,23 @@
+rejected_candidates.916: |
+  - path: src/digitalmodel/hydrodynamics/fender_design.py
+    symbol: _utilisation_bracket
+    line: 1870
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1068: |
+  - path: src/digitalmodel/hydrodynamics/fender_design.py
+    symbol: MethodResult.citations_resolved
+    line: 677
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/fender_design.py
+    symbol: resolve_citations
+    line: 1326
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

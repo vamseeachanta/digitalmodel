@@ -1,0 +1,38 @@
+rejected_candidates.796: |
+  - path: src/digitalmodel/geotechnical/py_curves.py
+    symbol: CyclicDegradation
+    line: 73
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1059: |
+  - path: src/digitalmodel/geotechnical/py_curves.py
+    symbol: _band_solve
+    line: 509
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/py_curves.py
+    symbol: solve_lateral_pile
+    line: 538
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1247: |
+  - path: src/digitalmodel/geotechnical/py_curves.py
+    symbol: LateralPileResult
+    line: 475
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/py_curves.py
+    symbol: solve_lateral_pile
+    line: 538
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

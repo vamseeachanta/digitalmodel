@@ -1,0 +1,22 @@
+rejected_candidates.925: |
+  - path: src/digitalmodel/orcaflex/code_check_engine.py
+    symbol: UtilisationEnvelope
+    line: 447
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/orcaflex/code_check_engine.py
+    symbol: UtilisationEnvelope.max_utilisation
+    line: 453
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/orcaflex/code_check_engine.py
+    symbol: UtilisationEnvelope.max_utilisation_location
+    line: 458
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

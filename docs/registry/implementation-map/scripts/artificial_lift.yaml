@@ -1,0 +1,8 @@
+rejected_candidates.417: |
+  - path: scripts/artificial_lift/extract_reference_catalogs.py
+    symbol: _validate_extraction_date
+    line: 231
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

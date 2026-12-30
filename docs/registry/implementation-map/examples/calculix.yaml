@@ -1,0 +1,24 @@
+rejected_candidates.767: |
+  - path: examples/calculix/nozzle_fatigue.py
+    symbol: FatigueCase.damage_per_cycle
+    line: 21
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.975: |
+  - path: examples/calculix/nozzle_vessel.py
+    symbol: solve
+    line: 123
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1189: |
+  - path: examples/calculix/nozzle_vessel.py
+    symbol: tip_forces
+    line: 37
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

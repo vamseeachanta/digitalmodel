@@ -1,0 +1,8 @@
+rejected_candidates.1412: |
+  - path: src/digitalmodel/wind_energy/waves.py
+    symbol: wave_number
+    line: 34
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

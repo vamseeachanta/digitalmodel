@@ -1,0 +1,115 @@
+effective-tension-riser-stack-up.33: |
+  - path: &ac17e5286d6 src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py
+    symbol: developed_min_radius
+    line: 66
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/flexible_pipes
+    file_sha256: 3c891014b742c9d4a48144760e96a97f148692c6df9c22778adde3939b8e0551
+    body_sha256: 966b4e80e3e911fbeee5260df4a25bad4b99d8c13e54280e04f452cc29277bb0
+  - path: *ac17e5286d6
+    symbol: required_effective_ei
+    line: 93
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/flexible_pipes
+    file_sha256: 3c891014b742c9d4a48144760e96a97f148692c6df9c22778adde3939b8e0551
+    body_sha256: 845aade0d0f70a0cd2a1772b5cf7b6a649678bf4d042d29ee402c02feff8e61f
+  - path: *ac17e5286d6
+    symbol: screen_bend_stiffener
+    line: 111
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/flexible_pipes
+    file_sha256: 3c891014b742c9d4a48144760e96a97f148692c6df9c22778adde3939b8e0551
+    delegates_to:
+    - {path: *ac17e5286d6, symbol: developed_min_radius}
+    - {path: *ac17e5286d6, symbol: required_effective_ei}
+    body_sha256: 181ab0540661c945b8987eef4dd8c932321148eee2bc565645a3de3c178d506b
+  - path: &a672a024b1c src/digitalmodel/subsea/flexible_pipes/design_checks_17J.py
+    symbol: armour_tension_stress
+    line: 248
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/flexible_pipes
+    file_sha256: 6e1c6c805057fbad05be396237d44a84aba58097a3e4b21f408f0728b2f8e2e1
+    body_sha256: b3b58c313314a54851f815dd7ae6b19d02a1eea69efb4256ff151a81c797c9a5
+  - path: *a672a024b1c
+    symbol: verify_flexible_pipe
+    line: 369
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/flexible_pipes
+    file_sha256: 6e1c6c805057fbad05be396237d44a84aba58097a3e4b21f408f0728b2f8e2e1
+    delegates_to:
+    - {path: *a672a024b1c, symbol: armour_tension_stress}
+    body_sha256: ffe803b30fdca9d2aee8c478b793b87a07d8a40c571eb429daf29ffe6700852e
+rejected_candidates.290: |
+  - path: src/digitalmodel/subsea/flexible_pipes/cross_section.py
+    symbol: Layer.axial_stiffness
+    line: 155
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/flexible_pipes/cross_section.py
+    symbol: FlexiblePipeSection.submerged_weight_per_length
+    line: 226
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/flexible_pipes/cross_section.py
+    symbol: FlexiblePipeSection.axial_stiffness
+    line: 250
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.940: |
+  - path: *a672a024b1c
+    symbol: FlexCheckResult.max_utilisation
+    line: 190
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a672a024b1c
+    symbol: utilisation_basis
+    line: 195
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1334: |
+  - path: src/digitalmodel/subsea/flexible_pipes/cross_section.py
+    symbol: FlexiblePipeSection.submerged_weight_per_length
+    line: 226
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/flexible_pipes/hose_properties.py
+    symbol: equivalent_buoyancy_diameter
+    line: 97
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/flexible_pipes/hose_properties.py
+    symbol: BuoyancyRequirementInput
+    line: 248
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

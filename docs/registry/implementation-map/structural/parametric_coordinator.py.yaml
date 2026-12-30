@@ -1,0 +1,47 @@
+effective-tension-riser-stack-up.30: |
+  - path: &aeb233813e3 src/digitalmodel/structural/parametric_coordinator.py
+    symbol: ParametricCoordinator._run_wall_thickness
+    line: 259
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: independent
+    module: structural/parametric_coordinator.py
+    file_sha256: 85c4c19f0301281eeee55bbd6a0bb78f9c4a92a5d5e9fabe66c593a639f3d623
+    body_sha256: df8f679c72b68a9f7b5736200c82f1f9d48a895a0215c2f717d33e5d699de88d
+rejected_candidates.150: |
+  - path: *aeb233813e3
+    symbol: ParametricCoordinator._run_orcaflex_campaign
+    line: 320
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+rejected_candidates.362: |
+  - path: *aeb233813e3
+    symbol: OrcaFlexUnavailableError
+    line: 59
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aeb233813e3
+    symbol: OrcaFlexParams
+    line: 132
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1145: |
+  - path: *aeb233813e3
+    symbol: OrcaFlexUnavailableError
+    line: 59
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aeb233813e3
+    symbol: OrcaFlexParams
+    line: 132
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,5 @@
+rejected_candidates.228: |
+  - path: tests/test_lazy_wave_legacy_comparison.py
+    symbol:
+    reason: *a0957e52299
+    families: *ae3b272ff32

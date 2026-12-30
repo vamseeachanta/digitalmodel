@@ -1,0 +1,22 @@
+rejected_candidates.469: |
+  - path: src/digitalmodel/ansys/cylinder_benchmark.py
+    symbol: validate_basis
+    line: 31
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/cylinder_benchmark.py
+    symbol: validate_case
+    line: 52
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/cylinder_benchmark.py
+    symbol: validate_deck
+    line: 78
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

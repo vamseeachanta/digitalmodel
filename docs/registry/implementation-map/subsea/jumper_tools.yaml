@@ -1,0 +1,22 @@
+rejected_candidates.291: |
+  - path: src/digitalmodel/subsea/jumper_tools/jumper_catenary_config.py
+    symbol: CatenaryConfig
+    line: 16
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/jumper_tools/jumper_catenary_config.py
+    symbol: calculate_catenary_config
+    line: 37
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/jumper_tools/jumper_fe_model.py
+    symbol: mesh_catenary
+    line: 67
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

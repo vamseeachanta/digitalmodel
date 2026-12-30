@@ -1,0 +1,5 @@
+rejected_candidates.215: |
+  - path: tests/specs/test_manifest_schema.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a07dc977c19]

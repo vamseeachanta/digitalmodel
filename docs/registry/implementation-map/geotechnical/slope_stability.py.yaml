@@ -1,0 +1,19 @@
+geotechnics.7: |
+  - path: src/digitalmodel/geotechnical/slope_stability.py
+    symbol: analyze_profile
+    line: 256
+    kind: function
+    what: Builds and analyzes a slope profile through the external numerical backend.
+    relation: delegate
+    module: geotechnical/slope_stability.py
+    file_sha256: 3ea3221b26e2f6705f3b5b38fe069e6351c643787f19c778df31f23406cc4a24
+    body_sha256: 5fb418176c03b4e0ed0efce8b5770ef482c6198b7a343ea4cb40bcd3d47a8dea
+    signals: []
+rejected_candidates.1061: |
+  - path: src/digitalmodel/geotechnical/slope_stability.py
+    symbol: _solve_method
+    line: 204
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

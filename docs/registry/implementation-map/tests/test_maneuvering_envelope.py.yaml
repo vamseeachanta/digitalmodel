@@ -1,0 +1,5 @@
+rejected_candidates.230: |
+  - path: tests/test_maneuvering_envelope.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]

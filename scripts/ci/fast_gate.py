@@ -93,6 +93,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts/ci"))
 
+from scripts.reusable import implementation_map  # noqa: E402
 from digitalmodel.workflow_registry import REGISTRY as ATLAS_REGISTRY, load_registry  # noqa: E402
 import aggregate_verdict  # noqa: E402
 import detect_touched_domains as detector  # noqa: E402
@@ -203,7 +204,7 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
 # test nodes that check that record, so the gate stays inside its limit.
 FAMILY_TEST = "tests/docs/test_implementation_map_families.py"
 FAMILY_NODE = FAMILY_TEST + "::test_supplement_has_current_evidence_and_bounded_claims[{}]"
-IMPLEMENTATION_MAP = "docs/registry/implementation-map.yaml"
+IMPLEMENTATION_MAP = implementation_map.LEGACY
 PACK_TEST = "tests/docs/test_production_nde_agent_packs.py"
 PACK_NODE = PACK_TEST + "::test_pack_public_functions_and_locators[{}]"
 REGISTER_BUILDER = "scripts/riser_capability/build_database_register.py"
@@ -253,8 +254,10 @@ def pinned_nodes(changed: list[str], root: Path = ROOT) -> dict:
     hits: dict[str, set[str]] = {}
     members = _literal_assignment(root / FAMILY_TEST, "MEMBERS") or {}
     map_path = root / IMPLEMENTATION_MAP
-    if members and map_path.is_file():
-        for path, node in _family_pins(map_path.read_text(encoding="utf-8"), frozenset(members)):
+    split = (root / implementation_map.PARTS).is_dir()
+    if members and (split or map_path.is_file()):
+        text = implementation_map.joined_text(root) if split else map_path.read_text(encoding="utf-8")
+        for path, node in _family_pins(text, frozenset(members)):
             if path in paths:
                 hits.setdefault(path, set()).add(node)
     packs = _literal_assignment(root / PACK_TEST, "PACKAGES") or ()
@@ -624,7 +627,8 @@ def publication_tests(changed: list[str], pages: list[str]) -> set[str]:
     """These checks read inputs outside their own package or test directory."""
     routes = {
         # pinned_nodes handles the records' individual source files.
-        FAMILY_TEST: ("docs/registry/implementation-map", "scripts/generate_implementation_map.py"),
+        FAMILY_TEST: ("docs/registry/implementation-map", "scripts/generate_implementation_map.py",
+                      "scripts/reusable/implementation_map.py"),
         "tests/riser_capability/test_database_register.py": (
             REGISTER_RECORD, "config/pipe/", "docs/domains/orcaflex/library/", "scripts/riser_capability/"),
         "tests/riser_capability/test_drilling_riser_worked_configurations.py": (

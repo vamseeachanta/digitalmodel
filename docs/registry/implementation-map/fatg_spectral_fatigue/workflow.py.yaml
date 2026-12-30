@@ -1,0 +1,24 @@
+sn-curves-and-miner-damage.7: |
+  - path: *a76385f5d0e
+    symbol: router
+    line: 57
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: &a9bfe73bc9a fatg_spectral_fatigue/workflow.py
+    file_sha256: ca8cfeaef0d34dfecda642e9879eeff03c2fa4c121dee113ef17ff4809f2ab07
+    delegates_to:
+    - {path: *a76385f5d0e, symbol: _sn_curve}
+    - &a259e8ba55e {path: &a644b946128 src/digitalmodel/fatigue/fatg.py, symbol: fatg_annual_damage}
+    body_sha256: a7e04184d408ddfd0a66c58b59674565056d8032a80800d2a7f048e0df6b51b0
+  - path: *a76385f5d0e
+    symbol: _sn_curve
+    line: 126
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a9bfe73bc9a
+    file_sha256: ca8cfeaef0d34dfecda642e9879eeff03c2fa4c121dee113ef17ff4809f2ab07
+    body_sha256: efcccfae963ce15f7a59e8437bdf64016eb006b80947a5d1e1c18488233fc37d

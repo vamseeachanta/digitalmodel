@@ -1,0 +1,8 @@
+rejected_candidates.1071: |
+  - path: src/digitalmodel/hydrodynamics/low_frequency_damping_report.py
+    symbol: solve_period
+    line: 54
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

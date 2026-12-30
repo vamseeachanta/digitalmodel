@@ -1,0 +1,13 @@
+rejected_candidates.17: |
+  - path: scripts/capture_riser_views.py
+    symbol:
+    reason: *a0957e52299
+    families: *ae21016381d
+rejected_candidates.985: |
+  - path: scripts/capture_riser_views.py
+    symbol: load_and_solve
+    line: 30
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

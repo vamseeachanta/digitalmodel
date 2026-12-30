@@ -1,0 +1,23 @@
+rejected_candidates.827: |
+  - path: src/digitalmodel/structural/rainflow_cycles.py
+    symbol: RainflowCycle
+    line: 15
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/rainflow_cycles.py
+    symbol: count_cycles
+    line: 98
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.869: |
+  - path: src/digitalmodel/structural/rainflow_cycles.py
+    symbol: RainflowCycle
+    line: 15
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,111 @@
+orcaflex-text-model-writers.14: |
+  - path: &a676c80fc7d src/digitalmodel/infrastructure/utils/data.py
+    symbol: SaveData.saveDataYaml
+    line: 469
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: copy
+    module: infrastructure/utils
+    file_sha256: 7850d842298df34a9f9f3b207fbd9d56caf15c911f756a5d2d7320d7cbec2d3f
+    body_sha256: fa69f58c090c1ba959d78c2a05722325b631fdfc116be4b1786ee1ee58a53bd3
+  - path: *a676c80fc7d
+    symbol: *a77fc45ac8a
+    line: 629
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: copy
+    module: infrastructure/utils
+    file_sha256: 7850d842298df34a9f9f3b207fbd9d56caf15c911f756a5d2d7320d7cbec2d3f
+    body_sha256: 567b580eb70cd8553d4bb765a4870b0459cba5a5ff7c0172ed1ee896b457db16
+  - path: *a676c80fc7d
+    symbol:
+    line: 926
+    kind: script
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: infrastructure/utils
+    file_sha256: 7850d842298df34a9f9f3b207fbd9d56caf15c911f756a5d2d7320d7cbec2d3f
+wind-and-current-force-routes.12: |
+  - path: src/digitalmodel/infrastructure/utils/ETL_components.py
+    symbol: ETL_components.transform_viv_current_reformat_1
+    line: 746
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: infrastructure/utils
+    file_sha256: de023070462a42778b1770eeccdb12ba398323a870315561cff1e44403302a5a
+    body_sha256: 277ccf7b041213c9823ba14d0c47b651e9bd4a70a62a4f062090d09feb3171d2
+rejected_candidates.109: |
+  - path: src/digitalmodel/infrastructure/utils/visualization/visualizations.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
+rejected_candidates.346: |
+  - path: *a676c80fc7d
+    symbol: SaveData
+    line: 462
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a676c80fc7d
+    symbol: SaveData.saveDataJson
+    line: 464
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a676c80fc7d
+    symbol: SaveData.saveDataFrame
+    line: 489
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/utils/visualization/visualizations.py
+    symbol: Visualization.orcaflex_range_plot
+    line: 652
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1082: |
+  - path: *a676c80fc7d
+    symbol: *a77fc45ac8a
+    line: 629
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/utils/path_utils.py
+    symbol: resolve_config_path
+    line: 23
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/utils/private_paths.py
+    symbol: resolve_private_path
+    line: 53
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/utils/standards_lookup.py
+    symbol: StandardsLookup._resolve_index_path
+    line: 29
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/utils/visualization/visualizations.py
+    symbol: Visualization.orcaflex_range_plot
+    line: 652
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

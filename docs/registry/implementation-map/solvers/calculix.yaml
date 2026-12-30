@@ -1,0 +1,87 @@
+rejected_candidates.646: |
+  - path: src/digitalmodel/solvers/calculix/beam_connectivity.py
+    symbol: validate_beam_node_order
+    line: 12
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/calculix/beam_validation.py
+    symbol: validate_beam_sections
+    line: 13
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/calculix/fem_chain.py
+    symbol: FEMChain.run_plate_validation
+    line: 321
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/calculix/inp_writer.py
+    symbol: INPWriter.add_solid_section
+    line: 175
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/calculix/inp_writer.py
+    symbol: INPWriter._write_solid_sections
+    line: 451
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/calculix/inp_writer.py
+    symbol: INPWriter._validate_element_types
+    line: 457
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/calculix/inp_writer.py
+    symbol: INPWriter._validate_solid_sections
+    line: 469
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/calculix/inp_writer.py
+    symbol: INPWriter._validate_shell_sections
+    line: 511
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/calculix/inp_writer.py
+    symbol: INPWriter._validate_pressures
+    line: 552
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1127: |
+  - path: src/digitalmodel/solvers/calculix/fem_chain.py
+    symbol: FEMChain.solve
+    line: 222
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1317: |
+  - path: src/digitalmodel/solvers/calculix/nozzle.py
+    symbol: nodal_forces
+    line: 67
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/calculix/tensile_bar.py
+    symbol: read_force_history
+    line: 158
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

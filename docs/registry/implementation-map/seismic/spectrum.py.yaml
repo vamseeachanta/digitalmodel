@@ -1,0 +1,22 @@
+rejected_candidates.755: |
+  - path: src/digitalmodel/seismic/spectrum.py
+    symbol: ResponseSpectrum
+    line: 45
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/seismic/spectrum.py
+    symbol: elastic_response_spectrum
+    line: 57
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/seismic/spectrum.py
+    symbol: housner_spectrum_intensity
+    line: 174
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

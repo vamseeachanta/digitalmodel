@@ -1,0 +1,16 @@
+rejected_candidates.224: |
+  - path: tests/test_engine.py
+    symbol: TestModuleRouting
+    line: 171
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: tests/test_engine.py
+    symbol: TestComplexModuleRouting
+    line: 329
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/test_engine.py
+    symbol: TestDynamicImports
+    line: 433
+    reason: *a0957e52299
+    families: [*a60c0aff48e]

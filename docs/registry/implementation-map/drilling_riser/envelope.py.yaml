@@ -1,0 +1,54 @@
+effective-tension-riser-stack-up.8: |
+  - path: &a64100681da src/digitalmodel/drilling_riser/envelope.py
+    symbol: &ad575922dcb compute_operating_envelope
+    line: 363
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: &aec209620d0 drilling_riser/envelope.py
+    file_sha256: 309d3bf493e27ed4f083e7900e87d1e9f2542c485f5b3b9fb52fb9cd9c6a0be7
+    body_sha256: 46e6c98d404bf495baa8d124d45321e2198c3e154e7d6ab09fa46a5bf015640d
+wind-and-current-force-routes.6: |
+  - path: *a64100681da
+    symbol: CurrentProfile.drag_load_n_per_m
+    line: 115
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: *aec209620d0
+    file_sha256: 309d3bf493e27ed4f083e7900e87d1e9f2542c485f5b3b9fb52fb9cd9c6a0be7
+    body_sha256: 739f55f58c1f25cde5ff2c5cd75fdd65fbba3dccacbbe6b13e98375dd3ae7b08
+rejected_candidates.381: |
+  - path: *a64100681da
+    symbol: RiserSection.hydrodynamic_diameter_m
+    line: 161
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.908: |
+  - path: *a64100681da
+    symbol: _von_mises_utilisation
+    line: 325
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1042: |
+  - path: *a64100681da
+    symbol: resolve_envelope_criteria
+    line: 280
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1228: |
+  - path: *a64100681da
+    symbol: RiserSection.hydrodynamic_diameter_m
+    line: 161
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

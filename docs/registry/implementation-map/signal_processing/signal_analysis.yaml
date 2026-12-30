@@ -1,0 +1,442 @@
+sn-curves-and-miner-damage.31: |
+  - path: &adacac40651 src/digitalmodel/signal_processing/signal_analysis/adapters.py
+    symbol: TimeSeriesComponentsAdapter.get_rainflow_count_from_time_series
+    line: 52
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: &a411350be1e signal_processing/signal_analysis
+    file_sha256: 48dc6f5f1504f74d5df995075232a546007f9bf30176567d3c8568dc73643071
+    body_sha256: 2efb867a4a883b6ad107983b6081ebf36e7ddb9a21f0d6f89ff38b8431f23bbf
+  - path: *adacac40651
+    symbol: FatigueAnalysisAdapter.get_rainflow_from_timetrace
+    line: 295
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: 48dc6f5f1504f74d5df995075232a546007f9bf30176567d3c8568dc73643071
+    body_sha256: 1cb7f92b8366d18299025188d8af1e9050530fc452426c386fa0cdcad36e1f71
+  - path: *adacac40651
+    symbol: FatigueAnalysisAdapter.damage_from_rainflow_cycles
+    line: 319
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: independent
+    module: *a411350be1e
+    file_sha256: 48dc6f5f1504f74d5df995075232a546007f9bf30176567d3c8568dc73643071
+    body_sha256: 35781b4933549182bb5feaec4c50ea5774796b94940750b34e3695a225ef0f00
+  - path: *adacac40651
+    symbol: &a6cd96efab4 OrcaFlexAdapter.RainflowHalfCycles
+    line: 380
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: 48dc6f5f1504f74d5df995075232a546007f9bf30176567d3c8568dc73643071
+    body_sha256: 6fa6bacf824d02cc90a04e20909d57326ef158f93fdc66328179fa6e31061042
+  - path: &a863c7ab417 src/digitalmodel/signal_processing/signal_analysis/cli.py
+    symbol: rainflow_cmd
+    line: 70
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: 7f950738a745b04ac18f7901a3a6ec66205608b590efec30c3131423fbc8e85f
+    body_sha256: 966cfbf7e801fd600a2b6f015bd26fd2e2a9d41ad21138318ca512a15d849911
+  - path: &a7560d26556 src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py
+    symbol: &a8b42a3c232 RainflowCounter.count_cycles
+    line: 41
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: caller
+    module: *a411350be1e
+    file_sha256: cc5fa74cd30d1debccb939fe3568fb05b12439254dbb22e04fc34b8b5a292957
+    delegates_to:
+    - {path: src/digitalmodel/structural/rainflow_cycles.py, symbol: count_cycles}
+    body_sha256: 1cba735c9193581d6141f40406fedc101d1cd5149a0b56b138b6cc85827627da
+  - path: &a1be64db172 src/digitalmodel/signal_processing/signal_analysis/fatigue/curves.py
+    symbol: SNCurve._bilinear
+    line: 338
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: eed441033a045c7fe8789961f16d56d49a4062c88f5ef37fc2caaef84c3d15e4
+    body_sha256: 680b8e835df79bdfc99dac488270da6448aa4f77cb0e306266e435a9da5a0d5a
+  - path: *a1be64db172
+    symbol: SNCurve.from_test_data
+    line: 538
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: *a411350be1e
+    file_sha256: eed441033a045c7fe8789961f16d56d49a4062c88f5ef37fc2caaef84c3d15e4
+    body_sha256: d6855961d141432019e1e5a3677dc2c3a2cef2b704aadfa0ca4b04c1a98b2e62
+  - path: &a1e019db729 src/digitalmodel/signal_processing/signal_analysis/fatigue/damage.py
+    symbol: &af59c010717 FatigueDamageCalculator.calculate_damage
+    line: 40
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    delegates_to:
+    - {path: *a1e019db729, symbol: &a51b5e097fe FatigueDamageCalculator._apply_mean_stress_correction}
+    - {path: *a1e019db729, symbol: &a2d7d1a9f14 FatigueDamageCalculator._estimate_cycles_to_failure}
+    - {path: *a1e019db729, symbol: &a8253b3ab66 FatigueDamageCalculator._miners_rule}
+    - {path: *a1e019db729, symbol: &a49f5063d93 FatigueDamageCalculator._modified_miners_rule}
+    - {path: *a1e019db729, symbol: &aee3432add0 FatigueDamageCalculator._nonlinear_damage}
+    body_sha256: f7234a1cb67c99265958ff0d8de0ecc4cba92082f888005f3717324ca88029a9
+  - path: *a1e019db729
+    symbol: *a8253b3ab66
+    line: 119
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    delegates_to: &a9c50a76c9b
+    - {path: *a1e019db729, symbol: &a416786e91a FatigueDamageCalculator._calculate_allowable_cycles}
+    body_sha256: 5b2bc6e5888a6a1665293dbadf9e0e7c800dfbedc3b8072804a3b927d777aaf8
+  - path: *a1e019db729
+    symbol: *a49f5063d93
+    line: 151
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    delegates_to: *a9c50a76c9b
+    body_sha256: 2e459d443ae2d6e393a5e893d128c35ba4ad8342a93cf747db7de571d2f49372
+  - path: *a1e019db729
+    symbol: *aee3432add0
+    line: 193
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    delegates_to: *a9c50a76c9b
+    body_sha256: 658e92cf2700a27982f6e58f6169994e6ba0808991f32b6010ef43b3e2728e29
+  - path: *a1e019db729
+    symbol: *a416786e91a
+    line: 234
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    body_sha256: 3751ac937f0eff0e9e8de58dd41a3025cec66f8798d121ceb18a583588a24d39
+  - path: *a1e019db729
+    symbol: *a51b5e097fe
+    line: 296
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    body_sha256: b93f498f9fe88f67b422538785bc7275f8cfbef0dfe0a6f76bac4471abceef2d
+  - path: *a1e019db729
+    symbol: *a2d7d1a9f14
+    line: 355
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    body_sha256: 627ccde02b2c256f4a4454e57cb6170d4a5844421392fcc2dbfe2c2419346365
+  - path: *a1e019db729
+    symbol: FatigueDamageCalculator.calculate_equivalent_stress
+    line: 392
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    body_sha256: dd6e6bf761a21554f731362261a9d5a5e271f868bc8b73a2d8913b3db2c56c80
+  - path: &aa4fe7dc363 src/digitalmodel/signal_processing/signal_analysis/orcaflex/__main__.py
+    symbol: create_parser
+    line: 55
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: 0ff453439e2df341c2b80e99b76edca42af7840cd5c183fe895a5c1682589f73
+    body_sha256: 508bd78065c2502e1ebcda831d01541946364ab862f4f7e89018181dc302cd42
+  - path: *aa4fe7dc363
+    symbol: build_config_from_args
+    line: 251
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: 0ff453439e2df341c2b80e99b76edca42af7840cd5c183fe895a5c1682589f73
+    body_sha256: 9e643a9e8ac012e4556145821506dc4baa5132c590d3474b69bd943ba6aee29d
+  - path: *aa4fe7dc363
+    symbol: main
+    line: 327
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: 0ff453439e2df341c2b80e99b76edca42af7840cd5c183fe895a5c1682589f73
+    delegates_to:
+    - {path: *aa4fe7dc363, symbol: build_config_from_args}
+    - {path: *aa4fe7dc363, symbol: create_parser}
+    body_sha256: cf1fb998631704220d58a962bc77252eeeaa47a62213fc5dec8afcd1b3093e81
+  - path: &aa1f4e1b005 src/digitalmodel/signal_processing/signal_analysis/orcaflex/analyzer.py
+    symbol: TimeSeriesAnalyzer._analyze_column
+    line: 147
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e4e1ad3d8db5513da000257b861a4bf8dc8dd942bc9b0d4a6efb32953b380a15
+    body_sha256: 83ec307408e296f8effd76c7df6e79c14a527994e4a84a2bb117ac00b2ce1e97
+  - path: *aa1f4e1b005
+    symbol: TimeSeriesAnalyzer._generate_outputs
+    line: 327
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e4e1ad3d8db5513da000257b861a4bf8dc8dd942bc9b0d4a6efb32953b380a15
+    body_sha256: 4493c983068c1ba31bd5df5646fb6e25aa4920065080fd7af355ca161425b6c7
+  - path: *aa1f4e1b005
+    symbol: TimeSeriesAnalyzer._generate_summary
+    line: 438
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: e4e1ad3d8db5513da000257b861a4bf8dc8dd942bc9b0d4a6efb32953b380a15
+    body_sha256: 7305e2eda3fdb2fa2dccb266585dd3bae5bdefe70861319d70bd941a3b4b8957
+  - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/error_handling.py
+    symbol: SafeAnalyzer.safe_rainflow_analysis
+    line: 162
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a411350be1e
+    file_sha256: 4ffbcaeffd2719d6fcc492a22cb4e730b82593c66b518171817a6dd3d34b79f1
+    body_sha256: baf9fc968aa9443684735970ccf6423ed39abf7e2f52ca3bade79b325c37e398
+rejected_candidates.139: |
+  - path: *adacac40651
+    symbol: OrcaFlexAdapter.__init__
+    line: 369
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a71442a175b]
+  - path: *adacac40651
+    symbol: *a6cd96efab4
+    line: 380
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a863c7ab417
+    symbol: rainflow_cmd
+    line: 70
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a7560d26556
+    symbol: RainflowCounter.validate_against_astm
+    line: 176
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: &a303fa22e5f src/digitalmodel/signal_processing/signal_analysis/core/spectral.py
+    symbol: SpectralAnalyzer.compute_spectrum
+    line: 57
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a303fa22e5f
+    symbol: SpectralAnalyzer.filter_spectrum
+    line: 433
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: src/digitalmodel/signal_processing/signal_analysis/fatigue/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*a71442a175b]
+  - path: *a1be64db172
+    symbol: SNCurve
+    line: 109
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a1be64db172
+    symbol: SNCurve.get_stress_range
+    line: 441
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a1be64db172
+    symbol: SNCurve.plot_curve
+    line: 493
+    reason: *a0957e52299
+    families: *adde808aa94
+rejected_candidates.356: |
+  - path: *adacac40651
+    symbol: OrcaFlexAdapter
+    line: 362
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.403: |
+  - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/reader.py
+    symbol: GenericTimeSeriesReader._read_csv
+    line: 271
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.644: |
+  - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/config.py
+    symbol: ConfigurationManager.validate_config
+    line: 261
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/error_handling.py
+    symbol: DataValidationError
+    line: 22
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/error_handling.py
+    symbol: SafeAnalyzer.validate_signal
+    line: 346
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/reader.py
+    symbol: GenericTimeSeriesReader.validate_mapping
+    line: 347
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/reader.py
+    symbol: GenericTimeSeriesReader.validate_data
+    line: 384
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.819: |
+  - path: *adacac40651
+    symbol: FatigueAnalysisAdapter.damage_from_rainflow_cycles
+    line: 319
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *adacac40651
+    symbol: *a6cd96efab4
+    line: 380
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a7560d26556
+    symbol: *a8b42a3c232
+    line: 41
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1be64db172
+    symbol: _record_cycles
+    line: 63
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1be64db172
+    symbol: SNCurve.get_allowable_cycles
+    line: 244
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1e019db729
+    symbol: *a416786e91a
+    line: 234
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1e019db729
+    symbol: *a2d7d1a9f14
+    line: 355
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.863: |
+  - path: *a7560d26556
+    symbol: RainflowCounter
+    line: 18
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/error_handling.py
+    symbol: RainflowError
+    line: 32
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1125: |
+  - path: *adacac40651
+    symbol: OrcaFlexAdapter
+    line: 362
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a303fa22e5f
+    symbol: SpectralAnalyzer._resolve_rate
+    line: 41
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1be64db172
+    symbol: resolve_bilinear_parameters
+    line: 88
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1be64db172
+    symbol: SNCurve._resolve_class_c_parameters
+    line: 203
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

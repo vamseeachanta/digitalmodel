@@ -1,0 +1,8 @@
+rejected_candidates.1342: |
+  - path: src/digitalmodel/thermal/fire_water_demand_screen.py
+    symbol: fire_water_demand_screen
+    line: 157
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

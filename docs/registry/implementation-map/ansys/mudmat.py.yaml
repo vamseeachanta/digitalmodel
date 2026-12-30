@@ -1,0 +1,8 @@
+rejected_candidates.484: |
+  - path: src/digitalmodel/ansys/mudmat.py
+    symbol: MudmatGeometry.validate
+    line: 61
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

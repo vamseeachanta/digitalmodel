@@ -1,0 +1,15 @@
+rejected_candidates.1255: |
+  - path: src/digitalmodel/hydrodynamics/buoyancy_tangential.py
+    symbol: BuoyancySection
+    line: 48
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/buoyancy_tangential.py
+    symbol: buoyancy_tangential_properties
+    line: 92
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

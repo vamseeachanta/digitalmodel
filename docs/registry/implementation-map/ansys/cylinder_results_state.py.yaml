@@ -1,0 +1,8 @@
+rejected_candidates.482: |
+  - path: src/digitalmodel/ansys/cylinder_results_state.py
+    symbol: validate_precision_witness
+    line: 26
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

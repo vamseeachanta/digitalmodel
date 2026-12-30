@@ -1,0 +1,36 @@
+rejected_candidates.489: |
+  - path: src/digitalmodel/aqg/diffraction.py
+    symbol: Check._validate_exclusion
+    line: 227
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/aqg/diffraction.py
+    symbol: InteriorLid
+    line: 450
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/aqg/diffraction.py
+    symbol: _lid_row
+    line: 560
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/aqg/diffraction.py
+    symbol: _validate_native_pair
+    line: 596
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/aqg/diffraction.py
+    symbol: check_irregular_frequencies
+    line: 671
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

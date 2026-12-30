@@ -1,0 +1,5 @@
+rejected_candidates.48: |
+  - path: scripts/validate_calm_buoy_files.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013

@@ -1,0 +1,15 @@
+rejected_candidates.882: |
+  - path: src/digitalmodel/cathodic_protection/_edition.py
+    symbol: normalize_f103_edition
+    line: 157
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/cathodic_protection/_edition.py
+    symbol: f103_standard_for_edition
+    line: 196
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

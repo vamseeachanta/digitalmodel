@@ -1,0 +1,19 @@
+rejected_candidates.47: |
+  - path: &a64855378b4 scripts/validate_baltic_base_file.py
+    symbol: validate_base_file
+    line: 15
+    families: *af82562913d
+    reason: *aa4e066eaf8
+  - path: *a64855378b4
+    symbol: validate_base_file
+    line: 15
+    families: [*ada1ca9f368]
+    reason: *aa4e066eaf8
+rejected_candidates.451: |
+  - path: *a64855378b4
+    symbol: validate_base_file
+    line: 15
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.1013: |
+  - path: src/digitalmodel/ansys/bolt_analysis.py
+    symbol: BoltAnalysisGenerator.generate_multistep_solve
+    line: 299
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

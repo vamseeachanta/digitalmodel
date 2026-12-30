@@ -1,0 +1,101 @@
+rejected_candidates.285: |
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_span_to_touchdown
+    line: 133
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_length_to_touchdown
+    line: 147
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_horizontal_tension
+    line: 213
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_top_tension
+    line: 220
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_height
+    line: 226
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_arc_length
+    line: 237
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_effective_tension
+    line: 244
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_curvature
+    line: 249
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_bending_moment
+    line: 256
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.316: |
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_top_tension
+    line: 220
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: catenary_effective_tension
+    line: 244
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1398: |
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: seabed_moment
+    line: 279
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: seabed_deflection
+    line: 284
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/catenary_touchdown.py
+    symbol: max_seabed_deflection
+    line: 307
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

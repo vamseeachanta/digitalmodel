@@ -1,0 +1,22 @@
+rejected_candidates.425: |
+  - path: scripts/check_generated_html.py
+    symbol: validate_page_census
+    line: 337
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/check_generated_html.py
+    symbol: validate_build_output_generators
+    line: 376
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/check_generated_html.py
+    symbol: validate_registry
+    line: 406
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

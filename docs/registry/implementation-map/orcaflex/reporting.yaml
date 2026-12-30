@@ -1,0 +1,64 @@
+orcaflex-text-model-writers.18: |
+  - path: src/digitalmodel/orcaflex/reporting/sections/model_summary.py
+    symbol: build_model_summary
+    line: 13
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: orcaflex/reporting
+    file_sha256: 72f2f0dd3c1ee23d78581af7abb0d8a352aec56d0f637062c6c40e01a394a023
+    body_sha256: b4419df9d28cf53a56c42c4c9c554c827df119a8f1be577c05c4b62cb98e0f89
+  - path: src/digitalmodel/orcaflex/reporting/sections/range_graphs.py
+    symbol: build_range_graphs
+    line: 7
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: orcaflex/reporting
+    file_sha256: 91b58aa54263ad12284adbc04461ca52df6303d84d31467a70c18318d9f4c0d6
+    body_sha256: c50f7fa5b0dd4920da3b9463ea5ce1ad2a107e3926fafc322405fda6f21d91fd
+rejected_candidates.126: |
+  - path: &ac801fd9b72 src/digitalmodel/orcaflex/reporting/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*a4a6997f7bf]
+  - path: *ac801fd9b72
+    symbol: generate_orcaflex_report
+    line: 22
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: src/digitalmodel/orcaflex/reporting/builder.py
+    symbol: OrcaFlexReportBuilder._load_simulation
+    line: 77
+    reason: *a0957e52299
+    families: *ae21016381d
+  - path: src/digitalmodel/orcaflex/reporting/sections/time_series.py
+    symbol: build_time_series._make_chart
+    line: 17
+    families: *af82562913d
+    reason: *aa4e066eaf8
+rejected_candidates.354: |
+  - path: src/digitalmodel/orcaflex/reporting/builder.py
+    symbol: OrcaFlexReportBuilder
+    line: 69
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1112: |
+  - path: src/digitalmodel/orcaflex/reporting/builder.py
+    symbol: _load_orcfxapi
+    line: 60
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/orcaflex/reporting/builder.py
+    symbol: OrcaFlexReportBuilder
+    line: 69
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

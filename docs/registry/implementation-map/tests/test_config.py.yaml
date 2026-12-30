@@ -1,0 +1,10 @@
+rejected_candidates.222: |
+  - path: tests/test_config.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: tests/test_config.py
+    symbol: TestGlobalSettings
+    line: 12
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]

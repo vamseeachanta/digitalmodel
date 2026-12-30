@@ -1,0 +1,10 @@
+rejected_candidates.15: |
+  - path: *aeb7756f6c3
+    symbol:
+    families: *ae3b272ff32
+    reason: *aba6a311013
+  - path: *aeb7756f6c3
+    symbol: print_summary
+    line: 612
+    families: *af82562913d
+    reason: *aa4e066eaf8

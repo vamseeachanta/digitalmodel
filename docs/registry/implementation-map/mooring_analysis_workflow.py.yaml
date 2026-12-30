@@ -1,0 +1,16 @@
+rejected_candidates.281: |
+  - path: src/digitalmodel/mooring_analysis_workflow.py
+    symbol: catenary_screen
+    line: 221
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.598: |
+  - path: src/digitalmodel/mooring_analysis_workflow.py
+    symbol: _validated_screen
+    line: 270
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

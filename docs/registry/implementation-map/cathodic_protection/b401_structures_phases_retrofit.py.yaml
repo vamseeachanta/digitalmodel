@@ -1,0 +1,53 @@
+cathodic-protection-calculations.21: |
+  - path: &a62c0cfb09e src/digitalmodel/cathodic_protection/b401_structures_phases_retrofit.py
+    symbol: retrofit_result
+    line: 20
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: &a71485a242c cathodic_protection/b401_structures_phases_retrofit.py
+    file_sha256: 9f281aa0309b5d65b2465cc630ba383e8b1de594899f73720a3aef197facac55
+    delegates_to:
+    - {path: *a62c0cfb09e, symbol: _balances}
+    - {path: *a62c0cfb09e, symbol: _counts}
+    - {path: *a62c0cfb09e, symbol: _remaining_anode_count}
+    body_sha256: c57b35ff8869b91460e8005c575dc081596dde1c18d7677d93d291b7e9c707c2
+  - path: *a62c0cfb09e
+    symbol: _remaining_anode_count
+    line: 79
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a71485a242c
+    file_sha256: 9f281aa0309b5d65b2465cc630ba383e8b1de594899f73720a3aef197facac55
+    body_sha256: 12c36f5b7873c694c9ded9cba645b329087a7db7c8bf8d0f30de084f6e52f6bb
+  - path: *a62c0cfb09e
+    symbol: _balances
+    line: 89
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *a71485a242c
+    file_sha256: 9f281aa0309b5d65b2465cc630ba383e8b1de594899f73720a3aef197facac55
+    body_sha256: 832a29453d3ba83c4a0491e2d1cd4407049355a57dbb8891b105442eb66a7074
+  - path: *a62c0cfb09e
+    symbol: _counts
+    line: 192
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a71485a242c
+    file_sha256: 9f281aa0309b5d65b2465cc630ba383e8b1de594899f73720a3aef197facac55
+    body_sha256: 08a5eda958dc97df7fd5476828a99270d220e62c4c5f17eba842e6103163d057
+rejected_candidates.514: |
+  - path: *a62c0cfb09e
+    symbol: _validate_inputs
+    line: 111
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

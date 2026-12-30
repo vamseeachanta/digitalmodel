@@ -1,0 +1,33 @@
+rejected_candidates.49: |
+  - path: *a94a03b1d32
+    symbol: ModelValidator.check_orcaflex_installation
+    line: 74
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a94a03b1d32
+    symbol: ModelValidator.generate_report
+    line: 265
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8
+rejected_candidates.453: |
+  - path: *a94a03b1d32
+    symbol: ModelValidator
+    line: 39
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a94a03b1d32
+    symbol: ModelValidator.validate_file_exists
+    line: 58
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a94a03b1d32
+    symbol: ModelValidator.validate_model_structure
+    line: 214
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

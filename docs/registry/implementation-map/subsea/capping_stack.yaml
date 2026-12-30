@@ -1,0 +1,29 @@
+agent_packs.0: |
+  subsea/capping_stack:
+    agent_pack: src/digitalmodel/subsea/capping_stack/docs/agent-pack.md
+    qa_family: EC
+    code_pin: 3554b14fde67f44b1c52b81b6c72106282eaff29
+rejected_candidates.670: |
+  - path: src/digitalmodel/subsea/capping_stack/containment_flow.py
+    symbol: _validate_stages
+    line: 272
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1150: |
+  - path: src/digitalmodel/subsea/capping_stack/containment_flow.py
+    symbol: solve_operating_point
+    line: 154
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1331: |
+  - path: src/digitalmodel/subsea/capping_stack/deployment.py
+    symbol: submerged_weight
+    line: 87
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

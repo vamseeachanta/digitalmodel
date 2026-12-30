@@ -1,0 +1,8 @@
+rejected_candidates.558: |
+  - path: src/digitalmodel/field_development/water_production.py
+    symbol: _validated_curve
+    line: 49
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

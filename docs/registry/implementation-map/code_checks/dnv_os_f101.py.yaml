@@ -1,0 +1,19 @@
+effective-tension-riser-stack-up.4: |
+  - path: src/digitalmodel/code_checks/dnv_os_f101.py
+    symbol: local_buckling_lcc
+    line: 117
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: code_checks/dnv_os_f101.py
+    file_sha256: 4c295777735414210867d71aba64890af969a2b87ba029aab54e23c6f5c77237
+    body_sha256: 3c2f58cb803f5e81062b3db203f8dded3ed4ffa39400ad0815d739a9c63ffcd9
+rejected_candidates.525: |
+  - path: src/digitalmodel/code_checks/dnv_os_f101.py
+    symbol: PropagationValidityWarning
+    line: 391
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

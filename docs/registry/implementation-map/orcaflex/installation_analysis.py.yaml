@@ -1,0 +1,19 @@
+wind-and-current-force-routes.19: |
+  - path: src/digitalmodel/orcaflex/installation_analysis.py
+    symbol: SplashZoneInput.calculate_splash_zone_loads
+    line: 594
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: orcaflex/installation_analysis.py
+    file_sha256: 2eae03da59bfa5b4ebd5a5f61714edff16466cede49976c2b8da39424fb91a25
+    body_sha256: 544dc8e7f467c1ac4c7d581da34e265937047bccf777ffbe1ff5890599551a1c
+rejected_candidates.1299: |
+  - path: src/digitalmodel/orcaflex/installation_analysis.py
+    symbol: WeightManagement.total_submerged_weight
+    line: 678
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.532: |
+  - path: src/digitalmodel/contract_validation/riser_parent_contract.py
+    symbol: validate_parent_contract
+    line: 380
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

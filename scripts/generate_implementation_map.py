@@ -26,6 +26,13 @@ from typing import Any
 
 import yaml
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.reusable import implementation_map as registry
+
+InventorySafeLoader = registry.InventorySafeLoader
+
 _SEARCH_SPEC = importlib.util.spec_from_file_location(
     "implementation_map_search", Path(__file__).with_name("implementation_map_search.py"))
 assert _SEARCH_SPEC is not None and _SEARCH_SPEC.loader is not None
@@ -53,40 +60,6 @@ EXCLUDED = {
     "htmlcov", "node_modules", "output", "outputs", "results", "site",
 }
 DEFINITION = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-
-
-class InventorySafeLoader(yaml.SafeLoader):
-    """Reject repeated inventory keys, including nested and merged mappings."""
-
-    def flatten_mapping(self, node: yaml.MappingNode) -> None:
-        """Reject repeated merge directives before expansion removes their keys."""
-        merge_seen = False
-        for key_node, _ in node.value:
-            if key_node.tag == "tag:yaml.org,2002:merge":
-                if merge_seen:
-                    raise yaml.constructor.ConstructorError(
-                        None, None, "duplicate mapping key", key_node.start_mark)
-                merge_seen = True
-        super().flatten_mapping(node)
-
-    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict:
-        """Check keys before constructing a mapping that could discard entries."""
-        if not isinstance(node, yaml.MappingNode):
-            return super().construct_mapping(node, deep=deep)
-        self.flatten_mapping(node)
-        keys = set()
-        for key_node, _ in node.value:
-            key = self.construct_object(key_node, deep=deep)
-            try:
-                if key in keys:
-                    raise yaml.constructor.ConstructorError(
-                        None, None, "duplicate mapping key", key_node.start_mark)
-                keys.add(key)
-            except TypeError as error:
-                raise yaml.constructor.ConstructorError(
-                    None, None, "unhashable mapping key", key_node.start_mark
-                ) from error
-        return super().construct_mapping(node, deep=deep)
 
 
 def definitions(text: str) -> dict[str, Any]:
@@ -340,7 +313,8 @@ def inventory(root: str | Path, tracked_paths: list[str], sources: Sources | Non
     for path in sorted(tracked_paths):
         relative = Path(path)
         folders[relative.parts[0] if len(relative.parts) > 1 else "(root)"][relative.suffix or "(none)"] += 1
-        if path in ("docs/registry/implementation-map.yaml", "docs/registry/implementation-map.md"):
+        if (path in (registry.LEGACY, "docs/registry/implementation-map.md")
+                or path.startswith(registry.PARTS + "/")):
             exclusions["registry_outputs"] += 1
             continue
         if set(relative.parts) & EXCLUDED:
@@ -596,15 +570,18 @@ def main() -> int:
     """Run reference validation, staleness reporting, or explicit regeneration."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--map", default="docs/registry/implementation-map.yaml")
+    parser.add_argument("--map", help="check or refresh a standalone YAML file instead of the module files")
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--checkpoint", type=Path,
                         help="Save derived metadata before YAML rendering for recovery")
     args = parser.parse_args()
     sources = Sources(args.root)
-    target = sources.target(args.map)
+    target = sources.target(args.map) if args.map else None
     try:
-        doc = yaml.load(target.read_text(encoding="utf-8"), Loader=InventorySafeLoader)
+        original = target.read_text(encoding="utf-8") if target else registry.joined_text(sources.root)
+        doc = registry.load(original)
+    except (ValueError, OSError) as error:
+        parser.exit(2, f"implementation map: {error}\n")
     except yaml.YAMLError as error:
         problem = getattr(error, "problem", "invalid YAML")
         parser.exit(2, f"implementation map: {problem}\n")
@@ -622,9 +599,14 @@ def main() -> int:
     if problems:
         return 1
     if args.write:
-        target.write_text(render_map(target.read_text(encoding="utf-8"), doc),
-                          encoding="utf-8", newline="\n")
-        if yaml.load(target.read_text(encoding="utf-8"), Loader=InventorySafeLoader) != doc:
+        rendered = render_map(original, doc)
+        if target:
+            target.write_text(rendered, encoding="utf-8", newline="\n")
+            saved = target.read_text(encoding="utf-8")
+        else:
+            registry.refresh_parts(sources.root, rendered)
+            saved = registry.joined_text(sources.root)
+        if registry.load(saved) != doc:
             raise ValueError("generated map readback differs")
     stale = map_staleness(doc, sources.root)
     for warning in stale:

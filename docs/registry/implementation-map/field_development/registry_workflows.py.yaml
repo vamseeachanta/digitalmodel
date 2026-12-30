@@ -1,0 +1,8 @@
+rejected_candidates.1051: |
+  - path: src/digitalmodel/field_development/registry_workflows.py
+    symbol: _resolve_dir
+    line: 24
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

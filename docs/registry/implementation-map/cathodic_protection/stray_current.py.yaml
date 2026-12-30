@@ -1,0 +1,78 @@
+cathodic-protection-calculations.40: |
+  - path: &a14e9e273b6 src/digitalmodel/cathodic_protection/stray_current.py
+    symbol: dc_shift_limit_mV
+    line: 355
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: &a434d0a87ed cathodic_protection/stray_current.py
+    file_sha256: 2b421d8e06459a09f8b92122a5f8df62a5103e4ebd2c48e728c926df0299f03a
+    body_sha256: 7807a1d5bdf17ab6787bb45508f83ca8ce426e569a28dba69c4f675449d65986
+  - path: *a14e9e273b6
+    symbol: pipe_attenuation_constant
+    line: 392
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: wrapper
+    module: *a434d0a87ed
+    file_sha256: 2b421d8e06459a09f8b92122a5f8df62a5103e4ebd2c48e728c926df0299f03a
+    delegates_to:
+    - &ac7a92c316a {path: *a14e9e273b6, symbol: _alpha}
+    body_sha256: 2d85901f93b1276848fa412e75b660624c7328b57da7cb5e2159574aa1f1a5b2
+  - path: *a14e9e273b6
+    symbol: _alpha
+    line: 413
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: *a434d0a87ed
+    file_sha256: 2b421d8e06459a09f8b92122a5f8df62a5103e4ebd2c48e728c926df0299f03a
+    body_sha256: 533a7ef88a02a4def6a82691eefa08f16e8c8b9b91b518e9b5f77ca8bdeb35f8
+  - path: *a14e9e273b6
+    symbol: point_source_shift_mV
+    line: 449
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: *a434d0a87ed
+    file_sha256: 2b421d8e06459a09f8b92122a5f8df62a5103e4ebd2c48e728c926df0299f03a
+    body_sha256: ee3ef83e39e54c97f8213188ffe899c0054d86f48d922f6ab54c4fc8e95f5d06
+  - path: *a14e9e273b6
+    symbol: ac_current_density_A_m2
+    line: 514
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *a434d0a87ed
+    file_sha256: 2b421d8e06459a09f8b92122a5f8df62a5103e4ebd2c48e728c926df0299f03a
+    body_sha256: 4311b06fe16a887ef28383e2975073e363cc9170e8c747bcdc6453ea13b77656
+  - path: *a14e9e273b6
+    symbol: _assess_dc
+    line: 588
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a434d0a87ed
+    file_sha256: 2b421d8e06459a09f8b92122a5f8df62a5103e4ebd2c48e728c926df0299f03a
+    delegates_to:
+    - *ac7a92c316a
+    - {path: *a14e9e273b6, symbol: dc_shift_limit_mV}
+    body_sha256: dfb6ec053e7eeeb0b51424337e210a67fd156b4b71ef84373e27853bcd559e89
+  - path: *a14e9e273b6
+    symbol: _assess_ac
+    line: 694
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *a434d0a87ed
+    file_sha256: 2b421d8e06459a09f8b92122a5f8df62a5103e4ebd2c48e728c926df0299f03a
+    delegates_to:
+    - {path: *a14e9e273b6, symbol: ac_current_density_A_m2}
+    body_sha256: f921f14df76a13e27681f2ccfc0d266713357e20fcb9d8beae3f02819f84f4e7

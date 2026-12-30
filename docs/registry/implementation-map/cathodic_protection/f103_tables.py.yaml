@@ -1,0 +1,73 @@
+cathodic-protection-calculations.29: |
+  - path: *aa9b701652f
+    symbol: mean_current_density
+    line: 732
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: &aea673beee2 cathodic_protection/f103_tables.py
+    file_sha256: c1dd82dbdfd5705903adc9b1823698e3f0f7d5a24cb896e8e8c4884422dcbe20
+    body_sha256: 9998b9fc83b7ff71b4d934dc6c8476f1ea8d9518f82d9711be98c5ee41f88cf5
+  - path: *aa9b701652f
+    symbol: *a2a784306c5
+    line: 1100
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *aea673beee2
+    file_sha256: c1dd82dbdfd5705903adc9b1823698e3f0f7d5a24cb896e8e8c4884422dcbe20
+    delegates_to: *a1928ef5dde
+    body_sha256: 72f8440a8a26f847bc34d965a65735e9cb94715e7a095bffb5ec3f722bbdce08
+  - path: *aa9b701652f
+    symbol: anode_capacity
+    line: 1167
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *aea673beee2
+    file_sha256: c1dd82dbdfd5705903adc9b1823698e3f0f7d5a24cb896e8e8c4884422dcbe20
+    body_sha256: 005f2954ed76dfcbb3cfb0679b3763da7a46f68e1af5ae1b09b55e5766365526
+rejected_candidates.68: |
+  - path: *aa9b701652f
+    symbol: anode_bank_formula_citations
+    line: 682
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *aa9b701652f
+    symbol: *ae69f4c74ed
+    line: 1215
+    reason: *a0957e52299
+    families: *ad83741651f
+rejected_candidates.899: |
+  - path: *aa9b701652f
+    symbol: F103EditionSource
+    line: 77
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa9b701652f
+    symbol: b401_edition_for_f103
+    line: 612
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa9b701652f
+    symbol: _deferred_to_b401
+    line: 1139
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1028: |
+  - path: *aa9b701652f
+    symbol: resolve_field_joint_coating_2019
+    line: 1046
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

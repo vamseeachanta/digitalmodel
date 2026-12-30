@@ -1,0 +1,29 @@
+rejected_candidates.251: |
+  - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
+    symbol: WeibullFit
+    line: 63
+    families:
+    - extreme-statistics
+    reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
+  - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
+    symbol: GumbelFit
+    line: 81
+    families:
+    - extreme-statistics
+    reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
+rejected_candidates.801: |
+  - path: src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py
+    symbol: current_load
+    line: 49
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1267: |
+  - path: src/digitalmodel/hydrodynamics/river_currents/bank_effects.py
+    symbol: lateral_factor
+    line: 45
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

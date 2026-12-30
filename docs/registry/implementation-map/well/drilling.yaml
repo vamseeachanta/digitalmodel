@@ -1,0 +1,59 @@
+rejected_candidates.693: |
+  - path: src/digitalmodel/well/drilling/hydraulics.py
+    symbol: WellboreHydraulics._validate
+    line: 200
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/well/drilling/rig_calcs.py
+    symbol: SlidePlan
+    line: 406
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/well/drilling/rig_calcs.py
+    symbol: project_slide
+    line: 429
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/well/drilling/rig_calcs.py
+    symbol: inverse_slide
+    line: 481
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/well/drilling/wellbore_stability.py
+    symbol: _validate_unresolved_fraction_limit
+    line: 361
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1164: |
+  - path: src/digitalmodel/well/drilling/pore_pressure.py
+    symbol: _resolve_dir
+    line: 577
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/well/drilling/wellbore_stability.py
+    symbol: _validate_unresolved_fraction_limit
+    line: 361
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1351: |
+  - path: src/digitalmodel/well/drilling/hydraulics.py
+    symbol: WellboreHydraulics.pressure_drop_annulus
+    line: 119
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

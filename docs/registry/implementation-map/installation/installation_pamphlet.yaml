@@ -1,0 +1,77 @@
+rao-readers-and-orcaflex-converters.13: |
+  - path: &a03dcaf000e src/digitalmodel/installation/installation_pamphlet/calculations.py
+    symbol: _extract_rao_dict
+    line: 158
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: &a5bfec0ba69 installation/installation_pamphlet
+    file_sha256: d4abb6ec727e4b65e0a4f71af5abd3d9261e150b238e65cc765deb2e472f54cb
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/installation/installation_pamphlet/calculations.py:L158-L191'
+    body_sha256: 07a0a04c88b92065f44a7dd4eaaa5080d54dcadd49314c8d0eb6f5e807103b80
+  - path: *a03dcaf000e
+    symbol: &aa37be559a8 load_rao_set_from_artifact
+    line: 194
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a5bfec0ba69
+    file_sha256: d4abb6ec727e4b65e0a4f71af5abd3d9261e150b238e65cc765deb2e472f54cb
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/installation/installation_pamphlet/calculations.py:L194-L225'
+    delegates_to:
+    - {path: *a03dcaf000e, symbol: _extract_rao_dict}
+    body_sha256: dde6705b6cd034d56d8866039640c182faf9ae0b58fda7fb2eaf3b4448c743af
+wind-and-current-force-routes.13: |
+  - path: *a03dcaf000e
+    symbol: compute_splashzone_envelope
+    line: 489
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: *a5bfec0ba69
+    file_sha256: d4abb6ec727e4b65e0a4f71af5abd3d9261e150b238e65cc765deb2e472f54cb
+    body_sha256: 93c085c99e18af69447b3b69bdde17aa39125821f2f06771e16666359fa7f594
+rejected_candidates.111: |
+  - path: *a03dcaf000e
+    symbol: *aa37be559a8
+    line: 194
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+rejected_candidates.1083: |
+  - path: *a03dcaf000e
+    symbol: resolve_rao_artifact
+    line: 234
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/installation_pamphlet/workflow.py
+    symbol: _resolve_vessel
+    line: 121
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/installation_pamphlet/workflow.py
+    symbol: _resolve_lifts
+    line: 153
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/installation_pamphlet/workflow.py
+    symbol: _resolve_completed_runs
+    line: 193
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

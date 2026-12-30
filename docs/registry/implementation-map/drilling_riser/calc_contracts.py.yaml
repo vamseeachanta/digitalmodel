@@ -1,0 +1,8 @@
+rejected_candidates.1039: |
+  - path: src/digitalmodel/drilling_riser/calc_contracts.py
+    symbol: resolve_wiki_root
+    line: 50
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

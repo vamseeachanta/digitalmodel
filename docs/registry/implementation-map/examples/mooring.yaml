@@ -1,0 +1,16 @@
+rejected_candidates.769: |
+  - path: examples/mooring/berth_worked_example.py
+    symbol: wind_load_kn
+    line: 189
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.876: |
+  - path: examples/mooring/berth_worked_example.py
+    symbol: highest_line_utilisation
+    line: 317
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

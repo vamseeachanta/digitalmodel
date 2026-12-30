@@ -1,0 +1,15 @@
+rejected_candidates.754: |
+  - path: src/digitalmodel/seismic/scaling.py
+    symbol: SpectrumScaling
+    line: 48
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/seismic/scaling.py
+    symbol: scale_to_target_spectrum
+    line: 66
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

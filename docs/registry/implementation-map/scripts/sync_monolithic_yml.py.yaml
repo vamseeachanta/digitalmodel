@@ -1,0 +1,14 @@
+rejected_candidates.41: |
+  - path: *a12960a9a6e
+    symbol: check_orcaflex
+    line: 56
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+rejected_candidates.335: |
+  - path: *a12960a9a6e
+    symbol: check_orcaflex
+    line: 56
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -14,7 +14,6 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-MAP_PATH = ROOT / "docs/registry/implementation-map.yaml"
 _SPEC = importlib.util.spec_from_file_location(
     "implementation_map_generator", ROOT / "scripts/generate_implementation_map.py")
 _MODULE = importlib.util.module_from_spec(_SPEC)
@@ -26,7 +25,7 @@ check_map = _MODULE.check_map
 
 @pytest.fixture(scope="module")
 def map_document():
-    return yaml.load(MAP_PATH.read_text(encoding="utf-8"), Loader=_MODULE.InventorySafeLoader)
+    return _MODULE.registry.read_map(ROOT)
 
 
 @pytest.fixture(scope="module")

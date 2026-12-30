@@ -1,0 +1,30 @@
+rejected_candidates.750: |
+  - path: src/digitalmodel/riser_fatigue/buoyancy_screening.py
+    symbol: StressSpectrum
+    line: 241
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1313: |
+  - path: src/digitalmodel/riser_fatigue/buoyancy_screening.py
+    symbol: BuoyancyLayout
+    line: 86
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser_fatigue/buoyancy_screening.py
+    symbol: BuoyancyLayout.total_net_buoyancy_N
+    line: 163
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser_fatigue/buoyancy_screening.py
+    symbol: rank_buoyancy_candidates
+    line: 533
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

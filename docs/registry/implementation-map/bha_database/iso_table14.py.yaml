@@ -1,0 +1,15 @@
+rejected_candidates.506: |
+  - path: src/digitalmodel/bha_database/iso_table14.py
+    symbol: validate_quantity
+    line: 36
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/bha_database/iso_table14.py
+    symbol: validate_document
+    line: 65
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,15 @@
+rejected_candidates.464: |
+  - path: src/digitalmodel/ansys/analysis_replay.py
+    symbol: validate_replay_record
+    line: 55
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/analysis_replay.py
+    symbol: validate_replay_transition
+    line: 186
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

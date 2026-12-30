@@ -1,0 +1,22 @@
+rejected_candidates.678: |
+  - path: src/digitalmodel/subsea/rov/interface_checks.py
+    symbol: _validate_interface
+    line: 72
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/rov/intervention_sequence.py
+    symbol: _validate_task
+    line: 103
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/rov/tool_library.py
+    symbol: _validate_capacities
+    line: 65
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

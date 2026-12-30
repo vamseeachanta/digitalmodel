@@ -1,0 +1,90 @@
+cathodic-protection-calculations.33: |
+  - path: &a4412611f72 src/digitalmodel/cathodic_protection/marine_cp.py
+    symbol: seawater_current_density
+    line: 193
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: &ae109471b7f cathodic_protection/marine_cp.py
+    file_sha256: 38edff8bb93e1d0b6d27e5018621a409b7600e30543946178db28898cb3db227
+    delegates_to: &ac595931f54
+    - &a94dd611300 {path: *a8873d21f9b, symbol: design_current_density}
+    body_sha256: c91dd9aba590aa719f8f3a164012a9c2a38cf64e983c0e9db466576e0eb9babf
+  - path: *a4412611f72
+    symbol: get_seawater_current_density
+    line: 223
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *ae109471b7f
+    file_sha256: 38edff8bb93e1d0b6d27e5018621a409b7600e30543946178db28898cb3db227
+    delegates_to:
+    - {path: *a4412611f72, symbol: seawater_current_density}
+    body_sha256: b4d4d1b286f4dd2799661bd2f44fabe3d8c281f975369c450fae3be1f3d5a274
+  - path: *a4412611f72
+    symbol: zone_current_density
+    line: 260
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *ae109471b7f
+    file_sha256: 38edff8bb93e1d0b6d27e5018621a409b7600e30543946178db28898cb3db227
+    delegates_to: *ac20eab28b8
+    body_sha256: aad99bedcb21477a04ce7272dfa7dc6e8b109fb2b86d551d7f5b73d8efefbb39
+  - path: *a4412611f72
+    symbol: calculate_zone_demand
+    line: 282
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *ae109471b7f
+    file_sha256: 38edff8bb93e1d0b6d27e5018621a409b7600e30543946178db28898cb3db227
+    delegates_to:
+    - &afcad7bd530 {path: *a4412611f72, symbol: zone_current_density}
+    body_sha256: 301d53a800b7c9d31f10c52a388ff50fabc5b98641b3a7f0f8d7aa9f94373029
+  - path: *a4412611f72
+    symbol: _to_structural_zone
+    line: 322
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *ae109471b7f
+    file_sha256: 38edff8bb93e1d0b6d27e5018621a409b7600e30543946178db28898cb3db227
+    body_sha256: 4dce40000cd190794516e409715067f5302e1421adae177cb175bc25b976c99a
+  - path: *a4412611f72
+    symbol: _design_marine_cp
+    line: 332
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *ae109471b7f
+    file_sha256: 38edff8bb93e1d0b6d27e5018621a409b7600e30543946178db28898cb3db227
+    delegates_to:
+    - {path: *a4412611f72, symbol: _to_structural_zone}
+    - *afcad7bd530
+    - *af41520c209
+    body_sha256: 596caca743771491e3605528ad9bddf5fafee3585ac20563f1e0fc636100987b
+  - path: *a4412611f72
+    symbol: __getattr__
+    line: 401
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ae109471b7f
+    file_sha256: 38edff8bb93e1d0b6d27e5018621a409b7600e30543946178db28898cb3db227
+    body_sha256: e4104078b7cd3caa5561d8845e22b8024bef966187795d5932bb35ff2f36222b
+rejected_candidates.1221: |
+  - path: *a4412611f72
+    symbol: calculate_zone_demand
+    line: 282
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

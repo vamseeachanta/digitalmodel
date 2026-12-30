@@ -1,0 +1,8 @@
+rejected_candidates.1335: |
+  - path: src/digitalmodel/subsea/manifolds/chemical_injection.py
+    symbol: InjectionDemand
+    line: 53
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

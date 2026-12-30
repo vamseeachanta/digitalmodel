@@ -1,0 +1,5 @@
+rejected_candidates.235: |
+  - path: tests/test_reporting.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]

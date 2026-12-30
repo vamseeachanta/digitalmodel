@@ -1,0 +1,6 @@
+rejected_candidates.236: |
+  - path: *a152dde34d9
+    symbol: TestOrcaFlexCompatibility
+    line: 372
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]

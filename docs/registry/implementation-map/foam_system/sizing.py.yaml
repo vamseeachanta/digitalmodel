@@ -1,0 +1,23 @@
+rejected_candidates.1055: |
+  - path: src/digitalmodel/foam_system/sizing.py
+    symbol: solve_tree_network
+    line: 690
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1239: |
+  - path: src/digitalmodel/foam_system/sizing.py
+    symbol: FoamDemandResult
+    line: 171
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/foam_system/sizing.py
+    symbol: foam_demand
+    line: 181
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

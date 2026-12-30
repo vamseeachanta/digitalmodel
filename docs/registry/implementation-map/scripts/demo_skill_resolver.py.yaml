@@ -1,0 +1,8 @@
+rejected_candidates.430: |
+  - path: scripts/demo_skill_resolver.py
+    symbol: demo_validate_dependencies
+    line: 156
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

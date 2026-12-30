@@ -1,0 +1,23 @@
+rejected_candidates.436: |
+  - path: scripts/hf/publish_atlas_explorer.py
+    symbol: validate_grid
+    line: 49
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/hf/publish_atlas_explorer.py
+    symbol: validate_rows
+    line: 256
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.992: |
+  - path: scripts/hf/publish_atlas_explorer.py
+    symbol: resolve_grid
+    line: 32
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

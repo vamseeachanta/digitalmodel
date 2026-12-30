@@ -1,0 +1,16 @@
+rejected_candidates.581: |
+  - path: src/digitalmodel/hydrodynamics/roll_damping_components.py
+    symbol: validate_citations
+    line: 1140
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.802: |
+  - path: src/digitalmodel/hydrodynamics/roll_damping_components.py
+    symbol: triangular_section_drag_coefficient
+    line: 799
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,99 @@
+rejected_candidates.528: |
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_required_surface
+    line: 64
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_manifest_constants
+    line: 91
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_envelopes
+    line: 99
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_dag
+    line: 148
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_routes
+    line: 185
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_route_union
+    line: 221
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_handoffs
+    line: 234
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_composition
+    line: 267
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_config_derivation
+    line: 286
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_promotion_gates
+    line: 299
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_children
+    line: 311
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_derivations
+    line: 324
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: _validate_monitoring
+    line: 339
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_contract_rules.py
+    symbol: validate_contract
+    line: 374
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

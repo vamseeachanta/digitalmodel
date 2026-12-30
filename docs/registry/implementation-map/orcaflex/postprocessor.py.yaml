@@ -1,0 +1,21 @@
+extreme-statistics.0: |
+  - path: src/digitalmodel/orcaflex/postprocessor.py
+    symbol: fit_gumbel
+    line: 243
+    kind: function
+    what: Fits a maximum-type Gumbel distribution by maximum likelihood and returns quantiles.
+    relation: independent
+    module: orcaflex/postprocessor.py
+    file_sha256: 9045028cd751ae8b88aa58dec23a5b646d2c34912feb1fd800719216f7c6b9b3
+    body_sha256: fdc5c90c838f8dd198842bcaab43fc6b9d0695153db56eb7b7a986edc75c1f0e
+    signals: []
+  - path: src/digitalmodel/orcaflex/postprocessor.py
+    symbol: fit_weibull
+    line: 289
+    kind: function
+    what: Estimates Weibull shape, location and scale with degeneracy checks; distinct from zero-location fits.
+    relation: independent
+    module: orcaflex/postprocessor.py
+    file_sha256: 9045028cd751ae8b88aa58dec23a5b646d2c34912feb1fd800719216f7c6b9b3
+    body_sha256: 6e113509970cf47d2989543a0c88be11a50d8f546feb0c377f3697239b4d9477
+    signals: []

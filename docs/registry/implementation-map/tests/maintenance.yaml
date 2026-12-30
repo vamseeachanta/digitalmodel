@@ -1,0 +1,9 @@
+rejected_candidates.195: |
+  - path: &aae3e6cc7cc tests/maintenance/test_archive_candidates.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *aae3e6cc7cc
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013

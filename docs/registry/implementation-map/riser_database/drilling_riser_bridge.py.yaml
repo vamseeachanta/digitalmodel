@@ -1,0 +1,8 @@
+rejected_candidates.318: |
+  - path: src/digitalmodel/riser_database/drilling_riser_bridge.py
+    symbol: source_tensioner_geometry
+    line: 74
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

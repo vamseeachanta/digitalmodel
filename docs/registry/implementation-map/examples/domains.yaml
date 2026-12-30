@@ -1,0 +1,281 @@
+rejected_candidates.6: |
+  - path: &aaea1397007 examples/domains/core/provenance_integration_examples.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *aaea1397007
+    symbol: example_orcaflex_integration
+    line: 169
+    reason: *a0957e52299
+    families: *ae21016381d
+  - path: examples/domains/hydrodynamics/hydrodynamics_cache_integration.py
+    symbol: HydrodynamicCoefficientDatabase.interpolate_rao
+    line: 133
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: examples/domains/metocean/metocean_streaming_example.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: &ae72fdfb127 examples/domains/mooring/mooring_example.py
+    symbol: example_catenary_mooring_design
+    line: 175
+    reason: *a0957e52299
+    families: *ae3b272ff32
+  - path: *ae72fdfb127
+    symbol: example_orcaflex_export
+    line: 294
+    reason: *a0957e52299
+    families: *ae21016381d
+  - path: examples/domains/orcaflex/complete_orcaflex_workflow.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: &ac0858c066f examples/domains/utilities/plotting_utils.py
+    symbol:
+    reason: *a0957e52299
+    families: &a00f36e86af [*a39dabc73ba]
+  - path: *ac0858c066f
+    symbol: plot_wave_spectrum
+    line: 121
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *a6737f5c1e6
+    symbol: *a8c6d843647
+    line: 58
+    reason: *a0957e52299
+    families: &a7af8fa6fee [*a7fa80f5c67]
+  - path: examples/domains/vessel/vessel_streaming_example.py
+    symbol: example_orcaflex_vessel_yaml
+    line: 182
+    reason: *a0957e52299
+    families: *ae21016381d
+  - path: *ac2a7c1c457
+    symbol: *a18b4e290b4
+    line: 255
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+rejected_candidates.265: |
+  - path: *ac0858c066f
+    symbol: plot_catenary_shape
+    line: 42
+    families:
+    - catenary-mooring-line-statics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/domains/workflows/04_pipeline_installation.py
+    symbol: analyze_installation_catenary
+    line: 50
+    families:
+    - catenary-mooring-line-statics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.299: |
+  - path: examples/domains/artificial_lift/build_rod_string_article.py
+    symbol: stack_up
+    line: 569
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.330: |
+  - path: *aaea1397007
+    symbol: example_orcaflex_integration.run_orcaflex_simulation
+    line: 184
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/domains/workflows/10_dp_backup_mooring.py
+    symbol: DPVesselConfig
+    line: 25
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac2a7c1c457
+    symbol: OrcaFlexExporter
+    line: 252
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.371: |
+  - path: examples/domains/hydrodynamics/hydrodynamics_cache_integration.py
+    symbol: HydrodynamicCoefficientDatabase
+    line: 48
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.414: |
+  - path: examples/domains/artificial_lift/dynacard_demo.py
+    symbol: create_consolidated_report
+    line: 113
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/domains/geotechnical/jackup_soil_sensitivity.py
+    symbol: validate_summary
+    line: 59
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/domains/metocean/metocean_streaming_example.py
+    symbol: example_buoy_validation
+    line: 241
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/domains/validation/validation_examples.py
+    symbol: example_basic_validation
+    line: 19
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/domains/validation/validation_examples.py
+    symbol: example_batch_validation
+    line: 137
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/domains/validation/validation_integration_demo.py
+    symbol: demo_vessel_data_validation
+    line: 32
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/domains/validation/validation_integration_demo.py
+    symbol: demo_batch_validation
+    line: 139
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6737f5c1e6
+    symbol: example_mooring_line_validation
+    line: 19
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6737f5c1e6
+    symbol: example_time_series_validation
+    line: 95
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6737f5c1e6
+    symbol: example_stiffness_matrix_validation
+    line: 141
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6737f5c1e6
+    symbol: example_comprehensive_validation_with_html_report
+    line: 177
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac2a7c1c457
+    symbol: DataValidator
+    line: 394
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac2a7c1c457
+    symbol: DataValidator.validate_positive
+    line: 397
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac2a7c1c457
+    symbol: DataValidator.validate_range
+    line: 403
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac2a7c1c457
+    symbol: DataValidator.validate_mooring_input
+    line: 416
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.978: |
+  - path: examples/domains/artificial_lift/build_rod_string_article.py
+    symbol: run_analysis.solve
+    line: 105
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aaea1397007
+    symbol: example_orcaflex_integration.run_orcaflex_simulation
+    line: 184
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a76363d2bd0
+    symbol: solve_catenary_equations
+    line: 287
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac2a7c1c457
+    symbol: OrcaFlexExporter
+    line: 252
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1192: |
+  - path: examples/domains/core/cache_example.py
+    symbol: example_realistic_usage.load_hydrodynamic_database
+    line: 237
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a76363d2bd0
+    symbol: *a887573f957
+    line: 196
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/domains/hydrodynamics/hydrodynamics_cache_integration.py
+    symbol: HydrodynamicCoefficientDatabase
+    line: 48
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac0858c066f
+    symbol: plot_environmental_forces
+    line: 269
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a0fda036347
+    symbol: *a887573f957
+    line: 123
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

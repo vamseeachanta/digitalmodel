@@ -1,0 +1,15 @@
+rejected_candidates.1246: |
+  - path: src/digitalmodel/geotechnical/pile_resistance.py
+    symbol: SandLateralResistance
+    line: 104
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/pile_resistance.py
+    symbol: sand_lateral_resistance
+    line: 111
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

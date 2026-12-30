@@ -1,0 +1,15 @@
+rejected_candidates.1131: |
+  - path: src/digitalmodel/solvers/openfoam_runtime.py
+    symbol: OpenFOAM
+    line: 19
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam_runtime.py
+    symbol: resolve_openfoam
+    line: 45
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

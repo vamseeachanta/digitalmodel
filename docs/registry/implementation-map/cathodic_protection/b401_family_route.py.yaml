@@ -1,0 +1,52 @@
+cathodic-protection-calculations.16: |
+  - path: *a690103f5ef
+    symbol: _family
+    line: 56
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: &a1f4e501551 cathodic_protection/b401_family_route.py
+    file_sha256: 06e12c402215a865fe670fbc001de742f5b12c52b357b2883cec1eb2272cdadc
+    body_sha256: 5d165815f5d08625fb2d7d9764409d960d7dd42fadf9e3832428c2f0a84a6155
+cathodic-protection-calculations.18: |
+  - path: *a690103f5ef
+    symbol: _result_payload
+    line: 130
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a1f4e501551
+    file_sha256: 06e12c402215a865fe670fbc001de742f5b12c52b357b2883cec1eb2272cdadc
+    body_sha256: 46432afb215fee78d56eb02c950c7ecb54d407d70ebc602fb5ed839d8af831c5
+rejected_candidates.892: |
+  - path: *a690103f5ef
+    symbol: finish_b401_assessment
+    line: 163
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a690103f5ef
+    symbol: b401_family_results
+    line: 205
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a690103f5ef
+    symbol: run_b401_families
+    line: 269
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1216: |
+  - path: *a690103f5ef
+    symbol: _family_demands
+    line: 100
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

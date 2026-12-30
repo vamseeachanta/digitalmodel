@@ -1,0 +1,22 @@
+rejected_candidates.816: |
+  - path: src/digitalmodel/pipelay/reeling_stages.py
+    symbol: straightener_curvature_for_zero_residual_cycle
+    line: 388
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/pipelay/reeling_stages.py
+    symbol: reeling_cycle_report
+    line: 439
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/pipelay/reeling_stages.py
+    symbol: reeling_cycle_eca_inputs
+    line: 515
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

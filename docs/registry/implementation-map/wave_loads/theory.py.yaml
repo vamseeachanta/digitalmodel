@@ -1,0 +1,30 @@
+rejected_candidates.1160: |
+  - path: src/digitalmodel/wave_loads/theory.py
+    symbol: StreamFunctionWave._solve
+    line: 426
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1411: |
+  - path: src/digitalmodel/wave_loads/theory.py
+    symbol: wave_number
+    line: 79
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/wave_loads/theory.py
+    symbol: AiryWave
+    line: 224
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/wave_loads/theory.py
+    symbol: StreamFunctionWave.omega
+    line: 454
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

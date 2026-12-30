@@ -1,0 +1,4 @@
+agent_packs.3: |
+  production_engineering:
+    agent_pack: src/digitalmodel/production_engineering/docs/agent-pack.md
+    qa_family: EC

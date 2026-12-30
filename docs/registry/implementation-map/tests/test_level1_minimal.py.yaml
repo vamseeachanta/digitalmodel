@@ -1,0 +1,5 @@
+rejected_candidates.229: |
+  - path: tests/test_level1_minimal.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013

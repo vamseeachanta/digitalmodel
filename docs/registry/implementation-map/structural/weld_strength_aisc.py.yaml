@@ -1,0 +1,8 @@
+rejected_candidates.937: |
+  - path: src/digitalmodel/structural/weld_strength_aisc.py
+    symbol: utilization
+    line: 189
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

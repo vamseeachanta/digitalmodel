@@ -1,0 +1,15 @@
+rejected_candidates.1284: |
+  - path: src/digitalmodel/marine_ops/jackup_failure_sequence.py
+    symbol: screen_jackup.chord_demand
+    line: 295
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/jackup_failure_sequence.py
+    symbol: screen_jackup.brace_demand
+    line: 302
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

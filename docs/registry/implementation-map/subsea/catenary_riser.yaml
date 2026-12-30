@@ -1,0 +1,704 @@
+catenary-mooring-line-statics.12: |
+  - path: &a6d176a63b3 src/digitalmodel/subsea/catenary_riser/lazy_wave.py
+    symbol: LazyWaveAnalyzer.analyze
+    line: 35
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 3a3a8040994ac82081c67caa0dcf707db1476cdd0d60a22b4b1078233f9efcd4
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/lazy_wave.py:L35-L172'
+    body_sha256: 8f87d3f03ae44bdfde6d3dcde9c257f365777fb05f0f60f17833cf80217fa4c9
+  - path: &a3004c1513d src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py
+    symbol: catenaryEquation
+    line: 14
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 489f331d4ab1f39ab41b762c48a574156c7feebdb4402dd9810a11f5db25aed4
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L14-L52'
+    body_sha256: b0fc1c0622324b139f17a03c6e09022407bf40fae7ccbd5d1721d311fed0af97
+  - path: *a3004c1513d
+    symbol: catenaryForces
+    line: 55
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 489f331d4ab1f39ab41b762c48a574156c7feebdb4402dd9810a11f5db25aed4
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L55-L82'
+    body_sha256: 0c86d64e55926132a20312035deb3250f5cf7685c636827429f645210b0ad632
+  - path: *a3004c1513d
+    symbol: sagHogEquation
+    line: 85
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 489f331d4ab1f39ab41b762c48a574156c7feebdb4402dd9810a11f5db25aed4
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L85-L150'
+    body_sha256: c30af3d97eb1c5e5b6bd76d3b47c89aa623959d06a451c3f252318f6334d4eab
+  - path: *a3004c1513d
+    symbol: lazyWaveCatenaryEquation
+    line: 153
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 489f331d4ab1f39ab41b762c48a574156c7feebdb4402dd9810a11f5db25aed4
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L153-L191'
+    delegates_to:
+    - &a4df2941222 {path: *a3004c1513d, symbol: catenaryEquation}
+    - {path: *a3004c1513d, symbol: sagHogEquation}
+    body_sha256: 0944245d37bf92236a063e58f8f883a63514115eccd72d557bd0b2db3255d2db
+  - path: *a3004c1513d
+    symbol: &a5f6c9a542c gethorizontalDistanceHangofftoTDPrange
+    line: 438
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 489f331d4ab1f39ab41b762c48a574156c7feebdb4402dd9810a11f5db25aed4
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L438-L519'
+    delegates_to:
+    - *a4df2941222
+    body_sha256: 0550f10b7560568ba916c938d505e097fbe08827c603bc231f020dc4f206c8ec
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/catenary_equation.py
+    symbol: CatenaryCalculator._calculate_from_angle
+    line: 76
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: cb1c7b237bbb04e6871f2a2abd5b656d1ebcf81c7b3bdb9d23608587cd0adf9d
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/catenary_equation.py:L76-L92'
+    body_sha256: b77e174bef49a91bc3f806bf71a50e929ea1764319baaa326b6a74520bc3a843
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/catenary_riser.py
+    symbol: catenary_riser
+    line: 32
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 43c8b85d00f9eb74615787f6f93282303be95c27d3d80aa1447d697222c7823f
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/catenary_riser.py:L32-L167'}
+    delegates_to:
+    - *a4df2941222
+    - {path: *a3004c1513d, symbol: catenaryForces}
+    - {path: *a3004c1513d, symbol: *a5f6c9a542c}
+    - &a2f948e7d02 {path: *a3004c1513d, symbol: lazyWaveCatenaryEquation}
+    body_sha256: 3fdfe9bebe275142917476001631f93f2f0bd569049c8613b77c75ad883fe7bd
+  - path: &add56802170 src/digitalmodel/subsea/catenary_riser/legacy/orcaflexModel.py
+    symbol: orcaflexModel
+    line: 16
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 9e7f3ac7f2c412d72faad822e5d7c298147d855d56c9c9cdabe3500e1fdbd7d9
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/orcaflexModel.py:L16-L361'
+    delegates_to: &add28bc79e8
+    - {path: *add56802170, symbol: lineTypes}
+    body_sha256: 04557b14a9a040603c16a79ef1048af71e25af2cc94aaafba5875fc093a16e65
+  - path: *add56802170
+    symbol: lineTypes
+    line: 559
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 9e7f3ac7f2c412d72faad822e5d7c298147d855d56c9c9cdabe3500e1fdbd7d9
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/orcaflexModel.py:L559-L633'
+    body_sha256: 955cd0b895c708deba9c678a1d4ecc9763940757e43897eb5a06ebc744345c1c
+  - path: &adbef44984c src/digitalmodel/subsea/catenary_riser/simple_catenary.py
+    symbol: &a995909b50a SimpleCatenaryAnalyzer.analyze_riser
+    line: 51
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: caller
+    module: subsea/catenary_riser
+    file_sha256: a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L51-L134'
+    delegates_to:
+    - {path: *adbef44984c, symbol: &a4d3eee9bb6 SimpleCatenaryAnalyzer._solve_H_from_geometry}
+    - &ad25f96820a {path: *adbef44984c, symbol: &a097d19f64e SimpleCatenaryAnalyzer._solve_catenary_from_H}
+    body_sha256: 5bcc5af4ae1fc94a1b22913d531c295858580f11561f38d1bc2d9c9c8c8b3f8a
+  - path: *adbef44984c
+    symbol: *a097d19f64e
+    line: 136
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L136-L188'
+    body_sha256: 321f20123787be3047c96c4919d3dfe178cfb983f192a010eb7452b5820696ef
+  - path: *adbef44984c
+    symbol: *a4d3eee9bb6
+    line: 196
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L196-L221'
+    body_sha256: bd887d27ff8934aa2579578872c888bf911c297101e9b1d6671c617e35f6912d
+catenary-mooring-line-statics.15: |
+  - path: src/digitalmodel/subsea/catenary_riser/simple_catenary.py
+    symbol: SimpleCatenaryAnalyzer.calculate_tension_along_riser
+    line: 223
+    kind: function
+    what: Evaluates catenary tension or angle along the suspended arc.
+    signals:
+    - catenary|dynmoor|mooring.?static|_fulcat|_catnry|_stretc
+    - horizontal_tension|weight_per_length|axial_stiffness|w_per_length|weight_per_unit_length
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L223-L247
+    body_sha256: d474b0b20f5b4f2d9f601070c756577db2b14252856a7dfb355eb733942acc6b
+  - path: src/digitalmodel/subsea/catenary_riser/simple_catenary.py
+    symbol: SimpleCatenaryAnalyzer.calculate_angle_along_riser
+    line: 249
+    kind: function
+    what: Evaluates catenary tension or angle along the suspended arc.
+    signals:
+    - catenary|dynmoor|mooring.?static|_fulcat|_catnry|_stretc
+    - horizontal_tension|weight_per_length|axial_stiffness|w_per_length|weight_per_unit_length
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L249-L273
+    body_sha256: 490ad29706fa84494feb45849fb03945d48af347aaa5791872fec54ddf770461
+effective-tension-riser-stack-up.32: |
+  - path: &a3df79499bd src/digitalmodel/subsea/catenary_riser/cli.py
+    symbol: simple_catenary
+    line: 34
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 5f7a6c68730f414b18fe27b97e3be426a3e9f706e30315963bdffcfbcd218c76
+    body_sha256: d1dfaae1b3981d9ba85ab059c6f81a93d27f844e9f7a6f76e9fd281500549aba
+  - path: *a3df79499bd
+    symbol: lazy_wave_analysis
+    line: 131
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *afc7b7db995
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 5f7a6c68730f414b18fe27b97e3be426a3e9f706e30315963bdffcfbcd218c76
+    body_sha256: 74d1574717871ea5bfcb433080de04ff9b6d08b534cfd3d69819a77757ade8b7
+  - path: *a6d176a63b3
+    symbol: LazyWaveAnalyzer.analyze
+    line: 35
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *afc7b7db995
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 3a3a8040994ac82081c67caa0dcf707db1476cdd0d60a22b4b1078233f9efcd4
+    body_sha256: 8f87d3f03ae44bdfde6d3dcde9c257f365777fb05f0f60f17833cf80217fa4c9
+  - path: *adbef44984c
+    symbol: *a995909b50a
+    line: 51
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: caller
+    module: subsea/catenary_riser
+    file_sha256: a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9
+    delegates_to:
+    - {path: *adbef44984c, symbol: &acddc0ea3fc SimpleCatenaryAnalyzer._solve_H_from_top_tension}
+    - *ad25f96820a
+    body_sha256: 5bcc5af4ae1fc94a1b22913d531c295858580f11561f38d1bc2d9c9c8c8b3f8a
+  - path: *adbef44984c
+    symbol: *a097d19f64e
+    line: 136
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9
+    body_sha256: 321f20123787be3047c96c4919d3dfe178cfb983f192a010eb7452b5820696ef
+  - path: *adbef44984c
+    symbol: *acddc0ea3fc
+    line: 190
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9
+    body_sha256: 2f9ba541eae702ee3dd68067268486aad8d0627c7aa289e55b907dd42eda150b
+  - path: *adbef44984c
+    symbol: SimpleCatenaryAnalyzer.check_design_limits
+    line: 275
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9
+    body_sha256: bae36af5fac355ca191b7d4b93159fa29a759b837e696a26b627f93a076b0762
+orcaflex-text-model-writers.27: |
+  - path: &a382c2d1c93 src/digitalmodel/subsea/catenary_riser/legacy/getFatigueLoading.py
+    symbol: &a3529c0608a prepareFatiguePostProcessing
+    line: 102
+    kind: writer
+    what: Builds fatigue post-processing model sections from S-N configuration.
+    signals: [SNCurves|LoadCases|FatiguePostProcessing]
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 54dd73a99e4af8b287077b46754214b9f746a9eef0141984005b0b9f44459c75
+    delegates_to:
+    - {path: *a382c2d1c93, symbol: FatiguePostProcessing}
+    body_sha256: 859b85aa525a5ef2c3f4d9e74fc04076385af71922faaf8567cbec8fbc0d0e7d
+  - path: *add56802170
+    symbol: orcaflexModel
+    line: 16
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 9e7f3ac7f2c412d72faad822e5d7c298147d855d56c9c9cdabe3500e1fdbd7d9
+    delegates_to: *add28bc79e8
+    body_sha256: 04557b14a9a040603c16a79ef1048af71e25af2cc94aaafba5875fc093a16e65
+  - path: *add56802170
+    symbol: lineTypes
+    line: 559
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 9e7f3ac7f2c412d72faad822e5d7c298147d855d56c9c9cdabe3500e1fdbd7d9
+    body_sha256: 955cd0b895c708deba9c678a1d4ecc9763940757e43897eb5a06ebc744345c1c
+  - path: *add56802170
+    symbol: WriteOrcaflexModel
+    line: 1216
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 9e7f3ac7f2c412d72faad822e5d7c298147d855d56c9c9cdabe3500e1fdbd7d9
+    body_sha256: 650e8edf266e019ce06810b7ec4a5f8bc52566a2076ba20510d8782b1fb27137
+  - path: *add56802170
+    symbol: build_model
+    line: 1227
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 9e7f3ac7f2c412d72faad822e5d7c298147d855d56c9c9cdabe3500e1fdbd7d9
+    delegates_to:
+    - {path: *add56802170, symbol: WriteOrcaflexModel}
+    - {path: *add56802170, symbol: orcaflexModel}
+    body_sha256: b6688cde467dc2b07d4b9bf9b05acfd83e703929a2672449632a5f4ea442296e
+wave-spectra.26: |
+  - path: *add56802170
+    symbol: orcaflexModel
+    line: 16
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 9e7f3ac7f2c412d72faad822e5d7c298147d855d56c9c9cdabe3500e1fdbd7d9
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/orcaflexModel.py:L16-L361'
+    body_sha256: 04557b14a9a040603c16a79ef1048af71e25af2cc94aaafba5875fc093a16e65
+  - path: *add56802170
+    symbol: wave
+    line: 414
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 9e7f3ac7f2c412d72faad822e5d7c298147d855d56c9c9cdabe3500e1fdbd7d9
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/orcaflexModel.py:L414-L456'
+    body_sha256: c4809472ed451454f8c9e590edd9c39aa1d6c21abcf32b30531e7e01874626c1
+api-5ct-5l-grade-tables.12: |
+  - path: &aa5bba57b53 src/digitalmodel/subsea/catenary_riser/models.py
+    symbol:
+    line: 57
+    kind: table
+    what: *a9d1f1e5dea
+    signals: *aaaead1bb9c
+    relation: independent
+    module: subsea/catenary_riser
+    file_sha256: 9718da48d415e5f3de15542836ac9840ade1117373877dd9b3319d12d674f4b8
+    table_name: STEEL_API_5L_X65
+rejected_candidates.153: |
+  - path: src/digitalmodel/subsea/catenary_riser/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [api-5ct-5l-grade-tables]
+  - path: *a3df79499bd
+    symbol: simple_catenary
+    line: 34
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *a4a6997f7bf]
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/catenary.py
+    symbol: Catenary.router
+    line: 18
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a3004c1513d
+    symbol: simple_catenary_plot
+    line: 301
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a382c2d1c93
+    symbol: *a3529c0608a
+    line: 102
+    families: [*a71442a175b]
+    reason: Copies S-N input configuration into a model section; no curve or damage calculation is implemented.
+  - path: *a382c2d1c93
+    symbol: FatiguePostProcessing
+    line: 125
+    families: [*a71442a175b]
+    reason: Constructs solver input configuration; it does not evaluate an S-N curve or Miner damage.
+  - path: *add56802170
+    symbol: orcaflexModel
+    line: 16
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: *aa5bba57b53
+    symbol: CatenaryRiserResult
+    line: 403
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: src/digitalmodel/subsea/catenary_riser/report.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables, *ad7fa84c98c, *a71442a175b]
+rejected_candidates.288: |
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/catenary.py
+    symbol: Catenary
+    line: 10
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/catenary_equation.py
+    symbol: CatenaryCalculator
+    line: 11
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa5bba57b53
+    symbol: RiserConfiguration.steel_weight_per_length
+    line: 213
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa5bba57b53
+    symbol: RiserConfiguration.coating_weight_per_length
+    line: 218
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa5bba57b53
+    symbol: RiserConfiguration.contents_weight_per_length
+    line: 228
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa5bba57b53
+    symbol: RiserConfiguration.effective_weight_per_length
+    line: 238
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *adbef44984c
+    symbol: SimpleCatenaryAnalyzer
+    line: 26
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/workflow.py
+    symbol: SimpleCatenaryRequest
+    line: 13
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/workflow.py
+    symbol: SimpleCatenaryOutcome
+    line: 29
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.323: |
+  - path: src/digitalmodel/subsea/catenary_riser/effective_weight.py
+    symbol: EffectiveWeightCalculator.calculate_with_buoyancy_module
+    line: 67
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.364: |
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/saveData.py
+    symbol: saveDataJson
+    line: 14
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/saveData.py
+    symbol: saveDataYaml
+    line: 19
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/saveData.py
+    symbol: saveDataFrame
+    line: 38
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.870: |
+  - path: *a382c2d1c93
+    symbol: SNCurves
+    line: 137
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/scr_fatigue.py
+    symbol: fatigue_damage_tdz
+    line: 90
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.938: |
+  - path: src/digitalmodel/subsea/catenary_riser/report.py
+    symbol: RiserReportData.max_strength_utilisation
+    line: 264
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1151: |
+  - path: src/digitalmodel/subsea/catenary_riser/a01_catenary.py
+    symbol: solve
+    line: 123
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *add56802170
+    symbol: orcaflexModel
+    line: 16
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *add56802170
+    symbol: WriteOrcaflexModel
+    line: 1216
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *adbef44984c
+    symbol: *a097d19f64e
+    line: 136
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *adbef44984c
+    symbol: *acddc0ea3fc
+    line: 190
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *adbef44984c
+    symbol: *a4d3eee9bb6
+    line: 196
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1332: |
+  - path: src/digitalmodel/subsea/catenary_riser/a01_catenary.py
+    symbol: A01Inputs.submerged_weight_n_per_m
+    line: 51
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/effective_weight.py
+    symbol: EffectiveWeightCalculator.calculate_with_buoyancy_module
+    line: 67
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/lazy_wave.py
+    symbol: LazyWaveAnalyzer.estimate_required_buoyancy
+    line: 174
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py
+    symbol: catenaryForces
+    line: 55
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py
+    symbol: buoyancyProperties
+    line: 369
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/catenary_equation.py
+    symbol: CatenaryCalculator._calculate_from_force
+    line: 47
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/pipeProperties.py
+    symbol: buoyancySectionProperties
+    line: 56
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/pipeProperties.py
+    symbol: buoyancyFactorAndDiameter
+    line: 221
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/models.py
+    symbol: RiserConfiguration.buoyancy_per_length
+    line: 233
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/models.py
+    symbol: BuoyancyModule
+    line: 259
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/models.py
+    symbol: BuoyancyModule.buoyancy_force_per_length
+    line: 283
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/models.py
+    symbol: LazyWaveConfiguration.total_buoyancy_length
+    line: 370
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/catenary_riser/models.py
+    symbol: EffectiveWeightResult
+    line: 479
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1406: |
+  - path: src/digitalmodel/subsea/catenary_riser/legacy/orcaflexModel.py
+    symbol: seaAndSeabed
+    line: 390
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

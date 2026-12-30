@@ -1,0 +1,15 @@
+rejected_candidates.710: |
+  - path: src/digitalmodel/workflows/installation_parallel_campaign.py
+    symbol: _validate_resources
+    line: 30
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/installation_parallel_campaign.py
+    symbol: _validate_rows
+    line: 80
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

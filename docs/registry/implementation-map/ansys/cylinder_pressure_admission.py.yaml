@@ -1,0 +1,15 @@
+rejected_candidates.476: |
+  - path: src/digitalmodel/ansys/cylinder_pressure_admission.py
+    symbol: _validate
+    line: 107
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/cylinder_pressure_admission.py
+    symbol: make_pressure_admission.validated
+    line: 149
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

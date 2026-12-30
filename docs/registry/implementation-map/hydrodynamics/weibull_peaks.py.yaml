@@ -1,0 +1,8 @@
+rejected_candidates.1079: |
+  - path: src/digitalmodel/hydrodynamics/weibull_peaks.py
+    symbol: solve_weibull_shape
+    line: 105
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

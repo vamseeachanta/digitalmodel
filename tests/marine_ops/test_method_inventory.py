@@ -6,7 +6,7 @@ import ast
 import re
 from pathlib import Path
 
-import yaml
+from scripts.reusable.implementation_map import joined_text, read_map
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "src/digitalmodel/marine_ops"
@@ -76,9 +76,7 @@ def test_every_definition_has_a_relation_and_mapping_disposition():
         assert family
         assert relation in {"helper", "wrapper", "independent"}
         assert mapping in {"wave-spectra / independent", "not mapped"}
-    registry = yaml.safe_load(
-        (ROOT / "docs/registry/implementation-map.yaml").read_text(encoding="utf-8")
-    )
+    registry = read_map(ROOT)
     mapped = {}
     for family in registry["families"]:
         for entry in family["implementations"]:
@@ -132,7 +130,8 @@ def test_historical_search_patterns_and_revisions_are_retained():
     # normalized or independently invented approximation of those expressions.
     signals = re.search(r"```text\n(.*?)\n```", pack, re.DOTALL).group(1).splitlines()
     assert len(signals) == 3
+    text = joined_text(ROOT)
     for signal in signals:
-        assert signal in (ROOT / "docs/registry/implementation-map.yaml").read_text()
+        assert signal in text
     assert "rg -n 'operation_envelope|operability envelope' scripts src --glob '*.py'" in pack
     assert "rg -l 'marine_ops|operation_envelope|OperationEnvelope' docs --glob '*.md'" in pack

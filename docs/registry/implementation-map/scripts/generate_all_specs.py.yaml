@@ -1,0 +1,21 @@
+rejected_candidates.27: |
+  - path: *a604b130d0d
+    symbol: validate_model
+    line: 289
+    families: *abfd1fc8fc7
+    reason: *aa4e066eaf8
+rejected_candidates.433: |
+  - path: *a604b130d0d
+    symbol: ValidationResult
+    line: 96
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a604b130d0d
+    symbol: validate_model
+    line: 289
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

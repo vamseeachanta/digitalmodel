@@ -1,0 +1,8 @@
+rejected_candidates.832: |
+  - path: src/digitalmodel/tug/emissions.py
+    symbol: cycle_energy
+    line: 81
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,22 @@
+sn-curves-and-miner-damage.19: |
+  - path: &ac6d1c5fd7c src/digitalmodel/fatigue/weld_fatigue_quickcheck.py
+    symbol: weld_fatigue_quickcheck
+    line: 122
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: &ae93ee4f975 fatigue/weld_fatigue_quickcheck.py
+    file_sha256: e50ba2c6226503fd8367e3695f59929ec43628fbd81a72f0041b8d1ef8727f18
+    delegates_to: *a7bd168c4db
+    body_sha256: bf6fd098f522da9bc491d5a402bf7a727d92b7725fe5642ebc50daec084d386f
+  - path: *ac6d1c5fd7c
+    symbol: main
+    line: 461
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: *ae93ee4f975
+    file_sha256: e50ba2c6226503fd8367e3695f59929ec43628fbd81a72f0041b8d1ef8727f18
+    body_sha256: d38592a3dc9c534015acee0ad79e6e65edf84fbaf1f7f2b9815bcbbda92fcca7

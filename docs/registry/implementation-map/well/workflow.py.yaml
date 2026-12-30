@@ -1,0 +1,13 @@
+rejected_candidates.163: |
+  - path: src/digitalmodel/well/workflow.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+rejected_candidates.1165: |
+  - path: src/digitalmodel/well/workflow.py
+    symbol: _resolve_dir
+    line: 24
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

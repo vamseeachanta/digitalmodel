@@ -1,0 +1,16 @@
+rejected_candidates.677: |
+  - path: src/digitalmodel/subsea/riser_study/results_exchange.py
+    symbol: validate_result
+    line: 349
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.872: |
+  - path: src/digitalmodel/subsea/riser_study/results_exchange.py
+    symbol: SNCurve
+    line: 215
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,21 @@
+linear-wave-kinematics.2: |
+  - path: &a584cd443bd src/digitalmodel/motion_forecast/reconstruct.py
+    symbol: wavenumber
+    line: 34
+    kind: function
+    what: *ad7ee0c6640
+    signals: *a8dca520d06
+    relation: independent
+    module: &a399fae6800 motion_forecast/reconstruct.py
+    file_sha256: d7bb8cd12285812875b84c5b3a4051f3643f36e7e536293d56deb1b3bcfa0cde
+    body_sha256: d719d216bfdcb0c2656aeb8f3b4176f735fe1d598e32a8ff282a7213d585c7b9
+  - path: *a584cd443bd
+    symbol: wavenumber.f
+    line: 68
+    kind: function
+    what: *ad7ee0c6640
+    signals: *aff1185f302
+    relation: independent
+    module: *a399fae6800
+    file_sha256: d7bb8cd12285812875b84c5b3a4051f3643f36e7e536293d56deb1b3bcfa0cde
+    body_sha256: 7f2ba9627d92a127d9648692a7ccaf147fb73ae8eb743c1b93a0689e1fab939b

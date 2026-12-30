@@ -1,0 +1,16 @@
+rejected_candidates.1060: |
+  - path: src/digitalmodel/geotechnical/regional_soil_profiles.py
+    symbol: _resolve
+    line: 140
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1382: |
+  - path: src/digitalmodel/geotechnical/regional_soil_profiles.py
+    symbol: _water_depths
+    line: 236
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

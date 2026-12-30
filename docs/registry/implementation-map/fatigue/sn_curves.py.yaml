@@ -1,0 +1,42 @@
+sn-curves-and-miner-damage.15: |
+  - path: *a18fc3bf720
+    symbol: _compute_sd
+    line: 59
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: fatigue/sn_curves.py
+    file_sha256: 9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b
+    body_sha256: 6a3d78de4fc6d630b4dfb72c8a9da1c33e64773ff41b204e1c4f0bfe2124d0ae
+  - path: *a18fc3bf720
+    symbol: _build_curve_dict
+    line: 96
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: caller
+    module: fatigue/sn_curves.py
+    file_sha256: 9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b
+    delegates_to: &a11524b8e9a
+    - {path: *a18fc3bf720, symbol: _compute_sd}
+    body_sha256: 5feb5b547525453f299ef83bad3df5a3b9881d2d0934d477f9dccec220bf57e7
+  - path: *a18fc3bf720
+    symbol: get_sn_curve
+    line: 115
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: caller
+    module: fatigue/sn_curves.py
+    file_sha256: 9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b
+    delegates_to: *a11524b8e9a
+    body_sha256: b4f1ac61bb59ce3674641dca51ec90baa61d865ac38c34c71cefae590736932b
+rejected_candidates.791: |
+  - path: *a18fc3bf720
+    symbol: _knee_cycles_on_safe_side
+    line: 73
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

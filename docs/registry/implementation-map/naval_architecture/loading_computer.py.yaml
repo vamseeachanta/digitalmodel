@@ -1,0 +1,16 @@
+rejected_candidates.604: |
+  - path: src/digitalmodel/naval_architecture/loading_computer.py
+    symbol: wall_sided_validity_limit_deg
+    line: 344
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1102: |
+  - path: src/digitalmodel/naval_architecture/loading_computer.py
+    symbol: solve_equilibrium
+    line: 283
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

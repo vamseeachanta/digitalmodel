@@ -1,0 +1,11 @@
+riser-database-tables-and-lookups.3: |
+  - path: src/digitalmodel/riser_database/code_check_getters.py
+    symbol: get_dnv_safety_class_factor
+    line: 30
+    kind: function
+    what: Returns the cited legacy safety-class factor for a selected class, or a positive finite override.
+    relation: independent
+    module: riser_database/code_check_getters.py
+    file_sha256: 065dc869b8c1a8a7f19cc25ade9ae2cfef6184b03e9302b23d3816d6da7df673
+    body_sha256: d5e88e3fdf2abc78a20183790ddf2e5282297a31c6034f79be709eab89d22ce5
+    signals: []

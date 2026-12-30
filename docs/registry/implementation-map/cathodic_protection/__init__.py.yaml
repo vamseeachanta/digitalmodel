@@ -1,0 +1,5 @@
+rejected_candidates.55: |
+  - path: src/digitalmodel/cathodic_protection/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*a794c4a707f]

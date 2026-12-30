@@ -1,0 +1,8 @@
+rejected_candidates.715: |
+  - path: src/digitalmodel/workflows/installation_replay_diagnostic.py
+    symbol: _validate
+    line: 26
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

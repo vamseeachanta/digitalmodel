@@ -1,0 +1,9 @@
+rejected_candidates.200: |
+  - path: tests/naval_architecture/test_hull_girder_screening.py
+    symbol:
+    families: [*a794c4a707f]
+    reason: *aba6a311013
+  - path: tests/naval_architecture/test_hull_girder_screening_workflow.py
+    symbol:
+    families: [*a794c4a707f]
+    reason: *aba6a311013

@@ -1,0 +1,8 @@
+rejected_candidates.913: |
+  - path: src/digitalmodel/fatigue/assessment_export.py
+    symbol: _utilisation_text
+    line: 58
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,13 @@
+rejected_candidates.173: |
+  - path: src/digitalmodel/workflows/vessel_capability_postcampaign.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+rejected_candidates.729: |
+  - path: src/digitalmodel/workflows/vessel_capability_postcampaign.py
+    symbol: _validate
+    line: 87
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

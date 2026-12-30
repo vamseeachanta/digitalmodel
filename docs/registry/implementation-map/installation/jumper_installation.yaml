@@ -1,0 +1,19 @@
+wind-and-current-force-routes.14: |
+  - path: src/digitalmodel/installation/jumper_installation/calculations.py
+    symbol: calc_phase_3_splash
+    line: 223
+    kind: function
+    what: *a7ae0a82610
+    signals: *a8877cfaafb
+    relation: independent
+    module: installation/jumper_installation
+    file_sha256: 43a040feef537d7bba2692d46dcdce29345482a870762e96f590f7d175dcf821
+    body_sha256: 6469a3b87349bc79202c78a141853707489851134c3630e959d57319008e4bbe
+rejected_candidates.918: |
+  - path: src/digitalmodel/installation/jumper_installation/calculations.py
+    symbol: _checked_utilisations
+    line: 120
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

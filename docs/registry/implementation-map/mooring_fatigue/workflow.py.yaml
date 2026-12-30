@@ -1,0 +1,54 @@
+sn-curves-and-miner-damage.25: |
+  - path: *ac15f0a04f9
+    symbol: router
+    line: 60
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: &a884a8d7e11 mooring_fatigue/workflow.py
+    file_sha256: 9aa6c2e256defb761f6213160ba415b0ce041629af497cc8e19e7fa5d94f6359
+    delegates_to:
+    - *a96137f1046
+    - {path: *ac15f0a04f9, symbol: _line_curve}
+    - {path: *ac15f0a04f9, symbol: _evaluate_line}
+    body_sha256: 721838614bc4e0799c78e43b71814106fa5cc77b0af257da9d66999df286fabd
+  - path: *ac15f0a04f9
+    symbol: _evaluate_line
+    line: 100
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a884a8d7e11
+    file_sha256: 9aa6c2e256defb761f6213160ba415b0ce041629af497cc8e19e7fa5d94f6359
+    delegates_to: *aae8603f976
+    body_sha256: 4a9d74cdc4da906b85e51b7beabf0f0354ebacd959826f5cb4add7a3d882ed82
+  - path: *ac15f0a04f9
+    symbol: _history_bins
+    line: 192
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a884a8d7e11
+    file_sha256: 9aa6c2e256defb761f6213160ba415b0ce041629af497cc8e19e7fa5d94f6359
+    body_sha256: ddca04fc0b5388a729b0b73456492f43570a4fd7ebbc10766bc5be0c0c62acbf
+  - path: *ac15f0a04f9
+    symbol: _line_curve
+    line: 272
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a884a8d7e11
+    file_sha256: 9aa6c2e256defb761f6213160ba415b0ce041629af497cc8e19e7fa5d94f6359
+    body_sha256: b9966bc314a0d77274f32b2506a26a364d33ead0418be3019cf043d871b5b4dd
+rejected_candidates.812: |
+  - path: *ac15f0a04f9
+    symbol: _cycles
+    line: 387
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

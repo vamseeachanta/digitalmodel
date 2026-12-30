@@ -1,0 +1,8 @@
+rejected_candidates.483: |
+  - path: src/digitalmodel/ansys/cylinder_results_validation.py
+    symbol: validate_native_evidence
+    line: 79
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

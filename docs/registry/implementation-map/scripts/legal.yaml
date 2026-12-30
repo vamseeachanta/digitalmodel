@@ -1,0 +1,29 @@
+rejected_candidates.438: |
+  - path: scripts/legal/check_identifiers.py
+    symbol: validate_legacy
+    line: 332
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/legal/protected_surface_ownership.py
+    symbol: _validate_rule
+    line: 60
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/legal/protected_surface_ownership.py
+    symbol: _validate_classification
+    line: 81
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/legal/protected_surface_ownership.py
+    symbol: validate
+    line: 111
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

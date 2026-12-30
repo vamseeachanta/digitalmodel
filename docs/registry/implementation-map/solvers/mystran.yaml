@@ -1,0 +1,45 @@
+rejected_candidates.650: |
+  - path: src/digitalmodel/solvers/mystran/bdf_writer.py
+    symbol: BDFWriter.add_solid_section
+    line: 115
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/mystran/bdf_writer.py
+    symbol: BDFWriter._validate
+    line: 297
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/mystran/fem_chain.py
+    symbol: MystranChain.run_cantilever_bar_validation
+    line: 377
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/mystran/fem_chain.py
+    symbol: MystranChain.run_cantilever_hex_validation
+    line: 429
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1129: |
+  - path: src/digitalmodel/solvers/mystran/fem_chain.py
+    symbol: MystranChain.solve
+    line: 284
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1318: |
+  - path: src/digitalmodel/solvers/mystran/bdf_writer.py
+    symbol: BDFWriter.add_force
+    line: 157
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

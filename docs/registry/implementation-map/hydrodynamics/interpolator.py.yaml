@@ -1,0 +1,95 @@
+rao-readers-and-orcaflex-converters.9: |
+  - path: &a8440c1e67e src/digitalmodel/hydrodynamics/interpolator.py
+    symbol: CoefficientsInterpolator.load_raos
+    line: 208
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: &a508c5ffa46 hydrodynamics/interpolator.py
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L208-L215'
+    body_sha256: 63c32b39cef2acf1258dc533e323b35f8c5d0c99303c1ac6b17448fb19b54d1b
+  - path: *a8440c1e67e
+    symbol: CoefficientsInterpolator.interpolate_rao_1d
+    line: 217
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a508c5ffa46
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L217-L261'
+    body_sha256: 402fefc78dd3e9ba921555b4a2de0c1b3fae8680acb5817eb04a37af51184b37
+  - path: *a8440c1e67e
+    symbol: &a67e1a27384 CoefficientsInterpolator.interpolate_rao_2d
+    line: 263
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a508c5ffa46
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L263-L323'
+    body_sha256: c21e4f3cf8443e350e46d26d642efe9b5c9fb08d49d8e1e1c36728ddf542da13
+  - path: *a8440c1e67e
+    symbol: CoefficientsInterpolator.interpolate_all_dofs
+    line: 364
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: caller
+    module: *a508c5ffa46
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L364-L408'
+    delegates_to:
+    - {path: *a8440c1e67e, symbol: *a67e1a27384}
+    body_sha256: 7702ca9c1f44bc138445af56d7964ed8050f5b6df9d0ffeb37923813ffe2fee0
+  - path: *a8440c1e67e
+    symbol: CoefficientsInterpolator.extract_rao_at_frequency
+    line: 431
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a508c5ffa46
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L431-L470'
+    body_sha256: e3c84a2ad2a728cb2dfe9ae9422093faea085704e30819899daf17b35c2f9c5a
+  - path: *a8440c1e67e
+    symbol: CoefficientsInterpolator.extract_rao_at_direction
+    line: 472
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a508c5ffa46
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L472-L511'
+    body_sha256: 3d28cc4c767c3ce4668207c0b56e12195ee3c6fe9edc1e607332cfd9b516e9f9
+rejected_candidates.1070: |
+  - path: *a8440c1e67e
+    symbol: CoefficientsInterpolator._resolve_interp1d_kind
+    line: 36
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

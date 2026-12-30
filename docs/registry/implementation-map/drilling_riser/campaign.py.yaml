@@ -1,0 +1,208 @@
+effective-tension-riser-stack-up.7: |
+  - path: &ad0d21b8cd5 src/digitalmodel/drilling_riser/campaign.py
+    symbol: case_spec
+    line: 138
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: &ac3d97b34a6 drilling_riser/campaign.py
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    delegates_to: &a46afe71eec
+    - &ac325847b02 {path: &a90f71a9b68 src/digitalmodel/drilling_riser/global_model/hand_checks.py, symbol: tension_references}
+    body_sha256: 003816cc4cc61a5aaf92379a43c98e07d75f30eb0cdaff6946a0e4b2dfdd0417
+  - path: *ad0d21b8cd5
+    symbol: _ring_tensioners
+    line: 362
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    body_sha256: 161faf37accfdc1f685dcb7bac28893800846758bd886ff9e5585e6615629dc1
+  - path: *ad0d21b8cd5
+    symbol: set_line_tension
+    line: 366
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    delegates_to: &abfca587bcc
+    - &a622a620dd7 {path: *ad0d21b8cd5, symbol: _ring_tensioners}
+    body_sha256: bb751f0917a514680d2cd689583a80c18ea252231c239bd85f147982bc693d49
+  - path: *ad0d21b8cd5
+    symbol: calibrate_line_tension
+    line: 375
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    delegates_to:
+    - *a622a620dd7
+    - &a3201c25426 {path: *ad0d21b8cd5, symbol: _tensioner_vertical_n}
+    - &abf5869afb3 {path: *ad0d21b8cd5, symbol: &a56ac9a1791 tensioner_vertical_target_n}
+    body_sha256: 123158498a922b84d986d0dcef311e98b787772c0b6d1f6d4eebf9aefe1bd006
+  - path: *ad0d21b8cd5
+    symbol: _statics_path
+    line: 405
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    delegates_to: *abfca587bcc
+    body_sha256: a7f32049e9064dc034ebbc6057644da6603528a0e4e335a699da1337e4835b78
+  - path: *ad0d21b8cd5
+    symbol: robust_statics
+    line: 573
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    delegates_to:
+    - {path: *ad0d21b8cd5, symbol: _statics_path}
+    - {path: *ad0d21b8cd5, symbol: calibrate_line_tension}
+    - {path: *ad0d21b8cd5, symbol: physical_state_checks}
+    body_sha256: 5bef4872970ad5a0804bca6667bdbba57b6060a6689c221cf4aabba9e7e29f01
+  - path: *ad0d21b8cd5
+    symbol: _tensioner_vertical_n
+    line: 751
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    body_sha256: 35b5fcc475e90dac00292b6c10f20e4c0210db05ee89f0a0b5a3d98b708b955b
+  - path: *ad0d21b8cd5
+    symbol: *a56ac9a1791
+    line: 769
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    body_sha256: 402cd1b0a7116fe015b4fdfffe95e07e96b124ad46fc37076e7c6042a69791fe
+  - path: *ad0d21b8cd5
+    symbol: physical_state_checks
+    line: 775
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    delegates_to:
+    - *a3201c25426
+    - *abf5869afb3
+    - *ac325847b02
+    body_sha256: b351998abc931e28780fe3e63e7bc9fe33ba61542d1ba842b99f5b2001080ce0
+  - path: *ad0d21b8cd5
+    symbol: RiserCampaignAdapter.prepare
+    line: 872
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    delegates_to:
+    - {path: *ad0d21b8cd5, symbol: set_line_tension}
+    - *ac325847b02
+    body_sha256: d52462d3f94372fbe4c4a268d637555065513040145cb0a60eec744e1fb6532b
+  - path: *ad0d21b8cd5
+    symbol: RiserCampaignAdapter.extract
+    line: 929
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    body_sha256: a32c15e963e7d2fe157a5354006f1d455cb7e75dbb8229bba6e53761b5f9972e
+orcaflex-text-model-writers.5: |
+  - path: *ad0d21b8cd5
+    symbol: case_spec
+    line: 138
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    body_sha256: 003816cc4cc61a5aaf92379a43c98e07d75f30eb0cdaff6946a0e4b2dfdd0417
+  - path: *ad0d21b8cd5
+    symbol: _probe
+    line: 317
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    body_sha256: 9248ea85900096dfda3b9db09d0c08d348c1b57b2e52e581bf6868513caa9327
+  - path: *ad0d21b8cd5
+    symbol: _capped_probe
+    line: 332
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: caller
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    delegates_to:
+    - &a19a108bae2 {path: *ad0d21b8cd5, symbol: _probe}
+    body_sha256: a3b85afdfdca7f034ebf812087b5f78ca21e5925e35be6f974ee7c3586bdd2c0
+  - path: *ad0d21b8cd5
+    symbol: _statics_path
+    line: 405
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    delegates_to:
+    - {path: *ad0d21b8cd5, symbol: _capped_probe}
+    - *a19a108bae2
+    body_sha256: a7f32049e9064dc034ebbc6057644da6603528a0e4e335a699da1337e4835b78
+  - path: *ad0d21b8cd5
+    symbol: physical_state_checks
+    line: 775
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: *ac3d97b34a6
+    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    body_sha256: b351998abc931e28780fe3e63e7bc9fe33ba61542d1ba842b99f5b2001080ce0
+rejected_candidates.78: |
+  - path: *ad0d21b8cd5
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+rejected_candidates.1040: |
+  - path: *ad0d21b8cd5
+    symbol: robust_statics.solve
+    line: 609
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1226: |
+  - path: *ad0d21b8cd5
+    symbol: _ring_buoyancy_n
+    line: 764
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

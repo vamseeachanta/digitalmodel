@@ -1,0 +1,5 @@
+rejected_candidates.119: |
+  - path: src/digitalmodel/motion_forecast/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]

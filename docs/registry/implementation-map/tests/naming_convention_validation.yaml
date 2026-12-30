@@ -1,0 +1,5 @@
+rejected_candidates.199: |
+  - path: tests/naming_convention_validation/test_integrated_processor_naming.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]

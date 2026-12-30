@@ -1,0 +1,16 @@
+rejected_candidates.486: |
+  - path: src/digitalmodel/ansys/padeye.py
+    symbol: PadeyeGeometry.validate
+    line: 56
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1018: |
+  - path: src/digitalmodel/ansys/padeye.py
+    symbol: PadeyeGeometry.resolved_center
+    line: 46
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

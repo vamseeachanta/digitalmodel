@@ -1,0 +1,21 @@
+effective-tension-riser-stack-up.13: |
+  - path: &a275974c9ce src/digitalmodel/drilling_riser/telemetry_inputs.py
+    symbol: parse_snapshots
+    line: 136
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: &a799e5bf75e drilling_riser/telemetry_inputs.py
+    file_sha256: defbc8ef9b2c634682e469f83940ad25aeba698daa8f83e3b499a53b8b85a303
+    body_sha256: 4d42501fac68f1dc78a100326e5972707deaf075b6a279c39f04bbeaec63695d
+  - path: *a275974c9ce
+    symbol: snapshot_to_tension_n
+    line: 181
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: *a799e5bf75e
+    file_sha256: defbc8ef9b2c634682e469f83940ad25aeba698daa8f83e3b499a53b8b85a303
+    body_sha256: 3b157766c07953aaefc77cfc57e1a6573986f73bc329a0eaa2e95568206ec66f

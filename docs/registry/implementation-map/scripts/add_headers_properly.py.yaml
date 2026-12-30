@@ -1,0 +1,5 @@
+rejected_candidates.8: |
+  - path: scripts/add_headers_properly.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d

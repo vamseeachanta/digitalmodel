@@ -1,0 +1,52 @@
+sn-curves-and-miner-damage.17: |
+  - path: &a50abdc887a src/digitalmodel/fatigue/sn_library_api.py
+    symbol: _record_to_curve_info
+    line: 152
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: independent
+    module: &a68f72d9dd6 fatigue/sn_library_api.py
+    file_sha256: 0bc85f6b6eb23f4a29845e1ecef79e0dcaf0531efef161bf42051d3412b57a21
+    body_sha256: 11843e7f6e1fe1b9ad1b1869a71a39affb00d49a49dcc3ddabd14aff44c57ed5
+  - path: *a50abdc887a
+    symbol: _record_to_sncurve
+    line: 164
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a68f72d9dd6
+    file_sha256: 0bc85f6b6eb23f4a29845e1ecef79e0dcaf0531efef161bf42051d3412b57a21
+    body_sha256: 23d297d84efc4e1ce37a753d67b543c4242de659d367a98f0da6a23e24fa94ac
+  - path: *a50abdc887a
+    symbol: get_curve
+    line: 217
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: wrapper
+    module: *a68f72d9dd6
+    file_sha256: 0bc85f6b6eb23f4a29845e1ecef79e0dcaf0531efef161bf42051d3412b57a21
+    delegates_to:
+    - {path: *a50abdc887a, symbol: _record_to_sncurve}
+    body_sha256: 30d59a89634906d1115a2de61e812cfeb1069357351ab6cba16333e2055ea5bd
+  - path: *a50abdc887a
+    symbol: calculate_endurance
+    line: 245
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: wrapper
+    module: *a68f72d9dd6
+    file_sha256: 0bc85f6b6eb23f4a29845e1ecef79e0dcaf0531efef161bf42051d3412b57a21
+    delegates_to:
+    - *a1d49ca139d
+    - *aded205a9b2
+    body_sha256: 123e38748b987d46d0cd7cb971646c7aebb7a701f3edf02ac39ea47694965e46
+rejected_candidates.88: |
+  - path: *a50abdc887a
+    symbol: SNCurve
+    line: 73
+    reason: *a0957e52299
+    families: *adde808aa94

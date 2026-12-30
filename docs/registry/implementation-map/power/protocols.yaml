@@ -1,0 +1,15 @@
+rejected_candidates.631: |
+  - path: src/digitalmodel/power/protocols/iec61850_goose.py
+    symbol: validate_dataset
+    line: 219
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/power/protocols/iec61850_goose.py
+    symbol: validate_binding
+    line: 244
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

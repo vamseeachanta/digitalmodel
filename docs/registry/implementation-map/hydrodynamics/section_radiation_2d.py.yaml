@@ -1,0 +1,16 @@
+rejected_candidates.1078: |
+  - path: src/digitalmodel/hydrodynamics/section_radiation_2d.py
+    symbol: solve_section_radiation
+    line: 224
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1390: |
+  - path: src/digitalmodel/hydrodynamics/section_radiation_2d.py
+    symbol: first_irregular_wavenumber
+    line: 82
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

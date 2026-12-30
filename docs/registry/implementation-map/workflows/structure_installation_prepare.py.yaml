@@ -1,0 +1,11 @@
+orcaflex-text-model-writers.47: |
+  - path: src/digitalmodel/workflows/structure_installation_prepare.py
+    symbol: _dependencies
+    line: 30
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: workflows/structure_installation_prepare.py
+    file_sha256: 93044174cc0a9c797494d16ecccce116cf2adea24448862c02891730f5b2ca3a
+    body_sha256: a7ea263438425fc019840ddccd5f8230e48153c780198af895e12bcf1070592c

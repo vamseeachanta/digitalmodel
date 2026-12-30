@@ -1,0 +1,30 @@
+rejected_candidates.807: |
+  - path: src/digitalmodel/marine_ops/barge_environmental_loads.py
+    symbol: drag_force
+    line: 62
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1280: |
+  - path: src/digitalmodel/marine_ops/barge_environmental_loads.py
+    symbol: drag_force
+    line: 62
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/barge_environmental_loads.py
+    symbol: force_at_heading
+    line: 74
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/barge_environmental_loads.py
+    symbol: resultant_force
+    line: 79
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

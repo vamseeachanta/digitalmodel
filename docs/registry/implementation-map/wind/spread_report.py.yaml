@@ -1,0 +1,8 @@
+rejected_candidates.1362: |
+  - path: src/digitalmodel/wind/spread_report.py
+    symbol: force_matrix
+    line: 52
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

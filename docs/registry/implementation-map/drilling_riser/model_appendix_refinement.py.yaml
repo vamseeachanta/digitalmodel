@@ -1,0 +1,8 @@
+rejected_candidates.544: |
+  - path: src/digitalmodel/drilling_riser/model_appendix_refinement.py
+    symbol: _validated
+    line: 31
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.834: |
+  - path: src/digitalmodel/viv_screening/long_riser.py
+    symbol: current_profile
+    line: 99
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

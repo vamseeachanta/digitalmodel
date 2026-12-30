@@ -1,0 +1,979 @@
+catenary-mooring-line-statics.1: |
+  - path: &ab9e65a9fac examples/demos/gtm/demo_04_shallow_water_pipelay.py
+    symbol: calc_catenary
+    line: 349
+    kind: function
+    what: &aa3f1a161a8 Demonstrates the family method.
+    signals: *abfbf37eaef
+    relation: example
+    module: examples
+    file_sha256: 46db8bbf023a1bb76278a5aa476a15f86af431c45c699baae34446e7e5efa871
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'examples/demos/gtm/demo_04_shallow_water_pipelay.py:L349-L418'}
+    body_sha256: 1a89185ad2c9b49ecbc2a3a2be6f98fd19d95a3174909e766f85e83670a86c4b
+  - path: &a76363d2bd0 examples/domains/fpso/fpso_mooring_analysis.py
+    symbol: solve_catenary_equations
+    line: 287
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a174aef9efa
+    relation: example
+    module: examples
+    file_sha256: ecafc55c1d940c9a9e7dc0be3b9ca00be0ab83c1aac815e4690013907787fe69
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'examples/domains/fpso/fpso_mooring_analysis.py:L287-L346'
+    body_sha256: 0ad3b94f8f33d3e762cdbc80664557a4c92acaff21b1b01b738c54fce611f070
+  - path: *a76363d2bd0
+    symbol: main
+    line: 499
+    kind: function
+    what: *aa3f1a161a8
+    signals: *abfbf37eaef
+    relation: example
+    module: examples
+    file_sha256: ecafc55c1d940c9a9e7dc0be3b9ca00be0ab83c1aac815e4690013907787fe69
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'examples/domains/fpso/fpso_mooring_analysis.py:L499-L564'
+    delegates_to:
+    - {path: *a76363d2bd0, symbol: solve_catenary_equations}
+    body_sha256: 50357e2350f8c1a3b5bb7ad1c22cdb117dc4edce7f57eb26b8a020a6497973a9
+  - path: examples/domains/mooring/lazy_wave_example.py
+    symbol: main
+    line: 20
+    kind: function
+    what: *aa3f1a161a8
+    signals: *abfbf37eaef
+    relation: example
+    module: examples
+    file_sha256: 00d260b0a245794ce2b25855e7044b230af5da058b4a24d7b6521a7c5f056995
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'examples/domains/mooring/lazy_wave_example.py:L20-L124'}
+    body_sha256: 93ef78bc0772619cc787b2b040c7a8e5b092241408f105eecf9ba0f3330a2751
+  - path: &a0fda036347 examples/domains/workflows/01_spread_mooring_8point.py
+    symbol: analyze_mooring_line
+    line: 180
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a174aef9efa
+    relation: example
+    module: examples
+    file_sha256: 1c465f3385f4843f0b49fed3832a876825100a189d4982d49014fc927fbd1e48
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'examples/domains/workflows/01_spread_mooring_8point.py:L180-L248'}
+    body_sha256: d2d8938fca545b92ad3747ca0a7f75884b1fed43546839d220f9253156400188
+  - path: examples/domains/workflows/02_turret_mooring.py
+    symbol: analyze_turret_at_heading
+    line: 76
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a174aef9efa
+    relation: example
+    module: examples
+    file_sha256: fd8e158ab9af1b7712647dc7e4b65c0a9266c65c969f562ecb2bcc03bb91e3d2
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'examples/domains/workflows/02_turret_mooring.py:L76-L162'}
+    body_sha256: d3fb23ef135629a7c45166a8f680256e0eff4d004b75ddf2fac273ce49bfe3b1
+  - path: &a16c791bd01 examples/domains/workflows/03_calm_buoy.py
+    symbol: analyze_calm_buoy
+    line: 53
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a174aef9efa
+    relation: example
+    module: examples
+    file_sha256: 46ecc755def550ab64d72af4d59c474456255f82a38178c4193abbe551f756a1
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'examples/domains/workflows/03_calm_buoy.py:L53-L113'}
+    body_sha256: af3ee722adae6083e14bf3e999077308112ffb4b5bbc893c5420d52816b1f64e
+effective-tension-riser-stack-up.1: |
+  - path: *ab9e65a9fac
+    symbol: extract_vessel_params
+    line: 273
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ab91de4efe6
+    relation: example
+    module: examples
+    file_sha256: 46db8bbf023a1bb76278a5aa476a15f86af431c45c699baae34446e7e5efa871
+    body_sha256: 689340d2ec06e2a077df49a28ab0a6f612fb8336ef79f48e4b1e0a0b1c628578
+  - path: *ab9e65a9fac
+    symbol: vessel_band_specs
+    line: 293
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ab91de4efe6
+    relation: example
+    module: examples
+    file_sha256: 46db8bbf023a1bb76278a5aa476a15f86af431c45c699baae34446e7e5efa871
+    delegates_to:
+    - &a127ae1375a {path: *ab9e65a9fac, symbol: extract_vessel_params}
+    body_sha256: 2cb66bde57b68b2cb053be0b6a99ab37fd5ac2e30476c3491333d0c3db22bb9e
+  - path: *ab9e65a9fac
+    symbol: find_required_tension
+    line: 563
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ab91de4efe6
+    relation: example
+    module: examples
+    file_sha256: 46db8bbf023a1bb76278a5aa476a15f86af431c45c699baae34446e7e5efa871
+    delegates_to:
+    - {path: *ab9e65a9fac, symbol: _build_infeasible_result}
+    body_sha256: 2e1529a8622b28f5c346a7b1ade6cff9995f4852ecb9b0572ec3b85ae6f9fda8
+  - path: *ab9e65a9fac
+    symbol: _build_infeasible_result
+    line: 777
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ab91de4efe6
+    relation: example
+    module: examples
+    file_sha256: 46db8bbf023a1bb76278a5aa476a15f86af431c45c699baae34446e7e5efa871
+    body_sha256: 419b9d67e850cbf054ec2a53c0a44370a3f59015a8ae126bf0f96b15a5f6e17c
+  - path: *ab9e65a9fac
+    symbol: run_single_case
+    line: 826
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ac227a1b9d3
+    relation: example
+    module: examples
+    file_sha256: 46db8bbf023a1bb76278a5aa476a15f86af431c45c699baae34446e7e5efa871
+    delegates_to:
+    - *a127ae1375a
+    - {path: *ab9e65a9fac, symbol: find_required_tension}
+    body_sha256: 283f65c2de60b59a433539ecd463e79489135b212ff2a4b42a5e30c3ac02141d
+  - path: examples/demos/gtm/results_store_demo04.py
+    symbol:
+    line: 52
+    kind: script
+    what: *aa3f1a161a8
+    signals: *ab91de4efe6
+    relation: example
+    module: examples
+    file_sha256: 7aac0245150901c2fc6eaba8f286b5ab9b79910a64b72d59298ca1d248ed00bb
+  - path: &a9b88c1ec89 examples/demos/gtm/tests/test_demo_04_results_store.py
+    symbol: _good_case
+    line: 79
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ab91de4efe6
+    relation: example
+    module: examples
+    file_sha256: 00d37e07e63c897a33bba8a29217d7df9f9b0ae8f643bf2a8a1a33776a5edad3
+    body_sha256: 9bd7c714a6f75b004e310857837087fa055327cc7f146b1a3ce92d32af9efa95
+  - path: *a9b88c1ec89
+    symbol: _infeasible_case
+    line: 127
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ab91de4efe6
+    relation: example
+    module: examples
+    file_sha256: 00d37e07e63c897a33bba8a29217d7df9f9b0ae8f643bf2a8a1a33776a5edad3
+    body_sha256: da425c419ab803c3ae6ff75c7e2541f57f4b971f0b1447b79b31d892ad08d980
+  - path: *a9b88c1ec89
+    symbol: test_999_sentinel_and_none_null_round_trip
+    line: 342
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ac227a1b9d3
+    relation: example
+    module: examples
+    file_sha256: 00d37e07e63c897a33bba8a29217d7df9f9b0ae8f643bf2a8a1a33776a5edad3
+    delegates_to:
+    - {path: *a9b88c1ec89, symbol: _good_case}
+    - {path: *a9b88c1ec89, symbol: _infeasible_case}
+    body_sha256: 5bb415f3af55cdc983ccde905ea83317b636ba2039063b7212f84297d4b2ffed
+  - path: examples/domains/workflows/04_pipeline_installation.py
+    symbol: analyze_installation_catenary
+    line: 50
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ac227a1b9d3
+    relation: example
+    module: examples
+    file_sha256: 08555c2d7a149d7c9b889a4bd77d193f263f50ff6d7f68a740202bbac8023593
+    body_sha256: fe08943af723e0c284ec5dea5d8086c6b84cb243c69f2998a64b107a92d1a986
+  - path: &af24e4a2fb3 examples/workflows/riser-stackup-registry-batch/run.py
+    symbol: _schedule_row
+    line: 115
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ac227a1b9d3
+    relation: example
+    module: examples
+    file_sha256: 2ef4dce7ff548d79fa1180ea039a91f557e1ef56afc66838afb6efdd0a23eb03
+    body_sha256: 3ffaf468aed7204461e27fcdf1f8fa982f8b12085a414f55e5751926e1685c92
+  - path: *af24e4a2fb3
+    symbol: _assemble_row
+    line: 219
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ab91de4efe6
+    relation: example
+    module: examples
+    file_sha256: 2ef4dce7ff548d79fa1180ea039a91f557e1ef56afc66838afb6efdd0a23eb03
+    delegates_to:
+    - {path: &a9658be31f4 src/digitalmodel/drilling_riser/assembly.py, symbol: minimum_top_tension_16q}
+    body_sha256: 93437bef831e676bc502f918d1e61e4d66e1a8ce402ce7f010bb237dcee932b3
+orcaflex-text-model-writers.1: |
+  - path: &ac2a7c1c457 examples/domains/workflows/utils.py
+    symbol: &a18b4e290b4 OrcaFlexExporter.create_mooring_yml
+    line: 255
+    kind: writer
+    what: *aa3f1a161a8
+    signals: &aa3ea9723a0 [*a31f1b6057b, *af2adc26229, *a2dcc795b8e]
+    relation: example
+    module: examples
+    file_sha256: 0e0774d6ce720b334c441f0a5ac5945ea97b854fd65070302a9ec6eab215efe5
+    body_sha256: 26d626d8ca2c8373ada87c42c7ba00ede94d22e36b78aa19115c45d3b1ee6d14
+rao-readers-and-orcaflex-converters.1: |
+  - path: examples/domains/core/cache_example.py
+    symbol: example_realistic_usage.load_hydrodynamic_database
+    line: 237
+    kind: reader
+    what: *aa3f1a161a8
+    signals: *a721041d87f
+    relation: example
+    module: examples
+    file_sha256: c69444b3d1463a76f77b1aa7d1fe400c682cdc8e67718eba9e5c37c72dcc3b8e
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'examples/domains/core/cache_example.py:L237-L261'
+    body_sha256: c370b35e57acbc8cbd8065d9e077aa70da5fda06e0a0d0b352e75e6c8cceafec
+  - path: &a6737f5c1e6 examples/domains/validation/validation_pipeline_example.py
+    symbol: &a8c6d843647 example_rao_polar_data_validation
+    line: 58
+    kind: reader
+    what: *aa3f1a161a8
+    signals: *a84c9fb2c69
+    relation: example
+    module: examples
+    file_sha256: c38aa725ba3f0b027948ab28476765b9ff68cd54cf27cf14ffcfd6ee80a11130
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'examples/domains/validation/validation_pipeline_example.py:L58-L92'}
+    body_sha256: c3af3c8770cb24f9cfbd325736e45ffcb0f9597a83dbc7e306b3ad2f77bce78b
+wave-spectra.1: |
+  - path: *a76363d2bd0
+    symbol: &a713103208d define_environmental_conditions
+    line: 139
+    kind: function
+    what: *aa3f1a161a8
+    signals: &ad5eef87bc0 [*a59814e705b, *af44e5a5512]
+    relation: example
+    module: examples
+    file_sha256: ecafc55c1d940c9a9e7dc0be3b9ca00be0ab83c1aac815e4690013907787fe69
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'examples/domains/fpso/fpso_mooring_analysis.py:L139-L193'
+    body_sha256: 55153caae57065aa981fb8c1503fbdaa558f9a1917d99bc1e7eda0aff5d1369e
+  - path: *a76363d2bd0
+    symbol: generate_visualizations
+    line: 349
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ad5eef87bc0
+    relation: example
+    module: examples
+    file_sha256: ecafc55c1d940c9a9e7dc0be3b9ca00be0ab83c1aac815e4690013907787fe69
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'examples/domains/fpso/fpso_mooring_analysis.py:L349-L496'
+    body_sha256: e936dd00a12c5841f81bfa78897436d935e858b387b0c4d9e9a71a1dec6683e4
+  - path: *a76363d2bd0
+    symbol: main
+    line: 499
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ad5eef87bc0
+    relation: example
+    module: examples
+    file_sha256: ecafc55c1d940c9a9e7dc0be3b9ca00be0ab83c1aac815e4690013907787fe69
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'examples/domains/fpso/fpso_mooring_analysis.py:L499-L564'
+    delegates_to:
+    - {path: *a76363d2bd0, symbol: *a713103208d}
+    - {path: *a76363d2bd0, symbol: generate_visualizations}
+    body_sha256: 50357e2350f8c1a3b5bb7ad1c22cdb117dc4edce7f57eb26b8a020a6497973a9
+  - path: &a9dc70bc659 examples/prototypes/orcaflex-agent/generate_test.py
+    symbol: main
+    line: 35
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ad5eef87bc0
+    relation: example
+    module: examples
+    file_sha256: 0834fd1134838511bc1f4e818673786c3c55e4109bf3d38e57bf0c80ba525097
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'examples/prototypes/orcaflex-agent/generate_test.py:L35-L73'}
+    body_sha256: ddd8d10f2d4e9f1243726236b42c31a03bdb8e687810cca025d72e26e534e6af
+wind-and-current-force-routes.0: |
+  - path: &abd107c3dcc examples/demos/gtm/demo_03_deepwater_mudmat_installation.py
+    symbol: calc_splash_zone
+    line: 323
+    kind: function
+    what: *aa3f1a161a8
+    signals: &a786da6059f [*ad202c980d2, *a518f26ecb9, *ab4a1b6c0e7]
+    relation: example
+    module: examples
+    file_sha256: de4a48ab21786fda2c09a90d0fcb2b972284171299131faeba501cc05de85c6f
+    body_sha256: d7fd3d9100db2f81f23533ccfd7aee61eb433049173d330babd3b8bac531ed0a
+  - path: &a1c83e7d0ff examples/demos/gtm/demo_05_deepwater_rigid_jumper_installation.py
+    symbol: calc_phase_3_splash
+    line: 272
+    kind: function
+    what: *aa3f1a161a8
+    signals: &a8877cfaafb [*ad202c980d2]
+    relation: example
+    module: examples
+    file_sha256: 6bf9d84cf025095fd138f2caad84a8cb13746f204674b1370083c70c9b6b8fa7
+    body_sha256: cb7c50d9fccfc432f572851e0a78f836aa132b3d648b25a1a546dd3a0e8c9dc6
+  - path: examples/demos/gtm/results_store_demo05.py
+    symbol:
+    line: 51
+    kind: script
+    what: *aa3f1a161a8
+    signals: &ac7e985efc8 [*ad202c980d2, *a518f26ecb9]
+    relation: example
+    module: examples
+    file_sha256: 2eabddade084132bdc2a865710f30df1398cca03b960f99057e81fd23d6372c6
+  - path: examples/demos/gtm/tests/test_demo_05_results_store.py
+    symbol: _good_case
+    line: 80
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ac7e985efc8
+    relation: example
+    module: examples
+    file_sha256: e8576edc7816639beec1ce4c1aab45b611ae18fe722902fc2259b99eaf1224ed
+    body_sha256: 6519c4a4c92d9e878bdecb4684d891a12024e447429c811b2917aed102ca2d00
+  - path: *a76363d2bd0
+    symbol: &a887573f957 calculate_environmental_forces
+    line: 196
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a786da6059f
+    relation: example
+    module: examples
+    file_sha256: ecafc55c1d940c9a9e7dc0be3b9ca00be0ab83c1aac815e4690013907787fe69
+    body_sha256: c532d062daf7d7c5989228356e736ce01a007a75e88c7d611d6ab4971a632945
+  - path: *a76363d2bd0
+    symbol: main
+    line: 499
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a786da6059f
+    relation: example
+    module: examples
+    file_sha256: ecafc55c1d940c9a9e7dc0be3b9ca00be0ab83c1aac815e4690013907787fe69
+    delegates_to:
+    - {path: *a76363d2bd0, symbol: *a887573f957}
+    body_sha256: 50357e2350f8c1a3b5bb7ad1c22cdb117dc4edce7f57eb26b8a020a6497973a9
+  - path: examples/domains/ocimf/ocimf_demo.py
+    symbol: main
+    line: 24
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a786da6059f
+    relation: example
+    module: examples
+    file_sha256: 8c7ad32e0e203233921dc4acc6dfc2da0ede62e918ee1a8cc5625f6df89e0e0e
+    body_sha256: 4ea8876044ec6e2a2a46d565805d225b1b9d64c715b6f9b3410420ecd57b75e3
+  - path: *a0fda036347
+    symbol: *a887573f957
+    line: 123
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a786da6059f
+    relation: example
+    module: examples
+    file_sha256: 1c465f3385f4843f0b49fed3832a876825100a189d4982d49014fc927fbd1e48
+    body_sha256: 9615d1a3abf7e9323b064eccde0755c6c265b8dae1031ba0d889fa1d64da3822
+  - path: *a16c791bd01
+    symbol: analyze_calm_buoy
+    line: 53
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a786da6059f
+    relation: example
+    module: examples
+    file_sha256: 46ecc755def550ab64d72af4d59c474456255f82a38178c4193abbe551f756a1
+    body_sha256: af3ee722adae6083e14bf3e999077308112ffb4b5bbc893c5420d52816b1f64e
+  - path: examples/domains/workflows/05_jackup_installation.py
+    symbol: analyze_jackup_mooring
+    line: 37
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a786da6059f
+    relation: example
+    module: examples
+    file_sha256: 6d212c610bb197b2484d0ec7e07be3d4ac8d5b16462ca02b2c0d424981feb927
+    body_sha256: e2e05c743080ff1f30eaf78866ffa381e103c585eaf4ee358920a9c643011f2c
+  - path: examples/domains/workflows/06_floating_wind_turbine.py
+    symbol: analyze_floating_wind_mooring
+    line: 37
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a786da6059f
+    relation: example
+    module: examples
+    file_sha256: 042e428e296b2a68f863f040db4444538011203b80ec657367c9e095a09d54a8
+    body_sha256: acdde9994bedd11900e5edabf45fb932f6499562dfaccbe589dc6c9e4d23a2b7
+  - path: examples/domains/workflows/07_wave_energy_converter.py
+    symbol: analyze_wec_mooring
+    line: 34
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a786da6059f
+    relation: example
+    module: examples
+    file_sha256: 856968112684d7f4f5a7f4e2bc15dd2a2d4b3f868dd5cc3988f49311576f50ae
+    body_sha256: 8ec424eea7d442879fb7da15fb80b61bce0a6f328d571e0777169941ca9ea126
+  - path: examples/domains/workflows/08_aquaculture_mooring.py
+    symbol: analyze_aquaculture_mooring
+    line: 35
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ac7e985efc8
+    relation: example
+    module: examples
+    file_sha256: c34a41c179abce67ee443cf531cc7c8a9bbea893534f76dee28804ecf34b90d4
+    body_sha256: 2d93c30282f7e1fe1fdb97bd975df6133e42e2cb6fea852f60ebba114710fce4
+  - path: examples/domains/workflows/09_spm_terminal.py
+    symbol: analyze_spm_terminal
+    line: 34
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a786da6059f
+    relation: example
+    module: examples
+    file_sha256: ed9d114597b7b01b75ae7d05f1ce6ceec55fa784029063bf384cd9246978c18b
+    body_sha256: 2723e6ae8ff9ee705535ecfd03e4d235af3c1c6c79a0d82fc4ff72d23c706a43
+  - path: examples/domains/workflows/10_dp_backup_mooring.py
+    symbol: analyze_dp_backup_mooring
+    line: 36
+    kind: function
+    what: *aa3f1a161a8
+    signals: *ac7e985efc8
+    relation: example
+    module: examples
+    file_sha256: a2bc94f91fd9da9fefb2ebcdb9d3d6112bef36152aed94fac4cb2165f178af66
+    body_sha256: 6b0e14ce9297e0888146ba625023b51daff41bfce722237472b309374827b204
+sn-curves-and-miner-damage.1: |
+  - path: examples/demos/demo_sn_library.py
+    symbol: main
+    line: 43
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: 52e0fcb7efaa626c54100e8690cc4c93435baf27e5457c325fbfafa1fddfaa6c
+    delegates_to:
+    - {path: &a129a6a12c8 src/digitalmodel/fatigue/sn_library.py, symbol: summary_table}
+    body_sha256: 8c5af058c12c8beee43f4cb2938981677a12a0e9ab186163912c1fd52faffe80
+  - path: &a3e5ef12e56 examples/domains/fatigue/advanced_examples/complete_fatigue_analysis.py
+    symbol: demonstrate_sn_curves
+    line: 122
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: daf1d1efcf1ee31b3ad289fed6461ca4a86797bcec854e59293f5a9384e1a532
+    body_sha256: d17e6b3f391fee09945b50fcafdfa9acf4553e756152deaee5826afc2a5c042f
+  - path: *a3e5ef12e56
+    symbol: &a3dbb5e382e demonstrate_rainflow_counting
+    line: 165
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a811d300025
+    relation: example
+    module: examples
+    file_sha256: daf1d1efcf1ee31b3ad289fed6461ca4a86797bcec854e59293f5a9384e1a532
+    body_sha256: d267da861b53ed2092277e5efffb9fcd52267afa2ff7898311b2a11498f9a489
+  - path: *a3e5ef12e56
+    symbol: &ac953e9be97 demonstrate_damage_accumulation
+    line: 248
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: daf1d1efcf1ee31b3ad289fed6461ca4a86797bcec854e59293f5a9384e1a532
+    body_sha256: e5f772fdd0c5ee86e2d7f2756a10fe773675b34591f9576c33c0fec9fbcf1362
+  - path: *a3e5ef12e56
+    symbol: &a5b40d013ac demonstrate_frequency_domain_analysis
+    line: 331
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: daf1d1efcf1ee31b3ad289fed6461ca4a86797bcec854e59293f5a9384e1a532
+    body_sha256: 19923a7250a0d4e3803e90086c8ab0f6ae555d3a6e47c410ddcd98b870e0fdd1
+  - path: *a3e5ef12e56
+    symbol: &a031570420f demonstrate_quick_analysis
+    line: 413
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: daf1d1efcf1ee31b3ad289fed6461ca4a86797bcec854e59293f5a9384e1a532
+    body_sha256: 744521e35aac2b92a0750806eaee74c2cdf05539fb624f1b74b606938aaaac31
+  - path: *a3e5ef12e56
+    symbol: main
+    line: 463
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: daf1d1efcf1ee31b3ad289fed6461ca4a86797bcec854e59293f5a9384e1a532
+    delegates_to:
+    - {path: *a3e5ef12e56, symbol: *ac953e9be97}
+    - {path: *a3e5ef12e56, symbol: *a5b40d013ac}
+    - {path: *a3e5ef12e56, symbol: *a031570420f}
+    - {path: *a3e5ef12e56, symbol: *a3dbb5e382e}
+    - {path: *a3e5ef12e56, symbol: demonstrate_sn_curves}
+    body_sha256: 5f8893b39786989ad90f5d8b29ea6bb989efea7e198a8e00df73d5a8eacece69
+  - path: &a64394cf1c5 examples/domains/fatigue/advanced_examples/plot_sn_curves_cli.py
+    symbol: list_curves
+    line: 24
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a3c15e3ae40
+    relation: example
+    module: examples
+    file_sha256: 95a065a870728953c0d30a5ef5491a82248bcb4077667946e335d8fd82491401
+    body_sha256: d542fd470adbeba4d8924fbd49c23243ebce51633d6fce11971842d286b4c868
+  - path: *a64394cf1c5
+    symbol: compare_curves
+    line: 66
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a3c15e3ae40
+    relation: example
+    module: examples
+    file_sha256: 95a065a870728953c0d30a5ef5491a82248bcb4077667946e335d8fd82491401
+    body_sha256: 22ea9198d1149e83e1940c805d4f6ff28054866e7938ca400bae8f76a00e7b9b
+  - path: &a3ebfcb9833 examples/domains/fatigue/advanced_examples/plot_sn_curves_examples.py
+    symbol: example_2_linear_log
+    line: 46
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a3c15e3ae40
+    relation: example
+    module: examples
+    file_sha256: 36cb337c6c1ba678daab41599e3a182be72d2453d727178f3985408be27e5bb4
+    body_sha256: 347b70642e353c6cd4fc33bcb0afb4475b00ea220861aabb1ef77844eb7cdb9a
+  - path: *a3ebfcb9833
+    symbol: example_3_with_scf
+    line: 67
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a3c15e3ae40
+    relation: example
+    module: examples
+    file_sha256: 36cb337c6c1ba678daab41599e3a182be72d2453d727178f3985408be27e5bb4
+    body_sha256: 28af39baa5bab9040a9faae086204049eaaf39c12536e0eabfb1b9ba8847ed04
+  - path: *a3ebfcb9833
+    symbol: example_4_without_fatigue_limit
+    line: 88
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a3c15e3ae40
+    relation: example
+    module: examples
+    file_sha256: 36cb337c6c1ba678daab41599e3a182be72d2453d727178f3985408be27e5bb4
+    body_sha256: ce7e8ba4393932b1c3ccbb3dfa61160b8d39cdeeb19e9e15cd095fe2e7b7413e
+  - path: *a3ebfcb9833
+    symbol: example_5_dnv_comparison
+    line: 109
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a3c15e3ae40
+    relation: example
+    module: examples
+    file_sha256: 36cb337c6c1ba678daab41599e3a182be72d2453d727178f3985408be27e5bb4
+    body_sha256: 2a12a7eb77c5a4eb1dd1fae576faf58cbef6fc5c75af0f77470e29c88ce8f803
+  - path: *a3ebfcb9833
+    symbol: example_6_abs_comparison
+    line: 136
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a3c15e3ae40
+    relation: example
+    module: examples
+    file_sha256: 36cb337c6c1ba678daab41599e3a182be72d2453d727178f3985408be27e5bb4
+    body_sha256: 11886dba0c7967cdaa42f2631dbc6a704edb7d0afbfc4c48f5d0c30cdd8ff073
+  - path: *a3ebfcb9833
+    symbol: example_7_reference_comparison
+    line: 177
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a3c15e3ae40
+    relation: example
+    module: examples
+    file_sha256: 36cb337c6c1ba678daab41599e3a182be72d2453d727178f3985408be27e5bb4
+    body_sha256: 31793b8a1393d761990534cb2a05285cdbcc586d1f656383248a753251a2e6a8
+  - path: *a3ebfcb9833
+    symbol: example_8_joint_type_comparison
+    line: 200
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a3c15e3ae40
+    relation: example
+    module: examples
+    file_sha256: 36cb337c6c1ba678daab41599e3a182be72d2453d727178f3985408be27e5bb4
+    body_sha256: 697b2f0abebd00ccde9c7336af5004d6d0d53deee156a2eaaccd7f9f06f62ffd
+  - path: &a949c74ed13 examples/domains/fatigue/fatigue_analysis_examples.py
+    symbol: &ab972a1a88d example_1_basic_sn_curves
+    line: 57
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: 8678b86449fc95fd483c43754a24c3a16978ca66f6c76f00762f89b2f300b0d3
+    body_sha256: 9913d8ec0cbf4caa17a5ea930d880dcef9cb8ddbabe656813c676a83ef2638f6
+  - path: *a949c74ed13
+    symbol: &aaf79614d3f example_2_multislope_curves
+    line: 100
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: 8678b86449fc95fd483c43754a24c3a16978ca66f6c76f00762f89b2f300b0d3
+    body_sha256: fab9829c3343c804590696ba0539cd83ce6669c2e4824c0892d11a67764a7e84
+  - path: *a949c74ed13
+    symbol: &a1449188fcb example_3_time_domain_analysis
+    line: 144
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: 8678b86449fc95fd483c43754a24c3a16978ca66f6c76f00762f89b2f300b0d3
+    body_sha256: acfa60ffd6a9754cb3262247795570b04b1381c983545e2680101b938ef1dc4b
+  - path: *a949c74ed13
+    symbol: &a6df17ff7b3 example_4_frequency_domain_analysis
+    line: 217
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: 8678b86449fc95fd483c43754a24c3a16978ca66f6c76f00762f89b2f300b0d3
+    body_sha256: a976f6224ad411797071d8abd34f265a66477c1efd52897c87948dda7bf1c35a
+  - path: *a949c74ed13
+    symbol: &a91f69b6b14 example_5_high_stress_range_analysis
+    line: 284
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: 8678b86449fc95fd483c43754a24c3a16978ca66f6c76f00762f89b2f300b0d3
+    body_sha256: 16e0bc21b2c387abe2fdcb802eafb48ad6a6107bd916cbead2c773478b774a71
+  - path: *a949c74ed13
+    symbol: &a013aae8b52 example_6_shear_data_analysis
+    line: 329
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: 8678b86449fc95fd483c43754a24c3a16978ca66f6c76f00762f89b2f300b0d3
+    body_sha256: 7a8c6f26723373dfdfd74214192448b009de4aba33758a09ed530b758b7898b0
+  - path: *a949c74ed13
+    symbol: run_all_examples
+    line: 456
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a799f0be845
+    relation: example
+    module: examples
+    file_sha256: 8678b86449fc95fd483c43754a24c3a16978ca66f6c76f00762f89b2f300b0d3
+    delegates_to:
+    - {path: *a949c74ed13, symbol: *ab972a1a88d}
+    - {path: *a949c74ed13, symbol: *aaf79614d3f}
+    - {path: *a949c74ed13, symbol: *a1449188fcb}
+    - {path: *a949c74ed13, symbol: *a6df17ff7b3}
+    - {path: *a949c74ed13, symbol: *a91f69b6b14}
+    - {path: *a949c74ed13, symbol: *a013aae8b52}
+    body_sha256: 90a1386403af2966ebb0e9b5fc8436bc22d134418d5762e61290acdbe00e633c
+  - path: &ae703be002e examples/domains/reservoir/reservoir_analysis_examples.py
+    symbol: &a528b2d416b example_well_log_analysis
+    line: 138
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a811d300025
+    relation: example
+    module: examples
+    file_sha256: d8920cfe129917872932664f175f19bc4fafe0c8dd9b920481efe87f06975f95
+    body_sha256: 82a49a752b7651b8233ca82e0df6385a4d688389c80e1a6c08b69818a29a771c
+  - path: *ae703be002e
+    symbol: &adf97b556bf example_stratigraphic_correlation
+    line: 376
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a811d300025
+    relation: example
+    module: examples
+    file_sha256: d8920cfe129917872932664f175f19bc4fafe0c8dd9b920481efe87f06975f95
+    body_sha256: 28fc13567dea0014354688b352963687f72fe5454b8cd2f987d4dee91161a310
+  - path: *ae703be002e
+    symbol: main
+    line: 578
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a811d300025
+    relation: example
+    module: examples
+    file_sha256: d8920cfe129917872932664f175f19bc4fafe0c8dd9b920481efe87f06975f95
+    delegates_to:
+    - {path: *ae703be002e, symbol: *adf97b556bf}
+    - {path: *ae703be002e, symbol: *a528b2d416b}
+    body_sha256: a507d33cf30bdbd6dff0f8abcd66d26177bddf5d6bf2ac451fb656ea0e53279d
+cathodic-protection-calculations.0: |
+  - path: examples/demos/demo_pipeline_cp.py
+    symbol: main
+    line: 69
+    kind: function
+    what: *aa3f1a161a8
+    signals: &a93ea0350aa [*a19ed7909e7, *a9580672983, *a65b4466755]
+    relation: example
+    module: examples
+    file_sha256: ba4fbe5760a69b1257d35ac10289985416e1d6292880c4c5f034f215a21e9425
+    delegates_to:
+    - &a854cc910f1 {path: &a0ccbf8ba6c src/digitalmodel/cathodic_protection/anode_depletion.py, symbol: calculate_remaining_life}
+    - &a9ee6634868 {path: *a0ccbf8ba6c, symbol: &aa7b32a2b24 generate_depletion_profile}
+    - {path: &a10dc94c3c0 src/digitalmodel/cathodic_protection/coating.py, symbol: &a1fec27ea0f coating_breakdown_factors}
+    - {path: &a830e9e82e9 src/digitalmodel/cathodic_protection/dnv_rp_b401.py, symbol: anode_current_output}
+    - {path: *a830e9e82e9, symbol: anode_mass_requirement}
+    - &a68d6298543 {path: *a830e9e82e9, symbol: number_of_anodes}
+    body_sha256: ce77a0f214b30f265270daf6ec7f3c0c2fc44d8a1ef6898053a05d1ae0f4a521
+  - path: &a72e459af97 examples/demos/gtm/demo_06_marine_structure_cp.py
+    symbol:
+    line: 60
+    kind: script
+    what: *aa3f1a161a8
+    signals: *a93ea0350aa
+    relation: example
+    module: examples
+    file_sha256: 63f2fd513c9297f7236333a5fd1db2f7d16b099d1be3cb1e2aa41713306d3e17
+  - path: *a72e459af97
+    symbol: run_single_case
+    line: 247
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a93ea0350aa
+    relation: example
+    module: examples
+    file_sha256: 63f2fd513c9297f7236333a5fd1db2f7d16b099d1be3cb1e2aa41713306d3e17
+    delegates_to:
+    - {path: &a082ae145f5 src/digitalmodel/cathodic_protection/marine_structure_cp.py, symbol: anode_distribution}
+    - &af41520c209 {path: *a082ae145f5, symbol: &a78baedbc1d marine_structure_current_demand}
+    body_sha256: 19bb91cb61f213217de90255b3eddee79989a53f99fa13b52488bd96f17c2612
+  - path: *a72e459af97
+    symbol: run_parametric_sweep
+    line: 531
+    kind: function
+    what: *aa3f1a161a8
+    signals: &a907c8ade51 [*a19ed7909e7, *a9580672983]
+    relation: example
+    module: examples
+    file_sha256: 63f2fd513c9297f7236333a5fd1db2f7d16b099d1be3cb1e2aa41713306d3e17
+    delegates_to:
+    - {path: *a72e459af97, symbol: run_single_case}
+    body_sha256: 79595afbde583eee76812ba2bee53957cdf0ece268b4f901131015da11adcac1
+  - path: *a72e459af97
+    symbol: build_summary_table
+    line: 581
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a907c8ade51
+    relation: example
+    module: examples
+    file_sha256: 63f2fd513c9297f7236333a5fd1db2f7d16b099d1be3cb1e2aa41713306d3e17
+    body_sha256: 3d6a8b9f2f9dccbaa6ea25ade1358f1508c7f671506ac1fa4f183dd241cfc20d
+  - path: &a4931414816 examples/demos/gtm/demo_07_pipeline_cp.py
+    symbol: run_single_case
+    line: 170
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a93ea0350aa
+    relation: example
+    module: examples
+    file_sha256: 22a9c7b0509878228ec8b45c05a90f15e7a4385be1e831fa9a81bc37f0a3c7e7
+    delegates_to:
+    - *a68d6298543
+    - {path: &ab63db71a67 src/digitalmodel/cathodic_protection/iso_15589_2.py, symbol: anode_mass_requirement}
+    - {path: *ab63db71a67, symbol: anode_output_current}
+    - {path: *ab63db71a67, symbol: coating_breakdown_factor}
+    - &ab1f7ab1e8f {path: *ab63db71a67, symbol: pipeline_current_demand}
+    body_sha256: d93610df77c217106b5b8c516ab34a28af6d20f59da2573f0570f6a64eed5469
+  - path: *a4931414816
+    symbol: run_parametric_sweep
+    line: 278
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a907c8ade51
+    relation: example
+    module: examples
+    file_sha256: 22a9c7b0509878228ec8b45c05a90f15e7a4385be1e831fa9a81bc37f0a3c7e7
+    delegates_to:
+    - {path: *a4931414816, symbol: run_single_case}
+    body_sha256: 972bdd5a8ac6e114b50d45e14c2fe09101ea866ab0fde95af4b128302c31fc7a
+  - path: &aca3bd0b2eb examples/demos/gtm/demo_08_iccp_design.py
+    symbol:
+    line: 70
+    kind: script
+    what: *aa3f1a161a8
+    signals: *a907c8ade51
+    relation: example
+    module: examples
+    file_sha256: 182ef16221244fe487a69a7f2ff56f5dfde5f54a50cb433ed82507894a8cec8e
+  - path: *aca3bd0b2eb
+    symbol: run_single_case
+    line: 163
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a93ea0350aa
+    relation: example
+    module: examples
+    file_sha256: 182ef16221244fe487a69a7f2ff56f5dfde5f54a50cb433ed82507894a8cec8e
+    delegates_to:
+    - {path: &a49d67dfe8b src/digitalmodel/cathodic_protection/iccp_design.py, symbol: anode_bed_design}
+    - {path: *a49d67dfe8b, symbol: cable_sizing}
+    body_sha256: 374e42602414b950510ae9ae0846e6d403bbc86b1c7d430204a7e98aad6ed09b
+  - path: &a5346f50a2e examples/demos/gtm/demo_09_cp_retrofit_remaining_life.py
+    symbol:
+    line: 72
+    kind: script
+    what: *aa3f1a161a8
+    signals: *a93ea0350aa
+    relation: example
+    module: examples
+    file_sha256: 265ef3905df0f2c8653503337fe4ea263f98a18c74081a041864a26300c82b65
+  - path: *a5346f50a2e
+    symbol: run_single_case
+    line: 244
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a93ea0350aa
+    relation: example
+    module: examples
+    file_sha256: 265ef3905df0f2c8653503337fe4ea263f98a18c74081a041864a26300c82b65
+    delegates_to:
+    - *a854cc910f1
+    - *a9ee6634868
+    - *af41520c209
+    - {path: *a082ae145f5, symbol: retrofit_assessment}
+    body_sha256: c5ab98e80f7b2cfae80e84b81eeb112ddd761c45e8744135ee04c778816a24fb
+  - path: *a5346f50a2e
+    symbol: run_parametric_sweep
+    line: 350
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a907c8ade51
+    relation: example
+    module: examples
+    file_sha256: 265ef3905df0f2c8653503337fe4ea263f98a18c74081a041864a26300c82b65
+    delegates_to:
+    - {path: *a5346f50a2e, symbol: run_single_case}
+    body_sha256: 7449e9d873b27331080f2d98b7e452d746f4fc2993cd41831b3356b32a371927
+  - path: &a8da1274dac examples/demos/gtm/tests/test_demo_06_smoke.py
+    symbol: &ae6970c2d64 test_pipeline_end_to_end_writes_artifacts
+    line: 52
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a907c8ade51
+    relation: example
+    module: examples
+    file_sha256: f31009d82f98de9f5fa278e7a6a8c5463c06b842946f4e090e6ac9c4fab1ba7e
+    body_sha256: a0f7d5459eecfb44af0d414ab2f2d4fd54d1f8a9f48537df7dba8f41304d2837
+  - path: examples/demos/gtm/tests/test_demo_09_smoke.py
+    symbol: *ae6970c2d64
+    line: 62
+    kind: function
+    what: *aa3f1a161a8
+    signals: *a907c8ade51
+    relation: example
+    module: examples
+    file_sha256: ea7239783ec9da1e26ba3375eef92e7a2aa4a83634e474a6eee5772ce05ac4bd
+    body_sha256: a952783b035b4f531be2b046371de40e80a9e3ff6da51f1d15724d7ac3110cdb
+api-5ct-5l-grade-tables.1: |
+  - path: &a2b7a35173e examples/demos/asset_integrity/ffs_lookup_build.py
+    symbol:
+    line: 27
+    kind: table
+    what: *aa3f1a161a8
+    signals: *ac22fdc3c48
+    relation: example
+    module: examples
+    file_sha256: b8c82c0fe87a8e4ce93451f76af2794f5f9fb5255fb5e26145fbe340817c56dc
+    table_name: PIPE_METHODS
+  - path: *a2b7a35173e
+    symbol: build_records
+    line: 40
+    kind: function
+    what: *aa3f1a161a8
+    signals: &a9f5c42b015 [*ab880620ea5]
+    relation: example
+    module: examples
+    file_sha256: b8c82c0fe87a8e4ce93451f76af2794f5f9fb5255fb5e26145fbe340817c56dc
+    body_sha256: 51057a49877526c94f0fb5fb8fe9d0bb1c0943471eb2c21a1f550bf8d6d5d5ff
+  - path: examples/demos/gtm/calc_values.py
+    symbol:
+    line: 19
+    kind: table
+    what: *aa3f1a161a8
+    signals: *ac22fdc3c48
+    relation: example
+    module: examples
+    file_sha256: 4ffe36280fa0999a0a7c926a1b10f5e897b616750df9947c137ffd71c10d9ebd
+    table_name: PIPE_SIZES
+  - path: examples/demos/gtm/demo_02_wall_thickness_multicode.py
+    symbol: _load_engineering_modules
+    line: 59
+    kind: function
+    what: *aa3f1a161a8
+    signals: &a139dda85ba [*ab880620ea5, *a894c77421f]
+    relation: example
+    module: examples
+    file_sha256: 54b1ea6df85c77318dd7dfeee5a72643debdaa1d42448c91f1494f47b561f309
+    body_sha256: 26cd4d5667cfbeb2b58b66c7393b9bf27a7c26e4f342ae8abf0c5484a53d66c3
+  - path: &a7e1c92989e examples/domains/structural/wall_thickness_example.py
+    symbol: run_single_design_check
+    line: 44
+    kind: function
+    what: *aa3f1a161a8
+    signals: &aaaead1bb9c [*ab880620ea5, *a894c77421f, *af30293805d]
+    relation: example
+    module: examples
+    file_sha256: 4cf26af42d6c64dba8dbdaa141ac4926e5621460834de7aa2cbd6dc56a7261d3
+    body_sha256: 52afa8f119d55bfaf3b961fc03a9aab5001efa6584817bcb5027612f0e402f8f
+  - path: *a7e1c92989e
+    symbol: run_phase_analysis
+    line: 133
+    kind: function
+    what: *aa3f1a161a8
+    signals: *aaaead1bb9c
+    relation: example
+    module: examples
+    file_sha256: 4cf26af42d6c64dba8dbdaa141ac4926e5621460834de7aa2cbd6dc56a7261d3
+    body_sha256: a23149df705115935fba3d4d2786ef0e0d164c80761ee9106cac00af2af7ea00

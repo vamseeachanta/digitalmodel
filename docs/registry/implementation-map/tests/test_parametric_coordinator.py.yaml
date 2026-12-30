@@ -1,0 +1,16 @@
+rejected_candidates.234: |
+  - path: &ac00f15cbbb tests/test_parametric_coordinator.py
+    symbol: TestStudyType
+    line: 63
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *ac00f15cbbb
+    symbol: TestStudySpec
+    line: 143
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *ac00f15cbbb
+    symbol: TestCoordinatorOrcaFlex
+    line: 372
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]

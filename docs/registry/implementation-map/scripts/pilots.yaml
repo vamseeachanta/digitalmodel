@@ -1,0 +1,13 @@
+rejected_candidates.33: |
+  - path: scripts/pilots/viv_pilot.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+rejected_candidates.997: |
+  - path: scripts/pilots/viv_pilot.py
+    symbol: resolve_clean_git_commit
+    line: 106
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

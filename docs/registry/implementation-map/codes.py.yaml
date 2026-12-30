@@ -1,0 +1,5 @@
+rejected_candidates.73: |
+  - path: src/digitalmodel/codes.py
+    symbol:
+    reason: *a060311478d
+    families: [api-5ct-5l-grade-tables]

@@ -1,0 +1,8 @@
+rejected_candidates.673: |
+  - path: src/digitalmodel/subsea/field/steady_handoff.py
+    symbol: _validate
+    line: 148
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

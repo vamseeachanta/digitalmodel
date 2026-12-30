@@ -1,0 +1,8 @@
+rejected_candidates.472: |
+  - path: src/digitalmodel/ansys/cylinder_intermediate_lineage.py
+    symbol: validate_coarse_predecessor
+    line: 98
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

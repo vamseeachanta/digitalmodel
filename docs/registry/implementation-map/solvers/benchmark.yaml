@@ -1,0 +1,173 @@
+orcaflex-text-model-writers.22: |
+  - path: &ac11b72e9b0 src/digitalmodel/solvers/benchmark/solvers.py
+    symbol: _write_diffraction_inputs
+    line: 141
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: solvers/benchmark
+    file_sha256: c48de33e0a9a77375efeecc3c6e819f69db86aa5f28b5453c4f1df9cb6d8ee4f
+    body_sha256: c76ca36ddd29263f8dd8d4a7c011383b76ee1712ea8229a95a5e3d1f9fce3e79
+rao-readers-and-orcaflex-converters.20: |
+  - path: *ac11b72e9b0
+    symbol: run_orcawave
+    line: 159
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: solvers/benchmark
+    file_sha256: c48de33e0a9a77375efeecc3c6e819f69db86aa5f28b5453c4f1df9cb6d8ee4f
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/solvers/benchmark/solvers.py:L159-L199'
+    body_sha256: 566416757cfa0b5a209c961435ef0b62f6e515bd6ed3148c381ad97df47c6b16
+  - path: *ac11b72e9b0
+    symbol: run_aqwa
+    line: 225
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: solvers/benchmark
+    file_sha256: c48de33e0a9a77375efeecc3c6e819f69db86aa5f28b5453c4f1df9cb6d8ee4f
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/solvers/benchmark/solvers.py:L225-L272'
+    delegates_to:
+    - {path: *af596d56e68, symbol: extract_aqwa_added_mass}
+    - {path: *af596d56e68, symbol: extract_aqwa_raos}
+    body_sha256: 7e5933a5b1819c93238ad841f03e13b76c3c9cb5e19f0a20b60f97bc343da8fc
+irregular-frequency-treatment.8: |
+  - path: &ad5c8189a1a src/digitalmodel/solvers/benchmark/cases.py
+    symbol: diffraction_spec
+    line: 122
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a3c0cecf927
+    relation: independent
+    module: solvers/benchmark
+    file_sha256: 6d3c36b61ee83e7220d560553ab441d05cb3ead22002860e77fc88a3e0cd8802
+    body_sha256: 1b40d3ba61b8d5582754b1ffb526eec7bae33e3d2483cb2e1908da369c871f23
+wave-spectra.21: |
+  - path: *ac11b72e9b0
+    symbol: run_orcaflex
+    line: 67
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: solvers/benchmark
+    file_sha256: c48de33e0a9a77375efeecc3c6e819f69db86aa5f28b5453c4f1df9cb6d8ee4f
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/solvers/benchmark/solvers.py:L67-L135'
+    body_sha256: 1f6208c27b688c98b96bdf92d23951f90ae9d6bc2b611de1e07a968b3c3c5f8c
+external-solver-batch-run-stacks.6: |
+  - path: *ac11b72e9b0
+    symbol: run_orcaflex
+    line: 67
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: solvers/benchmark
+    file_sha256: c48de33e0a9a77375efeecc3c6e819f69db86aa5f28b5453c4f1df9cb6d8ee4f
+    body_sha256: 1f6208c27b688c98b96bdf92d23951f90ae9d6bc2b611de1e07a968b3c3c5f8c
+rejected_candidates.140: |
+  - path: *ad5c8189a1a
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *ad5c8189a1a
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: *ac11b72e9b0
+    symbol: orcaflex_version
+    line: 58
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ac11b72e9b0
+    symbol: run_orcaflex
+    line: 67
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *ac11b72e9b0
+    symbol: aqwa_executable
+    line: 206
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac11b72e9b0
+    symbol: aqwa_version
+    line: 216
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac11b72e9b0
+    symbol: run_aqwa
+    line: 225
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+rejected_candidates.357: |
+  - path: *ac11b72e9b0
+    symbol: orcaflex_version
+    line: 58
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1126: |
+  - path: *ad5c8189a1a
+    symbol: resolve_variants
+    line: 21
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad5c8189a1a
+    symbol: prepare_openfoam_case
+    line: 235
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad5c8189a1a
+    symbol: parse_openfoam_procs
+    line: 267
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad5c8189a1a
+    symbol: parse_openfoam_last_time
+    line: 272
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac11b72e9b0
+    symbol: openfoam_version
+    line: 408
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac11b72e9b0
+    symbol: run_openfoam
+    line: 426
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1316: |
+  - path: src/digitalmodel/solvers/benchmark/cases.py
+    symbol: parse_force_coeffs
+    line: 250
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

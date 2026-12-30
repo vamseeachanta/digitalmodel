@@ -1,0 +1,15 @@
+rejected_candidates.401: |
+  - path: src/digitalmodel/orcawave/rao_processing.py
+    symbol: read_rao_csv
+    line: 110
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/orcawave/rao_processing.py
+    symbol: rao_table_to_csv
+    line: 329
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

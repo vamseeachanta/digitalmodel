@@ -1,0 +1,13 @@
+rejected_candidates.80: |
+  - path: src/digitalmodel/drilling_riser/operability_atlas.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+rejected_candidates.910: |
+  - path: src/digitalmodel/drilling_riser/operability_atlas.py
+    symbol: governing_utilisation
+    line: 127
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

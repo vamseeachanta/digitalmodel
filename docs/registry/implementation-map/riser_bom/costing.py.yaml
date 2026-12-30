@@ -1,0 +1,8 @@
+rejected_candidates.638: |
+  - path: src/digitalmodel/riser_bom/costing.py
+    symbol: _validate_basis
+    line: 121
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

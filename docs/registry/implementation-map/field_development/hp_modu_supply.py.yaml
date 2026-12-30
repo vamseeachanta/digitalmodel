@@ -1,0 +1,15 @@
+rejected_candidates.1237: |
+  - path: src/digitalmodel/field_development/hp_modu_supply.py
+    symbol: demand_at_or_above
+    line: 111
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/field_development/hp_modu_supply.py
+    symbol: demand_crossover
+    line: 136
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,74 @@
+orcaflex-text-model-writers.42: |
+  - path: &ad5e7519091 src/digitalmodel/workflows/orcaflex_reproduce.py
+    symbol: _prepare
+    line: 231
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: &a386d492fad workflows/orcaflex_reproduce.py
+    file_sha256: c5356cb28e53db02836956ec1a386a1fed5cd7cabda708054b8e3854f4bf3a25
+    body_sha256: 693c04c3e2117d9a79194efb07061ea6b3f953854aaee23107bf7c85dcf218ef
+external-solver-batch-run-stacks.18: |
+  - path: *ad5e7519091
+    symbol: batch_config
+    line: 86
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *a386d492fad
+    file_sha256: c5356cb28e53db02836956ec1a386a1fed5cd7cabda708054b8e3854f4bf3a25
+    body_sha256: dd122d15397c2b4de3d253ca607ddf023191123ff05038ed158ddae47f2303bf
+  - path: *ad5e7519091
+    symbol: _code_identity
+    line: 112
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *a386d492fad
+    file_sha256: c5356cb28e53db02836956ec1a386a1fed5cd7cabda708054b8e3854f4bf3a25
+    body_sha256: dfa910c1dcb68bcc470304c66903a94f0a9c7cd2ae8133d937bfc8ba5a2a52b7
+  - path: *ad5e7519091
+    symbol: _solve
+    line: 167
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *a386d492fad
+    file_sha256: c5356cb28e53db02836956ec1a386a1fed5cd7cabda708054b8e3854f4bf3a25
+    body_sha256: 0a1cb3b8afd3290e4c21dab537b2c98ba1914ffe995658c45a10b884b7f01c4e
+  - path: *ad5e7519091
+    symbol: _readback
+    line: 187
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *a386d492fad
+    file_sha256: c5356cb28e53db02836956ec1a386a1fed5cd7cabda708054b8e3854f4bf3a25
+    body_sha256: a69c59c10b7a90390b1c9c8a41c749df8f981c823b93fe58f5ea254c86f9f44f
+rejected_candidates.723: |
+  - path: *ad5e7519091
+    symbol: validate_completion
+    line: 31
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad5e7519091
+    symbol: validate_samples
+    line: 47
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad5e7519091
+    symbol: validate_batch
+    line: 64
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

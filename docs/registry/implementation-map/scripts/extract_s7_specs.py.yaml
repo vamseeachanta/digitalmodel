@@ -1,0 +1,16 @@
+rejected_candidates.432: |
+  - path: scripts/extract_s7_specs.py
+    symbol: validate_spec
+    line: 147
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.990: |
+  - path: scripts/extract_s7_specs.py
+    symbol: resolve_docs_root
+    line: 262
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

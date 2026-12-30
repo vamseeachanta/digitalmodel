@@ -1,0 +1,127 @@
+cathodic-protection-calculations.7: |
+  - path: &a59e70f83bc src/digitalmodel/cathodic_protection/anode_sizing.py
+    symbol: calculate_current_demand
+    line: 325
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: &ac2c19f0277 cathodic_protection/anode_sizing.py
+    file_sha256: ae5b2e22044a1a7eea66f081e40e04c009ce4273e442b990710c3aee900b0cc8
+    body_sha256: cfe131b573ac0a123290aa7c4b1efaddd8485b9cc066f65a4fa1efae4d7925bd
+  - path: *a59e70f83bc
+    symbol: calculate_anode_mass
+    line: 353
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *ac2c19f0277
+    file_sha256: ae5b2e22044a1a7eea66f081e40e04c009ce4273e442b990710c3aee900b0cc8
+    body_sha256: 761ba3e27299ec4e7a2c93254923516fa77d814d4c6af865f622b86723e22a28
+  - path: *a59e70f83bc
+    symbol: &a521565727d calculate_anode_resistance
+    line: 385
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ac2c19f0277
+    file_sha256: ae5b2e22044a1a7eea66f081e40e04c009ce4273e442b990710c3aee900b0cc8
+    body_sha256: 0708fe67476033414ade58bfc7f50075a107f50c0553d13c6bd274b884bad27f
+  - path: *a59e70f83bc
+    symbol: &a4e38766493 depleted_equivalent_radius
+    line: 460
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *ac2c19f0277
+    file_sha256: ae5b2e22044a1a7eea66f081e40e04c009ce4273e442b990710c3aee900b0cc8
+    body_sha256: 5e34c547a3570fc13029211a38b01f6d154acaad5c2da94cc4125f56cce9f756
+  - path: *a59e70f83bc
+    symbol: design_cp_system
+    line: 657
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *ac2c19f0277
+    file_sha256: ae5b2e22044a1a7eea66f081e40e04c009ce4273e442b990710c3aee900b0cc8
+    delegates_to:
+    - {path: *a59e70f83bc, symbol: calculate_anode_mass}
+    - &ab4105b43fb {path: *a59e70f83bc, symbol: *a521565727d}
+    - {path: *a59e70f83bc, symbol: calculate_current_demand}
+    - &a74e2212ecc {path: *a59e70f83bc, symbol: *a4e38766493}
+    body_sha256: dcbb4336ef889df0361f260df7c6390b2ace3c7e840f150241ddec997ef937c6
+rejected_candidates.61: |
+  - path: *a59e70f83bc
+    symbol: AnodeSizingInput
+    line: 135
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a59e70f83bc
+    symbol: AnodeSizingResult
+    line: 239
+    reason: *a0957e52299
+    families: *ad83741651f
+rejected_candidates.778: |
+  - path: *a59e70f83bc
+    symbol: calculate_current_demand
+    line: 325
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.887: |
+  - path: *a59e70f83bc
+    symbol: AnodeType
+    line: 88
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a59e70f83bc
+    symbol: AnodeUtilization
+    line: 96
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a59e70f83bc
+    symbol: resolve_anode_utilization
+    line: 109
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a59e70f83bc
+    symbol: FinalAnodeGeometry
+    line: 488
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a59e70f83bc
+    symbol: final_anode_geometry
+    line: 506
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1025: |
+  - path: *a59e70f83bc
+    symbol: resolve_anode_utilization
+    line: 109
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1212: |
+  - path: *a59e70f83bc
+    symbol: calculate_current_demand
+    line: 325
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

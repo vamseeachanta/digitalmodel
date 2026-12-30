@@ -1,0 +1,22 @@
+rejected_candidates.1201: |
+  - path: src/digitalmodel/alt_fuel_ship_sizing/sail_forces.py
+    symbol: SailForces
+    line: 127
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/alt_fuel_ship_sizing/sail_forces.py
+    symbol: sail_forces_apparent
+    line: 158
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/alt_fuel_ship_sizing/sail_forces.py
+    symbol: sail_forces_true
+    line: 195
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

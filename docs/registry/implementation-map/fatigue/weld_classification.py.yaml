@@ -1,0 +1,8 @@
+rejected_candidates.858: |
+  - path: src/digitalmodel/fatigue/weld_classification.py
+    symbol: c203_class_for_gusset_length
+    line: 265
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

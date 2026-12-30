@@ -1,0 +1,79 @@
+rejected_candidates.72: |
+  - path: *abace7a18e8
+    symbol: _counts_figure
+    line: 447
+    families: *ad83741651f
+    reason: *aa4e066eaf8
+  - path: *abace7a18e8
+    symbol: _b401_sections
+    line: 557
+    families: *ad83741651f
+    reason: &a84a0e01901 Formats an existing result for presentation; no separate method is implemented.
+  - path: *abace7a18e8
+    symbol: _f103_sections
+    line: 889
+    families: *ad83741651f
+    reason: *a84a0e01901
+  - path: *abace7a18e8
+    symbol: _abs_ships_sections
+    line: 1136
+    families: *ad83741651f
+    reason: *a84a0e01901
+  - path: *abace7a18e8
+    symbol: _abs_offshore_sections
+    line: 1370
+    families: *ad83741651f
+    reason: *a84a0e01901
+  - path: *abace7a18e8
+    symbol: _bank_requirement_rows
+    line: 1553
+    families: *ad83741651f
+    reason: *a84a0e01901
+  - path: *abace7a18e8
+    symbol: _f103_anode_bank_sections
+    line: 1593
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *abace7a18e8
+    symbol: _published_checkpoint_section
+    line: 1696
+    families: *ad83741651f
+    reason: *a84a0e01901
+  - path: *abace7a18e8
+    symbol: _verification_wording
+    line: 1818
+    families: *ad83741651f
+    reason: *a84a0e01901
+  - path: *abace7a18e8
+    symbol: _verification_references
+    line: 1880
+    families: *ad83741651f
+    reason: *a84a0e01901
+  - path: *abace7a18e8
+    symbol: _verification_references
+    line: 1880
+    families: *ad83741651f
+    reason: *a84a0e01901
+  - path: *abace7a18e8
+    symbol: *aa0cb1ab6d6
+    line: 1936
+    families: *ad83741651f
+    reason: *a84a0e01901
+  - path: *abace7a18e8
+    symbol: _verification_table
+    line: 1971
+    families: *ad83741651f
+    reason: *a84a0e01901
+  - path: *abace7a18e8
+    symbol: anode_design_report
+    line: 2028
+    reason: *a0957e52299
+    families: *ad83741651f
+rejected_candidates.903: |
+  - path: *abace7a18e8
+    symbol: _b401_report_additions
+    line: 1749
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

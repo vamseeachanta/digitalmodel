@@ -1,0 +1,216 @@
+effective-tension-riser-stack-up.35: |
+  - path: &acb28ccb541 src/digitalmodel/subsea/riser/riser_case_screening.py
+    symbol: RiserLoadCase.to_loads
+    line: 54
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: independent
+    module: subsea/riser
+    file_sha256: 3bf0ad5f239294b6f305222793140817d8db284e1ff00e9f6029c0f2fbbef0ab
+    body_sha256: 35246b7b53d148fb1c0513172a23a40b56159bb5c28d8a7faf03bcd20d45fdfd
+  - path: *acb28ccb541
+    symbol: run_riser_screening
+    line: 166
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: independent
+    module: subsea/riser
+    file_sha256: 3bf0ad5f239294b6f305222793140817d8db284e1ff00e9f6029c0f2fbbef0ab
+    body_sha256: 391716dbd7c855ae5c2134550c72d804ce35f8dde97fa516aba6a31d43a2cbb5
+rejected_candidates.295: |
+  - path: src/digitalmodel/subsea/riser/dynamics.py
+    symbol: tow_out_catenary_tension
+    line: 22
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/free_standing_riser.py
+    symbol: Catenary
+    line: 73
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/free_standing_riser.py
+    symbol: jumper_catenary
+    line: 102
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_screening.py
+    symbol: _stretch_coupled_stroke
+    line: 425
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.325: |
+  - path: src/digitalmodel/subsea/riser/tlp.py
+    symbol: riser_tensioner_stroke
+    line: 10
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_cases.py
+    symbol: _tensioner
+    line: 118
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_screening.py
+    symbol: TTRTensionerScreenResult
+    line: 262
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_screening.py
+    symbol: TTRTensionerScreenResult.tensioner_stroke_ratio
+    line: 285
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_screening.py
+    symbol: TTRTensionerScreenResult.tensioner_stroke_within_capacity
+    line: 290
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_screening.py
+    symbol: screen_ttr_with_tensioner
+    line: 295
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_tensioner.py
+    symbol: tensioner_tension_n
+    line: 63
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_tensioner.py
+    symbol: tensioner_stiffness_n_per_m
+    line: 77
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_tensioner.py
+    symbol: TensionerStrokeResult
+    line: 91
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_tensioner.py
+    symbol: screen_tensioner_stroke
+    line: 109
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.407: |
+  - path: src/digitalmodel/subsea/riser/array.py
+    symbol: hydrodynamic_shadow_factor
+    line: 60
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/dynamics.py
+    symbol: hydrodynamic_damping_ratio
+    line: 84
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.830: |
+  - path: src/digitalmodel/subsea/riser/dynamics.py
+    symbol: norton_drag_coefficient
+    line: 158
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1154: |
+  - path: src/digitalmodel/subsea/riser/ttr_cases.py
+    symbol: stress_joint_step_bending.solve
+    line: 801
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_keel_spring.py
+    symbol: solve_ttr_keel_spring
+    line: 119
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_keel_spring.py
+    symbol: solve_ttr_keel_spring.solve
+    line: 182
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_stress_joint.py
+    symbol: _solve
+    line: 171
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1339: |
+  - path: src/digitalmodel/subsea/riser/array.py
+    symbol: hydrodynamic_shadow_factor
+    line: 60
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/dynamics.py
+    symbol: hydrodynamic_damping_ratio
+    line: 84
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_keel.py
+    symbol: _keel_force
+    line: 82
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_keel.py
+    symbol: _keel_force.top_force
+    line: 87
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_screening.py
+    symbol: _annulus_area
+    line: 93
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/riser/ttr_screening.py
+    symbol: submerged_weight_n_per_m
+    line: 99
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

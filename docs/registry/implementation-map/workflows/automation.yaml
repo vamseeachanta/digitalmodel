@@ -1,0 +1,130 @@
+orcaflex-text-model-writers.32: |
+  - path: src/digitalmodel/workflows/automation/go_by_folder/metadata/analysis.py
+    symbol: AnalysisMetadataGenerator._detect_workflow_type
+    line: 340
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: workflows/automation
+    file_sha256: ae53eee6c095f153455c02a321785ad81f5996089a8b56944872de01e5727961
+    body_sha256: 86c8f2beb252c4de776569529dd52e549d0cc3a7fe6bd176e1a900922320d8fc
+rejected_candidates.166: |
+  - path: src/digitalmodel/workflows/automation/go_by_folder/learning.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: src/digitalmodel/workflows/automation/go_by_folder/minimizers/binary.py
+    symbol: BinaryMinimizer._create_orcaflex_stub
+    line: 170
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+rejected_candidates.698: |
+  - path: src/digitalmodel/workflows/automation/go_by_folder/exceptions.py
+    symbol: ValidationError
+    line: 11
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/go_by_folder/orchestrator.py
+    symbol: CreateGoBy.validate_preconditions
+    line: 244
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/go_by_folder/validators.py
+    symbol: validate_arguments
+    line: 17
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/go_by_folder/validators.py
+    symbol: validate_patterns
+    line: 151
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/go_by_folder/validators.py
+    symbol: validate_symlink_handling
+    line: 171
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/go_by_folder/validators.py
+    symbol: validate_checkpoint
+    line: 214
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/quality_gates.py
+    symbol: QualityGateValidator
+    line: 63
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.841: |
+  - path: src/digitalmodel/workflows/automation/memory_lifecycle.py
+    symbol: MemoryLifecycleManager
+    line: 413
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.944: |
+  - path: src/digitalmodel/workflows/automation/work_stealing_scheduler.py
+    symbol: WorkStealingMetrics.record_utilization_sample
+    line: 166
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1172: |
+  - path: src/digitalmodel/workflows/automation/go_by_folder/analysis_mode.py
+    symbol: AnalysisMode.analyze_workflows
+    line: 153
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/memory_lifecycle.py
+    symbol: CRDTResolver
+    line: 104
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/memory_lifecycle.py
+    symbol: CRDTResolver.resolve
+    line: 107
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/memory_lifecycle.py
+    symbol: CRDTResolver._resolve_lww
+    line: 136
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/memory_lifecycle.py
+    symbol: CRDTResolver._resolve_multi_value
+    line: 143
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/automation/memory_lifecycle.py
+    symbol: CRDTResolver._resolve_counter
+    line: 161
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

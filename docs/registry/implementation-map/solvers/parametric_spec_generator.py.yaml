@@ -1,0 +1,15 @@
+rejected_candidates.654: |
+  - path: src/digitalmodel/solvers/parametric_spec_generator.py
+    symbol: _validate_max_specs
+    line: 289
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/parametric_spec_generator.py
+    symbol: _validate_range
+    line: 302
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

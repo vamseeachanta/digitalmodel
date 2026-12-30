@@ -1,0 +1,5 @@
+rejected_candidates.177: |
+  - path: tests/benchmarks/test_cp_benchmarks.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a794c4a707f]

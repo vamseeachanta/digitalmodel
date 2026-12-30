@@ -1,0 +1,55 @@
+effective-tension-riser-stack-up.6: |
+  - path: *a9658be31f4
+    symbol: minimum_top_tension_16q
+    line: 237
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: &a63031e3c3d drilling_riser/assembly.py
+    file_sha256: 340046c5322d0dda02bcdc4040c75b9e5394c4810022f165e0846e202edcaf9d
+    body_sha256: 9e09df3e5989bfb7f32b61140632aa94f05452d9999278e8f8ad79ec8a72dd7d
+  - path: *a9658be31f4
+    symbol: _unit_count
+    line: 287
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *a63031e3c3d
+    file_sha256: 340046c5322d0dda02bcdc4040c75b9e5394c4810022f165e0846e202edcaf9d
+    body_sha256: 592855397a994a665adf575eeba16d7e002e03d6f2fde185aa1e821ddeadffc9
+  - path: *a9658be31f4
+    symbol: check_rig_capability
+    line: 299
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *a63031e3c3d
+    file_sha256: 340046c5322d0dda02bcdc4040c75b9e5394c4810022f165e0846e202edcaf9d
+    delegates_to:
+    - {path: *a9658be31f4, symbol: _unit_count}
+    body_sha256: 004f95075aa51c324622b2f3c91fd79787673e55b4284a4753793f531a6c01c3
+rejected_candidates.77: |
+  - path: *a9658be31f4
+    symbol: RiserStackupModel.gross_submerged_weight_and_uplift
+    line: 138
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+rejected_candidates.307: |
+  - path: *a9658be31f4
+    symbol: tensioner_system_factor
+    line: 212
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1225: |
+  - path: *a9658be31f4
+    symbol: RiserStackupModel.total_submerged_weight_kn
+    line: 121
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

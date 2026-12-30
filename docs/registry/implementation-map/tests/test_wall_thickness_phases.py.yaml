@@ -1,0 +1,5 @@
+rejected_candidates.240: |
+  - path: tests/test_wall_thickness_phases.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]

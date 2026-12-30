@@ -1,0 +1,15 @@
+rejected_candidates.1138: |
+  - path: src/digitalmodel/structural/beam_on_supports.py
+    symbol: solve_beam_on_supports
+    line: 126
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/beam_on_supports.py
+    symbol: solve_beam_on_supports.base_solve
+    line: 189
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

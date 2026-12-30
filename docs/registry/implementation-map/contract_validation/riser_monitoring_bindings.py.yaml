@@ -1,0 +1,8 @@
+rejected_candidates.531: |
+  - path: src/digitalmodel/contract_validation/riser_monitoring_bindings.py
+    symbol: _validated_fields
+    line: 47
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

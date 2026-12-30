@@ -1,0 +1,229 @@
+orcaflex-text-model-writers.23: |
+  - path: src/digitalmodel/solvers/fea_model/LineType_components.py
+    symbol: LineType.get_general
+    line: 43
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: solvers/fea_model
+    file_sha256: 42c0288f883bfab2dded2917b20893cf80f9077ae26b1ea867e96b6306d1083c
+    body_sha256: 0a210cd10c918d0c180025fa9f18a4ce1489baab5b90392a360d615abce8e763
+  - path: src/digitalmodel/solvers/fea_model/general_components.py
+    symbol: General.getGeneralOrcaFlexSetUp
+    line: 18
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: solvers/fea_model
+    file_sha256: 205a5953df6ebd5630a91c26f3d344265d8b4f193951b6bad97b45f0d9061e9b
+    body_sha256: 6d29fe0ae9f181c35fc3399fdf4b8206f3add9c2221401fb94f172e68a7c1264
+wave-spectra.22: |
+  - path: &adc64c7d554 src/digitalmodel/solvers/fea_model/environment_components.py
+    symbol: Environment.get_wave_waveTrains
+    line: 89
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: wrapper
+    module: solvers/fea_model
+    file_sha256: 468306ce393d8df6d112bfe19ecdf965a4ad27027d5ef534cfacedad538a1086
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'src/digitalmodel/solvers/fea_model/environment_components.py:L89-L98'}
+    delegates_to:
+    - {path: *adc64c7d554, symbol: &a2a0c95d4e2 Environment.getJONSWAPGamma}
+    body_sha256: f300211ace2d43b42b78809a98aab957f34c1665e6773ff5129215b3b7467c7d
+  - path: *adc64c7d554
+    symbol: *a2a0c95d4e2
+    line: 100
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: solvers/fea_model
+    file_sha256: 468306ce393d8df6d112bfe19ecdf965a4ad27027d5ef534cfacedad538a1086
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'src/digitalmodel/solvers/fea_model/environment_components.py:L100-L110'}
+    body_sha256: 520c1e85f7e8478686b60ac7e5d2844b3d7c0b2bc17b370059f4e85c8e394139
+  - path: *adc64c7d554
+    symbol: &a4cfa37d8cd Environment.RayleighDampingCoefficients
+    line: 193
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: copy
+    module: solvers/fea_model
+    file_sha256: 468306ce393d8df6d112bfe19ecdf965a4ad27027d5ef534cfacedad538a1086
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'src/digitalmodel/solvers/fea_model/environment_components.py:L193-L298'}
+    body_sha256: 69f22adb93901e23ed545eac9bf982f0d6fc498605d03edeed5bee90ad2c0742
+rejected_candidates.141: |
+  - path: *adc64c7d554
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+rejected_candidates.358: |
+  - path: src/digitalmodel/solvers/fea_model/Constraint_components.py
+    symbol: Constraint.get_orcaflex_properties
+    line: 5
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/LineType_components.py
+    symbol: LineType.get_orcaflex_properties
+    line: 5
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/VariableData_components.py
+    symbol: VariableData.get_orcaflex_properties
+    line: 5
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/VesselType_components.py
+    symbol: VesselType.get_orcaflex_properties
+    line: 5
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/Vessel_components.py
+    symbol: Vessel.get_orcaflex_properties
+    line: 5
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/buoy_components.py
+    symbol: Buoy.get_orcaflex_properties
+    line: 5
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *adc64c7d554
+    symbol: Environment.getOrcaFlexEnvironment
+    line: 7
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *adc64c7d554
+    symbol: Environment.get_wave_waveTrains
+    line: 89
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/group_components.py
+    symbol: Group.get_orcaflex_properties
+    line: 5
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/line_components.py
+    symbol: Line.get_orcaflex_properties
+    line: 5
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/shape_components.py
+    symbol: Shape.get_orcaflex_properties
+    line: 5
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1128: |
+  - path: src/digitalmodel/solvers/fea_model/Constraint_components.py
+    symbol: Constraint.get_orcaflex_properties
+    line: 5
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/LineType_components.py
+    symbol: LineType.get_orcaflex_properties
+    line: 5
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/VariableData_components.py
+    symbol: VariableData.get_orcaflex_properties
+    line: 5
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/VesselType_components.py
+    symbol: VesselType.get_orcaflex_properties
+    line: 5
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/Vessel_components.py
+    symbol: Vessel.get_orcaflex_properties
+    line: 5
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/buoy_components.py
+    symbol: Buoy.get_orcaflex_properties
+    line: 5
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *adc64c7d554
+    symbol: Environment.getOrcaFlexEnvironment
+    line: 7
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/general_components.py
+    symbol: General.getGeneralOrcaFlexSetUp
+    line: 18
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/group_components.py
+    symbol: Group.get_orcaflex_properties
+    line: 5
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/line_components.py
+    symbol: Line.get_orcaflex_properties
+    line: 5
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/fea_model/shape_components.py
+    symbol: Shape.get_orcaflex_properties
+    line: 5
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1401: |
+  - path: src/digitalmodel/solvers/fea_model/environment_components.py
+    symbol: Environment.seaAndSeabed
+    line: 19
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

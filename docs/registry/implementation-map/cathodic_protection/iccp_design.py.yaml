@@ -1,0 +1,112 @@
+cathodic-protection-calculations.31: |
+  - path: *a49d67dfe8b
+    symbol: &a7ee5fd5ff4 single_vertical_anode_resistance
+    line: 504
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: &af3fa55576a cathodic_protection/iccp_design.py
+    file_sha256: bc87ebadc374b2776b12071041eb531a4df70be011b6857d515ffc0f65d4968d
+    body_sha256: 7a3c536c566d8a62a7f89a7df759daaa7ca6ba2f57cd4067b609d00520c56f01
+  - path: *a49d67dfe8b
+    symbol: &a176cc8fb3c multiple_vertical_anode_resistance
+    line: 521
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *af3fa55576a
+    file_sha256: bc87ebadc374b2776b12071041eb531a4df70be011b6857d515ffc0f65d4968d
+    delegates_to: &ae4efd0ac59
+    - {path: *a49d67dfe8b, symbol: *a7ee5fd5ff4}
+    body_sha256: c04f0b423def07ed29a44a481a7311a0091891516ff986c2014581307312d926
+  - path: *a49d67dfe8b
+    symbol: deep_well_resistance
+    line: 555
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: wrapper
+    module: *af3fa55576a
+    file_sha256: bc87ebadc374b2776b12071041eb531a4df70be011b6857d515ffc0f65d4968d
+    delegates_to: *ae4efd0ac59
+    body_sha256: 63d754883fd409cc7b9d4eb4fc1a245b4b08ab8a4a1dd79eba25c9ab84247548
+  - path: *a49d67dfe8b
+    symbol: &a1b7e43d346 horizontal_column_resistance
+    line: 571
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: *af3fa55576a
+    file_sha256: bc87ebadc374b2776b12071041eb531a4df70be011b6857d515ffc0f65d4968d
+    body_sha256: 045064bc7ee0380aa045832e3d6383703b345fb9a44e67df470f872cb9c22f02
+  - path: *a49d67dfe8b
+    symbol: iccp_anode_life
+    line: 601
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *af3fa55576a
+    file_sha256: bc87ebadc374b2776b12071041eb531a4df70be011b6857d515ffc0f65d4968d
+    body_sha256: e79f0b39c6d28016b2c954c1ae4d8c0ec185246b1b3fbceea1f6dc537153b820
+  - path: *a49d67dfe8b
+    symbol: anode_bed_design
+    line: 690
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *af3fa55576a
+    file_sha256: bc87ebadc374b2776b12071041eb531a4df70be011b6857d515ffc0f65d4968d
+    delegates_to:
+    - {path: *a49d67dfe8b, symbol: deep_well_resistance}
+    - {path: *a49d67dfe8b, symbol: *a1b7e43d346}
+    - {path: *a49d67dfe8b, symbol: iccp_anode_life}
+    - &a903b4faebe {path: *a49d67dfe8b, symbol: *a176cc8fb3c}
+    body_sha256: 588a9b122bf65969e6b9215675d44ea6a9171738bd3a9ff76cca1f1dbd57d6e6
+  - path: *a49d67dfe8b
+    symbol: cable_sizing
+    line: 882
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: *af3fa55576a
+    file_sha256: bc87ebadc374b2776b12071041eb531a4df70be011b6857d515ffc0f65d4968d
+    body_sha256: b44dfc358d039a3f94b1e882f41a0fb328b6308114aea39596adc7860fa09ec3
+rejected_candidates.70: |
+  - path: *a49d67dfe8b
+    symbol: IccpAnodeMaterialRecord
+    line: 150
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a49d67dfe8b
+    symbol: AnodeBedResult
+    line: 462
+    reason: *a0957e52299
+    families: *ad83741651f
+rejected_candidates.900: |
+  - path: *a49d67dfe8b
+    symbol: AnodeBedType
+    line: 74
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a49d67dfe8b
+    symbol: AnodeMaterial
+    line: 83
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a49d67dfe8b
+    symbol: AnodeLifeBasis
+    line: 103
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

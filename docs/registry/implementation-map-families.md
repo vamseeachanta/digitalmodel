@@ -1,6 +1,6 @@
 # Supplemental engineering families
 
-The [implementation map](implementation-map.yaml) includes existing drift,
+The [implementation map](implementation-map.md) includes existing drift,
 extreme-statistics, design-wave, sloshing, geotechnics, scour, pipelay and riser
 database members for
 review and module knowledge packs. These are bounded inventories of source
@@ -100,12 +100,9 @@ single `ScourWorkflow.router` definition in
 [cfg_workflows.py](../../src/digitalmodel/geotechnical/cfg_workflows.py).
 
 ```python
-from pathlib import Path
-import yaml
+from scripts.reusable.implementation_map import read_map
 
-document = yaml.safe_load(
-    Path("docs/registry/implementation-map.yaml").read_text()
-)
+document = read_map()
 family = next(f for f in document["families"] if f["id"] == "scour")
 calculations = sorted(e["symbol"] for e in family["implementations"]
                       if e["relation"] == "independent")
@@ -158,6 +155,8 @@ Ruff on the generator and changed tests. Tests require each new family, selected
 reviewed members, live coordinates and digests, partial-coverage metadata, the
 lookup answer and bounded regeneration behavior. They use source-based expected
 sets and small hand-written search fixtures, without invoking numerical solvers.
+
+## Continual improvement
 
 Broader inventory reconciliation, conditioned design-wave construction,
 finite-duration slow-drift extremes and independent qualification of legacy

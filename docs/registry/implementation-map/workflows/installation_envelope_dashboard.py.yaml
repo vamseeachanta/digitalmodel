@@ -1,0 +1,15 @@
+rejected_candidates.705: |
+  - path: src/digitalmodel/workflows/installation_envelope_dashboard.py
+    symbol: _validate_channel
+    line: 24
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/installation_envelope_dashboard.py
+    symbol: _validate
+    line: 42
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

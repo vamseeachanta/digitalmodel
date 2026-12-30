@@ -1,0 +1,683 @@
+catenary-mooring-line-statics.6: |
+  - path: &a21014874bc src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py
+    symbol: FPSOMooringFullWorkflow._baseline_span
+    line: 229
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: &aede32f5f2c marine_ops/marine_engineering
+    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L229-L263'
+    body_sha256: ea9e33265f2a10dec935fa1b4807faeda09aed3d6f98b1436809d9eb6f75f40e
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._line_tensions
+    line: 311
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L311-L318'
+    body_sha256: b6c1b0886e3d85a07dbce2435248bf7bb78aeedb4ba42a0da69c438105774b3b
+effective-tension-riser-stack-up.17: |
+  - path: src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_output.py
+    symbol: _write_tensions_csv
+    line: 99
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 8d25310adb34da09f7a64740cde2fc0976a2a93139bc39f6651b5c58eaf863b3
+    body_sha256: 75e6623afc669e6d097c525856cb396d94f4d0325a93f82424bad00190c57096
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._line_state
+    line: 320
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    delegates_to:
+    - {path: *a21014874bc, symbol: &ab4ca9ff803 FPSOMooringFullWorkflow._solve_line}
+    body_sha256: b58c7c89a6c030fb8bd6058a0e9ce8ac850ab50fed6cfc4bf807c53e5d6d7802
+  - path: *a21014874bc
+    symbol: *ab4ca9ff803
+    line: 352
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    body_sha256: a1b81aad2564c7126621df3bcee4fcea6cfeb97c6fdacd00cf133cca5021f917
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._result
+    line: 398
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    body_sha256: 002512921ffaa2114fbee8c12607e40946b3d4cd2f47901baa2d8517d7b6cbc5
+wave-spectra.12: |
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._wave_spectrum
+    line: 61
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L61-L81'
+    body_sha256: a4428fd50d08df6175c446eef0b1854f418139bd069e90285c6a2ce4d26fa8fc
+wind-and-current-force-routes.16: |
+  - path: &a15b46bcaab src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py
+    symbol: &ac0bc803b8b OCIMFDatabase.get_coefficients
+    line: 385
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 217db40d790c29373531b146ca603e934ea434c0ca75b94dc1e45d08e6c136eb
+    body_sha256: 1238b9742228bc16d212c067952a0e401ee15e6ac07c00c119eda1b64fefc3ec
+  - path: *a15b46bcaab
+    symbol: &a1308af30e7 EnvironmentalForces.calculate_total_forces
+    line: 707
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 217db40d790c29373531b146ca603e934ea434c0ca75b94dc1e45d08e6c136eb
+    body_sha256: 9956e8413b07feac7a72e2fe4e312299e417981ffc35dfaea3b214083f68b83d
+  - path: *a15b46bcaab
+    symbol: create_sample_database
+    line: 940
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 217db40d790c29373531b146ca603e934ea434c0ca75b94dc1e45d08e6c136eb
+    body_sha256: 7cfed66e9e3a88afed0b8449377a2417d8451a48d4445975e9f22e4a15f242f3
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._environmental_forces
+    line: 83
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    delegates_to:
+    - path: *a21014874bc
+      symbol: FPSOMooringFullWorkflow._ocimf_database
+    body_sha256: 0a1beeef755d6188ff9f5f5184ed00b5d585fcba7bfa35d4b9d709069ac38531
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._ocimf_database
+    line: 109
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    body_sha256: 04c78d5c6a87b59b56ea40bb61cf00fe86df868f54154bcc27b4e15bdec158e8
+  - path: &a41b4e1f283 src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py
+    symbol: _resolve_arrow_direction_in_body_frame
+    line: 39
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 066de73a3b650dbaf7cbcf81d311a2801a7a80c0c69fc8994fbe420a3cad5134
+    body_sha256: 440546e3b715091a17d27b108b98d6d30d94a2d0c8a03654903ed5330fd7ac5d
+  - path: *a41b4e1f283
+    symbol: polar_force_overlay
+    line: 273
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 066de73a3b650dbaf7cbcf81d311a2801a7a80c0c69fc8994fbe420a3cad5134
+    body_sha256: 894554356f631eeccbb0b3aef10553df1e4a0a717572b6a540a6c61f1bd29800
+sn-curves-and-miner-damage.23: |
+  - path: &a2dbfd744c7 src/digitalmodel/marine_ops/marine_engineering/calm_buoy_fatigue.py
+    symbol: SNcurve.cycles_to_failure
+    line: 90
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 70a3dcae1daca13a0d9df34a16b4efc4dbaff69094a408673950e45aa64b8e65
+    body_sha256: 57d606c7af0300622f550fe6c8d4df186b7e506c2687d2162838b4f21ccaa300
+  - path: *a2dbfd744c7
+    symbol: RainflowFatigue.count_cycles
+    line: 281
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 70a3dcae1daca13a0d9df34a16b4efc4dbaff69094a408673950e45aa64b8e65
+    body_sha256: 273d61662e07364e6b9e3fcc804363d0ac37e85cb171f4dabc1678176f149e6a
+  - path: *a2dbfd744c7
+    symbol: MinersRuleDamage.compute
+    line: 371
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 70a3dcae1daca13a0d9df34a16b4efc4dbaff69094a408673950e45aa64b8e65
+    body_sha256: cc27a7789fba061ebd0ffff5695eb0d1e388150858824dc308d45df44a8c10e9
+  - path: *a2dbfd744c7
+    symbol: ScatterDiagramFatigue.compute
+    line: 504
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 70a3dcae1daca13a0d9df34a16b4efc4dbaff69094a408673950e45aa64b8e65
+    body_sha256: 296906030849ce87c838b142e2e16c996e8779fa025922f9522521bce34e07e1
+  - path: *a2dbfd744c7
+    symbol: compute_fatigue_life
+    line: 673
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *aede32f5f2c
+    file_sha256: 70a3dcae1daca13a0d9df34a16b4efc4dbaff69094a408673950e45aa64b8e65
+    body_sha256: e2e106de599612e3009f8dfea7daa3448b80d9490247345339684935aa2f4565
+rejected_candidates.115: |
+  - path: src/digitalmodel/marine_ops/marine_engineering/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*a60c0aff48e, *a39dabc73ba]
+  - path: *a2dbfd744c7
+    symbol:
+    reason: *a060311478d
+    families: [*ad7fa84c98c]
+  - path: *a2dbfd744c7
+    symbol: MinersRuleDamage.__init__
+    line: 363
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: src/digitalmodel/marine_ops/marine_engineering/environmental_loading/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*a39dabc73ba]
+  - path: *a15b46bcaab
+    symbol: OCIMFCoefficients
+    line: 68
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *a15b46bcaab
+    symbol: &a04aa8b4416 OCIMFCoefficients.to_dict
+    line: 92
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *a15b46bcaab
+    symbol: &affeb84667d OCIMFDatabase._validate_data
+    line: 360
+    reason: *a0957e52299
+    families: *a00f36e86af
+  - path: *a15b46bcaab
+    symbol: &a4c321b7122 OCIMFDatabase._setup_interpolators
+    line: 372
+    reason: *a0957e52299
+    families: *a00f36e86af
+  - path: *a15b46bcaab
+    symbol: &a21a55d4f34 OCIMFDatabase.plot_coefficient_surface
+    line: 438
+    reason: *a0957e52299
+    families: *a00f36e86af
+  - path: *a15b46bcaab
+    symbol: &a92633e67e7 OCIMFDatabase.plot_polar_diagram
+    line: 523
+    reason: *a0957e52299
+    families: *a00f36e86af
+  - path: *a15b46bcaab
+    symbol: &a0b3cfe65b0 OCIMFDatabase.plot_interpolation_quality
+    line: 577
+    reason: *a0957e52299
+    families: *a00f36e86af
+  - path: *a15b46bcaab
+    symbol: &aa6ac1b7975 EnvironmentalForces.calculate_wind_forces
+    line: 639
+    reason: *a0957e52299
+    families: *a00f36e86af
+  - path: *a15b46bcaab
+    symbol: &a0b26fb4c09 EnvironmentalForces.calculate_current_forces
+    line: 674
+    reason: *a0957e52299
+    families: *a00f36e86af
+  - path: &a4c76affd10 src/digitalmodel/marine_ops/marine_engineering/hydrodynamic_coefficients/aqwa_parser.py
+    symbol: *a757a21f613
+    line: 72
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a4c76affd10
+    symbol: *a5069b56a6c
+    line: 106
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a4c76affd10
+    symbol: AQWAParser.__init__
+    line: 133
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a4c76affd10
+    symbol: AQWAParser._load_file
+    line: 148
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a4c76affd10
+    symbol: AQWAParser.parse
+    line: 153
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a4c76affd10
+    symbol: *a3dfbc9dbf6
+    line: 190
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a4c76affd10
+    symbol: *a1859f0e2f4
+    line: 238
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a4c76affd10
+    symbol: *af34bc7ee0e
+    line: 295
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a4c76affd10
+    symbol: AQWAParser.batch_parse
+    line: 316
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a4c76affd10
+    symbol: AQWAParser.__repr__
+    line: 391
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*a60c0aff48e]
+  - path: src/digitalmodel/marine_ops/marine_engineering/visualization/_convention.py
+    symbol:
+    reason: *a060311478d
+    families: [*a39dabc73ba]
+rejected_candidates.350: |
+  - path: *a2dbfd744c7
+    symbol: OrcaFlexTensionReader
+    line: 133
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.397: |
+  - path: *a2dbfd744c7
+    symbol: OrcaFlexTensionReader.read_csv
+    line: 145
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2dbfd744c7
+    symbol: OrcaFlexTensionReader.read_csv_with_time
+    line: 162
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4c76affd10
+    symbol: AQWASection
+    line: 23
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4c76affd10
+    symbol: AQWADataExtractor
+    line: 39
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4c76affd10
+    symbol: AQWAParser
+    line: 124
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/marine_engineering/hydrodynamic_coefficients/plotting.py
+    symbol: HydrodynamicPlotter
+    line: 25
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.593: |
+  - path: *a15b46bcaab
+    symbol: *affeb84667d
+    line: 360
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15b46bcaab
+    symbol: EnvironmentalForces.plot_validation_chart
+    line: 837
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4c76affd10
+    symbol: AQWAParser.validate_data_quality
+    line: 348
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/marine_engineering/hydrodynamic_coefficients/coefficients.py
+    symbol: KramersKronigValidator
+    line: 83
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/marine_engineering/hydrodynamic_coefficients/coefficients.py
+    symbol: KramersKronigValidator.validate_pair
+    line: 90
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/marine_engineering/hydrodynamic_coefficients/coefficients.py
+    symbol: CoefficientDatabase.validate_causality
+    line: 358
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/marine_engineering/hydrodynamic_coefficients/workflow.py
+    symbol: _validate_database
+    line: 45
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a41b4e1f283
+    symbol: _validate_theta_range
+    line: 85
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.810: |
+  - path: *a2dbfd744c7
+    symbol: SNcurve.cycles_to_failure
+    line: 90
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2dbfd744c7
+    symbol: RainflowFatigue.count_cycles
+    line: 281
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2dbfd744c7
+    symbol: _paired_cycles
+    line: 404
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15b46bcaab
+    symbol: OCIMFDatabase
+    line: 332
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/marine_engineering/visualization/_convention.py
+    symbol: _OcimfConventionAuthority
+    line: 57
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.861: |
+  - path: *a2dbfd744c7
+    symbol: SNcurve
+    line: 76
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2dbfd744c7
+    symbol: RainflowFatigue
+    line: 274
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2dbfd744c7
+    symbol: RainflowFatigue._rainflow_algorithm
+    line: 314
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2dbfd744c7
+    symbol: MinersRuleDamage
+    line: 357
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1094: |
+  - path: *a2dbfd744c7
+    symbol: OrcaFlexTensionReader
+    line: 133
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4c76affd10
+    symbol: AQWASection
+    line: 23
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4c76affd10
+    symbol: AQWADataExtractor
+    line: 39
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4c76affd10
+    symbol: AQWAParser
+    line: 124
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a21014874bc
+    symbol: *ab4ca9ff803
+    line: 352
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a41b4e1f283
+    symbol: _resolve_arrow_direction_in_body_frame
+    line: 39
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1286: |
+  - path: *a15b46bcaab
+    symbol: EnvironmentalForceResults
+    line: 175
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15b46bcaab
+    symbol: EnvironmentalForces
+    line: 625
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15b46bcaab
+    symbol: *aa6ac1b7975
+    line: 639
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15b46bcaab
+    symbol: *a0b26fb4c09
+    line: 674
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15b46bcaab
+    symbol: *a1308af30e7
+    line: 707
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15b46bcaab
+    symbol: EnvironmentalForces.plot_force_diagram
+    line: 758
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/marine_engineering/hydrodynamic_coefficients/plotting.py
+    symbol: HydrodynamicPlotter
+    line: 25
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py
+    symbol: ChainProperties.weight_force_water
+    line: 178
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._environmental_forces
+    line: 83
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._wave_drift_force
+    line: 142
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._force_output
+    line: 155
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._static_equilibrium.force_residual
+    line: 278
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a21014874bc
+    symbol: FPSOMooringFullWorkflow._restoring_force
+    line: 380
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/spread_mooring_screen.py
+    symbol: _line_force
+    line: 176
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a41b4e1f283
+    symbol: _add_force_arrow
+    line: 155
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a41b4e1f283
+    symbol: polar_force_overlay
+    line: 273
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a41b4e1f283
+    symbol: _render_force_arrows
+    line: 360
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a41b4e1f283
+    symbol: _render_force_arrows._is_lateral
+    line: 381
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/marine_engineering/visualization/types.py
+    symbol: ForceArrowKind
+    line: 35
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.658: |
+  - path: src/digitalmodel/steel_shapes.py
+    symbol: validate_catalog
+    line: 80
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

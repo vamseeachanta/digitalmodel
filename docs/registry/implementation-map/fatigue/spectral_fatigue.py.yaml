@@ -1,0 +1,29 @@
+sn-curves-and-miner-damage.18: |
+  - path: &ad11d124780 src/digitalmodel/fatigue/spectral_fatigue.py
+    symbol: wirsching_light_damage
+    line: 210
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: &a7a3f1a7cda fatigue/spectral_fatigue.py
+    file_sha256: 8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11
+    body_sha256: d92ee3cabad5bc4cbf0bafab0db331e7fb84ab8c14d04bcea4e39123de0acef8
+  - path: *ad11d124780
+    symbol: benasciutti_tovo_damage
+    line: 471
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a7a3f1a7cda
+    file_sha256: 8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11
+    body_sha256: 96cde090e81b02129a706f9ccb911a80c8442eab308738a79d0b156a19696b38
+rejected_candidates.738: |
+  - path: *ad11d124780
+    symbol: compute_spectral_moments
+    line: 118
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

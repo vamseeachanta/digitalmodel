@@ -1,0 +1,142 @@
+effective-tension-riser-stack-up.23: |
+  - path: &a065d851614 src/digitalmodel/parametric/generate.py
+    symbol: _code_check_utilisation
+    line: 71
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: parametric/generate.py
+    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    body_sha256: 1654565169ae3275ac50d253c5aba19c41bc6fe88e3a5482f14122c9847b6642
+rao-readers-and-orcaflex-converters.19: |
+  - path: *a065d851614
+    symbol: _rao_interpolator
+    line: 106
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: parametric/generate.py
+    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/parametric/generate.py:L106-L129'
+    body_sha256: 145e4678419b79bc493230738f01f882503153a7928010c0a0db856169cbebf5
+wave-spectra.19: |
+  - path: *a065d851614
+    symbol: &a3f7f2a5e42 _spectral_fatigue_annual_damage
+    line: 218
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: parametric/generate.py
+    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/parametric/generate.py:L218-L257'
+    body_sha256: 297f3e3b73980fe99623d3fb3fcd8d4ea3dd9b34162e235fd74af07ca408a315
+  - path: *a065d851614
+    symbol: _esp_pump_utilisation
+    line: 430
+    kind: function
+    what: *a28b9c3911c
+    signals: &a40fe61f800 [*a60e376e5f7]
+    relation: independent
+    module: parametric/generate.py
+    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/parametric/generate.py:L430-L451'
+    body_sha256: a853bfd218e1811291cc6a40b549fbe37c0d49cbaef826ef7d04268b63e48611
+sn-curves-and-miner-damage.26: |
+  - path: *a065d851614
+    symbol: _mooring_fatigue_damage
+    line: 28
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: parametric/generate.py
+    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    delegates_to: *a7bd168c4db
+    body_sha256: 63d320708bd933421f321e0aa61bdf38c1352dec19c6ae515b24de96795624b2
+  - path: *a065d851614
+    symbol: _free_span_utilisation
+    line: 147
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: parametric/generate.py
+    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    body_sha256: 6b2763046e6a6cd7f5c92e06848c7246894a4614137ab002efd9f9869fd9257a
+  - path: *a065d851614
+    symbol: _span_rectification_utilisation
+    line: 348
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: parametric/generate.py
+    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    body_sha256: df6315b418987d27e41c5b18744c5448971339c444126cc8743723f7a5ca00eb
+rejected_candidates.132: |
+  - path: *a065d851614
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+rejected_candidates.926: |
+  - path: *a065d851614
+    symbol: _code_check_utilisation
+    line: 71
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a065d851614
+    symbol: _free_span_utilisation
+    line: 147
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a065d851614
+    symbol: _span_rectification_utilisation
+    line: 348
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a065d851614
+    symbol: _fowt_mbr_utilisation
+    line: 389
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a065d851614
+    symbol: _lifting_lug_utilisation
+    line: 412
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a065d851614
+    symbol: _esp_pump_utilisation
+    line: 430
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a065d851614
+    symbol: _mudmat_bearing_utilisation
+    line: 503
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,110 @@
+cathodic-protection-calculations.15: |
+  - path: &a998f907a7b src/digitalmodel/cathodic_protection/b401_family_report.py
+    symbol: _design_basis
+    line: 23
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: &a6bb74f71a5 cathodic_protection/b401_family_report.py
+    file_sha256: b7ced6dc0f33740a37af9314a2b840317d55270354e37090cde71108c594e492
+    body_sha256: 02ca847af3f73291b5b79ffd4b41fe75891f0f76902a4ef6833b57e699419b85
+  - path: *a998f907a7b
+    symbol: _demand_series
+    line: 81
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: *a6bb74f71a5
+    file_sha256: b7ced6dc0f33740a37af9314a2b840317d55270354e37090cde71108c594e492
+    body_sha256: bd67cc30eaccf36fedfa08eb9c2fd64aa7bc9ba6f0f92c835c421ecb15d9871d
+  - path: *a998f907a7b
+    symbol: _demand_rows
+    line: 130
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a6bb74f71a5
+    file_sha256: b7ced6dc0f33740a37af9314a2b840317d55270354e37090cde71108c594e492
+    body_sha256: 91ae29d42c6e404f19651d22b3b85c6dc91873ddef1b7b880d74b5d9b950d347
+  - path: *a998f907a7b
+    symbol: _current_demand
+    line: 175
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: wrapper
+    module: *a6bb74f71a5
+    file_sha256: b7ced6dc0f33740a37af9314a2b840317d55270354e37090cde71108c594e492
+    delegates_to:
+    - {path: *a998f907a7b, symbol: _demand_rows}
+    - {path: *a998f907a7b, symbol: _demand_series}
+    body_sha256: e55374e03b4cf683014db0daadc4e582dd1d26e2a3e09668b799b26e4da2f413
+  - path: *a998f907a7b
+    symbol: _family_rows
+    line: 221
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a6bb74f71a5
+    file_sha256: b7ced6dc0f33740a37af9314a2b840317d55270354e37090cde71108c594e492
+    body_sha256: d4632211c53ea90f5d466f6f86fc9a066c14984ab0a7ba7def450ec98a92097b
+  - path: *a998f907a7b
+    symbol: _mass_table
+    line: 268
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a6bb74f71a5
+    file_sha256: b7ced6dc0f33740a37af9314a2b840317d55270354e37090cde71108c594e492
+    body_sha256: 605bf981ad9e80da614debafc67eca405c4a2290deef27788c219f7f2d7c4645
+  - path: *a998f907a7b
+    symbol: _citation_usage
+    line: 391
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a6bb74f71a5
+    file_sha256: b7ced6dc0f33740a37af9314a2b840317d55270354e37090cde71108c594e492
+    body_sha256: 372372c9b0bfc1e5127be776c0906154f48c9447ccbbaf791b30f921bf1f777c
+  - path: *a998f907a7b
+    symbol: build_b401_family_sections
+    line: 419
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: caller
+    module: *a6bb74f71a5
+    file_sha256: b7ced6dc0f33740a37af9314a2b840317d55270354e37090cde71108c594e492
+    delegates_to:
+    - {path: *a998f907a7b, symbol: _citation_usage}
+    - {path: *a998f907a7b, symbol: _current_demand}
+    - {path: *a998f907a7b, symbol: _design_basis}
+    body_sha256: 6a43750f300b64a59f492d3081728b5e9914b7015437e9afbe28b7d3a46e3750
+rejected_candidates.1215: |
+  - path: *a998f907a7b
+    symbol: _demand_series
+    line: 81
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a998f907a7b
+    symbol: _demand_rows
+    line: 130
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a998f907a7b
+    symbol: _current_demand
+    line: 175
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

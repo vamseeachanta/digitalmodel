@@ -1,0 +1,6 @@
+rejected_candidates.242: |
+  - path: tests/verification/test_verify_orcaflex_campaign.py
+    symbol: test_the_module_imports_without_orcaflex
+    line: 83
+    reason: *a0957e52299
+    families: [*ada1ca9f368]

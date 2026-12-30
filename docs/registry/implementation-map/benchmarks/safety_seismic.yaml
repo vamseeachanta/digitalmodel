@@ -1,0 +1,16 @@
+rejected_candidates.733: |
+  - path: benchmarks/safety_seismic/run.py
+    symbol: _response_spectrum
+    line: 326
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.967: |
+  - path: benchmarks/safety_seismic/run.py
+    symbol: _resolve
+    line: 69
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

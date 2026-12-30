@@ -1,0 +1,25 @@
+effective-tension-riser-stack-up.12: |
+  - path: &ac49bbe02c0 src/digitalmodel/drilling_riser/stackup.py
+    symbol: effective_tension
+    line: 86
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: drilling_riser/stackup.py
+    file_sha256: d093b6c06f09d2e0af2e22d2d91ef1b412399d00935bc71c9afffc6255a6ff23
+    body_sha256: 7437c50453171c40c63d25704f137032de7a9314e56b2dc9c240cf913dd8a7a1
+rejected_candidates.82: |
+  - path: *ac49bbe02c0
+    symbol: effective_tension
+    line: 86
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+rejected_candidates.313: |
+  - path: *ac49bbe02c0
+    symbol: top_tension_required
+    line: 23
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

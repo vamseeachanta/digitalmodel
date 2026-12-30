@@ -1,0 +1,15 @@
+wave-spectra.4: |
+  - path: src/digitalmodel/fatigue/scf_library.py
+    symbol: short_chord_factor_f1
+    line: 133
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: fatigue/scf_library.py
+    file_sha256: 57def99f1d8c540dcbd24dc5cc114e837ef44d265821cdbfd529dceaead775b8
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/fatigue/scf_library.py:L133-L161'
+    body_sha256: 5538a2d7c0fa2bc784c17a90e752ebf6a87b0d2d03fd122bafa79abdc2c0cef2

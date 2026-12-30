@@ -1,0 +1,93 @@
+sn-curves-and-miner-damage.21: |
+  - path: *ab060f7218d
+    symbol: router
+    line: 16
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: fatigue/workflow.py
+    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    delegates_to:
+    - &a9e21bf1c23 {path: *a50abdc887a, symbol: calculate_endurance}
+    - &a6cb9e948d2 {path: *a50abdc887a, symbol: get_curve}
+    - {path: *ab060f7218d, symbol: _curve_csv_path}
+    - {path: *ab060f7218d, symbol: _curve_ids}
+    - {path: *ab060f7218d, symbol: _curve_summary}
+    - {path: *ab060f7218d, symbol: _stress_ranges}
+    - {path: *ab060f7218d, symbol: _validate_environment}
+    body_sha256: 74087419b8eb9443bcca7c444bb9f7b7cd19a399a5f2be9d78308bb032037965
+  - path: *ab060f7218d
+    symbol: _curve_ids
+    line: 43
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/workflow.py
+    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    body_sha256: e123ea650305389259ef673bb9718de4e18d5c01190d76df971d9e4ce28e6590
+  - path: *ab060f7218d
+    symbol: _stress_ranges
+    line: 58
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/workflow.py
+    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    body_sha256: 564802b1500e841c931427c1a57aa3beb320e846d12f933ff801f81b5b1e6132
+  - path: *ab060f7218d
+    symbol: _curve_summary
+    line: 99
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: independent
+    module: fatigue/workflow.py
+    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    body_sha256: 9643d59e9a1e1c7e868d22bab33ab992e82238177a876c14a5a3d6b08623e81f
+  - path: *ab060f7218d
+    symbol: _curve_csv_path
+    line: 114
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/workflow.py
+    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    delegates_to:
+    - {path: *ab060f7218d, symbol: _input_stem}
+    body_sha256: fd07079d8a9336b59ecc3ccf0cb73fda5aeaacdf79966f8a82be7a23707ca289
+  - path: *ab060f7218d
+    symbol: _input_stem
+    line: 131
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/workflow.py
+    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    body_sha256: b802be526d534cb545d9d40b39a953a9fc88a13477e2b78b97b1c776314124e9
+rejected_candidates.89: |
+  - path: *ab060f7218d
+    symbol: _validate_environment
+    line: 88
+    families: *adde808aa94
+    reason: *aa4e066eaf8
+rejected_candidates.551: |
+  - path: *ab060f7218d
+    symbol: _validate_environment
+    line: 88
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.793: |
+  - path: *ab060f7218d
+    symbol: _csv_cycles_value
+    line: 145
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

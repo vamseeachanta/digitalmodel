@@ -1,0 +1,16 @@
+rejected_candidates.340: |
+  - path: src/digitalmodel/drilling_riser/generic_campaign.py
+    symbol: write_text
+    line: 110
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.543: |
+  - path: src/digitalmodel/drilling_riser/generic_campaign.py
+    symbol: validate_model
+    line: 267
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

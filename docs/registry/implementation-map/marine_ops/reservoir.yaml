@@ -1,0 +1,79 @@
+sn-curves-and-miner-damage.24: |
+  - path: &aadac58c6a4 src/digitalmodel/marine_ops/reservoir/analysis.py
+    symbol: StratigraphicAnalysis.add_well_analysis
+    line: 414
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: marine_ops/reservoir
+    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    body_sha256: 135427b6fbc07a9479409e9d387aec7c29dd9e560a57089b68ba0973c6072260
+  - path: *aadac58c6a4
+    symbol: StratigraphicAnalysis.set_well_order
+    line: 425
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: marine_ops/reservoir
+    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    body_sha256: 7317d7c5d2055bf74b7eceec09349e350e130b2fb7eeb80daa2764b1beb92203
+  - path: *aadac58c6a4
+    symbol: StratigraphicAnalysis.create_flattened_section
+    line: 451
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: marine_ops/reservoir
+    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    body_sha256: 8f1ac5a550f034fb2da7054474d746152b2acd76f2996a685b53b7596e7b3bd6
+  - path: *aadac58c6a4
+    symbol: WellCorrelation.add_well_data
+    line: 803
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: marine_ops/reservoir
+    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    body_sha256: b9f7d766fa356e057b290439336d9ad09125d5025e2f306e45037918c13cd0a2
+  - path: *aadac58c6a4
+    symbol: CoreAnalysis.correlate_core_to_logs
+    line: 1046
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: marine_ops/reservoir
+    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    body_sha256: 6b6ce7944723f40b8e60aa92b30eb1a285e0ef0907800f428a57e4e5d1bd153f
+  - path: *aadac58c6a4
+    symbol: ReservoirAnalysis.add_well_analysis
+    line: 1119
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: marine_ops/reservoir
+    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    body_sha256: fe017c32937672603d10a5d2e2469d15481b291437cd1d606a89c69f943692b8
+  - path: *aadac58c6a4
+    symbol: ReservoirAnalysis.run_comprehensive_analysis
+    line: 1144
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: marine_ops/reservoir
+    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    body_sha256: 6fff4742bcb35685e06804bc244609ba53ff7ae2f417c1f67955c5ec49bbd8f1
+rejected_candidates.596: |
+  - path: *aadac58c6a4
+    symbol: LogCurve.get_valid_data
+    line: 60
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

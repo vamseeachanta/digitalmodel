@@ -1,0 +1,15 @@
+rejected_candidates.1234: |
+  - path: src/digitalmodel/drilling_riser/riser_properties.py
+    symbol: BuoyancyInput
+    line: 256
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/riser_properties.py
+    symbol: compute_buoyancy_diameter_m
+    line: 274
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

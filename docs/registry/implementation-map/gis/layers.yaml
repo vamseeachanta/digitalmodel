@@ -1,0 +1,8 @@
+rejected_candidates.1063: |
+  - path: src/digitalmodel/gis/layers/temporal_layer.py
+    symbol: TemporalLayer._resolve_id_column
+    line: 283
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

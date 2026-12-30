@@ -1,0 +1,5 @@
+rejected_candidates.39: |
+  - path: scripts/seed_equivalence.py
+    symbol:
+    reason: *a3f2430ac9e
+    families: [*ada1ca9f368]

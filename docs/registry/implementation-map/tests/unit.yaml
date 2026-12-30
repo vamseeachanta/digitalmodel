@@ -1,0 +1,84 @@
+rejected_candidates.241: |
+  - path: &a2f7682cdaa tests/unit/hull_library/test_catalog_extended.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6, wave-spectra]
+  - path: *a2f7682cdaa
+    symbol: TestSeaStateDefinition
+    line: 121
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a2f7682cdaa
+    symbol: TestHullCatalogComputeMotions
+    line: 366
+    reason: *a0957e52299
+    families: [*a453a1f09d6, wave-spectra]
+  - path: *a2f7682cdaa
+    symbol: TestGenerateSpectrumHelper
+    line: 650
+    reason: *a0957e52299
+    families: [*a453a1f09d6, wave-spectra]
+  - path: *a64f169b6cd
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a64f169b6cd
+    symbol: TestWaveSpectrumType
+    line: 70
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a64f169b6cd
+    symbol: TestWaveSpectra
+    line: 179
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a64f169b6cd
+    symbol: TestRAOData
+    line: 466
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a4afb0dc74e
+    symbol: TestJonswapExtended
+    line: 57
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a4afb0dc74e
+    symbol: TestPiersonMoskowitzExtended
+    line: 160
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a4afb0dc74e
+    symbol: TestBretschneiderExtended
+    line: 203
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *a4afb0dc74e
+    symbol: TestSpectralMoment
+    line: 275
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *a4afb0dc74e
+    symbol: TestSignificantHeightFromSpectrum
+    line: 361
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a4afb0dc74e
+    symbol: TestZeroCrossingPeriodFromSpectrum
+    line: 405
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *a4afb0dc74e
+    symbol: TestPeakFrequencyFromSpectrum
+    line: 450
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *a4afb0dc74e
+    symbol: TestSpectrumStatistics
+    line: 477
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *a4afb0dc74e
+    symbol: TestGenerateSpectrumDispatch
+    line: 555
+    reason: *a0957e52299
+    families: *a5997ebe022

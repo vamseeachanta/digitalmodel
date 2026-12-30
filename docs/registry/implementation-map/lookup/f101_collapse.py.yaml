@@ -1,0 +1,8 @@
+rejected_candidates.1086: |
+  - path: src/digitalmodel/lookup/f101_collapse.py
+    symbol: solver_agreement
+    line: 468
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

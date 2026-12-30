@@ -1,0 +1,799 @@
+rejected_candidates.191: |
+  - path: &adba8b1d866 tests/hydrodynamics/aqwa/conftest.py
+    symbol: sample_aqwa_dat
+    line: 10
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *adba8b1d866
+    symbol: sample_aqwa_lis
+    line: 21
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: &a472208ab0e tests/hydrodynamics/aqwa/test_aqwa_cli_integration.py
+    symbol: TestAQWACLIBasic
+    line: 25
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a472208ab0e
+    symbol: TestAQWACLIRAOExtraction
+    line: 52
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a472208ab0e
+    symbol: TestAQWACLIErrorHandling
+    line: 84
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
+  - path: *a472208ab0e
+    symbol: TestAQWACLIConfigFile
+    line: 130
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *a472208ab0e
+    symbol: TestAQWACLIDampingAnalysis
+    line: 183
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a472208ab0e
+    symbol: TestAQWACLIVerboseMode
+    line: 208
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ab4211731c1
+    symbol: TestAqwaLISFilesRealData
+    line: 22
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ab4211731c1
+    symbol: TestAqwaLISFilesEdgeCases
+    line: 252
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *adec05e854f
+    symbol: sample_aqwa_file
+    line: 20
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a68dd1b26db
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: &a9a475609ac tests/hydrodynamics/bemrosetta/test_converters.py
+    symbol:
+    reason: *a060311478d
+    families: [*a4a6997f7bf]
+  - path: *a9a475609ac
+    symbol: TestBaseConverter
+    line: 26
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *a9a475609ac
+    symbol: TestOrcaFlexConverter
+    line: 139
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
+  - path: *a9a475609ac
+    symbol: TestConvertToOrcaflexFunction
+    line: 328
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a9a475609ac
+    symbol: TestOrcaFlexConverterIntegration
+    line: 379
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/hydrodynamics/bemrosetta/test_exceptions.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: &a080d32499e tests/hydrodynamics/bemrosetta/test_integration.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a453a1f09d6]
+  - path: *a080d32499e
+    symbol: TestAQWAParserIntegration
+    line: 130
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *a080d32499e
+    symbol: TestConverterWorkflow
+    line: 342
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a080d32499e
+    symbol: TestParserConverterIntegration
+    line: 637
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a453a1f09d6]
+  - path: *a080d32499e
+    symbol: TestFixtureFilesIntegration
+    line: 671
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: tests/hydrodynamics/bemrosetta/test_interfaces.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: *a84abbcc0a9
+    symbol: TestAQWAParser
+    line: 188
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a84abbcc0a9
+    symbol: TestParserIntegration
+    line: 419
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a84abbcc0a9
+    symbol: TestEdgeCases
+    line: 464
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: tests/hydrodynamics/bemrosetta/test_runner.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/hydrodynamics/bemrosetta/test_validators.py
+    symbol: TestCoefficientValidator
+    line: 14
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: tests/hydrodynamics/diffraction/benchmarks/test_multibody_fpso_turret_benchmark.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: &adda20f3e1f tests/hydrodynamics/diffraction/test_aqwa_backend.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *adda20f3e1f
+    symbol: TestAQWABackendSingleFile
+    line: 53
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *adda20f3e1f
+    symbol: TestAQWABackendModular
+    line: 112
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: &ab9eecbf85c tests/hydrodynamics/diffraction/test_aqwa_batch_runner.py
+    symbol:
+    reason: *a060311478d
+    families: [*ada1ca9f368]
+  - path: *ab9eecbf85c
+    symbol: TestAQWAExecutionMode
+    line: 28
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ab9eecbf85c
+    symbol: TestAQWABatchJobConfig
+    line: 41
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ab9eecbf85c
+    symbol: TestAQWABatchConfig
+    line: 73
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *ab9eecbf85c
+    symbol: TestAQWABatchJobResult
+    line: 131
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ab9eecbf85c
+    symbol: TestAQWABatchReport
+    line: 159
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ab9eecbf85c
+    symbol: TestAQWABatchRunnerDryRun
+    line: 201
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ab9eecbf85c
+    symbol: TestAQWABatchRunnerConvenience
+    line: 294
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *ab9eecbf85c
+    symbol: TestAQWABatchValidationDedup
+    line: 347
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
+  - path: *a1fdd48813e
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/hydrodynamics/diffraction/test_aqwa_lis_frequency_extraction.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: *a4422a9aa72
+    symbol: TestAQWALISParser
+    line: 23
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a4422a9aa72
+    symbol: TestAQWAParserEdgeCases
+    line: 170
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf, *a453a1f09d6]
+  - path: *a4422a9aa72
+    symbol: TestAQWAParserDataQuality
+    line: 199
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: &ac1786df48f tests/hydrodynamics/diffraction/test_aqwa_result_extractor.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: *ac1786df48f
+    symbol: TestAQWAExtractionResult
+    line: 25
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac1786df48f
+    symbol: TestAQWAResultExtractor
+    line: 59
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *af8b6445fd6
+    symbol: TestAQWARunStatus
+    line: 58
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *af8b6445fd6
+    symbol: TestAQWARunConfig
+    line: 78
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *af8b6445fd6
+    symbol: TestAQWARunResult
+    line: 131
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *af8b6445fd6
+    symbol: TestAQWARunnerPrepare
+    line: 179
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *af8b6445fd6
+    symbol: TestAQWARunnerExecute
+    line: 269
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *af8b6445fd6
+    symbol: TestAQWARunnerRun
+    line: 405
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *af8b6445fd6
+    symbol: TestAQWARunnerDetectExecutable
+    line: 478
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *af8b6445fd6
+    symbol: TestRunAqwaConvenience
+    line: 571
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *af8b6445fd6
+    symbol: TestAQWARunResultContract611
+    line: 617
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *af8b6445fd6
+    symbol: TestAQWARunConfigValidationToggles
+    line: 649
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
+  - path: *af8b6445fd6
+    symbol: TestAQWASkippedWiring
+    line: 663
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *af8b6445fd6
+    symbol: TestAQWAExtractionAndValidation
+    line: 715
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
+  - path: *af8b6445fd6
+    symbol: TestAQWAStrictMode
+    line: 758
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: &adf3991aade tests/hydrodynamics/diffraction/test_batch_processor.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *adf3991aade
+    symbol: TestProcessConfiguration
+    line: 163
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: &a4e2ca8ec9d tests/hydrodynamics/diffraction/test_benchmark_correlation.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: *a4e2ca8ec9d
+    symbol: TestBuildRawRaoDataHtml
+    line: 346
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_benchmark_runner.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_body_level_control_surfaces.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: tests/hydrodynamics/diffraction/test_cli_integration.py
+    symbol: TestCLIConvertAQWA
+    line: 20
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf, *a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_cli_run_validation.py
+    symbol: TestRunAqwaCliOptions
+    line: 86
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_comparison_framework.py
+    symbol: TestCompareRAOs
+    line: 162
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: tests/hydrodynamics/diffraction/test_diffraction_units.py
+    symbol: TestInertiaConversions
+    line: 79
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_gap_specs.py
+    symbol:
+    reason: *a0957e52299
+    families: *a7af8fa6fee
+  - path: &a2f921fd78e tests/hydrodynamics/diffraction/test_issue_501_features.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *a2f921fd78e
+    symbol: TestIrregularFrequencyMethod
+    line: 54
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: tests/hydrodynamics/diffraction/test_mesh_orientation.py
+    symbol:
+    reason: *a0957e52299
+    families: *a7af8fa6fee
+  - path: &a42f71f6ce2 tests/hydrodynamics/diffraction/test_mesh_packaging.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *a42f71f6ce2
+    symbol: TestControlSurfaceFormatRewrite
+    line: 167
+    reason: *a0957e52299
+    families: [*a7fa80f5c67, *a4a6997f7bf, *a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_mesh_pipeline.py
+    symbol: TestMeshPipelineSolverPreparation
+    line: 192
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_module_boundary.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: tests/hydrodynamics/diffraction/test_multi_solver_comparator.py
+    symbol: TestCompareRAOs
+    line: 128
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: &a8087ad9b1d tests/hydrodynamics/diffraction/test_orcaflex_exporter.py
+    symbol:
+    families: [*a453a1f09d6]
+    reason: *aba6a311013
+  - path: *a8087ad9b1d
+    symbol: TestExportSummaryReport
+    line: 192
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &ae633824497 tests/hydrodynamics/diffraction/test_orcawave_backend.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *ae633824497
+    symbol: TestControlSurfaceEmission
+    line: 740
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_orcawave_batch_runner.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a3da5f5d4da
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67]
+  - path: tests/hydrodynamics/diffraction/test_orcawave_semantic_roundtrip.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: &a49fd936630 tests/hydrodynamics/diffraction/test_orcawave_to_orcaflex_integration.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a49fd936630
+    symbol: TestRaoDataToDiffractionResults
+    line: 55
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_orcawave_to_orcaflex_pipeline.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_output_schemas.py
+    symbol: TestValidateRaoCompleteness
+    line: 387
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: tests/hydrodynamics/diffraction/test_output_validator.py
+    symbol: TestPhysicalValidity
+    line: 77
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: tests/hydrodynamics/diffraction/test_postprocess.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_report_data_models.py
+    symbol: TestLoadRAOData
+    line: 272
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/hydrodynamics/diffraction/test_report_generator.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: &ac226b167c9 tests/hydrodynamics/diffraction/test_reverse_parsers.py
+    symbol: _generate_aqwa_dat
+    line: 38
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac226b167c9
+    symbol: TestAQWAInputParserBasic
+    line: 107
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac226b167c9
+    symbol: TestAQWAInputParserEnvironment
+    line: 139
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *ac226b167c9
+    symbol: TestAQWAInputParserFrequencies
+    line: 220
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac226b167c9
+    symbol: TestAQWAInputParserHeadings
+    line: 323
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac226b167c9
+    symbol: TestAQWAInputParserMass
+    line: 360
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ac226b167c9
+    symbol: TestAQWAInputParserInertia
+    line: 380
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ac226b167c9
+    symbol: TestAQWAInputParserMetadata
+    line: 413
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac226b167c9
+    symbol: TestAQWAInputParserIndentedTitle
+    line: 432
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *ac226b167c9
+    symbol: TestAQWAInputParserInjectedHeadings
+    line: 462
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *ac226b167c9
+    symbol: TestAQWAInputParserRoundTrip
+    line: 502
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac226b167c9
+    symbol: TestCrossConversion
+    line: 1033
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_review_round2_regressions.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_roll_damping.py
+    symbol: TestAgainstTheShippedAqwaResults
+    line: 60
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: &a6920f3a352 tests/hydrodynamics/diffraction/test_solver_orcawave_converter.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a6920f3a352
+    symbol: TestBuildRAOSet
+    line: 206
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a00ccfd7892
+    symbol: TestExtractRaoForDof
+    line: 175
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *a00ccfd7892
+    symbol: TestConvenienceFunctions
+    line: 343
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: *a012c23a3f4
+    symbol: TestExtractReportDataFromOwr
+    line: 115
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: &af6474d170e tests/hydrodynamics/diffraction/test_spec_converter.py
+    symbol: TestSpecConverterConvertAQWA
+    line: 42
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *af6474d170e
+    symbol: TestSpecConverterMultiBody
+    line: 186
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *af6474d170e
+    symbol: TestCLIConvertSpec
+    line: 218
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_spec_converter_mesh_preflight.py
+    symbol: TestConvertHardFails
+    line: 59
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/hydrodynamics/diffraction/test_unit_box_benchmark.py
+    symbol: TestUnitBoxMultiSolverComparator
+    line: 530
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: tests/hydrodynamics/diffraction/test_wamit_reference_loader.py
+    symbol: TestFromYamlMinimal
+    line: 101
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: &a5fc2ffba81 tests/hydrodynamics/diffraction/test_workflow_router.py
+    symbol: test_diffraction_workflow_generates_aqwa_deck
+    line: 47
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a5fc2ffba81
+    symbol: _fake_aqwa_result
+    line: 185
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a5fc2ffba81
+    symbol: test_run_aqwa_dry_run_offline
+    line: 198
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a5fc2ffba81
+    symbol: test_run_aqwa_failed_status_raises
+    line: 210
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a5fc2ffba81
+    symbol: test_run_aqwa_silent_dry_run_fallback_raises
+    line: 223
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a5fc2ffba81
+    symbol: test_run_aqwa_does_not_receive_thread_count
+    line: 283
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a5fc2ffba81
+    symbol: test_router_records_aqwa_verdict_in_settings
+    line: 402
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: &a3eca325d9c tests/hydrodynamics/hull_library/test_analysis_setup.py
+    symbol: test_include_rao_false_gives_rao_data_none
+    line: 176
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a3eca325d9c
+    symbol: test_include_rao_true_no_dir_graceful_fallback
+    line: 187
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/hydrodynamics/hull_library/test_catalog.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6, wave-spectra]
+  - path: tests/hydrodynamics/hull_library/test_catalog_additional.py
+    symbol: test_generate_spectrum_rejects_unknown_type
+    line: 126
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: tests/hydrodynamics/hull_library/test_integration.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: &a680f8246af tests/hydrodynamics/hull_library/test_panel_catalog.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a680f8246af
+    symbol: TestPanelFormat
+    line: 27
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: &a37fd6fb0dd tests/hydrodynamics/hull_library/test_panel_inventory.py
+    symbol: orcaflex_vessel_dir
+    line: 77
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: *a37fd6fb0dd
+    symbol: TestScanOrcaflexVessels
+    line: 183
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a37fd6fb0dd
+    symbol: TestScanAqwaDatDirectory
+    line: 208
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/hydrodynamics/hull_library/test_public_hull_registry.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: &adb7a42ad87 tests/hydrodynamics/hull_library/test_rao_database.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: *adb7a42ad87
+    symbol: TestRAODatabaseEntry
+    line: 44
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *adb7a42ad87
+    symbol: TestRAODatabaseStoreAndRetrieve
+    line: 105
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *adb7a42ad87
+    symbol: TestRAODatabaseQuery
+    line: 173
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *adb7a42ad87
+    symbol: TestRAODatabaseListParameters
+    line: 231
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: *adb7a42ad87
+    symbol: TestRAODatabasePersistence
+    line: 285
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: &a2365b11ca6 tests/hydrodynamics/hull_library/test_rao_extractor.py
+    symbol:
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: *a2365b11ca6
+    symbol: TestPipelineXlsxReaderUnitBox
+    line: 76
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: *a2365b11ca6
+    symbol: TestXlsxToRaoData
+    line: 201
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: *a2365b11ca6
+    symbol: TestPopulateDatabaseFromXlsx
+    line: 248
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: *a2365b11ca6
+    symbol: TestNativeXlsxReader
+    line: 333
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: *af32b7e11d0
+    symbol: TestRaoRegistry
+    line: 70
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: tests/hydrodynamics/hull_library/test_rao_registry_identity.py
+    symbol:
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: &a416d898ee2 tests/hydrodynamics/test_hydrodynamics_cli.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *a416d898ee2
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: *a416d898ee2
+    symbol: TestSpectrumCommand
+    line: 38
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a416d898ee2
+    symbol: TestOCIMFWindCommand
+    line: 93
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a39dabc73ba]
+  - path: *a416d898ee2
+    symbol: TestOCIMFCurrentCommand
+    line: 163
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a39dabc73ba]
+  - path: *a416d898ee2
+    symbol: TestCLIUtilities
+    line: 265
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: &a9396946d34 tests/hydrodynamics/test_hydrodynamics_unit.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6, wave-spectra, *a39dabc73ba]
+  - path: *a9396946d34
+    symbol: TestWaveParameters
+    line: 32
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *a9396946d34
+    symbol: TestWaveSpectra
+    line: 147
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a9396946d34
+    symbol: TestOCIMFLoading
+    line: 299
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *a9396946d34
+    symbol: TestCoefficientsInterpolator
+    line: 377
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a9396946d34
+    symbol: TestIntegration
+    line: 439
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *ad9144b103d
+    symbol: constant_spectrum
+    line: 34
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *ad9144b103d
+    symbol: TestComputeResponseSpectrum
+    line: 54
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *ad9144b103d
+    symbol: TestSpectralMoments
+    line: 83
+    reason: *a0957e52299
+    families: [wave-spectra]

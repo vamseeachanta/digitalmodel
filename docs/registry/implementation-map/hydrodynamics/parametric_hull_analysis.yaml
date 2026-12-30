@@ -1,0 +1,80 @@
+rao-readers-and-orcaflex-converters.10: |
+  - path: &a4593fff753 src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py
+    symbol: run_parametric_sweep
+    line: 27
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: &aab89ae426d hydrodynamics/parametric_hull_analysis
+    file_sha256: ac63a62d463756cd8c64aae353dd5cff154388174b610a414af719b09dc6695a
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L27-L206'
+    delegates_to:
+    - {path: *a4593fff753, symbol: _to_rao_db_entry}
+    body_sha256: 66f4c622254d8ecdd25ddf83b88474d12b1e4844fda28956410296dd29645871
+  - path: *a4593fff753
+    symbol: _to_rao_db_entry
+    line: 330
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *aab89ae426d
+    file_sha256: ac63a62d463756cd8c64aae353dd5cff154388174b610a414af719b09dc6695a
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L330-L354'
+    body_sha256: 299adbb5c3649eadecec36c580eab880be54feeff90ab1f6496db3271c60bd85
+linear-wave-kinematics.1: |
+  - path: &a39fed92015 src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py
+    symbol: wave_number
+    line: 34
+    kind: function
+    what: *ad7ee0c6640
+    signals: &a8dca520d06 [*a397a0b8005, *a749cc84a27, *a1fbc2b2cbd]
+    relation: independent
+    module: *aab89ae426d
+    file_sha256: a0c7214a915c1eabdb5210c8e46e9c193a35549df9f1620d94c33d20c56ebc40
+    body_sha256: d88e043eee1047f4146726c95e7fc74954d18d096cb13cb3e69b2aa1396e597f
+rejected_candidates.576: |
+  - path: src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py
+    symbol: validate_shallow_water_results
+    line: 96
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1072: |
+  - path: *a4593fff753
+    symbol: _build_solver_config
+    line: 272
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1262: |
+  - path: src/digitalmodel/hydrodynamics/parametric_hull_analysis/charts.py
+    symbol: _force_unit
+    line: 434
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/parametric_hull_analysis/passing_ship_sweep.py
+    symbol: peak_force_envelope
+    line: 215
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py
+    symbol: pianc_bank_suction_force
+    line: 204
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

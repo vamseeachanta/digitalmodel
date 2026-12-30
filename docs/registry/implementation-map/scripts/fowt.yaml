@@ -1,0 +1,43 @@
+rejected_candidates.374: |
+  - path: scripts/fowt/extract_iea15_generator_data.py
+    symbol: read_wamit1
+    line: 97
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/fowt/extract_oc3_generator_data.py
+    symbol: read_wamit1
+    line: 127
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/fowt/extract_oc3_generator_data.py
+    symbol: read_wamit3
+    line: 146
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/fowt/extract_oc3_generator_data.py
+    symbol: read_wamit3_all_modes
+    line: 164
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/fowt/extract_oc4_generator_data.py
+    symbol: read_wamit1
+    line: 149
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/fowt/write_iea15_run_packages.py
+    symbol: verify_wamit_sources
+    line: 75
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

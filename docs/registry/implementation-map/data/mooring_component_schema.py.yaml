@@ -1,0 +1,22 @@
+rejected_candidates.534: |
+  - path: src/digitalmodel/data/mooring_component_schema.py
+    symbol: validate_table
+    line: 73
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data/mooring_component_schema.py
+    symbol: _validate_sources
+    line: 113
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data/mooring_component_schema.py
+    symbol: validate_provenance
+    line: 153
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,91 @@
+rejected_candidates.188: |
+  - path: &a73c404995f tests/fatigue/test_c203_citations.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a73c404995f
+    symbol: test_sn_curves_docstring_cites_2011_table_for_free_corrosion
+    line: 107
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a4c358f2649
+    symbol: test_sn_curves_free_corrosion_single_slope_m3
+    line: 239
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a4c358f2649
+    symbol: test_sn_curves_seawater_cp_knee_at_1e6
+    line: 248
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a4c358f2649
+    symbol: test_sn_curves_d_cp_hand_calc
+    line: 266
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a4c358f2649
+    symbol: test_sn_curves_w2_log_a2
+    line: 279
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a97f4e54367
+    symbol: TestMinerDamage
+    line: 29
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a9fe9d7515c
+    symbol: TestProperties
+    line: 287
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: &aed33c2c3f9 tests/fatigue/test_package_imports.py
+    symbol:
+    reason: *a060311478d
+    families: *adde808aa94
+  - path: *aed33c2c3f9
+    symbol: test_fatigue_exports_get_sn_curve
+    line: 19
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: tests/fatigue/test_rainflow.py
+    symbol: TestRainflowCount
+    line: 38
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: &a1bcc81e80b tests/fatigue/test_rainflow_invariants.py
+    symbol: test_12b_pypi_rainflow_two_point_signal
+    line: 279
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: &a24f3a8a318 tests/fatigue/test_sn_curve_workflow.py
+    symbol:
+    reason: *a060311478d
+    families: *adde808aa94
+  - path: *a24f3a8a318
+    symbol: test_sn_curve_workflow_writes_endurance_csv_next_to_input
+    line: 10
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a71442a175b]
+  - path: *a19200bf4b1
+    symbol: TestGetSNCurve
+    line: 37
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: tests/fatigue/test_sn_library.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: &a1c7a13b0bd tests/fatigue/test_sn_library_api.py
+    symbol:
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a1c7a13b0bd
+    symbol: TestGetCurve
+    line: 93
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: tests/fatigue/test_spectral_fatigue.py
+    symbol: TestSpectralMoments
+    line: 28
+    reason: *a0957e52299
+    families: [wave-spectra]

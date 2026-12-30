@@ -1,0 +1,6 @@
+rejected_candidates.46: |
+  - path: *af83280c406
+    symbol: create_version_metadata
+    line: 96
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8

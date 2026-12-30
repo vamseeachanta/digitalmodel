@@ -1,0 +1,41 @@
+effective-tension-riser-stack-up.22: |
+  - path: src/digitalmodel/orcaflex/viv_screening.py
+    symbol: BeamProperties.natural_frequency
+    line: 341
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: orcaflex/viv_screening.py
+    file_sha256: 8026bea81f31521b48e9d37b1f3b23ec124000d6f51864a335e6a42997634de1
+    body_sha256: f75fd72f7c7c46efb5226b62962892083baada6025f4563d5e1d0461deb23710
+rejected_candidates.622: |
+  - path: src/digitalmodel/orcaflex/viv_screening.py
+    symbol: _validate_n_modes
+    line: 61
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/orcaflex/viv_screening.py
+    symbol: VIVScreeningInput._validate_lock_in_vr_range
+    line: 138
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/orcaflex/viv_screening.py
+    symbol: BeamProperties._validate_section
+    line: 267
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1303: |
+  - path: src/digitalmodel/orcaflex/viv_screening.py
+    symbol: VIVScreeningInput.stability_parameter
+    line: 198
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

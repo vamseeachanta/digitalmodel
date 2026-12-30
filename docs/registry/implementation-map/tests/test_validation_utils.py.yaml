@@ -1,0 +1,5 @@
+rejected_candidates.239: |
+  - path: tests/test_validation_utils.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]

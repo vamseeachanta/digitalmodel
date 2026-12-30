@@ -1,0 +1,44 @@
+rejected_candidates.446: |
+  - path: scripts/run_benchmarks.py
+    symbol: DemoSolver.validate_inputs
+    line: 40
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1003: |
+  - path: scripts/run_benchmarks.py
+    symbol: DemoSolver
+    line: 32
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/run_benchmarks.py
+    symbol: DemoSolver.solve
+    line: 45
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/run_benchmarks.py
+    symbol: DemoSolver.get_solver_metadata
+    line: 65
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/run_benchmarks.py
+    symbol: run_solver_benchmarks
+    line: 76
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/run_benchmarks.py
+    symbol: run_solver_benchmarks.solver_factory
+    line: 95
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

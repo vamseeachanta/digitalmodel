@@ -1,0 +1,66 @@
+cathodic-protection-calculations.30: |
+  - path: &adda4ff0cba src/digitalmodel/cathodic_protection/fuel_system_cp.py
+    symbol: effective_bare_area
+    line: 93
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: &aa7e7415b4d cathodic_protection/fuel_system_cp.py
+    file_sha256: 8c91e9dd675061fc33c243b993b3d2f28e4b7baed623cbb775418a9d44c76a2d
+    body_sha256: 9999356a353471b79754f31a85bc1a5a5012fdd9d75ec7207bb4e744f215dbe8
+  - path: *adda4ff0cba
+    symbol: current_demand_segment
+    line: 104
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *aa7e7415b4d
+    file_sha256: 8c91e9dd675061fc33c243b993b3d2f28e4b7baed623cbb775418a9d44c76a2d
+    delegates_to:
+    - &a6256181f9f {path: *adda4ff0cba, symbol: effective_bare_area}
+    body_sha256: ce18a3114ff47b06d08c663d6dace115fc0fd57bcf77257892bfa98ad0075ba5
+  - path: *adda4ff0cba
+    symbol: total_current_demand
+    line: 116
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: wrapper
+    module: *aa7e7415b4d
+    file_sha256: 8c91e9dd675061fc33c243b993b3d2f28e4b7baed623cbb775418a9d44c76a2d
+    delegates_to:
+    - &ae2b0b462fb {path: *adda4ff0cba, symbol: current_demand_segment}
+    body_sha256: 7d6feea97f67d54f1219b3ce5302b15ba16f161f685c3d20fd9e96c1f46ade19
+  - path: *adda4ff0cba
+    symbol: design_ground_bed
+    line: 123
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *aa7e7415b4d
+    file_sha256: 8c91e9dd675061fc33c243b993b3d2f28e4b7baed623cbb775418a9d44c76a2d
+    body_sha256: 6e420b343477a68255cd66ef2502ec9317993b19875af0ff1455206930805183
+rejected_candidates.69: |
+  - path: *adda4ff0cba
+    symbol: FuelPipeSegment.__post_init__
+    line: 58
+    families: *ad83741651f
+    reason: *aa4e066eaf8
+rejected_candidates.1219: |
+  - path: *adda4ff0cba
+    symbol: current_demand_segment
+    line: 104
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *adda4ff0cba
+    symbol: total_current_demand
+    line: 116
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

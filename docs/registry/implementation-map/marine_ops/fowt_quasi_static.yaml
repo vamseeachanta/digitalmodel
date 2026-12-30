@@ -1,0 +1,98 @@
+rejected_candidates.278: |
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/mooring.py
+    symbol: grounded_horizontal_tension
+    line: 25
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.394: |
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/hydrodynamics.py
+    symbol: solve_hydrodynamics
+    line: 43
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/workflow.py
+    symbol: interpolate_hydrodynamics
+    line: 39
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.590: |
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/report.py
+    symbol: _validation
+    line: 183
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/report.py
+    symbol: validate_cases
+    line: 378
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/workflow.py
+    symbol: _hydrostatic_validation
+    line: 362
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.744: |
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/response.py
+    symbol: spectrum
+    line: 44
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.921: |
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/report.py
+    symbol: utilisation
+    line: 59
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1091: |
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/hydrodynamics.py
+    symbol: low_frequency_solver
+    line: 21
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/hydrodynamics.py
+    symbol: solve_hydrodynamics
+    line: 43
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1282: |
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/hydrodynamics.py
+    symbol: solve_hydrodynamics
+    line: 43
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/mooring.py
+    symbol: forces
+    line: 65
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/fowt_quasi_static/workflow.py
+    symbol: interpolate_hydrodynamics
+    line: 39
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

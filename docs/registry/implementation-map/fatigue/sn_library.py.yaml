@@ -1,0 +1,309 @@
+sn-curves-and-miner-damage.16: |
+  - path: *a129a6a12c8
+    symbol: SNCurveRecord.knee_stress
+    line: 193
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: wrapper
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: &a95a877fd91
+    - {path: *a129a6a12c8, symbol: _knee_stress}
+    body_sha256: 05a5529b9e4fb6927cb16940c03a8bd2dac28f86247e6c1b810d571ccfa99bc9
+  - path: *a129a6a12c8
+    symbol: SNCurveRecord.switch_stress
+    line: 201
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: wrapper
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to:
+    - &aded205a9b2 {path: *a129a6a12c8, symbol: _switch_stress}
+    body_sha256: b91f184deebbe56c564bdd12ac95691336c16e89396282f047f2b652a9e2dd9c
+  - path: *a129a6a12c8
+    symbol: SNCurveRecord.cycles
+    line: 216
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: wrapper
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to:
+    - &a1d49ca139d {path: *a129a6a12c8, symbol: _bilinear_cycles}
+    body_sha256: 42d0b8b05514168db784f567a8059bb1b354eaf81b6cc5d75dd0ad6ac353753f
+  - path: *a129a6a12c8
+    symbol: _knee_stress
+    line: 238
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: 3d14552061262ca27641383f79d580e2079e62cc45170aa9b91f504cba57d124
+  - path: *a129a6a12c8
+    symbol: _switch_stress
+    line: 265
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: caller
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: *a95a877fd91
+    body_sha256: afa25cee3b1c5a966034f3619af4e4d0c98ea0cf424f3a94337fbde08a922f92
+  - path: *a129a6a12c8
+    symbol: _bilinear_cycles
+    line: 291
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: 8865dc6d717638c8ade14a8094a4969719f186837edbaeb7dea2a33a60045d18
+  - path: *a129a6a12c8
+    symbol: _sd
+    line: 385
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: 836d64487806a3c2050eecd3f4343557bdaf9000b1f1972eec11c03e4d8bef91
+  - path: *a129a6a12c8
+    symbol: _build_dnv_curves
+    line: 390
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: 7250de3560eb052fa15ef8cca904cf6db6423a828937d4f9b00f0d532ce1b339
+  - path: *a129a6a12c8
+    symbol: _build_api_curves
+    line: 561
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: 644b1388bb2e7e66ac8edb78e6d761d919cee6c6c6cfbb4f09b0afe9f82af52b
+  - path: *a129a6a12c8
+    symbol: _build_bs7608_curves
+    line: 644
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: &a283746369b
+    - {path: *a129a6a12c8, symbol: _sd}
+    body_sha256: 3d0492057750fb8aeb72a96ef346a6eacc0074d23ffb6a3becfcc6e716423b9a
+  - path: *a129a6a12c8
+    symbol: _build_iiw_curves
+    line: 758
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: *a283746369b
+    body_sha256: 70dbc2fa42c372e602785e47581c1b62b774983329709de263ecd6b887e73fa3
+  - path: *a129a6a12c8
+    symbol: _build_eurocode3_curves
+    line: 792
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: *a283746369b
+    body_sha256: 4920e4e80381374931e6f6d74a02f62ecfc72d6dff4575afa200c454f09d5d0b
+  - path: *a129a6a12c8
+    symbol: _build_norsok_curves
+    line: 821
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: *a283746369b
+    body_sha256: 623cb7a6f92baae0c19dc5ce0138612125e10b464a85b8079d9fb19bc2ca1637
+  - path: *a129a6a12c8
+    symbol: _build_aws_curves
+    line: 861
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: 3bf0e147dee26433f9d4cf6f494cf4979ae99973b86f3a0e9ba3fb1e9bda0a1b
+  - path: *a129a6a12c8
+    symbol: _build_asme_curves
+    line: 910
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: 4e806d3ed4ba9e6d99d2c9aadf201d9fac69937259fa377ed919bb20846e331c
+  - path: *a129a6a12c8
+    symbol: _build_en13445_curves
+    line: 943
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: *a283746369b
+    body_sha256: 38f5c3625c4148c006f505fa6bd3ad748fa70942e1d43adc8262f0e0d7e126f4
+  - path: *a129a6a12c8
+    symbol: _build_pd5500_curves
+    line: 970
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: *a283746369b
+    body_sha256: debe9d8d7e4e7330ba39c562ae282b175b9934d613df91dc73e74d5917126d6e
+  - path: *a129a6a12c8
+    symbol: _build_abs_curves
+    line: 1003
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: 8882ac7a396bcfb70496c99a028f2002eb4b852c3a8531f97bd91dca4d99f1a3
+  - path: *a129a6a12c8
+    symbol: _build_iso19902_curves
+    line: 1046
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: *a283746369b
+    body_sha256: d2f6fdd299c2ad7650ac2a3f02bcb52c54738942b3bf99431524b1198f1f1464
+  - path: *a129a6a12c8
+    symbol: _build_csa_curves
+    line: 1136
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: 3ecfe883c6ee2966c17b1b17df551398882fdb4893dce270d3227a09c94d111f
+  - path: *a129a6a12c8
+    symbol: _build_hse_curves
+    line: 1166
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: *a283746369b
+    body_sha256: 68031486d12ce8277b7f57bd921c47b171ef40f2f44b56d4c1053298278f7d82
+  - path: *a129a6a12c8
+    symbol: _build_doe_curves
+    line: 1211
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to: *a283746369b
+    body_sha256: cf7a74f7e356208e06a0da4813f4e4c4368854025990cc5d731a3746b623fc4c
+  - path: *a129a6a12c8
+    symbol: _build_gl_curves
+    line: 1245
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: d37d3440ed595b4bc6d1e30bcf6b495d8247e085744130483b482f40e464d2d6
+  - path: *a129a6a12c8
+    symbol: _build_jis_curves
+    line: 1275
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: 2a4801a3b8a64aa7f60d3711a53e55889ab29d995747800efe4ace6acde7fbe0
+  - path: *a129a6a12c8
+    symbol: _ensure_loaded
+    line: 1368
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    body_sha256: f303aa6ee921fd79aa2323a67d7d8282971160c505d5b24a95ff5579b717ae84
+  - path: *a129a6a12c8
+    symbol: summary_table
+    line: 1545
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: caller
+    module: fatigue/sn_library.py
+    file_sha256: a3647e5d51fb28d52473f18e31de9ff30b2dd0bc2e32612c3e0e5218e5dc1192
+    delegates_to:
+    - {path: *a129a6a12c8, symbol: _ensure_loaded}
+    body_sha256: 6d4c527c0e9e6e28d90569bea666a57a23be03d2b9daabfeb69124763283e501
+rejected_candidates.87: |
+  - path: *a129a6a12c8
+    symbol: SNCurveRecord
+    line: 100
+    reason: *a0957e52299
+    families: *adde808aa94
+rejected_candidates.792: |
+  - path: *a129a6a12c8
+    symbol: SNCurveRecord.cycles
+    line: 216
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a129a6a12c8
+    symbol: _bilinear_cycles
+    line: 291
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.857: |
+  - path: *a129a6a12c8
+    symbol: UnconfirmedSNCurveError
+    line: 88
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

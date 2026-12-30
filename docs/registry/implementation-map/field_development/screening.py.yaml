@@ -1,0 +1,5 @@
+rejected_candidates.90: |
+  - path: src/digitalmodel/field_development/screening.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]

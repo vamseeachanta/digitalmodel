@@ -1,0 +1,39 @@
+external-solver-batch-run-stacks.15: |
+  - path: &adfbc920ecd src/digitalmodel/workflows/openfoam_batch_execution.py
+    symbol: run_cases
+    line: 85
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: &a78305cdb8a workflows/openfoam_batch_execution.py
+    file_sha256: 91a8eaeec9b70c055942786c40c88a8f8d21dc708d23bf05c2cae83da8e85d92
+    body_sha256: 16c67bae0c5c09b86715c2f6a1655c9e4b3eeafaa307aae10f742f74bf7ef90f
+  - path: *adfbc920ecd
+    symbol: mpi_command_plan
+    line: 335
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *a78305cdb8a
+    file_sha256: 91a8eaeec9b70c055942786c40c88a8f8d21dc708d23bf05c2cae83da8e85d92
+    body_sha256: ce49c7ff9874885a2e5c5049b6666e2396dee7f69a8020f4d2cc94bf189facc4
+  - path: *adfbc920ecd
+    symbol: run_command
+    line: 362
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: *a78305cdb8a
+    file_sha256: 91a8eaeec9b70c055942786c40c88a8f8d21dc708d23bf05c2cae83da8e85d92
+    body_sha256: 1af7f3d494d0398af775c0b79bb487daa4123caec66704f348936f86ea6fb7b1
+rejected_candidates.1177: |
+  - path: *adfbc920ecd
+    symbol: solve_serial
+    line: 131
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

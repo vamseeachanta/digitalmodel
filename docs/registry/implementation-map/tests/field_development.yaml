@@ -1,0 +1,10 @@
+rejected_candidates.189: |
+  - path: &a03e64c1bf5 tests/field_development/test_layout_model_catenary.py
+    symbol:
+    reason: *a060311478d
+    families: [*a60c0aff48e]
+  - path: *a03e64c1bf5
+    symbol: TestCatenaryRiser
+    line: 43
+    reason: *a0957e52299
+    families: [*a60c0aff48e]

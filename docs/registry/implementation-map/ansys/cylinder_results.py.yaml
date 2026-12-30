@@ -1,0 +1,15 @@
+rejected_candidates.481: |
+  - path: src/digitalmodel/ansys/cylinder_results.py
+    symbol: validated_stations
+    line: 101
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/cylinder_results.py
+    symbol: validate_recovery
+    line: 173
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

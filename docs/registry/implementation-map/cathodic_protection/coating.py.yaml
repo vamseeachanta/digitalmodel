@@ -1,0 +1,33 @@
+cathodic-protection-calculations.23: |
+  - path: *a10dc94c3c0
+    symbol: coating_constants
+    line: 135
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: &a9d93d43479 cathodic_protection/coating.py
+    file_sha256: d01e0322f2af7e5918e67a7034764535580f5ab5108c9eec8097dfcbf44a76b5
+    body_sha256: 24127d1b0fc4accfa4ded168b3bb35dcd43e38279fe87d7993713bf41f577725
+  - path: *a10dc94c3c0
+    symbol: *a1fec27ea0f
+    line: 328
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a9d93d43479
+    file_sha256: d01e0322f2af7e5918e67a7034764535580f5ab5108c9eec8097dfcbf44a76b5
+    delegates_to:
+    - {path: *a10dc94c3c0, symbol: coating_constants}
+    body_sha256: c845a50086a51c9424e360b0d884d207d7bcd5c3efa32a50054414c11ff0b0f1
+  - path: *a10dc94c3c0
+    symbol: effective_bare_area_coated
+    line: 458
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a9d93d43479
+    file_sha256: d01e0322f2af7e5918e67a7034764535580f5ab5108c9eec8097dfcbf44a76b5
+    body_sha256: 337c80a52ac170e8a1129e6042082242c035e0fd17b468c5311efb33cfbfa13d

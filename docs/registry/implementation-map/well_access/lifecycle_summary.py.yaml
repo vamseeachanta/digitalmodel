@@ -1,0 +1,8 @@
+rejected_candidates.836: |
+  - path: src/digitalmodel/well_access/lifecycle_summary.py
+    symbol: run_lifecycle
+    line: 49
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

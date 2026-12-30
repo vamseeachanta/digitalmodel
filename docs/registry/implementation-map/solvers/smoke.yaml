@@ -1,0 +1,126 @@
+orcaflex-text-model-writers.26: |
+  - path: src/digitalmodel/solvers/smoke/model_manifest.py
+    symbol: _tree
+    line: 96
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: solvers/smoke
+    file_sha256: 6c321f6f00ff56f0b436bcdfaf3a55739c28586b0f9a1b17bcec037cfdb16b28
+    body_sha256: 0d4893fc3352e602d300f255843fff1466df2aa44204fa0f46b9681b16e11ba4
+  - path: &afd2f07a430 src/digitalmodel/solvers/smoke/model_probe.py
+    symbol: check_settings
+    line: 36
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: solvers/smoke
+    file_sha256: 106c5e8d24b33b2455447bc9ee1bc6b909f0064cf55b94b33fef29ab315d2793
+    body_sha256: 3dfd092b2c4f98e47ea036dbe201e44c88119ba2b020bb3385842e21c43135bf
+  - path: &ab7a3aa55c2 src/digitalmodel/solvers/smoke/probes.py
+    symbol: _saved_proof
+    line: 154
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: solvers/smoke
+    file_sha256: 387eee80357c9a5993f5437cdb7396d42098680bfdc3af69913c6563cd8ae221
+    body_sha256: 6c5135ca7ea664856f4fb6dde4737618501ce48e1995508cbfcb51036369185b
+rao-readers-and-orcaflex-converters.23: |
+  - path: *ab7a3aa55c2
+    symbol: check_aqwa
+    line: 185
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: solvers/smoke
+    file_sha256: 387eee80357c9a5993f5437cdb7396d42098680bfdc3af69913c6563cd8ae221
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/solvers/smoke/probes.py:L185-L253'
+    body_sha256: 45bca06da404f214b8c136c45e4c6aaa0a5abeafb23616b47300ae208f52424e
+rejected_candidates.145: |
+  - path: *afd2f07a430
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ab7a3aa55c2
+    symbol:
+    reason: *a060311478d
+    families: [*ada1ca9f368]
+  - path: *ab7a3aa55c2
+    symbol: check_orcaflex
+    line: 41
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *ab7a3aa55c2
+    symbol: _solve_orcaflex
+    line: 107
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *ab7a3aa55c2
+    symbol: check_aqwa
+    line: 185
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: src/digitalmodel/solvers/smoke/workflow.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+rejected_candidates.361: |
+  - path: *ab7a3aa55c2
+    symbol: _solve_orcaflex
+    line: 107
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab7a3aa55c2
+    symbol: _prepare_orcaflex_output
+    line: 139
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.655: |
+  - path: src/digitalmodel/solvers/smoke/model_proof.py
+    symbol: validate_results
+    line: 16
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/smoke/model_proof.py
+    symbol: validate_report
+    line: 42
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1135: |
+  - path: *ab7a3aa55c2
+    symbol: _prepare_orcaflex_output
+    line: 139
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/smoke/workflow.py
+    symbol: SolverSmokeTestWorkflow
+    line: 45
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/smoke/workflow.py
+    symbol: SolverSmokeTestWorkflow._resolve_output_dir
+    line: 100
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

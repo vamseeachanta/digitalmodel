@@ -1,0 +1,49 @@
+orcaflex-text-model-writers.46: |
+  - path: &a9519d63f67 src/digitalmodel/workflows/structure_hydrodynamic_candidate.py
+    symbol: _model
+    line: 161
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: &a8d76c55f8a workflows/structure_hydrodynamic_candidate.py
+    file_sha256: 09451c8b379743b0e42aa83cd0c4989f2fe7d46d67e504ad49aa920debbb63d3
+    body_sha256: 11c35400080b8907aec0cb2128f312c6c8ba874c5f6a884ed8f6cb257e482971
+  - path: *a9519d63f67
+    symbol: _apply
+    line: 179
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a8d76c55f8a
+    file_sha256: 09451c8b379743b0e42aa83cd0c4989f2fe7d46d67e504ad49aa920debbb63d3
+    body_sha256: ab3ff6992052275d4d4ba9766865e408a6055916024f6437e2c8093d93e3460c
+  - path: *a9519d63f67
+    symbol: build_candidate
+    line: 217
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a8d76c55f8a
+    file_sha256: 09451c8b379743b0e42aa83cd0c4989f2fe7d46d67e504ad49aa920debbb63d3
+    delegates_to:
+    - {path: *a9519d63f67, symbol: _apply}
+    - {path: *a9519d63f67, symbol: _model}
+    body_sha256: 6e01da6d4d37194da553e1d282967e262fb6dd44769c2f1cf1b7a381678145b5
+rejected_candidates.726: |
+  - path: *a9519d63f67
+    symbol: _validate_inputs
+    line: 27
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a9519d63f67
+    symbol: _validate_geometry
+    line: 79
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

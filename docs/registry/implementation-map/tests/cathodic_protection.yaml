@@ -1,0 +1,475 @@
+rejected_candidates.179: |
+  - path: &a62946def02 tests/cathodic_protection/test_anode_depletion.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a62946def02
+    symbol: TestAnodeStatusModel
+    line: 197
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a62946def02
+    symbol: TestAnodeConstants
+    line: 254
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: &ae564d4b59b tests/cathodic_protection/test_anode_sizing.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ae564d4b59b
+    symbol: TestCalculateAnodeMass
+    line: 73
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *ae564d4b59b
+    symbol: TestCalculateAnodeResistance
+    line: 120
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ae564d4b59b
+    symbol: TestDesignCPSystem
+    line: 183
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a29ee9ba7d8
+    symbol: TestAnodeDrivingVoltage
+    line: 29
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a29ee9ba7d8
+    symbol: TestAnodeResistanceVerticalRod
+    line: 45
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a29ee9ba7d8
+    symbol: TestCurrentPerAnode
+    line: 75
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a29ee9ba7d8
+    symbol: TestNumberOfAnodes
+    line: 88
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a29ee9ba7d8
+    symbol: TestAnodeLifeYears
+    line: 100
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a321c36b490
+    symbol: test_anode_mass_from_current_years_is_the_cited_eq2_kernel
+    line: 27
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: &aea1f19dd67 tests/cathodic_protection/test_b401_structures_phases.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *aea1f19dd67
+    symbol: test_retrofit_remaining_mass_and_additional_anodes_are_hand_derived
+    line: 109
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *aea1f19dd67
+    symbol: test_retrofit_missing_anode_is_removed_from_mass_and_output_inventory
+    line: 211
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *aea1f19dd67
+    symbol: test_exhausted_retrofit_anodes_receive_no_existing_output_credit
+    line: 310
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ab80f0b6e2a
+    symbol: test_anode_capacity_and_potential_match_ambient_table_6
+    line: 476
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ab80f0b6e2a
+    symbol: test_ambient_editions_reject_anode_temperature_above_30
+    line: 499
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ab80f0b6e2a
+    symbol: test_anode_values_2021_match_table_8_6
+    line: 514
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8711b10d6d
+    symbol: _single_anode_cfg
+    line: 88
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8711b10d6d
+    symbol: test_two_anode_families_keep_demand_and_electrochemistry_separate
+    line: 154
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8711b10d6d
+    symbol: test_single_anode_mode_rejects_zone_family_assignments
+    line: 348
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8711b10d6d
+    symbol: test_direct_single_anode_api_rejects_zone_family_assignments
+    line: 356
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8711b10d6d
+    symbol: test_single_anode_report_retains_reinforcement_area_basis
+    line: 391
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: tests/cathodic_protection/test_coating.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: tests/cathodic_protection/test_corrosion_rate.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ae3cb012d60
+    symbol: test_anode_mass_entry_points_agree
+    line: 30
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ae3cb012d60
+    symbol: test_anode_current_output_entry_points_agree
+    line: 107
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: tests/cathodic_protection/test_cp_reporting.py
+    symbol: test_remaining_life_summary_anode_limiting
+    line: 103
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: &a016ac784ab tests/cathodic_protection/test_dnv_rp_b401_doc_verified.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a016ac784ab
+    symbol: TestAnodeMassRequirement
+    line: 100
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a016ac784ab
+    symbol: TestAnodeResistanceSlenderStandoff
+    line: 179
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a016ac784ab
+    symbol: TestAnodeCurrentOutput
+    line: 244
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a016ac784ab
+    symbol: TestFlushAnodeResistance
+    line: 299
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a016ac784ab
+    symbol: TestNumberOfAnodes
+    line: 363
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a016ac784ab
+    symbol: TestParametricSweeps
+    line: 382
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a07df52eba6
+    symbol: test_design_cp_system_2017_and_2021_agree_for_user_supplied_anode_data
+    line: 129
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a07df52eba6
+    symbol: _legacy_anode_sizing_result_data
+    line: 171
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a07df52eba6
+    symbol: test_anode_sizing_result_defaults_metadata_for_legacy_dicts
+    line: 186
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a07df52eba6
+    symbol: test_anode_sizing_result_treats_none_metadata_as_legacy_missing
+    line: 195
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a07df52eba6
+    symbol: test_anode_sizing_result_rejects_invalid_metadata_with_validation_error
+    line: 206
+    reason: *a0957e52299
+    families: [*a794c4a707f, *a7fa80f5c67]
+  - path: *a07df52eba6
+    symbol: test_anode_sizing_result_schema_requires_metadata_fields
+    line: 213
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a2dc6f1ac39
+    symbol: test_b401_2021_hot_anode_changes_driving_voltage_and_capacity
+    line: 158
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a2dc6f1ac39
+    symbol: test_f103_2019_buried_hot_anode_uses_table_6_3_row
+    line: 233
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: &a1d9e3b6184 tests/cathodic_protection/test_edition_divergence_baseline.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d9e3b6184
+    symbol: test_baseline_flush_anode_resistance_is_table_10_7_short_flush
+    line: 73
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a6b518721ca
+    symbol: test_anode_bank_route_has_distinct_validation_status
+    line: 44
+    reason: *a0957e52299
+    families: [*a794c4a707f, *a7fa80f5c67]
+  - path: *a6b518721ca
+    symbol: test_b401_requires_anode_length
+    line: 380
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a6b518721ca
+    symbol: test_engine_dispatches_cathodic_protection_to_adapter
+    line: 857
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: tests/cathodic_protection/test_evidence_application.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a7670a53eb3
+    symbol: test_anode_values_2019_match_table_6_3
+    line: 584
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a7670a53eb3
+    symbol: test_anode_values_2010_defer_to_b401_2010
+    line: 618
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a7670a53eb3
+    symbol: test_anode_temperature_above_30_rejected_under_2010
+    line: 631
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a67c860d750
+    symbol: TestDesignGroundBed
+    line: 200
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_multiple_vertical_anode_resistance_tp16_example_9_anodes
+    line: 192
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_single_vertical_anode_resistance_hand_value
+    line: 218
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_bed_resistance_decreases_with_anode_count_and_spacing
+    line: 236
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_bed_deep_well_uses_column_formula_without_uncited_factor
+    line: 243
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_bed_missing_inputs_raise
+    line: 258
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_bed_count_from_current_density_limit
+    line: 273
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_bed_mmo_fewer_anodes
+    line: 287
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_bed_geometry_independent_of_experimental_flag
+    line: 296
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_life_requires_experimental
+    line: 311
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_life_tp16_worked_example
+    line: 316
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_life_hsci_from_cited_density_hand_value
+    line: 333
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_life_linear_in_mass_inverse_in_current
+    line: 405
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_life_coating_wear_hand_value
+    line: 419
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_life_mmo_pt_no_longer_use_cast_iron_density
+    line: 437
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a1d1af0d79f
+    symbol: test_anode_life_missing_mass_for_material_without_density
+    line: 450
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a44885bb8eb
+    symbol: TestAnodeResistance
+    line: 81
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a44885bb8eb
+    symbol: TestAnodeOutputCurrent
+    line: 111
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a44885bb8eb
+    symbol: TestAnodeMassRequirement
+    line: 124
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: &a8b41daa7b7 tests/cathodic_protection/test_kernels.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8b41daa7b7
+    symbol: TestDemandMassBreakdown
+    line: 48
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8b41daa7b7
+    symbol: TestOutputAndCounts
+    line: 106
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: tests/cathodic_protection/test_marine_cp.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: &a463b21eb65 tests/cathodic_protection/test_marine_structure_cp.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a463b21eb65
+    symbol: test_anode_distribution_proportional
+    line: 334
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a463b21eb65
+    symbol: test_anode_distribution_ignores_perfectly_coated_zone
+    line: 363
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a950d56ef45
+    symbol: test_anode_spacing_calculation
+    line: 80
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a950d56ef45
+    symbol: test_anode_spacing_clamp_to_minimum
+    line: 95
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: &a8a2ff6da1d tests/cathodic_protection/test_pipeline_cp_design.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8a2ff6da1d
+    symbol: TestCalculateAnodeSpacing
+    line: 76
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: &a83f3a3d636 tests/cathodic_protection/test_properties.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a83f3a3d636
+    symbol: TestAnodeCount
+    line: 164
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a83f3a3d636
+    symbol: test_anode_mass_rejects
+    line: 243
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a83f3a3d636
+    symbol: test_number_of_anodes_rejects
+    line: 287
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: tests/cathodic_protection/test_published_values.py
+    symbol:
+    families: *ad83741651f
+    reason: *aba6a311013
+  - path: *acd4858bef9
+    symbol: test_anode_bank_report_has_standard_sections_and_envelope_figure
+    line: 194
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *acd4858bef9
+    symbol: test_anode_bank_report_preserves_unequal_sides_and_names_both_lengths
+    line: 213
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *acd4858bef9
+    symbol: test_anode_bank_report_preserves_edition_specific_citation_paths
+    line: 228
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *acd4858bef9
+    symbol: test_anode_design_rejects_missing_results_and_unknown_route
+    line: 583
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *acd4858bef9
+    symbol: test_illustrative_fresh_anode_radius_is_labelled_as_input
+    line: 1442
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *acd4858bef9
+    symbol: test_published_fresh_anode_radius_source_regression_pin
+    line: 1452
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: tests/cathodic_protection/test_report_recommendations.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: &a4a2b1b963f tests/cathodic_protection/test_stray_current.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a4a2b1b963f
+    symbol: test_cathodically_protected_structure_requires_allowable_shift
+    line: 208
+    reason: *a0957e52299
+    families: *ad83741651f

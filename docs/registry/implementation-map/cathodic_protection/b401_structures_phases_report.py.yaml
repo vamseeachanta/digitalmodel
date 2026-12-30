@@ -1,0 +1,19 @@
+cathodic-protection-calculations.20: |
+  - path: src/digitalmodel/cathodic_protection/b401_structures_phases_report.py
+    symbol: _phases_table
+    line: 68
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: cathodic_protection/b401_structures_phases_report.py
+    file_sha256: 845384c64c289cb7c9ce90617dd5f62f04b2f8cb0ce32b7f233b7157763d42a0
+    body_sha256: 9b67d7d35bb8e6be498298074aab351d9ebc57357b6f8a777264cb5a353a2de2
+rejected_candidates.894: |
+  - path: src/digitalmodel/cathodic_protection/b401_structures_phases_report.py
+    symbol: build_b401_structures_phases_sections
+    line: 14
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

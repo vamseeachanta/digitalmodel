@@ -1,0 +1,186 @@
+rejected_candidates.216: |
+  - path: tests/structural/analysis/fix_test_imports.py
+    symbol: TestImportFixer
+    line: 26
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a2105543f96
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/structural/analysis/wall_thickness_codes/test_wall_thickness_core.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: *ae74a2db384
+    symbol: TestModifiedMinersRule
+    line: 429
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: &adda42ade6b tests/structural/fatigue/test_design_code_report.py
+    symbol:
+    reason: *a060311478d
+    families: [*a71442a175b]
+  - path: *adda42ade6b
+    symbol: TestSectionsAndContent
+    line: 68
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *aff19d2ec56
+    symbol: TestSNCurveMigration
+    line: 68
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a2bf7c092e3
+    symbol: TestFatigueAssessmentInputDefaults
+    line: 68
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a2bf7c092e3
+    symbol: TestResultStructure
+    line: 104
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a2bf7c092e3
+    symbol: TestDNVCurves
+    line: 291
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a2bf7c092e3
+    symbol: TestValidationErrors
+    line: 402
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a6da6c333ee
+    symbol: TestSpectralMomentsCalculation
+    line: 201
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a6da6c333ee
+    symbol: TestDirlikMethod
+    line: 394
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a6da6c333ee
+    symbol: TestTovoBenasciuttiMethod
+    line: 508
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a6da6c333ee
+    symbol: TestCrossMethodConsistency
+    line: 930
+    reason: *a0957e52299
+    families: [*a71442a175b, wave-spectra]
+  - path: tests/structural/fatigue/test_parametric_sweep.py
+    symbol:
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a9f261761c7
+    symbol: TestRainflowParameters
+    line: 75
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a9f261761c7
+    symbol: TestRainflowCounting
+    line: 200
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a9f261761c7
+    symbol: TestRainflowWithMeans
+    line: 545
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a9f261761c7
+    symbol: TestRainflowBatch
+    line: 589
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a71442a175b]
+  - path: *a9f261761c7
+    symbol: TestConvenienceFunctions
+    line: 646
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: tests/structural/fatigue/test_sn_comparison_report.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *ab4032fcc16
+    symbol: TestStandardSNCurvesGetCurve
+    line: 355
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *ab4032fcc16
+    symbol: TestStandardSNCurvesListCurves
+    line: 398
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *ab4032fcc16
+    symbol: TestPlotSNCurve
+    line: 760
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: &a00ef84e1fb tests/structural/fatigue/test_sn_curves_new.py
+    symbol:
+    reason: *a060311478d
+    families: *adde808aa94
+  - path: *a00ef84e1fb
+    symbol: TestPowerLawSNCurve
+    line: 9
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a00ef84e1fb
+    symbol: TestBilinearSNCurve
+    line: 57
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a00ef84e1fb
+    symbol: TestStandardSNCurves
+    line: 87
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a6fa2fd82e0
+    symbol: TestSNCurvesYAML
+    line: 86
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: &a3043ab9672 tests/structural/fatigue/test_worked_examples.py
+    symbol:
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a3043ab9672
+    symbol: TestGenerateExampleReport
+    line: 297
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: &a5f81f8f778 tests/structural/fatigue_analysis/test_fatigue_cli.py
+    symbol:
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a5f81f8f778
+    symbol: TestArgumentParsing
+    line: 29
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: &a8686865cfd tests/structural/fatigue_analysis/test_rainflow_counter.py
+    symbol: TestRainflowCounter
+    line: 14
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a8686865cfd
+    symbol: TestRainflowValidation
+    line: 193
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a8686865cfd
+    symbol: TestRainflowWithFatigueData
+    line: 234
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: tests/structural/pipe_capacity/test_pipe_capacity_common.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: tests/structural/pipe_capacity/test_pipe_capacity_custom.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]

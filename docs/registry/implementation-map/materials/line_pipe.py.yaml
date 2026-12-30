@@ -1,0 +1,13 @@
+rejected_candidates.118: |
+  - path: src/digitalmodel/materials/line_pipe.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+rejected_candidates.948: |
+  - path: src/digitalmodel/materials/line_pipe.py
+    symbol: LinePipe.api_5l_reference
+    line: 264
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

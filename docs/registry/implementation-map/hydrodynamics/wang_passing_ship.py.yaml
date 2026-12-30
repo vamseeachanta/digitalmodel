@@ -1,0 +1,30 @@
+rejected_candidates.582: |
+  - path: src/digitalmodel/hydrodynamics/wang_passing_ship.py
+    symbol: _validate_scalars
+    line: 234
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1271: |
+  - path: src/digitalmodel/hydrodynamics/wang_passing_ship.py
+    symbol: WangForceResult
+    line: 138
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/wang_passing_ship.py
+    symbol: wang_passing_forces
+    line: 411
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/wang_passing_ship.py
+    symbol: wang_forces_scalar
+    line: 543
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

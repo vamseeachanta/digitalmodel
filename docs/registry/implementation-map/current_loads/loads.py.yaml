@@ -1,0 +1,8 @@
+rejected_candidates.1376: |
+  - path: src/digitalmodel/current_loads/loads.py
+    symbol: MemberLoad.lever_above_seabed
+    line: 59
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

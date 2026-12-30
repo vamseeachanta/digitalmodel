@@ -1,0 +1,8 @@
+rejected_candidates.1399: |
+  - path: src/digitalmodel/riser_database/drilling_rig_interface.py
+    symbol: outfitted_water_depth_range_m
+    line: 111
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

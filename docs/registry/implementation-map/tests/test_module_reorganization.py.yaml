@@ -1,0 +1,20 @@
+rejected_candidates.231: |
+  - path: &ab77e49e1c1 tests/test_module_reorganization.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *ab77e49e1c1
+    symbol: TestExtractionModule
+    line: 70
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *ab77e49e1c1
+    symbol: TestValidationModule
+    line: 98
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *a7fa80f5c67]
+  - path: *ab77e49e1c1
+    symbol: TestVisualizationModule
+    line: 118
+    reason: *a0957e52299
+    families: [*a39dabc73ba]

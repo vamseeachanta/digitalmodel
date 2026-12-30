@@ -1,0 +1,15 @@
+rejected_candidates.203: |
+  - path: tests/parametric/test_library.py
+    symbol: test_orcaflex_library_is_current_and_enforces_coverage
+    line: 124
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &aff5930a8b4 tests/parametric/test_refresh.py
+    symbol:
+    reason: *a060311478d
+    families: [*a71442a175b]
+  - path: *aff5930a8b4
+    symbol: test_sn_curve_atlases_track_the_c203_sources
+    line: 157
+    reason: *a0957e52299
+    families: [*a71442a175b]

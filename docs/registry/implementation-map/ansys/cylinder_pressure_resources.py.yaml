@@ -1,0 +1,8 @@
+rejected_candidates.478: |
+  - path: src/digitalmodel/ansys/cylinder_pressure_resources.py
+    symbol: validate_observation_ages
+    line: 28
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

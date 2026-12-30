@@ -1,0 +1,15 @@
+rejected_candidates.640: |
+  - path: src/digitalmodel/riser_reporting/fatigue.py
+    symbol: _validate_results
+    line: 55
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser_reporting/fatigue.py
+    symbol: _validate_metadata
+    line: 100
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

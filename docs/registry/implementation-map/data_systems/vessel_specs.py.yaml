@@ -1,0 +1,15 @@
+rejected_candidates.542: |
+  - path: src/digitalmodel/data_systems/vessel_specs.py
+    symbol: validate_rows
+    line: 142
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data_systems/vessel_specs.py
+    symbol: validate_dataset
+    line: 167
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

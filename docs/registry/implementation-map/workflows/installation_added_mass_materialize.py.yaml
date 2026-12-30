@@ -1,0 +1,42 @@
+orcaflex-text-model-writers.35: |
+  - path: &a6fffacedf9 src/digitalmodel/workflows/installation_added_mass_materialize.py
+    symbol: _write_request
+    line: 108
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: &ac0d4ecaaff workflows/installation_added_mass_materialize.py
+    file_sha256: 2be610b2cd554fe293d5c0fdb5a4c61973e8e4b4c17de0e300d367bfa4fce730
+    delegates_to:
+    - &a427e8059b1 {path: *aad1ce1796b, symbol: _request}
+    body_sha256: 2f0a98bd9a310d5cbf5fae41c0128709f6f757f3900000c2e35940b0274d6ce3
+  - path: *a6fffacedf9
+    symbol: materialize_bracket_case
+    line: 131
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *ac0d4ecaaff
+    file_sha256: 2be610b2cd554fe293d5c0fdb5a4c61973e8e4b4c17de0e300d367bfa4fce730
+    delegates_to:
+    - {path: *a6fffacedf9, symbol: _write_request}
+    - &a3cd5dc5b17 {path: *aad1ce1796b, symbol: _snapshot}
+    body_sha256: 1cc51881a4a572da17a3ba93560038ab97aa2d6134ef90b9ebbe90dfe81189d9
+rejected_candidates.703: |
+  - path: *a6fffacedf9
+    symbol: validate_extraction
+    line: 31
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1173: |
+  - path: *a6fffacedf9
+    symbol: verify_solver
+    line: 121
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

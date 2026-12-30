@@ -1,0 +1,415 @@
+rejected_candidates.1: |
+  - path: &a6e70dd710c docs/domains/diffraction/examples/complete_conversion_example.py
+    symbol:
+    reason: &a0957e52299 Body evidence is a data model, presentation, configuration or assertion-only use rather than a separate method implementation.
+    families: &acfbf4d8720 [*a453a1f09d6]
+  - path: *a6e70dd710c
+    symbol:
+    reason: &a3f2430ac9e Source match belongs to a different method or to presentation or input data, not this family.
+    families: &af82562913d [*a4a6997f7bf]
+  - path: *a6e70dd710c
+    symbol: create_mock_aqwa_data
+    line: 39
+    reason: *a0957e52299
+    families: &a4e9ab42df0 [*ada1ca9f368, *a453a1f09d6]
+  - path: *a6e70dd710c
+    symbol: export_to_orcaflex
+    line: 365
+    reason: *a0957e52299
+    families: &ae21016381d [*ada1ca9f368, *a4a6997f7bf]
+  - path: docs/domains/orcaflex/examples/conversion_examples.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: docs/domains/orcaflex/examples/gom_scr_design_study/design_study.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: docs/domains/orcaflex/examples/model_generator_examples.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: *a263d4daf68
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: *af9ef8f3fb1
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: *aa0abefa621
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: *a7ba259e522
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: *a64787ac0c2
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a64787ac0c2
+    symbol: check_r01_catenary
+    line: 140
+    reason: *a0957e52299
+    families: &ae3b272ff32 [*a60c0aff48e]
+  - path: *ad626f3bf69
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: docs/domains/orcaflex/library/duplicate_inventory.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: docs/domains/orcaflex/modular_input_validation_example.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/monolithic/postproc/_archive/generate_env_case_report.py
+    symbol: create_rangegraph_chart
+    line: 487
+    families: *af82562913d
+    reason: &aa4e066eaf8 Input validation or presentation helper; no separate family method is implemented.
+  - path: docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/monolithic/postproc/_archive/generate_html_report.py
+    symbol: create_rangegraph_chart
+    line: 583
+    families: *af82562913d
+    reason: *aa4e066eaf8
+  - path: docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/monolithic/postproc/generate_env_case_report.py
+    symbol: create_rangegraph_chart
+    line: 562
+    families: *af82562913d
+    reason: *aa4e066eaf8
+  - path: docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/monolithic/postproc/generate_html_report.py
+    symbol: create_rangegraph_chart
+    line: 659
+    families: *af82562913d
+    reason: *aa4e066eaf8
+  - path: docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/monolithic/postproc/test_postproc.py
+    symbol:
+    reason: *a0957e52299
+    families: &a29609fbd38 [*ad7fa84c98c]
+  - path: *a2bcb373b3f
+    symbol:
+    reason: *a0957e52299
+    families: &abfd1fc8fc7 [*ada1ca9f368]
+  - path: docs/domains/orcaflex/risers/production/compression-study/code/charts/Realization.py
+    symbol:
+    reason: &a060311478d Executable text match has no separate family algorithm after body inspection.
+    families: *a29609fbd38
+  - path: docs/domains/orcaflex/risers/production/compression-study/code/charts/Riser Stroke.py
+    symbol:
+    reason: *a060311478d
+    families: *a29609fbd38
+  - path: docs/domains/orcaflex/risers/production/compression-study/code/charts/Stroke-Slack.py
+    symbol:
+    reason: *a060311478d
+    families: *a29609fbd38
+  - path: docs/domains/orcaflex/risers/production/compression-study/code/charts/Stroke-Stretch.py
+    symbol:
+    reason: *a060311478d
+    families: *a29609fbd38
+  - path: docs/domains/orcaflex/risers/production/compression-study/code/charts/Tension_Stress_Strain_Stretch.py
+    symbol:
+    reason: *a060311478d
+    families: *ae3b272ff32
+  - path: docs/domains/orcaflex/risers/production/compression-study/code/csv/Realization.py
+    symbol:
+    reason: *a060311478d
+    families: *a29609fbd38
+  - path: docs/domains/orcaflex/risers/production/compression-study/code/csv/Riser Stroke.py
+    symbol:
+    reason: *a060311478d
+    families: *a29609fbd38
+  - path: docs/domains/orcaflex/risers/production/compression-study/code/csv/Stroke-Slack.py
+    symbol:
+    reason: *a060311478d
+    families: *a29609fbd38
+  - path: docs/domains/orcaflex/risers/production/compression-study/code/csv/Stroke-Stretch.py
+    symbol:
+    reason: *a060311478d
+    families: [*a60c0aff48e, *ad7fa84c98c]
+  - path: docs/domains/orcaflex/risers/production/compression-study/code/csv/Tension_Stress_Strain_Stretch.py
+    symbol:
+    reason: *a060311478d
+    families: *ae3b272ff32
+  - path: *a667f040b18
+    symbol: extract_aqwa_raos
+    line: 22
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a667f040b18
+    symbol: create_interactive_comparison_plot
+    line: 175
+    families: *af82562913d
+    reason: *aa4e066eaf8
+  - path: *a6fb20b87ff
+    symbol: extract_aqwa_data
+    line: 34
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: &a7fa9db817b docs/domains/orcawave/L01_aqwa_benchmark/run_comparison_peaks.py
+    symbol: PeakRAOComparator._analyze_aqwa_peaks_only
+    line: 182
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a7fa9db817b
+    symbol: PeakRAOComparator.generate_peak_report_html
+    line: 218
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a752c23c3e8
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a752c23c3e8
+    symbol: InterpolatedRAOComparator.generate_html_report
+    line: 243
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *ad4d8183992
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a1f6e4f60c2
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *af21f868f75
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: *a68162da0f5
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: docs/domains/orcawave/examples/L01_default_vessel/run_orcawave.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: *a62fb4560ec
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: *aba7042d12e
+    symbol:
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: docs/domains/orcawave/examples/L06 Full QTF diffraction analysis/run_orcawave.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: *af55605bc58
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+rejected_candidates.328: |
+  - path: *a64787ac0c2
+    symbol: run_orcaflex_qa
+    line: 405
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.370: |
+  - path: docs/domains/orcawave/L01_aqwa_benchmark/compare_model_inputs.py
+    symbol: extract_aqwa_inputs
+    line: 16
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a7fa9db817b
+    symbol: PeakRAOComparator._generate_aqwa_only_tables
+    line: 456
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.411: |
+  - path: docs/domains/asset-integrity/reliability-benchmark/build.py
+    symbol: validate
+    line: 124
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: docs/domains/cfd/runs/ht-03-micro-channel/make_case.py
+    symbol: solid
+    line: 91
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6e70dd710c
+    symbol: run_validation
+    line: 346
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: docs/domains/mooring/screening/build_report.py
+    symbol: validate_page
+    line: 205
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a21fa3e0669
+    symbol: validate_evidence
+    line: 51
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: docs/domains/orcaflex/examples/conversion_examples.py
+    symbol: example_5_round_trip_validation
+    line: 202
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: docs/domains/orcaflex/modular_input_validation_example.py
+    symbol: example_basic_validation
+    line: 15
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: docs/domains/orcaflex/modular_input_validation_example.py
+    symbol: example_level_selective_validation
+    line: 122
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1f6e4f60c2
+    symbol: validate_config
+    line: 70
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1f6e4f60c2
+    symbol: run_parallel_validation
+    line: 136
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: docs/domains/orcawave/L01_aqwa_benchmark/run_orcawave_shell.py
+    symbol: validate_config_file
+    line: 190
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: docs/domains/orcawave/L01_aqwa_benchmark/validate_matched_model.py
+    symbol: validate_model
+    line: 10
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.734: |
+  - path: docs/domains/cfd/runs/vs-01-cylinder-re100/reduce.py
+    symbol: spectrum_peak
+    line: 126
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.766: |
+  - path: docs/domains/cfd/runs/vs-01-cylinder-re100/reduce.py
+    symbol: cycle_stats
+    line: 116
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.972: |
+  - path: *a21fa3e0669
+    symbol: solve_static
+    line: 35
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a263d4daf68
+    symbol: _load_orcfxapi
+    line: 29
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af9ef8f3fb1
+    symbol: _load_orcfxapi
+    line: 28
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ae605b112bb
+    symbol: _load_orcfxapi
+    line: 31
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aaf2a1845d5
+    symbol: _load_orcfxapi
+    line: 32
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa0abefa621
+    symbol: _load_orcfxapi
+    line: 33
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a7ba259e522
+    symbol: _load_orcfxapi
+    line: 28
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a64787ac0c2
+    symbol: _load_orcfxapi
+    line: 30
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a64787ac0c2
+    symbol: run_orcaflex_qa
+    line: 405
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: docs/domains/orcawave/L01_aqwa_benchmark/compare_model_inputs.py
+    symbol: extract_aqwa_inputs
+    line: 16
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a7fa9db817b
+    symbol: PeakRAOComparator._generate_aqwa_only_tables
+    line: 456
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aba7042d12e
+    symbol: run_batch_execution
+    line: 276
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

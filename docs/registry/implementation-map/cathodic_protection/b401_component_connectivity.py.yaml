@@ -1,0 +1,11 @@
+cathodic-protection-calculations.11: |
+  - path: src/digitalmodel/cathodic_protection/b401_component_connectivity.py
+    symbol: components
+    line: 15
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: cathodic_protection/b401_component_connectivity.py
+    file_sha256: bb6ad56ac05ed46142b673e7a2ae31cfd73efcefd297051d57c6802457fe9488
+    body_sha256: 0e1e8ada3e09843c6f283ed7793dc6b773b61200021ac3cb60342ffaf7e6e579

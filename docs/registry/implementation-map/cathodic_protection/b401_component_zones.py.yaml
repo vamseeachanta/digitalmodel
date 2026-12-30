@@ -1,0 +1,55 @@
+cathodic-protection-calculations.14: |
+  - path: &ae393c04ac1 src/digitalmodel/cathodic_protection/b401_component_zones.py
+    symbol: f103_breakdown
+    line: 75
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: &a6804f92344 cathodic_protection/b401_component_zones.py
+    file_sha256: beb7855e8b1b6a1bec9228238512a4390f65221c150d9931c377cf75066a698a
+    body_sha256: 1ce055304b8dab742b9fcaf376d312d4f64300d170ff6fb637a0eff384647a5e
+  - path: *ae393c04ac1
+    symbol: _zone_basis
+    line: 124
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: caller
+    module: *a6804f92344
+    file_sha256: beb7855e8b1b6a1bec9228238512a4390f65221c150d9931c377cf75066a698a
+    delegates_to:
+    - {path: *ae393c04ac1, symbol: f103_breakdown}
+    - &a772376dc4c {path: &a2c20bee9e8 src/digitalmodel/cathodic_protection/engine_adapter.py, symbol: _b401_breakdown}
+    - &a4958e9ac3f {path: *a2c20bee9e8, symbol: _b401_densities}
+    body_sha256: 61c97a07d232aa5cecefafc408fbf8755ed7963d7c942c7968ca615230693803
+  - path: *ae393c04ac1
+    symbol: _designed_zone
+    line: 163
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a6804f92344
+    file_sha256: beb7855e8b1b6a1bec9228238512a4390f65221c150d9931c377cf75066a698a
+    delegates_to:
+    - {path: *ae393c04ac1, symbol: _zone_basis}
+    body_sha256: 70eaf80f10bda74ec47d827e9cbb4fce624f816e7d70507704cd795da3dd185d
+  - path: *ae393c04ac1
+    symbol: _component_result
+    line: 215
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a6804f92344
+    file_sha256: beb7855e8b1b6a1bec9228238512a4390f65221c150d9931c377cf75066a698a
+    body_sha256: 4642ffc01f4bd1261e2239bee847db3e52c804e3a24e22f9675b412ad0002377
+rejected_candidates.891: |
+  - path: *ae393c04ac1
+    symbol: _f103_source
+    line: 34
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

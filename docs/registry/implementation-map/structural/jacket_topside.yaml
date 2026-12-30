@@ -1,0 +1,31 @@
+rejected_candidates.665: |
+  - path: src/digitalmodel/structural/jacket_topside/dented_axial_screen.py
+    symbol: _validate_inputs
+    line: 117
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/jacket_topside/member_checks.py
+    symbol: _validate_section
+    line: 203
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.868: |
+  - path: src/digitalmodel/structural/jacket_topside/hydrostatic_checks.py
+    symbol: api_rp_2a_lrfd_1993_hoop_buckling_uc
+    line: 223
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1143: |
+  - path: src/digitalmodel/structural/jacket_topside/workflow.py
+    symbol: _resolve_path
+    line: 18
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

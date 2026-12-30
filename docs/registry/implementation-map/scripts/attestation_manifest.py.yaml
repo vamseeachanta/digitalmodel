@@ -1,0 +1,15 @@
+rejected_candidates.418: |
+  - path: scripts/attestation_manifest.py
+    symbol: _validate_manifest
+    line: 210
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/attestation_manifest.py
+    symbol: _validate_record
+    line: 371
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

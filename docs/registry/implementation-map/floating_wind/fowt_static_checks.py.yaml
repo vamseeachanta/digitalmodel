@@ -1,0 +1,23 @@
+rejected_candidates.276: |
+  - path: src/digitalmodel/floating_wind/fowt_static_checks.py
+    symbol: catenary_endpoint
+    line: 37
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/floating_wind/fowt_static_checks.py
+    symbol: solve_catenary
+    line: 82
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1053: |
+  - path: src/digitalmodel/floating_wind/fowt_static_checks.py
+    symbol: solve_catenary
+    line: 82
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

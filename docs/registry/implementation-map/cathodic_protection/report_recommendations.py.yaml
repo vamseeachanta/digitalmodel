@@ -1,0 +1,43 @@
+cathodic-protection-calculations.37: |
+  - path: &a3be3b086f0 src/digitalmodel/cathodic_protection/report_recommendations.py
+    symbol: _check_arrangement
+    line: 28
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: &a11eb5fb1ed cathodic_protection/report_recommendations.py
+    file_sha256: 76981d24fb4509027936e74072a45b62f919d7fda56eaf4a199b05e6d207533e
+    body_sha256: 340ad34405cbf246b33a0dd0b9b2e2160860e0fe2998aa6decb1ced2e982c299
+  - path: *a3be3b086f0
+    symbol: _arrangement_rows
+    line: 72
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a11eb5fb1ed
+    file_sha256: 76981d24fb4509027936e74072a45b62f919d7fda56eaf4a199b05e6d207533e
+    body_sha256: 250a96df60a48eda1d33ab821b3b6b9367515923674d596ca4efbbc1a51dcd3f
+  - path: *a3be3b086f0
+    symbol: _quantities
+    line: 173
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a11eb5fb1ed
+    file_sha256: 76981d24fb4509027936e74072a45b62f919d7fda56eaf4a199b05e6d207533e
+    body_sha256: 1ef0282da9660901a5d7c71190939cf357828cb6568a998b47c26eeec4dfeb67
+  - path: *a3be3b086f0
+    symbol: _initial_design
+    line: 203
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a11eb5fb1ed
+    file_sha256: 76981d24fb4509027936e74072a45b62f919d7fda56eaf4a199b05e6d207533e
+    delegates_to:
+    - {path: *a3be3b086f0, symbol: _quantities}
+    body_sha256: c9114bacc8c6bb88dd7a12a5d5a819861df9c766bd37ca0799cf48a27676d6ae

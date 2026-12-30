@@ -1,0 +1,8 @@
+rejected_candidates.536: |
+  - path: src/digitalmodel/data_systems/data_manager/configuration.py
+    symbol: ConfigurationManager.validate_configuration
+    line: 320
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,49 @@
+external-solver-batch-run-stacks.17: |
+  - path: *aefd1682ab6
+    symbol: router
+    line: 83
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: caller
+    module: &a0b3ce0edcb workflows/openfoam_run_batch.py
+    file_sha256: 68bb721dfb4a4f21c540b30f6a36b37fc78fc91df477404d37a420caee0901d5
+    delegates_to:
+    - {path: *a139b1731d0, symbol: resolve_case_matrix}
+    - {path: *adfbc920ecd, symbol: run_cases}
+    - {path: *af59d9dff3a, symbol: write_results}
+    - {path: *aefd1682ab6, symbol: _settings}
+    - {path: *aefd1682ab6, symbol: _validate_run}
+    body_sha256: cdb6bc55cec70072414faee3856ba997d9e8b53a8a0153f897e250eccbd46d45
+  - path: *aefd1682ab6
+    symbol: _settings
+    line: 114
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: *a0b3ce0edcb
+    file_sha256: 68bb721dfb4a4f21c540b30f6a36b37fc78fc91df477404d37a420caee0901d5
+    body_sha256: 6b6a22759681b26b257c632e47e7b36465df2451b0e0cf6a3aa928dead407696
+rejected_candidates.171: |
+  - path: *aefd1682ab6
+    symbol: _validate_run
+    line: 126
+    families: [*ada1ca9f368]
+    reason: *aa4e066eaf8
+rejected_candidates.722: |
+  - path: *aefd1682ab6
+    symbol: _validate_run
+    line: 126
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1178: |
+  - path: *aefd1682ab6
+    symbol: _solver_ready
+    line: 238
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

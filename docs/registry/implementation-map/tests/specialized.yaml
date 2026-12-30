@@ -1,0 +1,166 @@
+rejected_candidates.214: |
+  - path: &a0da53b6a48 tests/specialized/cathodic_protection/test_abs_cathodic_protection_calcs.py
+    symbol:
+    reason: *a060311478d
+    families: [*a794c4a707f]
+  - path: *a0da53b6a48
+    symbol: test_abs_anode_performance_long_flush
+    line: 11
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a86f5a315be
+    symbol: test_abs_ship_variant_anode_type_long_flush
+    line: 223
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a6826ae8e80
+    symbol: TestB401AnodeResistance
+    line: 321
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a6826ae8e80
+    symbol: TestB401AnodeRequirements
+    line: 363
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a6826ae8e80
+    symbol: TestB401Integration
+    line: 579
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a71c5820288
+    symbol: test_cathodic_protection
+    line: 70
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ab968ac7082
+    symbol: TestNetAnodeMass
+    line: 29
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ab968ac7082
+    symbol: TestGrossAnodeMass
+    line: 104
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ab968ac7082
+    symbol: TestAnodeCount
+    line: 136
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ab968ac7082
+    symbol: TestAnodeResistanceFlush
+    line: 178
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ab968ac7082
+    symbol: TestAnodeResistanceBracelet
+    line: 226
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ab968ac7082
+    symbol: TestAnodeCurrentOutput
+    line: 307
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *ab968ac7082
+    symbol: TestSacrificialAnodeWorkflowIntegration
+    line: 346
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: tests/specialized/cli/test_catenary_riser_cli.py
+    symbol: TestSimpleCommand
+    line: 15
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ad7fa84c98c]
+  - path: &a3080e9a085 tests/specialized/cli/test_diffraction_cli.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a3080e9a085
+    symbol: TestConvertAQWACommand
+    line: 15
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
+  - path: *a3080e9a085
+    symbol: TestCLIHelp
+    line: 259
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: &af9124eb4ce tests/specialized/cli/test_hydrodynamics_cli.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *af9124eb4ce
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: *af9124eb4ce
+    symbol:
+    families: [*a453a1f09d6]
+    reason: *aba6a311013
+  - path: *af9124eb4ce
+    symbol: TestSpectrumCommand
+    line: 17
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *af9124eb4ce
+    symbol: TestOCIMFWindCommand
+    line: 215
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a39dabc73ba]
+  - path: *af9124eb4ce
+    symbol: TestOCIMFCurrentCommand
+    line: 375
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: &ade253e5acc tests/specialized/cli/test_mooring_analysis_cli.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *ade253e5acc
+    symbol:
+    reason: *a060311478d
+    families: [*a60c0aff48e]
+  - path: *ade253e5acc
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: *ade253e5acc
+    symbol: TestCatenaryCommand
+    line: 15
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ade253e5acc
+    symbol: TestCLIHelp
+    line: 603
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: tests/specialized/cli/test_signal_analysis_cli.py
+    symbol: TestRainflowCommand
+    line: 17
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: &a9f545521b9 tests/specialized/custom/test_pipesizing.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: *a9f545521b9
+    symbol: TestPipeSizingCatenaryFunctions
+    line: 708
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a9f545521b9
+    symbol: TestPipeSizingKnownResults
+    line: 991
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: &a442f786ebd tests/specialized/ship_design/test_ship_fatigue_analysis_import.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a442f786ebd
+    symbol: test_damage_from_rainflow_cycles_is_real_miners_sum
+    line: 61
+    reason: *a0957e52299
+    families: [*a71442a175b]

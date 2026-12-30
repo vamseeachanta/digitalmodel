@@ -1,0 +1,57 @@
+rejected_candidates.32: |
+  - path: *a3a1e3b8e47
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+rejected_candidates.439: |
+  - path: scripts/maintenance/generated_retirements.py
+    symbol: _relative_path_valid
+    line: 72
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/maintenance/generated_retirements.py
+    symbol: _retirement_disposition_valid
+    line: 90
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/maintenance/generated_retirements.py
+    symbol: _retirement_entry_valid
+    line: 108
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/maintenance/verify_repo_structure.py
+    symbol: valid_path
+    line: 72
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/maintenance/verify_repo_structure.py
+    symbol: validate_config
+    line: 79
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.772: |
+  - path: scripts/maintenance/archive_reference_safety.py
+    symbol: CyclicYamlError
+    line: 18
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.994: |
+  - path: scripts/maintenance/generate_legacy_evidence.py
+    symbol: generate.resolve_commit
+    line: 183
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

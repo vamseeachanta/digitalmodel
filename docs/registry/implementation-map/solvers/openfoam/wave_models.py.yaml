@@ -1,0 +1,21 @@
+design-waves.0: |
+  - path: src/digitalmodel/solvers/openfoam/wave_models.py
+    symbol: RegularWaveBC
+    line: 47
+    kind: class
+    what: Stores a prescribed regular wave with linear-dispersion derived properties.
+    relation: data_model
+    module: solvers/openfoam/wave_models.py
+    file_sha256: f91f4fd239ab383e17f1b7271e7ceafa78f8086716fbddf70a7c2bfc66da0c7c
+    body_sha256: ad2ba4e2644bca20d515775ace1d470e4e4b979060131e7b858528c13e7c09b8
+    signals: []
+  - path: src/digitalmodel/solvers/openfoam/wave_models.py
+    symbol: RegularWaveBC.to_dict
+    line: 95
+    kind: function
+    what: Serializes prescribed wave parameters and theory choice without running a solver.
+    relation: delegate
+    module: solvers/openfoam/wave_models.py
+    file_sha256: f91f4fd239ab383e17f1b7271e7ceafa78f8086716fbddf70a7c2bfc66da0c7c
+    body_sha256: 7a083dd4ebf3ce7a900ddc8ff8a8cd5712a9be222e714ca185c8d4c7f105f126
+    signals: []

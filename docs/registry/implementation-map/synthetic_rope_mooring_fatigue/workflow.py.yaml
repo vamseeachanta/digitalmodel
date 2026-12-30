@@ -1,0 +1,8 @@
+rejected_candidates.682: |
+  - path: src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py
+    symbol: _validate_material_models
+    line: 374
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

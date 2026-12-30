@@ -1,0 +1,16 @@
+rejected_candidates.1248: |
+  - path: src/digitalmodel/geotechnical/seabed_nonlinear_soil.py
+    symbol: soil_extra_buoyancy_kn_per_m
+    line: 356
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1383: |
+  - path: src/digitalmodel/geotechnical/seabed_nonlinear_soil.py
+    symbol: SeabedSoilModelError
+    line: 48
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

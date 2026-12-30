@@ -1,0 +1,23 @@
+rejected_candidates.312: |
+  - path: src/digitalmodel/drilling_riser/screening.py
+    symbol: gardner_top_tension
+    line: 74
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/screening.py
+    symbol: berner_riser_effective_tension
+    line: 405
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.784: |
+  - path: src/digitalmodel/drilling_riser/screening.py
+    symbol: grant_faired_drag_coefficient
+    line: 218
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

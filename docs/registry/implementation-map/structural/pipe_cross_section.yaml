@@ -1,0 +1,51 @@
+rejected_candidates.667: |
+  - path: src/digitalmodel/structural/pipe_cross_section/calculator.py
+    symbol: PipeCrossSection._validate_inputs
+    line: 89
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1327: |
+  - path: src/digitalmodel/structural/pipe_cross_section/calculator.py
+    symbol: PipeCrossSection.buoyancy_force_kg_m
+    line: 300
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_cross_section/calculator.py
+    symbol: PipeCrossSection.buoyancy_force_kN_m
+    line: 305
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_cross_section/calculator.py
+    symbol: PipeCrossSection.submerged_weight_kg_m
+    line: 310
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_cross_section/calculator.py
+    symbol: PipeCrossSection.submerged_weight_kN_m
+    line: 315
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_cross_section/calculator.py
+    symbol: PipeCrossSection.get_buoyancy_result
+    line: 325
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_cross_section/models.py
+    symbol: BuoyancyResult
+    line: 201
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

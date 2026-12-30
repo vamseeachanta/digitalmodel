@@ -1,0 +1,29 @@
+rejected_candidates.603: |
+  - path: src/digitalmodel/naval_architecture/hull_form.py
+    symbol: RigHullValidation
+    line: 36
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/hull_form.py
+    symbol: validate_drilling_rig_hull_form
+    line: 138
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/hull_form.py
+    symbol: validate_drilling_rig_fleet
+    line: 213
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/hull_form.py
+    symbol: summarize_drilling_rig_hull_validation
+    line: 225
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

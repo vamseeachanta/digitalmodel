@@ -1,0 +1,39 @@
+rejected_candidates.23: |
+  - path: *a8d9735f1be
+    symbol: check_orcaflex_available
+    line: 41
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a8d9735f1be
+    symbol: *afdfca826c3
+    line: 122
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a8d9735f1be
+    symbol: OrcaFlexConverter.run
+    line: 193
+    reason: *a0957e52299
+    families: *ae21016381d
+rejected_candidates.333: |
+  - path: *a8d9735f1be
+    symbol: check_orcaflex_available
+    line: 41
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a8d9735f1be
+    symbol: OrcaFlexConverter
+    line: 57
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.989: |
+  - path: *a8d9735f1be
+    symbol: OrcaFlexConverter
+    line: 57
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,786 @@
+rao-readers-and-orcaflex-converters.5: |
+  - path: &aee1a92189f src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py
+    symbol: AqwaRAOs.get_natural_period_from_lis_file
+    line: 271
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: cf9c087e915b6f16342287433d77f3a5ce635b11c780826c104b186ef54124df
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py:L271-L288'
+    body_sha256: 7559b1842466cf6b5d2e2f69ae2fa296b87ce77f1ead50a1a51e1f575fa631b1
+  - path: *aee1a92189f
+    symbol: AqwaRAOs.get_percent_critical_damping
+    line: 317
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: cf9c087e915b6f16342287433d77f3a5ce635b11c780826c104b186ef54124df
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py:L317-L337'
+    body_sha256: 5e378e3168094930d25d7bdc0c0aedb04d1a8dbecbf64fef209278c9c7f6936c
+  - path: *aee1a92189f
+    symbol: AqwaRAOs.get_absolute_damping
+    line: 339
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: cf9c087e915b6f16342287433d77f3a5ce635b11c780826c104b186ef54124df
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py:L339-L353'
+    body_sha256: 6b209a706890dbf6d7f136eb811e23540c85a3e0ddcd1dddc794d4d70e04cb50
+  - path: *aee1a92189f
+    symbol: AqwaRAOs.get_raos_by_cfg
+    line: 681
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: cf9c087e915b6f16342287433d77f3a5ce635b11c780826c104b186ef54124df
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py:L681-L728'
+    body_sha256: 68bf1773b25b60f0256032daf2af39897992925ffaf997c8797ed696824f568a
+  - path: &ab310ca4651 src/digitalmodel/hydrodynamics/aqwa/aqwa_cli.py
+    symbol: create_parser
+    line: 16
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: 41bd486eb7e5a8bc4629bf96af34181a3af14e516960e88ed9e80ace32c55eb9
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_cli.py:L16-L81'}
+    body_sha256: 674bcaa537ee2441f3b55f5dbc22087c5206826f3dc220bbd1cc20f5c5eabe55
+  - path: *ab310ca4651
+    symbol: list_methods
+    line: 84
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: 41bd486eb7e5a8bc4629bf96af34181a3af14e516960e88ed9e80ace32c55eb9
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_cli.py:L84-L119'}
+    body_sha256: de0d786ce7a95c2e93c59d02a0651d105d501f5024f0f1339c2cfb46d5a7307e
+  - path: &a087be5c42d src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py
+    symbol: &aee23c14ae9 AqwaReader.get_change_of_data_result_group
+    line: 195
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: dd4e4d0251e51bde11f051636f13677e4a2ac48828997261b5087e6a6f63deb1
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py:L195-L252'
+    body_sha256: bb41bc9e6bcb6f4887268623d37d1957de5f8cfee0edf6aa89a7bfa85a7dfccb
+  - path: *a087be5c42d
+    symbol: &a9b03ad1dbd AqwaReader.get_property_args_array
+    line: 301
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: dd4e4d0251e51bde11f051636f13677e4a2ac48828997261b5087e6a6f63deb1
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py:L301-L317'
+    body_sha256: e9f6b167ffd23b31a02daa70e4977e4bfdbff5d7146637d67d0a7ecf931239e9
+  - path: src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py
+    symbol: ViscousDampingDetermination._process_case
+    line: 181
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: 1fe7bbfd4bd0d583b529d28ccc2c10015f8dba342eb6f5e0a7c2cb29c863fd4f
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py:L181-L340'
+    body_sha256: 1bb770f4c02ee24b0807046f24a575a13702ade9e13f4698df19fa3feecf72a9
+external-solver-batch-run-stacks.4: |
+  - path: *a087be5c42d
+    symbol: &a9e9e934893 AqwaReader.get_result_group
+    line: 134
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: dd4e4d0251e51bde11f051636f13677e4a2ac48828997261b5087e6a6f63deb1
+    body_sha256: c7c2f6f5707427132fb13a1c9cf7d009fa50f4b27f4fdca24461cd99fd2b53f6
+  - path: &ad0a91d23f2 src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
+    symbol: &a15162970c8 AqwaUtilities.run_aqwa_analysis_as_subprocess
+    line: 75
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: hydrodynamics/aqwa
+    file_sha256: f02e2486faaa5aa5e969c3e411e6c8e7107c5fbb85c31a0d6501d6da205a46f5
+    body_sha256: f56fd31f30c10c74e11dc94039a4f30f137822e8dc4101e57bd50957f82395c0
+rejected_candidates.93: |
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis.py
+    symbol: AqwaAnalysis.analysis_router
+    line: 12
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py
+    symbol: AqwaDamping.derive_viscous_damping_statistical
+    line: 74
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: &a83d7f00dd6 src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_ef_server.py
+    symbol: AqwaEFServer.ef_server_router
+    line: 61
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a83d7f00dd6
+    symbol: AqwaEFServer.save_result_df
+    line: 126
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *aee1a92189f
+    symbol: AqwaRAOs.run_raos
+    line: 245
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *aee1a92189f
+    symbol: AqwaRAOs.get_damping_values
+    line: 528
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *aee1a92189f
+    symbol: AqwaRAOs.plot_raos_by_cfg
+    line: 743
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: &a376d17dac6 src/digitalmodel/hydrodynamics/aqwa/aqwa_dat_files.py
+    symbol: AqwaDATFiles.get_dc_header
+    line: 118
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a376d17dac6
+    symbol: AqwaDATFiles.get_dc_footer
+    line: 133
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a376d17dac6
+    symbol: AqwaDATFiles.validate_ldrg_option
+    line: 552
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a376d17dac6
+    symbol: AqwaDATFiles.validate_cog_element
+    line: 561
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *a376d17dac6
+    symbol: AqwaDATFiles._read_decks_from_file
+    line: 578
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: &a990e15beba src/digitalmodel/hydrodynamics/aqwa/aqwa_post_process.py
+    symbol: AqwaPostProcess.post_process_router
+    line: 15
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a990e15beba
+    symbol: AqwaPostProcess.get_visualizations
+    line: 28
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a087be5c42d
+    symbol: AqwaReader.router
+    line: 49
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a087be5c42d
+    symbol: AqwaReader.get_result_groups
+    line: 124
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a087be5c42d
+    symbol: *a9e9e934893
+    line: 134
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a453a1f09d6]
+  - path: *a087be5c42d
+    symbol: *aee23c14ae9
+    line: 195
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a087be5c42d
+    symbol: AqwaReader.get_args_for_data
+    line: 254
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a087be5c42d
+    symbol: *a9b03ad1dbd
+    line: 301
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: &ab52681d83e src/digitalmodel/hydrodynamics/aqwa/aqwa_router.py
+    symbol: Aqwa._resolve_attr
+    line: 26
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ab52681d83e
+    symbol: Aqwa.router
+    line: 33
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ab52681d83e
+    symbol: Aqwa.get_cfg_with_master_data
+    line: 100
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ad0a91d23f2
+    symbol:
+    reason: *a060311478d
+    families: [*a4a6997f7bf]
+  - path: *ad0a91d23f2
+    symbol: AqwaUtilities.is_license_available
+    line: 25
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ad0a91d23f2
+    symbol: AqwaUtilities.get_aqwareader_exe
+    line: 38
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ad0a91d23f2
+    symbol: AqwaUtilities.get_workbench_bat
+    line: 50
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ad0a91d23f2
+    symbol: AqwaUtilities.get_aqwa_exe
+    line: 60
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ad0a91d23f2
+    symbol: AqwaUtilities.run_aqwa_analysis_as_process
+    line: 70
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ad0a91d23f2
+    symbol: *a15162970c8
+    line: 75
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a453a1f09d6]
+  - path: &a16034042f0 src/digitalmodel/hydrodynamics/aqwa/aqwa_validation/models.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: *a16034042f0
+    symbol: AQWAValidationConfig
+    line: 43
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a16034042f0
+    symbol: AQWAValidationResult
+    line: 54
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
+  - path: *a16034042f0
+    symbol: AQWAValidationResult.to_dict
+    line: 86
+    reason: *a0957e52299
+    families: &a893961c4c2 [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
+  - path: &afd5418241f src/digitalmodel/hydrodynamics/aqwa/aqwa_validation/validator.py
+    symbol: AQWAValidator.__init__
+    line: 23
+    reason: *a0957e52299
+    families: *a893961c4c2
+  - path: *afd5418241f
+    symbol: AQWAValidator.validate_all
+    line: 32
+    reason: *a0957e52299
+    families: *a893961c4c2
+  - path: &a421837efec src/digitalmodel/hydrodynamics/aqwa/ef_server/AqwaServerMgr.py
+    symbol: AqwaServerMgr.__init__
+    line: 102
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *a421837efec
+    symbol: AqwaServerMgr.BaseReset
+    line: 136
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a421837efec
+    symbol: *aa3681d3528
+    line: 387
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a421837efec
+    symbol: *a665e1682fc
+    line: 390
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *a421837efec
+    symbol: AqwaUserForceServer.Run
+    line: 436
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+rejected_candidates.383: |
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis.py
+    symbol: AqwaAnalysis
+    line: 8
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py
+    symbol: AqwaDamping
+    line: 22
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a83d7f00dd6
+    symbol: AqwaEFServer
+    line: 57
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aee1a92189f
+    symbol: AqwaRAOs
+    line: 50
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a376d17dac6
+    symbol: AqwaDATFiles
+    line: 82
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_lis_files.py
+    symbol: AqwaLISFiles
+    line: 29
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_lis_files.py
+    symbol: AqwaLISFiles._get_displacement_raos
+    line: 113
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a990e15beba
+    symbol: AqwaPostProcess
+    line: 11
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_pre_process.py
+    symbol: AqwaPreProcess
+    line: 11
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a087be5c42d
+    symbol: AqwaReader
+    line: 26
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab52681d83e
+    symbol: Aqwa
+    line: 22
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad0a91d23f2
+    symbol: AqwaUtilities
+    line: 21
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a16034042f0
+    symbol: AQWAFileType
+    line: 13
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a16034042f0
+    symbol: AQWAAnalysisType
+    line: 22
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a16034042f0
+    symbol: HydrodynamicRanges
+    line: 30
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *afd5418241f
+    symbol: AQWAValidator
+    line: 13
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/composition_evidence.py
+    symbol: aqwa_panel_domain
+    line: 30
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/composition_evidence.py
+    symbol: aqwa_generated_lids
+    line: 96
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: AqwaMsg
+    line: 91
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: AqwaServerMgr
+    line: 101
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: AqwaUserForceServer
+    line: 386
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.570: |
+  - path: *a376d17dac6
+    symbol: AqwaDATFiles.validate_ldrg_option
+    line: 552
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a16034042f0
+    symbol: AQWAValidationConfig
+    line: 43
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *afd5418241f
+    symbol: AQWAValidator
+    line: 13
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/composition_evidence.py
+    symbol: aqwa_generated_lids
+    line: 96
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/qa_gates.py
+    symbol: validate_external_gate
+    line: 25
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/qa_gates.py
+    symbol: validate_input_binding
+    line: 49
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/qa_gates.py
+    symbol: validate_native_result
+    line: 60
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/qa_gates.py
+    symbol: validate_signature
+    line: 88
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/qa_gates.py
+    symbol: validate_report_gates
+    line: 112
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py
+    symbol: ViscousDampingDetermination._validate_frequency_alignment
+    line: 379
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1064: |
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis.py
+    symbol: AqwaAnalysis
+    line: 8
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py
+    symbol: AqwaDamping
+    line: 22
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py
+    symbol: AqwaDamping._resolve_rao_amplitudes
+    line: 99
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a83d7f00dd6
+    symbol: AqwaEFServer
+    line: 57
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aee1a92189f
+    symbol: AqwaRAOs
+    line: 50
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a376d17dac6
+    symbol: AqwaDATFiles
+    line: 82
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_lis_files.py
+    symbol: AqwaLISFiles
+    line: 29
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a990e15beba
+    symbol: AqwaPostProcess
+    line: 11
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_pre_process.py
+    symbol: AqwaPreProcess
+    line: 11
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a087be5c42d
+    symbol: AqwaReader
+    line: 26
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab52681d83e
+    symbol: Aqwa
+    line: 22
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad0a91d23f2
+    symbol: AqwaUtilities
+    line: 21
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a16034042f0
+    symbol: AQWAFileType
+    line: 13
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a16034042f0
+    symbol: AQWAAnalysisType
+    line: 22
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *afd5418241f
+    symbol: AQWAValidator
+    line: 13
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/composition_evidence.py
+    symbol: aqwa_panel_domain
+    line: 30
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/composition_evidence.py
+    symbol: aqwa_generated_lids
+    line: 96
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: AqwaMsg
+    line: 91
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: AqwaServerMgr
+    line: 101
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: AqwaUserForceServer
+    line: 386
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py
+    symbol: ViscousDampingDetermination._resolve_file_pairs
+    line: 121
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py
+    symbol: ViscousDampingDetermination._resolve_hydro_property
+    line: 342
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1253: |
+  - path: src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py
+    symbol: AqwaDamping._aggregate_viscous_force
+    line: 106
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a83d7f00dd6
+    symbol: AqwaEFServer.get_ramp_force
+    line: 348
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a83d7f00dd6
+    symbol: AqwaEFServer.get_wsp_dampener_force
+    line: 522
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a16034042f0
+    symbol: HydrodynamicRanges
+    line: 30
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: ForceTorque
+    line: 300
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: Analysis.ApplyForceOnStructureAtPoint
+    line: 371
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: AqwaUserForceServer
+    line: 386
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: BlankForceAddMass
+    line: 479
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a421837efec
+    symbol: BlankForce
+    line: 580
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

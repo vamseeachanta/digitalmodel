@@ -1,0 +1,22 @@
+orcaflex-text-model-writers.34: |
+  - path: &a509184c39b src/digitalmodel/workflows/installation_added_mass_evidence.py
+    symbol: read_cases
+    line: 141
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: &a533b83a825 workflows/installation_added_mass_evidence.py
+    file_sha256: 37b85de7f0bc7c96d50d463f9e959a5de0911f7a54f75a4a27ff6198db3d330c
+    body_sha256: 5ec45410b792ae82e6dea9a3466e960411118e49bdce6562cadb455a2fb38a35
+external-solver-batch-run-stacks.10: |
+  - path: *a509184c39b
+    symbol: _run_inputs
+    line: 94
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *a533b83a825
+    file_sha256: 37b85de7f0bc7c96d50d463f9e959a5de0911f7a54f75a4a27ff6198db3d330c
+    body_sha256: 56d617b1374191baa9c4dfd3c6c61b8b49c9f48b60a1204b3f5d7f8acbef46a8

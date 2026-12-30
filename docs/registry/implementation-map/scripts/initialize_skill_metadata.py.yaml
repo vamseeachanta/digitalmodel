@@ -1,0 +1,6 @@
+rejected_candidates.30: |
+  - path: *abbffd39b33
+    symbol: initialize_skill_metadata
+    line: 123
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8

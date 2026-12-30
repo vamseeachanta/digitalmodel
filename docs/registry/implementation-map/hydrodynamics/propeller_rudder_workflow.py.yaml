@@ -1,0 +1,52 @@
+rejected_candidates.580: |
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder_workflow.py
+    symbol: _validate_finite
+    line: 89
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder_workflow.py
+    symbol: _validate_positive
+    line: 96
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder_workflow.py
+    symbol: _validate_nonnegative
+    line: 103
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder_workflow.py
+    symbol: _validate_open_water
+    line: 176
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder_workflow.py
+    symbol: validate_propeller_rudder_input
+    line: 198
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1075: |
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder_workflow.py
+    symbol: _resolve_dir
+    line: 459
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1266: |
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder_workflow.py
+    symbol: _force_point
+    line: 324
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

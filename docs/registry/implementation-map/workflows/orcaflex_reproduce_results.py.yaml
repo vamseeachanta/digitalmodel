@@ -1,0 +1,11 @@
+orcaflex-text-model-writers.43: |
+  - path: src/digitalmodel/workflows/orcaflex_reproduce_results.py
+    symbol: extract_results
+    line: 153
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: workflows/orcaflex_reproduce_results.py
+    file_sha256: 374ec32dfcd700baadf83ffe23d49549c3699436d3a62b1a449c1a3016980644
+    body_sha256: df7b886f1b746baa286b6b8d24750efddfe71c7b98d051d445969908178bb7c3

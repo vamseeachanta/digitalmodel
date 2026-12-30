@@ -1,0 +1,24 @@
+rejected_candidates.663: |
+  - path: src/digitalmodel/structural/fe/elastic_buckling_workflow.py
+    symbol: _validate_distinct_modes
+    line: 115
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1141: |
+  - path: src/digitalmodel/structural/fe/von_mises_workflow.py
+    symbol: _solver_loads
+    line: 73
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1324: |
+  - path: src/digitalmodel/structural/fe/elastic_buckling_workflow.py
+    symbol: _reference_axial_force
+    line: 108
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

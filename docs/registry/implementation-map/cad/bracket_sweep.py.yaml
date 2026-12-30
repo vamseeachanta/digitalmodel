@@ -1,0 +1,15 @@
+rejected_candidates.1023: |
+  - path: src/digitalmodel/cad/bracket_sweep.py
+    symbol: solve_concept
+    line: 212
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/cad/bracket_sweep.py
+    symbol: _solve_one
+    line: 414
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

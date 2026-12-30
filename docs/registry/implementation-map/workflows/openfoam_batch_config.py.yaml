@@ -1,0 +1,78 @@
+external-solver-batch-run-stacks.14: |
+  - path: &a139b1731d0 src/digitalmodel/workflows/openfoam_batch_config.py
+    symbol: resolve_case_matrix
+    line: 80
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: &aa46133f4b2 workflows/openfoam_batch_config.py
+    file_sha256: e22eda11bbed5efa928a9cddd02015c1b1828e2490da0c5178228a8ed49a43ec
+    body_sha256: 106ee1d187bbb2dfd37280e39094beda8b101ba82873e49ab496b2b63b0b1d0d
+  - path: *a139b1731d0
+    symbol: _base_name
+    line: 115
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: *aa46133f4b2
+    file_sha256: e22eda11bbed5efa928a9cddd02015c1b1828e2490da0c5178228a8ed49a43ec
+    body_sha256: 8f134659cc08536e7ffcc7e02987a960d60fab1f8162efdabef981aa12170a6d
+rejected_candidates.170: |
+  - path: *a139b1731d0
+    symbol: _validate_mapping_target
+    line: 131
+    families: [*ada1ca9f368]
+    reason: *aa4e066eaf8
+rejected_candidates.720: |
+  - path: *a139b1731d0
+    symbol: validate_workers
+    line: 57
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a139b1731d0
+    symbol: _validate_mapping_target
+    line: 131
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a139b1731d0
+    symbol: validate_namespace
+    line: 199
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a139b1731d0
+    symbol: _validated_root
+    line: 260
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1176: |
+  - path: *a139b1731d0
+    symbol: resolve_workers
+    line: 47
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a139b1731d0
+    symbol: resolve_batch_paths
+    line: 209
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a139b1731d0
+    symbol: _resolve
+    line: 244
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

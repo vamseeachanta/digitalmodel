@@ -1,0 +1,37 @@
+wind-and-current-force-routes.17: |
+  - path: &a800a8b0a8a src/digitalmodel/naval_architecture/maneuvering_envelope.py
+    symbol: threshold_speed_for_steerage
+    line: 258
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: naval_architecture/maneuvering_envelope.py
+    file_sha256: 3acae4766e72d8264d9813249629e7cc6bc6889cd55880c50ff4909af6321a3c
+    body_sha256: fa46ce9e6078a695e766db1140a814193cc0f9baf81b93d94b0813e747b6dd45
+rejected_candidates.120: |
+  - path: *a800a8b0a8a
+    symbol:
+    families: [*a794c4a707f]
+    reason: *aba6a311013
+  - path: *a800a8b0a8a
+    symbol: current_lateral_force_ocimf
+    line: 321
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+rejected_candidates.814: |
+  - path: *a800a8b0a8a
+    symbol: current_yaw_moment_ocimf
+    line: 311
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1297: |
+  - path: src/digitalmodel/naval_architecture/maneuvering_envelope.py
+    symbol: current_lateral_force_ocimf
+    line: 321
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

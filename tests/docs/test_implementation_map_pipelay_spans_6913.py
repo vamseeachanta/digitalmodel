@@ -8,8 +8,6 @@ import copy
 import importlib.util
 from pathlib import Path
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[2]
 PIPELAY = "src/digitalmodel/orcaflex/pipelay_analysis.py"
 _SPEC = importlib.util.spec_from_file_location(
@@ -23,8 +21,7 @@ def _pipelay_rows(doc):
 
 
 def test_pipelay_rows_match_generator_refresh():
-    text = (ROOT / "docs/registry/implementation-map.yaml").read_text(encoding="utf-8")
-    stored = yaml.load(text, Loader=_MODULE.InventorySafeLoader)
+    stored = _MODULE.registry.read_map(ROOT)
     refreshed = copy.deepcopy(stored)
     _MODULE._refresh_references(refreshed, _MODULE.Sources(ROOT))
     rows = _pipelay_rows(stored)
@@ -33,8 +30,7 @@ def test_pipelay_rows_match_generator_refresh():
 
 
 def test_jlay_sagbend_defect_span_covers_whole_function():
-    text = (ROOT / "docs/registry/implementation-map.yaml").read_text(encoding="utf-8")
-    doc = yaml.load(text, Loader=_MODULE.InventorySafeLoader)
+    doc = _MODULE.registry.read_map(ROOT)
     node = _MODULE.Sources(ROOT).index(PIPELAY)["JLayConfig.calculate_sagbend"]
     spans = [d["evidence"] for r in _pipelay_rows(doc)
              if r.get("symbol") == "JLayConfig.calculate_sagbend" for d in r.get("defects", [])]

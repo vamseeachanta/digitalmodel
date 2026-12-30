@@ -1,0 +1,87 @@
+cathodic-protection-calculations.9: |
+  - path: &a8aa83039cf src/digitalmodel/cathodic_protection/b401_anode_families.py
+    symbol: _utilization
+    line: 102
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: wrapper
+    module: &a2360ffdd1a cathodic_protection/b401_anode_families.py
+    file_sha256: e3cba0b5e34ec10687e7a5e0712b42995ecd1897698d609faed28abe2e1975f4
+    delegates_to: &a1928ef5dde
+    - &acc519505ab {path: &a8873d21f9b src/digitalmodel/cathodic_protection/b401_tables.py, symbol: utilisation_factor}
+    body_sha256: 5dff098980dd47ee703a5170cde55176328535bae3c40977a574e8b21b074876
+  - path: *a8aa83039cf
+    symbol: _radii
+    line: 129
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: *a2360ffdd1a
+    file_sha256: e3cba0b5e34ec10687e7a5e0712b42995ecd1897698d609faed28abe2e1975f4
+    delegates_to: &a71691346e3
+    - *a74e2212ecc
+    body_sha256: 7cf636469ea934baa899e3ff3cc682751fd7354b8bc1496649992bf8edbdefc3
+  - path: *a8aa83039cf
+    symbol: _resistances
+    line: 159
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: caller
+    module: *a2360ffdd1a
+    file_sha256: e3cba0b5e34ec10687e7a5e0712b42995ecd1897698d609faed28abe2e1975f4
+    delegates_to: &a4238d6f172
+    - *ab4105b43fb
+    body_sha256: c4a7d53c3aef727fb6f1ede394f0787029d78748bb01122f3501c60093b6a873
+  - path: *a8aa83039cf
+    symbol: _verification
+    line: 195
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a2360ffdd1a
+    file_sha256: e3cba0b5e34ec10687e7a5e0712b42995ecd1897698d609faed28abe2e1975f4
+    delegates_to:
+    - {path: *a8aa83039cf, symbol: _radii}
+    - {path: *a8aa83039cf, symbol: _resistances}
+    body_sha256: 801eeb8f5ab04c61da305a0e8344051908563157570845e3b95b870b9bf242e2
+  - path: *a8aa83039cf
+    symbol: design_anode_family
+    line: 253
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a2360ffdd1a
+    file_sha256: e3cba0b5e34ec10687e7a5e0712b42995ecd1897698d609faed28abe2e1975f4
+    delegates_to:
+    - {path: *a8aa83039cf, symbol: _utilization}
+    - {path: *a8aa83039cf, symbol: _verification}
+    body_sha256: f9c6f9bf129974a186a452635ef0f6758e62848f46a05e01ea42eeba5e20fa92
+rejected_candidates.63: |
+  - path: *a8aa83039cf
+    symbol: AnodeFamily
+    line: 35
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8aa83039cf
+    symbol: AnodeFamily._explicit_final_geometry
+    line: 58
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: *a8aa83039cf
+    symbol: design_anode_family
+    line: 253
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+rejected_candidates.1214: |
+  - path: *a8aa83039cf
+    symbol: FamilyDemand
+    line: 94
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,11 @@
+rejected_candidates.190: |
+  - path: &a6e1e3c9e58 tests/geotechnical/test_geotechnical.py
+    symbol: TestPackageImport
+    line: 17
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+  - path: *a6e1e3c9e58
+    symbol: TestOnBottomStability
+    line: 105
+    reason: *a0957e52299
+    families: [*a07dc977c19, *a453a1f09d6, *a39dabc73ba]

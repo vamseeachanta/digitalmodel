@@ -1,0 +1,8 @@
+rejected_candidates.700: |
+  - path: src/digitalmodel/workflows/campaign_state.py
+    symbol: validate_retention
+    line: 186
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

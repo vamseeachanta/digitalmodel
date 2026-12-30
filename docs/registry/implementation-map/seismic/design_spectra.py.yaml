@@ -1,0 +1,29 @@
+rejected_candidates.751: |
+  - path: src/digitalmodel/seismic/design_spectra.py
+    symbol: DesignSpectrum
+    line: 42
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/seismic/design_spectra.py
+    symbol: asce7_design_spectrum
+    line: 53
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/seismic/design_spectra.py
+    symbol: Ec8Spectrum
+    line: 104
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/seismic/design_spectra.py
+    symbol: ec8_elastic_spectrum
+    line: 117
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

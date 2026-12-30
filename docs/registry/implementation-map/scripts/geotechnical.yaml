@@ -1,0 +1,65 @@
+rejected_candidates.375: |
+  - path: scripts/geotechnical/scour_table_readback.py
+    symbol: read_csv
+    line: 156
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.435: |
+  - path: scripts/geotechnical/scour_table_readback.py
+    symbol: ValidationError
+    line: 89
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/geotechnical/scour_table_readback.py
+    symbol: valid_digest
+    line: 108
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/geotechnical/scour_table_readback.py
+    symbol: validate_cell
+    line: 177
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/geotechnical/scour_table_readback.py
+    symbol: validate_table
+    line: 195
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/geotechnical/scour_table_readback.py
+    symbol: validate_tables
+    line: 217
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/geotechnical/scour_table_readback.py
+    symbol: validate_rights
+    line: 230
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/geotechnical/scour_table_readback.py
+    symbol: validate_readback
+    line: 265
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/geotechnical/scour_table_readback.py
+    symbol: validate_source
+    line: 295
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

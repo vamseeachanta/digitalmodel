@@ -1,0 +1,92 @@
+geotechnics.5: |
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: AnchorCapacityWorkflow.router
+    line: 51
+    kind: function
+    what: Routes anchor-capacity configuration to pure calculators.
+    relation: delegate
+    module: geotechnical/cfg_workflows.py
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    body_sha256: 1b71a8cb44843bba91351a52ded6c7c0f45b1bb5bd2074c2a5abfd843c4ad6c2
+    signals: []
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: PileCapacityWorkflow.router
+    line: 130
+    kind: function
+    what: Routes pile-capacity configuration to pure calculators.
+    relation: delegate
+    module: geotechnical/cfg_workflows.py
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    body_sha256: 74fa2ae179af3378fb270a127e1f5190521c3f5d3227f753b60a3e1de57279c4
+    signals: []
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: MudmatBearingCapacityWorkflow.router
+    line: 230
+    kind: function
+    what: Routes foundation-capacity configuration to the mudmat calculator.
+    relation: delegate
+    module: geotechnical/cfg_workflows.py
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    body_sha256: b0a1864b4df1809a23f1e2b9c3ed7babc740f92ddb84f13a5e5227719c466a47
+    signals: []
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: LiquefactionWorkflow.router
+    line: 331
+    kind: function
+    what: Routes soil-layer configuration to liquefaction screening.
+    relation: delegate
+    module: geotechnical/cfg_workflows.py
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    body_sha256: a7cdb4964fe9897a0a3b0131184f4fd3eea6b1b2ddb826395b870c0264dc71e2
+    signals: []
+scour.1: |
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: ScourWorkflow.router
+    line: 194
+    kind: function
+    what: Routes configuration to pipeline and monopile scour calculators and records results.
+    relation: delegate
+    module: geotechnical/cfg_workflows.py
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    body_sha256: 327c48b3d1dca144be65f4fb3ee8b343e68f5cd3ff31d4133a1f56924ef345f3
+    signals: []
+rejected_candidates.256: |
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: AnchorCapacityWorkflow
+    line: 48
+    families:
+    - geotechnics
+    reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: PileCapacityWorkflow
+    line: 127
+    families:
+    - geotechnics
+    reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: MudmatBearingCapacityWorkflow
+    line: 227
+    families:
+    - geotechnics
+    reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: LiquefactionWorkflow
+    line: 328
+    families:
+    - geotechnics
+    reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
+rejected_candidates.261: |
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: ScourWorkflow
+    line: 191
+    families:
+    - scour
+    reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
+rejected_candidates.1056: |
+  - path: src/digitalmodel/geotechnical/cfg_workflows.py
+    symbol: _resolve_dir
+    line: 16
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

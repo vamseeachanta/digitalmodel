@@ -1,0 +1,5 @@
+rejected_candidates.128: |
+  - path: src/digitalmodel/orcawave/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6, wave-spectra]

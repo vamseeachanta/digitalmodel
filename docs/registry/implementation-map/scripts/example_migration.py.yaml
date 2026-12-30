@@ -1,0 +1,8 @@
+rejected_candidates.431: |
+  - path: scripts/example_migration.py
+    symbol: example_3_validate_integrity
+    line: 90
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,29 @@
+rejected_candidates.1240: |
+  - path: src/digitalmodel/geotechnical/crosscheck.py
+    symbol: LateralCase
+    line: 165
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/crosscheck.py
+    symbol: LateralHeadResult
+    line: 193
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/crosscheck.py
+    symbol: ours_lateral_head
+    line: 204
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/crosscheck.py
+    symbol: openpile_lateral_head
+    line: 280
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

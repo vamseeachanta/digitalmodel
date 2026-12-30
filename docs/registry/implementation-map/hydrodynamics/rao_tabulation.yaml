@@ -1,0 +1,79 @@
+rao-readers-and-orcaflex-converters.12: |
+  - path: &a97a62e7649 src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py
+    symbol: router
+    line: 25
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: caller
+    module: &a8548fd75e6 hydrodynamics/rao_tabulation
+    file_sha256: 5402f18d9cb2c7f36df71ac4e2458c751f5274461595a143438685039fb03c09
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L25-L46'}
+    delegates_to:
+    - {path: *a97a62e7649, symbol: _interpolated_rows}
+    body_sha256: f4c7c33369c073a8f69b38a9934d6f5f5da6f2100de6412bc60576f9a115529a
+  - path: *a97a62e7649
+    symbol: _database
+    line: 69
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *a8548fd75e6
+    file_sha256: 5402f18d9cb2c7f36df71ac4e2458c751f5274461595a143438685039fb03c09
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L69-L73'}
+    body_sha256: e6a12ea053c6b516adb7ead35b1ebaf239e57707ff868164f17614408677421f
+  - path: *a97a62e7649
+    symbol: _rao_array
+    line: 106
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *a8548fd75e6
+    file_sha256: 5402f18d9cb2c7f36df71ac4e2458c751f5274461595a143438685039fb03c09
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L106-L128'
+    body_sha256: 8f3014e17f98ab0e46593edf83e8302c4167ae0ebd58bc4fe0f6b0b44bee6e34
+  - path: *a97a62e7649
+    symbol: _interpolated_rows
+    line: 214
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: caller
+    module: *a8548fd75e6
+    file_sha256: 5402f18d9cb2c7f36df71ac4e2458c751f5274461595a143438685039fb03c09
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L214-L230'
+    delegates_to:
+    - {path: *a97a62e7649, symbol: _check_query_bounds}
+    body_sha256: 723cca2231b34ca25bb4593064f8d375ab32f5e1dac666d2da5e6c589ff1ff99
+  - path: *a97a62e7649
+    symbol: _check_query_bounds
+    line: 233
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a8548fd75e6
+    file_sha256: 5402f18d9cb2c7f36df71ac4e2458c751f5274461595a143438685039fb03c09
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L233-L245'
+    body_sha256: 07bc331007f962906e691a5487086d7dbdc1118d2a023ce060666a8ce0d7fd58
+rejected_candidates.390: |
+  - path: *a97a62e7649
+    symbol: _rao_data
+    line: 49
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,517 @@
+orcaflex-text-model-writers.9: |
+  - path: &a246917d54c src/digitalmodel/hydrodynamics/bemrosetta/converters/to_orcaflex.py
+    symbol: OrcaFlexConverter.convert_to_vessel_yaml
+    line: 160
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: a1bcda7bd472186bbf7fc56ce2f6d615faa882fd86709709144f6cd4d14ceac1
+    body_sha256: a592cfd41254749a62d7223d7e5e5e176fdd18751abcc4d1c3e10a38c86d4601
+rao-readers-and-orcaflex-converters.6: |
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/__init__.py
+    symbol: get_module_info
+    line: 149
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: bd6728a5d8f6301c846e55d72d45e0bfe41919dba7f645e67a3b89f3aa96bccf
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/__init__.py:L149-L162'}
+    body_sha256: 7079420dec250a228398861c3b799a45f1513e3024fb5f7e6ff22513eb22fd03
+  - path: &a3f454f195f src/digitalmodel/hydrodynamics/bemrosetta/cli.py
+    symbol: convert
+    line: 25
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: 641c088dfae3f4a052305d1f08e81dd4e644f6fa5da1630165d5097189e32966
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/cli.py:L25-L132'
+    delegates_to:
+    - {path: *a3f454f195f, symbol: _export_raos_csv}
+    body_sha256: 6ff21ce4fee1d054bfda5c69767d2c0f77aced2c2703ae4c5530e550e7291b74
+  - path: *a3f454f195f
+    symbol: _export_raos_csv
+    line: 193
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: 641c088dfae3f4a052305d1f08e81dd4e644f6fa5da1630165d5097189e32966
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/cli.py:L193-L222'
+    body_sha256: f601b9e5e906454b2ffe168fbd51370191ca55be7483f90b4ce0c99803fcd6e0
+  - path: *a3f454f195f
+    symbol: status
+    line: 594
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: 641c088dfae3f4a052305d1f08e81dd4e644f6fa5da1630165d5097189e32966
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/cli.py:L594-L623'
+    body_sha256: 38b5e0e59dfc879094f5a3cbd63b45d461f625a2cae1449d5500a503f9865e25
+  - path: *a246917d54c
+    symbol: &a8a323bf949 OrcaFlexConverter._call_orcaflex_exporter
+    line: 137
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: a1bcda7bd472186bbf7fc56ce2f6d615faa882fd86709709144f6cd4d14ceac1
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/converters/to_orcaflex.py:L137-L158'
+    body_sha256: 69129d6bedb074783e77d8fa43df943bdd3a5ce2163db9596734058ba618d4e6
+  - path: *a246917d54c
+    symbol: &a84acbec467 OrcaFlexConverter._build_vessel_yaml
+    line: 186
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: a1bcda7bd472186bbf7fc56ce2f6d615faa882fd86709709144f6cd4d14ceac1
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/converters/to_orcaflex.py:L186-L235'
+    body_sha256: 784532d33461dd407bd957011043ec6b960545fd2b19e5c82548aa8c0cbbecfe
+  - path: &afbb97812f6 src/digitalmodel/hydrodynamics/bemrosetta/mesh/dat_handler.py
+    symbol: &ae4b136a959 DATHandler._parse_aqwa_deck
+    line: 232
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: 6408a54a2db1fd6dc89f322dbf92876711b862d44f6e5fe5549a5e0273c158b9
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/mesh/dat_handler.py:L232-L333'
+    body_sha256: 2328bac2aa124b1c921ce28ea1cf71e7e99891f83bf931ec80533883d972dc81
+  - path: &a24d6f74461 src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py
+    symbol: AQWAParser.supported_extensions
+    line: 57
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: 97a11343b5476817aeceef3aa027041b9892e050dd73f52836bde1086bbb438a
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py:L57-L60'
+    body_sha256: 0b25098bdf6a8aa8f34d90d00ea51aeaaa38787f18362a060871933b08a84f91
+  - path: *a24d6f74461
+    symbol: AQWAParser.parse
+    line: 67
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a06caafbbd3
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: 97a11343b5476817aeceef3aa027041b9892e050dd73f52836bde1086bbb438a
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py:L67-L152'
+    delegates_to:
+    - {path: *a24d6f74461, symbol: AQWAParser._extract_raos}
+    body_sha256: b0da4026429a8cf37e8e8bb4e7fb6d061066cec3fe25f80c7971689ed8af83a6
+  - path: *a24d6f74461
+    symbol: AQWAParser._extract_raos
+    line: 479
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: 97a11343b5476817aeceef3aa027041b9892e050dd73f52836bde1086bbb438a
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py:L479-L612'
+    body_sha256: d698ec319b288ee71aa7c46f2167e1f043602686e984c3b6c805504d55b51d34
+irregular-frequency-treatment.3: |
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py
+    symbol: GDFHandler.write
+    line: 171
+    kind: function
+    what: *a1df6f6ab14
+    signals: *adbecefad1d
+    relation: independent
+    module: hydrodynamics/bemrosetta
+    file_sha256: 94301a9e665615698e1750392702501388acfe9449df597e3243116bd8ae7e10
+    body_sha256: fdc2d66577e6d8417299ecc7c0471690051d508f2470fb74e0adbf15d95e5b1b
+rejected_candidates.94: |
+  - path: *a3f454f195f
+    symbol: _export_raos_csv
+    line: 193
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a3f454f195f
+    symbol: validate
+    line: 305
+    families: [*a453a1f09d6]
+    reason: *aa4e066eaf8
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/converters/base.py
+    symbol: BaseConverter.validate_input
+    line: 54
+    families: *acfbf4d8720
+    reason: *aa4e066eaf8
+  - path: *a246917d54c
+    symbol: OrcaFlexConverter.output_format
+    line: 42
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a246917d54c
+    symbol: OrcaFlexConverter.convert
+    line: 81
+    reason: *a0957e52299
+    families: *ae21016381d
+  - path: *a246917d54c
+    symbol: *a8a323bf949
+    line: 137
+    reason: *a0957e52299
+    families: *ae21016381d
+  - path: *a246917d54c
+    symbol: *a84acbec467
+    line: 186
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a246917d54c
+    symbol: OrcaFlexConverter._export_qtf
+    line: 237
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a246917d54c
+    symbol: convert_to_orcaflex
+    line: 354
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *afbb97812f6
+    symbol: *ae4b136a959
+    line: 232
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a24d6f74461
+    symbol: AQWAParseResult
+    line: 22
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a24d6f74461
+    symbol: AQWAParser.solver_name
+    line: 62
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a24d6f74461
+    symbol: AQWAParser.parse
+    line: 67
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a24d6f74461
+    symbol: AQWAParser._parse_metadata
+    line: 197
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a24d6f74461
+    symbol: AQWAParser._extract_frequencies_and_periods
+    line: 269
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a24d6f74461
+    symbol: AQWAParser._extract_added_mass
+    line: 350
+    reason: *a0957e52299
+    families: *acfbf4d8720
+rejected_candidates.248: |
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
+    symbol: QTFType
+    line: 15
+    families: [second-order-slow-drift-response]
+    reason: Enumeration of QTF kinds; no calculation.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
+    symbol: QTFComponent
+    line: 23
+    families: [second-order-slow-drift-response]
+    reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
+    symbol: QTFComponent.complex_qtf
+    line: 62
+    families: [second-order-slow-drift-response]
+    reason: Returns stored amplitude and phase as complex numbers; no drift force or response is calculated.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
+    symbol: QTFData
+    line: 96
+    families: [second-order-slow-drift-response]
+    reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
+rejected_candidates.341: |
+  - path: *a246917d54c
+    symbol: OrcaFlexConverter
+    line: 29
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.384: |
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/core/exceptions.py
+    symbol: BEMRosettaError
+    line: 26
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/core/runner.py
+    symbol: is_bemrosetta_available
+    line: 29
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/core/runner.py
+    symbol: BEMRosettaRunner
+    line: 64
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *afbb97812f6
+    symbol: DATHandler._is_aqwa_deck
+    line: 74
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a24d6f74461
+    symbol: AQWAParser
+    line: 45
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.571: |
+  - path: *a3f454f195f
+    symbol: validate
+    line: 305
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a3f454f195f
+    symbol: validate_mesh
+    line: 518
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/converters/base.py
+    symbol: BaseConverter.validate_input
+    line: 54
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/core/exceptions.py
+    symbol: ValidationError
+    line: 172
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/core/interfaces.py
+    symbol: ConverterInterface.validate_input
+    line: 81
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/core/interfaces.py
+    symbol: ValidatorInterface
+    line: 158
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/core/interfaces.py
+    symbol: ValidatorInterface.validate
+    line: 165
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/core/interfaces.py
+    symbol: ValidatorInterface.is_valid
+    line: 176
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/core/interfaces.py
+    symbol: ValidationReport
+    line: 188
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py
+    symbol: BaseMeshHandler.validate_mesh
+    line: 50
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/parsers/base.py
+    symbol: BaseParser._validate_file_exists
+    line: 85
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py
+    symbol: CausalityChecker.validate
+    line: 165
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py
+    symbol: CausalityChecker.is_valid
+    line: 253
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
+    symbol: CoefficientValidator
+    line: 20
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
+    symbol: CoefficientValidator.validate
+    line: 56
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
+    symbol: CoefficientValidator.is_valid
+    line: 98
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
+    symbol: CoefficientValidator._validate_added_mass
+    line: 131
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
+    symbol: CoefficientValidator._validate_damping
+    line: 173
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
+    symbol: CoefficientValidator._validate_raos
+    line: 215
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
+    symbol: validate_coefficients
+    line: 260
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1065: |
+  - path: *a246917d54c
+    symbol: OrcaFlexConverter
+    line: 29
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *afbb97812f6
+    symbol: DATHandler._is_aqwa_deck
+    line: 74
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/models/solver_metadata.py
+    symbol: BEMSolverType
+    line: 13
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/models/solver_metadata.py
+    symbol: BEMSolverMetadata
+    line: 25
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a24d6f74461
+    symbol: AQWAParseResult
+    line: 22
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a24d6f74461
+    symbol: AQWAParser
+    line: 45
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/parsers/base.py
+    symbol: BaseParser.solver_name
+    line: 53
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/parsers/qtf_parser.py
+    symbol: QTFParser.solver_name
+    line: 38
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1254: |
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
+    symbol: QTFData.get_mean_drift_forces
+    line: 154
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

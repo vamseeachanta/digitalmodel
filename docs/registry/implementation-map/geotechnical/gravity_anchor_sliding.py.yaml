@@ -1,0 +1,16 @@
+rejected_candidates.559: |
+  - path: src/digitalmodel/geotechnical/gravity_anchor_sliding.py
+    symbol: undrained_sliding_resistance
+    line: 164
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1241: |
+  - path: src/digitalmodel/geotechnical/gravity_anchor_sliding.py
+    symbol: submerged_weight
+    line: 115
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

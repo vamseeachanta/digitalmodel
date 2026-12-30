@@ -1,0 +1,15 @@
+rao-readers-and-orcaflex-converters.17: |
+  - path: src/digitalmodel/motion_forecast/rao_adapter.py
+    symbol: GridRAO.from_file
+    line: 91
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: motion_forecast/rao_adapter.py
+    file_sha256: 153562065ac27607d8f72b12ae91bdd8c5093f3db09df33419632e778f077a48
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/motion_forecast/rao_adapter.py:L91-L97'
+    body_sha256: 76f53ad3fdaed8e3b62c190d5b30dece26c7d03fbc40902820a29491ede9e26a

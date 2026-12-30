@@ -1,0 +1,44 @@
+rejected_candidates.526: |
+  - path: src/digitalmodel/code_checks/storage_tanks/defaults.py
+    symbol: _Material.validate_selected_plate
+    line: 44
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/code_checks/storage_tanks/defaults.py
+    symbol: _Basis.validate_diameter
+    line: 62
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/code_checks/storage_tanks/one_foot.py
+    symbol: MaterialAllowables.validate_selected_plate
+    line: 38
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/code_checks/storage_tanks/one_foot.py
+    symbol: OneFootBasis.validate_diameter
+    line: 68
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/code_checks/storage_tanks/one_foot.py
+    symbol: _validate
+    line: 119
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1031: |
+  - path: src/digitalmodel/code_checks/storage_tanks/ifrt.py
+    symbol: _resolve
+    line: 60
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

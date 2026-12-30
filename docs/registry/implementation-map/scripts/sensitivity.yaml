@@ -1,0 +1,39 @@
+rejected_candidates.273: |
+  - path: scripts/sensitivity/class_sweep.py
+    symbol: mooring_catenary
+    line: 303
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.302: |
+  - path: scripts/sensitivity/class_sweep.py
+    symbol: pipe_bending_external_pressure
+    line: 164
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.881: |
+  - path: scripts/sensitivity/sweep.py
+    symbol: cathodic_protection_anode_design
+    line: 51
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1374: |
+  - path: scripts/sensitivity/class_sweep.py
+    symbol: seabed_pressure
+    line: 282
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/sensitivity/class_sweep.py
+    symbol: wave_number
+    line: 293
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

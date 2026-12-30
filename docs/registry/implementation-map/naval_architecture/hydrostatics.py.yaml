@@ -1,0 +1,15 @@
+rejected_candidates.1295: |
+  - path: src/digitalmodel/naval_architecture/hydrostatics.py
+    symbol: buoyant_force
+    line: 33
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/hydrostatics.py
+    symbol: buoyant_force_cited
+    line: 43
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

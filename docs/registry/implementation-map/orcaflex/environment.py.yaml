@@ -1,0 +1,84 @@
+wave-spectra.16: |
+  - path: &aa3ae5a519c src/digitalmodel/orcaflex/environment.py
+    symbol: WaveSpectrumParams.tz
+    line: 141
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: orcaflex/environment.py
+    file_sha256: 18da0b552493b8bbcdcdd13f8fc885c1a7bc375a2c6f0f52be773badfefd4682
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/orcaflex/environment.py:L141-L152'
+    body_sha256: 4383faa23fd9be4b870d79357e447205e17ad64144aca001287dc281d6f3496f
+  - path: *aa3ae5a519c
+    symbol: WaveSpectrumParams.spectral_density
+    line: 154
+    kind: function
+    what: *a28b9c3911c
+    signals: *abc3c78ebae
+    relation: independent
+    module: orcaflex/environment.py
+    file_sha256: 18da0b552493b8bbcdcdd13f8fc885c1a7bc375a2c6f0f52be773badfefd4682
+    defects:
+    - issue: 2543
+      affected: 'no'
+      evidence: 'src/digitalmodel/orcaflex/environment.py:L154-L188'
+    body_sha256: a55409accbc1cf292b633dbfc6d4007b895f58d1bdb3757bbdb22344b8c26798
+  - path: *aa3ae5a519c
+    symbol: WaveSpectrumParams.to_orcaflex_dict
+    line: 190
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: orcaflex/environment.py
+    file_sha256: 18da0b552493b8bbcdcdd13f8fc885c1a7bc375a2c6f0f52be773badfefd4682
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/orcaflex/environment.py:L190-L207'
+    body_sha256: 6373a03c609dc87c16418db1971f302cda85b3f4b28376ecbc6df77aa083ff91
+rejected_candidates.123: |
+  - path: *aa3ae5a519c
+    symbol: WaveSpectrumType
+    line: 39
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *aa3ae5a519c
+    symbol: WaveSpectrumParams
+    line: 123
+    reason: *a0957e52299
+    families: [wave-spectra]
+rejected_candidates.352: |
+  - path: *aa3ae5a519c
+    symbol: CurrentProfile.to_orcaflex_dict
+    line: 109
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa3ae5a519c
+    symbol: WaveSpectrumParams.to_orcaflex_dict
+    line: 190
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1108: |
+  - path: *aa3ae5a519c
+    symbol: CurrentProfile.to_orcaflex_dict
+    line: 109
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa3ae5a519c
+    symbol: WaveSpectrumParams.to_orcaflex_dict
+    line: 190
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.840: |
+  - path: src/digitalmodel/wind/pressure_figures.py
+    symbol: cyc_chart
+    line: 249
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

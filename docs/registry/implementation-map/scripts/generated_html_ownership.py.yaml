@@ -1,0 +1,5 @@
+rejected_candidates.29: |
+  - path: scripts/generated_html_ownership.py
+    symbol:
+    reason: *a060311478d
+    families: [*a39dabc73ba]

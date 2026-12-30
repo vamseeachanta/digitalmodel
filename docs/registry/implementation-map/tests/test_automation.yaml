@@ -1,0 +1,38 @@
+rejected_candidates.219: |
+  - path: tests/test_automation/core/discovery.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/test_automation/core/parallel_manager.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a12a2901be6
+    symbol: get_orcaflex_analysis_mock
+    line: 23
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a12a2901be6
+    symbol: get_orcaflex_iterative_runs_mock
+    line: 47
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a12a2901be6
+    symbol: *a79df580ea0
+    line: 72
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a12a2901be6
+    symbol: *a51ef9db238
+    line: 97
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a12a2901be6
+    symbol: get_catenary_riser_mock
+    line: 120
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a449217a8dc
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]

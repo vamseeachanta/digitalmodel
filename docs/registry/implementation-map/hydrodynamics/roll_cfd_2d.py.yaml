@@ -1,0 +1,31 @@
+rejected_candidates.1077: |
+  - path: src/digitalmodel/hydrodynamics/roll_cfd_2d.py
+    symbol: openfoam_available
+    line: 1498
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1268: |
+  - path: src/digitalmodel/hydrodynamics/roll_cfd_2d.py
+    symbol: RollSectionCase.forced_roll_case
+    line: 239
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1389: |
+  - path: src/digitalmodel/hydrodynamics/roll_cfd_2d.py
+    symbol: RollSectionCase.omega
+    line: 221
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/roll_cfd_2d.py
+    symbol: RollSectionCase.water_depth
+    line: 273
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

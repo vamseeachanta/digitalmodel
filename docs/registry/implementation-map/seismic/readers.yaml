@@ -1,0 +1,15 @@
+rejected_candidates.643: |
+  - path: src/digitalmodel/seismic/readers/ascii.py
+    symbol: _validate_finite_samples
+    line: 181
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/seismic/readers/ascii.py
+    symbol: _validate_uniform_time_step
+    line: 193
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

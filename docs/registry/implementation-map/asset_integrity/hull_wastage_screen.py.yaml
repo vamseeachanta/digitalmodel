@@ -1,0 +1,8 @@
+rejected_candidates.498: |
+  - path: src/digitalmodel/asset_integrity/hull_wastage_screen.py
+    symbol: _validate_plates
+    line: 152
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

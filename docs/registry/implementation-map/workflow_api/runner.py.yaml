@@ -1,0 +1,15 @@
+rejected_candidates.1170: |
+  - path: src/digitalmodel/workflow_api/runner.py
+    symbol: resolve_registry_row
+    line: 62
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflow_api/runner.py
+    symbol: resolve_example_path
+    line: 94
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

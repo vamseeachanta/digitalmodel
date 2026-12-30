@@ -1,0 +1,15 @@
+rejected_candidates.449: |
+  - path: scripts/studies/ship_plate_buckling.py
+    symbol: validate_reference_study
+    line: 164
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/studies/ship_structure_reference.py
+    symbol: validate_research
+    line: 22
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

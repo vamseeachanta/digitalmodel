@@ -1,0 +1,24 @@
+rejected_candidates.642: |
+  - path: src/digitalmodel/riser_study/results_exchange.py
+    symbol: validate_result
+    line: 209
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.862: |
+  - path: src/digitalmodel/riser_study/results_exchange.py
+    symbol: SNCurve
+    line: 60
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.930: |
+  - path: src/digitalmodel/riser_study/results_exchange.py
+    symbol: MaximumUtilisation
+    line: 126
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

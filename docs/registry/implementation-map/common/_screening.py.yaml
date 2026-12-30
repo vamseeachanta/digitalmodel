@@ -1,0 +1,8 @@
+rejected_candidates.847: |
+  - path: src/digitalmodel/common/_screening.py
+    symbol: damage_sum
+    line: 91
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

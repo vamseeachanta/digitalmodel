@@ -1,0 +1,738 @@
+catenary-mooring-line-statics.0: |
+  - path: &a21fa3e0669 docs/domains/mooring/screening/run_screening.py
+    symbol: solve_static
+    line: 35
+    kind: function
+    what: &a072da784e4 Evaluates catenary geometry, stretch or restoring response.
+    signals: &a174aef9efa [*a9c577fe4e3, *a5e7ec2269e, *a8dca2d8f65]
+    relation: independent
+    module: docs
+    file_sha256: 0a7a15e29ee958e103a12419045a8891e14200c7a611bb767634c67c544c6431
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'docs/domains/mooring/screening/run_screening.py:L35-L48'}
+    body_sha256: 22255f492c317f6ba7ca473522706496f88cf8500cec55b72e088d2a20179781
+  - path: *a21fa3e0669
+    symbol: compute_record
+    line: 98
+    kind: function
+    what: *a072da784e4
+    signals: &abfbf37eaef [*a9c577fe4e3, *a5e7ec2269e]
+    relation: independent
+    module: docs
+    file_sha256: 0a7a15e29ee958e103a12419045a8891e14200c7a611bb767634c67c544c6431
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'docs/domains/mooring/screening/run_screening.py:L98-L136'}
+    body_sha256: dc554d77af755445ab535c6992ec5ea7dddf6eaf8797cd48504acbe7b069969a
+effective-tension-riser-stack-up.0: |
+  - path: &a263d4daf68 docs/domains/orcaflex/examples/modular/A01/A01 Catenary riser/run_orcaflex.py
+    symbol: main
+    line: 45
+    kind: function
+    what: &a4cbd82cf2b Evaluates pressure-area, submerged-weight or stack-up tension terms.
+    signals: &ab91de4efe6 [*a06ea121aab, *a230d22ae0d]
+    relation: independent
+    module: docs
+    file_sha256: 8635b8a95dd1f6a66dcb17b65e0c8832b1fb261ab6cc077d91c772de4143b8ec
+    body_sha256: 61e4c4762c483234142ad5e78b2b7d6bf4845aaa144754b3f726c7a19a748e57
+  - path: &af9ef8f3fb1 docs/domains/orcaflex/examples/modular/A01/A01 Lazy wave riser/run_orcaflex.py
+    symbol: main
+    line: 44
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: docs
+    file_sha256: 2c243de8e4026648725f918433729233400feed32e2f9feaaccc80631a1f1e4f
+    body_sha256: d1c34534b276316a7d73c84e9f307584a97870573708e80aac2afa53613d87de
+  - path: &ae605b112bb docs/domains/orcaflex/examples/modular/C10/C10 Multiple statics/run_orcaflex.py
+    symbol: main
+    line: 47
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: docs
+    file_sha256: 9f1d4c574db162beb83c75e1e4f9d03add340c6f7a5b97a75bde7f68b9655497
+    body_sha256: 39084d3ae61779a9c92527c4ce7ad5ddd4309c1b66f74a23061ef13a509eae77
+  - path: &aaf2a1845d5 docs/domains/orcaflex/examples/modular/E08/PipelayConfig/run_orcaflex.py
+    symbol: main
+    line: 48
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: docs
+    file_sha256: adeeee4b1565fde355c6411b2ae91ae1e3d69cdc85bf5e5703633e78dbb3c4e3
+    body_sha256: 4f735bcbfd1add1a2666299438e3ad3bb6ec32a5fba9a05283d250bbd6e81593
+  - path: &a64787ac0c2 docs/domains/orcaflex/examples/qa/orcaflex_example_qa.py
+    symbol: check_r01_catenary
+    line: 140
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: docs
+    file_sha256: b783d424239b34d2f8c9cdde5c81a87be23037d14dc392d1a2ab8de9e605bcb6
+    body_sha256: f8d4fe3337266907b2f9c61a1fb5c85b1abc98b1c7805156d8b6a26ca8d3d103
+  - path: *a64787ac0c2
+    symbol: check_r02_lazy_wave
+    line: 187
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: docs
+    file_sha256: b783d424239b34d2f8c9cdde5c81a87be23037d14dc392d1a2ab8de9e605bcb6
+    body_sha256: 7e644a59b307f36360f2a025a7f38d86b6a6f68694b965d2cacbf7238fc900ec
+  - path: *a64787ac0c2
+    symbol: check_r05_lay_table
+    line: 317
+    kind: function
+    what: *a4cbd82cf2b
+    signals: &ac227a1b9d3 [*a06ea121aab]
+    relation: independent
+    module: docs
+    file_sha256: b783d424239b34d2f8c9cdde5c81a87be23037d14dc392d1a2ab8de9e605bcb6
+    body_sha256: 79cb914e2883987fec7d65d3fd0f0e9b52e4bf9ec14cfe4eac62ca584812d98e
+  - path: *a64787ac0c2
+    symbol: check_r06_multi_static
+    line: 353
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: docs
+    file_sha256: b783d424239b34d2f8c9cdde5c81a87be23037d14dc392d1a2ab8de9e605bcb6
+    body_sha256: c04562d64c46dc9e6c77315ca23f0e0dbd0233a75211d7ae85835f2826c421ac
+orcaflex-text-model-writers.0: |
+  - path: docs/domains/examples/orcaflex/run_universal_example.py
+    symbol: main
+    line: 218
+    kind: writer
+    what: &ae08252f3a6 Builds OrcaFlex model text or model sections.
+    signals: &a6cb00a24cb [*a31f1b6057b, *af2adc26229]
+    relation: independent
+    module: docs
+    file_sha256: b61e48165fe3db5377aba04f7f87d6f56387d3bbba5641c926a5bb7cde281615
+    body_sha256: c1de61926aba792f654653514be5ff6d94c7f11bdd965f0181905815edf07c95
+  - path: docs/domains/orcaflex/examples/gom_scr_design_study/generate_configs.py
+    symbol:
+    line: 10
+    kind: script
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: docs
+    file_sha256: 2d44837a4b9f273fa3d785464ceb9c0943e65c4f1f18ce3e50a04fe9a59b4354
+  - path: *ae605b112bb
+    symbol: main
+    line: 47
+    kind: writer
+    what: *ae08252f3a6
+    signals: &aeef24b049b [*a31f1b6057b]
+    relation: independent
+    module: docs
+    file_sha256: 9f1d4c574db162beb83c75e1e4f9d03add340c6f7a5b97a75bde7f68b9655497
+    body_sha256: 39084d3ae61779a9c92527c4ce7ad5ddd4309c1b66f74a23061ef13a509eae77
+  - path: *aaf2a1845d5
+    symbol: main
+    line: 48
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: docs
+    file_sha256: adeeee4b1565fde355c6411b2ae91ae1e3d69cdc85bf5e5703633e78dbb3c4e3
+    body_sha256: 4f735bcbfd1add1a2666299438e3ad3bb6ec32a5fba9a05283d250bbd6e81593
+  - path: &a2bcb373b3f docs/domains/orcaflex/risers/drilling/wd9500ft/Preprocessing code.py
+    symbol: strengthInputFilePreperation
+    line: 2
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: docs
+    file_sha256: 51545973c3c399e9d9cf8eb150a30d1ae96274e3de1c43752c2e7439fca48be2
+    body_sha256: 4fbafeb97663808fe3db2227b1dceabb3bf8fe2661eb394ddf2d6f4a4838e848
+  - path: &a5197763812 docs/domains/orcawave/examples/L01_default_vessel/run_orcawave_diffraction.py
+    symbol: run_orcawave_diffraction
+    line: 29
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: docs
+    file_sha256: 57d9cf9869101fd526ccc4c1609285d5c11f99cf6565aec3293969a80e27a446
+    body_sha256: 3c2ff3e9e91b6a814c4fcfc2191762c9fb696317bab2f6bd7680e1db5fb6881b
+  - path: &aba7042d12e docs/domains/orcawave/examples/L01_default_vessel/run_orcawave_diffraction_improved.py
+    symbol: &a8b74cb262d run_diffraction_with_monitoring
+    line: 166
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: docs
+    file_sha256: a454bb54960298edfcd256117221d0ce6a765291e74d7401d7c6de4fb910c3c4
+    body_sha256: abbc70f3e4315a375d52fabc603b2a54de268aee3b3cb7d7562c79f64d33359d
+  - path: *aba7042d12e
+    symbol: run_batch_execution
+    line: 276
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: docs
+    file_sha256: a454bb54960298edfcd256117221d0ce6a765291e74d7401d7c6de4fb910c3c4
+    delegates_to:
+    - {path: *aba7042d12e, symbol: *a8b74cb262d}
+    body_sha256: 4e7fb1f2672bc344252fa3afc708a0dc9de512b68e8c803c4f5de727c0b9200e
+  - path: &a3b38bcab04 docs/domains/orcawave/examples/L02 OC4 Semi-sub/run_orcawave.py
+    symbol: _load_data_compat
+    line: 37
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: docs
+    file_sha256: c9f4d83e9174c4ac8805d9123aac7f4039940d44fcab2b4c6c4cef678b5446f4
+    body_sha256: 9603402361204f555893b509ee4583432d101b7804e80c3b724722c3e587a26a
+  - path: &ac49882bfbd docs/domains/orcawave/examples/L03 Semi-sub multibody analysis/run_orcawave.py
+    symbol: _load_data_compat
+    line: 39
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: copy
+    module: docs
+    file_sha256: 51d61464bd8eb940b02ffcef35c71dda0df1bf032aee33f58fcec7bfb167d1a7
+    body_sha256: 9603402361204f555893b509ee4583432d101b7804e80c3b724722c3e587a26a
+  - path: &a753f42109e docs/domains/orcawave/examples/L04 Sectional bodies/run_orcawave.py
+    symbol: _load_data_compat
+    line: 40
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: copy
+    module: docs
+    file_sha256: 4c32da4d29f5eaf67f14ace27854b4528c903b26144abbff39f4e20b14db2a00
+    body_sha256: 9603402361204f555893b509ee4583432d101b7804e80c3b724722c3e587a26a
+  - path: &a1393cee9ff docs/domains/orcawave/examples/L05 Panel pressures/run_orcawave.py
+    symbol: _load_data_compat
+    line: 40
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: copy
+    module: docs
+    file_sha256: 31998ae3f21e5af856141ae96e3f297a71d9fe8f08ad221e84c0005d2654f184
+    body_sha256: 9603402361204f555893b509ee4583432d101b7804e80c3b724722c3e587a26a
+rao-readers-and-orcaflex-converters.0: |
+  - path: docs/domains/diffraction/examples/orcawave_conversion_example.py
+    symbol: main
+    line: 55
+    kind: reader
+    what: &aaa8e7d5515 Reads or converts hydrodynamic response data.
+    signals: &a84f1a640dd [*a32bedd02aa, *a310edc5219, *a90c8f3dd8e]
+    relation: independent
+    module: docs
+    file_sha256: 7f5e9599d7963a1943768bca67fe6af295cf1b2503262f1ca054ebcdeab0be37
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/diffraction/examples/orcawave_conversion_example.py:L55-L357'}
+    body_sha256: b3574570609b5272d32e435c06275aa0a445b19d79e5980d965b2f29ad5e5308
+  - path: docs/domains/orcawave/L01_aqwa_benchmark/compare_model_inputs.py
+    symbol: main
+    line: 61
+    kind: reader
+    what: *aaa8e7d5515
+    signals: &a84c9fb2c69 [*a32bedd02aa, *a310edc5219]
+    relation: independent
+    module: docs
+    file_sha256: 63b1b88621085a10057bfecd3e8aad0fe2b87f5252a30d8d099e2440be5a7749
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/compare_model_inputs.py:L61-L119'}
+    body_sha256: 3a464d19a391cfdbe61ca9a5c411c0140205247d7af829fc164459f9b40733a2
+  - path: &a667f040b18 docs/domains/orcawave/L01_aqwa_benchmark/create_interactive_rao_comparison.py
+    symbol: extract_aqwa_raos
+    line: 22
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: docs
+    file_sha256: 480a4cd211abb6ce7290534c3b8817ae5949c5c8c470af74a72bccd6240a85f5
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/create_interactive_rao_comparison.py:L22-L59'}
+    body_sha256: aeca076253c9199a38c650576d7c4e5d070821cd0eec868e925b730e3c62a3c0
+  - path: *a667f040b18
+    symbol: extract_orcawave_raos
+    line: 62
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: docs
+    file_sha256: 480a4cd211abb6ce7290534c3b8817ae5949c5c8c470af74a72bccd6240a85f5
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/create_interactive_rao_comparison.py:L62-L119'}
+    body_sha256: 39aabf4a73991986f5153e6245bbf5d71fc8c9afb812468e2ea3c675715cd4b5
+  - path: *a667f040b18
+    symbol: main
+    line: 787
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: docs
+    file_sha256: 480a4cd211abb6ce7290534c3b8817ae5949c5c8c470af74a72bccd6240a85f5
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/create_interactive_rao_comparison.py:L787-L814'}
+    delegates_to:
+    - {path: *a667f040b18, symbol: extract_aqwa_raos}
+    - {path: *a667f040b18, symbol: extract_orcawave_raos}
+    body_sha256: 3c01c9b8f7f228b49032a94cb316a86ff536681cdf04faf20912a581540eada8
+  - path: &a47c05edfcd docs/domains/orcawave/L01_aqwa_benchmark/extract_orcawave_raos.py
+    symbol:
+    line: 14
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: docs
+    file_sha256: d9a71ad3646378c2ec57bb65fe7942d1b67103b7360f6cda16264322c413c964
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/extract_orcawave_raos.py:L14-L150'}
+  - path: *a47c05edfcd
+    symbol: extract_orcawave_raos
+    line: 25
+    kind: reader
+    what: *aaa8e7d5515
+    signals: &a06caafbbd3 [*a310edc5219, *a90c8f3dd8e]
+    relation: independent
+    module: docs
+    file_sha256: d9a71ad3646378c2ec57bb65fe7942d1b67103b7360f6cda16264322c413c964
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/extract_orcawave_raos.py:L25-L131'}
+    body_sha256: a16108e3b415d2cefdb779a50a762db723c0aa1da9277a210a5360e97d5caaf4
+  - path: docs/domains/orcawave/L01_aqwa_benchmark/monitor_orcawave_run.py
+    symbol: monitor_progress
+    line: 11
+    kind: reader
+    what: *aaa8e7d5515
+    signals: &aa78a02b006 [*a32bedd02aa]
+    relation: independent
+    module: docs
+    file_sha256: cc4c62ab2685f5c65f07bb237a684f39ef4eba065062d6349a35b7330cb757a1
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/monitor_orcawave_run.py:L11-L53'}
+    body_sha256: a1cb4dd06da2138549c43eb1de56b579fcd5878fce36044103703105e891dea9
+  - path: &a6fb20b87ff docs/domains/orcawave/L01_aqwa_benchmark/run_comparison.py
+    symbol: extract_aqwa_data
+    line: 34
+    kind: reader
+    what: *aaa8e7d5515
+    signals: &a721041d87f [*a310edc5219]
+    relation: independent
+    module: docs
+    file_sha256: 1ac6284e5712a810520b35d3c46a93031839af1d1f710731e1de11d281f9d461
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_comparison.py:L34-L62'}
+    body_sha256: fe4d883dd36f04c52d9b60593156ed2ddad39277724910a0d069c26dfd9d7df7
+  - path: *a6fb20b87ff
+    symbol: extract_orcawave_data
+    line: 65
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: docs
+    file_sha256: 1ac6284e5712a810520b35d3c46a93031839af1d1f710731e1de11d281f9d461
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_comparison.py:L65-L104'}
+    body_sha256: 1b1cbf363e269ef990a593d2e387f4484e398b3e91c99042c520c0ff51ac9ea4
+  - path: *a6fb20b87ff
+    symbol: main
+    line: 382
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: docs
+    file_sha256: 1ac6284e5712a810520b35d3c46a93031839af1d1f710731e1de11d281f9d461
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_comparison.py:L382-L462'}
+    delegates_to:
+    - {path: *a6fb20b87ff, symbol: extract_aqwa_data}
+    - {path: *a6fb20b87ff, symbol: extract_orcawave_data}
+    body_sha256: a043a1d18932472cc7e7f18ac69bd807aaf47fd6cc1649fe52ffed9074615b23
+  - path: &a752c23c3e8 docs/domains/orcawave/L01_aqwa_benchmark/run_comparison_with_interpolation.py
+    symbol: extract_orcawave_raos
+    line: 460
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: docs
+    file_sha256: 6ce12b7a3e6d00858bcb06508c75d2a655dc12266d7b74adefc31eacbbbc7c41
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_comparison_with_interpolation.py:L460-L490'}
+    body_sha256: 9563ea2ff8dd76ad9243dfec161fefe625f233c061295d5076aa11dab4af3d48
+  - path: *a752c23c3e8
+    symbol: main
+    line: 493
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: docs
+    file_sha256: 6ce12b7a3e6d00858bcb06508c75d2a655dc12266d7b74adefc31eacbbbc7c41
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_comparison_with_interpolation.py:L493-L561'}
+    delegates_to:
+    - {path: *a752c23c3e8, symbol: extract_orcawave_raos}
+    body_sha256: 761227c836fb630440f353e6d0b1e88113172142a5225c90e4647312032c8822
+  - path: &ad4d8183992 docs/domains/orcawave/L01_aqwa_benchmark/run_heading_specific_comparison.py
+    symbol: extract_orcawave_raos
+    line: 495
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: docs
+    file_sha256: ac87c60683f4afb5ad51bc54c62ce38d14fc91a5e911d0fd463cd13e7a0ddf4e
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_heading_specific_comparison.py:L495-L521'}
+    body_sha256: 0f13e5b8002380e91770e0cc205911974cc088b0bba8149c1d66821766dd0586
+  - path: *ad4d8183992
+    symbol: main
+    line: 524
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: docs
+    file_sha256: ac87c60683f4afb5ad51bc54c62ce38d14fc91a5e911d0fd463cd13e7a0ddf4e
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_heading_specific_comparison.py:L524-L581'}
+    delegates_to:
+    - {path: *ad4d8183992, symbol: extract_orcawave_raos}
+    body_sha256: 5e0d0b7e9403b15aaa860a0a9d763e8730082fcc0c9052b4e9a3c0b8cb92b57b
+  - path: docs/domains/orcawave/L01_aqwa_benchmark/run_orcawave_api.py
+    symbol:
+    line: 21
+    kind: script
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: docs
+    file_sha256: e904781de72da594420d93f6ff706dddd59b5ee4a917019f8d6230c8c2856db6
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_orcawave_api.py:L21-L126'}
+  - path: &af21f868f75 docs/domains/orcawave/L01_aqwa_benchmark/run_orcawave_matched_api.py
+    symbol: main
+    line: 131
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: docs
+    file_sha256: 9fee29f8f0890fd79305e39a5725e80edd09cf082bdbdde3fc211994a8092b34
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_orcawave_matched_api.py:L131-L160'}
+    body_sha256: ee239c5cedec555601c1558b6102417b1f3d34cb1eda260bcc7d550318742963
+  - path: &a68162da0f5 docs/domains/orcawave/L01_aqwa_benchmark/run_proper_comparison.py
+    symbol: &a3dd6b6b5ef extract_orcawave_motion_raos
+    line: 434
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: docs
+    file_sha256: ecdb4a1d545164bbcfa2d93999b8b731b40a6262928e4214a58f3e8095de41f1
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_proper_comparison.py:L434-L480'}
+    body_sha256: 0edd2246900e677141475183d3bee66063214d7bc07b641759a86a9390e5da98
+  - path: *a68162da0f5
+    symbol: main
+    line: 483
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: docs
+    file_sha256: ecdb4a1d545164bbcfa2d93999b8b731b40a6262928e4214a58f3e8095de41f1
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/run_proper_comparison.py:L483-L548'}
+    delegates_to:
+    - {path: *a68162da0f5, symbol: *a3dd6b6b5ef}
+    body_sha256: a1effb44b5a8ccd70b9ab2131b8750fd55bc923bcbee66081f8792bbdc1914d4
+  - path: docs/domains/orcawave/L01_aqwa_benchmark/validate_matched_model.py
+    symbol: main
+    line: 84
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: docs
+    file_sha256: 2917b63c57b697194078952497ccf62db3b28d2719fdce0832123b6f82c32606
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/L01_aqwa_benchmark/validate_matched_model.py:L84-L104'}
+    body_sha256: 13c0f219dafb44df91da4d005d39183d9adcc36c3e35043a1779f5ba80651eb3
+  - path: *a5197763812
+    symbol: run_orcawave_diffraction
+    line: 29
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: docs
+    file_sha256: 57d9cf9869101fd526ccc4c1609285d5c11f99cf6565aec3293969a80e27a446
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/examples/L01_default_vessel/run_orcawave_diffraction.py:L29-L187'}
+    body_sha256: 3c2ff3e9e91b6a814c4fcfc2191762c9fb696317bab2f6bd7680e1db5fb6881b
+  - path: &af55605bc58 docs/domains/orcawave/examples/qa/orcawave_example_qa.py
+    symbol:
+    line: 28
+    kind: script
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: docs
+    file_sha256: 77ce69dc6dc80c055b1755cf99ad10243a3bb3963f0719e7a7b7a89ef776bfda
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/examples/qa/orcawave_example_qa.py:L28-L530'}
+  - path: *af55605bc58
+    symbol: _check_raos_finite
+    line: 122
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: docs
+    file_sha256: 77ce69dc6dc80c055b1755cf99ad10243a3bb3963f0719e7a7b7a89ef776bfda
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/examples/qa/orcawave_example_qa.py:L122-L137'}
+    body_sha256: 331b57b26c6dd0b9cb09db7a2cae69881c11a13b19d90ef7602ecf44b94388f1
+  - path: *af55605bc58
+    symbol: _check_heave_rao_long_period
+    line: 140
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: docs
+    file_sha256: 77ce69dc6dc80c055b1755cf99ad10243a3bb3963f0719e7a7b7a89ef776bfda
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'docs/domains/orcawave/examples/qa/orcawave_example_qa.py:L140-L173'}
+    body_sha256: 1d98bb8898191cbf69f92c5d696e7b0dc0fe151ba83cc2724a6af5266acfd34a
+irregular-frequency-treatment.0: |
+  - path: docs/api/cfd/cases/wave_excited_body/generate_rao_reference.py
+    symbol: compute_reference
+    line: 65
+    kind: function
+    what: &a1df6f6ab14 Handles irregular-frequency options or free-surface lids.
+    signals: &a1913a0a2f4 [*a0c0cbd0270, *aaada972a12, *a08299db8be]
+    relation: independent
+    module: docs
+    file_sha256: 536e001cf8648ea997a7a221c302e1dfcfe1d018f86f3f3efd303f356af767a9
+    body_sha256: fcd6970e8aca79669c06e93fa06a8ae489fda2e28a1712dee5dcce61466d883c
+  - path: docs/reports/2026-10-09-compute-program/capytaine_barge.py
+    symbol: solve
+    line: 44
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a1913a0a2f4
+    relation: independent
+    module: docs
+    file_sha256: 15fa466cb0adc4dd962aaf5dd12046dc74e58133aeac8a0d81ce8c667f495f08
+    body_sha256: 4911e1eacdab8ed53fa73396bd2e5b4a91d0d86f25240766f5a5f02d02637431
+wave-spectra.0: |
+  - path: docs/domains/orcaflex/examples/raw/K01/PythonController.py
+    symbol: Actuator.output
+    line: 56
+    kind: function
+    what: &a28b9c3911c Evaluates a wave spectrum or its normalization.
+    signals: &a653af6d17d [*a59814e705b]
+    relation: independent
+    module: docs
+    file_sha256: 7505831afeaacb635d53b5fcff755df02f76f41c70365048f6ff7c93ae4d3fcf
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'docs/domains/orcaflex/examples/raw/K01/PythonController.py:L56-L78'}
+    body_sha256: 239dd19f77991b4f8c0501660cc74ce86704c51fe53299ebe86f9a6417617788
+  - path: &ad626f3bf69 docs/domains/orcaflex/examples/raw/K02/BladedControllerWrapper.py
+    symbol: Actuator.output
+    line: 61
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: docs
+    file_sha256: 43891ae589b4c2bf2ce8dfed104b1fae05f84ff907d2f8c07e6d2ad3ca57db82
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'docs/domains/orcaflex/examples/raw/K02/BladedControllerWrapper.py:L61-L83'}
+    body_sha256: 7a27d46107ccdd90edcc5961bbcdc61793c684f1212abd61d8a28187fbf55a19
+sn-curves-and-miner-damage.0: |
+  - path: docs/domains/examples/orcaflex_signal_analysis_example.py
+    symbol: example_6_custom_workflow
+    line: 295
+    kind: function
+    what: &a0b83b0ff16 Evaluates stress-life curves, cycle counts or cumulative damage.
+    signals: &a811d300025 [*aa72e01de69]
+    relation: independent
+    module: docs
+    file_sha256: c6c37d9f190bc8de7554379f1cd5eaa3887c442554c309bc00f2dc26cddcb982
+    body_sha256: dcede647567bd837c864a6ddb3b4dc0b3b499e6f7da60f6d2db215ce042c88e5
+  - path: &a9873964208 docs/domains/examples/signal_analysis_usage_example.py
+    symbol: &a51f535221e example_1_basic_rainflow_counting
+    line: 29
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: docs
+    file_sha256: 48d727516c8583b3d88931e2122a49df494beba528e1c97934dadb29c7cb39a4
+    body_sha256: f93cbb664e241920f69e1db615228c7b983a6367fa62fb2094fda61d143997c6
+  - path: *a9873964208
+    symbol: &a5244d38d91 example_4_fatigue_analysis
+    line: 175
+    kind: function
+    what: *a0b83b0ff16
+    signals: &a799f0be845 [*aa72e01de69, *a060902422d, *a4a413f2353]
+    relation: independent
+    module: docs
+    file_sha256: 48d727516c8583b3d88931e2122a49df494beba528e1c97934dadb29c7cb39a4
+    body_sha256: be316b98db678dab622bb18832249720aaaf482c54c94b72d0421fe6448c23a8
+  - path: *a9873964208
+    symbol: &ac406e1f8c1 example_6_backward_compatibility
+    line: 315
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: docs
+    file_sha256: 48d727516c8583b3d88931e2122a49df494beba528e1c97934dadb29c7cb39a4
+    body_sha256: edc37090ed384227b5cbd5638b57ee0b8de5abec18f3a7264403e003b794f767
+  - path: *a9873964208
+    symbol: main
+    line: 380
+    kind: function
+    what: *a0b83b0ff16
+    signals: &a3c15e3ae40 [*aa72e01de69, *a060902422d]
+    relation: independent
+    module: docs
+    file_sha256: 48d727516c8583b3d88931e2122a49df494beba528e1c97934dadb29c7cb39a4
+    delegates_to:
+    - {path: *a9873964208, symbol: *a51f535221e}
+    - {path: *a9873964208, symbol: *a5244d38d91}
+    - {path: *a9873964208, symbol: *ac406e1f8c1}
+    body_sha256: e083e65ee382d87d930b214b759827df985c165c85827befad6894446395242b
+api-5ct-5l-grade-tables.0: |
+  - path: docs/domains/orcaflex/templates/components/materials/steel.csv
+    symbol:
+    line: 1
+    kind: table
+    what: &a9d1f1e5dea Provides grade selection data or grade-table access.
+    signals: &ac22fdc3c48 [*ab880620ea5, *af30293805d]
+    relation: independent
+    module: docs
+    file_sha256: 4b98d8ad4ba4eeab4c92a4428827ae2f59f6e014a758f6580b9a104d3d122538
+external-solver-batch-run-stacks.0: |
+  - path: *a263d4daf68
+    symbol: main
+    line: 45
+    kind: function
+    what: &a5d0238fa9b Runs or coordinates external solver work and its results.
+    signals: &a89bab1ad0e [*abbdc262d82, *a20214657b8, *a3eec8d7de0]
+    relation: independent
+    module: docs
+    file_sha256: 8635b8a95dd1f6a66dcb17b65e0c8832b1fb261ab6cc077d91c772de4143b8ec
+    body_sha256: 61e4c4762c483234142ad5e78b2b7d6bf4845aaa144754b3f726c7a19a748e57
+  - path: *af9ef8f3fb1
+    symbol: main
+    line: 44
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: docs
+    file_sha256: 2c243de8e4026648725f918433729233400feed32e2f9feaaccc80631a1f1e4f
+    body_sha256: d1c34534b276316a7d73c84e9f307584a97870573708e80aac2afa53613d87de
+  - path: *ae605b112bb
+    symbol: main
+    line: 47
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: docs
+    file_sha256: 9f1d4c574db162beb83c75e1e4f9d03add340c6f7a5b97a75bde7f68b9655497
+    body_sha256: 39084d3ae61779a9c92527c4ce7ad5ddd4309c1b66f74a23061ef13a509eae77
+  - path: *aaf2a1845d5
+    symbol: main
+    line: 48
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: docs
+    file_sha256: adeeee4b1565fde355c6411b2ae91ae1e3d69cdc85bf5e5703633e78dbb3c4e3
+    body_sha256: 4f735bcbfd1add1a2666299438e3ad3bb6ec32a5fba9a05283d250bbd6e81593
+  - path: &aa0abefa621 docs/domains/orcaflex/examples/modular/K01/K01 5MW spar FOWT/run_orcaflex.py
+    symbol: main
+    line: 49
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: docs
+    file_sha256: 0bab7b5b1c4aeb81ab2df46dc9e5f60144e45ba64dd91a5bff6c3bf1cb77e204
+    body_sha256: ccc59e89fc85f605eaab6fe585a47904623fbebae71e043ba505e728f4140b4b
+  - path: &a7ba259e522 docs/domains/orcaflex/examples/modular/L01/L01 Default vessel/run_orcaflex.py
+    symbol: main
+    line: 44
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: docs
+    file_sha256: 0bb0cfe684a2b8578c31cf25c8729b0c3677fadb50907fe18c0e582c56c5fa51
+    body_sha256: 685df9b46839e5d5e7b6210f8f9bcbd2ca14b7c0c144e4998ba95ba199e32638
+  - path: &a1f6e4f60c2 docs/domains/orcawave/L01_aqwa_benchmark/run_orcawave_benchmark.py
+    symbol: run_comparison
+    line: 314
+    kind: function
+    what: *a5d0238fa9b
+    signals: &a53b704c3ea [*abbdc262d82, *a20214657b8]
+    relation: independent
+    module: docs
+    file_sha256: fcf854a7800aa1a68a1c462bebcc0782c3d6946dea92fd54bf9bb01600ffb449
+    body_sha256: 1f1bb2e4162893690229d0d2ee566ddf0abc5cdc991c1ff5faa35f0097ec6354
+  - path: *af21f868f75
+    symbol: run_orcawave_analysis
+    line: 24
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: docs
+    file_sha256: 9fee29f8f0890fd79305e39a5725e80edd09cf082bdbdde3fc211994a8092b34
+    body_sha256: 549016807ffa65360c340e5b92e9c1577e5d8f77bf3d2d956452c40dee14bb64
+  - path: &a62fb4560ec docs/domains/orcawave/examples/L01_default_vessel/run_orcawave_api.py
+    symbol: run_orcawave_diffraction
+    line: 22
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: docs
+    file_sha256: 932e96e75872f3fe14244887f5acc6d2d35d58d3c8e57e307d70abfd1962df1c
+    body_sha256: 9096996d36e1291960e0f6f70d0223cc37449eaa1caae222c73eab3eeaa6fd00
+  - path: &aeeaa8b04d5 docs/plans/evidence/issue-2082-reproduce.py
+    symbol: reproduce
+    line: 133
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: docs
+    file_sha256: c80a48d3977ee60984d127756d5412cd454f9e9d927667d9d8863c3ff4b91f41
+    body_sha256: 763ed138b1ffff7162c66cd92259212252d0f76211d8d696f7046217315661c4

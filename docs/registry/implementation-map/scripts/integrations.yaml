@@ -1,0 +1,34 @@
+rejected_candidates.31: |
+  - path: scripts/integrations/pylife_poc.py
+    symbol:
+    reason: *a060311478d
+    families: [*a71442a175b]
+rejected_candidates.437: |
+  - path: scripts/integrations/aisc_section_lookup.py
+    symbol: validate_shape
+    line: 118
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/integrations/pint_poc.py
+    symbol: demo_unit_validation
+    line: 70
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/integrations/sectionproperties_composite_poc.py
+    symbol: print_validation_row
+    line: 53
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/integrations/sectionproperties_evaluation.py
+    symbol: print_validation_table
+    line: 87
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

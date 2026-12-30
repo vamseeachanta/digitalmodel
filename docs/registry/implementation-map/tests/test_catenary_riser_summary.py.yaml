@@ -1,0 +1,6 @@
+rejected_candidates.221: |
+  - path: tests/test_catenary_riser_summary.py
+    symbol: TestCatenaryRiserSummary
+    line: 25
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *a4a6997f7bf]

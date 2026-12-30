@@ -1,0 +1,144 @@
+wave-spectra.18: |
+  - path: &ac686129a67 src/digitalmodel/orcawave/wave_spectrum.py
+    symbol: pierson_moskowitz
+    line: 193
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: &aa2063217f2 orcawave/wave_spectrum.py
+    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/orcawave/wave_spectrum.py:L193-L228'
+    body_sha256: fa5ad2956a5a9cc766be78de64db798e311f49e4a79008ef5aa06c09774cfb8f
+  - path: *ac686129a67
+    symbol: jonswap
+    line: 231
+    kind: function
+    what: *a28b9c3911c
+    signals: *a26117c9aa7
+    relation: independent
+    module: *aa2063217f2
+    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    defects:
+    - issue: 2543
+      affected: 'no'
+      evidence: 'src/digitalmodel/orcawave/wave_spectrum.py:L231-L290'
+    delegates_to: &a57d55cf8bb
+    - &a624e2f680c {path: *ac686129a67, symbol: pierson_moskowitz}
+    body_sha256: 436165ac6dce06b0e78e29beebc8fb8515954f9815a24b80ea221c54cc8b5869
+  - path: *ac686129a67
+    symbol: bretschneider
+    line: 293
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: wrapper
+    module: *aa2063217f2
+    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/orcawave/wave_spectrum.py:L293-L310'
+    delegates_to: *a57d55cf8bb
+    body_sha256: 6e66513a817785709c42a7156fec892e487e71084bbb45eccf8f71afcf09fa41
+  - path: *ac686129a67
+    symbol: issc_spectrum
+    line: 313
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: *aa2063217f2
+    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/orcawave/wave_spectrum.py:L313-L345'
+    body_sha256: 2d8282178331f287e32822604352edab62defdbd4de72f2a38f9051554799ff7
+  - path: *ac686129a67
+    symbol: ochi_hubble._component
+    line: 394
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: *aa2063217f2
+    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/orcawave/wave_spectrum.py:L394-L405'
+    body_sha256: 3631ba0ef6672a53472f672595c6cb304275ca1b38e57db917d8a05558bf2de4
+  - path: *ac686129a67
+    symbol: torsethaugen
+    line: 532
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: *aa2063217f2
+    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/orcawave/wave_spectrum.py:L532-L543'
+    delegates_to:
+    - &a084b2e1978 {path: *ac686129a67, symbol: jonswap}
+    body_sha256: a2c3aff8e14666ab39fa45d17fdf3499d1910e92d8e1d99da3977832b99d65e5
+  - path: *ac686129a67
+    symbol: generate_spectrum
+    line: 456
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: *aa2063217f2
+    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/orcawave/wave_spectrum.py:L456-L529'
+    delegates_to:
+    - {path: *ac686129a67, symbol: bretschneider}
+    - {path: *ac686129a67, symbol: issc_spectrum}
+    - *a084b2e1978
+    - *a624e2f680c
+    - {path: *ac686129a67, symbol: torsethaugen}
+    body_sha256: 8d40c6cea59cfd6c8d0e2e977d0bea6f13f8eaed4e1f11370dfc4e23db7d2758
+rejected_candidates.131: |
+  - path: *ac686129a67
+    symbol: SpectrumParameters
+    line: 27
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *ac686129a67
+    symbol: SpectrumResult
+    line: 81
+    reason: *a0957e52299
+    families: [wave-spectra]
+rejected_candidates.624: |
+  - path: *ac686129a67
+    symbol: validate_spectral_grid
+    line: 546
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.748: |
+  - path: *ac686129a67
+    symbol: compute_spectral_moments
+    line: 117
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac686129a67
+    symbol: ochi_hubble
+    line: 348
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

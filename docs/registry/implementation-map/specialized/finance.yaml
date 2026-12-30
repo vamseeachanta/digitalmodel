@@ -1,0 +1,29 @@
+rejected_candidates.656: |
+  - path: src/digitalmodel/specialized/finance/stock_analysis/finance_components.py
+    symbol: FinanceComponents.valid_ticker
+    line: 36
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/specialized/finance/stock_analysis/finance_components.py
+    symbol: FinanceComponents.get_sec_valid_forms
+    line: 374
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/specialized/finance/stock_analysis/finance_components_get_SEC_data.py
+    symbol: SECDataForm.get_valid_forms
+    line: 119
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/specialized/finance/stock_analysis/finance_components_get_data.py
+    symbol: FinanceGetData.valid_ticker
+    line: 41
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

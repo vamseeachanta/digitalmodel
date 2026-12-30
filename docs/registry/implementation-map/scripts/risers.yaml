@@ -1,0 +1,23 @@
+rejected_candidates.445: |
+  - path: scripts/risers/analytical_riser_regression.py
+    symbol: validate_cases
+    line: 136
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/risers/analytical_riser_regression.py
+    symbol: validate_closed
+    line: 340
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1002: |
+  - path: scripts/risers/analytical_riser_regression.py
+    symbol: solve_assumed
+    line: 301
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

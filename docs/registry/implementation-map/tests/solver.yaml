@@ -1,0 +1,5 @@
+rejected_candidates.212: |
+  - path: tests/solver/test_licensed_e2e_arbitrary_mesh.py
+    symbol:
+    families: [*a453a1f09d6]
+    reason: *aba6a311013

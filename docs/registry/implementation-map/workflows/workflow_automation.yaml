@@ -1,0 +1,90 @@
+effective-tension-riser-stack-up.39: |
+  - path: src/digitalmodel/workflows/workflow_automation/cli.py
+    symbol: riser_analysis_cmd
+    line: 74
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: &ace6927e73c workflows/workflow_automation
+    file_sha256: 1cb56ccef1ad848d576e9c7090e2b838d72ee5177c7be511a4298e19b70da8cc
+    body_sha256: 1a8fbf88cbd1d4951483a196e702416bebeef7db91732ebb56635bef763fddc6
+  - path: &a5f1d67e717 src/digitalmodel/workflows/workflow_automation/templates.py
+    symbol: create_riser_analysis_template
+    line: 257
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: *ace6927e73c
+    file_sha256: 5c729923c6fcf5df4571b459eb4211704864cc028bd6f37e352597a953cab4f2
+    body_sha256: 9ebe1785a405215dffddd5124e8a89c9e0fdf4c8b72c30afc335d8fb0fc251dd
+  - path: &a3ba26e5a52 src/digitalmodel/workflows/workflow_automation/workflows.py
+    symbol: CompleteRiserAnalysisWorkflow.create
+    line: 34
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: *ace6927e73c
+    file_sha256: d7d06219b0d1e4bf24852a2ae5977d6e633f0096a2c322b2dda0a8f7b0c5939a
+    body_sha256: 8b736ecfd48f2b4c63bb6e99913f54ba8b825891b0fba8e9c71812e54f5386a8
+wave-spectra.32: |
+  - path: *a3ba26e5a52
+    symbol: VesselResponseWorkflow.create
+    line: 384
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: *ace6927e73c
+    file_sha256: d7d06219b0d1e4bf24852a2ae5977d6e633f0096a2c322b2dda0a8f7b0c5939a
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/workflows/workflow_automation/workflows.py:L384-L445'
+    body_sha256: 4bd9312c5bd45c3a5b410e7ca2382bd6128ae3fba967a6554b5ec2b6e2beed0a
+wind-and-current-force-routes.27: |
+  - path: *a5f1d67e717
+    symbol: create_mooring_design_template
+    line: 306
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: *ace6927e73c
+    file_sha256: 5c729923c6fcf5df4571b459eb4211704864cc028bd6f37e352597a953cab4f2
+    body_sha256: 0c415122d127c398181514057ac28b38434672ba94734e18b2f8c6a00252d365
+  - path: *a3ba26e5a52
+    symbol: MooringSystemDesignWorkflow.create
+    line: 168
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: *ace6927e73c
+    file_sha256: d7d06219b0d1e4bf24852a2ae5977d6e633f0096a2c322b2dda0a8f7b0c5939a
+    body_sha256: 623290efd3f1063c6ba42e0192ee60db0dcd83eff457ce71b2719287680f5bff
+rejected_candidates.730: |
+  - path: src/digitalmodel/workflows/workflow_automation/cache.py
+    symbol: WorkflowCache.invalidate_task
+    line: 292
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/workflow_automation/cache.py
+    symbol: WorkflowCache.invalidate_workflow
+    line: 310
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1182: |
+  - path: src/digitalmodel/workflows/workflow_automation/cli.py
+    symbol: list_workflows
+    line: 31
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

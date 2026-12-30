@@ -1,0 +1,25 @@
+wind-and-current-force-routes.18: |
+  - path: &ae71b612df1 src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py
+    symbol: run_maneuvering_envelope_sweep
+    line: 274
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: naval_architecture/maneuvering_envelope_workflow.py
+    file_sha256: 068b3533afa79a5000b30e75521fbf0d615645260407b78df2a86d6bc1c3ef3f
+    body_sha256: 83a2ab289f534c6a9f7e3bd9ffa0862de7488eb8006d2b6d13df385e9cf08293
+rejected_candidates.121: |
+  - path: *ae71b612df1
+    symbol: validate_maneuvering_envelope_input
+    line: 141
+    families: [*a39dabc73ba]
+    reason: *aa4e066eaf8
+rejected_candidates.605: |
+  - path: *ae71b612df1
+    symbol: validate_maneuvering_envelope_input
+    line: 141
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

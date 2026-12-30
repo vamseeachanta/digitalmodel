@@ -1,0 +1,5 @@
+rejected_candidates.24: |
+  - path: scripts/example_reporting.py
+    symbol:
+    reason: *a0957e52299
+    families: &adde808aa94 [*a71442a175b]

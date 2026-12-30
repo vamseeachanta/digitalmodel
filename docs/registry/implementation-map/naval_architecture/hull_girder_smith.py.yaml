@@ -1,0 +1,16 @@
+rejected_candidates.1101: |
+  - path: src/digitalmodel/naval_architecture/hull_girder_smith.py
+    symbol: _solve_neutral_axis
+    line: 305
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1293: |
+  - path: src/digitalmodel/naval_architecture/hull_girder_smith.py
+    symbol: _net_axial_force
+    line: 297
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

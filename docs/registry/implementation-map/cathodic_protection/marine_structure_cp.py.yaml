@@ -1,0 +1,103 @@
+cathodic-protection-calculations.34: |
+  - path: *a082ae145f5
+    symbol: &a91ec92ba5c standoff_anode_design_loop
+    line: 135
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: &aeedfda133d cathodic_protection/marine_structure_cp.py
+    file_sha256: c0b489a2dfa388e48140fb0173d0121f97cc2f731f4c048ec44ab245597e4e02
+    delegates_to: *a71691346e3
+    body_sha256: 0fd95a5c4777bc5bf71acdd52fbbfa89b0223eea2e21a52f00863539e9a48bfa
+  - path: *a082ae145f5
+    symbol: zone_current_density
+    line: 421
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *aeedfda133d
+    file_sha256: c0b489a2dfa388e48140fb0173d0121f97cc2f731f4c048ec44ab245597e4e02
+    delegates_to:
+    - {path: *a8873d21f9b, symbol: buried_current_density}
+    - *a94dd611300
+    - {path: *a8873d21f9b, symbol: *ad4f5ce9d60}
+    body_sha256: 7c747e25d49a69a73f81b2f21b63fe88ded62dafcada31b8cbf3feef88a18cba
+  - path: *a082ae145f5
+    symbol: _zone_densities
+    line: 471
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: caller
+    module: *aeedfda133d
+    file_sha256: c0b489a2dfa388e48140fb0173d0121f97cc2f731f4c048ec44ab245597e4e02
+    delegates_to: *ac20eab28b8
+    body_sha256: a4f037c01818fe592271f4a12554ee6ebaf415944f176c1d2749b4e9fb4fae11
+  - path: *a082ae145f5
+    symbol: *a78baedbc1d
+    line: 507
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *aeedfda133d
+    file_sha256: c0b489a2dfa388e48140fb0173d0121f97cc2f731f4c048ec44ab245597e4e02
+    delegates_to:
+    - {path: *a082ae145f5, symbol: _zone_densities}
+    - {path: *a082ae145f5, symbol: *a91ec92ba5c}
+    body_sha256: 6fccf1934d94e60faf6a702e01e72f1815ad1de6a00e96bcd855ef368acc278f
+  - path: *a082ae145f5
+    symbol: anode_distribution
+    line: 705
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *aeedfda133d
+    file_sha256: c0b489a2dfa388e48140fb0173d0121f97cc2f731f4c048ec44ab245597e4e02
+    delegates_to: *ac20eab28b8
+    body_sha256: dc3c2d312ef97c5924892b4366ad6d3bbef57de2596f4721b85a4ce8a066a956
+  - path: *a082ae145f5
+    symbol: retrofit_assessment
+    line: 799
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *aeedfda133d
+    file_sha256: c0b489a2dfa388e48140fb0173d0121f97cc2f731f4c048ec44ab245597e4e02
+    body_sha256: 0c8f67fb4b0de0b4f61c17852cf3623b82340e902af6e0f6e3526fdf8ca4c34e
+rejected_candidates.516: |
+  - path: *a082ae145f5
+    symbol: StructuralZone._validate_area_basis
+    line: 254
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.902: |
+  - path: *a082ae145f5
+    symbol: _check_anode_temperature
+    line: 493
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1029: |
+  - path: *a082ae145f5
+    symbol: _resolve_climate
+    line: 411
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1222: |
+  - path: *a082ae145f5
+    symbol: *a78baedbc1d
+    line: 507
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

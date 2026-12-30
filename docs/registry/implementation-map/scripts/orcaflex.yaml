@@ -1,0 +1,89 @@
+rejected_candidates.268: |
+  - path: *a7a95f86382
+    symbol: grounded_catenary
+    line: 104
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.440: |
+  - path: scripts/orcaflex/prepare_legacy_library.py
+    symbol: validator_source_digests
+    line: 87
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/orcaflex/prepare_legacy_library.py
+    symbol: validation_cache_path
+    line: 95
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/orcaflex/prepare_legacy_library.py
+    symbol: cache_validation
+    line: 104
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/orcaflex/prepare_legacy_library.py
+    symbol: validate_models
+    line: 111
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/orcaflex/run_generic_drilling_riser_campaign.py
+    symbol: validate_result
+    line: 67
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.995: |
+  - path: scripts/orcaflex/run_generic_drilling_riser_campaign.py
+    symbol: calculate_staged_statics.solve
+    line: 148
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1197: |
+  - path: *a7a95f86382
+    symbol: grounded_lazy_wave.at_force
+    line: 283
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/orcaflex/prepare_shore_pull_in.py
+    symbol: evaluate_cases
+    line: 197
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ade342fe1f3
+    symbol: submerged_weight
+    line: 54
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1373: |
+  - path: scripts/orcaflex/check_generic_scr_slwr.py
+    symbol: scr_seabed_design
+    line: 180
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/orcaflex/check_generic_scr_slwr.py
+    symbol: slwr_seabed_design
+    line: 321
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

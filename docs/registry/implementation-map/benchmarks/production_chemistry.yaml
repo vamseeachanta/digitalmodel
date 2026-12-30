@@ -1,0 +1,8 @@
+rejected_candidates.966: |
+  - path: benchmarks/production_chemistry/run.py
+    symbol: _resolve
+    line: 58
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

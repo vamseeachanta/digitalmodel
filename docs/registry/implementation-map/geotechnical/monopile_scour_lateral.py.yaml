@@ -1,0 +1,8 @@
+rejected_candidates.1057: |
+  - path: src/digitalmodel/geotechnical/monopile_scour_lateral.py
+    symbol: solve_head_load
+    line: 172
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

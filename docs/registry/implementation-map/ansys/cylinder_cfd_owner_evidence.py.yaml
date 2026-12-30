@@ -1,0 +1,15 @@
+rejected_candidates.1014: |
+  - path: src/digitalmodel/ansys/cylinder_cfd_owner_evidence.py
+    symbol: _resolve_original_owner
+    line: 238
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/cylinder_cfd_owner_evidence.py
+    symbol: resolve_owner_evidence
+    line: 272
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,9 @@
+rejected_candidates.194: |
+  - path: tests/legal/test_check_identifiers.py
+    symbol:
+    families: [wave-spectra]
+    reason: *aba6a311013
+  - path: *ad73bb7371c
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013

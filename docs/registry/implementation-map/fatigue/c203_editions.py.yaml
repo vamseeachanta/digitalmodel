@@ -1,0 +1,15 @@
+rejected_candidates.850: |
+  - path: src/digitalmodel/fatigue/c203_editions.py
+    symbol: c203_sn_table
+    line: 68
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fatigue/c203_editions.py
+    symbol: c203_label
+    line: 84
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

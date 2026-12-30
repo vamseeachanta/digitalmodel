@@ -1,0 +1,13 @@
+rejected_candidates.42: |
+  - path: scripts/testing/check_complete_workflow.py
+    symbol:
+    reason: *a060311478d
+    families: [*a4a6997f7bf]
+  - path: scripts/testing/check_converter_live.py
+    symbol:
+    reason: *a060311478d
+    families: *af82562913d
+  - path: scripts/testing/check_model_generator_basic.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013

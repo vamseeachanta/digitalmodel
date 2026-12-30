@@ -1,0 +1,33 @@
+cathodic-protection-calculations.10: |
+  - path: &abac4fbc273 src/digitalmodel/cathodic_protection/b401_component_allocations.py
+    symbol: parse_families
+    line: 70
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: caller
+    module: &a34542bdaa5 cathodic_protection/b401_component_allocations.py
+    file_sha256: bd6991a62c8159057517ac62e399a6eaa7dd4ca7abdec028f3dedf7d6d7db6ea
+    delegates_to:
+    - {path: &a690103f5ef src/digitalmodel/cathodic_protection/b401_family_route.py, symbol: _family}
+    body_sha256: 57f69d54ab9d1a13e55dd3089c2764c6540e1aa8fa04f647a47e284ab909c730
+  - path: *abac4fbc273
+    symbol: allocation_check
+    line: 107
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a34542bdaa5
+    file_sha256: bd6991a62c8159057517ac62e399a6eaa7dd4ca7abdec028f3dedf7d6d7db6ea
+    body_sha256: 0eb3d408b6d80325af8a0655ce9f8874a5ce4e3013b33fdaaedb8af70c25d23d
+  - path: *abac4fbc273
+    symbol: reconcile_allocations
+    line: 152
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a34542bdaa5
+    file_sha256: bd6991a62c8159057517ac62e399a6eaa7dd4ca7abdec028f3dedf7d6d7db6ea
+    body_sha256: 6a9566d079c7eebac082c1f8f91c16e931fb9a9559a104f5c3b41d636094032b

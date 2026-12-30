@@ -1,0 +1,116 @@
+cathodic-protection-calculations.35: |
+  - path: &a2e90e5b746 src/digitalmodel/cathodic_protection/pipeline_anode_bank.py
+    symbol: _factors
+    line: 38
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: &ac14bc8057a cathodic_protection/pipeline_anode_bank.py
+    file_sha256: 99efc8091d981f40e75e7b1c78fae0a9a60234c500ec70d5b5a7c621e7e713b1
+    body_sha256: eddc216d5813a29e15853c536e35ad3d1037a454a5f7088e1df4564762d59224
+  - path: *a2e90e5b746
+    symbol: _side_basis
+    line: 51
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *ac14bc8057a
+    file_sha256: 99efc8091d981f40e75e7b1c78fae0a9a60234c500ec70d5b5a7c621e7e713b1
+    delegates_to:
+    - *a54c3876d70
+    - {path: *a2e90e5b746, symbol: _factors}
+    body_sha256: 0e37bb288e3ee3ee0d6dedc761d28f2ee0c742ead11ea0b8dff00ff2b33b9167
+  - path: *a2e90e5b746
+    symbol: _structure
+    line: 84
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *ac14bc8057a
+    file_sha256: 99efc8091d981f40e75e7b1c78fae0a9a60234c500ec70d5b5a7c621e7e713b1
+    body_sha256: 93c930e95dfb9afddb1c67277b676354cfd66efed6f1be666fb748d71dcdcf6c
+  - path: *a2e90e5b746
+    symbol: _resistance
+    line: 95
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ac14bc8057a
+    file_sha256: 99efc8091d981f40e75e7b1c78fae0a9a60234c500ec70d5b5a7c621e7e713b1
+    delegates_to: *a71691346e3
+    body_sha256: c4b1e2a393b7e84b2c1ad225d12cd01155a2fe8ea9c019766af6c95d3284f19b
+  - path: *a2e90e5b746
+    symbol: _evaluate
+    line: 133
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ac14bc8057a
+    file_sha256: 99efc8091d981f40e75e7b1c78fae0a9a60234c500ec70d5b5a7c621e7e713b1
+    delegates_to:
+    - {path: *a2e90e5b746, symbol: _resistance}
+    body_sha256: 3c04b766dbe426647ffae64af99ef95a1329fad38c60280832401683c153e73f
+  - path: *a2e90e5b746
+    symbol: _cable_limit_possible
+    line: 193
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ac14bc8057a
+    file_sha256: 99efc8091d981f40e75e7b1c78fae0a9a60234c500ec70d5b5a7c621e7e713b1
+    body_sha256: c03a073d18c10d02320b557e784d4d2e6d39c2ac3d5c73ff144c39e5eb931757
+  - path: *a2e90e5b746
+    symbol: _search_requirements
+    line: 214
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ac14bc8057a
+    file_sha256: 99efc8091d981f40e75e7b1c78fae0a9a60234c500ec70d5b5a7c621e7e713b1
+    delegates_to:
+    - {path: *a2e90e5b746, symbol: _cable_limit_possible}
+    - &a9e73360093 {path: *a2e90e5b746, symbol: _evaluate}
+    body_sha256: adc322ee781434dd97aeea64647b129ebcf0f8238d3f22192b6de225261acf82
+  - path: *a2e90e5b746
+    symbol: _bank
+    line: 247
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ac14bc8057a
+    file_sha256: 99efc8091d981f40e75e7b1c78fae0a9a60234c500ec70d5b5a7c621e7e713b1
+    delegates_to:
+    - *a9e73360093
+    - {path: *a2e90e5b746, symbol: _search_requirements}
+    - {path: *a2e90e5b746, symbol: _side_basis}
+    - {path: *a2e90e5b746, symbol: _structure}
+    body_sha256: 20ff24b05d0197f7e2da691e8fc264169783cc593994b82becf05f2e90cf6383
+  - path: *a2e90e5b746
+    symbol: design_anode_bank_cp
+    line: 304
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: caller
+    module: *ac14bc8057a
+    file_sha256: 99efc8091d981f40e75e7b1c78fae0a9a60234c500ec70d5b5a7c621e7e713b1
+    delegates_to:
+    - *aeeb3d2d883
+    - {path: *a2e90e5b746, symbol: _bank}
+    body_sha256: 98578666b38931d8f0b857725b1bae1e077303fd581b645eda680c17ab0739c7
+rejected_candidates.517: |
+  - path: *a2e90e5b746
+    symbol: _validate_system
+    line: 282
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

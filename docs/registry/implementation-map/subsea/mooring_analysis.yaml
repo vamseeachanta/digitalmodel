@@ -1,0 +1,575 @@
+catenary-mooring-line-statics.13: |
+  - path: &a1676766cdd src/digitalmodel/subsea/mooring_analysis/catenary.py
+    symbol: &a397c9e822f CatenaryAnalyzer.solve_catenary
+    line: 70
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: c390fdaf8254c7090619664150a7b55157518efd7c74f99b306a64c4ea84b3df
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/catenary.py:L70-L161'
+    body_sha256: f1a9cd549ceda0af2626518354d0848a054b2c43f369dc0a016a60d6d136f72a
+  - path: *a1676766cdd
+    symbol: CatenaryAnalyzer.solve_for_horizontal_tension
+    line: 163
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: c390fdaf8254c7090619664150a7b55157518efd7c74f99b306a64c4ea84b3df
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/catenary.py:L163-L208'
+    delegates_to:
+    - {path: *a1676766cdd, symbol: *a397c9e822f}
+    body_sha256: 27d10233202b2bc68aa3a4844c4da885d0a11cbbdfa0d4993d70264641a86bf5
+  - path: *a1676766cdd
+    symbol: CatenaryAnalyzer.calculate_stiffness
+    line: 210
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: c390fdaf8254c7090619664150a7b55157518efd7c74f99b306a64c4ea84b3df
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/catenary.py:L210-L295'
+    body_sha256: eeac43cb1fdac7179a343dcf622a65f04033e5ecdf3bd1a3733fe337aee1f9d7
+  - path: *a1676766cdd
+    symbol: CatenaryAnalyzer.check_touchdown
+    line: 297
+    kind: function
+    what: *a072da784e4
+    signals: *a6f822e7711
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: c390fdaf8254c7090619664150a7b55157518efd7c74f99b306a64c4ea84b3df
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/catenary.py:L297-L360'
+    body_sha256: 76691a98167471895cfeb865a263f0d20623ff971abe8512511cf9084e2f7d88
+  - path: &a35dd63d68f src/digitalmodel/subsea/mooring_analysis/cli.py
+    symbol: catenary_analysis
+    line: 65
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: 491fd731eade7e652aec01de43469c5c4a7351af38b214eb888023eb0e1c45b4
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/cli.py:L65-L166'
+    body_sha256: 35213ae4175ef737a441b8cf359fa0a94da1fdff0f7971968d32c3ab29009cd4
+  - path: &a6e3cf48972 src/digitalmodel/subsea/mooring_analysis/designer.py
+    symbol: MooringDesigner.analyze_line_tension
+    line: 200
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: 67fe3e1c2bb0841b450320bee553c5573049ea888a9c075758567b15c1762ff4
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/designer.py:L200-L226'
+    body_sha256: 06bd8999cf4558043382d47749685be8474759a495d464128b07e9ddd9b8d7fe
+  - path: &a307fabc3ab src/digitalmodel/subsea/mooring_analysis/dynmoor.py
+    symbol: _catinb
+    line: 413
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L413-L490'
+    delegates_to:
+    - {path: *a307fabc3ab, symbol: _stretc}
+    body_sha256: 6964da8b5c9bb14abbb0e455a8653358a786a9cdfcc29a4fa1428483264d02ee
+  - path: *a307fabc3ab
+    symbol: _stretc
+    line: 493
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L493-L511'
+    body_sha256: 0332392507197e4313e91e0dd8e043155cc6b865e53b2cb4906c4769425e3fc1
+  - path: *a307fabc3ab
+    symbol: _fulcat
+    line: 514
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L514-L592'
+    body_sha256: 1cfe995295c681c05c11523fbbd3953187975728906d69bfcef9b55dcb06a7b8
+  - path: *a307fabc3ab
+    symbol: _catnry
+    line: 595
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L595-L728'
+    delegates_to:
+    - {path: *a307fabc3ab, symbol: _sub}
+    body_sha256: 7d94bfc7fc87ed28f43af1f9c962e5b0bdecde33018faf34f420a128cd223e1b
+  - path: *a307fabc3ab
+    symbol: _sub
+    line: 731
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L731-L758'
+    body_sha256: decdbdbd8e1365abad9ec4e12f5c2190204db4ee089cb526c1a01944abfecac2
+  - path: *a307fabc3ab
+    symbol: build_line_table
+    line: 761
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: caller
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L761-L772'
+    delegates_to:
+    - {path: *a307fabc3ab, symbol: _catinb}
+    - {path: *a307fabc3ab, symbol: _catnry}
+    - {path: *a307fabc3ab, symbol: _fulcat}
+    body_sha256: 2bbafeac071bb65594b3ebc7b62ed3cbd3e3d9fd86d0d875589f5d4d40308534
+  - path: *a307fabc3ab
+    symbol: interp_table
+    line: 788
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L788-L831'
+    body_sha256: 385e8fae77ccbe3ad1e6367e62ed7c25886ade6568da1abce2b5ef9b94300ac5
+  - path: *a307fabc3ab
+    symbol: anchor_pull
+    line: 834
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L834-L888'
+    body_sha256: 19486b49f77ad278beeaf6e798fc780d39f207e2dda2e816188261dc9f902076
+  - path: *a307fabc3ab
+    symbol: solve_pretension
+    line: 948
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L948-L999'
+    body_sha256: fa9bd0cea1e31ab702a8813784036d5418e1770a1f1ee89049e54bdcd7874d21
+  - path: *a307fabc3ab
+    symbol: restoring_force
+    line: 1029
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L1029-L1076'
+    delegates_to:
+    - {path: *a307fabc3ab, symbol: interp_table}
+    body_sha256: 684a708067484bd663a8beef63cf520fde2e3a8813b341975274be3145546d41
+orcaflex-text-model-writers.28: |
+  - path: &ab1127dce73 src/digitalmodel/subsea/mooring_analysis/orcaflex_generator.py
+    symbol: &a13fe2a6995 OrcaFlexModelGenerator.generate_model_yml
+    line: 235
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: e644cf31b387ec945611df61ff1f55e7336f3b7107e42d12e652eda83fa33019
+    body_sha256: c55c1579bdb1d726cd272cd6f8e88d94c1afedcda7389a315bb444afd50a9a0b
+  - path: *ab1127dce73
+    symbol: OrcaFlexModelGenerator.generate_model_dict
+    line: 288
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: e644cf31b387ec945611df61ff1f55e7336f3b7107e42d12e652eda83fa33019
+    body_sha256: 331f05ff7bb79e1d0a32367270fa7f8f95e77e9ea130d0902635f7ee26bcf30d
+wind-and-current-force-routes.23: |
+  - path: *a35dd63d68f
+    symbol: design_verification
+    line: 183
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: 491fd731eade7e652aec01de43469c5c4a7351af38b214eb888023eb0e1c45b4
+    body_sha256: 1a822ccfccc2fc92bc08c7758e18ebb2cee780a68852564a50df2bac08719d49
+  - path: *a6e3cf48972
+    symbol: MooringDesigner.calculate_environmental_loads
+    line: 109
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: 67fe3e1c2bb0841b450320bee553c5573049ea888a9c075758567b15c1762ff4
+    body_sha256: 9cc713bbcdc992b978998c53ff0277b8d3aa36ed4dc1ffe44869a40ab6191f6d
+  - path: *a307fabc3ab
+    symbol: build_wind_model.force
+    line: 1225
+    kind: function
+    what: *a7ae0a82610
+    signals: *a8877cfaafb
+    relation: independent
+    module: subsea/mooring_analysis
+    file_sha256: d479c811de81c964f8ed592a6305477c328bb69acc8ff4de585774d252d06e6f
+    body_sha256: 5bc0bca3d31e368920fb6cb45562ad7e0e1fff870a5efb8d0be08310e085160f
+rejected_candidates.154: |
+  - path: *a35dd63d68f
+    symbol: catenary_analysis
+    line: 65
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a35dd63d68f
+    symbol: generate_orcaflex_model
+    line: 386
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a307fabc3ab
+    symbol: DynmoorLineType
+    line: 235
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a307fabc3ab
+    symbol: static_wind_force
+    line: 1235
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: &af2e55f6831 src/digitalmodel/subsea/mooring_analysis/models.py
+    symbol:
+    reason: *a060311478d
+    families: [*a39dabc73ba]
+  - path: *af2e55f6831
+    symbol: CatenaryResult
+    line: 163
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ab1127dce73
+    symbol: *a13fe2a6995
+    line: 235
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+rejected_candidates.293: |
+  - path: src/digitalmodel/subsea/mooring_analysis/berth_stiffness.py
+    symbol: _sources_without_stretch
+    line: 103
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/berth_stiffness.py
+    symbol: _stretch_basis
+    line: 109
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1676766cdd
+    symbol: CatenaryAnalyzer
+    line: 52
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a307fabc3ab
+    symbol: DynmoorSegment
+    line: 184
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a307fabc3ab
+    symbol: DynmoorLine
+    line: 298
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a307fabc3ab
+    symbol: LineTable.vertical_anchor_pull_lb
+    line: 330
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a307fabc3ab
+    symbol: _spring_stretch
+    line: 388
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af2e55f6831
+    symbol: MooringLine.axial_stiffness
+    line: 85
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/moordyn_adapter.py
+    symbol: _repository_catenary
+    line: 281
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.365: |
+  - path: *ab1127dce73
+    symbol: OrcaFlexModelGenerator
+    line: 24
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.828: |
+  - path: *a307fabc3ab
+    symbol: wind_height_coefficient
+    line: 1182
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.941: |
+  - path: src/digitalmodel/subsea/mooring_analysis/line_utilisation.py
+    symbol: LineUtilisation
+    line: 63
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/line_utilisation.py
+    symbol: UtilisationResult
+    line: 80
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/line_utilisation.py
+    symbol: mooring_line_utilisation
+    line: 154
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1152: |
+  - path: src/digitalmodel/subsea/mooring_analysis/berth_static.py
+    symbol: StaticSolveError
+    line: 48
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/berth_static.py
+    symbol: SolverLine
+    line: 106
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/berth_static.py
+    symbol: SolverFender
+    line: 131
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/berth_static.py
+    symbol: solve_berth
+    line: 223
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1676766cdd
+    symbol: *a397c9e822f
+    line: 70
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1676766cdd
+    symbol: CatenaryAnalyzer.solve_for_horizontal_tension
+    line: 163
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6e3cf48972
+    symbol: MooringDesigner.resolve_analysis_method
+    line: 332
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a307fabc3ab
+    symbol: solve_pretension
+    line: 948
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/moorpy_adapter.py
+    symbol: solve_single_line
+    line: 54
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab1127dce73
+    symbol: OrcaFlexModelGenerator
+    line: 24
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1336: |
+  - path: src/digitalmodel/subsea/mooring_analysis/berth_static.py
+    symbol: _Model.force
+    line: 206
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/designer.py
+    symbol: MooringDesigner.generate_design_summary.demand_ratio
+    line: 655
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/dynmoor.py
+    symbol: RestoringForceResult
+    line: 1017
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/dynmoor.py
+    symbol: restoring_force
+    line: 1029
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/dynmoor.py
+    symbol: fender_forces
+    line: 1120
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/dynmoor.py
+    symbol: build_wind_model.force
+    line: 1225
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/dynmoor.py
+    symbol: static_wind_force
+    line: 1235
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/dynmoor.py
+    symbol: parship_forces
+    line: 1272
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/dynmoor.py
+    symbol: pership_forces
+    line: 1408
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/dynmoor.py
+    symbol: PassingForce
+    line: 1466
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mooring_analysis/moordyn_adapter.py
+    symbol: MoorDynLine.submerged_weight_n_m
+    line: 104
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.1392: |
+  - path: src/digitalmodel/hydrostatics/fluid_column.py
+    symbol: seabed_pressure
+    line: 133
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

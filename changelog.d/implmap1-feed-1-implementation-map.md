@@ -1,0 +1,1 @@
+- The implementation map now joins module files at check time. During a merge of main, `python scripts/reusable/implementation_map.py migrate` moves the branch's legacy entries into those files.

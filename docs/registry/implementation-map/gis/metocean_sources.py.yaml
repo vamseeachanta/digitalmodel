@@ -1,0 +1,8 @@
+rejected_candidates.569: |
+  - path: src/digitalmodel/gis/metocean_sources.py
+    symbol: _validate_coordinates
+    line: 31
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

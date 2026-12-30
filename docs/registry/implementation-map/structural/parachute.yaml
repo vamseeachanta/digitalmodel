@@ -1,0 +1,87 @@
+wind-and-current-force-routes.22: |
+  - path: &a3a46a79d06 src/digitalmodel/structural/parachute/chute_assessment.py
+    symbol: &a498200563b calculate_dual_chute_drag
+    line: 82
+    kind: function
+    what: *a7ae0a82610
+    signals: *a8877cfaafb
+    relation: independent
+    module: structural/parachute
+    file_sha256: ae5120e7d35b9e2e30e88435af839782196e4b3b708d67b2bfa22b40744b0e51
+    delegates_to: &a330b0e8cac
+    - &aef14d74d7c {path: &afd7c5fc63d src/digitalmodel/structural/parachute/parachute_drag.py, symbol: calculate_drag_force}
+    body_sha256: 2ba013532c9bf580b356bf2e2bc580c9bea375390b42fbbaaada801a9acb31c4
+  - path: *a3a46a79d06
+    symbol: assess_all_load_cases
+    line: 144
+    kind: function
+    what: *a7ae0a82610
+    signals: *a8877cfaafb
+    relation: caller
+    module: structural/parachute
+    file_sha256: ae5120e7d35b9e2e30e88435af839782196e4b3b708d67b2bfa22b40744b0e51
+    delegates_to:
+    - {path: *a3a46a79d06, symbol: *a498200563b}
+    - *aef14d74d7c
+    body_sha256: 622cf8f656dcf47055a2e4fb16d7882f14ce26f31eb517067cc3ea17a5c1baa2
+  - path: *a3a46a79d06
+    symbol: simulate_deployment_transient
+    line: 209
+    kind: function
+    what: *a7ae0a82610
+    signals: *a8877cfaafb
+    relation: independent
+    module: structural/parachute
+    file_sha256: ae5120e7d35b9e2e30e88435af839782196e4b3b708d67b2bfa22b40744b0e51
+    delegates_to: *a330b0e8cac
+    body_sha256: 1f4860e7946585202f470dd29e340c6463cc9aeecd2a6607fac695a2a52f678c
+  - path: *a3a46a79d06
+    symbol: export_results_yaml
+    line: 316
+    kind: function
+    what: *a7ae0a82610
+    signals: *a8877cfaafb
+    relation: independent
+    module: structural/parachute
+    file_sha256: ae5120e7d35b9e2e30e88435af839782196e4b3b708d67b2bfa22b40744b0e51
+    body_sha256: c69e38de8ba7fd9f7dc9841d317ea1ea099f181c8d48c0012218f13a967b3bd1
+  - path: *afd7c5fc63d
+    symbol: calculate_drag_force
+    line: 39
+    kind: function
+    what: *a7ae0a82610
+    signals: *a8877cfaafb
+    relation: independent
+    module: structural/parachute
+    file_sha256: 090a724c21264a1d99c33832344868cd41b704888c259dab0eef1d56e4456534
+    body_sha256: 3152c3b000ed0f20adfb6da8a37cbbc0793b6742099a6754adc2d8651cb27cff
+rejected_candidates.1144: |
+  - path: src/digitalmodel/structural/parachute/frame_solver.py
+    symbol: solve_frame
+    line: 120
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/parachute/frame_solver_3d.py
+    symbol: solve_frame_3d
+    line: 57
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1325: |
+  - path: src/digitalmodel/structural/parachute/frame_solver.py
+    symbol: FrameElement2D.member_end_forces
+    line: 110
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/parachute/parachute_drag.py
+    symbol: calculate_drag_force
+    line: 39
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,5 @@
+rejected_candidates.85: |
+  - path: src/digitalmodel/fatigue/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*a71442a175b]

@@ -1,0 +1,8 @@
+rejected_candidates.1377: |
+  - path: src/digitalmodel/current_loads/profiles.py
+    symbol: SumProfile.water_depth
+    line: 223
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

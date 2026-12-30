@@ -1,0 +1,8 @@
+rejected_candidates.613: |
+  - path: src/digitalmodel/naval_architecture/tanker_size_classes.py
+    symbol: _validate_keys
+    line: 65
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

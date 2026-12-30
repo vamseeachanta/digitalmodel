@@ -226,9 +226,9 @@ def test_registry_pack_paths_and_ten_sections():
                 visit(child)
 
     visit(registry)
-    implementation_map = yaml.safe_load(
-        (ROOT / "docs/registry/implementation-map.yaml").read_text(),
-    )
+    from scripts.reusable.implementation_map import read_map
+
+    implementation_map = read_map(ROOT)
     for name in PACKAGES:
         path = f"src/digitalmodel/{name}/docs/agent-pack.md"
         assert path in found

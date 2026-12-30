@@ -1,0 +1,16 @@
+rejected_candidates.311: |
+  - path: src/digitalmodel/drilling_riser/operations_events.py
+    symbol: HungRiser.static_top_tension_n
+    line: 43
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1232: |
+  - path: src/digitalmodel/drilling_riser/operations_events.py
+    symbol: environmental_force_n
+    line: 141
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

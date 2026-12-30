@@ -1,0 +1,147 @@
+rejected_candidates.277: |
+  - path: src/digitalmodel/installation/pipelay/ils/section.py
+    symbol: PipeSection.axial_stiffness_n
+    line: 69
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/integrity.py
+    symbol: displaced_weight_per_length
+    line: 334
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/integrity.py
+    symbol: submerged_weight_per_length
+    line: 354
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/lay_report.py
+    symbol: catenary
+    line: 264
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.347: |
+  - path: src/digitalmodel/installation/pipelay/ils/train.py
+    symbol: write_model
+    line: 170
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.586: |
+  - path: src/digitalmodel/installation/pipelay/ils/surrogate.py
+    symbol: OutsideValidityError
+    line: 48
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/ils/surrogate.py
+    symbol: validity_reasons
+    line: 106
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/ils/train.py
+    symbol: _cross_validate
+    line: 82
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/integrity.py
+    symbol: _validate_weld
+    line: 260
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/screening.py
+    symbol: _validated_citations
+    line: 80
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/stress.py
+    symbol: _validate_bending_inputs
+    line: 64
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.919: |
+  - path: src/digitalmodel/installation/pipelay/ils/criteria.py
+    symbol: Check.utilisation
+    line: 50
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.946: |
+  - path: src/digitalmodel/installation/pipelay/stress.py
+    symbol: SmysCheck
+    line: 130
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/stress.py
+    symbol: smys_stress_check
+    line: 141
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1084: |
+  - path: src/digitalmodel/installation/pipelay/ils/beam.py
+    symbol: StaticBeam.solve
+    line: 267
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/ils/closed_form.py
+    symbol: overbend_end_curvature.solve
+    line: 90
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/ils/model.py
+    symbol: SlayModel.solve
+    line: 241
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/lay_report.py
+    symbol: solver_status
+    line: 330
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1273: |
+  - path: src/digitalmodel/installation/pipelay/integrity.py
+    symbol: submerged_weight_per_length
+    line: 354
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/installation/pipelay/lay_report.py
+    symbol: submerged_weight
+    line: 241
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

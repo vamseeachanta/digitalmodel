@@ -1,0 +1,120 @@
+rejected_candidates.18: |
+  - path: scripts/cfd/run_sloshing_backbone.py
+    symbol:
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: scripts/cfd/run_sloshing_ega_sweep.py
+    symbol:
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: scripts/cfd/run_sloshing_shallow_refine.py
+    symbol:
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: scripts/cfd/run_sloshing_shallow_sweep.py
+    symbol:
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+rejected_candidates.424: |
+  - path: scripts/cfd/case_process.py
+    symbol: ValidationError
+    line: 19
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/cfd/run_outlet_vent_study.py
+    symbol: _validate_args
+    line: 235
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.771: |
+  - path: scripts/cfd/run_sloshing_3d_check.py
+    symbol: _cycle_change
+    line: 286
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.986: |
+  - path: scripts/cfd/heat_transfer/ht00c_parallel_plates.py
+    symbol: timed_solve
+    line: 279
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/cfd/heat_transfer/htlib.py
+    symbol: solve
+    line: 99
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1196: |
+  - path: scripts/cfd/build_calm_water_study.py
+    symbol: verify_force_iterations
+    line: 55
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/cfd/build_calm_water_study.py
+    symbol: join_force_histories
+    line: 77
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/cfd/build_calm_water_study.py
+    symbol: normalise_force_header
+    line: 102
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/cfd/generate-kcs-verification.py
+    symbol: find_force_dat
+    line: 52
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/cfd/jbc/package_results.py
+    symbol: force_history
+    line: 39
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/cfd/jbc/reduce_jbc.py
+    symbol: read_forces
+    line: 45
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/cfd/rerun_extract.py
+    symbol: force_stats
+    line: 61
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/cfd/run_sloshing_benchmark.py
+    symbol: run_forced_roll
+    line: 146
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1372: |
+  - path: scripts/cfd/run_sloshing_benchmark.py
+    symbol: _omega1
+    line: 70
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

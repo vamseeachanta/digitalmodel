@@ -1,0 +1,9 @@
+rejected_candidates.243: |
+  - path: tests/visualization/test_reporting_exporters.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: tests/visualization/test_reporting_models.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
