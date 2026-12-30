@@ -1013,6 +1013,7 @@ tests = [
   "tests/marine_ops/artificial_lift/test_field_health_solver_default.py",
   "tests/marine_ops/artificial_lift/test_reference_catalog.py",
   "tests/marine_ops/artificial_lift/test_solver_parity.py",
+  "tests/marine_ops/installation/test_campaign_weather.py",
   "tests/marine_ops/installation/test_crane_tip_motion.py",
   "tests/marine_ops/installation/test_four_point_skew.py",
   "tests/marine_ops/installation/test_go_no_go.py",
