@@ -326,9 +326,7 @@ def grid_study(res: dict) -> dict:
             u = {"state": f"not established: {fault}", "U_fine_pct": None}
         else:
             u = study.uncertainty([(1.0 / x) ** (1 / 3) for x in n], vals)
-        if u["state"] == "no change" and vals[1] != vals[2]:
-            # study.py reads e32 = 0 as "no change", U = 0; with the fine value different, R = e21/0 is undefined
-            u.update(state="not established (coarse equals medium, fine differs)", U_fine_pct=None)
+        # coarse equal to medium with a different fine value: study.py reports "undefined", U None
         # a fine value of 0 gives no percentage (#7225), as study.uncertainty does for U grid (#6339)
         u_i = _num(lambda: 100 * get(res["fine"])["half_range"] / abs(vals[-1]))
         u_g = u.get("U_fine_pct")
@@ -431,7 +429,7 @@ def write_md(out: dict, path: Path) -> None:
     for name, u in out["grid_study"]["items"].items():
         ug = "not established" if u.get("U_fine_pct") is None else f"{u['U_fine_pct']:.2f}"
         un = "not established" if u.get("U_numerical_fine_pct") is None else f"{u['U_numerical_fine_pct']:.2f}"
-        lines.append(f"| {name} | {u['state']} | {ug} | {u['U_iterative_fine_pct']:.2f} | {un} |")
+        lines.append(f"| {name} | {u['state']} | {ug} | {_fmt(u['U_iterative_fine_pct'], '.2f')} | {un} |")
     lines += ["", "Table 3. Numerical uncertainty, fine grid.", "",
               "| Coarse-grid case | Power (W) | Rise 0.5 h (K) | Rise 0.975 h (K) | Bar mean rise (K) | Against IEC 0.5 h / 1.0 h "
               "| Heat balance, patch-mean estimate, not a gate (%) |",
@@ -580,7 +578,8 @@ def checks(out: dict) -> dict:
 def regate(outdir: str) -> None:
     """Recompute the grid study, percentages and checks from the stored summaries; rewrite both files.
 
-    Stored heat balances without the integrated basis are marked as patch-mean estimates.
+    Stored heat balances without the integrated basis are marked as patch-mean estimates. Both files are
+    built in a staging folder under ``outdir`` and replace the published pair only when both succeed.
     """
     path = Path(outdir) / "results.json"
     out = json.loads(path.read_text(encoding="utf-8"))
@@ -594,8 +593,15 @@ def regate(outdir: str) -> None:
         refresh(r)
     out["grid_study"] = grid_study(out["grids"])
     out["checks_on_fine_grid"] = checks(out)
-    path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
-    write_md(out, Path(outdir) / "results.md")
+    # both files are built in a staging folder first, so a failure leaves the published pair unchanged
+    stage = Path(tempfile.mkdtemp(prefix=".regate-", dir=outdir))
+    try:
+        (stage / "results.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
+        write_md(out, stage / "results.md")
+        for n in ("results.json", "results.md"):
+            (stage / n).replace(Path(outdir) / n)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
 
 
 class MissingInput(FileNotFoundError):

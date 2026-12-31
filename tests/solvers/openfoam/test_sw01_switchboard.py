@@ -360,8 +360,7 @@ def test_coarse_equals_medium_gives_no_uncertainty_pass(tmp_path):
     u = out["grid_study"]["items"]["air rise at 0.5 h (K)"]
     assert u["change_fine_pct"] == pytest.approx(100 * 6 / 18)
     assert u["U_fine_pct"] is None and u["U_numerical_fine_pct"] is None
-    # main's study.py reports "undefined" itself; this branch's older copy needs the local guard
-    assert u["state"] == "undefined" or u["state"].startswith("not established")
+    assert u["state"] == "undefined"     # study.py's own state; reduce.py no longer overrides it
     assert c["runs_complete"] is True and c["heat_balance_within_limit"] is True
     assert c["numerical_uncertainty_mid_height_pct"] is None
     assert c["numerical_uncertainty_within_limit"] is None
@@ -959,3 +958,39 @@ def test_zero_fine_value_gives_no_percentage_7225():
     assert c["numerical_uncertainty_within_limit"] is None
     other = r.grid_study(stored["grids"])["items"]["air rise at 0.975 h (K)"]
     assert other["U_numerical_fine_pct"] == pytest.approx(1.40, abs=0.005)   # the other items are unaffected
+
+
+def test_regate_zero_fine_value_writes_both_or_neither(tmp_path):
+    """Fine 0.5 h mean exactly 0: U iteration has no percentage, so results.md shows "not established"
+    instead of a TypeError after results.json was already rewritten (second reader, round 2 note)."""
+    stored = _windowed()
+    stored["grids"]["fine"]["air_rise_K"]["0.5"]["mean"] = 0.0
+    (tmp_path / "results.json").write_text(json.dumps(stored), encoding="utf-8")
+    (tmp_path / "results.md").write_text("stale\n", encoding="utf-8")
+    load("reduce").regate(str(tmp_path))
+    out = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+    assert out["grid_study"]["items"]["air rise at 0.5 h (K)"]["U_iterative_fine_pct"] is None
+    md = (tmp_path / "results.md").read_text(encoding="utf-8")
+    row = next(x for x in md.splitlines() if x.startswith("| air rise at 0.5 h (K) |"))
+    assert row.split("|")[4].strip() == "not established"
+    assert not list(tmp_path.glob(".regate-*"))      # the staging folder is removed
+
+
+def test_regate_failure_leaves_published_pair_unchanged(tmp_path, monkeypatch):
+    """If results.md cannot be built, neither published file changes."""
+    r = load("reduce")
+    for n in ("results.json", "results.md"):
+        (tmp_path / n).write_bytes((CASE / n).read_bytes())
+    before = {n: (tmp_path / n).read_bytes() for n in ("results.json", "results.md")}
+    stored = json.loads(before["results.json"])
+    stored["grids"]["fine"]["air_rise_K"]["0.5"]["half_range"] = 1.0       # json would change
+    (tmp_path / "results.json").write_text(json.dumps(stored), encoding="utf-8")
+    before["results.json"] = (tmp_path / "results.json").read_bytes()
+
+    def boom(out, path):
+        raise RuntimeError("md failed")
+    monkeypatch.setattr(r, "write_md", boom)
+    with pytest.raises(RuntimeError, match="md failed"):
+        r.regate(str(tmp_path))
+    assert {n: (tmp_path / n).read_bytes() for n in before} == before
+    assert not list(tmp_path.glob(".regate-*"))
