@@ -410,6 +410,12 @@ class OrcaWaveOrchestrator:
             logger.error(f"Geometry directory does not exist: {geometry_path}")
             return False
         
+        # G0-GEOMETRY (issue 2738, S013): only a results file written by this
+        # run counts; validate_geometry.py's main() writes it under
+        # <module>/results/<vessel>/validation, which this lookup must match.
+        output_dir = self.module_dir / "results" / self.vessel_name / "validation"
+        before = self._validation_result_files(output_dir)
+
         try:
             # Run validation script with geometry path and vessel name
             result = subprocess.run(
@@ -432,22 +438,37 @@ class OrcaWaveOrchestrator:
             
             logger.info("Geometry validation completed")
             
-            # Parse validation results if available
-            validation_results = self.results_dir / "validation" / "validation_results*.json"
-            latest_result = sorted(validation_results.parent.glob(validation_results.name))
-            
-            if latest_result:
-                with open(latest_result[-1], 'r') as f:
-                    results = json.load(f)
-                    for filename, stats in results.items():
-                        logger.info(f"  {filename}: Quality score {stats['quality_score']:.1f}/10")
-            
+            after = self._validation_result_files(output_dir)
+            fresh = sorted(path for path, stamp in after.items()
+                           if before.get(path) != stamp)
+            if not fresh:
+                logger.error(f"Geometry validation wrote no results in {output_dir}")
+                return False
+            with open(fresh[-1], 'r', encoding='utf-8') as f:
+                results = json.load(f)
+            if not isinstance(results, dict) or not results:
+                logger.error(f"Geometry validation results name no geometry: {fresh[-1]}")
+                return False
+            for filename, stats in results.items():
+                if not isinstance(stats, dict):
+                    raise TypeError(f"{filename} statistics must be a mapping, got {stats!r}")
+                # Scores come from GeometryValidator._assess_quality, clamped to [0, 10].
+                score = validate.in_range(
+                    f"{filename} quality_score", stats.get('quality_score'), 0, 10)
+                logger.info(f"  {filename}: Quality score {score:.1f}/10")
+
             return True
             
         except Exception as e:
             logger.error(f"Validation failed: {e}")
             return False
     
+    @staticmethod
+    def _validation_result_files(output_dir: Path) -> Dict[Path, int]:
+        """Map each validation_results*.json in output_dir to its mtime in ns."""
+        return {path: path.stat().st_mtime_ns
+                for path in output_dir.glob("validation_results*.json")}
+
     def _create_output_directories(self):
         """Create necessary output directories"""
         

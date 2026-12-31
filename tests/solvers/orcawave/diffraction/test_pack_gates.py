@@ -1033,13 +1033,69 @@ def test_g0_geometry_existing_directory_reaches_validation(
     workflow.config = {"analysis": {"vessel": {"geometry_path": setting}}}
     calls = []
 
+    monkeypatch.setattr(workflow, "module_dir", tmp_path)
+
     def fake_run(command, **kwargs):
         calls.append(command)
+        write_validation_json(tmp_path, '{"hull.stl": {"quality_score": 10.0}}')
         return subprocess.CompletedProcess(command, 0, "", "")
 
     monkeypatch.setattr(orchestrator.subprocess, "run", fake_run)
     assert workflow._validate_geometry_files() is True
     assert calls[0][calls[0].index("--path") + 1] == str(geometry_dir)
+
+
+def write_validation_json(module_dir, text, name="validation_results_20261231_000000.json"):
+    """Write results where validate_geometry.py's main() puts them."""
+    out = module_dir / "results" / "synthetic" / "validation"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / name).write_text(text, encoding="utf-8")
+
+
+def run_geometry_check(workflow, monkeypatch, tmp_path, written):
+    """Run `_validate_geometry_files` with a validator exiting 0 that writes `written`."""
+    (tmp_path / "geometry").mkdir()
+    workflow.config = {"analysis": {"vessel": {"geometry_path": str(tmp_path / "geometry")}}}
+    monkeypatch.setattr(workflow, "module_dir", tmp_path)
+    # Phase 1 runs before `_create_output_directories` adds the vessel folder.
+    workflow.results_dir = tmp_path / "results"
+
+    def fake_run(command, **kwargs):
+        if written is not None:
+            write_validation_json(tmp_path, written)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", fake_run)
+    return workflow._validate_geometry_files()
+
+
+@pytest.mark.parametrize("written", [
+    None, "", "not json", "[]", "{}", '{"hull.stl": 7}', '{"hull.stl": {}}',
+    '{"hull.stl": {"quality_score": null}}', '{"hull.stl": {"quality_score": true}}',
+    '{"hull.stl": {"quality_score": "7"}}', '{"hull.stl": {"quality_score": NaN}}',
+    '{"hull.stl": {"quality_score": Infinity}}', '{"hull.stl": {"quality_score": -0.5}}',
+    '{"hull.stl": {"quality_score": 10.000001}}', '{"hull.stl": {"quality_score": [5]}}',
+    '{"a.stl": {"quality_score": 9}, "b.stl": {"quality_score": null}}',
+])
+def test_g0_geometry_without_usable_results_fails(workflow, monkeypatch, tmp_path, written):
+    """G0-GEOMETRY (S013): a validator exit 0 without a results file naming a
+    score in [0, 10] for each geometry no longer passes phase-1 validation."""
+    assert run_geometry_check(workflow, monkeypatch, tmp_path, written) is False
+
+
+def test_g0_geometry_stale_results_do_not_count(workflow, monkeypatch, tmp_path):
+    """G0-GEOMETRY (S013): a results file left by an earlier run is not
+    taken as this run's result."""
+    write_validation_json(tmp_path, '{"hull.stl": {"quality_score": 10}}',
+                          name="validation_results_20260101_000000.json")
+    assert run_geometry_check(workflow, monkeypatch, tmp_path, None) is False
+
+
+@pytest.mark.parametrize("score", ["0", "0.0", "10", "10.0", "7.5", "0.1"])
+def test_g0_geometry_results_on_score_limits_pass(workflow, monkeypatch, tmp_path, score):
+    """Scores on the 0 and 10 limits of `_assess_quality`, and between, are accepted."""
+    written = '{"hull.stl": {"quality_score": %s}, "b.obj": {"quality_score": 5}}' % score
+    assert run_geometry_check(workflow, monkeypatch, tmp_path, written) is True
 
 
 @pytest.mark.parametrize("prior", [False, True])

@@ -273,6 +273,7 @@ FIXED_REGRESSIONS = {
              "test_orientation_shells_touching_at_vertex",
              "test_orientation_in_report_and_json"),
     "S085": ("test_duplicate_vertices_use_topology_context",),
+    "S013": ('test_g0_geometry_without_usable_results_fails', 'test_g0_geometry_stale_results_do_not_count'),
 }
 
 
