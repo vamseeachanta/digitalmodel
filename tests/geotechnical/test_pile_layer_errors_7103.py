@@ -163,7 +163,7 @@ def test_axial_capacity_sand_parameter_errors_name_the_layer(extra, message):
 @pytest.mark.parametrize("bad", BAD_VALUES, ids=repr)
 def test_axial_capacity_refuses_unusable_layer_values(bad, key):
     second = dict(CLAY, **{key: bad})
-    with pytest.raises(ValueError, match=rf"^layer 2 \(clay\) {key}"):
+    with pytest.raises(ValueError, match=rf"^layer 2 \(clay\): {key} must be a finite number"):
         axial_capacity(1.0, 20.0, [dict(CLAY), second], tip_condition="closed")
 
 

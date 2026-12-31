@@ -29,6 +29,8 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 
+from digitalmodel.common.validate import finite_values
+
 __all__ = [
     "KNOT",
     "rudder_area_estimate",
@@ -74,6 +76,8 @@ def rudder_force(beta: float, area: float, speed: float, rudder_constant: float 
     knots must first go through :func:`speed_through_water`: 5 m/s gives 435,000 N at
     beta 580 and 30 m^2, while 5 kn (2.5722 m/s) gives 115,122.10 N.
     """
+    beta, area, speed, rudder_constant = finite_values(
+        "rudder operands", (beta, area, speed, rudder_constant))
     if area < 0.0 or beta < 0.0:
         raise ValueError("beta and area must be >= 0")
     return beta * area * speed**2 * rudder_constant
@@ -92,4 +96,5 @@ def rudder_transverse_force(force: float, rudder_angle_deg: float) -> float:
 
 def yaw_moment(force: float, lever: float) -> float:
     """Yaw moment ``force * lever`` about the pivot point."""
+    force, lever = finite_values("moment operands", (force, lever))
     return force * lever

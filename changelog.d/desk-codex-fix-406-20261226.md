@@ -1,0 +1,1 @@
+- Reject time-form cable quantities, missing reference stiffness and tether attachments beyond the line. Resolve rupture across strength knots. Require complete, finite samples at increasing heel angles and a rising righting-arm crossing for girting equilibrium.
