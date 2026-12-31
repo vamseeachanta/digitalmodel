@@ -221,6 +221,12 @@ def test_worked_example_runs_as_written():
     exec(compile(code, "patch_test_example", "exec"), {})
 
 
+@pytest.mark.parametrize("coordinate", ["10", b"10"])
+def test_text_cannot_supply_two_swath_coordinates(coordinate):
+    with pytest.raises(ValueError):
+        ReciprocalSwaths(coordinate, (5, 5), (5, 6))
+
+
 def test_swath_mappings_are_not_observations():
     profiles = ({1: -10, 2: 10}, {1: 19.9, 2: 20.1}, {1: 20.1, 2: 19.9})
     with pytest.raises(ValueError, match="across_track_m"):
