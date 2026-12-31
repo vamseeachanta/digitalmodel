@@ -76,6 +76,8 @@ def test_reviewed_revision_holds_every_manifest_source():
     assert changed == {f"{module.PACKAGE}/floater_screen.py", module.SPEC.report_test}
     assert holds_bound_bytes(kit, "HEAD", manifest), "HEAD differs from the delivered source register"
     assert manifest["reviewed_source_revision"] == module.SPEC.reviewed_revision
+    page = MANIFEST.with_name("index.html").read_text(encoding="utf-8")
+    assert f"Reviewed baseline <code>{module.SPEC.reviewed_revision}</code>" in page
     # The shared revision check normally reads only the package files in SPEC.sources.
     try:
         kit.check_reviewed_revision(
@@ -93,6 +95,22 @@ def test_reviewed_revision_is_an_ancestor_of_main():
     if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
     check_revision_on_main(kit, manifest, main_ref(kit))
+
+
+def test_9633_merged_sources_on_main():
+    """Check the #9618 squash against the report even if main's files later change."""
+    kit = builder().kit
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    revision = "57a051936feb79f0002e276e265b0e1eae996193"
+    assert manifest["reviewed_source_revision"] == revision
+    assert len(manifest["baseline_sources"]) == len(manifest["sources"]) == 16
+    if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+        pytest.skip("shallow checkout cannot prove ancestry")
+    if main_ref(kit) != MAIN:
+        pytest.skip("origin/main is unavailable")
+    check_revision_on_main(kit, manifest, MAIN)
+    baseline = {"sources": manifest["baseline_sources"]}
+    assert holds_bound_bytes(kit, revision, baseline), f"{revision} differs from the baseline"
 
 
 @pytest.mark.parametrize("value", [None, float("nan"), 0, True, "", "HEAD", "0a046a9",
