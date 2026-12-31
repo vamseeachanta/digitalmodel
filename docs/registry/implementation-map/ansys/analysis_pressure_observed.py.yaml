@@ -1,0 +1,15 @@
+rejected_candidates.460: |
+  - path: src/digitalmodel/ansys/analysis_pressure_observed.py
+    symbol: validate_pressure_observed_case
+    line: 38
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/analysis_pressure_observed.py
+    symbol: validate_pressure_observed_transition
+    line: 137
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

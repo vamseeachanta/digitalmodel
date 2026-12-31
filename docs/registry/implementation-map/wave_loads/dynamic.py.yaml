@@ -1,0 +1,16 @@
+rejected_candidates.691: |
+  - path: src/digitalmodel/wave_loads/dynamic.py
+    symbol: validate
+    line: 49
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1349: |
+  - path: src/digitalmodel/wave_loads/dynamic.py
+    symbol: water_force
+    line: 43
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

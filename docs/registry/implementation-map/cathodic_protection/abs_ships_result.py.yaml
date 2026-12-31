@@ -1,0 +1,11 @@
+cathodic-protection-calculations.5: |
+  - path: *a2994bb3044
+    symbol: build_result
+    line: 95
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: cathodic_protection/abs_ships_result.py
+    file_sha256: 38589fcf70937e05bba9e8ee61002f1a75cbe0cd9dfc6fe6d7668969da244fe9
+    body_sha256: 8addbbe94a00406e9665dc767baabbe550261dd422a76e620aabeca2188d7faf

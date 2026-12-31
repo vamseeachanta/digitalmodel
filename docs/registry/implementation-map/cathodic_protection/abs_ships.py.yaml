@@ -1,0 +1,87 @@
+cathodic-protection-calculations.3: |
+  - path: &a2e4c107eb7 src/digitalmodel/cathodic_protection/abs_ships.py
+    symbol: depleted_long_flush
+    line: 71
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: &a6e84e683c6 cathodic_protection/abs_ships.py
+    file_sha256: e544cb6a66c80ccfbf21f8b007594358c3651908518e8aaaefb059b2e8367078
+    body_sha256: 972ce1232b710b09bc2df6f8399c637e4db931ac05499f4875b84cf76afffcdb
+  - path: *a2e4c107eb7
+    symbol: _coating_factors
+    line: 112
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *a6e84e683c6
+    file_sha256: e544cb6a66c80ccfbf21f8b007594358c3651908518e8aaaefb059b2e8367078
+    body_sha256: 918543518042803dd6f58b6bf8fc52c9569ac328306bdc934e8c1a0990b231a7
+  - path: *a2e4c107eb7
+    symbol: _demand
+    line: 128
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: *a6e84e683c6
+    file_sha256: e544cb6a66c80ccfbf21f8b007594358c3651908518e8aaaefb059b2e8367078
+    delegates_to:
+    - {path: *a2e4c107eb7, symbol: _coating_factors}
+    body_sha256: e0e2d91562485280664a17050308798c51f9ed88cc2b05edb4c6c5e43d09d75c
+  - path: *a2e4c107eb7
+    symbol: _resistances
+    line: 207
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a6e84e683c6
+    file_sha256: e544cb6a66c80ccfbf21f8b007594358c3651908518e8aaaefb059b2e8367078
+    delegates_to:
+    - {path: *a2e4c107eb7, symbol: depleted_long_flush}
+    body_sha256: 83ec337132b3ba4bc8a47b2ad7aeba54d3a0e8aeb617cd27ecc86c39b9ee4882
+  - path: *a2e4c107eb7
+    symbol: _requirements
+    line: 276
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a6e84e683c6
+    file_sha256: e544cb6a66c80ccfbf21f8b007594358c3651908518e8aaaefb059b2e8367078
+    body_sha256: cfcd0755a79ca1c887bd80d54178a31070f2930df93db1f6758580e2cd3319e9
+  - path: *a2e4c107eb7
+    symbol: design_abs_ships
+    line: 360
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a6e84e683c6
+    file_sha256: e544cb6a66c80ccfbf21f8b007594358c3651908518e8aaaefb059b2e8367078
+    delegates_to:
+    - {path: *a2e4c107eb7, symbol: _demand}
+    - {path: *a2e4c107eb7, symbol: _requirements}
+    - {path: *a2e4c107eb7, symbol: _resistances}
+    - {path: &a3a919c240a src/digitalmodel/cathodic_protection/abs_ships_layout.py, symbol: evaluate_layout}
+    - {path: &a2994bb3044 src/digitalmodel/cathodic_protection/abs_ships_result.py, symbol: build_result}
+    body_sha256: e723e0f4f0e91c907c327f6bb258f91be970aec476813df0d1a09bad03d5024a
+rejected_candidates.511: |
+  - path: *a2e4c107eb7
+    symbol: _validate_citations
+    line: 328
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1211: |
+  - path: *a2e4c107eb7
+    symbol: _demand
+    line: 128
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

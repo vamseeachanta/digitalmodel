@@ -1,0 +1,8 @@
+rejected_candidates.932: |
+  - path: src/digitalmodel/specialized/api_analysis/apistd2rd.py
+    symbol: APISTD2RDAnalyzer.calculate_load_utilization
+    line: 286
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

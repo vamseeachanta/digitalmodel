@@ -1,0 +1,16 @@
+rejected_candidates.266: |
+  - path: examples/subsea/mooring_analysis/pinned_catenary.py
+    symbol: solve_pinned_catenary
+    line: 19
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.980: |
+  - path: examples/subsea/mooring_analysis/pinned_catenary.py
+    symbol: solve_pinned_catenary
+    line: 19
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

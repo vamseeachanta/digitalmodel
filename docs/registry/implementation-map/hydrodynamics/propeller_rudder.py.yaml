@@ -1,0 +1,30 @@
+rejected_candidates.579: |
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder.py
+    symbol: _validate_ahead_inputs
+    line: 53
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1265: |
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder.py
+    symbol: RudderForces
+    line: 39
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder.py
+    symbol: soding_forces
+    line: 97
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/propeller_rudder.py
+    symbol: ad_flat_plate_forces
+    line: 232
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

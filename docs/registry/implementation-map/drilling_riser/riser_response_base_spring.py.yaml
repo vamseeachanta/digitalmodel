@@ -1,0 +1,15 @@
+rejected_candidates.1046: |
+  - path: src/digitalmodel/drilling_riser/riser_response_base_spring.py
+    symbol: _fd_solve_base_spring
+    line: 90
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/riser_response_base_spring.py
+    symbol: solve_static_response_base_spring
+    line: 110
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

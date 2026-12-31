@@ -1,0 +1,414 @@
+rejected_candidates.196: |
+  - path: tests/marine_ops/artificial_lift/dynacard/test_rod_pump.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a1fde4489a3
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: *a1fde4489a3
+    symbol: TestCraneTipRAOs
+    line: 83
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a1fde4489a3
+    symbol: TestJONSWAPSpectrum
+    line: 171
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: tests/marine_ops/installation/test_jumper_config_propagation.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/marine_ops/installation/test_jumper_installation_schema.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/marine_ops/installation/test_jumper_lift.py
+    symbol: TestOrcaFlexSections
+    line: 524
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/marine_ops/installation/test_models.py
+    symbol: TestVessel
+    line: 79
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/marine_ops/installation/test_splash_zone.py
+    symbol:
+    families: [*a07dc977c19]
+    reason: *aba6a311013
+  - path: tests/marine_ops/installation/test_vessel_screening.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/marine_ops/marine_analysis/test_ocimf_charts.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *ad1db7a43ca
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *ad1db7a43ca
+    symbol: TestRAOQualityReportGenerator
+    line: 325
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *ad1db7a43ca
+    symbol: TestEdgeCases
+    line: 393
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *ad1db7a43ca
+    symbol: TestIntegrationWithRealData
+    line: 428
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a453a1f09d6]
+  - path: &a607fd5c314 tests/marine_ops/marine_engineering/catenary/test_catenary_integration.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a607fd5c314
+    symbol: TestNumericalStability
+    line: 328
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: tests/marine_ops/marine_engineering/catenary/test_catenary_perf.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a9e7bc72b19
+    symbol: TestSimplifiedCatenarySolverAngleBased
+    line: 55
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ada1ca9f368]
+  - path: *a9e7bc72b19
+    symbol: TestSimplifiedCatenarySolverForceBased
+    line: 141
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ada1ca9f368]
+  - path: *a9e7bc72b19
+    symbol: TestDictionaryApi
+    line: 283
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ab09e841928
+    symbol: TestOCIMFDatabase
+    line: 85
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *ab09e841928
+    symbol: TestEnvironmentalForces
+    line: 202
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *ab09e841928
+    symbol: TestDataclasses
+    line: 333
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: &af9f9285321 tests/marine_ops/marine_engineering/integration/test_end_to_end_workflow.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra, *a39dabc73ba]
+  - path: *af9f9285321
+    symbol: TestEndToEndWorkflow
+    line: 124
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &a0a08e20dd0 tests/marine_ops/marine_engineering/integration/test_marine_eng_performance.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra, *a39dabc73ba]
+  - path: *a0a08e20dd0
+    symbol: TestPerformanceBenchmarks
+    line: 34
+    reason: *a0957e52299
+    families: [wave-spectra, *a39dabc73ba]
+  - path: *a80ca375e60
+    symbol:
+    families: [*a60c0aff48e]
+    reason: *aba6a311013
+  - path: *a80ca375e60
+    symbol: TestOCIMFMooringIntegration
+    line: 32
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *aeb9c1caab0
+    symbol: TestWaveDynamicsIntegration
+    line: 25
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a7145556ff3
+    symbol: CatenaryInput
+    line: 26
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a7145556ff3
+    symbol: CatenaryResults
+    line: 38
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a7145556ff3
+    symbol: CatenarySolver.solve
+    line: 79
+    reason: *a0957e52299
+    families: *ae3b272ff32
+  - path: *a7145556ff3
+    symbol: TestCatenarySolver
+    line: 262
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ada1ca9f368]
+  - path: *a7145556ff3
+    symbol: TestCatenaryPerformance
+    line: 503
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a6b2979234b
+    symbol: test_jonswap_spectrum_creation
+    line: 13
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a6b2979234b
+    symbol: test_jonswap_spectrum_computation
+    line: 20
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a6b2979234b
+    symbol: test_jonswap_zero_crossing_period
+    line: 41
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a6b2979234b
+    symbol: test_jonswap_spectral_bandwidth
+    line: 50
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a6b2979234b
+    symbol: test_pierson_moskowitz_spectrum_computation
+    line: 60
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a6b2979234b
+    symbol: test_spectral_statistics
+    line: 80
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *a6b2979234b
+    symbol: test_combined_spectrum_validation
+    line: 98
+    reason: *a0957e52299
+    families: [*a7fa80f5c67, wave-spectra]
+  - path: *afac9637b92
+    symbol: TestJONSWAPSpectrum
+    line: 111
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *afac9637b92
+    symbol: &a36df691fea TestPiersonMoskowitzSpectrum
+    line: 247
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *afac9637b92
+    symbol: TestSpectralMoments
+    line: 298
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *afac9637b92
+    symbol: TestSpectrumPerformance
+    line: 438
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *aae0d4fea6d
+    symbol:
+    reason: *a060311478d
+    families: [*a4a6997f7bf]
+  - path: *aae0d4fea6d
+    symbol: TestSNcurve
+    line: 90
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *aae0d4fea6d
+    symbol: TestOrcaFlexTensionReader
+    line: 151
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *aae0d4fea6d
+    symbol: TestRainflowFatigue
+    line: 227
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *aae0d4fea6d
+    symbol: TestMinersRuleDamage
+    line: 289
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *ac6dad01d54
+    symbol: TestCatenaryEquationForceMethod
+    line: 31
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ac6dad01d54
+    symbol: TestCatenaryEquationAngleMethod
+    line: 150
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ac6dad01d54
+    symbol: TestCatenaryEquationEdgeCases
+    line: 259
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ac6dad01d54
+    symbol: TestCatenaryForces
+    line: 300
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a2a9940469f
+    symbol: TestDNVAnodeRequirements
+    line: 300
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a2a9940469f
+    symbol: TestDNVAnodeSpacing
+    line: 352
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: *a2a9940469f
+    symbol: TestDNVOrchestration
+    line: 510
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: &a10ca467291 tests/marine_ops/marine_engineering/test_hydro_coefficients.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a10ca467291
+    symbol: TestAQWAParser
+    line: 275
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf, *a453a1f09d6]
+  - path: *a072abf312f
+    symbol:
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a072abf312f
+    symbol:
+    reason: *a060311478d
+    families: [*ada1ca9f368, wave-spectra]
+  - path: *a072abf312f
+    symbol: TestWaveSpectrumPerformance
+    line: 72
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a072abf312f
+    symbol: TestOCIMFPerformance
+    line: 120
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *a072abf312f
+    symbol: TestCatenaryPerformance
+    line: 175
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ada1ca9f368]
+  - path: *a072abf312f
+    symbol: TestEndToEndPerformance
+    line: 297
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *ab092e62f8a
+    symbol: CatenaryInput
+    line: 26
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ab092e62f8a
+    symbol: CatenaryResults
+    line: 38
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ab092e62f8a
+    symbol: CatenarySolver.solve
+    line: 79
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ab092e62f8a
+    symbol: TestCatenarySolver
+    line: 262
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ada1ca9f368]
+  - path: *ab092e62f8a
+    symbol: TestCatenaryPerformance
+    line: 511
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ab092e62f8a
+    symbol: TestCatenaryBracketRegression
+    line: 565
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ada1ca9f368]
+  - path: *ad7cabfd127
+    symbol: RAOVerification.export_results
+    line: 367
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: &a298321cf8c tests/marine_ops/marine_engineering/test_unified_rao_reader.py
+    symbol:
+    reason: *a060311478d
+    families: [*a4a6997f7bf, *a453a1f09d6]
+  - path: *a298321cf8c
+    symbol: TestUnifiedRAOReader
+    line: 26
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf, *a453a1f09d6]
+  - path: *a07b58b662f
+    symbol: TestJONSWAPSpectrum
+    line: 111
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a07b58b662f
+    symbol: *a36df691fea
+    line: 247
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a07b58b662f
+    symbol: TestSpectralMoments
+    line: 298
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a07b58b662f
+    symbol: TestSpectrumPerformance
+    line: 438
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: tests/marine_ops/marine_engineering/validation_script.py
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: &a8b4460b863 tests/marine_ops/marine_engineering/visualization/test_polar_force_overlay.py
+    symbol:
+    reason: *a060311478d
+    families: [*a39dabc73ba]
+  - path: *a8b4460b863
+    symbol: test_arrow_direction_ocimf_positive_cy_property
+    line: 132
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *a8b4460b863
+    symbol: test_arrow_direction_ocimf_negative_cy_property
+    line: 155
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *a8b4460b863
+    symbol: test_arrows_render_for_ocimf_coefficient_long_format
+    line: 267
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: tests/marine_ops/vessel_db/test_hulls_adapter.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/marine_ops/vessel_db/test_promote.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]

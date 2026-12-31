@@ -1,0 +1,65 @@
+rejected_candidates.289: |
+  - path: src/digitalmodel/subsea/cross_sections/calculations.py
+    symbol: bonded_axial_stiffness
+    line: 93
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.672: |
+  - path: src/digitalmodel/subsea/cross_sections/schema.py
+    symbol: RadialLayer.validate_geometry
+    line: 138
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/cross_sections/schema.py
+    symbol: PackedComponent.validate_geometry
+    line: 233
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/cross_sections/schema.py
+    symbol: DesignMetadata.validate_metadata_units
+    line: 264
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/cross_sections/schema.py
+    symbol: ValidationIssue
+    line: 284
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/cross_sections/schema.py
+    symbol: ValidationReport
+    line: 295
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/cross_sections/schema.py
+    symbol: CrossSectionDefinition.validate_definition
+    line: 328
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/cross_sections/schema.py
+    symbol: CrossSectionDefinition._validate_radial_contiguity
+    line: 357
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/cross_sections/validation.py
+    symbol: validate_cross_section
+    line: 24
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

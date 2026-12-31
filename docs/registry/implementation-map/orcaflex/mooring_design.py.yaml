@@ -1,0 +1,132 @@
+catenary-mooring-line-statics.7: |
+  - path: &a767fa2f875 src/digitalmodel/orcaflex/mooring_design.py
+    symbol: solve_catenary
+    line: 261
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: &a5c14e1c861 orcaflex/mooring_design.py
+    file_sha256: 376e8240da8e81200a3db1db6f6c00d7823772b3b36e19883a9ff917aa496ad0
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/orcaflex/mooring_design.py:L261-L353'
+    body_sha256: be865c6b9e85a6c2e57393ea36b7655d011e60b9729ac74129967a02c0f5da28
+  - path: *a767fa2f875
+    symbol: &aea8dd123f2 MooringLineDesign.estimate_catenary
+    line: 403
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: *a5c14e1c861
+    file_sha256: 376e8240da8e81200a3db1db6f6c00d7823772b3b36e19883a9ff917aa496ad0
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/orcaflex/mooring_design.py:L403-L421'
+    delegates_to:
+    - {path: *a767fa2f875, symbol: solve_catenary}
+    body_sha256: a53053af133cf4711e5352aed717dbe373b65073956c754d66966f234cdcc423
+effective-tension-riser-stack-up.18: |
+  - path: *a767fa2f875
+    symbol: solve_catenary
+    line: 261
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: *a5c14e1c861
+    file_sha256: 376e8240da8e81200a3db1db6f6c00d7823772b3b36e19883a9ff917aa496ad0
+    body_sha256: be865c6b9e85a6c2e57393ea36b7655d011e60b9729ac74129967a02c0f5da28
+api-5ct-5l-grade-tables.8: |
+  - path: *a767fa2f875
+    symbol:
+    line: 174
+    kind: table
+    what: *a9d1f1e5dea
+    signals: *a9f5c42b015
+    relation: independent
+    module: *a5c14e1c861
+    file_sha256: 376e8240da8e81200a3db1db6f6c00d7823772b3b36e19883a9ff917aa496ad0
+    table_name: MOORING_MATERIAL_LIBRARY
+  - path: *a767fa2f875
+    symbol: MooringLineSegment
+    line: 361
+    kind: class
+    what: *a9d1f1e5dea
+    signals: *a9f5c42b015
+    relation: independent
+    module: *a5c14e1c861
+    file_sha256: 376e8240da8e81200a3db1db6f6c00d7823772b3b36e19883a9ff917aa496ad0
+    body_sha256: 9d201a90910c6fb64e91edcc96aa441463f7177b18b97ff4b9de608685722955
+  - path: *a767fa2f875
+    symbol: *aea8dd123f2
+    line: 403
+    kind: function
+    what: *a9d1f1e5dea
+    signals: *a9f5c42b015
+    relation: independent
+    module: *a5c14e1c861
+    file_sha256: 376e8240da8e81200a3db1db6f6c00d7823772b3b36e19883a9ff917aa496ad0
+    body_sha256: a53053af133cf4711e5352aed717dbe373b65073956c754d66966f234cdcc423
+  - path: *a767fa2f875
+    symbol: MooringLineDesign.check_mbl
+    line: 423
+    kind: function
+    what: *a9d1f1e5dea
+    signals: *a9f5c42b015
+    relation: independent
+    module: *a5c14e1c861
+    file_sha256: 376e8240da8e81200a3db1db6f6c00d7823772b3b36e19883a9ff917aa496ad0
+    body_sha256: 937714e41904fdaec3f93edc004b1bf9507b7441673bac801b2a03f555a6953c
+  - path: *a767fa2f875
+    symbol: MooringLineDesign.check_mbl_with_safety_factor
+    line: 540
+    kind: function
+    what: *a9d1f1e5dea
+    signals: *a9f5c42b015
+    relation: independent
+    module: *a5c14e1c861
+    file_sha256: 376e8240da8e81200a3db1db6f6c00d7823772b3b36e19883a9ff917aa496ad0
+    body_sha256: cad1c24fb29b7e85fa94d425cb17ba77452f53361fd0b6af23b76d52c378b605
+rejected_candidates.124: |
+  - path: *a767fa2f875
+    symbol: CatenaryResult
+    line: 244
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a767fa2f875
+    symbol: solve_catenary
+    line: 261
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+  - path: *a767fa2f875
+    symbol: *aea8dd123f2
+    line: 403
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+rejected_candidates.949: |
+  - path: *a767fa2f875
+    symbol: _load_synthetic_rope_material_library
+    line: 161
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1110: |
+  - path: *a767fa2f875
+    symbol: solve_catenary
+    line: 261
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a767fa2f875
+    symbol: MooringLineDesign._resolve_sf_for_condition
+    line: 439
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

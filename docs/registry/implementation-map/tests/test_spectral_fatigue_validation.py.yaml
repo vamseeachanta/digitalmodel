@@ -1,0 +1,16 @@
+rejected_candidates.238: |
+  - path: *aa019665408
+    symbol: TestSNCurveDNVReference
+    line: 49
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *aa019665408
+    symbol: TestMinersDamage
+    line: 134
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *aa019665408
+    symbol: TestSpectralFatigue
+    line: 232
+    reason: *a0957e52299
+    families: [*a71442a175b, wave-spectra]

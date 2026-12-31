@@ -1,0 +1,42 @@
+orcaflex-text-model-writers.20: |
+  - path: src/digitalmodel/parametric/query.py
+    symbol: _write_result
+    line: 663
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: parametric/query.py
+    file_sha256: b3fde593d05ae72f76afee6a1970af70aec35413d63b64233009aa6447a180e7
+    body_sha256: efc68fe20aadd207789413a655319678a630ab0c101e261b6e7c095624af3880
+rejected_candidates.626: |
+  - path: src/digitalmodel/parametric/query.py
+    symbol: _unvalidated
+    line: 203
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.927: |
+  - path: src/digitalmodel/parametric/query.py
+    symbol: _utilisation_result
+    line: 396
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/parametric/query.py
+    symbol: _handle_utilisation
+    line: 417
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1307: |
+  - path: src/digitalmodel/parametric/query.py
+    symbol: _handle_capacity_demand
+    line: 450
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

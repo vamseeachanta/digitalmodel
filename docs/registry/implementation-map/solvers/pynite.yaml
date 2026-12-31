@@ -1,0 +1,22 @@
+rejected_candidates.1134: |
+  - path: src/digitalmodel/solvers/pynite/frame_chain.py
+    symbol: solve_frame
+    line: 195
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/pynite/mesh_chain.py
+    symbol: solve_frame_mesh
+    line: 57
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/pynite/portal_benchmark.py
+    symbol: solve_pynite
+    line: 49
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

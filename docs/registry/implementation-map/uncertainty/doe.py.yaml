@@ -1,0 +1,8 @@
+rejected_candidates.686: |
+  - path: src/digitalmodel/uncertainty/doe.py
+    symbol: _validate_priors
+    line: 9
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,9 @@
+rejected_candidates.116: |
+  - path: &a78952b4484 src/digitalmodel/materials/database.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: *a78952b4484
+    symbol:
+    reason: *a060311478d
+    families: [*a71442a175b]

@@ -1,0 +1,47 @@
+cathodic-protection-calculations.38: |
+  - path: *ab109aa6b5d
+    symbol: reference_arrangements
+    line: 167
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: &a118e49b97a cathodic_protection/report_reference.py
+    file_sha256: 39fe7d6605ac0e4980f3127b48c6768a0b6ac9456c9bcf5b47159b6a0bb663dc
+    body_sha256: 177f9d5aa0ad01b5628a4a133465553d7c05375b71f828c36f697122091d24eb
+  - path: *ab109aa6b5d
+    symbol: reference_checks
+    line: 184
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a118e49b97a
+    file_sha256: 39fe7d6605ac0e4980f3127b48c6768a0b6ac9456c9bcf5b47159b6a0bb663dc
+    delegates_to: *a42876f2847
+    body_sha256: 5c88c8ed6753a5ad2b6764ce2681d10e9f87286b49a8c51dafa4663809ee697e
+  - path: *ab109aa6b5d
+    symbol: reference_sections
+    line: 213
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a118e49b97a
+    file_sha256: 39fe7d6605ac0e4980f3127b48c6768a0b6ac9456c9bcf5b47159b6a0bb663dc
+    delegates_to:
+    - {path: &abace7a18e8 src/digitalmodel/cathodic_protection/report_adapters.py, symbol: &aa0cb1ab6d6 _verification_presentation}
+    - *a70be09943d
+    - {path: *ab109aa6b5d, symbol: reference_basis}
+    - &a51a879e7af {path: *ab109aa6b5d, symbol: reference_checks}
+    body_sha256: 57179074719f0b2d46044b82dae62db41f6c0d2d17a277bbf87cef0348937733
+  - path: *ab109aa6b5d
+    symbol: reference_basis
+    line: 274
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a118e49b97a
+    file_sha256: 39fe7d6605ac0e4980f3127b48c6768a0b6ac9456c9bcf5b47159b6a0bb663dc
+    body_sha256: 7cb27fbc3837f6317710c199745f78645c28eaaca6a24be57db38767afecb4e8

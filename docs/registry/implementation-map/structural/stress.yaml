@@ -1,0 +1,72 @@
+rejected_candidates.668: |
+  - path: src/digitalmodel/structural/stress/material_curve.py
+    symbol: _validate_number
+    line: 53
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/stress/stress_strain.py
+    symbol: MaterialProperties.validate
+    line: 59
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/stress/stress_strain.py
+    symbol: StressStrainPoint.validate
+    line: 77
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/stress/stress_strain.py
+    symbol: StressStrainCurve.validate
+    line: 96
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/stress/vm_stress.py
+    symbol: StressState.validate
+    line: 37
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/stress/vm_stress.py
+    symbol: LoadingCondition.validate
+    line: 59
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/stress/vm_stress.py
+    symbol: PipeGeometry.validate
+    line: 82
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/stress/vm_stress.py
+    symbol: MaterialProperties.validate
+    line: 139
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1147: |
+  - path: src/digitalmodel/structural/stress/nonlinear.py
+    symbol: NonlinearStressAnalyzer.solve_incremental_plasticity
+    line: 359
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/stress/nonlinear.py
+    symbol: solve_nonlinear_stress
+    line: 700
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

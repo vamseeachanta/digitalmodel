@@ -1,0 +1,8 @@
+rejected_candidates.1375: |
+  - path: src/digitalmodel/asset_integrity/riser_joint_ffs.py
+    symbol: acceptable_water_depth_ft
+    line: 308
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

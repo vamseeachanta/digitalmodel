@@ -1,0 +1,72 @@
+rejected_candidates.529: |
+  - path: src/digitalmodel/contract_validation/riser_exact_semantics.py
+    symbol: validate_approved_fingerprints
+    line: 198
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_exact_semantics.py
+    symbol: validate_assurance_surface
+    line: 221
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_exact_semantics.py
+    symbol: validate_host_extension_surface
+    line: 228
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_exact_semantics.py
+    symbol: _validate_derivations
+    line: 246
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_exact_semantics.py
+    symbol: _validate_nested_refs
+    line: 268
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_exact_semantics.py
+    symbol: _validate_route_semantics
+    line: 306
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_exact_semantics.py
+    symbol: _validate_normalized_handoffs
+    line: 325
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_exact_semantics.py
+    symbol: _validate_constants
+    line: 344
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_exact_semantics.py
+    symbol: validate_exact_semantics
+    line: 360
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1033: |
+  - path: src/digitalmodel/contract_validation/riser_exact_semantics.py
+    symbol: _resolve
+    line: 235
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

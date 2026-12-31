@@ -1,0 +1,37 @@
+rejected_candidates.1258: |
+  - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
+    symbol: ForcedRollDataError
+    line: 48
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
+    symbol: ForcedRollCoefficients
+    line: 52
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
+    symbol: forced_roll_coefficients
+    line: 90
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
+    symbol: ForcedRollCase
+    line: 219
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1387: |
+  - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
+    symbol: ForcedRollCase.omega
+    line: 246
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

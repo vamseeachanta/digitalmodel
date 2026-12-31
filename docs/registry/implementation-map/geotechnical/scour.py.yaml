@@ -1,0 +1,88 @@
+scour.0: |
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: critical_sediment_motion
+    line: 122
+    kind: function
+    what: Converts explicit noncohesive thresholds into shear and friction-velocity thresholds; does not predict scour.
+    relation: independent
+    module: geotechnical/scour.py
+    file_sha256: 215c2c2552c74800daa9a9928e97b7dcc0208bb7e709c8b6ae65b13ce6344601
+    body_sha256: 8b0c16e6d48a65e1bdffb1dcd58a980f4b188393b237bc443dab24a3327439fa
+    signals: []
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: pipeline_scour_depth
+    line: 269
+    kind: function
+    what: Evaluates the existing pipeline equilibrium-scour screen with burial adjustment.
+    relation: independent
+    module: geotechnical/scour.py
+    file_sha256: 215c2c2552c74800daa9a9928e97b7dcc0208bb7e709c8b6ae65b13ce6344601
+    body_sha256: 1bf213b9c30794e1ca0443beff3634d57cff48e772a393106075d2e35e731127
+    signals: []
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: monopile_scour_depth
+    line: 334
+    kind: function
+    what: Evaluates the existing monopile equilibrium-scour screen.
+    relation: independent
+    module: geotechnical/scour.py
+    file_sha256: 215c2c2552c74800daa9a9928e97b7dcc0208bb7e709c8b6ae65b13ce6344601
+    body_sha256: f6664d99cbb93559738abcfafd0a61f26ee7991b0aaf38882c460a32586621ae
+    signals: []
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: monopile_scour_depth_hec18
+    line: 371
+    kind: function
+    what: Screens maximum local scour at a single circular pier using HEC-18; marine use is limited to steady-current screening.
+    relation: independent
+    module: geotechnical/scour.py
+    file_sha256: 215c2c2552c74800daa9a9928e97b7dcc0208bb7e709c8b6ae65b13ce6344601
+    body_sha256: df0296cca7b04b21e71749f8545e46039bac18c6ad345bfe7898915dea7dc351
+    signals: []
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: rock_armour_thickness
+    line: 450
+    kind: function
+    what: Evaluates the existing simplified rock-armour thickness screen.
+    relation: independent
+    module: geotechnical/scour.py
+    file_sha256: 215c2c2552c74800daa9a9928e97b7dcc0208bb7e709c8b6ae65b13ce6344601
+    body_sha256: e4845f9e5d77acce8d253d4d1ec3ea4a73e6a556d87492c9310668a597e9e4c4
+    signals: []
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: post_scour_vertical_stress_kpa
+    line: 520
+    kind: function
+    what: Vertical effective stress at the pile face below general scour or a conical local scour hole (Boussinesq surcharge); does not predict scour depth.
+    relation: independent
+    module: geotechnical/scour.py
+    file_sha256: 215c2c2552c74800daa9a9928e97b7dcc0208bb7e709c8b6ae65b13ce6344601
+    body_sha256: 53f02d39c8d410d079e63c8f21545e346a8e4e8b0f57afbafb2c8002a5a2918c
+    signals: []
+rejected_candidates.262: |
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: PipelineScourResult
+    line: 34
+    families:
+    - scour
+    reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: MonopileScourResult
+    line: 50
+    families:
+    - scour
+    reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: Hec18ScourResult
+    line: 84
+    families:
+    - scour
+    reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
+rejected_candidates.797: |
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: critical_current_velocity
+    line: 211
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

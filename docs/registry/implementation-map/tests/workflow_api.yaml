@@ -1,0 +1,5 @@
+rejected_candidates.245: |
+  - path: tests/workflow_api/test_run_workflow_viv_screening.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013

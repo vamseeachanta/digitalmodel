@@ -1,0 +1,13 @@
+rejected_candidates.187: |
+  - path: tests/engineering_validation/pipe_sizing/run_validation_suite.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: tests/engineering_validation/pipe_sizing/test_formula_validation.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: tests/engineering_validation/pipe_sizing/test_industry_standards.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]

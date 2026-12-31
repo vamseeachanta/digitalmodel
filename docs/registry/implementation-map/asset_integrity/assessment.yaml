@@ -1,0 +1,37 @@
+rejected_candidates.490: |
+  - path: src/digitalmodel/asset_integrity/assessment/fe_crack_screen.py
+    symbol: _validate
+    line: 49
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/asset_integrity/assessment/ffs_decision.py
+    symbol: _validate_criteria
+    line: 516
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/asset_integrity/assessment/grid_parser.py
+    symbol: GridParser.validate_readings
+    line: 130
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.776: |
+  - path: src/digitalmodel/asset_integrity/assessment/fe_crack_growth.py
+    symbol: _segment_cycles
+    line: 87
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/asset_integrity/assessment/fe_crack_screen.py
+    symbol: report_html.cycles
+    line: 270
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

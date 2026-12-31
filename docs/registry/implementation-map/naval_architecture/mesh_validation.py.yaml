@@ -1,0 +1,15 @@
+rejected_candidates.606: |
+  - path: src/digitalmodel/naval_architecture/mesh_validation.py
+    symbol: _validate_arrays
+    line: 82
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/mesh_validation.py
+    symbol: _validate_geometry
+    line: 112
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

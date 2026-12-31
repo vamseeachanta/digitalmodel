@@ -1,0 +1,3175 @@
+catenary-mooring-line-statics.2: |
+  - path: scripts/examples/pyvista_3d_evaluation.py
+    symbol: demo_spline_pipe
+    line: 111
+    kind: function
+    what: *a072da784e4
+    signals: &a345cf3fd76 [*a9c577fe4e3]
+    relation: example
+    module: scripts
+    file_sha256: 87deee988852b68fc35ed87dbf33f3fe92191cccb0b376ad739caa572d14509a
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/examples/pyvista_3d_evaluation.py:L111-L147'}
+    body_sha256: 04d2dec86cad0996ebc1d140f53676fe24e67c3a5b3ab7782a4209f34ebd0f6d
+  - path: &a7a95f86382 scripts/orcaflex/check_generic_scr_slwr.py
+    symbol: general_arc
+    line: 58
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: scripts
+    file_sha256: 1fee8bc5050579a5009434d7acf7ed13b9bf2db0338a0eb6024baf88b9524e65
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'scripts/orcaflex/check_generic_scr_slwr.py:L58-L75'
+    body_sha256: 1b31e6a1261b34e3c604970417ebbc9c821bb2d7c0538d3b05ae3c17693d8bef
+  - path: *a7a95f86382
+    symbol: scr_reference
+    line: 78
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: scripts
+    file_sha256: 1fee8bc5050579a5009434d7acf7ed13b9bf2db0338a0eb6024baf88b9524e65
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'scripts/orcaflex/check_generic_scr_slwr.py:L78-L101'
+    delegates_to: &a7053618281
+    - {path: *a7a95f86382, symbol: general_arc}
+    body_sha256: e52498280e16ca056259aabd0df441094b62d49de110820518ae5c563541c8b4
+  - path: *a7a95f86382
+    symbol: slwr_reference
+    line: 373
+    kind: function
+    what: *a072da784e4
+    signals: &a6f822e7711 [*a9c577fe4e3, *a8dca2d8f65]
+    relation: independent
+    module: scripts
+    file_sha256: 1fee8bc5050579a5009434d7acf7ed13b9bf2db0338a0eb6024baf88b9524e65
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'scripts/orcaflex/check_generic_scr_slwr.py:L373-L415'
+    delegates_to: *a7053618281
+    body_sha256: d3243152c633e6f352eb71aae0df62704c83848862d3e2dfbd2f39fcb196c0b9
+  - path: &ade342fe1f3 scripts/orcaflex/prepare_slay_campaign.py
+    symbol: catenary
+    line: 27
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: scripts
+    file_sha256: 5da62955c0f15b691eb83107b6502864c9f6e39f0302e77dfeee9bcc717bd961
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/orcaflex/prepare_slay_campaign.py:L27-L51'}
+    body_sha256: 58339654fc8a87f90a1fb50328559badd50997139e3b2d85cabfb4f3116d4565
+  - path: scripts/python/digitalmodel/analysis/catenary_equation.py
+    symbol: catenaryEquation
+    line: 5
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: scripts
+    file_sha256: 847dd77785fa3a914e50ebd2892a8a1b5efa41dd941f2a0d7f9ca59f6c00a19d
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'scripts/python/digitalmodel/analysis/catenary_equation.py:L5-L73'
+    body_sha256: 634382c4f61c418607539b24aa7b7e8ad5bb47a4af01f89d04591ad720c6e6db
+  - path: &a2ae037e56d scripts/python/digitalmodel/analysis/catenary_solver.py
+    symbol: catenary_curve
+    line: 8
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: scripts
+    file_sha256: 45049897964301755ae1774489aa1f324f598da514cc6aef3828df2fef3defa1
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/catenary_solver.py:L8-L10'}
+    body_sha256: 6a2892e73bc544287e18d80e6da8141d8f01a5e48a644ffe571908b53709855e
+  - path: *a2ae037e56d
+    symbol: catenary_derivative
+    line: 12
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: scripts
+    file_sha256: 45049897964301755ae1774489aa1f324f598da514cc6aef3828df2fef3defa1
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/catenary_solver.py:L12-L14'}
+    body_sha256: b2da758ea99e26c0db38375cb711be35b98a99df8074ac96cb4e1723272b1600
+  - path: *a2ae037e56d
+    symbol: arc_length.integrand
+    line: 18
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: scripts
+    file_sha256: 45049897964301755ae1774489aa1f324f598da514cc6aef3828df2fef3defa1
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/catenary_solver.py:L18-L19'}
+    body_sha256: 826c240b5af236324a2073fd55c475a84a7a2ca9a9f04b5cca0185b7e80d3a55
+  - path: *a2ae037e56d
+    symbol:
+    line: 102
+    kind: script
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: scripts
+    file_sha256: 45049897964301755ae1774489aa1f324f598da514cc6aef3828df2fef3defa1
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/catenary_solver.py:L102-L142'}
+  - path: scripts/python/digitalmodel/analysis/simple_catenary_equation.py
+    symbol: catenary
+    line: 6
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: scripts
+    file_sha256: f57cdb053e06b49b0526c65f8c854db77e218d3ef50706762861a0d38656f3b2
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/simple_catenary_equation.py:L6-L17'}
+    body_sha256: 73eb0d77d63a1506dd823cbc18b0b1ed0a7a6d05ee0efc71e74fe89d42233b27
+  - path: &aad8a24f6d8 scripts/python/digitalmodel/analysis/simple_catenary_x1y1_x2y2.py
+    symbol: catenary
+    line: 7
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: scripts
+    file_sha256: 9bb531f345f16e52d9f615def6944302d5a1a2ace8eb165a89727720af6c51ea
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/simple_catenary_x1y1_x2y2.py:L7-L10'}
+    body_sha256: a16f6654f2935ae3be0cee0604c9cd701c55c2704ca026bf35a9fb1f599f7e6c
+  - path: *aad8a24f6d8
+    symbol: solve_catenary
+    line: 13
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: scripts
+    file_sha256: 9bb531f345f16e52d9f615def6944302d5a1a2ace8eb165a89727720af6c51ea
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/simple_catenary_x1y1_x2y2.py:L13-L52'}
+    body_sha256: 3430bd609c07992851aacd7662f8b18a3ebaab704eccb840929ec86697dcd869
+  - path: &a872e34679a scripts/python/digitalmodel/legacy/generate_integration_charts.py
+    symbol:
+    line: 40
+    kind: script
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: scripts
+    file_sha256: 3f37a90c39962c279566df7cea1b6e427478012d53ebe5a77d47d234333eeaf4
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/legacy/generate_integration_charts.py:L40-L1439'}
+  - path: &aa85019dee3 scripts/python/digitalmodel/legacy/profile_marine_modules.py
+    symbol: &a66e93313ed PerformanceProfiler.profile_catenary_solver
+    line: 263
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: scripts
+    file_sha256: f6bc2e8475b5e207f0a3e4213e5ec5e1ffea3f211bf6605dc351145801d26039
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/legacy/profile_marine_modules.py:L263-L332'}
+    body_sha256: 0a7f752dd902df1a6a0b10723c0385d0aebcfa9019884eed512239f5f26e0f42
+  - path: &a4b6c9f603c scripts/python/digitalmodel/legacy/validate_catenary_solver.py
+    symbol: demonstrate_usage
+    line: 118
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: scripts
+    file_sha256: 0288053b7755f97621e04810438278c00f00f4611e88e02c883999b00cca3948
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/legacy/validate_catenary_solver.py:L118-L162'}
+    body_sha256: 21967956032941fc55ca471120c641027bab1eaa696fba6a876b8e5a407126b8
+  - path: &a48dfc8a2ba scripts/update_baltic_moorings_10m_catenary.py
+    symbol: calculate_catenary_anchor_position
+    line: 57
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: scripts
+    file_sha256: a12e0b9a8affef24b9cb13f6c47f992ea331b96bf65864c87317d87396633e02
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'scripts/update_baltic_moorings_10m_catenary.py:L57-L108'
+    body_sha256: f5ee0a76e9d5888ad69a516e14064f1a9a9e429a4c212af4d98943d8210bff87
+effective-tension-riser-stack-up.2: |
+  - path: &a6b9577b6dc scripts/capabilities/build_wall_thickness_3d.py
+    symbol:
+    line: 36
+    kind: script
+    what: *a4cbd82cf2b
+    signals: &a323f369cf7 [*a06ea121aab, *a230d22ae0d, *a4a32478c10]
+    relation: independent
+    module: scripts
+    file_sha256: d28b573cdd61285b089024ec48ef39c3c545f9bdba7b8d5bda4cc7c6ce6bca88
+  - path: *a6b9577b6dc
+    symbol: _analyze_point
+    line: 235
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: independent
+    module: scripts
+    file_sha256: d28b573cdd61285b089024ec48ef39c3c545f9bdba7b8d5bda4cc7c6ce6bca88
+    body_sha256: 563e00f8d12d8dbd1c613b737a175a7144ddc18e2d9f69e1b5d6b3f0a4e6c345
+  - path: *a6b9577b6dc
+    symbol: build_study
+    line: 288
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: wrapper
+    module: scripts
+    file_sha256: d28b573cdd61285b089024ec48ef39c3c545f9bdba7b8d5bda4cc7c6ce6bca88
+    delegates_to:
+    - {path: *a6b9577b6dc, symbol: _analyze_point}
+    body_sha256: e0b1abbbb40b759980f183c646afca468eb0f0d93e0b32f7d1f8c800f1dc84a3
+  - path: &abebaac6e0b scripts/capabilities/build_wall_thickness_3d_page.py
+    symbol: _axes
+    line: 38
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: scripts
+    file_sha256: d2949451a7cc3e2179f5dbb425a5cf3f8f89ff53a552376c71dc228d808f8934
+    body_sha256: 2b05bfbf9677debd2074524f56ad67237bcceb9752f95afaca7e90172a4022ac
+  - path: *abebaac6e0b
+    symbol: _pack_rows
+    line: 132
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: scripts
+    file_sha256: d2949451a7cc3e2179f5dbb425a5cf3f8f89ff53a552376c71dc228d808f8934
+    body_sha256: e1c9926a93b7b81db1cb1cac6bb4a2c81a7e15e31639905d9334ac9e073f8146
+  - path: scripts/capabilities/build_wall_thickness_explorer.py
+    symbol: _run
+    line: 48
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: independent
+    module: scripts
+    file_sha256: c5c4468f5321a5976af9a21263df505f6b551c68815b6177e20fbbaaa44f73f2
+    body_sha256: d5c0a9fdfb33412391fe44ac7f1e9695560214b9d4b2489721bc7dfdbbfe82a1
+  - path: *a7a95f86382
+    symbol: metrics
+    line: 38
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: scripts
+    file_sha256: 1fee8bc5050579a5009434d7acf7ed13b9bf2db0338a0eb6024baf88b9524e65
+    body_sha256: 110c86957a7de1f9e2c4cb2f44e85c0e8f6b4306cab87ebf07c986551319c316
+  - path: *a7a95f86382
+    symbol: calculate
+    line: 418
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: scripts
+    file_sha256: 1fee8bc5050579a5009434d7acf7ed13b9bf2db0338a0eb6024baf88b9524e65
+    body_sha256: 588d3f6994bf12b2e87907966d0ce128474dd5b518fd1fcfc41cd96621ebfa21
+  - path: *ade342fe1f3
+    symbol: catenary
+    line: 27
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: scripts
+    file_sha256: 5da62955c0f15b691eb83107b6502864c9f6e39f0302e77dfeee9bcc717bd961
+    body_sha256: 58339654fc8a87f90a1fb50328559badd50997139e3b2d85cabfb4f3116d4565
+  - path: *ade342fe1f3
+    symbol: case_spec
+    line: 69
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: scripts
+    file_sha256: 5da62955c0f15b691eb83107b6502864c9f6e39f0302e77dfeee9bcc717bd961
+    body_sha256: 300533f0a2cb311f7a2b62d4dc3bd14793d3e0fdca785a34c9468bb40aa13e41
+  - path: *ade342fe1f3
+    symbol: prepare_case
+    line: 99
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: scripts
+    file_sha256: 5da62955c0f15b691eb83107b6502864c9f6e39f0302e77dfeee9bcc717bd961
+    delegates_to:
+    - &a93bd3139db {path: *ade342fe1f3, symbol: case_spec}
+    - &a0de786341d {path: *ade342fe1f3, symbol: catenary}
+    body_sha256: c97fac8d402afa3663c1da0cc9f47ba671f6e29016ada925ef8bd2aa2a67cd22
+  - path: *ade342fe1f3
+    symbol: prepare
+    line: 125
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: scripts
+    file_sha256: 5da62955c0f15b691eb83107b6502864c9f6e39f0302e77dfeee9bcc717bd961
+    delegates_to:
+    - *a93bd3139db
+    - *a0de786341d
+    - &ab2b5a16d9c {path: *ade342fe1f3, symbol: prepare_case}
+    body_sha256: a948412c55fe73d4250898d08af140b7fd63e0f29305f7b20fc9c03030bf32a8
+  - path: scripts/parametric/build_orcaflex_library.py
+    symbol: main
+    line: 39
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: scripts
+    file_sha256: dd8ed33d3910a6927afe451baae5f4cc10a4b719c71ab08f2d97a3c2359201ad
+    body_sha256: 1409c03884d06fc17a706574803c6608318fe0a7e0d70cd6c650264e6d95ddca
+  - path: scripts/python/digitalmodel/analysis/APIST2RD_Methods.py
+    symbol: APISTD2RDCalculation
+    line: 6
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: scripts
+    file_sha256: 495bed1722e38d01fbd49b3f38244b3b66c5ccdbb900763172f07b47754b09af
+    body_sha256: 12734d32b3dddd8a20a5fa4fea9ec19abc5e5c0d52b5112119b4dd532f40d285
+  - path: &a84a96a14d5 scripts/python/digitalmodel/analysis/RigidPipe.py
+    symbol: &a4bf0cbdc7a DNVOSF101Pipe.localBucklingCombinedLoadingLoadControlled
+    line: 207
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: scripts
+    file_sha256: 081d04e91d2bb90e1530022d050a73bc99ee597874336e296be37200cc89a8ac
+    body_sha256: c15a13cf55def992b620e2bbe2f6c26a8ac445490474e61f15d4394471af47e6
+  - path: &a47f55528a3 scripts/python/digitalmodel/analysis/RiserStackup.py
+    symbol: StackUpDiagram
+    line: 26
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: scripts
+    file_sha256: 5affaa9f4a9f0352aedcc06939b9e4aa681014f646198a353b5fd5c09d916da6
+    body_sha256: 50edc3a90b2d5b3daa33b1a9381a0db37096f8b78f857fb0bac6eb6efe423262
+  - path: scripts/python/digitalmodel/analysis/StackUp_3000Ft.py
+    symbol: main
+    line: 10
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: scripts
+    file_sha256: 22bb09fc2b4ab5efe68f1babc6e217aaf709af2592ef8e67cea3678511b79b27
+    body_sha256: 00237bf0ab92bdeb78423e19ad9c8c4d050972b6b5a3897e1d25f641c7bae6aa
+  - path: scripts/python/digitalmodel/analysis/StackUp_9500Ft.py
+    symbol: main
+    line: 10
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: scripts
+    file_sha256: 35113a5dd247d60595c1b39b89211c3be1e7f40b86fffd42759b5a027e6a0b95
+    body_sha256: e766721e1cbc080fdf895bf0f53a64cab74a4489d18a70ba28d6c360d9bba9ea
+  - path: &aaee15cdc08 scripts/reporting/build_riser_pipe_comparison.py
+    symbol: evaluate
+    line: 54
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: caller
+    module: scripts
+    file_sha256: fcbcb44c7d580a83e70fd0c336bd45343403c3e3e475f22d896df95daf3ca8e3
+    delegates_to:
+    - {path: *aaee15cdc08, symbol: _validate}
+    body_sha256: e2f82b8cba052c9e2522d3463fef461782b06812d1df7f7ac94d1d5f454a2deb
+  - path: *aaee15cdc08
+    symbol: _validate
+    line: 128
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: independent
+    module: scripts
+    file_sha256: fcbcb44c7d580a83e70fd0c336bd45343403c3e3e475f22d896df95daf3ca8e3
+    body_sha256: f8ccda583188c91ee45d61a73d678a683058ef56d5f05631bf307748d6893395
+  - path: *aaee15cdc08
+    symbol: numeric_values
+    line: 213
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: independent
+    module: scripts
+    file_sha256: fcbcb44c7d580a83e70fd0c336bd45343403c3e3e475f22d896df95daf3ca8e3
+    body_sha256: 8333cca1d0ff3519feac8a530bfe6ba646bd03db1462769a222050d2dab515e6
+  - path: *aaee15cdc08
+    symbol: _input_table
+    line: 306
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: independent
+    module: scripts
+    file_sha256: fcbcb44c7d580a83e70fd0c336bd45343403c3e3e475f22d896df95daf3ca8e3
+    body_sha256: 1f0f9f300bbb2a4f2db586c780112902c28405ce1f22927c54474bd681c45f75
+  - path: &a2be10eb7b6 scripts/riser_database/build_tables.py
+    symbol:
+    line: 24
+    kind: script
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: scripts
+    file_sha256: 862ff0b33acbe7123a53a75d942b738baed3f7573991e892b50f5929b318a707
+orcaflex-text-model-writers.2: |
+  - path: scripts/audit_spec_library.py
+    symbol: write_audit_yaml
+    line: 241
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 4b78eb981be8181a63a9051a270cf03594f23aaf84eff254176246d498dc8e72
+    body_sha256: 021ccffb55ef38ee98ead457c9343fe28732b316038affc5a7f6bec0648eb98f
+  - path: scripts/benchmark/generate_owd_ymls.py
+    symbol: generate_yml
+    line: 48
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 49f8483d6936371f3de1f0fec307a5e0b714b1d2be3dc3ea9d0f913595f66f5e
+    body_sha256: 2bf77604f82e553bc75ae1f0cdf410d3ecdaa073769798bf8d25df28373c839c
+  - path: &a9699a454b3 scripts/benchmark/run_spar_benchmark.py
+    symbol: main
+    line: 155
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 4894c9f1115ee0bf1d88bba6e8c44f133442bc6fbd0285eca9d06ee9a410d052
+    body_sha256: 385e51cbd60b844ffe97ed9e87c77121729571ef8d0f6e194d28b68f71f368a0
+  - path: &ab5e368d5cf scripts/benchmark/solve_owd_extract.py
+    symbol: solve_and_extract
+    line: 116
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: df012c8dd2361fd38e6dc282a5daf8826ef7c319266f5e25f7056b6ee6037089
+    body_sha256: ca162bdb94813017454487c65d3492d104e086147bfcd42227c7aff5ef3fa79e
+  - path: &a5da3b521c7 scripts/benchmark/validate_owd_vs_spec.py
+    symbol: solve_owd
+    line: 426
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 6f5dc20832a538d1fa13d4c0547312541ea47fa28e13aa911d1b4cf017ddc978
+    body_sha256: 99aae22a06d6319c7d50061c232e04b4786cb4d84caf6c5085765c74b3109ac3
+  - path: *a5da3b521c7
+    symbol: solve_spec
+    line: 546
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 6f5dc20832a538d1fa13d4c0547312541ea47fa28e13aa911d1b4cf017ddc978
+    delegates_to:
+    - &aea2a2bcf9d {path: *a5da3b521c7, symbol: _solve_spec_via_orcfxapi}
+    body_sha256: 9a4b0f19b7293d896c4eff70b85ff1e660776a912ffbbe5acbf0419e1adbbea7
+  - path: *a5da3b521c7
+    symbol: _solve_spec_via_orcfxapi
+    line: 660
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 6f5dc20832a538d1fa13d4c0547312541ea47fa28e13aa911d1b4cf017ddc978
+    body_sha256: 4b7a320972243c828bcc58690a1dd814a7c167b28f3abd21e4ec589bab283ffb
+  - path: &a74aca52b87 scripts/benchmark_model_library.py
+    symbol:
+    line: 26
+    kind: script
+    what: *ae08252f3a6
+    signals: &a509c5dfbb2 [*af2adc26229, *a2dcc795b8e]
+    relation: independent
+    module: scripts
+    file_sha256: ef5141b25aa8b4d877449afdc2be31d58e71fb9b899c52fd7af81c16688cb306
+  - path: *a74aca52b87
+    symbol: load_and_run
+    line: 330
+    kind: writer
+    what: *ae08252f3a6
+    signals: &a4abe3763d9 [*a2dcc795b8e]
+    relation: independent
+    module: scripts
+    file_sha256: ef5141b25aa8b4d877449afdc2be31d58e71fb9b899c52fd7af81c16688cb306
+    body_sha256: 1419e6d11dda2e2dd35dc5d116f5a10db7861c598e30bbc71fedbb0ed0c80efd
+  - path: *a74aca52b87
+    symbol: run_spec_driven
+    line: 346
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: ef5141b25aa8b4d877449afdc2be31d58e71fb9b899c52fd7af81c16688cb306
+    body_sha256: b29bd441ffab98a15c6ebd62f380204bbb07349000dc0a1997db1ab867a06eb5
+  - path: *a74aca52b87
+    symbol: load_json
+    line: 551
+    kind: writer
+    what: *ae08252f3a6
+    signals: &a2663f1a1f2 [*a31f1b6057b, *a2dcc795b8e]
+    relation: independent
+    module: scripts
+    file_sha256: ef5141b25aa8b4d877449afdc2be31d58e71fb9b899c52fd7af81c16688cb306
+    body_sha256: f29b47192e1681e0081c5f9d902ee378b3dbec5252a19e1aa636179dfaf80bb9
+  - path: *a74aca52b87
+    symbol: _trace
+    line: 645
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: ef5141b25aa8b4d877449afdc2be31d58e71fb9b899c52fd7af81c16688cb306
+    body_sha256: 17a7b48581e26749448f7ab8137fd1f86bf9cf1d67f7a14e60e81fb0cb2c39ef
+  - path: &aeb7756f6c3 scripts/benchmark_riser_library.py
+    symbol: apply_mesh_preset
+    line: 358
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: f284bdd745695f3988f61437dbc6a261aa20b1386afb78583866013819a3835a
+    body_sha256: cb2f39d8fdf513f69b3de4eb56d2d5ba0749f74e84a0859bd09f001cff35d31d
+  - path: *aeb7756f6c3
+    symbol: run_mesh_sensitivity
+    line: 430
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: f284bdd745695f3988f61437dbc6a261aa20b1386afb78583866013819a3835a
+    body_sha256: 168201ef65c7b87712ca91ef5bc31de9cf6ac2cdd46f3c525612228fb7f35fd8
+  - path: *aeb7756f6c3
+    symbol: benchmark_model
+    line: 524
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: f284bdd745695f3988f61437dbc6a261aa20b1386afb78583866013819a3835a
+    delegates_to:
+    - {path: *aeb7756f6c3, symbol: run_mesh_sensitivity}
+    body_sha256: 78664eccc779e6ea15aa6b9e8b668224a0d6ed1f1f85c5c5e6376d132bbf51f2
+  - path: &af20b573888 scripts/build_sme_report.py
+    symbol: make_chart_js
+    line: 70
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: 01f07891b694a32657b7963a2bed8543e7e0dd36b70954b98d6f3ec8919db6f7
+    body_sha256: 305e14579baca2ac4e64f8153a8f1f850fb2543908dd90170ddff2ab5265edb4
+  - path: *af20b573888
+    symbol: make_profile_js
+    line: 105
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: 01f07891b694a32657b7963a2bed8543e7e0dd36b70954b98d6f3ec8919db6f7
+    body_sha256: e8b1623c50a8d80c75a407047e2cb464be1c11682f98b9a6bb060ccff9a725ce
+  - path: scripts/ci/check_include_targets.py
+    symbol: extract_references
+    line: 45
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: scripts
+    file_sha256: 4c14bd0a2731988687fec064cbf6554aa74d8ecd63a558203fd3ff8131867dcb
+    body_sha256: dbb9f2af69ffa70bbb0a4a78c446f0e9e37bde131b9b80ddd0998d6697ddf11c
+  - path: scripts/consolidate_panels.py
+    symbol: _build_manual_entries
+    line: 186
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: 4d8bdfb07ad66e8f08c01d9de7398744d9da785e7106ed24d05f99e5f35ea761
+    body_sha256: 18e6eccbf77942000c70b7dbc9d62162f16d7cc764dd587b19e363fd69432153
+  - path: &a8d9735f1be scripts/convert_orcaflex_to_yml.py
+    symbol: &afdfca826c3 OrcaFlexConverter.convert_file
+    line: 122
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 378a7e8c3eca6a364b3beaee394cf8c7a570408042bca59b0c27d55b1c8f23a3
+    body_sha256: cc443789678b16c69e255c3b9a468cd99d3dedfd3ad6d8baa9c4bde9b31e2c1b
+  - path: scripts/create_flattened_models.py
+    symbol: create_flattened_model_dir
+    line: 19
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: scripts
+    file_sha256: f7e55b13771de07820400a32f1a376ef891a1d8376844c3616b89a00be7e8085
+    body_sha256: 48da67c3da086502b4ca4fc96134783916f04f7c996f9de32a273e378f0a0176
+  - path: &a000201545c scripts/extract_library_validation.py
+    symbol: process_model_dir
+    line: 64
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: scripts
+    file_sha256: 994537a47865e03b02fa7631028493bb1e7a4100b756ad098a8f5bf2df4c8ebf
+    body_sha256: ae6eaaf1f1bb6ca615d8790d2ebbf993f1b224b9e2eb278766aeeae3fa873e85
+  - path: &a1e316c7cc1 scripts/extract_property_inventory.py
+    symbol: _field_to_section_name
+    line: 145
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: e61bf25c41aaf54ee00e2743e4c91b14944998ec38fcbf21d9dbcae0b4ed65b2
+    body_sha256: c71c067e8dbf5098590cd3453ec1f792a57c2f686d9126d21cdc5a945a0cb5c0
+  - path: *a1e316c7cc1
+    symbol: write_yaml
+    line: 273
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: e61bf25c41aaf54ee00e2743e4c91b14944998ec38fcbf21d9dbcae0b4ed65b2
+    body_sha256: c2bada0368863e9840c1ab8ff9a5dd21cf7c24eaa7137140bf3eba0687ce8b83
+  - path: &a8ff0c40d5f scripts/extract_riser_validation.py
+    symbol: main
+    line: 56
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: scripts
+    file_sha256: b82b9a15db604f8f6c9f660967d356abfb762fe208d65d513174bea32ad81c7f
+    body_sha256: b9622a87926c509033c31d7afa89fc70b6b572944133770eb35e63519169d6fd
+  - path: scripts/extract_s7_specs.py
+    symbol: save_spec
+    line: 164
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: ce2e16fa2a2b0d7978ba310e3489427cfa1abee37845006df0faa4b0fbcef2f3
+    body_sha256: d124a95f19cccec8aaf9e3a55729a5c3d53013d99c62534dbd6f7231d5c8844a
+  - path: &adf1a0bdbed scripts/fix_orcaflex_structure.py
+    symbol: create_env_section_wrappers
+    line: 20
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: c09bc8b168b64433f4376cfcbef3cc5c4175b0e8a794df1d063bd0541054a185
+    body_sha256: 35c5cc08ffb08010b2776202aacc51aa9c3e67c3ad53a46e90d1ffbd3aa30d94
+  - path: *adf1a0bdbed
+    symbol: create_fixed_analysis_model
+    line: 39
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: scripts
+    file_sha256: c09bc8b168b64433f4376cfcbef3cc5c4175b0e8a794df1d063bd0541054a185
+    body_sha256: 4571da377682a21322a4a0d26359c624685fd28f636fb1f80e3e3aaa5c68326e
+  - path: *adf1a0bdbed
+    symbol: fix_sections_for_discretised
+    line: 90
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: c09bc8b168b64433f4376cfcbef3cc5c4175b0e8a794df1d063bd0541054a185
+    body_sha256: fc97bea32feff8e9f12f00334751a5f649faa23faf7efadbaf73de23ea923a4d
+  - path: &a604b130d0d scripts/generate_all_specs.py
+    symbol:
+    line: 39
+    kind: script
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: scripts
+    file_sha256: 5c7221c82de965b083521ade97b5b03364a218a825598a7b75b8425887542f05
+  - path: *a604b130d0d
+    symbol: extract_spec
+    line: 230
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 5c7221c82de965b083521ade97b5b03364a218a825598a7b75b8425887542f05
+    body_sha256: 5d118478ccfb42612e006dd6f174a7df40884ef38a6529e1999e3ce18da3a45e
+  - path: *a604b130d0d
+    symbol: save_spec_yml
+    line: 265
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 5c7221c82de965b083521ade97b5b03364a218a825598a7b75b8425887542f05
+    body_sha256: 6c1b415e85651210921599d695a460e2ec00bdb48563cad291c28ebfe1ae79de
+  - path: scripts/generate_analysis_files.py
+    symbol: create_analysis_file
+    line: 21
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: scripts
+    file_sha256: 86c615739d8f75526caed4e83676514da3b28fede0702ad9bbe5855a277f5c55
+    body_sha256: 844cf80823fe4bca91afc8439260a9f441e41e5be6f624432bfea607b3d3da2d
+  - path: &a2a657e1f6f scripts/generate_calm_buoy_project.py
+    symbol: &a822b2e9dc1 CALMBuoyProjectGenerator.generate_orcaflex_modules
+    line: 311
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: a3b9cca3316f3b1d3964ff81c80daa7044960fe82ce3a9b13413c57626be3f61
+    delegates_to:
+    - {path: *a2a657e1f6f, symbol: &abeaa68ace5 CALMBuoyProjectGenerator._apply_module_customizations}
+    - {path: *a2a657e1f6f, symbol: &abbb3929a68 CALMBuoyProjectGenerator._update_base_file_paths}
+    body_sha256: 1f6730b9f6e3091515f0a20d8231ed1b337636060886c9eaea5971df415bbb94
+  - path: *a2a657e1f6f
+    symbol: &a7523d69172 CALMBuoyProjectGenerator._populate_environment_module
+    line: 389
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: a3b9cca3316f3b1d3964ff81c80daa7044960fe82ce3a9b13413c57626be3f61
+    body_sha256: 5ce85251ed395b10fac2b7c2076fc63211de04e46305af76b20f101612fe8b1c
+  - path: *a2a657e1f6f
+    symbol: *abeaa68ace5
+    line: 465
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: a3b9cca3316f3b1d3964ff81c80daa7044960fe82ce3a9b13413c57626be3f61
+    delegates_to:
+    - {path: *a2a657e1f6f, symbol: *a7523d69172}
+    body_sha256: 14135a4bffa19d0a31b12fdeb7febd1e6ba9efc2885abf6476f348065a526554
+  - path: *a2a657e1f6f
+    symbol: *abbb3929a68
+    line: 692
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: a3b9cca3316f3b1d3964ff81c80daa7044960fe82ce3a9b13413c57626be3f61
+    body_sha256: aaef233ca49a4824edd4cb5d5048538c931d4942b1deef1568d7a64b034d5103
+  - path: *a2a657e1f6f
+    symbol: CALMBuoyProjectGenerator.save_updated_config
+    line: 794
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: a3b9cca3316f3b1d3964ff81c80daa7044960fe82ce3a9b13413c57626be3f61
+    body_sha256: 20df4774b498f1193888f11f2c521654de3b1756a909879fa56139660375b400
+  - path: &a92647912d3 scripts/generate_env_files.py
+    symbol: create_wave_file
+    line: 38
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 553141be7f4e102b6811c8ba5517326c688a375fa3f7f758c4789c29956cefa6
+    body_sha256: 5f442edd80c848bc0a5e955fc5095cd24bef0038b0d09ae15fbf432710e49823
+  - path: *a92647912d3
+    symbol: create_current_file
+    line: 79
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 553141be7f4e102b6811c8ba5517326c688a375fa3f7f758c4789c29956cefa6
+    body_sha256: 9e02a19fad3518c1932fbb2cd6c31d5227d61aa097666b03e0261a303405a36c
+  - path: *a92647912d3
+    symbol: create_wind_file
+    line: 108
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 553141be7f4e102b6811c8ba5517326c688a375fa3f7f758c4789c29956cefa6
+    body_sha256: ef670a3fc2c3b669415a79a1ca0c84ec0b3177c1205e58ebff4d680fe5c15a9e
+  - path: &abbffd39b33 scripts/initialize_skill_metadata.py
+    symbol: create_version_metadata_block
+    line: 78
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: 1c742a287029103f6bed53ec36720ec98c96a3b63a99d2f1665eae33fb8a2bd4
+    body_sha256: c089563fcd8cfd787e45192620c7080ef64e9262755d1ac3fe1a148b4b2d763b
+  - path: &a03e0acab84 scripts/inventory/orcaflex_legacy_inventory.py
+    symbol: _report_type
+    line: 28
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: c2d510170609e864f2190ab792ddbc816ab2eb72423cc9d374a0464c3f7bb9d3
+    body_sha256: ab93b816b6ecaca974aa6789f62524ae1be4cd00a49e292a04333947ed82d92b
+  - path: *a03e0acab84
+    symbol: classify
+    line: 118
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: c2d510170609e864f2190ab792ddbc816ab2eb72423cc9d374a0464c3f7bb9d3
+    delegates_to:
+    - {path: *a03e0acab84, symbol: _report_type}
+    body_sha256: da473721cdd78e75ac01b7b0a4fd637a6a19d4d6eb3e2b263fda46da7c07c32b
+  - path: *a03e0acab84
+    symbol: main
+    line: 170
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: scripts
+    file_sha256: c2d510170609e864f2190ab792ddbc816ab2eb72423cc9d374a0464c3f7bb9d3
+    delegates_to:
+    - {path: *a03e0acab84, symbol: classify}
+    body_sha256: e4d7f6c23bab3eb66bfb31c4028797e2525099b7808f14412127e52ea4bea524
+  - path: &a3a1e3b8e47 scripts/maintenance/archive_candidates.py
+    symbol:
+    line: 32
+    kind: script
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: scripts
+    file_sha256: 36ad74c24da920053143cbf5b6290613f07155f55ea7a635f7180f736cbac610
+  - path: *a3a1e3b8e47
+    symbol: main
+    line: 671
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: 36ad74c24da920053143cbf5b6290613f07155f55ea7a635f7180f736cbac610
+    body_sha256: f1e7ca37c73213aafe0afcbbc3bd06b1ca8e91a4dbf7847cb2d85a64716e47c7
+  - path: &adf7e97846f scripts/mesh_sensitivity_riser.py
+    symbol: apply_mesh_preset
+    line: 101
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: 411d0aef730852d7d3c8381bc42c3e7730738af508004585c682cf5ba5412641
+    body_sha256: ad251739489c98abd324a44414cf74eaad3adcb60a42a84224cc652e747ae168
+  - path: *a7a95f86382
+    symbol: scr_reference
+    line: 78
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: 1fee8bc5050579a5009434d7acf7ed13b9bf2db0338a0eb6024baf88b9524e65
+    body_sha256: e52498280e16ca056259aabd0df441094b62d49de110820518ae5c563541c8b4
+  - path: *a7a95f86382
+    symbol: slwr_reference
+    line: 373
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: 1fee8bc5050579a5009434d7acf7ed13b9bf2db0338a0eb6024baf88b9524e65
+    body_sha256: d3243152c633e6f352eb71aae0df62704c83848862d3e2dfbd2f39fcb196c0b9
+  - path: *a7a95f86382
+    symbol: calculate
+    line: 418
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: 1fee8bc5050579a5009434d7acf7ed13b9bf2db0338a0eb6024baf88b9524e65
+    delegates_to:
+    - {path: *a7a95f86382, symbol: scr_reference}
+    - {path: *a7a95f86382, symbol: slwr_reference}
+    body_sha256: 588d3f6994bf12b2e87907966d0ce128474dd5b518fd1fcfc41cd96621ebfa21
+  - path: *ade342fe1f3
+    symbol: case_spec
+    line: 69
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 5da62955c0f15b691eb83107b6502864c9f6e39f0302e77dfeee9bcc717bd961
+    body_sha256: 300533f0a2cb311f7a2b62d4dc3bd14793d3e0fdca785a34c9468bb40aa13e41
+  - path: *ade342fe1f3
+    symbol: prepare_case
+    line: 99
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 5da62955c0f15b691eb83107b6502864c9f6e39f0302e77dfeee9bcc717bd961
+    delegates_to:
+    - *a93bd3139db
+    body_sha256: c97fac8d402afa3663c1da0cc9f47ba671f6e29016ada925ef8bd2aa2a67cd22
+  - path: *ade342fe1f3
+    symbol: prepare
+    line: 125
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 5da62955c0f15b691eb83107b6502864c9f6e39f0302e77dfeee9bcc717bd961
+    delegates_to:
+    - *a93bd3139db
+    - *ab2b5a16d9c
+    body_sha256: a948412c55fe73d4250898d08af140b7fd63e0f29305f7b20fc9c03030bf32a8
+  - path: scripts/prepare_mooring_qualification.py
+    symbol: _generated_sections
+    line: 38
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: scripts
+    file_sha256: d4b3bdf261c1ab8e0ccd8a7e3eea8022c0fe079793eb0d59558b131d0620b5d1
+    body_sha256: 0949e66675b52af3a64dae2810945e26ce10813ddc7478fc45f2344854c8181d
+  - path: scripts/python/digitalmodel/doc_tools/check_structure_creation.py
+    symbol: ContentAnalyzer._categorize_folder
+    line: 309
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: 0faf34a3d496104f787bc1d1f6544b5e0167e2c39ca2e7979b3d01361872f02e
+    body_sha256: 414d81d9124f6486c26de8783a0460351df850000db1df65c81d534e28c15361
+  - path: &a9d1a9b5db7 scripts/python/digitalmodel/doc_tools/frontmatter_generator.py
+    symbol: FrontmatterGenerator.frontmatter_to_yaml
+    line: 380
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 0cb0ab0b0aa881427e574aa54ed74d75a14180e54ac5235bd3514d15778e67a9
+    body_sha256: 29c1d0194b45066cf0b8539fba0acfc8a9ee6ee378f3d1bbb522ceec2e03d8d1
+  - path: &a74d33f8431 scripts/python/digitalmodel/legacy/51_-_SerializationYAMLPart1.py
+    symbol:
+    line: 4
+    kind: script
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 7fe765c7f06878decb92ea96b703388bcd064e3caa705172605f23514f36c16b
+  - path: &a1a69ab12d7 scripts/python/digitalmodel/ocimf/build_coefficient_explorer.py
+    symbol: make_comparison_loaded_vs_ballast_cxc
+    line: 315
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: fb62974b28f12e7602730ec0d53ceeff343db47ca52fabdd1099bc7088d9db5d
+    body_sha256: 90bbe63c622fdf3adf640d9ed78335434634613858b71e1ee608b8ca3cb1617f
+  - path: &aab6bd0896f scripts/python/digitalmodel/orcawave/analyze_tug_30m_1.py
+    symbol: load_config
+    line: 12
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: scripts
+    file_sha256: 0cae4ecfa2688b40b62256270e2d60ea8ba3ee251a4a9aa5e6d292e9da7a3651
+    body_sha256: a4b7b6ff5c946cf50e3167f61efdb73a65d6344bf8cc81ce5aedfbf09b30f776
+  - path: *aab6bd0896f
+    symbol: generate_optimized_config
+    line: 199
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 0cae4ecfa2688b40b62256270e2d60ea8ba3ee251a4a9aa5e6d292e9da7a3651
+    body_sha256: 88306106f9d5bb4748b11cb21d10cb3af60feb58b1e93b163ede2f5bd55788ea
+  - path: scripts/python/digitalmodel/orcawave/create_gdf_consistent.py
+    symbol: create_config_with_gdf
+    line: 345
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: scripts
+    file_sha256: 0bb29d89cab0016ec669783b1b2b457c2495437b625b8b26e409c80f873d8122
+    body_sha256: 23dc9e678e49635989cabdd0132feeac90993745285461a66581ce3c44c48fd8
+  - path: &ad71ee01602 scripts/python/digitalmodel/orcawave/create_working_examples.py
+    symbol: create_simple_vessel_config
+    line: 15
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: scripts
+    file_sha256: ff714349c70c69cd6e0d2708d8b14232b80d0980c1e0ff3965266625a29e5990
+    body_sha256: 5142b8372d6caa4c063a9edd4654d32cf44aa0f04fc968daeca311139d87f60a
+  - path: *ad71ee01602
+    symbol: create_oc4_semisub_config
+    line: 144
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: scripts
+    file_sha256: ff714349c70c69cd6e0d2708d8b14232b80d0980c1e0ff3965266625a29e5990
+    body_sha256: 91b88da0c0f7c9e49cfc9b748be570dd2485e725809e96e341fe3a4e5b8c2b26
+  - path: *ad71ee01602
+    symbol: &a36d9f7838c create_minimal_test_config
+    line: 272
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: scripts
+    file_sha256: ff714349c70c69cd6e0d2708d8b14232b80d0980c1e0ff3965266625a29e5990
+    body_sha256: 2ab04a00d88206a42bbd27f4c7a26f428e1a96d6c931f996b64aa1f9590aa190
+  - path: &abec2a9758b scripts/python/digitalmodel/orcawave/final_working_config.py
+    symbol: create_final_working_config
+    line: 18
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: scripts
+    file_sha256: 2ec45f51af70af127c1db398280381e275bf94414db26351ae59476d1bbe8edb
+    delegates_to:
+    - {path: *abec2a9758b, symbol: create_extended_version}
+    body_sha256: 166911ecef04646516a0584dab542540dff6e7a76808cf5420159d2d2c6de90c
+  - path: *abec2a9758b
+    symbol: create_extended_version
+    line: 167
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: scripts
+    file_sha256: 2ec45f51af70af127c1db398280381e275bf94414db26351ae59476d1bbe8edb
+    body_sha256: cca608fc8ba01cdfceb7b40f4bdfebe1acf24ecff332bf18f64326065e0d96e6
+  - path: scripts/python/digitalmodel/orcawave/fix_orcawave_yaml.py
+    symbol: create_tug_30m_1_working
+    line: 60
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: e4da4bb8d62929b19cf7f92ea318e31a2364664c63e55368803f41e13907ed47
+    body_sha256: 2bc3c9ac1207f3eecf422559ccc25b77508023c746f25922dba8c9c0c6c7b6e6
+  - path: &a5f90152c5b scripts/python/digitalmodel/orcawave/fix_tug_30m_1_errors.py
+    symbol: fix_configuration
+    line: 14
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: scripts
+    file_sha256: 3109a01b0d09d4fb4fe4057de6e1316d127271442fb7c4fc645333faef08652d
+    delegates_to:
+    - {path: *a5f90152c5b, symbol: *a36d9f7838c}
+    body_sha256: 652505fde2814e37ad99727b6a0d8a574ebd39884b80cec2a709782089c0b581
+  - path: *a5f90152c5b
+    symbol: *a36d9f7838c
+    line: 137
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 3109a01b0d09d4fb4fe4057de6e1316d127271442fb7c4fc645333faef08652d
+    body_sha256: ed6d0f919734a9217dfba26c913e7059c0a21509893326fd6e1b5206d273dd19
+  - path: &ab91ee2b23d scripts/python/digitalmodel/orcawave/fix_working_model.py
+    symbol: fix_working_model
+    line: 11
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: scripts
+    file_sha256: 25fba0b193ce503130ae509dfa4de6f34197ec3a462f3763c45c763e23756830
+    body_sha256: a83eeb30bef6ea74f791052dfb85bec74c0de417a4cfd8735c0ad34a8bb7eeb8
+  - path: *ab91ee2b23d
+    symbol: create_minimal_with_test_box
+    line: 143
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: scripts
+    file_sha256: 25fba0b193ce503130ae509dfa4de6f34197ec3a462f3763c45c763e23756830
+    body_sha256: 307c6804a40bb94530e76b78a49bcd588c6d544a06d8c7b678b682b5b30c86a2
+  - path: &ac671e6a48d scripts/python/digitalmodel/orcawave/validate_orcawave_configs.py
+    symbol: OrcaWaveValidator.run_validation
+    line: 189
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: scripts
+    file_sha256: ad9e4f4a4c70b3f5515155f6b4980e2ec5fba114a0c733fb4fefd0631187153f
+    delegates_to:
+    - {path: *ac671e6a48d, symbol: &a0248ace949 OrcaWaveValidator.validate_config_structure}
+    body_sha256: e2e254b595646df2343876df55e5ff305bb49d35ee49bf32453c79446ac26f91
+  - path: scripts/python/digitalmodel/tools/add_orcaflex_test_configs.py
+    symbol: create_batch_config
+    line: 14
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: a5b2b9771a5664ef748f852d08ba9b3103814f63b1d9fd81fb339df20dfd2b40
+    body_sha256: bff8f53b03d329e3e560b0dc8b2565c1da950e9b55910a358654d77571209eb4
+  - path: &ac8a74e496f scripts/python/digitalmodel/tools/standardize_orcaflex_tests.py
+    symbol: &aeae1a04c8f OrcaFlexTestStandardizer.create_standard_config
+    line: 203
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: 7e7a1aca24bfd34faeabe89c7bf55ffed62313997df5c5705560657a9b70c8c0
+    body_sha256: f7ec16e0ac1132f559d3f820550eb3404028537c2ded27bd9472fb7fdd6274ee
+  - path: &a7b842768d4 scripts/run_riser_analysis.py
+    symbol: run_library
+    line: 366
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: f3596dbf048f630d0d927f13dffa0714e342875a5e3dfdedd7acbb7bebee6744
+    body_sha256: 8e82c18d06766ae1c2487f7d7423255330210f30bce74ad03f8ba0a60e19ed0b
+  - path: &a9c27279ad0 scripts/run_semisub_quality_check.py
+    symbol: main
+    line: 14
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: b561606ac62c4fba6be68a8b2262ca6e58136ebd03d758f9a7a9e45a0cf5810f
+    body_sha256: e3adb7fdea6fc7f23f48a50585755055dcc74da3b756411c162606751b0f7569
+  - path: &ab354cb8e55 scripts/sanitize_s7_models.py
+    symbol:
+    line: 89
+    kind: script
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: scripts
+    file_sha256: 65bb1443ec3e98629b897c12aefbdab7f7fe444c1e14dc482b750bd1dcba8355
+  - path: *ab354cb8e55
+    symbol: process_dat_file
+    line: 550
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 65bb1443ec3e98629b897c12aefbdab7f7fe444c1e14dc482b750bd1dcba8355
+    body_sha256: ed53e7cda16ef20fd540439669c0ca10a97feb59bc796df319fc7757e014fa63
+  - path: &a52eaf043ec scripts/semantic_validate.py
+    symbol:
+    line: 53
+    kind: script
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: bc85952865446f3aa36149a6a291414add2d5030945804e55dd56f822eb949cf
+  - path: &a12960a9a6e scripts/sync_monolithic_yml.py
+    symbol: convert_dat_to_yml
+    line: 72
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 0f59cd67ba151f334d832eb25d131da06d2d69ed18fa9309b4e17d4b4d0d1dae
+    body_sha256: 345174506bd7c9741d3343c3435227bb03ced8dc73dfdffa0ae79ffb5edf1a10
+  - path: scripts/update_baltic_moorings_10m.py
+    symbol: update_mooring_lines
+    line: 128
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: 8751e287495486cbcce5d3bd41e6fae1da45805c1c5a90b1b961eb64a024e38f
+    body_sha256: ae7e6d0b2c17a3ba39b28bf69795e4458ca6ad7465e32154f41347b4eb68a1af
+  - path: *a48dfc8a2ba
+    symbol: update_mooring_lines
+    line: 181
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: scripts
+    file_sha256: a12e0b9a8affef24b9cb13f6c47f992ea331b96bf65864c87317d87396633e02
+    body_sha256: 581d86bc6dd842bf3ddb194b0781becf16ed51d167deebf9793e26389b213b01
+  - path: &af83280c406 scripts/update_skill_versions.py
+    symbol: update_skill_file
+    line: 147
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: 1e6f72e47ba335e41a48c9d2cb3f759667d7d8e0ab19a1caf2a37e1b8ef51bff
+    delegates_to:
+    - {path: *af83280c406, symbol: create_version_metadata}
+    body_sha256: 9aa6ad89dd6c0982469e9c788896ce677965297722c632459d73d4e96c15e72e
+  - path: &a94a03b1d32 scripts/validate_orcaflex_model.py
+    symbol: ModelValidator.extract_model_info
+    line: 181
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: scripts
+    file_sha256: 6ed0947fc14c9ebabb67021257efb9a53287f9e27d8d613b268fd2e81a0ffc7b
+    body_sha256: 68b0c66b7f93afc6002c6aa357a0c9c2ca3d92532b38fdeea9a761cb0a6c83b9
+  - path: &a923128445c scripts/verification/verify_orcaflex_campaign.py
+    symbol: _save_body
+    line: 131
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: scripts
+    file_sha256: c07682b70f529c27575942edf4483145d8b8ad2c0c6c62b81a97b892cf3dc632
+    body_sha256: 36c7d46f85b441217aece68748a7acc38cc1c5c1a16323bee01dac6d69b728dd
+  - path: *a923128445c
+    symbol: main
+    line: 203
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: scripts
+    file_sha256: c07682b70f529c27575942edf4483145d8b8ad2c0c6c62b81a97b892cf3dc632
+    delegates_to:
+    - {path: *a923128445c, symbol: _save_body}
+    body_sha256: e84ff946296d28a844477881dc9b278b2c4271a221f396ad5b98d8f573b5506b
+rao-readers-and-orcaflex-converters.2: |
+  - path: &a91c0739001 scripts/benchmark/compare_hydro_properties.py
+    symbol:
+    line: 38
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 124da6fb18fba52a92acf5c4731c794b8877a7fb8033a4d521fd2eb3771353ed
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/compare_hydro_properties.py:L38-L1311'}
+  - path: *a91c0739001
+    symbol: extract_aqwa_damping
+    line: 220
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: 124da6fb18fba52a92acf5c4731c794b8877a7fb8033a4d521fd2eb3771353ed
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/compare_hydro_properties.py:L220-L229'}
+    body_sha256: 6725720e0e1e8bfe86cef2e75b12b1032ea6d88666bb40bdcf8f006b41f97eaf
+  - path: *a91c0739001
+    symbol: extract_aqwa_added_mass
+    line: 232
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a06caafbbd3
+    relation: independent
+    module: scripts
+    file_sha256: 124da6fb18fba52a92acf5c4731c794b8877a7fb8033a4d521fd2eb3771353ed
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/compare_hydro_properties.py:L232-L241'}
+    body_sha256: a72355b4320e02e0498fa6bbcfa75b7d641f731f5eb0cf73f85a6dd3ecf4625c
+  - path: *a91c0739001
+    symbol: parse_args
+    line: 1228
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: 124da6fb18fba52a92acf5c4731c794b8877a7fb8033a4d521fd2eb3771353ed
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/compare_hydro_properties.py:L1228-L1250'}
+    body_sha256: 24ef7ae96d9686a6aea2b9a65831461809dd6010bde1be99069e617185b47ff0
+  - path: &a8feb0adacb scripts/benchmark/digitize_validation_plots.py
+    symbol: parse_args
+    line: 438
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: f5748c561c9ccbcda16c931463a7bf3255894aadb950834781633d14fe53eeb8
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/digitize_validation_plots.py:L438-L469'}
+    body_sha256: 317a0af6ff8c6166412c9888c2894fb476473b9e4e109c1467d7d186d3f50937
+  - path: &aa0c9fc3b8e scripts/benchmark/probe_owd_content.py
+    symbol: _extract_core_data
+    line: 228
+    kind: reader
+    what: *aaa8e7d5515
+    signals: &a968cdae6e9 [*a32bedd02aa, *a90c8f3dd8e]
+    relation: independent
+    module: scripts
+    file_sha256: 40ce949a0bba28636188e4c632f18afdb646b3a2c7c53703042e48bcf09093ac
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/probe_owd_content.py:L228-L299'}
+    body_sha256: 11f08b557d5ca73b44cfff50eb11d12f6cdd381385678250f41a96bb71a3c631
+  - path: *aa0c9fc3b8e
+    symbol: probe_body_details
+    line: 307
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a968cdae6e9
+    relation: independent
+    module: scripts
+    file_sha256: 40ce949a0bba28636188e4c632f18afdb646b3a2c7c53703042e48bcf09093ac
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/probe_owd_content.py:L307-L396'}
+    body_sha256: a354ca03b455fcff25e0ed6635deb1dc9f8d79d911473454dfa0516af23412c7
+  - path: &a70619c6d67 scripts/benchmark/qtf_postprocessing.py
+    symbol:
+    line: 47
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: scripts
+    file_sha256: 1a572b4bf6e1af53b0e9bbede4b1fbbcebde2388c7abb586e612394086cc9176
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/qtf_postprocessing.py:L47-L1647'}
+  - path: &aaa8216eb75 scripts/benchmark/regenerate_barge_benchmark.py
+    symbol:
+    line: 20
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 1994f5d2bb749585d315a80cf26efbefeaafba6f8fbf0c0d553278c9a58d8ef8
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/regenerate_barge_benchmark.py:L20-L261'}
+  - path: &afafc98968d scripts/benchmark/regenerate_ship_benchmark.py
+    symbol:
+    line: 18
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 696a5b83a38d6ebe3d29020359af77429eab51c3325020f9c2f06a0f2d383b20
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/regenerate_ship_benchmark.py:L18-L230'}
+  - path: &a6c34366553 scripts/benchmark/rerun_benchmarks_with_fidp.py
+    symbol:
+    line: 33
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 51d36b58e4defe86143aaded2486c95eb58467bc2a0443a110633e8f4fedcd37
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/rerun_benchmarks_with_fidp.py:L33-L919'}
+  - path: *a6c34366553
+    symbol: &a38254d6d37 _extract_correlations_from_json
+    line: 301
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: 51d36b58e4defe86143aaded2486c95eb58467bc2a0443a110633e8f4fedcd37
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/rerun_benchmarks_with_fidp.py:L301-L320'}
+    body_sha256: 15d508054737a5897b4232bdd5979ba993b9bb32b7eb0fc42e19ca2c94aca25c
+  - path: *a6c34366553
+    symbol: &a785b2d203f _extract_correlations_from_runner
+    line: 330
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: 51d36b58e4defe86143aaded2486c95eb58467bc2a0443a110633e8f4fedcd37
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/rerun_benchmarks_with_fidp.py:L330-L348'}
+    body_sha256: 0ca554f81a9128fc6aabcfcc05f6e37c12b24654e663a5f7580aa39ec16efeb6
+  - path: *a6c34366553
+    symbol: _run_ship_benchmark
+    line: 356
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 51d36b58e4defe86143aaded2486c95eb58467bc2a0443a110633e8f4fedcd37
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/rerun_benchmarks_with_fidp.py:L356-L501'}
+    delegates_to: &aa9230d1ab2
+    - {path: *a6c34366553, symbol: *a38254d6d37}
+    - {path: *a6c34366553, symbol: *a785b2d203f}
+    body_sha256: 1477d3cf1db7ee1b8bbf5ac3eecc37e45f467f334355d5410fe203aedda76419
+  - path: *a6c34366553
+    symbol: _run_spar_benchmark
+    line: 614
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 51d36b58e4defe86143aaded2486c95eb58467bc2a0443a110633e8f4fedcd37
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/rerun_benchmarks_with_fidp.py:L614-L694'}
+    delegates_to: *aa9230d1ab2
+    body_sha256: bf195b8e83c23092d81a7f765c8cd526c5b7b51104f0b8aa6b35f905b0d6ecc6
+  - path: *a6c34366553
+    symbol: main
+    line: 835
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 51d36b58e4defe86143aaded2486c95eb58467bc2a0443a110633e8f4fedcd37
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/rerun_benchmarks_with_fidp.py:L835-L915'}
+    delegates_to:
+    - {path: *a6c34366553, symbol: _run_ship_benchmark}
+    - {path: *a6c34366553, symbol: _run_spar_benchmark}
+    body_sha256: 39c63827e07528b7b97bccd8b68440295097521f73d8ca0ab9f5163942cfc1f5
+  - path: &ae385cc1368 scripts/benchmark/run_3way_benchmark.py
+    symbol: run_orcawave
+    line: 95
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: efc6e77ed52985d87ffb713f4b32baa4e20460c056f59fd82fb40aae2d76d561
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/run_3way_benchmark.py:L95-L207'}
+    delegates_to:
+    - {path: *ae385cc1368, symbol: _extract_from_owr}
+    body_sha256: 022900f65d9fdd634b681ec1b0dd4d8d6b15c4b223bb7654c3dafc07947a0dda
+  - path: *ae385cc1368
+    symbol: run_aqwa
+    line: 210
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: efc6e77ed52985d87ffb713f4b32baa4e20460c056f59fd82fb40aae2d76d561
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/run_3way_benchmark.py:L210-L291'}
+    delegates_to:
+    - {path: *ae385cc1368, symbol: _extract_from_aqwa_lis}
+    body_sha256: 123a64337b0a78399a941b4af6ebb9525f653b7a3188441c54722ecdef179f8d
+  - path: *ae385cc1368
+    symbol: _extract_from_owr
+    line: 399
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: scripts
+    file_sha256: efc6e77ed52985d87ffb713f4b32baa4e20460c056f59fd82fb40aae2d76d561
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/run_3way_benchmark.py:L399-L553'}
+    body_sha256: 0019cdd030ff406df12fee6fc7d2157a3ed168c83cf8769b4280d783a21525f3
+  - path: *ae385cc1368
+    symbol: _extract_from_aqwa_lis
+    line: 556
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: scripts
+    file_sha256: efc6e77ed52985d87ffb713f4b32baa4e20460c056f59fd82fb40aae2d76d561
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/run_3way_benchmark.py:L556-L769'}
+    delegates_to:
+    - {path: *ae385cc1368, symbol: &ad85bfdd58b _parse_aqwa_matrix_section}
+    - {path: *ae385cc1368, symbol: _parse_aqwa_raos}
+    body_sha256: 50bba4290cf4b07049af5ebb3f44eccd19dc3e1f25fefa2fb325467aa30f476c
+  - path: *ae385cc1368
+    symbol: _parse_aqwa_raos
+    line: 772
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: efc6e77ed52985d87ffb713f4b32baa4e20460c056f59fd82fb40aae2d76d561
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/run_3way_benchmark.py:L772-L893'}
+    body_sha256: 3c9144d55626882f20eb7a4d33fe74ddd19531fdde6cd99e6fd084569222842b
+  - path: *ae385cc1368
+    symbol: *ad85bfdd58b
+    line: 896
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: efc6e77ed52985d87ffb713f4b32baa4e20460c056f59fd82fb40aae2d76d561
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/run_3way_benchmark.py:L896-L1012'}
+    body_sha256: 4620fdf9757e1711a0695d283e9641c2522c743703f5a8889ec6ea3dca026b4c
+  - path: *a9699a454b3
+    symbol:
+    line: 24
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 4894c9f1115ee0bf1d88bba6e8c44f133442bc6fbd0285eca9d06ee9a410d052
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/run_spar_benchmark.py:L24-L345'}
+  - path: *a9699a454b3
+    symbol: main
+    line: 155
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 4894c9f1115ee0bf1d88bba6e8c44f133442bc6fbd0285eca9d06ee9a410d052
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/run_spar_benchmark.py:L155-L341'}
+    body_sha256: 385e51cbd60b844ffe97ed9e87c77121729571ef8d0f6e194d28b68f71f368a0
+  - path: &a4e294ad1df scripts/benchmark/run_validation_benchmark.py
+    symbol: _run_orcawave_for_case
+    line: 145
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 1641ac07ee113da4a60f6a53b833685c1db124bdf5d39e9049246ecff5deeedb
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/run_validation_benchmark.py:L145-L258'}
+    body_sha256: 77e8da5fe3a51dcc88356684e04569bb68da9e0ae488cd6f5a9f81be2cb15efc
+  - path: *a4e294ad1df
+    symbol: _load_wamit_reference
+    line: 266
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: 1641ac07ee113da4a60f6a53b833685c1db124bdf5d39e9049246ecff5deeedb
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/run_validation_benchmark.py:L266-L289'}
+    body_sha256: 6dcbcea984c1eab89e8f68fdb2cda880436b3a9696f283d44b739ab5b072a7cc
+  - path: *ab5e368d5cf
+    symbol:
+    line: 24
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: scripts
+    file_sha256: df012c8dd2361fd38e6dc282a5daf8826ef7c319266f5e25f7056b6ee6037089
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/solve_owd_extract.py:L24-L378'}
+  - path: *ab5e368d5cf
+    symbol: solve_and_extract
+    line: 116
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: df012c8dd2361fd38e6dc282a5daf8826ef7c319266f5e25f7056b6ee6037089
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/solve_owd_extract.py:L116-L302'}
+    body_sha256: ca162bdb94813017454487c65d3492d104e086147bfcd42227c7aff5ef3fa79e
+  - path: *a5da3b521c7
+    symbol: &a8b309a6cc9 _extract_from_diffraction
+    line: 201
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: scripts
+    file_sha256: 6f5dc20832a538d1fa13d4c0547312541ea47fa28e13aa911d1b4cf017ddc978
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/validate_owd_vs_spec.py:L201-L389'}
+    body_sha256: 899c6f2bcabf4f70841c124fa5326803ca8506abfbc654cb2189dfa17b2329af
+  - path: *a5da3b521c7
+    symbol: solve_owd
+    line: 426
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: scripts
+    file_sha256: 6f5dc20832a538d1fa13d4c0547312541ea47fa28e13aa911d1b4cf017ddc978
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/validate_owd_vs_spec.py:L426-L543'}
+    delegates_to: &a34495d59c7
+    - &a125c33199c {path: *a5da3b521c7, symbol: *a8b309a6cc9}
+    body_sha256: 99aae22a06d6319c7d50061c232e04b4786cb4d84caf6c5085765c74b3109ac3
+  - path: *a5da3b521c7
+    symbol: solve_spec
+    line: 546
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: scripts
+    file_sha256: 6f5dc20832a538d1fa13d4c0547312541ea47fa28e13aa911d1b4cf017ddc978
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/validate_owd_vs_spec.py:L546-L657'}
+    delegates_to:
+    - *a125c33199c
+    - *aea2a2bcf9d
+    body_sha256: 9a4b0f19b7293d896c4eff70b85ff1e660776a912ffbbe5acbf0419e1adbbea7
+  - path: *a5da3b521c7
+    symbol: _solve_spec_via_orcfxapi
+    line: 660
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: scripts
+    file_sha256: 6f5dc20832a538d1fa13d4c0547312541ea47fa28e13aa911d1b4cf017ddc978
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/benchmark/validate_owd_vs_spec.py:L660-L761'}
+    delegates_to: *a34495d59c7
+    body_sha256: 4b7a320972243c828bcc58690a1dd814a7c167b28f3abd21e4ec589bab283ffb
+  - path: scripts/build_results_workbook.py
+    symbol:
+    line: 33
+    kind: script
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: scripts
+    file_sha256: 2d8bf3c1c37a97c39dbb56e3f0e7a017359f040cadfb2cacacbf17d791b2ab4e
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/build_results_workbook.py:L33-L183'}
+  - path: scripts/populate_rao_database.py
+    symbol: main
+    line: 15
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 049cf13ed68b11306a341cb4cac0dc1acda676438cb6b9d15f0165509b18c09d
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/populate_rao_database.py:L15-L27'}
+    delegates_to: &a908b3f6c96
+    - {path: &a2141a720cb src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, symbol: &a81622a43de regenerate_fixture_database}
+    body_sha256: a7eb87af8e5a79e89104cb8cfeb3cfe3a668488d819096be5676411a7431524a
+  - path: &adff19d374f scripts/python/digitalmodel/legacy/aqwa_data_helper.py
+    symbol: main
+    line: 151
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: d4ce22ab7bb4701716f2c7b2c666a9fdbc5973e11e3c65da2c4bdbe79fc22aef
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/aqwa_data_helper.py:L151-L219'}
+    body_sha256: a74126ccfa9bea20df77efa77e9bdc29eaa46f30906a7c47d5337ed13a024e0a
+  - path: scripts/python/digitalmodel/legacy/check_aqwa_heading_fix.py
+    symbol: test_actual_file_counts
+    line: 134
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 781761b701154e28d07ca1f95ac57232c511a2e87675f18835213f5eb90aaebe
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/check_aqwa_heading_fix.py:L134-L210'}
+    body_sha256: 128ddd8c828ad5534326ee2e3dc94ca97fec094090751b644da83db0913032a4
+  - path: scripts/python/digitalmodel/legacy/check_aqwa_parser_fix.py
+    symbol: main
+    line: 103
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: fc42e1849f07139bbef39e99c1ae7c6917d8528c12322705a9906afe15d0e217
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/check_aqwa_parser_fix.py:L103-L116'}
+    body_sha256: 00d6fdb6e9289ab0be0a8a2c0f8b8b0aaa625518abb8b3694276b149f7af2d43
+  - path: scripts/python/digitalmodel/legacy/diagnose_rao_parsing.py
+    symbol:
+    line: 3
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: ca4285df5386c94eaf0af7453af0dce261b36a4f320d21f99aabd35d7ce14be2
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/diagnose_rao_parsing.py:L3-L55'}
+  - path: &a9708a508f5 scripts/python/digitalmodel/legacy/direct_rao_plot.py
+    symbol: parse_rao_section_simple
+    line: 15
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: b39a336002445568c0190590d5881e5eb67d184de477c16cabccca1aacfc0814
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/direct_rao_plot.py:L15-L87'}
+    body_sha256: be2928cf5253c70eea30ed9c769d6d71e13d9ad7a741fc0d789a2169f6e8ee04
+  - path: *a9708a508f5
+    symbol: main
+    line: 137
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: b39a336002445568c0190590d5881e5eb67d184de477c16cabccca1aacfc0814
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/direct_rao_plot.py:L137-L199'}
+    delegates_to:
+    - {path: *a9708a508f5, symbol: parse_rao_section_simple}
+    body_sha256: 53df5f5e68948c9f6508f0e03a47690a4771c34332787caed04a05eaebee9a62
+  - path: scripts/python/digitalmodel/legacy/fix_rao_plots.py
+    symbol: main
+    line: 19
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: de51195c8805e00c94e42701478433e1ac4d12cb5c836e44ee9848d33b0061f9
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/fix_rao_plots.py:L19-L249'}
+    body_sha256: 4e97152790540cb434d4dc290964276b1c4aeed5fd730d5ccbf0829ba861f39d
+  - path: scripts/python/digitalmodel/legacy/fix_rao_plots_standalone.py
+    symbol:
+    line: 3
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 7501ceb7321b72203da82d4824db2fddb76c77e148209321b42f893d7d7d85ff
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/fix_rao_plots_standalone.py:L3-L195'}
+  - path: &a497991610b scripts/python/digitalmodel/legacy/generate_rao_qa_report.py
+    symbol: main
+    line: 694
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 10f8aeb5cddb02ab0685cbd3a37b73371e2c22cc3b650af349c1f58ae9983358
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/generate_rao_qa_report.py:L694-L717'}
+    body_sha256: 0855261f17937f86f1c15dd1e07fe13bc67a6d49b6ca1506574f7e383e3af74e
+  - path: &a83ba2fa01d scripts/python/digitalmodel/legacy/regenerate_rao_plots.py
+    symbol: main
+    line: 186
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: c97ea4f6a0b7ae8efa93805fd7b1ae852a32b8f76558c646b7223bc464bfc5b2
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/regenerate_rao_plots.py:L186-L195'}
+    body_sha256: 6ef231ce79d7e1e47802c5033977148a2bb5e8f1c479bdcc01594aab5b4eb86e
+  - path: scripts/python/digitalmodel/legacy/simple_rao_plot.py
+    symbol:
+    line: 5
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: scripts
+    file_sha256: aeebaff5ce091f675d4348d94afd1851e986800b49b9b630fde0c50d669a4aac
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/simple_rao_plot.py:L5-L103'}
+  - path: &aeb5072cb82 scripts/python/digitalmodel/legacy/verify_parser_extraction.py
+    symbol: test_rao_section
+    line: 57
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: scripts
+    file_sha256: 2883bce609d9f88a204b51183c5447d34a464e04d3dc2a3837bc227e0f65002d
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/verify_parser_extraction.py:L57-L173'}
+    body_sha256: b4e2226f93cf4e76707dfb6fe8990af5be9292db3207844ca744ce843b109f18
+  - path: *aeb5072cb82
+    symbol: main
+    line: 175
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: 2883bce609d9f88a204b51183c5447d34a464e04d3dc2a3837bc227e0f65002d
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/verify_parser_extraction.py:L175-L187'}
+    body_sha256: 102a1096cb012be2a6f880440255e6d2a736be87362d79503ae12ed8bd085d6d
+  - path: &ada77ee8589 scripts/rao_quality_check.py
+    symbol: parse_args
+    line: 41
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: scripts
+    file_sha256: d5283aa8df4849d25f7d506e42ce333045bc4a51c0af3163c985aece9bd61b52
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/rao_quality_check.py:L41-L121'}
+    body_sha256: e59b2059d80eb461fbee8388b467d53ae9084e7480038ba54161a43874938f63
+  - path: *ada77ee8589
+    symbol: process_file
+    line: 182
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a968cdae6e9
+    relation: independent
+    module: scripts
+    file_sha256: d5283aa8df4849d25f7d506e42ce333045bc4a51c0af3163c985aece9bd61b52
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/rao_quality_check.py:L182-L226'}
+    body_sha256: bf6d9ea4ba9bae2e27140c31c1c1835a80ee1f27b98b43abf614962d050ba03c
+  - path: &a0f6cac4141 scripts/run_benchmark_ship_raos.py
+    symbol: &abac1fb5d76 create_diffraction_results
+    line: 82
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: eb79455091f9f0704d3d0db82ccf6e0e6cc5e84577b061aa74057e1c0df35415
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/run_benchmark_ship_raos.py:L82-L226'}
+    body_sha256: 72b178aee3374019bc98873dd0547f496e3cef86efd9d816bc89b057b77f153d
+  - path: *a0f6cac4141
+    symbol: main
+    line: 229
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: scripts
+    file_sha256: eb79455091f9f0704d3d0db82ccf6e0e6cc5e84577b061aa74057e1c0df35415
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/run_benchmark_ship_raos.py:L229-L380'}
+    delegates_to:
+    - {path: *a0f6cac4141, symbol: *abac1fb5d76}
+    body_sha256: 5379f8dd3e0a15498fc57fb7c874ea5cd87289eb7df9e238b0fdb8ec8ddd276b
+  - path: *a9c27279ad0
+    symbol: main
+    line: 14
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: scripts
+    file_sha256: b561606ac62c4fba6be68a8b2262ca6e58136ebd03d758f9a7a9e45a0cf5810f
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'scripts/run_semisub_quality_check.py:L14-L97'}
+    body_sha256: e3adb7fdea6fc7f23f48a50585755055dcc74da3b756411c162606751b0f7569
+irregular-frequency-treatment.1: |
+  - path: *a8feb0adacb
+    symbol: build_case_27
+    line: 59
+    kind: function
+    what: *a1df6f6ab14
+    signals: &adbecefad1d [*a0c0cbd0270, *aaada972a12]
+    relation: independent
+    module: scripts
+    file_sha256: f5748c561c9ccbcda16c931463a7bf3255894aadb950834781633d14fe53eeb8
+    body_sha256: e90b20d4c9ecc6c705847983802c42775e910a4bcb4dd52b12f7590ed7247b50
+  - path: *a8feb0adacb
+    symbol: build_case_32
+    line: 201
+    kind: function
+    what: *a1df6f6ab14
+    signals: *adbecefad1d
+    relation: independent
+    module: scripts
+    file_sha256: f5748c561c9ccbcda16c931463a7bf3255894aadb950834781633d14fe53eeb8
+    body_sha256: 1d02baea98400eaa740d7aee2f4322e9805d5e3efd8e6751be479f167f1130ad
+  - path: &a8820f55f27 scripts/benchmark/solver_metadata.py
+    symbol: _extract_from_spec
+    line: 79
+    kind: function
+    what: *a1df6f6ab14
+    signals: &a3c0cecf927 [*a0c0cbd0270, *a08299db8be]
+    relation: independent
+    module: scripts
+    file_sha256: 131858b1697dab2e7e9f45e7fb385d42ddf06accd970695bd045149e311c4d8a
+    body_sha256: 1a11a33d7ff5b78a9f51016708f559da08ff9e88844a333446862e2f47c2d183
+  - path: *a8820f55f27
+    symbol: _build_common
+    line: 199
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a1913a0a2f4
+    relation: independent
+    module: scripts
+    file_sha256: 131858b1697dab2e7e9f45e7fb385d42ddf06accd970695bd045149e311c4d8a
+    body_sha256: e6984001251a93ba038147122c0d7103c7095daf30733151c25a22784b104620
+  - path: *a8820f55f27
+    symbol: _build_aqwa_meta
+    line: 217
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a1913a0a2f4
+    relation: independent
+    module: scripts
+    file_sha256: 131858b1697dab2e7e9f45e7fb385d42ddf06accd970695bd045149e311c4d8a
+    body_sha256: 6a259868f9a590b981e555696b0b0627da2a15af8c93738d7d52d6b4049be3f2
+wave-spectra.2: |
+  - path: scripts/_seed_eq_mock.py
+    symbol: mock_time_series
+    line: 33
+    kind: function
+    what: *a28b9c3911c
+    signals: &a26117c9aa7 [*a59814e705b, *a60e376e5f7]
+    relation: independent
+    module: scripts
+    file_sha256: 47ff4007b2bdbf9c76d3affd21c800efafa70f2d4f5c3e875ec658306ec0f428
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/_seed_eq_mock.py:L33-L83'}
+    body_sha256: 6ada8e357e069880a905c24e539c645ca2887e0234ebcf19ae0a202a78cc717b
+  - path: scripts/benchmark/extract_pdf_plots.py
+    symbol:
+    line: 38
+    kind: script
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: scripts
+    file_sha256: 2e03514a6ce0395a1b361fad520e4369c038dfa49760bd38af9b897b77eb1f01
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/benchmark/extract_pdf_plots.py:L38-L421'}
+  - path: *a5da3b521c7
+    symbol:
+    line: 61
+    kind: script
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: scripts
+    file_sha256: 6f5dc20832a538d1fa13d4c0547312541ea47fa28e13aa911d1b4cf017ddc978
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/benchmark/validate_owd_vs_spec.py:L61-L2613'}
+  - path: *a1e316c7cc1
+    symbol: build_dormancy_rules
+    line: 179
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: e61bf25c41aaf54ee00e2743e4c91b14944998ec38fcbf21d9dbcae0b4ed65b2
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/extract_property_inventory.py:L179-L205'}
+    body_sha256: bb58c8e72e63a89981b2e6685e09dc4286f4ab3990f91adb18be0bbb6823baae
+  - path: *a92647912d3
+    symbol: create_wave_file
+    line: 38
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 553141be7f4e102b6811c8ba5517326c688a375fa3f7f758c4789c29956cefa6
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/generate_env_files.py:L38-L77'}
+    body_sha256: 5f442edd80c848bc0a5e955fc5095cd24bef0038b0d09ae15fbf432710e49823
+  - path: *a92647912d3
+    symbol: main
+    line: 142
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 553141be7f4e102b6811c8ba5517326c688a375fa3f7f758c4789c29956cefa6
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/generate_env_files.py:L142-L194'}
+    delegates_to:
+    - {path: *a92647912d3, symbol: create_wave_file}
+    body_sha256: f4789d2f3e94f980fec95cc781dd563e28a7740fb447d691552723a723211977
+  - path: scripts/ingest_orcina_help.py
+    symbol:
+    line: 21
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 789755a8064d9adbaa0bcd956dcc16a95261f8be72ce59f592ea412b48952117
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/ingest_orcina_help.py:L21-L349'}
+  - path: &a8f31931cdb scripts/python/digitalmodel/legacy/19_-_DistanceBetweenTwoVessels.py
+    symbol:
+    line: 4
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 0e065ba99b1bcfe36cb5a01535cd8f1dc7defbe6981c0619bf6b3ccce7626fba
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/19_-_DistanceBetweenTwoVessels.py:L4-L20'}
+  - path: &a30b36a6ba9 scripts/python/digitalmodel/legacy/26_-_LinkedStatistics.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: ce3e6b44bb5fdd97ae099b45ae45df38edb17886db9a8d40d40d046f0f754418
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/26_-_LinkedStatistics.py:L3-L43'}
+  - path: &a63ad6eec82 scripts/python/digitalmodel/legacy/27_-_RainflowHalfCycles.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: ca3a5570d0d67771f90f0e40a14680524f63726bd35d6acc6ee773efa0135986
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/27_-_RainflowHalfCycles.py:L3-L12'}
+  - path: &a627aba770d scripts/python/digitalmodel/legacy/29_-_ExtremeStatisticsRayleigh.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 8037f46e4d17895138c0fabd188d9136afe79ce8c13f4fb56069de772661320b
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/29_-_ExtremeStatisticsRayleigh.py:L3-L36'}
+  - path: &a0736deaee1 scripts/python/digitalmodel/legacy/30_-_ExtremeStatisticsLikelihood.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: dc9967fbe28144a3dcb6480c66f2e5c16927d7930fdfd730e52ec49849c70dc9
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/30_-_ExtremeStatisticsLikelihood.py:L3-L32'}
+  - path: &a9f4b32a3eb scripts/python/digitalmodel/legacy/31_-_ExtremeStatisticsAggregation.py
+    symbol:
+    line: 5
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 0d2bfd521c1683f73015395365d7faf31c405195fde4f8ba394b7dc8fc42c506
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/31_-_ExtremeStatisticsAggregation.py:L5-L42'}
+  - path: &acf02671703 scripts/python/digitalmodel/legacy/32_-_FrequencyDomainResults.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 43e33e31ac4942dba23f7d9739c7e5dbf565dc09b6ea599b075c09dc07163d2a
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/32_-_FrequencyDomainResults.py:L3-L19'}
+  - path: &a4445dfa88a scripts/python/digitalmodel/legacy/33_-_FrequencyDomainMPM.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: ac94033e9719bbee48f3f9d26e71dec4e87c88d3f6bfc77cebd4b7e21ef0f3d4
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/33_-_FrequencyDomainMPM.py:L3-L10'}
+  - path: &aa55fa8fafe scripts/python/digitalmodel/legacy/34_-_FrequencyDomainRangeGraph.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 5ceb43be0c3ff5fd0fced05fa3e8dd28752ffba8537e4d9c84dd3885614eac59
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/34_-_FrequencyDomainRangeGraph.py:L3-L18'}
+  - path: &a71f20a0276 scripts/python/digitalmodel/legacy/35_-_FrequencyDomainSpectralDensitySpectralResponse.py
+    symbol:
+    line: 4
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 2a97a4dfeb118aa5839cd613f7865fef8d338f103901afd9031ba9d8f6f155ea
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/35_-_FrequencyDomainSpectralDensitySpectralResponse.py:L4-L28'}
+  - path: &aa0f35199ed scripts/python/digitalmodel/legacy/36_-_FrequencyDomainTimeHistorySynthesis.py
+    symbol:
+    line: 4
+    kind: script
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 6105dd0690775502af29719b65ffd479b698e14fdb34fcc2ca57420616686c41
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/36_-_FrequencyDomainTimeHistorySynthesis.py:L4-L15'}
+  - path: &a5d1b53684e scripts/python/digitalmodel/legacy/analyze_marine_excel.py
+    symbol: analyze_excel_file
+    line: 28
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: 4a68dd1a06f8301328a10b6ac09bbf38cf704b25d60471ecdaca6296dc5d7864
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'scripts/python/digitalmodel/legacy/analyze_marine_excel.py:L28-L360'
+    body_sha256: 80f6ce2122da22fba7b6287169917c1fef9eea3ec0e967666cdd75a56d2bd69d
+  - path: *aa85019dee3
+    symbol: &a6d8beb8ecd PerformanceProfiler.profile_wave_spectrum
+    line: 121
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: f6bc2e8475b5e207f0a3e4213e5ec5e1ffea3f211bf6605dc351145801d26039
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/profile_marine_modules.py:L121-L194'}
+    body_sha256: 4624f260a3f45f44d7d929608c19d1e76a37c0e7ed3ce87fd331849af0ca439a
+  - path: *aa85019dee3
+    symbol: &a39d5a1ec0d PerformanceProfiler.profile_wave_spectrum.run_spectrum
+    line: 146
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: f6bc2e8475b5e207f0a3e4213e5ec5e1ffea3f211bf6605dc351145801d26039
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/legacy/profile_marine_modules.py:L146-L150'}
+    body_sha256: 0aef16daab681dab30459e6fd109a29c808f22ace12f1f0d095b1ef88079c960
+  - path: scripts/python/digitalmodel/orcawave/mcp_orcawave.py
+    symbol: freq_analyze
+    line: 36
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: scripts
+    file_sha256: '3226996868323144ea6356d154a50d8c52df55aeaa5a49de6020f62f719257c3'
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'scripts/python/digitalmodel/orcawave/mcp_orcawave.py:L36-L57'}
+    body_sha256: 9ead28bf5de2547f1743f9c6ab5ddba25877fdbf165f1b3e050af992f5909051
+wind-and-current-force-routes.1: |
+  - path: &a46141f3b4e scripts/capabilities/build_onepagers.py
+    symbol:
+    line: 3
+    kind: script
+    what: Projects authored capability metadata into deterministic JSON index cards.
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: f022cb2dd5df904887e6a667faeba5c0d7f695e41e29ec4ff533fd5fe6f0f472
+  - path: &ae8921bb332 scripts/python/digitalmodel/legacy/extract_ocimf_database.py
+    symbol:
+    line: 25
+    kind: script
+    what: &a7ae0a82610 Evaluates wind or current loading inputs and forces.
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: 673c26d5c1efb4b977186d6c5e4debeac43e82af52d20f01c0f688d6b3df85e4
+  - path: *ae8921bb332
+    symbol: extract_ocimf_database
+    line: 220
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: scripts
+    file_sha256: 673c26d5c1efb4b977186d6c5e4debeac43e82af52d20f01c0f688d6b3df85e4
+    body_sha256: ae776931061c392a2f82ff79f336baf54e3e8baaa3d23cdc5ebb2020b63afd67
+  - path: *a872e34679a
+    symbol:
+    line: 40
+    kind: script
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: 3f37a90c39962c279566df7cea1b6e427478012d53ebe5a77d47d234333eeaf4
+  - path: scripts/python/digitalmodel/legacy/generate_ocimf_report.py
+    symbol: main
+    line: 16
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: 76b821ad9e6c85dc1ace1512eebca27716a6ba4455d9777eed23b31ee4f1c3c5
+    body_sha256: 223c11c7fb929ef05e18a3326bdc97bf4f783f104f174634cdbff96fc9cee80a
+  - path: *aa85019dee3
+    symbol: &a78a2ff1c8b PerformanceProfiler._setup_test_data
+    line: 112
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: f6bc2e8475b5e207f0a3e4213e5ec5e1ffea3f211bf6605dc351145801d26039
+    body_sha256: 8380c6707cf4dc892b3d0010858f7e44ac799ee11165f3322705357924de0810
+  - path: *aa85019dee3
+    symbol: &a012128857c PerformanceProfiler.profile_ocimf_lookup
+    line: 196
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: f6bc2e8475b5e207f0a3e4213e5ec5e1ffea3f211bf6605dc351145801d26039
+    body_sha256: 356c88e033880f243a5c08235699ce25cd4101722ebfd5f2f0939d2992d03330
+  - path: *aa85019dee3
+    symbol: &a2ccdf7da2e PerformanceProfiler.run_all
+    line: 499
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: f6bc2e8475b5e207f0a3e4213e5ec5e1ffea3f211bf6605dc351145801d26039
+    delegates_to:
+    - {path: *aa85019dee3, symbol: *a012128857c}
+    body_sha256: ebc667828797c2b77ef916d67673d794441fcd163eb6e8d78c7ddf5cf53eee1e
+  - path: *aa85019dee3
+    symbol: main
+    line: 518
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: f6bc2e8475b5e207f0a3e4213e5ec5e1ffea3f211bf6605dc351145801d26039
+    body_sha256: 5de9be7a039cf41cfa7a0d85dffaf113d107ca4b18458f4df980ad432b970b75
+  - path: &a6fe663f020 scripts/python/digitalmodel/legacy/validate_phase2.py
+    symbol: &a3647bbb429 Phase2Validator.generate_excel_reference_data
+    line: 104
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: scripts
+    file_sha256: 50da89064bf0125b6d9ecb82a869886b96eda3d85d2a3ec1e6045a5d4a01e025
+    body_sha256: 2652ea702eb25ac294cc1a1b95960c00f6dbf946ab3aa6485f7ab21fb27ce715
+  - path: *a6fe663f020
+    symbol: &a62a81726d6 Phase2Validator.export_statistics_to_csv
+    line: 853
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: 50da89064bf0125b6d9ecb82a869886b96eda3d85d2a3ec1e6045a5d4a01e025
+    body_sha256: 207a998c274b5732d13865d4b0b2e4a7eb0683c7c50d32b4325ebde54d8ee2d9
+  - path: *a6fe663f020
+    symbol: &a2c46fc94d4 Phase2Validator.export_json_summary
+    line: 1191
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: 50da89064bf0125b6d9ecb82a869886b96eda3d85d2a3ec1e6045a5d4a01e025
+    body_sha256: ea469481793059805da239675e9837b3deda0b998fa77771d485e1a3e4a904ba
+  - path: *a6fe663f020
+    symbol: &ae26f29d04b Phase2Validator.run_complete_validation
+    line: 1216
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: 50da89064bf0125b6d9ecb82a869886b96eda3d85d2a3ec1e6045a5d4a01e025
+    delegates_to:
+    - {path: *a6fe663f020, symbol: *a2c46fc94d4}
+    - {path: *a6fe663f020, symbol: *a62a81726d6}
+    - {path: *a6fe663f020, symbol: *a3647bbb429}
+    - {path: *a6fe663f020, symbol: &a15e2beab10 Phase2Validator.validate_ocimf_module}
+    body_sha256: 4f76ea9b20f77754ae6cdfe3414ede650ca9757e7491ca74e592d10aab10ad14
+  - path: &a64c08d8f5f scripts/python/digitalmodel/legacy/visualize_ocimf_data.py
+    symbol:
+    line: 22
+    kind: script
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: 18a7c3ce2c774cb27a9252874c9c081079f5240cf4947a8a64c72bf9af9a7bcb
+  - path: *a64c08d8f5f
+    symbol: main
+    line: 371
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: scripts
+    file_sha256: 18a7c3ce2c774cb27a9252874c9c081079f5240cf4947a8a64c72bf9af9a7bcb
+    body_sha256: a3b605e4fd310c462a942936d910c29493c26e2ac53f0ccf422b40f2fa8ccecf
+  - path: *a1a69ab12d7
+    symbol: make_polar_overlay
+    line: 406
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: fb62974b28f12e7602730ec0d53ceeff343db47ca52fabdd1099bc7088d9db5d
+    body_sha256: 840d0cefbcbd41b68109f31e78baba3e980e632d7a679cf72c6135619ce21bd4
+  - path: *a1a69ab12d7
+    symbol: parse_args
+    line: 802
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: scripts
+    file_sha256: fb62974b28f12e7602730ec0d53ceeff343db47ca52fabdd1099bc7088d9db5d
+    body_sha256: 820f0d7da9a597656a3a69b1622af88d4adcd6d9c1176be3c220dc6d3984045b
+sn-curves-and-miner-damage.2: |
+  - path: *a46141f3b4e
+    symbol:
+    line: 3
+    kind: script
+    what: Projects authored capability metadata into deterministic JSON index cards.
+    signals: *a3c15e3ae40
+    relation: independent
+    module: scripts
+    file_sha256: f022cb2dd5df904887e6a667faeba5c0d7f695e41e29ec4ff533fd5fe6f0f472
+  - path: *a63ad6eec82
+    symbol:
+    line: 3
+    kind: script
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: ca3a5570d0d67771f90f0e40a14680524f63726bd35d6acc6ee773efa0135986
+  - path: scripts/python/digitalmodel/tools/check_process_fatigue_single.py
+    symbol: process_single_test_file
+    line: 25
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 40fb70aa62fda0a94b320fb4c3aec6ff807ec3918b779771a88c98287befc18f
+    body_sha256: 87d8b50a2d6ee69dce01992fc05e02eb5f2bc9414f8a59740dbb71aa0f0156b6
+  - path: &a189a72b794 scripts/python/digitalmodel/tools/migrate_yaml_configs.py
+    symbol: YAMLConfigMigrator._migrate_analysis
+    line: 134
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 492e1d656e29d840c97aaf8486b113ab98dbf7041049b6b8c5ba507de04207d0
+    body_sha256: 2d826dd81611cceda30e04720874253fc59fd4eeb0236fb9d8c93c837a3e9074
+  - path: *a189a72b794
+    symbol: YAMLConfigMigrator._migrate_time_series_components
+    line: 225
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 492e1d656e29d840c97aaf8486b113ab98dbf7041049b6b8c5ba507de04207d0
+    body_sha256: 68f802c15dd4729fcd9636f7f2d3635a08d197252c9c1df3f4ef5ba4b01a97a0
+  - path: scripts/python/digitalmodel/tools/process_fatigue_data.py
+    symbol: process_fatigue_files
+    line: 24
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 58531826193a1ddcf7d81a65b4253c410f3dc73ac3df911e9ab5681d4642ccc9
+    body_sha256: 1e8027d084cbfd0d5a75ce4df8b277c0ed25eb7eaf6c9d01e7d29b7f60d8d631
+  - path: &ac5b871f537 scripts/python/digitalmodel/tools/process_fatigue_final.py
+    symbol: process_single_test_file
+    line: 25
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 786db274111d91a8ea4e2f66f6c44b115cee82956040a3f62fb46d38113f0e82
+    body_sha256: 321ed2262487675d9923ac541c1e423fc70b7c0484e6ab3f66adb10575d04632
+  - path: &abca13d33f5 scripts/python/digitalmodel/tools/process_fatigue_simplified_rainflow.py
+    symbol: process_fatigue_file
+    line: 23
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 6451882bc483330fcf2e6237bb3eec06a3d1fd044912055892bacc084ea2555c
+    body_sha256: 190e59609dcd8aaddb035413a7961d8bf43ec1b52c171c94bd84404883833a7f
+  - path: *abca13d33f5
+    symbol: process_sample_file
+    line: 275
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 6451882bc483330fcf2e6237bb3eec06a3d1fd044912055892bacc084ea2555c
+    delegates_to: &a71ad413620
+    - {path: *abca13d33f5, symbol: process_fatigue_file}
+    body_sha256: cd98e94c3433b318b71161f1178699b48817380aa63091da9a6811f2f98820d3
+  - path: *abca13d33f5
+    symbol: batch_process_all_files
+    line: 302
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 6451882bc483330fcf2e6237bb3eec06a3d1fd044912055892bacc084ea2555c
+    delegates_to: *a71ad413620
+    body_sha256: bd9c63559b27ea5587d5f964d3e4a4164d1ceb2ec10cfb03e7395f08ab0ea61e
+  - path: &a01593060c6 scripts/python/digitalmodel/tools/process_fatigue_simplified_standalone.py
+    symbol: rainflow_counting
+    line: 19
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 2dc2d92f7647fe262562f72c1efc79bf77fc10c8524b13dfcd19cbda5d13e476
+    body_sha256: 4cd9426c20dfc26ab7bd784b18c4af36b9ffb8a22c6c733735f5ae8a3a7dd5d8
+  - path: *a01593060c6
+    symbol: process_fatigue_file
+    line: 61
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 2dc2d92f7647fe262562f72c1efc79bf77fc10c8524b13dfcd19cbda5d13e476
+    delegates_to:
+    - {path: *a01593060c6, symbol: rainflow_counting}
+    body_sha256: a9178a3a9fc0780100982c831c6a0ea2516b9c310c6352304c3ef9f7cfc2e9bf
+  - path: *a01593060c6
+    symbol: batch_process
+    line: 275
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 2dc2d92f7647fe262562f72c1efc79bf77fc10c8524b13dfcd19cbda5d13e476
+    delegates_to:
+    - {path: *a01593060c6, symbol: process_fatigue_file}
+    body_sha256: 9024b2a7795dcd5001a0135d43b9d4ba3e737b47e80a9f9a4a338df808e37a1c
+  - path: scripts/python/digitalmodel/tools/process_fatigue_single_test_v2.py
+    symbol: process_single_test_file
+    line: 25
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 4d86a837ddcc24595d576ec23424537c4ef470a4cdd62ee1ad5996561febcc4e
+    body_sha256: 77db2db50ec0542d9f34d0c1d8722ce96f9e691ec107265b93d8f0ed69b78d61
+  - path: scripts/python/digitalmodel/tools/process_fatigue_single_test_v3.py
+    symbol: process_single_test_file
+    line: 26
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: a23047fbb65cdb84c8687a1352dabd368336e4799c0fa7eb3a203d0d75e98ff7
+    body_sha256: c195722fe120e96cda8e4c4b064ab03b306f028267fadd66ad207be7d67b7046
+  - path: scripts/python/digitalmodel/tools/process_fatigue_single_test_v4.py
+    symbol: process_single_test_file
+    line: 25
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: 99d21387c514b1d47a9d3c4cf0b62e97db27aa1749bf34e8d4e284e346ae5e48
+    body_sha256: bf34deb8a7ad46fb994ec4ee45c849214d00c6a13fc2eef87a6e3116912e694c
+  - path: scripts/python/digitalmodel/tools/process_fatigue_single_test_v5.py
+    symbol: process_single_test_file
+    line: 25
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: dfa519ebff2e0b3bbd820886f2f8ae7ab3f2b9f06389cac5d3e94bb4e686d757
+    body_sha256: 4773d4696315cf08aff77f115d955fa4f6678ee6a05259696902e357167f0d6a
+  - path: scripts/python/digitalmodel/tools/process_fatigue_single_test_v6.py
+    symbol: process_single_test_file
+    line: 25
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: scripts
+    file_sha256: c2d16e97fb8a0dab3c073382354724d2ca82bdafee97b8e3ed76f7b9c8574470
+    body_sha256: b4043fd91abc4d7a1e025b261a5f45e260db3df34ed0236db9d8f8e771615daa
+  - path: *a2be10eb7b6
+    symbol:
+    line: 24
+    kind: script
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: scripts
+    file_sha256: 862ff0b33acbe7123a53a75d942b738baed3f7573991e892b50f5929b318a707
+cathodic-protection-calculations.1: |
+  - path: &ae31732baab scripts/capabilities/build_cathodic_protection_explorer.py
+    symbol:
+    line: 22
+    kind: script
+    what: &a0dda86fbaf Evaluates protection current, coating breakdown or anode sizing.
+    signals: *a907c8ade51
+    relation: independent
+    module: scripts
+    file_sha256: 3a2b34c6587bfffd5c68593240d899aa58629162bfd9263d2609c6a4f1a1c0b3
+  - path: *ae31732baab
+    symbol: _zones
+    line: 71
+    kind: function
+    what: *a0dda86fbaf
+    signals: &aac6a17f29b [*a19ed7909e7, *a65b4466755]
+    relation: independent
+    module: scripts
+    file_sha256: 3a2b34c6587bfffd5c68593240d899aa58629162bfd9263d2609c6a4f1a1c0b3
+    body_sha256: 6bc93ff2c1425e3a44ec4db4c7e3b08df58426ddbcd9d9d1599bb34cb6c6daf0
+  - path: *ae31732baab
+    symbol: build_study
+    line: 78
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: caller
+    module: scripts
+    file_sha256: 3a2b34c6587bfffd5c68593240d899aa58629162bfd9263d2609c6a4f1a1c0b3
+    delegates_to:
+    - {path: *ae31732baab, symbol: _zones}
+    - *af41520c209
+    body_sha256: 66ad5344835aa2e55ff2e761740cc91e6e4d58ed05af2e028931dd1dc8bdd2ea
+  - path: &a7fde88739e scripts/generate_coating_comparison_report.py
+    symbol: generate_comparison_dashboard
+    line: 53
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: scripts
+    file_sha256: 8574b6f8f1c61549540fcae6a772e3660e4dfb5e28e0d1264fc91f9cc19834aa
+    body_sha256: 0dc8c6cd28aecd96186a3487880fc98d4d934d4e62ec5fb3d943b0070fe084b0
+  - path: *a7fde88739e
+    symbol: generate_summary_csv
+    line: 243
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: scripts
+    file_sha256: 8574b6f8f1c61549540fcae6a772e3660e4dfb5e28e0d1264fc91f9cc19834aa
+    body_sha256: 8dff145da4428075f7d90b5c81f4c7144c0e3ea59300fc5507254f7eae5e69a8
+  - path: scripts/hf/build_capability_datasets.py
+    symbol: cathodic_protection_rows
+    line: 70
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: scripts
+    file_sha256: 0cbefc682a306469b9a63ce76999dd2e08dcd668fa5052c422343e784d4cb2a5
+    body_sha256: e12c09798de8a1a02d0f8c5d9fee4edd8ecaca92efacc57733238db37295e866
+  - path: &a88d6b6d4c5 scripts/reporting/build_reference_jacket_analysis.py
+    symbol: checks
+    line: 59
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: scripts
+    file_sha256: 2144e0ace9f8213c9ab19ea83d1f0620f1425d76ec21444260632f8fb1ff1dd9
+    delegates_to: &a42876f2847
+    - &a9642bbf0c9 {path: &aa5dfa611a6 src/digitalmodel/cathodic_protection/report_verification.py, symbol: _model_outputs}
+    body_sha256: 2b3112a10b9498bdeac9ab134ec4b418ed48ce70c62cc6bb492e82c75f5c7a03
+  - path: *a88d6b6d4c5
+    symbol: sensitivity
+    line: 83
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: scripts
+    file_sha256: 2144e0ace9f8213c9ab19ea83d1f0620f1425d76ec21444260632f8fb1ff1dd9
+    delegates_to:
+    - &a59ff2b2306 {path: *a88d6b6d4c5, symbol: checks}
+    body_sha256: a9b716bd8c65ff9a03b0c831196cd67dc3d96474bc865c127dec877b78393b10
+  - path: *a88d6b6d4c5
+    symbol: design_data
+    line: 104
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: scripts
+    file_sha256: 2144e0ace9f8213c9ab19ea83d1f0620f1425d76ec21444260632f8fb1ff1dd9
+    body_sha256: 7823fc82af2a444bd7a98a0d5e1eb73d1a0d787108cb5b99f1ff003b86ebf805
+  - path: *a88d6b6d4c5
+    symbol: interactive_figures
+    line: 183
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: scripts
+    file_sha256: 2144e0ace9f8213c9ab19ea83d1f0620f1425d76ec21444260632f8fb1ff1dd9
+    body_sha256: 6fce76b65f6a0b36c1e1773820b9bd01dbe8c0e1212f877a7b0ff8b780684af5
+  - path: *a88d6b6d4c5
+    symbol: build_document
+    line: 226
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: caller
+    module: scripts
+    file_sha256: 2144e0ace9f8213c9ab19ea83d1f0620f1425d76ec21444260632f8fb1ff1dd9
+    delegates_to:
+    - *a59ff2b2306
+    - {path: *a88d6b6d4c5, symbol: section_blocks}
+    - {path: *a88d6b6d4c5, symbol: sensitivity}
+    - &a70be09943d {path: &ab109aa6b5d src/digitalmodel/cathodic_protection/report_reference.py, symbol: reference_arrangements}
+    body_sha256: 36b058ba29d0bc767c02416833a185fd4a34361ae2ae8eb6dc27919030c5677b
+  - path: *a88d6b6d4c5
+    symbol: section_blocks
+    line: 371
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: scripts
+    file_sha256: 2144e0ace9f8213c9ab19ea83d1f0620f1425d76ec21444260632f8fb1ff1dd9
+    delegates_to:
+    - {path: *a88d6b6d4c5, symbol: design_data}
+    - {path: *a88d6b6d4c5, symbol: interactive_figures}
+    body_sha256: aec86945499ce801f8239ee474e0d7cd2ceca0581a080c6f30bc1ff73c151f1e
+  - path: scripts/reporting/correct_ship_hull_provenance.py
+    symbol: _correct_page
+    line: 56
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: scripts
+    file_sha256: c4f716299e2dadc67b876b41f84af61efeb9f7a5bc727d323a2cd2f0bf3c5a1f
+    body_sha256: 12078c958ea8bfd35d088bcd69ba4b3578de0d0e34f68649ad9ee33878800ed9
+api-5ct-5l-grade-tables.2: |
+  - path: scripts/capabilities/build_casing_design_explorer.py
+    symbol:
+    line: 58
+    kind: script
+    what: *a9d1f1e5dea
+    signals: *aaaead1bb9c
+    relation: independent
+    module: scripts
+    file_sha256: e8e95e8e000e767917622679af8868ecf6a0a16f0053937c380beaa2d9dbf560
+external-solver-batch-run-stacks.1: |
+  - path: *ae385cc1368
+    symbol: run_bemrosetta
+    line: 294
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: efc6e77ed52985d87ffb713f4b32baa4e20460c056f59fd82fb40aae2d76d561
+    body_sha256: eaf2cafd674f021adcf51a2364ac2a02c3fd91a21bcdaa94571f3dd42a00715e
+  - path: *a74aca52b87
+    symbol: _calc_statics
+    line: 163
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: ef5141b25aa8b4d877449afdc2be31d58e71fb9b899c52fd7af81c16688cb306
+    body_sha256: 1009067e0ff4c94532091324046a3240b1a63b4b1f70e1e589fe09c8de6f6cf2
+  - path: *aeb7756f6c3
+    symbol: run_model
+    line: 254
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: f284bdd745695f3988f61437dbc6a261aa20b1386afb78583866013819a3835a
+    body_sha256: 5b65e84127ef1ef19799384773eb07d977daf1f959de045f808fb8baf3244f63
+  - path: *aeb7756f6c3
+    symbol: run_mesh_variant
+    line: 380
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: f284bdd745695f3988f61437dbc6a261aa20b1386afb78583866013819a3835a
+    body_sha256: 01764ab9654405174b8afa455b43dee8ab6c7d7da184521c1885f10f883540b0
+  - path: scripts/cfd/run_sloshing_3d_check.py
+    symbol: _launch
+    line: 203
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: scripts
+    file_sha256: 531fb4570a67cd0def8b4c617f29cdc6848975e6082adaa50ee1d094ec720191
+    body_sha256: 80c876b72dd9b699914c40428f69c7daeba7ff39d4b6003165c4ec7b853d434a
+  - path: scripts/cfd/run_sloshing_convergence.py
+    symbol: main
+    line: 163
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 61cdde256c17e525d7187426f11c0ebadb54eb32df29d9f79eece8d888527e79
+    body_sha256: 5c5c63f4709d4bfcf8613b8f9bd7ccaa4e912497461647ddc5e39c109736792b
+  - path: *a000201545c
+    symbol: process_model_dir
+    line: 64
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 994537a47865e03b02fa7631028493bb1e7a4100b756ad098a8f5bf2df4c8ebf
+    body_sha256: ae6eaaf1f1bb6ca615d8790d2ebbf993f1b224b9e2eb278766aeeae3fa873e85
+  - path: *a8ff0c40d5f
+    symbol: main
+    line: 56
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: b82b9a15db604f8f6c9f660967d356abfb762fe208d65d513174bea32ad81c7f
+    body_sha256: b9622a87926c509033c31d7afa89fc70b6b572944133770eb35e63519169d6fd
+  - path: scripts/generate_24in_statics_sim.py
+    symbol: main
+    line: 23
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 9f5cc2f6dd0ab46384dc0844f0fa16cfca177e70416dcab30a7c123f6dd9f6f3
+    body_sha256: ef022398bd337990735dabf02f8ef2003e1ec2e1947d0781308408b3a71215d7
+  - path: *a2a657e1f6f
+    symbol: *a822b2e9dc1
+    line: 311
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: scripts
+    file_sha256: a3b9cca3316f3b1d3964ff81c80daa7044960fe82ce3a9b13413c57626be3f61
+    delegates_to:
+    - {path: *a2a657e1f6f, symbol: &abfb475acde CALMBuoyProjectGenerator._generate_batch_script}
+    body_sha256: 1f6730b9f6e3091515f0a20d8231ed1b337636060886c9eaea5971df415bbb94
+  - path: *a2a657e1f6f
+    symbol: *abfb475acde
+    line: 541
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: scripts
+    file_sha256: a3b9cca3316f3b1d3964ff81c80daa7044960fe82ce3a9b13413c57626be3f61
+    body_sha256: 3aeed2cdc40c1d47d680b8eeb85a528cd072122a960d12a0094d398779478e89
+  - path: *adf7e97846f
+    symbol: run_mesh_variant
+    line: 162
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 411d0aef730852d7d3c8381bc42c3e7730738af508004585c682cf5ba5412641
+    body_sha256: da1bfd47673bab5e9462919c92911d62a29d7d52c6c3de0cd4827c3b256c6835
+  - path: scripts/python/digitalmodel/analysis/FinalRollerClearance.py
+    symbol: calcClearance
+    line: 12
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: ae25cf5efa0f6cc29c457872ece7e8bb6101d153a2eaa59c8a255f958ee8a0f7
+    body_sha256: b478385153e75ac75202dbe58d5839fc1dd63ed20e06928d46a2d96bc68f72fe
+  - path: scripts/python/digitalmodel/legacy/15_-_Analyses.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 7b6b055fbdeff7f6a30828d166738741c8a5692290755bb4ad78169b9d5ed1fc
+  - path: scripts/python/digitalmodel/legacy/16_-_TimeHistoryResultsPeriod.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 3b7ec5d5d198df16da3a7780bf8ca29db5102b83156d0478c8ee77180ccf91c5
+  - path: scripts/python/digitalmodel/legacy/17_-_SampleTimes.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: aaf19b9cd8404259ed233a19ff7bedaa6e2fb7e69e5e383df3a1d037531ee5fa
+  - path: scripts/python/digitalmodel/legacy/18_-_TimeHistoryMultipleVariables.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: e2cd15a48d6741b6e1d4f1253e00bc318da4988598fe683d41550dec1e65939d
+  - path: *a8f31931cdb
+    symbol:
+    line: 4
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 0e065ba99b1bcfe36cb5a01535cd8f1dc7defbe6981c0619bf6b3ccce7626fba
+  - path: scripts/python/digitalmodel/legacy/1_-_FirstProgram.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 41bd3f34779b3f623fb44bd95a11dff274d8526459f1216dca71de7c7803914c
+  - path: scripts/python/digitalmodel/legacy/20_-_ObjectExtra.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: a235547d4a93f3f9ddc963994a5ea5476b54dfc3b5d8a8adc3820d23a74473db
+  - path: scripts/python/digitalmodel/legacy/21_-_StaticResult.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 5307adea869617843b7c5f674754713c59d53733539b6b8c23ff06be5f1b934d
+  - path: scripts/python/digitalmodel/legacy/22_-_RangeGraphDynamics.py
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 720bb836ccef7ce3279f99c5ba8fd23c8f3f1bbe4540d35fb9e5eedd04699610
+  - path: *a30b36a6ba9
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: ce3e6b44bb5fdd97ae099b45ae45df38edb17886db9a8d40d40d046f0f754418
+  - path: *a63ad6eec82
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: ca3a5570d0d67771f90f0e40a14680524f63726bd35d6acc6ee773efa0135986
+  - path: *a627aba770d
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 8037f46e4d17895138c0fabd188d9136afe79ce8c13f4fb56069de772661320b
+  - path: *a0736deaee1
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: dc9967fbe28144a3dcb6480c66f2e5c16927d7930fdfd730e52ec49849c70dc9
+  - path: *a9f4b32a3eb
+    symbol:
+    line: 5
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 0d2bfd521c1683f73015395365d7faf31c405195fde4f8ba394b7dc8fc42c506
+  - path: *acf02671703
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 43e33e31ac4942dba23f7d9739c7e5dbf565dc09b6ea599b075c09dc07163d2a
+  - path: *a4445dfa88a
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: ac94033e9719bbee48f3f9d26e71dec4e87c88d3f6bfc77cebd4b7e21ef0f3d4
+  - path: *aa55fa8fafe
+    symbol:
+    line: 3
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 5ceb43be0c3ff5fd0fced05fa3e8dd28752ffba8537e4d9c84dd3885614eac59
+  - path: *a71f20a0276
+    symbol:
+    line: 4
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 2a97a4dfeb118aa5839cd613f7865fef8d338f103901afd9031ba9d8f6f155ea
+  - path: *aa0f35199ed
+    symbol:
+    line: 4
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 6105dd0690775502af29719b65ffd479b698e14fdb34fcc2ca57420616686c41
+  - path: *a74d33f8431
+    symbol:
+    line: 4
+    kind: script
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 7fe765c7f06878decb92ea96b703388bcd064e3caa705172605f23514f36c16b
+  - path: scripts/run_benchmarks.py
+    symbol: main
+    line: 229
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 8c330b4e2afc43460fcbfd1dc7a01fba4dfe670ec5693152f4155b7e9a7c37f2
+    body_sha256: 7d2aab5c77a1c2070f7198009f567c392fd6084a531d2a424ed78013d5b93432
+  - path: *a7b842768d4
+    symbol: run_statics
+    line: 136
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: f3596dbf048f630d0d927f13dffa0714e342875a5e3dfdedd7acbb7bebee6744
+    body_sha256: da74ae5a6ac525a8f0d61c4295a5034b5feafeca8c80923858a8d4bf8a97fbae
+  - path: *a7b842768d4
+    symbol: run_dynamics
+    line: 209
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: f3596dbf048f630d0d927f13dffa0714e342875a5e3dfdedd7acbb7bebee6744
+    body_sha256: 3376abd68fd6765cd0253d0442e3000ede36489d223c7df814ca1583475c1ca1
+  - path: scripts/studies/surface_crack_post.py
+    symbol: solve
+    line: 95
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: scripts
+    file_sha256: 3b31ea6075f69a2167c5d910d8eb4c9e4eaa01fdf7845f9e9fcff2361d5bdaa2
+    body_sha256: e9f6e5bb753a14458652dd20a19602470b26ad56e18e0980d31eeed23e5fda1d

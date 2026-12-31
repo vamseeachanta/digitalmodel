@@ -1,0 +1,11 @@
+design-waves.3: |
+  - path: src/digitalmodel/solvers/openfoam/validation/wave_tank.py
+    symbol: dispersion_wavenumber
+    line: 77
+    kind: function
+    what: Solves finite-depth linear dispersion for prescribed wave-tank period and depth.
+    relation: independent
+    module: solvers/openfoam/validation/wave_tank.py
+    file_sha256: 83a819ae9ac587f1a8f9ae4c16651f95b244570f278d5362f176b3c263313f9d
+    body_sha256: 852e7aff4ba427bae0d44947e82226b73eaeb7d581b7e52e521f755dcd7ac45c
+    signals: []

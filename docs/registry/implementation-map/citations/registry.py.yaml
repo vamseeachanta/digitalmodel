@@ -1,0 +1,8 @@
+rejected_candidates.905: |
+  - path: src/digitalmodel/citations/registry.py
+    symbol: get_dnv_f103_reference
+    line: 204
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

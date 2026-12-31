@@ -1,0 +1,279 @@
+rejected_candidates.110: |
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+rejected_candidates.585: |
+  - path: src/digitalmodel/infrastructure/validation/data_validator.py
+    symbol: DataValidator
+    line: 22
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/data_validator.py
+    symbol: DataValidator.validate_dataframe
+    line: 54
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: ValidationSeverity
+    line: 112
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: ValidationIssue
+    line: 120
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: ValidationResult
+    line: 143
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: BaseValidator
+    line: 164
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: BaseValidator.validate
+    line: 176
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: RangeValidator
+    line: 269
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: RangeValidator.validate
+    line: 327
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: MatrixValidator
+    line: 421
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: MatrixValidator.validate
+    line: 448
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: PhysicalPlausibilityValidator
+    line: 525
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: PhysicalPlausibilityValidator.validate
+    line: 572
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: UnitConsistencyValidator
+    line: 649
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: UnitConsistencyValidator.validate
+    line: 678
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: PolarDataValidator
+    line: 736
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: PolarDataValidator.validate
+    line: 766
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: TimeSeriesValidator
+    line: 832
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: TimeSeriesValidator.validate
+    line: 865
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: ValidationCache
+    line: 936
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: ValidationPipeline
+    line: 972
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/pipeline.py
+    symbol: ValidationPipeline._run_validator
+    line: 1053
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: ValidationResult
+    line: 38
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: ValidationRule
+    line: 79
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: ValidationRule.validate
+    line: 82
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: RequiredFieldsRule.validate
+    line: 94
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: ValueRangeRule.validate
+    line: 134
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: EngineeringValidator
+    line: 178
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: EngineeringValidator.validate_material_properties
+    line: 181
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: EngineeringValidator.validate_pressure_consistency
+    line: 216
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: EngineeringValidator.validate_stress_limits
+    line: 244
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: EngineeringValidator.validate_fatigue_parameters
+    line: 264
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: EngineeringValidator.validate_reservoir_properties
+    line: 279
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: TemplateValidator
+    line: 299
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: TemplateValidator.validate_file
+    line: 388
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: TemplateValidator._validate_structure
+    line: 438
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: TemplateValidator._validate_engineering_constraints
+    line: 451
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: validate_template
+    line: 466
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/validation/template_validator.py
+    symbol: create_validation_report
+    line: 472
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

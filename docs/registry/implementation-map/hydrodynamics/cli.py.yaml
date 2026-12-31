@@ -1,0 +1,57 @@
+wave-spectra.5: |
+  - path: &aa47743f985 src/digitalmodel/hydrodynamics/cli.py
+    symbol: spectrum_cmd
+    line: 34
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: hydrodynamics/cli.py
+    file_sha256: ac0d405450598d9a49e216fce66e22a08b2b5e8be7d4965ce250a2708a7da505
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/cli.py:L34-L104'
+    body_sha256: 3c5049caedb7fb0c8496b92c9b041f9d7d70f610a59d47258edae533d9c8433a
+wind-and-current-force-routes.10: |
+  - path: *aa47743f985
+    symbol: ocimf_wind_cmd
+    line: 107
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: hydrodynamics/cli.py
+    file_sha256: ac0d405450598d9a49e216fce66e22a08b2b5e8be7d4965ce250a2708a7da505
+    body_sha256: ee792aed61732960079d8a5c11520210cab9daa5fbc6962f8c893ff8c241fbac
+  - path: *aa47743f985
+    symbol: ocimf_current_cmd
+    line: 165
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: hydrodynamics/cli.py
+    file_sha256: ac0d405450598d9a49e216fce66e22a08b2b5e8be7d4965ce250a2708a7da505
+    body_sha256: 49610903f2d3d76534afc622469ded8a911259db47f31ebac40f4df51594a586
+  - path: *aa47743f985
+    symbol: combined_env_cmd
+    line: 223
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: hydrodynamics/cli.py
+    file_sha256: ac0d405450598d9a49e216fce66e22a08b2b5e8be7d4965ce250a2708a7da505
+    body_sha256: a552869be362ae8e9b29e3fdb3781748d0d5c2bb76faaa621f248e05db5cddfb
+rejected_candidates.96: |
+  - path: *aa47743f985
+    symbol: ocimf_wind_cmd
+    line: 107
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *aa47743f985
+    symbol: ocimf_current_cmd
+    line: 165
+    reason: *a0957e52299
+    families: *af82562913d

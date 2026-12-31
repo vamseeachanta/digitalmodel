@@ -1,0 +1,8 @@
+rejected_candidates.317: |
+  - path: src/digitalmodel/riser/effective_tension.py
+    symbol: Pipe.effective_tension_n
+    line: 53
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

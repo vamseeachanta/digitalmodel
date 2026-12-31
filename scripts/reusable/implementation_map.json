@@ -1,0 +1,9 @@
+{
+  "name": "implementation_map",
+  "need": "Join the implementation map or move a pull request's entries to module files during a merge of main.",
+  "replaces": "Copying entries out of the legacy map and checking the new files for unrelated changes by hand.",
+  "input": "The checkout's module files for join and stats, an original YAML file for split, or Git's merge index for migrate.",
+  "output": "Joined YAML, live totals, a new map directory, or the staged resolution of the old map conflict. Use --dry to preview migration.",
+  "example": "python scripts/reusable/implementation_map.py migrate --dry",
+  "minutes_saved_per_use": 0
+}

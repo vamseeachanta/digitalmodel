@@ -1,0 +1,16 @@
+rejected_candidates.530: |
+  - path: src/digitalmodel/contract_validation/riser_manifest_rules.py
+    symbol: validate_manifest_declarations
+    line: 54
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1034: |
+  - path: src/digitalmodel/contract_validation/riser_manifest_rules.py
+    symbol: resolve_bound_path
+    line: 72
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

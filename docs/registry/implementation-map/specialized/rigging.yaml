@@ -1,0 +1,22 @@
+rejected_candidates.1322: |
+  - path: src/digitalmodel/specialized/rigging/axial_response.py
+    symbol: rigidity_from_force_strain
+    line: 93
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/specialized/rigging/statics.py
+    symbol: TwoLegSlingForces
+    line: 43
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/specialized/rigging/statics.py
+    symbol: calculate_two_leg_sling_forces
+    line: 60
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

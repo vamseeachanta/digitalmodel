@@ -1,0 +1,30 @@
+rejected_candidates.1097: |
+  - path: src/digitalmodel/naval_architecture/compartment_flooding.py
+    symbol: _solve_net_offset
+    line: 366
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/compartment_flooding.py
+    symbol: damaged_stability.solve
+    line: 681
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1290: |
+  - path: src/digitalmodel/naval_architecture/compartment_flooding.py
+    symbol: LostBuoyancyResult
+    line: 568
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/compartment_flooding.py
+    symbol: evaluate_lost_buoyancy_case
+    line: 754
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

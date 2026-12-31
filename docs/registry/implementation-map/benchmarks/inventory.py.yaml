@@ -1,0 +1,16 @@
+sn-curves-and-miner-damage.4: |
+  - path: &a856e0e0f16 src/digitalmodel/benchmarks/inventory.py
+    symbol: build_model_inventory
+    line: 77
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: benchmarks/inventory.py
+    file_sha256: abd73deb41879dd794ecbff92961274a881ba70aacf88af1ce85a92d3af86c79
+    body_sha256: a54337b5ef3ed69fa2d73ed759f834df121d20c2fe2899a77ecb31eba1c597d6
+rejected_candidates.54: |
+  - path: *a856e0e0f16
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013

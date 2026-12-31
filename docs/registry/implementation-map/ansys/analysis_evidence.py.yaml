@@ -1,0 +1,15 @@
+rejected_candidates.455: |
+  - path: src/digitalmodel/ansys/analysis_evidence.py
+    symbol: _validate_study
+    line: 56
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/analysis_evidence.py
+    symbol: validate_package
+    line: 87
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

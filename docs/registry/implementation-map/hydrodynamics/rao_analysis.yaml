@@ -1,0 +1,173 @@
+orcaflex-text-model-writers.12: |
+  - path: &ad36ed397e2 src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py
+    symbol: RAOAnalysis.write_filtered_orcaflex_seastate_rao_file
+    line: 50
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: &a6e993082bc hydrodynamics/rao_analysis
+    file_sha256: 6a4836c74b3138cd6d93545e2bcc5a4f10ed937ed977fd78179f6b51021e3d02
+    body_sha256: 965fa995639ad925dc8109481e19eaeda32b267128f413935889ae11028ec465
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.get_shape_data
+    line: 525
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *a6e993082bc
+    file_sha256: 6a4836c74b3138cd6d93545e2bcc5a4f10ed937ed977fd78179f6b51021e3d02
+    body_sha256: 895eb8245eb2a3a7c207b215cfa1d94a548e5064bf004d62cdb152760bcbcae8
+rao-readers-and-orcaflex-converters.11: |
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.read_orcaflex_displacement_raos
+    line: 21
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a6e993082bc
+    file_sha256: 6a4836c74b3138cd6d93545e2bcc5a4f10ed937ed977fd78179f6b51021e3d02
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L21-L42'
+    body_sha256: 7fd951cb0843dba777b112b4c5bb7328fac5c4b540791653984311be48ff7176
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.get_rao_data_for_vessel
+    line: 346
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: *a6e993082bc
+    file_sha256: 6a4836c74b3138cd6d93545e2bcc5a4f10ed937ed977fd78179f6b51021e3d02
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L346-L370'
+    body_sha256: dcd5b6bccc6a881b0eeb4636e9d3c8b4ebffea1592364ea3464dfa88e445cc24
+rejected_candidates.102: |
+  - path: src/digitalmodel/hydrodynamics/rao_analysis/legacy/FatigueRAOAnalysis.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: src/digitalmodel/hydrodynamics/rao_analysis/legacy/RAOAnalysis.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.plot_single_vessel_data
+    line: 77
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.plot_displacement_RAOs_amplitudes_for_draught
+    line: 94
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.plot_displacement_RAOs_phases_for_draught
+    line: 207
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.assess_orcaflex_seastate_raos
+    line: 452
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+rejected_candidates.344: |
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.read_orcaflex_displacement_raos
+    line: 21
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.filter_orcaflex_seastate_raos
+    line: 463
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.filter_orcaflex_seastate_raos_visual_grid
+    line: 522
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.389: |
+  - path: src/digitalmodel/hydrodynamics/rao_analysis/legacy/Fatigue_plotRAODirection.py
+    symbol: Fatigue_plotRAODirection
+    line: 4
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/rao_analysis/legacy/plotRAODirection.py
+    symbol: plotRAODirection
+    line: 4
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.plot_displacement_RAOs
+    line: 86
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.plot_displacement_RAOs_amplitudes_for_draught
+    line: 94
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.plot_displacement_RAOs_phases_for_draught
+    line: 207
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.get_DisplacementRAOs_for_draught
+    line: 372
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1076: |
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.read_orcaflex_displacement_raos
+    line: 21
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.write_filtered_orcaflex_seastate_rao_file
+    line: 50
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.filter_orcaflex_seastate_raos
+    line: 463
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad36ed397e2
+    symbol: RAOAnalysis.filter_orcaflex_seastate_raos_visual_grid
+    line: 522
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

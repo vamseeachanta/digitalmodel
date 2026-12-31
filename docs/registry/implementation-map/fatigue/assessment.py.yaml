@@ -1,0 +1,33 @@
+sn-curves-and-miner-damage.8: |
+  - path: &a2888772a72 src/digitalmodel/fatigue/assessment.py
+    symbol: _case_histogram
+    line: 117
+    kind: function
+    what: *a0b83b0ff16
+    signals: &ae576e525ff [*aa72e01de69, *a4a413f2353]
+    relation: independent
+    module: fatigue/assessment.py
+    file_sha256: b2052d501cd52a891259232b57414a5a7b82ac1c58b3f4fa7b0953c2bd642f8e
+    body_sha256: c62e1198df5f91cb4e9ffe3993a2586ce61d075b7bc384f21565cf7dcdd21504
+  - path: *a2888772a72
+    symbol: assess_fatigue
+    line: 145
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/assessment.py
+    file_sha256: b2052d501cd52a891259232b57414a5a7b82ac1c58b3f4fa7b0953c2bd642f8e
+    delegates_to:
+    - {path: *a2888772a72, symbol: _case_histogram}
+    - &aa1c7c319a5 {path: &a8bada9dc15 src/digitalmodel/fatigue/damage.py, symbol: miner_damage}
+    - &a96137f1046 {path: &a18fc3bf720 src/digitalmodel/fatigue/sn_curves.py, symbol: get_sn_curve}
+    body_sha256: 1393f8cdee382e9da360cef7ab3f0a15052c42ac619fc8e3d6d130a10aa7baa6
+rejected_candidates.785: |
+  - path: *a2888772a72
+    symbol: CycleResult
+    line: 85
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

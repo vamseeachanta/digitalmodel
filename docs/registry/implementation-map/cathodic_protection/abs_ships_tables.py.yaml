@@ -1,0 +1,27 @@
+rejected_candidates.59: |
+  - path: src/digitalmodel/cathodic_protection/abs_ships_tables.py
+    symbol:
+    reason: *a060311478d
+    families: *ad83741651f
+rejected_candidates.885: |
+  - path: src/digitalmodel/cathodic_protection/abs_ships_tables.py
+    symbol: coating_breakdown_range
+    line: 97
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/cathodic_protection/abs_ships_tables.py
+    symbol: design_current_density
+    line: 110
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/cathodic_protection/abs_ships_tables.py
+    symbol: average_coated_current_density
+    line: 125
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

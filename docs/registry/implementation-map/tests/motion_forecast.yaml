@@ -1,0 +1,19 @@
+rejected_candidates.198: |
+  - path: tests/motion_forecast/test_conventions.py
+    symbol: test_aqwa_normalises_to_orcaflex
+    line: 50
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: &acbeb7fd840 tests/motion_forecast/test_rao_file.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: *acbeb7fd840
+    symbol: test_aqwa_source_normalises_phase_sign
+    line: 36
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/motion_forecast/test_validation.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]

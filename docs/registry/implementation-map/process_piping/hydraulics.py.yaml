@@ -1,0 +1,15 @@
+rejected_candidates.1116: |
+  - path: src/digitalmodel/process_piping/hydraulics.py
+    symbol: solve_network
+    line: 354
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/process_piping/hydraulics.py
+    symbol: NetworkSystemCurve.solve
+    line: 527
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

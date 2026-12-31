@@ -1,0 +1,8 @@
+rejected_candidates.487: |
+  - path: src/digitalmodel/ansys/padeye_pressure_mesh.py
+    symbol: _validate_geometry
+    line: 21
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

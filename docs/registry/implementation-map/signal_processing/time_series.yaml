@@ -1,0 +1,37 @@
+sn-curves-and-miner-damage.32: |
+  - path: src/digitalmodel/signal_processing/time_series/time_series_analysis.py
+    symbol: TimeSeriesAnalysis.router
+    line: 20
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: &a165089ad16 signal_processing/time_series
+    file_sha256: 085e77ae54a4a2f7904dafa13f8f4e3a284602066800d9a09538d7645be734b0
+    body_sha256: 54d415815ef3130ea9db40e35eb1881661a5aaa8483068431131bcf900a4c431
+  - path: src/digitalmodel/signal_processing/time_series/time_series_components.py
+    symbol: TimeSeriesComponents.count_cycles
+    line: 647
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *a165089ad16
+    file_sha256: 0d9be2896f2dbec773b8184b985f0fd7a8837a75c103f8e50e65fc3b8b21dfb1
+    body_sha256: 9a7913ee0be602dd4f66c431c0a60f0310b65e0c16ffa9cd87c20ee21f8d8381
+rejected_candidates.756: |
+  - path: src/digitalmodel/signal_processing/time_series/time_series_components.py
+    symbol: TimeSeriesComponents.filter_spectrum
+    line: 266
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.820: |
+  - path: src/digitalmodel/signal_processing/time_series/time_series_components.py
+    symbol: TimeSeriesComponents.count_cycles
+    line: 647
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

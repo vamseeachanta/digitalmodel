@@ -1,0 +1,5 @@
+rejected_candidates.19: |
+  - path: scripts/check_orcaflex_loading.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013

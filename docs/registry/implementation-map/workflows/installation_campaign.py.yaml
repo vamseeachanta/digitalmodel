@@ -1,0 +1,11 @@
+external-solver-batch-run-stacks.11: |
+  - path: src/digitalmodel/workflows/installation_campaign.py
+    symbol: _verify_run
+    line: 50
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: workflows/installation_campaign.py
+    file_sha256: 25e2e84a15e6bd409df3f780299cc528fd88df9f62be3487d457c47242c79f53
+    body_sha256: 19dc1e753eff6b1ad16d1af6780e0068f46e1fd35a15d6f1440fd93bc766fea3

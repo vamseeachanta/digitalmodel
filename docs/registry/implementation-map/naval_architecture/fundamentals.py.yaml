@@ -1,0 +1,15 @@
+rejected_candidates.601: |
+  - path: src/digitalmodel/naval_architecture/fundamentals.py
+    symbol: _validate_strain_length
+    line: 133
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/fundamentals.py
+    symbol: _validate_stress_input
+    line: 171
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

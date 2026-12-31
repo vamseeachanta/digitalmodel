@@ -1,0 +1,11 @@
+external-solver-batch-run-stacks.16: |
+  - path: &af59d9dff3a src/digitalmodel/workflows/openfoam_batch_results.py
+    symbol: write_results
+    line: 48
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: workflows/openfoam_batch_results.py
+    file_sha256: 4c071cbbbcea0ccd5c73d8d4e03414957b1a13baf8dce0e6fa1f9804cd520ebe
+    body_sha256: ff9f55932c14a77f5c8c96acf61e57191d487e22a6230355f2adcc54e7706ade

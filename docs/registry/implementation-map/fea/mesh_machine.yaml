@@ -1,0 +1,74 @@
+rejected_candidates.552: |
+  - path: src/digitalmodel/fea/mesh_machine/components/elbow_solid.py
+    symbol: ElbowSolidMesh
+    line: 38
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fea/mesh_machine/components/elbow_solid.py
+    symbol: elbow_solid_mesh
+    line: 47
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fea/mesh_machine/nozzle_curves.py
+    symbol: SizeResult.valid_range_mpa
+    line: 122
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fea/mesh_machine/nozzle_curves.py
+    symbol: SizeResult.validity
+    line: 137
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fea/mesh_machine/nozzle_curves.py
+    symbol: UtilizationCurve.valid_range_mpa
+    line: 214
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.915: |
+  - path: src/digitalmodel/fea/mesh_machine/nozzle_curves.py
+    symbol: UtilizationCurve
+    line: 196
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1048: |
+  - path: src/digitalmodel/fea/mesh_machine/beam_strip.py
+    symbol: solve_strip
+    line: 37
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fea/mesh_machine/beam_strip.py
+    symbol: _solve_bay
+    line: 59
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fea/mesh_machine/nozzle_study.py
+    symbol: _solve
+    line: 90
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1236: |
+  - path: src/digitalmodel/fea/mesh_machine/interpret.py
+    symbol: SCLEvidence.force_n_per_mm
+    line: 75
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

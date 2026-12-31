@@ -1,0 +1,8 @@
+rejected_candidates.950: |
+  - path: src/digitalmodel/process_piping/b31_wall_thickness.py
+    symbol: _smys
+    line: 225
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

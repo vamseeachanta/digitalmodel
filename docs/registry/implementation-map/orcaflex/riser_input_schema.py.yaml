@@ -1,0 +1,19 @@
+effective-tension-riser-stack-up.21: |
+  - path: src/digitalmodel/orcaflex/riser_input_schema.py
+    symbol: _TopTensionedInput.to_legacy
+    line: 293
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: orcaflex/riser_input_schema.py
+    file_sha256: c7d5b9fedb3c401bc97dccd7932eeec66830f0fe9330f658bea3185fffb2af29
+    body_sha256: 6fa571ffe777a451f98c8a416800f46f1bcd311da4220af708546032c0a5e6c2
+rejected_candidates.621: |
+  - path: src/digitalmodel/orcaflex/riser_input_schema.py
+    symbol: validate_riser_input
+    line: 345
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

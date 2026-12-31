@@ -1,0 +1,29 @@
+effective-tension-riser-stack-up.11: |
+  - path: &ade8fbd954c src/digitalmodel/drilling_riser/schedule_assembly.py
+    symbol: ScheduleAssembly.minimum_top_tension_16q_kn
+    line: 196
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: &a9f8a8349c9 drilling_riser/schedule_assembly.py
+    file_sha256: 404d42ed10c8cefa22fd6861cfeeb2d759213d8ae0f6bb934566fa6f952230e3
+    body_sha256: 143a991b622046419f08c0d5d3c4332083ebc7262c8df7c7c343c444fbd2306a
+  - path: *ade8fbd954c
+    symbol: _load_oc_assembly
+    line: 532
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *a9f8a8349c9
+    file_sha256: 404d42ed10c8cefa22fd6861cfeeb2d759213d8ae0f6bb934566fa6f952230e3
+    body_sha256: c97d387c3df517eeba4329d8c51ee1f1ac91ba8ac06432d97c0c049b9443c1b8
+rejected_candidates.1235: |
+  - path: *ade8fbd954c
+    symbol: ScheduleAssembly.buoyancy_net_lift_kn
+    line: 186
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,172 @@
+rejected_candidates.246: |
+  - path: &aa4dbc523a4 tests/workflows/agents/orcaflex/test_template_library.py
+    symbol: TestGetOrcaflexTemplateReturnShape
+    line: 29
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *aa4dbc523a4
+    symbol: TestGetOrcaflexTemplateFilePaths
+    line: 68
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *aa4dbc523a4
+    symbol: TestGetOrcaflexTemplateContent
+    line: 98
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *aa4dbc523a4
+    symbol: TestAliasResolution
+    line: 122
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *aa4dbc523a4
+    symbol: TestGetOrcaflexTemplateErrors
+    line: 159
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &af9f66a2dfd tests/workflows/automation/go_by_folder/test_minimizers.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *af9f66a2dfd
+    symbol: TestBinaryMinimizer
+    line: 240
+    reason: *a0957e52299
+    families: *ae21016381d
+  - path: tests/workflows/automation/test_quality_gates.py
+    symbol:
+    families: [*ada1ca9f368]
+    reason: *aba6a311013
+  - path: *a41537fe1c4
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: tests/workflows/integration/test_all_components.py
+    symbol:
+    families: [*a453a1f09d6]
+    reason: *aba6a311013
+  - path: tests/workflows/integration/test_complete_workflow.py
+    symbol: TestCompleteWorkflow
+    line: 27
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &a3d79d9c1ee tests/workflows/integration/test_data/engineering_scenarios.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables, *a07dc977c19]
+  - path: *a3d79d9c1ee
+    symbol:
+    families: [*a794c4a707f]
+    reason: *aba6a311013
+  - path: &aa5ba93e2fc tests/workflows/integration/test_full_pipeline_workflow.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables, *a39dabc73ba]
+  - path: *aa5ba93e2fc
+    symbol:
+    families: [*a794c4a707f]
+    reason: *aba6a311013
+  - path: tests/workflows/integration/test_legacy_compatibility.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: tests/workflows/integration/test_metocean_streaming.py
+    symbol: TestMetoceanClientIntegration
+    line: 245
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &ab71b42fedd tests/workflows/integration/test_multi_module_interaction.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables, *a71442a175b]
+  - path: *ab71b42fedd
+    symbol:
+    reason: *a060311478d
+    families: [*a794c4a707f]
+  - path: *ab71b42fedd
+    symbol: TestModuleInteractions
+    line: 22
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: &a36f7810dd6 tests/workflows/integration/test_template_validation.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: *a36f7810dd6
+    symbol:
+    families: [*a794c4a707f]
+    reason: *aba6a311013
+  - path: *a659aa83b10
+    symbol:
+    families: [*a794c4a707f, *a453a1f09d6]
+    reason: *aba6a311013
+  - path: *a659aa83b10
+    symbol: test_wave_spectrum_pierson_moskowitz_engine_textbook_check
+    line: 2287
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, wave-spectra]
+  - path: tests/workflows/test_installation_full_report.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: tests/workflows/test_installation_full_report_pdf.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/workflows/test_installation_hydrodynamic_sensitivity.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *adbb4a85e36
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: tests/workflows/test_installation_replay.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/workflows/test_openfoam_batch_structure.py
+    symbol:
+    reason: *a060311478d
+    families: [*ada1ca9f368]
+  - path: tests/workflows/test_openfoam_run_batch.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: tests/workflows/test_orcaflex_reproduce_results.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: &a57f0860aeb tests/workflows/test_orcaflex_run_batch.py
+    symbol:
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a57f0860aeb
+    symbol:
+    reason: *a3f2430ac9e
+    families: *af82562913d
+  - path: &a6c27065e26 tests/workflows/test_orcaflex_solver_thread_budget.py
+    symbol:
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a6c27065e26
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/workflows/test_structure_installation_prepare.py
+    symbol:
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: tests/workflows/workflow_automation/test_integration_parallel.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: &a5232608184 tests/workflows/workflow_automation/test_workflows.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a5232608184
+    symbol: TestVesselResponseWorkflow
+    line: 273
+    reason: *a0957e52299
+    families: [wave-spectra]

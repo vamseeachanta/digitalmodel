@@ -1,0 +1,163 @@
+rejected_candidates.267: |
+  - path: scripts/audits/duplicate_engines/hydro_mooring_cp.py
+    symbol: group_catenary
+    line: 438
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.331: |
+  - path: scripts/audits/duplicate_engines/fatigue_spectra.py
+    symbol: _spectrum_members.orcaflex
+    line: 482
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.735: |
+  - path: scripts/audits/duplicate_engines/fatigue_spectra.py
+    symbol: _spectrum_members
+    line: 444
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.770: |
+  - path: scripts/audits/duplicate_engines/fatigue_spectra.py
+    symbol: half_cycle_list
+    line: 371
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.842: |
+  - path: scripts/audits/duplicate_engines/fatigue_spectra.py
+    symbol: rainflow_signals
+    line: 303
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/fatigue_spectra.py
+    symbol: run_rainflow
+    line: 378
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/stress_buckling_sections.py
+    symbol: section_members.rp2a
+    line: 865
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.879: |
+  - path: scripts/audits/duplicate_engines/hydro_mooring_cp.py
+    symbol: group_anode
+    line: 898
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.983: |
+  - path: scripts/audits/duplicate_engines/fatigue_spectra.py
+    symbol: _spectrum_members.orcaflex
+    line: 482
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/pipe_pressure.py
+    symbol: _wta_solver
+    line: 541
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/stress_buckling_sections.py
+    symbol: vm_members.ansys
+    line: 237
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1194: |
+  - path: scripts/audits/duplicate_engines/hydro_mooring_cp.py
+    symbol: group_drag.e305_m
+    line: 163
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/hydro_mooring_cp.py
+    symbol: group_catenary.calc_force
+    line: 486
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/hydro_mooring_cp.py
+    symbol: group_catenary.adapter_force
+    line: 491
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/hydro_mooring_cp.py
+    symbol: group_catenary.legacy_force
+    line: 496
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/hydro_mooring_cp.py
+    symbol: group_catenary.simp_force
+    line: 501
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/pipe_pressure.py
+    symbol: _dnv_min_wall_demand
+    line: 290
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/pipe_pressure.py
+    symbol: _api1111_demand
+    line: 324
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/pipe_pressure.py
+    symbol: _thick_demand
+    line: 364
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/pipe_pressure.py
+    symbol: _barlow_demand
+    line: 491
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/audits/duplicate_engines/pipe_pressure.py
+    symbol: _propagation_demand
+    line: 675
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1369: |
+  - path: scripts/audits/duplicate_engines/hydro_mooring_cp.py
+    symbol: group_dispersion
+    line: 312
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

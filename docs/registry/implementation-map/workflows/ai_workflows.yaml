@@ -1,0 +1,21 @@
+rejected_candidates.165: |
+  - path: src/digitalmodel/workflows/ai_workflows/case_studies/04_subsea_pipeline.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+rejected_candidates.697: |
+  - path: src/digitalmodel/workflows/ai_workflows/case_studies/08_pharmaceutical.py
+    symbol: AIPharmaceuticalDesigner._perform_compliance_validation
+    line: 384
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1413: |
+  - path: src/digitalmodel/workflows/ai_workflows/case_studies/04_subsea_pipeline.py
+    symbol: SeabedConditions
+    line: 29
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

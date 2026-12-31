@@ -1,0 +1,19 @@
+api-5ct-5l-grade-tables.3: |
+  - path: src/digitalmodel/base_configs/modules/pipe_capacity/pipe_capacity.yml
+    symbol:
+    line: 14
+    kind: table
+    what: *a9d1f1e5dea
+    signals: *ac22fdc3c48
+    relation: independent
+    module: base_configs/modules
+    file_sha256: ea80a06d9832af82601743a0881892884a4f50784a359d164b025805428ab048
+  - path: src/digitalmodel/base_configs/modules/vertical_riser/vertical_riser.yml
+    symbol:
+    line: 31
+    kind: table
+    what: *a9d1f1e5dea
+    signals: *ac22fdc3c48
+    relation: independent
+    module: base_configs/modules
+    file_sha256: d4fd9a84518b2870a49e7578e1443a82bca03f533bcaf403cd32568c206f2ff9

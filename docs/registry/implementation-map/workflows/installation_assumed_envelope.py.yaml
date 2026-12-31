@@ -1,0 +1,8 @@
+rejected_candidates.704: |
+  - path: src/digitalmodel/workflows/installation_assumed_envelope.py
+    symbol: _validate_case_identity
+    line: 121
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

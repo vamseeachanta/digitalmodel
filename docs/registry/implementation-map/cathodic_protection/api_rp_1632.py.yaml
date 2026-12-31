@@ -1,0 +1,66 @@
+cathodic-protection-calculations.8: |
+  - path: &aa90cb5159f src/digitalmodel/cathodic_protection/api_rp_1632.py
+    symbol: current_demand
+    line: 95
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: &a44a76301ac cathodic_protection/api_rp_1632.py
+    file_sha256: 38b96eaa2608d4a7a86240c9c3019b017749cb39859a9974e5cff100f5ddab61
+    body_sha256: 6eefac95e62b205ed694fb45f1ffe5f283e03b42c00f8a767af69285273c2a54
+  - path: *aa90cb5159f
+    symbol: current_per_anode
+    line: 117
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a44a76301ac
+    file_sha256: 38b96eaa2608d4a7a86240c9c3019b017749cb39859a9974e5cff100f5ddab61
+    body_sha256: 2d8c3c34b07a173fce3ddee20684bb32d4dec5190ee02a99be79dde9b8caed85
+  - path: *aa90cb5159f
+    symbol: number_of_anodes
+    line: 147
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a44a76301ac
+    file_sha256: 38b96eaa2608d4a7a86240c9c3019b017749cb39859a9974e5cff100f5ddab61
+    delegates_to:
+    - {path: *aa90cb5159f, symbol: current_demand}
+    - {path: *aa90cb5159f, symbol: current_per_anode}
+    body_sha256: 5b20296e735ad59d4b0fe7f319d97e62ff9be2dbe4c67f2c50e279c2588d12d6
+  - path: *aa90cb5159f
+    symbol: anode_life_years
+    line: 187
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a44a76301ac
+    file_sha256: 38b96eaa2608d4a7a86240c9c3019b017749cb39859a9974e5cff100f5ddab61
+    body_sha256: 14cd76777630b028946b76c87b150437fa7db26c2741322314a37666ee030900
+rejected_candidates.62: |
+  - path: *aa90cb5159f
+    symbol: anode_driving_voltage
+    line: 53
+    reason: *a0957e52299
+    families: *ad83741651f
+rejected_candidates.888: |
+  - path: *aa90cb5159f
+    symbol: anode_resistance_vertical_rod
+    line: 72
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1213: |
+  - path: *aa90cb5159f
+    symbol: current_demand
+    line: 95
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,34 @@
+effective-tension-riser-stack-up.14: |
+  - path: &a3cfdfac8f0 src/digitalmodel/drilling_riser/tsj_workflow.py
+    symbol: router
+    line: 21
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: independent
+    module: &a74c9ab96f7 drilling_riser/tsj_workflow.py
+    file_sha256: 73feab94e13064f18d07ec8c7c4410944f9a89993eacbe185f077880b193ffe1
+    delegates_to:
+    - {path: *a3cfdfac8f0, symbol: _effective_tension_n}
+    - {path: *a3cfdfac8f0, symbol: _section_result}
+    body_sha256: bdcf4119364b2935aade0cda1c1e9cc4bc7a3c36c6680b9f015eab6ed02a39b2
+  - path: *a3cfdfac8f0
+    symbol: _section_result
+    line: 76
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *a323f369cf7
+    relation: independent
+    module: *a74c9ab96f7
+    file_sha256: 73feab94e13064f18d07ec8c7c4410944f9a89993eacbe185f077880b193ffe1
+    body_sha256: 27ee81eb28df68e65616822e752dd44b22a3725f01afaa6a4415263c50cc8dc9
+  - path: *a3cfdfac8f0
+    symbol: _effective_tension_n
+    line: 148
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *a74c9ab96f7
+    file_sha256: 73feab94e13064f18d07ec8c7c4410944f9a89993eacbe185f077880b193ffe1
+    body_sha256: 244950c6d836e09f0bee49f730c328e80af6c4fd1b92bf0417bf9569c74bd8be

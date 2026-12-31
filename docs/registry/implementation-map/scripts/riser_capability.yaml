@@ -1,0 +1,39 @@
+rejected_candidates.272: |
+  - path: scripts/riser_capability/fleet_brute_force/tools.py
+    symbol: simple_catenary
+    line: 549
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.301: |
+  - path: scripts/riser_capability/fleet_brute_force/tools.py
+    symbol: tensioner_capability
+    line: 179
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.444: |
+  - path: scripts/riser_capability/build_cwo_riser_worked_configurations.py
+    symbol: validate_input
+    line: 56
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/riser_capability/build_riser_code_check_worked_configurations.py
+    symbol: validate_units
+    line: 58
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1001: |
+  - path: scripts/riser_capability/build_orcaflex_riser_provenance_evidence.py
+    symbol: _MemoLoader.resolve
+    line: 65
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

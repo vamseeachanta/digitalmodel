@@ -1,0 +1,24 @@
+rejected_candidates.749: |
+  - path: src/digitalmodel/parametrics/case_spec_moordyn.py
+    symbol: _jonswap_components
+    line: 229
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.815: |
+  - path: src/digitalmodel/parametrics/case_spec_moordyn.py
+    symbol: to_moordyn_current_profile
+    line: 471
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1397: |
+  - path: src/digitalmodel/parametrics/case_spec_moordyn.py
+    symbol: wave_kinematics
+    line: 696
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

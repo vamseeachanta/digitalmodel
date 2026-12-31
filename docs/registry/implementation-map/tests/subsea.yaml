@@ -1,0 +1,167 @@
+rejected_candidates.217: |
+  - path: *a9019197d63
+    symbol: catenary_properties
+    line: 5
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a74b9492160
+    symbol: run_catenary_riser
+    line: 13
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a74b9492160
+    symbol: test_catenary_riser
+    line: 41
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: &a8592424450 tests/subsea/catenary_riser/test_catenary_riser.py
+    symbol: run_catenary_riser
+    line: 13
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a8592424450
+    symbol: test_catenary_riser
+    line: 43
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: tests/subsea/catenary_riser/test_catenary_riser_cli.py
+    symbol:
+    reason: *a0957e52299
+    families: *ae3b272ff32
+  - path: &ace9cc71985 tests/subsea/catenary_riser/test_catenary_riser_unit.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: *ace9cc71985
+    symbol: catenary_analyzer
+    line: 50
+    reason: *a0957e52299
+    families: *ae3b272ff32
+  - path: *ace9cc71985
+    symbol: TestSimpleCatenary
+    line: 144
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ad7fa84c98c]
+  - path: tests/subsea/catenary_riser/test_lazy_wave_quarantine.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: tests/subsea/connectors/test_fatigue_integration.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *af02378d0dc
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *af02378d0dc
+    symbol: TestCatinbVsLegacyBinary
+    line: 236
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *af02378d0dc
+    symbol: TestCatnryVsLegacyBinary
+    line: 271
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: tests/subsea/mooring_analysis/test_mooring_analysis_cli.py
+    symbol: TestCLICatenary
+    line: 14
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ada1ca9f368, *a4a6997f7bf]
+  - path: &aa1159363d6 tests/subsea/mooring_analysis/test_mooring_analysis_unit.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *aa1159363d6
+    symbol:
+    reason: *a060311478d
+    families: [*a60c0aff48e]
+  - path: *aa1159363d6
+    symbol: TestCatenaryAnalyzer
+    line: 124
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *aa1159363d6
+    symbol: TestEnvironmentalLoads
+    line: 263
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *aa1159363d6
+    symbol: TestOrcaFlexModelGenerator
+    line: 610
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a4c0629cdf6
+    symbol:
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+  - path: *a4c0629cdf6
+    symbol: TestGeneralizedStability
+    line: 387
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+  - path: *ab15d550f73
+    symbol: test_e305_registration_and_registered_batch_are_reproducible
+    line: 31
+    reason: *a0957e52299
+    families: [*a07dc977c19, *ada1ca9f368, *a4a6997f7bf]
+  - path: *ab15d550f73
+    symbol: test_e305_batch_requires_two_roles_and_never_falls_back_from_tables
+    line: 73
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+  - path: *ab15d550f73
+    symbol: test_e305_table_batch_retains_four_lookup_sidecars
+    line: 88
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+  - path: *ab15d550f73
+    symbol: test_e305_sea_state_workflow_uses_spectral_kinematics
+    line: 130
+    reason: *a0957e52299
+    families: &aee1fb387c3 [*a07dc977c19]
+  - path: *ab15d550f73
+    symbol: test_e305_zero_wave_tables_require_defined_M
+    line: 150
+    reason: *a0957e52299
+    families: *aee1fb387c3
+  - path: *ab15d550f73
+    symbol: test_e305_tables_accept_typed_current_and_cite_only_used_tables
+    line: 159
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+  - path: *ab15d550f73
+    symbol: test_e305_tables_accept_typed_mu_and_cite_only_used_tables
+    line: 174
+    reason: *a0957e52299
+    families: *aee1fb387c3
+  - path: *ab15d550f73
+    symbol: test_e305_tables_name_missing_R_coordinates
+    line: 188
+    reason: *a0957e52299
+    families: *aee1fb387c3
+  - path: *ab15d550f73
+    symbol: test_e305_relative_output_requires_config_directory
+    line: 197
+    reason: *a0957e52299
+    families: *aee1fb387c3
+  - path: *ab15d550f73
+    symbol: test_e305_outputs_state_gamma_is_recorded_only
+    line: 211
+    reason: *a0957e52299
+    families: *aee1fb387c3
+  - path: tests/subsea/pipeline/conftest.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: *aaef8ed9df6
+    symbol: TestSpanOnsetScreening
+    line: 227
+    reason: *a0957e52299
+    families: *aee1fb387c3
+  - path: *ac008fe8b10
+    symbol: TestVIVFatigueCalculator
+    line: 569
+    reason: *a0957e52299
+    families: [*a7fa80f5c67, *a71442a175b]

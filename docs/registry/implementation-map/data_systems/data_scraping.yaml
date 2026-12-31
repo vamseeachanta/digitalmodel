@@ -1,0 +1,138 @@
+wind-and-current-force-routes.4: |
+  - path: &acf25a7a881 src/digitalmodel/data_systems/data_scraping/validators/validate_ocimf_data.py
+    symbol: main
+    line: 367
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: data_systems/data_scraping
+    file_sha256: a0820b10456fcc5067dd8c84cc83d14efacd935b8df144c788935b8e85c9e62e
+    body_sha256: be2be390c7b43cfe26c63bcd69ae0408845e3e16b05d3596b1aefdd1aa18207d
+rejected_candidates.75: |
+  - path: *acf25a7a881
+    symbol: OCIMFValidator.__init__
+    line: 19
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *acf25a7a881
+    symbol: OCIMFValidator.validate_dataset
+    line: 47
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *acf25a7a881
+    symbol: OCIMFValidator._validate_columns
+    line: 97
+    reason: *a0957e52299
+    families: [*a7fa80f5c67, *a39dabc73ba]
+  - path: *acf25a7a881
+    symbol: OCIMFValidator._validate_completeness
+    line: 115
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *acf25a7a881
+    symbol: OCIMFValidator._validate_duplicates
+    line: 211
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *acf25a7a881
+    symbol: &a9ee6fe6c4a OCIMFValidator.validate_all
+    line: 262
+    reason: *a0957e52299
+    families: *a7af8fa6fee
+  - path: *acf25a7a881
+    symbol: *a9ee6fe6c4a
+    line: 262
+    families: [*a39dabc73ba]
+    reason: *aa4e066eaf8
+  - path: *acf25a7a881
+    symbol: OCIMFValidator.generate_report
+    line: 313
+    reason: *a0957e52299
+    families: [*a7fa80f5c67, *a4a6997f7bf, *a39dabc73ba]
+rejected_candidates.538: |
+  - path: src/digitalmodel/data_systems/data_scraping/cli.py
+    symbol: validate_cmd
+    line: 135
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data_systems/data_scraping/examples/scrape_vessels_example.py
+    symbol: example_6_batch_scraping_with_validation
+    line: 137
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data_systems/data_scraping/scrapers/equipment_scraper.py
+    symbol: EquipmentScraper.validate_equipment_specs
+    line: 332
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data_systems/data_scraping/scrapers/vessel_scraper.py
+    symbol: VesselScraper.validate_vessel_data
+    line: 169
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data_systems/data_scraping/validators/data_validator.py
+    symbol: DataValidator
+    line: 16
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data_systems/data_scraping/validators/data_validator.py
+    symbol: DataValidator.validate_dataframe
+    line: 48
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *acf25a7a881
+    symbol: OCIMFValidator
+    line: 16
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *acf25a7a881
+    symbol: OCIMFValidator._validate_completeness
+    line: 115
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *acf25a7a881
+    symbol: OCIMFValidator._validate_coefficient_ranges
+    line: 143
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *acf25a7a881
+    symbol: OCIMFValidator._validate_dimensions
+    line: 169
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *acf25a7a881
+    symbol: OCIMFValidator._validate_headings
+    line: 188
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.781: |
+  - path: *acf25a7a881
+    symbol: OCIMFValidator
+    line: 16
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

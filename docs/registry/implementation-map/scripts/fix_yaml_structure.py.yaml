@@ -1,0 +1,5 @@
+rejected_candidates.26: |
+  - path: scripts/fix_yaml_structure.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d

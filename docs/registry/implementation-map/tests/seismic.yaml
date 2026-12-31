@@ -1,0 +1,6 @@
+rejected_candidates.209: |
+  - path: tests/seismic/test_response_spectrum_workflow.py
+    symbol: test_engine_dispatches_registered_response_spectrum_workflow
+    line: 97
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, wave-spectra]

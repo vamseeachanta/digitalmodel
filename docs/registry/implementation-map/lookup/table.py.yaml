@@ -1,0 +1,8 @@
+rejected_candidates.392: |
+  - path: src/digitalmodel/lookup/table.py
+    symbol: read_csv
+    line: 524
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

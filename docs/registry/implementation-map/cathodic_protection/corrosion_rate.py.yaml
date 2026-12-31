@@ -1,0 +1,42 @@
+cathodic-protection-calculations.24: |
+  - path: &a339539e833 src/digitalmodel/cathodic_protection/corrosion_rate.py
+    symbol: _o2_reduction_density
+    line: 538
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: &a1ee70e6de2 cathodic_protection/corrosion_rate.py
+    file_sha256: ac62ba7ebe955172af3eac1ff6f7440a2393aa78fc16ed92bb560390677f825c
+    body_sha256: 7c36d0dfecc768dc08f943fddf35da415366d3ade67a0657962ab5ea0c9af64c
+  - path: *a339539e833
+    symbol: _anode_potential
+    line: 553
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a1ee70e6de2
+    file_sha256: ac62ba7ebe955172af3eac1ff6f7440a2393aa78fc16ed92bb560390677f825c
+    body_sha256: 7464c4afa03e3e80fe37a89f84a822bc2c965851fdb8ead8267033d8be079017
+  - path: *a339539e833
+    symbol: galvanic_corrosion
+    line: 560
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a1ee70e6de2
+    file_sha256: ac62ba7ebe955172af3eac1ff6f7440a2393aa78fc16ed92bb560390677f825c
+    delegates_to:
+    - {path: *a339539e833, symbol: _anode_potential}
+    - {path: *a339539e833, symbol: _o2_reduction_density}
+    body_sha256: 2a8ea89218b579f36fabd7048ee68e24219b3097a767a01545b925ff8b57cca4
+rejected_candidates.896: |
+  - path: *a339539e833
+    symbol: oxygen_limiting_current_density
+    line: 479
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

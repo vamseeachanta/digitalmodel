@@ -1,0 +1,39 @@
+orcaflex-text-model-writers.33: |
+  - path: &a7ee962174e src/digitalmodel/workflows/installation_added_mass_bracket.py
+    symbol: integration_basis
+    line: 22
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: &a9c10633fa6 workflows/installation_added_mass_bracket.py
+    file_sha256: a3f8c8ce8eacaa700a76ab7de071483a333430dac0abe99973256b9a94bd6961
+    body_sha256: 8081567cbbe5a24cb22258e676ff4a5826065b7d324d3a55374427dc3b7e28ca
+  - path: *a7ee962174e
+    symbol: named_body
+    line: 46
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a9c10633fa6
+    file_sha256: a3f8c8ce8eacaa700a76ab7de071483a333430dac0abe99973256b9a94bd6961
+    body_sha256: 6c6c21866d3582bc54a3a177a1a142555a94718de2d065f5a6df403e6d699645
+  - path: *a7ee962174e
+    symbol: expected_change
+    line: 95
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a9c10633fa6
+    file_sha256: a3f8c8ce8eacaa700a76ab7de071483a333430dac0abe99973256b9a94bd6961
+    delegates_to:
+    - &afeee067d68 {path: &aad1ce1796b src/digitalmodel/workflows/installation_seastates.py, symbol: _change_payload}
+    body_sha256: 5b7441498aee6f548c4126bc5d4d223fae97726581e8cffe8663b3fc67e6bc75
+rejected_candidates.167: |
+  - path: *a7ee962174e
+    symbol: _basis
+    line: 65
+    families: *af82562913d
+    reason: *aa4e066eaf8

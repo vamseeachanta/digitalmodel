@@ -1,0 +1,30 @@
+rejected_candidates.790: |
+  - path: src/digitalmodel/fatigue/sn_curve_algebra.py
+    symbol: segment_cycles
+    line: 67
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.856: |
+  - path: src/digitalmodel/fatigue/sn_curve_algebra.py
+    symbol: design_log_a
+    line: 101
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fatigue/sn_curve_algebra.py
+    symbol: continuation_log_a
+    line: 112
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fatigue/sn_curve_algebra.py
+    symbol: shifted_log_a
+    line: 128
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,31 @@
+rejected_candidates.296: |
+  - path: src/digitalmodel/well/completion/pump_down/force_balance.py
+    symbol: cable_stretch
+    line: 202
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1163: |
+  - path: src/digitalmodel/well/completion/pump_down/kinematics.py
+    symbol: solve_line_speed
+    line: 43
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1350: |
+  - path: src/digitalmodel/well/completion/pump_down/force_balance.py
+    symbol: buoyancy_factor
+    line: 22
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/well/completion/pump_down/force_balance.py
+    symbol: resisting_force
+    line: 33
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

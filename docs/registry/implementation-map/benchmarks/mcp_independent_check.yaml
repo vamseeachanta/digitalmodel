@@ -1,0 +1,16 @@
+rejected_candidates.410: |
+  - path: benchmarks/mcp_independent_check/check.py
+    symbol: validation
+    line: 184
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1184: |
+  - path: benchmarks/mcp_independent_check/cases.py
+    symbol: buoyancy
+    line: 344
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

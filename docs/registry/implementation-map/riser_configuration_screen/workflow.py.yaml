@@ -1,0 +1,47 @@
+effective-tension-riser-stack-up.26: |
+  - path: &a76a9a6e05d src/digitalmodel/riser_configuration_screen/workflow.py
+    symbol: _validate
+    line: 29
+    kind: function
+    what: *a4cbd82cf2b
+    signals: &afc7b7db995 [*a06ea121aab, *a4a32478c10]
+    relation: independent
+    module: &a41a0ca65d0 riser_configuration_screen/workflow.py
+    file_sha256: 8f4d618514f09435a6ff42b7a02ec549cddb08fb2a87c00151241bed3af73460
+    body_sha256: 824c442e433123ca516aee8cce99205565a2b2a00223e64985451d472bf87c35
+  - path: *a76a9a6e05d
+    symbol: _utilisation
+    line: 64
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *afc7b7db995
+    relation: independent
+    module: *a41a0ca65d0
+    file_sha256: 8f4d618514f09435a6ff42b7a02ec549cddb08fb2a87c00151241bed3af73460
+    body_sha256: 92e3e31c278aec97952eaff0793aea1310b6dcb8e9c4e8dfd448fa545c38d255
+  - path: *a76a9a6e05d
+    symbol: _checks
+    line: 104
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: *a41a0ca65d0
+    file_sha256: 8f4d618514f09435a6ff42b7a02ec549cddb08fb2a87c00151241bed3af73460
+    body_sha256: 4e2fca7e443f0bc32c784f281c446cdcd389a57f4f12c610d3429d8774bbb4b9
+rejected_candidates.639: |
+  - path: *a76a9a6e05d
+    symbol: _validate
+    line: 29
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.929: |
+  - path: *a76a9a6e05d
+    symbol: _utilisation
+    line: 64
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

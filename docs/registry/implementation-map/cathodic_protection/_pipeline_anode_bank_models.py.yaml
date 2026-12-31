@@ -1,0 +1,48 @@
+rejected_candidates.57: |
+  - path: &ae3fd8ca4b5 src/digitalmodel/cathodic_protection/_pipeline_anode_bank_models.py
+    symbol:
+    reason: *a060311478d
+    families: *ad83741651f
+  - path: *ae3fd8ca4b5
+    symbol: AnodeBankDesignInput
+    line: 80
+    reason: *a0957e52299
+    families: *ad83741651f
+rejected_candidates.510: |
+  - path: *ae3fd8ca4b5
+    symbol: PipelineSideInput.validate_joint_area
+    line: 54
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.884: |
+  - path: *ae3fd8ca4b5
+    symbol: BankAnodeInput
+    line: 27
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ae3fd8ca4b5
+    symbol: AnodeBankDesignResult
+    line: 154
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1210: |
+  - path: *ae3fd8ca4b5
+    symbol: StructureDemandInput
+    line: 17
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ae3fd8ca4b5
+    symbol: DemandResult
+    line: 130
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,23 @@
+rejected_candidates.587: |
+  - path: src/digitalmodel/lifting_lug/welded_study.py
+    symbol: Geometry.invalid_reason
+    line: 157
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/lifting_lug/welded_study.py
+    symbol: validate
+    line: 322
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1276: |
+  - path: src/digitalmodel/lifting_lug/welded_study.py
+    symbol: demands
+    line: 169
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

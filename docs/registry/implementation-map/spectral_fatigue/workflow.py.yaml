@@ -1,0 +1,38 @@
+wave-spectra.24: |
+  - path: &a781c430e02 src/digitalmodel/spectral_fatigue/workflow.py
+    symbol: _evaluate_location
+    line: 83
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: &a25325f7b89 spectral_fatigue/workflow.py
+    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/spectral_fatigue/workflow.py:L83-L130'
+    body_sha256: 80a351e09c60fef50f3bc0952ebc35e7b46744aa827f58d89508931e85728be0
+sn-curves-and-miner-damage.34: |
+  - path: *a781c430e02
+    symbol: router
+    line: 41
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: *a25325f7b89
+    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    delegates_to:
+    - {path: *a781c430e02, symbol: _sn_curve}
+    body_sha256: 48f7f6be39a9c2b8a6ee34f459b8a7929534d29aeb1b0d4675a32436be4a05fb
+  - path: *a781c430e02
+    symbol: _sn_curve
+    line: 142
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a25325f7b89
+    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    body_sha256: 97b811e9066c32b85869ad5694bce818356163bda8d3a094a3e09773a7586ceb

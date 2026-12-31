@@ -1,0 +1,75 @@
+sn-curves-and-miner-damage.3: |
+  - path: &ac0b43dd6a1 src/digitalmodel/ansys/fatigue_postprocessor.py
+    symbol: SNcurve.from_dnv
+    line: 134
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: &a1bc64e5f81 ansys/fatigue_postprocessor.py
+    file_sha256: aea9bf42c5a1ee7d21bc8972b5498c920b24a304a09a90abeb7acbf84c70ce36
+    body_sha256: 026434078fa8d464cf25bd8bbace78dced59aeea9519d32e614da151af1a8ba8
+  - path: *ac0b43dd6a1
+    symbol: &a3338398674 FatiguePostprocessor.calculate_cycles_to_failure
+    line: 194
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a1bc64e5f81
+    file_sha256: aea9bf42c5a1ee7d21bc8972b5498c920b24a304a09a90abeb7acbf84c70ce36
+    body_sha256: 51eff5cdc9d33d579c3d8cb93030bfac2a1a92e4257b9abfca1118d7e4f62054
+  - path: *ac0b43dd6a1
+    symbol: FatiguePostprocessor.calculate_fatigue_damage
+    line: 258
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a1bc64e5f81
+    file_sha256: aea9bf42c5a1ee7d21bc8972b5498c920b24a304a09a90abeb7acbf84c70ce36
+    delegates_to:
+    - {path: *ac0b43dd6a1, symbol: *a3338398674}
+    body_sha256: d54bfaf13582431ee7692594b442a99530666125535e19d62166a086abc4248b
+  - path: *ac0b43dd6a1
+    symbol: FatiguePostprocessor.generate_sn_curve_apdl
+    line: 387
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a1bc64e5f81
+    file_sha256: aea9bf42c5a1ee7d21bc8972b5498c920b24a304a09a90abeb7acbf84c70ce36
+    body_sha256: d4f19b34dadb43fda0a95078a72be63e886bd4422c815923ef3f4775ad245643
+  - path: *ac0b43dd6a1
+    symbol: FatiguePostprocessor.create_damage_summary_df
+    line: 419
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a1bc64e5f81
+    file_sha256: aea9bf42c5a1ee7d21bc8972b5498c920b24a304a09a90abeb7acbf84c70ce36
+    body_sha256: 5864e98769dba28d21c6b3b668ba8142e04f7742511e180e28e3c8d9f7212a6b
+rejected_candidates.51: |
+  - path: *ac0b43dd6a1
+    symbol: SNcurve
+    line: 122
+    reason: *a0957e52299
+    families: *adde808aa94
+rejected_candidates.775: |
+  - path: *ac0b43dd6a1
+    symbol: *a3338398674
+    line: 194
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.845: |
+  - path: *ac0b43dd6a1
+    symbol: FatiguePostprocessor.calculate_thickness_correction
+    line: 230
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

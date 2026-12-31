@@ -1,0 +1,57 @@
+orcaflex-text-model-writers.37: |
+  - path: &a15ac0ed70c src/digitalmodel/workflows/installation_numerical_compare.py
+    symbol: _apply_change
+    line: 127
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: &a87398b4697 workflows/installation_numerical_compare.py
+    file_sha256: 2eb819a5e19f94fa5cdfc76a9b29504cbf7ee2a520eb8af0f4c33eeb30bcdf6e
+    delegates_to:
+    - &a87bfaf1236 {path: &a47f0580181 src/digitalmodel/workflows/installation_numerical_prepare.py, symbol: _line}
+    - &a49894525df {path: *a47f0580181, symbol: _value}
+    body_sha256: cbbf03263446c78c26585e4f96675c0ee87a7cac4d4d3ae0d2b6880abaebb44d
+  - path: *a15ac0ed70c
+    symbol: _canonical_tables
+    line: 167
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: wrapper
+    module: *a87398b4697
+    file_sha256: 2eb819a5e19f94fa5cdfc76a9b29504cbf7ee2a520eb8af0f4c33eeb30bcdf6e
+    delegates_to:
+    - *a87bfaf1236
+    body_sha256: 9189d0719aa1e9b617a477b0e96199c579d76efcf63eb70cb12f9ea5a5f98082
+  - path: *a15ac0ed70c
+    symbol: _runtime
+    line: 215
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a87398b4697
+    file_sha256: 2eb819a5e19f94fa5cdfc76a9b29504cbf7ee2a520eb8af0f4c33eeb30bcdf6e
+    body_sha256: a8620bc85cad54e4ef8c2b21c560a07dbf8f560e584685629fc5009f12159fd8
+rejected_candidates.168: |
+  - path: *a15ac0ed70c
+    symbol: validate_models
+    line: 150
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8
+rejected_candidates.709: |
+  - path: *a15ac0ed70c
+    symbol: _validate_arrays
+    line: 74
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15ac0ed70c
+    symbol: validate_models
+    line: 150
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

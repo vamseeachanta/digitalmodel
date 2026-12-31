@@ -1,0 +1,34 @@
+wave-spectra.20: |
+  - path: &aa14d8977f7 src/digitalmodel/rao_spectral_fatigue/workflow.py
+    symbol: _stress_psd_from_rao
+    line: 108
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: &a1a85d7c360 rao_spectral_fatigue/workflow.py
+    file_sha256: c1c990ca8aabef27508197bc2169e8bb54d0aa4f600f3ad7a43ae75795b753ab
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/rao_spectral_fatigue/workflow.py:L108-L177'
+    body_sha256: ecf683d3fb2e80f3ccf7c103561b75f740782901dcc96986d022d84600f7740a
+sn-curves-and-miner-damage.28: |
+  - path: *aa14d8977f7
+    symbol: router
+    line: 34
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: *a1a85d7c360
+    file_sha256: c1c990ca8aabef27508197bc2169e8bb54d0aa4f600f3ad7a43ae75795b753ab
+    delegates_to:
+    - *a98516755c9
+    body_sha256: dc658bb8eebeaf1d6cbf82eb1e25e74cc428394cba918d8fa8a1ebf7219a574e
+rejected_candidates.135: |
+  - path: *aa14d8977f7
+    symbol: _wave_spectrum
+    line: 275
+    reason: *a0957e52299
+    families: [wave-spectra]

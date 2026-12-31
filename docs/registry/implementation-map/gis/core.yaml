@@ -1,0 +1,8 @@
+rejected_candidates.568: |
+  - path: src/digitalmodel/gis/core/geometry.py
+    symbol: GeoPoint._euclidean
+    line: 78
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

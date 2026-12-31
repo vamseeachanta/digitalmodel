@@ -1,0 +1,23 @@
+rejected_candidates.688: |
+  - path: src/digitalmodel/verification_uncertainty.py
+    symbol: ValidationStatement
+    line: 387
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/verification_uncertainty.py
+    symbol: validation_statement
+    line: 395
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1158: |
+  - path: src/digitalmodel/verification_uncertainty.py
+    symbol: _solve
+    line: 130
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

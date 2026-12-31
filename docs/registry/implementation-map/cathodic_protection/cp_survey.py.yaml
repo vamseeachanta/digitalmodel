@@ -1,0 +1,11 @@
+cathodic-protection-calculations.25: |
+  - path: src/digitalmodel/cathodic_protection/cp_survey.py
+    symbol: attenuation_analysis
+    line: 431
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: cathodic_protection/cp_survey.py
+    file_sha256: d854ab574592e9cd5eb125d0f278862204ac505ede252153f67980d4e8ebfc11
+    body_sha256: f80a246820ea0b791e53c6e639cd02ce66ccb9e6b9e1507f65a788d3e22a6c85

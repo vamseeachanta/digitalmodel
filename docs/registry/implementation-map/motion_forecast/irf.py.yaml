@@ -1,0 +1,8 @@
+rejected_candidates.1396: |
+  - path: src/digitalmodel/motion_forecast/irf.py
+    symbol: _check_omega_step
+    line: 62
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

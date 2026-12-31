@@ -1,0 +1,940 @@
+external-solver-batch-run-stacks.7: |
+  - path: &aabddd2f322 src/digitalmodel/solvers/openfoam/runner.py
+    symbol: OpenFOAMRunner._stage_plan
+    line: 448
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: caller
+    module: solvers/openfoam
+    file_sha256: ae43af11cf7c315806d8969e4b851042d22e8083bf39f6f714c9e26dc106c799
+    delegates_to:
+    - {path: *aabddd2f322, symbol: &a9f099b4d9c OpenFOAMRunner._dtchull_stage_plan}
+    body_sha256: e091fc56688a47478ec2b115f47fe59a588a3a32185a9cf964e1d7347e067f73
+  - path: *aabddd2f322
+    symbol: *a9f099b4d9c
+    line: 496
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: solvers/openfoam
+    file_sha256: ae43af11cf7c315806d8969e4b851042d22e8083bf39f6f714c9e26dc106c799
+    body_sha256: cb1e41869f225c32f8414526f407022150c683beae4e2379e2d80f5578f0bf4f
+  - path: *aabddd2f322
+    symbol: OpenFOAMRunner._required_executable
+    line: 733
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: solvers/openfoam
+    file_sha256: ae43af11cf7c315806d8969e4b851042d22e8083bf39f6f714c9e26dc106c799
+    body_sha256: 33dab365a35e36d6a78f60d29b6a2d01ce0a2e38b54fb02e8adaf6a2b00ecd40
+linear-wave-kinematics.3: |
+  - path: src/digitalmodel/solvers/openfoam/validation/wave_tank.py
+    symbol: dispersion_wavenumber
+    line: 77
+    kind: function
+    what: *ad7ee0c6640
+    signals: *a8dca520d06
+    relation: independent
+    module: solvers/openfoam
+    file_sha256: 83a819ae9ac587f1a8f9ae4c16651f95b244570f278d5362f176b3c263313f9d
+    body_sha256: 852e7aff4ba427bae0d44947e82226b73eaeb7d581b7e52e521f755dcd7ac45c
+  - path: &a75baaf5994 src/digitalmodel/solvers/openfoam/wave_models.py
+    symbol: _solve_dispersion
+    line: 240
+    kind: function
+    what: *ad7ee0c6640
+    signals: *a8dca520d06
+    relation: independent
+    module: solvers/openfoam
+    file_sha256: f91f4fd239ab383e17f1b7271e7ceafa78f8086716fbddf70a7c2bfc66da0c7c
+    body_sha256: 161ff579f694f47dae7ab132dcf2b517bc38d92dc8103c9687d7a1f43d545670
+linear-wave-kinematics.7: |
+  - path: src/digitalmodel/solvers/openfoam/hull_free_surface.py
+    symbol: deep_water_wavelength
+    line: 70
+    kind: function
+    what: Evaluates the deep-water wavelength of the generated wave system.
+    signals:
+    - wave.kinematics|dispersion|orbital.velocity|Airy
+    relation: independent
+    module: solvers/openfoam
+    file_sha256: adc1a3b66218afe377097d56938e3b80628e8d6942214e3c9791174f35850371
+    body_sha256: b71f408d3a2b18b2de17e94ee60d2fd5ce40cc5700528cc73dd37ec8e48f46df
+  - path: src/digitalmodel/solvers/openfoam/validation/wave_excited_body_rao.py
+    symbol: group_velocity
+    line: 137
+    kind: function
+    what: Evaluates finite-depth wave group velocity using the dispersion wave number.
+    signals:
+    - \b(?:tanh|sinh|cosh)\s*\(|solve_dispersion|wave_number|wavenumber|velocity_transfer
+    - wave.kinematics|dispersion|orbital.velocity|Airy
+    - water_depth|omega|seabed|wave_number|wavenumber
+    relation: independent
+    module: solvers/openfoam
+    file_sha256: 50646b31a798e4ef8d674f9479c9372bc6bfc82cee62a42f09e60bdaee0d9f9d
+    delegates_to:
+    - path: src/digitalmodel/solvers/openfoam/validation/wave_tank.py
+      symbol: dispersion_wavenumber
+    body_sha256: 58659f8a04fbecd9ce8be02626ef53be28702d87ab98624e4630f944e67c0e06
+rejected_candidates.142: |
+  - path: src/digitalmodel/solvers/openfoam/hull_domain.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: src/digitalmodel/solvers/openfoam/spectral_analysis.py
+    symbol: SpectrumResult
+    line: 40
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: src/digitalmodel/solvers/openfoam/validation/__init__.py
+    symbol:
+    families: [linear-wave-kinematics]
+    reason: *aba6a311013
+  - path: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
+    symbol:
+    families: [linear-wave-kinematics]
+    reason: *aba6a311013
+  - path: src/digitalmodel/solvers/openfoam/validation/wave_excited_body.py
+    symbol:
+    families: [linear-wave-kinematics, *a453a1f09d6]
+    reason: *aba6a311013
+  - path: *a75baaf5994
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+rejected_candidates.253: |
+  - path: *a75baaf5994
+    symbol: RegularWaveBC.phase_speed
+    line: 90
+    families:
+    - design-waves
+    reason: Divides the stored wavelength by the stored period; no separate design-wave method.
+  - path: *a75baaf5994
+    symbol: IrregularWaveBC
+    line: 114
+    families:
+    - design-waves
+    reason: JONSWAP sea-state input record; it does not define a design wave.
+rejected_candidates.651: |
+  - path: src/digitalmodel/solvers/openfoam/_case_definition_validation.py
+    symbol: ValidationError
+    line: 10
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/_case_definition_validation.py
+    symbol: validate_case_name
+    line: 101
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/benchmark_registry.py
+    symbol: validate_registry
+    line: 98
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/case_definition.py
+    symbol: _validate_combinations
+    line: 336
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/force_cycle_average.py
+    symbol: _validated_history
+    line: 86
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/gmsh_bridge.py
+    symbol: valid_toolchain
+    line: 63
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/gmsh_bridge.py
+    symbol: _validate_fresh_inputs
+    line: 255
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/gmsh_bridge.py
+    symbol: _validated_source_contract
+    line: 318
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/gmsh_bridge.py
+    symbol: _validate_staged_mesh
+    line: 380
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/hull_case_regions.py
+    symbol: _validate
+    line: 148
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/initial_fields.py
+    symbol: validate_turbulence_wall_boundaries
+    line: 155
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/ladder_mesh_gate.py
+    symbol: validate_max_severe_faces
+    line: 175
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/motion.py
+    symbol: _solid_body_header
+    line: 194
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/near_wall_acceptance.py
+    symbol: _validate_criteria
+    line: 64
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/phase_volume_gate.py
+    symbol: _validate_tolerance
+    line: 185
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/poly_mesh_contract.py
+    symbol: validate_poly_mesh_contract
+    line: 301
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/poly_mesh_contract.py
+    symbol: _validate_patches
+    line: 323
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/poly_mesh_contract.py
+    symbol: _validate_patch_ranges
+    line: 346
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/poly_mesh_contract.py
+    symbol: _validate_zones
+    line: 361
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
+    symbol: _validate_manifest_fields
+    line: 187
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
+    symbol: _validate_created_utc
+    line: 208
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
+    symbol: _validate_source_fields
+    line: 217
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
+    symbol: _validate_tree_fields
+    line: 225
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
+    symbol: _validate_contract_fields
+    line: 235
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
+    symbol: _validate_commands
+    line: 251
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
+    symbol: _validate_bound_case
+    line: 265
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
+    symbol: _validate_mesh_digest
+    line: 277
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/pressure_taps.py
+    symbol: _validate_unique_names
+    line: 270
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/report.py
+    symbol: _is_valid
+    line: 386
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/report.py
+    symbol: render_aggregate_report.case_valid
+    line: 643
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/report.py
+    symbol: _validity
+    line: 833
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/resistance_campaign.py
+    symbol: _validate_structure
+    line: 52
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aabddd2f322
+    symbol: OpenFOAMRunner._validate_case
+    line: 749
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/sloshing_coupling_analysis.py
+    symbol: _validated_roll_coefficients
+    line: 78
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: EvidenceValidationError
+    line: 43
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: validate_privacy
+    line: 97
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_provenance
+    line: 122
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_provenance_chains
+    line: 132
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_dispatcher
+    line: 147
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_timing
+    line: 167
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_motion
+    line: 184
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_artifact
+    line: 213
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_artifacts
+    line: 227
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_bridge
+    line: 246
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_bridge_contract
+    line: 283
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_bridge_commands
+    line: 297
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: _validate_stages
+    line: 310
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/smoke_evidence.py
+    symbol: validate_evidence
+    line: 324
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/time_history.py
+    symbol: validate_synchronized_time
+    line: 46
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/time_history.py
+    symbol: ValidationFlags
+    line: 232
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/__init__.py
+    symbol: ValidationCase
+    line: 165
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/kcs_step1.py
+    symbol: validate_policy
+    line: 58
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/sloshing_3d.py
+    symbol: _validate
+    line: 51
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/warm_start/fields.py
+    symbol: _validate_dictionary
+    line: 310
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.757: |
+  - path: src/digitalmodel/solvers/openfoam/spectral_analysis.py
+    symbol: compute_fft_spectrum
+    line: 124
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/spectral_analysis.py
+    symbol: compute_welch_spectrum
+    line: 183
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.821: |
+  - path: src/digitalmodel/solvers/openfoam/validation/cylinder_stats.py
+    symbol: SettledCycles
+    line: 25
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/cylinder_stats.py
+    symbol: settled_cycle_statistics
+    line: 57
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.864: |
+  - path: src/digitalmodel/solvers/openfoam/smoke.py
+    symbol: assert_log_advanced
+    line: 34
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1130: |
+  - path: src/digitalmodel/solvers/openfoam/case_builder.py
+    symbol: OpenFOAMCaseBuilder
+    line: 74
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/case_coupling.py
+    symbol: map_sweep_case_to_openfoam_case
+    line: 275
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/decomposition_record.py
+    symbol: solver_version_from_log
+    line: 402
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/effective_time_controls.py
+    symbol: SolverIdentity
+    line: 46
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/effective_time_controls.py
+    symbol: resolve_time_controls
+    line: 171
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/models.py
+    symbol: SolverConfig
+    line: 132
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/models.py
+    symbol: OpenFOAMCase
+    line: 310
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/post_processing.py
+    symbol: OpenFOAMPostProcessor
+    line: 25
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aabddd2f322
+    symbol: OpenFOAMRunStatus
+    line: 50
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aabddd2f322
+    symbol: OpenFOAMRunConfig
+    line: 60
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aabddd2f322
+    symbol: OpenFOAMRunResult
+    line: 159
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aabddd2f322
+    symbol: OpenFOAMRunner
+    line: 178
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aabddd2f322
+    symbol: OpenFOAMRunner._read_solver
+    line: 760
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aabddd2f322
+    symbol: OpenFOAMRunner._openfoam_available
+    line: 775
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/solver_contracts.py
+    symbol: SolverDictContract
+    line: 74
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/study_archive.py
+    symbol: resolve_quantity
+    line: 342
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/warm_start/fields.py
+    symbol: _python_expand.resolve
+    line: 197
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a75baaf5994
+    symbol: _solve_dispersion
+    line: 240
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/workflow.py
+    symbol: OpenFOAMWorkflow
+    line: 77
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/workflow.py
+    symbol: OpenFOAMWorkflow._run_openfoam
+    line: 140
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/workflow.py
+    symbol: OpenFOAMWorkflow._resolve_output_dir
+    line: 191
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1319: |
+  - path: src/digitalmodel/solvers/openfoam/force_cycle_average.py
+    symbol: load_force
+    line: 36
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/grid_convergence.py
+    symbol: force_split
+    line: 108
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/hull_case_dicts.py
+    symbol: _force_tokens
+    line: 158
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/hull_case_physics.py
+    symbol: ForceReference
+    line: 439
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/hull_case_physics.py
+    symbol: derive_force_reference
+    line: 471
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/hull_case_regions.py
+    symbol: _per_patch_forces
+    line: 284
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/hull_double_body_dicts.py
+    symbol: _force_tokens
+    line: 115
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/hull_free_surface.py
+    symbol: FreeSurfaceResolution.enforced
+    line: 98
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/hull_pressure_bins.py
+    symbol: bin_pressure_force
+    line: 107
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/post_processing.py
+    symbol: OpenFOAMPostProcessor.parse_force_file
+    line: 44
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/results_models.py
+    symbol: ForceTimeSeries
+    line: 21
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/cylinder_mesh.py
+    symbol: render_force_functions
+    line: 110
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/double_body_form_factor.py
+    symbol: force_stability
+    line: 340
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/kcs_step1.py
+    symbol: _force_windows
+    line: 125
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
+    symbol: maccamy_fuchs_force
+    line: 74
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
+    symbol: morison_inertia_force
+    line: 125
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
+    symbol: extract_inline_force
+    line: 627
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/ship_resistance.py
+    symbol: HullForce
+    line: 796
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/ship_resistance.py
+    symbol: ForceRow
+    line: 829
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/ship_resistance.py
+    symbol: read_force_rows
+    line: 845
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/ship_resistance.py
+    symbol: parse_hull_force
+    line: 887
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/ship_resistance.py
+    symbol: coefficients_from_force
+    line: 926
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/sloshing_2d_case.py
+    symbol: build_forced_roll_case
+    line: 145
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/sloshing_2d_case.py
+    symbol: _forced_roll_provenance
+    line: 242
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/sloshing_2d_config.py
+    symbol: SloshingForcedRollConfig
+    line: 117
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/sloshing_sweep.py
+    symbol: SloshingSweepConfig.forced_roll_config
+    line: 161
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/warm_start/checks.py
+    symbol: force_file
+    line: 25
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1402: |
+  - path: src/digitalmodel/solvers/openfoam/initial_fields.py
+    symbol: _write_omega_field
+    line: 313
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/motion.py
+    symbol: PrescribedMotion.omega
+    line: 106
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/motion.py
+    symbol: PrescribedMotion.from_omega
+    line: 141
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/sloshing_coupling.py
+    symbol: SloshingCouplingModel.omega_range
+    line: 180
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/sloshing_coupling_models.py
+    symbol: SloshingCase.omega
+    line: 59
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
+    symbol: CylinderWaveLoadingConfig.wavenumber
+    line: 205
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/wave_excited_body.py
+    symbol: WaveExcitedBodyConfig.wavenumber
+    line: 216
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/validation/wave_tank.py
+    symbol: WaveTankConfig.wavenumber
+    line: 257
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/openfoam/wave_models.py
+    symbol: RegularWaveBC.wave_number
+    line: 80
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,32 @@
+rejected_candidates.369: |
+  - path: benchmarks/hydrodynamics/diffraction/generate_cylinder.py
+    symbol: run_capytaine
+    line: 111
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.731: |
+  - path: benchmarks/hydrodynamics/run.py
+    symbol: _wave_spectra_periods
+    line: 179
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.957: |
+  - path: benchmarks/hydrodynamics/run.py
+    symbol: _resolve
+    line: 55
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1367: |
+  - path: benchmarks/hydrodynamics/run.py
+    symbol: _airy
+    line: 141
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

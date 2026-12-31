@@ -1,0 +1,43 @@
+rejected_candidates.100: |
+  - path: &aa99baea5b2 src/digitalmodel/hydrodynamics/ocimf_loading.py
+    symbol:
+    reason: *a060311478d
+    families: [*a39dabc73ba]
+  - path: *aa99baea5b2
+    symbol: OCIMFLoading.wind_load
+    line: 55
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *aa99baea5b2
+    symbol: OCIMFLoading.combined_environmental_load
+    line: 231
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *aa99baea5b2
+    symbol: OCIMFLoading.newman_drift_force
+    line: 310
+    reason: *a0957e52299
+    families: *a00f36e86af
+rejected_candidates.799: |
+  - path: *aa99baea5b2
+    symbol: OCIMFLoading
+    line: 39
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa99baea5b2
+    symbol: OCIMFLoading.current_load
+    line: 141
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1261: |
+  - path: *aa99baea5b2
+    symbol: OCIMFLoading.newman_drift_force
+    line: 310
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

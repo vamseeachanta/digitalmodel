@@ -1,0 +1,23 @@
+rejected_candidates.1087: |
+  - path: src/digitalmodel/marine_operations/towing/towline_analysis.py
+    symbol: solve_towline
+    line: 45
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1278: |
+  - path: src/digitalmodel/marine_operations/towing/drift_force.py
+    symbol: DriftForce
+    line: 52
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_operations/towing/drift_force.py
+    symbol: drift_force
+    line: 72
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

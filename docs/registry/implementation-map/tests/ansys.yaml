@@ -1,0 +1,27 @@
+rejected_candidates.175: |
+  - path: tests/ansys/conftest.py
+    symbol:
+    reason: *a060311478d
+    families: [*a7fa80f5c67]
+  - path: *ace523ddd39
+    symbol: TestSNcurve
+    line: 29
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *ace523ddd39
+    symbol: TestSNCurveAPDL
+    line: 201
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: tests/ansys/test_runner.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: tests/ansys/test_runner_invocation_evidence.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: tests/ansys/test_runner_result_capture.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]

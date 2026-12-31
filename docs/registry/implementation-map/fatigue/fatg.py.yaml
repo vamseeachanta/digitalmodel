@@ -1,0 +1,103 @@
+wave-spectra.34: |
+  - path: src/digitalmodel/fatigue/fatg.py
+    symbol: fatg_significant_stress_range
+    line: 157
+    kind: function
+    what: Integrates response-weighted Bretschneider ordinates over the supplied frequency grid.
+    signals:
+    - jonswap|pierson.moskowitz|bretschneider|ochi.hubble|torsethaugen|gaussian.swell|\bISSC\b|spectral_moment|normalize_to_significant|spectral_density|gamma\s*\*\*|S_PM|S_pm|np\.exp|math\.exp|spectral_density|spectrum\s*\*|sigma\s*=
+    relation: caller
+    module: fatigue/fatg.py
+    file_sha256: c83454ad0bfeffcea23b3e5396d98d0de465e28da559955310af117d7f844276
+    defects:
+    - issue: 2543
+      affected: not_applicable
+      evidence: src/digitalmodel/fatigue/fatg.py:L157-L186
+      reason: The Bretschneider response route does not use JONSWAP normalization.
+    delegates_to:
+    - path: src/digitalmodel/fatigue/fatg.py
+      symbol: fatg_significant_stress_range.ordinate
+    body_sha256: d2aa28fa2449ff71b1b0b6c7a13ca1bc457ad6eb00f5e7ec8c42cd6a5a14c1dd
+  - path: src/digitalmodel/fatigue/fatg.py
+    symbol: fatg_significant_stress_range.ordinate
+    line: 179
+    kind: function
+    what: Evaluates a response-weighted Bretschneider-form ordinate.
+    signals:
+    - jonswap|pierson.moskowitz|bretschneider|ochi.hubble|torsethaugen|gaussian.swell|\bISSC\b|spectral_moment|normalize_to_significant|spectral_density|gamma\s*\*\*|S_PM|S_pm|np\.exp|math\.exp|spectral_density|spectrum\s*\*|sigma\s*=
+    relation: independent
+    module: fatigue/fatg.py
+    file_sha256: c83454ad0bfeffcea23b3e5396d98d0de465e28da559955310af117d7f844276
+    defects:
+    - issue: 2543
+      affected: not_applicable
+      evidence: src/digitalmodel/fatigue/fatg.py:L179-L181
+      reason: The Bretschneider response route does not use JONSWAP normalization.
+    body_sha256: 76a3761d9e2e9c0f7da786f365d0f84d2385fd6ac120f00363754ac64cee267f
+sn-curves-and-miner-damage.12: |
+  - path: *a644b946128
+    symbol: fatg_sea_state_damage
+    line: 218
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: fatigue/fatg.py
+    file_sha256: c83454ad0bfeffcea23b3e5396d98d0de465e28da559955310af117d7f844276
+    body_sha256: d753fc4d404549aa0624ca9b6f67ed320dae244a6ca45dc2014ad4a8573157cb
+  - path: *a644b946128
+    symbol: fatg_annual_damage
+    line: 250
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/fatg.py
+    file_sha256: c83454ad0bfeffcea23b3e5396d98d0de465e28da559955310af117d7f844276
+    delegates_to:
+    - {path: *a644b946128, symbol: fatg_sea_state_damage}
+    body_sha256: 7f74544c8a85ac22942c597e10b51c263a7528c17ad001ab248d70cf636b2ada
+rejected_candidates.549: |
+  - path: *a644b946128
+    symbol: validate_spreading
+    line: 347
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a644b946128
+    symbol: validate_occurrence
+    line: 380
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a644b946128
+    symbol: validate_occurrences
+    line: 392
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a644b946128
+    symbol: _validate_sn_parameters
+    line: 417
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a644b946128
+    symbol: _validate_rao
+    line: 424
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.788: |
+  - path: *a644b946128
+    symbol: fatg_heading_cycles
+    line: 189
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

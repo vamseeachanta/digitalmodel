@@ -1,0 +1,22 @@
+rejected_candidates.648: |
+  - path: src/digitalmodel/solvers/ghs/contracts.py
+    symbol: validate_prepared
+    line: 103
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/ghs/contracts.py
+    symbol: validate_packet
+    line: 122
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/solvers/ghs/qualification.py
+    symbol: validate_profile
+    line: 19
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

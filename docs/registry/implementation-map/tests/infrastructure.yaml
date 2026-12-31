@@ -1,0 +1,28 @@
+rejected_candidates.192: |
+  - path: &a4398cc65c8 tests/infrastructure/unit/data_procurement/test_pipe_database.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: *a4398cc65c8
+    symbol: TestPipeSpecificationClient
+    line: 18
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a4398cc65c8
+    symbol: TestRiserClient
+    line: 254
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *af83aca5fdc
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: tests/infrastructure/unit/test_solver_config.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: tests/infrastructure/validation/test_pipeline.py
+    symbol: TestValidationPipelineWithRealData
+    line: 1064
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]

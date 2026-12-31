@@ -1,0 +1,15 @@
+rejected_candidates.981: |
+  - path: scripts/_seed_eq_solver.py
+    symbol: run_solver_time_domain
+    line: 37
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/_seed_eq_solver.py
+    symbol: run_solver_frequency_domain
+    line: 64
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

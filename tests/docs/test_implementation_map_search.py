@@ -8,7 +8,8 @@ import re
 from pathlib import Path
 
 import pytest
-import yaml
+
+from scripts.reusable.implementation_map import read_map
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,7 +48,7 @@ def test_ordered_branches_preserve_search(pattern: str, flags: int) -> None:
 
 def test_recorded_searches_preserve_existence() -> None:
     """Compare every recorded normalized pattern over a bounded corpus."""
-    document = yaml.safe_load((ROOT / "docs/registry/implementation-map.yaml").read_text())
+    document = read_map(ROOT)
     patterns = {
         signal["pattern"].replace("\\\\", "\\")
         for family in document["families"]

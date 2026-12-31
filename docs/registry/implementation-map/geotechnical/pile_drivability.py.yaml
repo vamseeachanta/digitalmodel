@@ -1,0 +1,8 @@
+rejected_candidates.1245: |
+  - path: src/digitalmodel/geotechnical/pile_drivability.py
+    symbol: _path_force
+    line: 205
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

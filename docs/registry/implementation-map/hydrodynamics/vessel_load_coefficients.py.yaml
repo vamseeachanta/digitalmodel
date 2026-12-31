@@ -1,0 +1,30 @@
+rejected_candidates.804: |
+  - path: src/digitalmodel/hydrodynamics/vessel_load_coefficients.py
+    symbol: current_force_coefficient
+    line: 60
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1270: |
+  - path: src/digitalmodel/hydrodynamics/vessel_load_coefficients.py
+    symbol: force_coefficient
+    line: 50
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/vessel_load_coefficients.py
+    symbol: current_force_coefficient
+    line: 60
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/vessel_load_coefficients.py
+    symbol: heading_force_coefficients
+    line: 71
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.657: |
+  - path: src/digitalmodel/specs/manifest_schema.py
+    symbol: validate_manifest_file
+    line: 51
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

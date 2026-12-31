@@ -1,0 +1,8 @@
+rejected_candidates.852: |
+  - path: src/digitalmodel/fatigue/fatigue_margin.py
+    symbol: rainflow_miner_damage
+    line: 318
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,113 @@
+orcaflex-text-model-writers.17: |
+  - path: &a1185a63faa src/digitalmodel/orcaflex/model_builder.py
+    symbol: &abdc0ff2305 VesselConfig.to_orcaflex_dict
+    line: 113
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: &af3f6357146 orcaflex/model_builder.py
+    file_sha256: c6f12f411e50fc7626f3d22af3ee3743c514343a7b5eab09c6dc7d234dce3098
+    body_sha256: 175f4f0d8b4b67908dd305eafca11aea85aa2d20752562d9a58feef3132e7641
+  - path: *a1185a63faa
+    symbol: Buoy6DConfig.to_orcaflex_dict
+    line: 147
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *af3f6357146
+    file_sha256: c6f12f411e50fc7626f3d22af3ee3743c514343a7b5eab09c6dc7d234dce3098
+    body_sha256: 51ca800cd41e5a30268c55c23e82c55e0284e9cd92219122f6a7861ace1a69f5
+  - path: *a1185a63faa
+    symbol: LineConfig.to_orcaflex_dict
+    line: 183
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *af3f6357146
+    file_sha256: c6f12f411e50fc7626f3d22af3ee3743c514343a7b5eab09c6dc7d234dce3098
+    body_sha256: 10c3e867d35923322a8d4849475501d34901fa012f7074d2cd89d1b45653f7a1
+  - path: *a1185a63faa
+    symbol: build_scr_model
+    line: 263
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: *af3f6357146
+    file_sha256: c6f12f411e50fc7626f3d22af3ee3743c514343a7b5eab09c6dc7d234dce3098
+    body_sha256: 0b0645b57e59eef122c19144957615d85bc89fd2ed3ac16a8355f33d01903f06
+  - path: *a1185a63faa
+    symbol: build_lazy_wave_model
+    line: 332
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: *af3f6357146
+    file_sha256: c6f12f411e50fc7626f3d22af3ee3743c514343a7b5eab09c6dc7d234dce3098
+    body_sha256: a2cc8bbbc4a7d290666e88762dbfec0e44200b8ed39ce96c3bf703c25d1c635c
+  - path: *a1185a63faa
+    symbol: build_mooring_line
+    line: 387
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: *af3f6357146
+    file_sha256: c6f12f411e50fc7626f3d22af3ee3743c514343a7b5eab09c6dc7d234dce3098
+    body_sha256: 00ad132754a45be6f366dcec90b7a73a926aecb9f7f09f586e040d060cc7aaf4
+rejected_candidates.353: |
+  - path: *a1185a63faa
+    symbol: ObjectType
+    line: 28
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1185a63faa
+    symbol: VesselConfig
+    line: 98
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1185a63faa
+    symbol: LineConfig
+    line: 161
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1109: |
+  - path: *a1185a63faa
+    symbol: *abdc0ff2305
+    line: 113
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1185a63faa
+    symbol: Buoy6DConfig.to_orcaflex_dict
+    line: 147
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1185a63faa
+    symbol: LineConfig.to_orcaflex_dict
+    line: 183
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1300: |
+  - path: src/digitalmodel/orcaflex/model_builder.py
+    symbol: Buoy6DConfig.net_buoyancy
+    line: 140
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,29 @@
+rejected_candidates.3: |
+  - path: docs/reports/2026-10-09-compute-program/build_reports.py
+    symbol:
+    families: *adb29555601
+    reason: *aba6a311013
+rejected_candidates.412: |
+  - path: docs/reports/modules/planing_hull/build_report.py
+    symbol: validate
+    line: 108
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.974: |
+  - path: docs/reports/2026-10-09-compute-program/capytaine_barge.py
+    symbol: solve
+    line: 44
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1187: |
+  - path: docs/reports/modules/planing_hull/build_report.py
+    symbol: force_figure
+    line: 137
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

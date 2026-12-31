@@ -1,0 +1,9 @@
+rejected_candidates.233: |
+  - path: &aba9497a3c2 tests/test_orcaflex_agent.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *aba9497a3c2
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013

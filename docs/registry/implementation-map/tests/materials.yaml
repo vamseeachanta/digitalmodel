@@ -1,0 +1,13 @@
+rejected_candidates.197: |
+  - path: tests/materials/test_database.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables, *a71442a175b]
+  - path: tests/materials/test_grade_matrix.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: tests/materials/test_line_pipe.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]

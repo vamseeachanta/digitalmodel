@@ -1,0 +1,8 @@
+rejected_candidates.497: |
+  - path: src/digitalmodel/asset_integrity/engine.py
+    symbol: validate_arguments_run_methods
+    line: 47
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

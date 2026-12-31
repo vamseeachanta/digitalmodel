@@ -1,0 +1,5 @@
+rejected_candidates.180: |
+  - path: tests/check_catenary_geometry.py
+    symbol:
+    reason: *a060311478d
+    families: [*a60c0aff48e]

@@ -1,0 +1,463 @@
+rejected_candidates.5: |
+  - path: *abd107c3dcc
+    symbol:
+    reason: *a0957e52299
+    families: *a5997ebe022
+  - path: *a1c83e7d0ff
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables, wave-spectra]
+  - path: *a8da1274dac
+    symbol: test_anode_mass_increases_with_design_life
+    line: 38
+    reason: *a0957e52299
+    families: &ad83741651f [*a794c4a707f]
+  - path: examples/demos/gtm/tests/test_demo_07_smoke.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: examples/demos/gtm/tests/test_demo_08_smoke.py
+    symbol:
+    reason: *a0957e52299
+    families: *ad83741651f
+  - path: examples/demos/structural/ship_panel_buckling_parametric.py
+    symbol:
+    reason: *a3f2430ac9e
+    families: &a08fcbb311a [api-5ct-5l-grade-tables]
+  - path: examples/demos/structural/ship_plate_buckling_parametric.py
+    symbol:
+    reason: *a3f2430ac9e
+    families: *a08fcbb311a
+rejected_candidates.298: |
+  - path: examples/demos/gtm/demo_02_wall_thickness_multicode.py
+    symbol: external_pressure_pa
+    line: 279
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.413: |
+  - path: examples/demos/gtm/demo_01_dnv_freespan_viv.py
+    symbol: validate_run_id
+    line: 159
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/demo_01_dnv_freespan_viv.py
+    symbol: _validate_gap
+    line: 268
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/demo_02_wall_thickness_multicode.py
+    symbol: validate_run_id
+    line: 152
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *abd107c3dcc
+    symbol: validate_run_id
+    line: 101
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab9e65a9fac
+    symbol: validate_run_id
+    line: 101
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1c83e7d0ff
+    symbol: validate_run_id
+    line: 105
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/media/generate_demo_01_workflow_gif.py
+    symbol: render_slide
+    line: 248
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/media/generate_demo_02_workflow_gif.py
+    symbol: render_slide
+    line: 243
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/media/generate_demo_03_workflow_gif.py
+    symbol: render_slide
+    line: 245
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/media/generate_demo_04_workflow_gif.py
+    symbol: render_slide
+    line: 244
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/media/generate_demo_05_workflow_gif.py
+    symbol: render_slide
+    line: 248
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/prospect_adapter.py
+    symbol: load_and_validate
+    line: 318
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/results_store.py
+    symbol: _validate_run_id
+    line: 56
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/results_store_demo02.py
+    symbol: _validate_run_id
+    line: 57
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/results_store_demo03.py
+    symbol: _validate_run_id
+    line: 63
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/results_store_demo04.py
+    symbol: _validate_run_id
+    line: 65
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/results_store_demo05.py
+    symbol: _validate_run_id
+    line: 64
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo03.py
+    symbol: _parse_and_validate
+    line: 276
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo04.py
+    symbol: _parse_and_validate
+    line: 288
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo05.py
+    symbol: _parse_and_validate
+    line: 334
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/vessel_suitability.py
+    symbol: _validate_scenario
+    line: 35
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/vessel_suitability.py
+    symbol: validate_catalog
+    line: 63
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.768: |
+  - path: examples/demos/gtm/demo_02_wall_thickness_multicode.py
+    symbol: build_chart_1_lifecycle
+    line: 432
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.874: |
+  - path: examples/demos/gtm/demo_02_wall_thickness_multicode.py
+    symbol: utilisation_color
+    line: 304
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *abd107c3dcc
+    symbol: utilisation_color
+    line: 188
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *abd107c3dcc
+    symbol: build_chart_2_crane_utilisation
+    line: 840
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab9e65a9fac
+    symbol: utilisation_color
+    line: 178
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1c83e7d0ff
+    symbol: utilisation_color
+    line: 218
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72e459af97
+    symbol: b401_references
+    line: 388
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72e459af97
+    symbol: build_chart_5_anode_distribution
+    line: 904
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4931414816
+    symbol: build_chart_current_demand_sensitivity
+    line: 479
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/report_template.py
+    symbol: GTMReportBuilder.utilisation_color
+    line: 601
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.977: |
+  - path: examples/demos/gtm/demo_01_dnv_freespan_viv.py
+    symbol: _resolve_catalog_path
+    line: 193
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/demo_01_dnv_freespan_viv.py
+    symbol: _resolved_case_supports
+    line: 1277
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/demo_02_wall_thickness_multicode.py
+    symbol: _resolve_sweep_axes
+    line: 1138
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *abd107c3dcc
+    symbol: _resolve_sweep_axes
+    line: 598
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/prospect_adapter.py
+    symbol: _resolve_canonical_ref
+    line: 207
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/prospect_adapter.py
+    symbol: _resolved_vessel_body
+    line: 365
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/results_store.py
+    symbol: _serialize_resolved_config
+    line: 189
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/results_store_demo02.py
+    symbol: _serialize_resolved_config
+    line: 168
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/results_store_demo03.py
+    symbol: _serialize_resolved_config
+    line: 250
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/results_store_demo04.py
+    symbol: _serialize_resolved_config
+    line: 265
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/results_store_demo05.py
+    symbol: _serialize_resolved_config
+    line: 274
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config.py
+    symbol: ResolvedSubSweep
+    line: 168
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config.py
+    symbol: ResolvedSweepConfig
+    line: 189
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config.py
+    symbol: _resolve_gap_ratios
+    line: 216
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config.py
+    symbol: _resolve_boundary_conditions
+    line: 244
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config.py
+    symbol: _resolve_sub_sweep
+    line: 258
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo02.py
+    symbol: ResolvedDemo02Config
+    line: 186
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo02.py
+    symbol: _resolve_safety_class
+    line: 261
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo02.py
+    symbol: _resolve_codes
+    line: 286
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo02.py
+    symbol: ResolvedDemo02Paths
+    line: 308
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo03.py
+    symbol: ResolvedDemo03Config
+    line: 204
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo03.py
+    symbol: ResolvedDemo03Paths
+    line: 251
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo04.py
+    symbol: ResolvedDemo04Config
+    line: 213
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo04.py
+    symbol: ResolvedDemo04Paths
+    line: 263
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo05.py
+    symbol: ResolvedDemo05Config
+    line: 249
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/demos/gtm/sweep_config_demo05.py
+    symbol: ResolvedDemo05Paths
+    line: 309
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1191: |
+  - path: *ab9e65a9fac
+    symbol: calc_submerged_weight
+    line: 317
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4931414816
+    symbol: build_chart_current_demand_sensitivity
+    line: 479
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

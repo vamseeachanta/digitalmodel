@@ -1,0 +1,332 @@
+orcaflex-text-model-writers.4: |
+  - path: &acca22d12e8 src/digitalmodel/data_systems/data_procurement/common/stream_handler.py
+    symbol: StreamHandler._format_orcaflex_yml
+    line: 367
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: &a0baba1ffda data_systems/data_procurement
+    file_sha256: 94282a1c559bb23f52bd7454a022a80a11f9f6db35285d28d0600eccd5ca3cb6
+    body_sha256: 1bf9ba8e1b4822059333bd4e744efa8a516106409ede11eb7dc68896a707943a
+  - path: &ab2c82f7f75 src/digitalmodel/data_systems/data_procurement/mooring/client.py
+    symbol: &ab048b76842 MooringClient.to_orcaflex_mooring
+    line: 533
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 65d61fb4be4c048ecaff769ce03a22500c23bd4bc848867759f1953f49f0f525
+    body_sha256: 12a3f7dc26f96fd4c16c49f3b7975d1f462d215af63febb0bb384d695397a26f
+  - path: &a9f441bd464 src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py
+    symbol: &a8133b5c0a7 ChainDatabaseClient.to_orcaflex_line_type
+    line: 495
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 3036eb840e1b59ef6d867d0cce77445d6542fb812ae0d1b8107acd2721674f37
+    body_sha256: 22c7cf78b002f44843a5d3d61006224feac4802cb5c1280334fa0e2409b7c1f5
+  - path: &aeae557c1f2 src/digitalmodel/data_systems/data_procurement/mooring/database_clients/synthetic_rope_db_client.py
+    symbol: &a383aff2b1f SyntheticRopeDatabaseClient.to_orcaflex_line_type
+    line: 426
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 582b0c463f46e578426673c4cad0e3c97c7f2c1d13bef294ab1afee1c92a0b12
+    body_sha256: 9342937f44527ddee8f3a0d41f37b21e78bd64f634153f28d73b20b8783883f8
+  - path: &a9307edaa1d src/digitalmodel/data_systems/data_procurement/mooring/database_clients/wire_rope_db_client.py
+    symbol: &ac5cbed2191 WireRopeDatabaseClient.to_orcaflex_line_type
+    line: 347
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 676050aea9e22ade6f85b7979db9c2b4685285fe0b1bbeab397d33fd8a35ffd3
+    body_sha256: 90cc9db2986c64e2df1044e0e7b86b221106085b276a678b5a5d19af2ceeee42
+  - path: &af0d57858a0 src/digitalmodel/data_systems/data_procurement/riser/database_clients/pipe_db_client.py
+    symbol: PipeSpecificationClient.to_orcaflex_line_type
+    line: 464
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 7d31c52c3ca8a22721650a9e07bc2424697b233d33d0747598ad12cacf0db644
+    body_sha256: 940f4b1429959127804082d3b2907d30950df7839acfab3ed688c1d09b26e0a5
+  - path: &ab27dcb064c src/digitalmodel/data_systems/data_procurement/vessel/client.py
+    symbol: &a2b30dd17a4 VesselClient.to_orcaflex_vessel
+    line: 514
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 3d8dd54ca86c48fbe565754a6c76644ded44dfbb3361d07030b4576df80d38b0
+    body_sha256: 3cf3d97c664b79cc18540432433a363380ecf5cb7761a6d76b76695a5470eb42
+rao-readers-and-orcaflex-converters.3: |
+  - path: &a071241935e src/digitalmodel/data_systems/data_procurement/vessel/api_clients/generic_rao_client.py
+    symbol: GenericRAOClient._generate_generic_raos
+    line: 220
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 3218f5b9d6bf1f8ca1dce5c68d45331f38b2cf95d77755598a83e9691101231d
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/data_systems/data_procurement/vessel/api_clients/generic_rao_client.py:L220-L272'
+    body_sha256: c8ea07e779c5f2b562f425f33e8a89845e1a9247183f86f1d38b1518dd787c76
+  - path: *a071241935e
+    symbol: GenericRAOClient.interpolate_raos
+    line: 343
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 3218f5b9d6bf1f8ca1dce5c68d45331f38b2cf95d77755598a83e9691101231d
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/data_systems/data_procurement/vessel/api_clients/generic_rao_client.py:L343-L396'
+    body_sha256: fe8741c1a987243381cf4a3e59ecab2ff68a9e3615f4158eb98eb1f552be5201
+  - path: *a071241935e
+    symbol: &a1968c945ac GenericRAOClient.stream_raos_orcaflex
+    line: 398
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 3218f5b9d6bf1f8ca1dce5c68d45331f38b2cf95d77755598a83e9691101231d
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/data_systems/data_procurement/vessel/api_clients/generic_rao_client.py:L398-L428'
+    body_sha256: 160776c8739ff582f165cd2ee1283102081fd42821c687f6c07f2b6a7a99759a
+  - path: *a071241935e
+    symbol: GenericRAOClient.query_by_date
+    line: 430
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: caller
+    module: *a0baba1ffda
+    file_sha256: 3218f5b9d6bf1f8ca1dce5c68d45331f38b2cf95d77755598a83e9691101231d
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/data_systems/data_procurement/vessel/api_clients/generic_rao_client.py:L430-L459'
+    delegates_to:
+    - {path: *a071241935e, symbol: *a1968c945ac}
+    body_sha256: 1101ab6609546ed8a1b503c139d4be853486772a5fb24dd62ff625053e1536db
+  - path: *ab27dcb064c
+    symbol: VesselClient._initialize_clients
+    line: 201
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 3d8dd54ca86c48fbe565754a6c76644ded44dfbb3361d07030b4576df80d38b0
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/data_systems/data_procurement/vessel/client.py:L201-L234'
+    body_sha256: ed4031ccdcf1e3a0fe2a4af9679e74775b0cd7d1a80ed74dc00b24b8c146e01d
+wind-and-current-force-routes.3: |
+  - path: *aeae557c1f2
+    symbol: SyntheticRopeDatabaseClient._generate_rope_spec
+    line: 173
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 582b0c463f46e578426673c4cad0e3c97c7f2c1d13bef294ab1afee1c92a0b12
+    body_sha256: 561cad45447496b2b2b6c23f987def94f048c3c56612f475b24a213dd948acc3
+api-5ct-5l-grade-tables.5: |
+  - path: *af0d57858a0
+    symbol: PipeSpecificationClient
+    line: 48
+    kind: class
+    what: *a9d1f1e5dea
+    signals: *a139dda85ba
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 7d31c52c3ca8a22721650a9e07bc2424697b233d33d0747598ad12cacf0db644
+    body_sha256: 33fa7ce2089802f4886f1324d8aaddd9f37ed52966d8af672f07d091cd4c3166
+  - path: *af0d57858a0
+    symbol: PipeSpecificationClient._initialize_pipe_database
+    line: 146
+    kind: function
+    what: *a9d1f1e5dea
+    signals: *a139dda85ba
+    relation: caller
+    module: *a0baba1ffda
+    file_sha256: 7d31c52c3ca8a22721650a9e07bc2424697b233d33d0747598ad12cacf0db644
+    delegates_to:
+    - {path: *af0d57858a0, symbol: &a84b5f789ef PipeSpecificationClient._generate_pipe_spec}
+    body_sha256: 462658df1564a5600bf21580a730c2af017847ec1ad8452972ed1f78004ca3c1
+  - path: *af0d57858a0
+    symbol: *a84b5f789ef
+    line: 171
+    kind: function
+    what: *a9d1f1e5dea
+    signals: *a139dda85ba
+    relation: independent
+    module: *a0baba1ffda
+    file_sha256: 7d31c52c3ca8a22721650a9e07bc2424697b233d33d0747598ad12cacf0db644
+    body_sha256: f6965a4b3b50ca679f3f315d830a53e2fd1e277fc25dc7c74b976d9e693181df
+rejected_candidates.74: |
+  - path: *acca22d12e8
+    symbol: StreamHandler.to_orcaflex
+    line: 344
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &a11a8f9958e src/digitalmodel/data_systems/data_procurement/metocean/client.py
+    symbol: MetoceanClient.stream_to_orcaflex
+    line: 280
+    reason: *a0957e52299
+    families: *ae21016381d
+  - path: *a11a8f9958e
+    symbol: MetoceanClient.stream_to_aqwa
+    line: 316
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ab2c82f7f75
+    symbol: MooringClient._design_catenary_mooring
+    line: 185
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ab2c82f7f75
+    symbol: *ab048b76842
+    line: 533
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a9f441bd464
+    symbol: *a8133b5c0a7
+    line: 495
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *aeae557c1f2
+    symbol: *a383aff2b1f
+    line: 426
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a9307edaa1d
+    symbol: *ac5cbed2191
+    line: 347
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: src/digitalmodel/data_systems/data_procurement/riser/client.py
+    symbol: RiserClient.to_orcaflex_line_type
+    line: 125
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a071241935e
+    symbol: GenericRAOClient.__init__
+    line: 122
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *ab27dcb064c
+    symbol: *a2b30dd17a4
+    line: 514
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+rejected_candidates.338: |
+  - path: *acca22d12e8
+    symbol: StreamHandler._format_orcaflex_dat
+    line: 373
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a071241935e
+    symbol: *a1968c945ac
+    line: 398
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.537: |
+  - path: src/digitalmodel/data_systems/data_procurement/common/config_loader.py
+    symbol: ConfigLoader.get_validation_config
+    line: 205
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data_systems/data_procurement/common/config_loader.py
+    symbol: ConfigLoader.validate_schema
+    line: 209
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data_systems/data_procurement/metocean/api_clients/gebco_subset.py
+    symbol: _validate_geometry
+    line: 97
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab2c82f7f75
+    symbol: MooringClient.validate_design
+    line: 461
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.945: |
+  - path: *a9f441bd464
+    symbol: ChainDatabaseClient.get_all_grades
+    line: 327
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a9f441bd464
+    symbol: ChainDatabaseClient.compare_grades
+    line: 467
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1036: |
+  - path: *acca22d12e8
+    symbol: StreamHandler._format_orcaflex_yml
+    line: 367
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *acca22d12e8
+    symbol: StreamHandler._format_orcaflex_dat
+    line: 373
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af0d57858a0
+    symbol: PipeSpecificationClient.to_orcaflex_line_type
+    line: 464
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a071241935e
+    symbol: *a1968c945ac
+    line: 398
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

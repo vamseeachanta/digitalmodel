@@ -1,0 +1,96 @@
+cathodic-protection-calculations.36: |
+  - path: &a7a91cf563f src/digitalmodel/cathodic_protection/pipeline_cp.py
+    symbol: pipeline_current_demand
+    line: 121
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: &ab31d9c39e9 cathodic_protection/pipeline_cp.py
+    file_sha256: 73c0f6cb3f29671e476def79ce38d4b09dc399b74348bcf73321df255731af1f
+    body_sha256: 2f7d0121709e13dc7b81566eeeb81eef6c61d0ca55b70c8af04ab0dda96f67ff
+  - path: *a7a91cf563f
+    symbol: anode_spacing
+    line: 158
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ab31d9c39e9
+    file_sha256: 73c0f6cb3f29671e476def79ce38d4b09dc399b74348bcf73321df255731af1f
+    body_sha256: 041c78c39f6837d99a4030280be6eeb8245d64bea30ef950fe2b4c9c015b77a6
+  - path: *a7a91cf563f
+    symbol: &a9587c605c4 calculate_pipeline_current_demand
+    line: 382
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *ab31d9c39e9
+    file_sha256: 73c0f6cb3f29671e476def79ce38d4b09dc399b74348bcf73321df255731af1f
+    delegates_to:
+    - &a49c4308806 {path: *a7a91cf563f, symbol: &a3521207499 soil_resistivity_correction}
+    body_sha256: 16554603b5c7baf6a33acd636a4dccf107d80bc276ed2b7ae8ecdbe078883e68
+  - path: *a7a91cf563f
+    symbol: calculate_anode_spacing
+    line: 410
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ab31d9c39e9
+    file_sha256: 73c0f6cb3f29671e476def79ce38d4b09dc399b74348bcf73321df255731af1f
+    body_sha256: 4e58adce8eb48495a82334df2f826b44cc1cc7ed183b44cf67b0b7dff19a5ac1
+  - path: *a7a91cf563f
+    symbol: *a3521207499
+    line: 467
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: *ab31d9c39e9
+    file_sha256: 73c0f6cb3f29671e476def79ce38d4b09dc399b74348bcf73321df255731af1f
+    body_sha256: bd78ea3c56b0b413de020e5fe7fca52de05a4f7b739d75787a637e16fe1b2afb
+  - path: *a7a91cf563f
+    symbol: design_pipeline_cp
+    line: 568
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *ab31d9c39e9
+    file_sha256: 73c0f6cb3f29671e476def79ce38d4b09dc399b74348bcf73321df255731af1f
+    delegates_to:
+    - {path: *a7a91cf563f, symbol: calculate_anode_spacing}
+    - {path: *a7a91cf563f, symbol: *a9587c605c4}
+    - *a49c4308806
+    body_sha256: 3efde1c460ea8386f04c8a72c85d54e35ad4cfe9a7c24dee699a3310da3c967c
+rejected_candidates.71: |
+  - path: *a7a91cf563f
+    symbol: AnodeSpacingResult
+    line: 111
+    reason: *a0957e52299
+    families: *ad83741651f
+rejected_candidates.519: |
+  - path: *a7a91cf563f
+    symbol: holiday_detection_voltage
+    line: 233
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1223: |
+  - path: *a7a91cf563f
+    symbol: pipeline_current_demand
+    line: 121
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a7a91cf563f
+    symbol: *a9587c605c4
+    line: 382
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

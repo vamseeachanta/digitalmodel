@@ -1,0 +1,29 @@
+rejected_candidates.1020: |
+  - path: src/digitalmodel/ansys/workflow.py
+    symbol: AnsysWorkflow
+    line: 31
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/workflow.py
+    symbol: AnsysWorkflow._run_ansys
+    line: 42
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/workflow.py
+    symbol: AnsysWorkflow._resolve_script_path
+    line: 93
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/ansys/workflow.py
+    symbol: AnsysWorkflow._resolve_output_dir
+    line: 106
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

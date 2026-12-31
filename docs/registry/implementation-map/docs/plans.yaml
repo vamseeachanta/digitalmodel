@@ -1,0 +1,28 @@
+rejected_candidates.2: |
+  - path: *aeeaa8b04d5
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+rejected_candidates.329: |
+  - path: *aeeaa8b04d5
+    symbol: fake_api.Model.SaveData
+    line: 75
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.973: |
+  - path: *aeeaa8b04d5
+    symbol: fake_api.Model.CalculateStatics
+    line: 69
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aeeaa8b04d5
+    symbol: fake_api.Model.RunSimulation
+    line: 72
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

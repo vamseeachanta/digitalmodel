@@ -1,0 +1,8 @@
+rejected_candidates.1380: |
+  - path: src/digitalmodel/field_development/subsea_bridge.py
+    symbol: SubseaFieldCatalog.query_by_water_depth
+    line: 317
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

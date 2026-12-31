@@ -1,0 +1,8 @@
+rejected_candidates.645: |
+  - path: src/digitalmodel/solvers/blender_automation/utils/file_utils.py
+    symbol: validate_file_format
+    line: 198
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

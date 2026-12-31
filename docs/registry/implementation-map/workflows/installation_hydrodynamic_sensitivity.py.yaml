@@ -1,0 +1,23 @@
+orcaflex-text-model-writers.36: |
+  - path: &ae55946b2a9 src/digitalmodel/workflows/installation_hydrodynamic_sensitivity.py
+    symbol: _source
+    line: 25
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: &ad127f15af3 workflows/installation_hydrodynamic_sensitivity.py
+    file_sha256: 6fb8cc53f973ddae0f25308cc153f74c37f0b7b7f2fe33170e152e074c204680
+    body_sha256: 0df0a928fdc8a87c3e79bdae6cadf9e3b34be3b8ccffcc6e239cc462fd531ded
+  - path: *ae55946b2a9
+    symbol: _case_files
+    line: 89
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: *ad127f15af3
+    file_sha256: 6fb8cc53f973ddae0f25308cc153f74c37f0b7b7f2fe33170e152e074c204680
+    delegates_to: &a13d172c690
+    - *ad8e79762dd
+    body_sha256: 9553ee34eea8f0d9afa97005cdcf780f8c600bf4ffb7e44a0b164ae82c619172

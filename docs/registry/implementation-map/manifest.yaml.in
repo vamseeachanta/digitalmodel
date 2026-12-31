@@ -1,0 +1,1550 @@
+schema_version: 1
+repository: digitalmodel
+revision: fdeec718ae5d13710fc39079e426313f447a7dd1
+agent_packs:
+# include agent_packs
+searched:
+  tracked_files: 26668
+  text_files_searched: 24669
+  folders:
+  - folder: (root)
+    files_by_extension:
+      (none): 10
+      .cfg: 1
+      .in: 1
+      .ini: 1
+      .lock: 1
+      .md: 4
+      .py: 2
+      .template: 1
+      .toml: 3
+      .txt: 2
+      .yaml: 2
+      .yml: 1
+  - folder: .claude
+    files_by_extension:
+      (none): 1
+      .json: 1
+      .md: 23
+      .py: 3
+      .sh: 1
+      .yaml: 3
+  - folder: .githooks
+    files_by_extension: {(none): 1}
+  - folder: .github
+    files_by_extension:
+      .yml: 24
+  - folder: assets
+    files_by_extension:
+      .css: 6
+      .js: 6
+      .json: 5
+      .md: 1
+      .png: 2
+      .svg: 3
+  - folder: atlases
+    files_by_extension:
+      (none): 128
+      .json: 411
+      .parquet: 201
+      .txt: 23
+      .yaml: 201
+  - folder: benchmarks
+    files_by_extension:
+      .ERR: 4
+      .F06: 4
+      .bdf: 4
+      .csv: 8
+      .json: 12
+      .md: 10
+      .py: 32
+      .txt: 43
+      .yaml: 19
+  - folder: changelog.d
+    files_by_extension:
+      .md: 1478
+  - folder: config
+    files_by_extension:
+      .bat: 26
+      .json: 7
+      .md: 1
+      .png: 3
+      .yaml: 22
+      .yml: 171
+  - folder: data
+    files_by_extension:
+      (none): 1
+      .csv: 42
+      .dat: 5
+      .gdf: 6
+      .gz: 2
+      .json: 121
+      .jsonl: 3
+      .md: 20
+      .parquet: 5
+      .tsv: 1
+      .txt: 3
+      .yaml: 23
+      .yml: 54
+  - folder: docs
+    files_by_extension:
+      (none): 124
+      '.1': 2
+      '.2': 2
+      '.3': 2
+      '.4': 2
+      '.5': 2
+      '.6': 2
+      .AH1: 2
+      .DAT: 2
+      .DCL: 1
+      .FCMacro: 1
+      .FCStd: 14
+      .IN: 1
+      .LIS: 7
+      .LSP: 273
+      .Lsp: 2
+      .MES: 3
+      .PDF: 1
+      .PNG: 21
+      .README: 1
+      .SHX: 3
+      .SLDPRT: 1
+      .STL: 1
+      .VLX: 7
+      .actm: 3
+      .avif: 2
+      .bas: 2
+      .baseline_full_height_outlet: 1
+      .bat: 89
+      .blockMesh: 2
+      .c: 8
+      .cfg: 43
+      .checkMesh: 1
+      .cpg: 1
+      .cpp: 49
+      .csf: 9
+      .css: 1
+      .csv: 301
+      .csv_MP2: 1
+      .ctb: 2
+      .cui: 3
+      .cuix: 1
+      .dat: 119
+      .dbf: 1
+      .dll: 2
+      .dmp: 1
+      .docx: 6
+      .dwg: 2
+      .dwt: 1
+      .emf: 1
+      .excerpt: 2
+      .f90: 21
+      .fas: 1
+      .fdf: 9
+      .fixed: 1
+      .frc: 47
+      .gdf: 66
+      .geo: 99
+      .gif: 5
+      .gz: 1
+      .html: 699
+      .i1: 3
+      .i2: 2
+      .i3: 1
+      .i4: 1
+      .i5: 1
+      .igs: 1
+      .ini: 14
+      .inp: 18
+      .ipynb: 2
+      .jfif: 14
+      .jl: 36
+      .jpeg: 20
+      .jpg: 44
+      .js: 1
+      .json: 791
+      .jsonl: 3
+      .lin: 3
+      .lnk: 1
+      .log: 4
+      .lsp: 349
+      .m: 6
+      .mainline: 1
+      .md: 1810
+      .mmd: 1
+      .mnr: 1
+      .mnu: 3
+      .msh: 2
+      .ods: 1
+      .out: 1
+      .owd: 15
+      .parquet: 1
+      .pdf: 4
+      .png: 480
+      .pos: 8
+      .pptx: 10
+      .prj: 2
+      .ps1: 1
+      .pt2: 3
+      .pu: 2
+      .puml: 58
+      .py: 192
+      .qgz: 1
+      .scad: 5
+      .scdoc: 6
+      .script: 6
+      .setFields: 1
+      .sh: 8
+      .sha256: 1
+      .shx: 1
+      .snappyHexMesh: 1
+      .step: 2
+      .stl: 7
+      .stp: 4
+      .svg: 100
+      .tif: 1
+      .txt: 71
+      .vent_top: 1
+      .vlx: 10
+      .wam: 86
+      .water: 5
+      .wbjn: 1
+      .wrk: 18
+      .xlsx: 2
+      .xml: 1
+      .yaml: 234
+      .yml: 4150
+  - folder: examples
+    files_by_extension:
+      (none): 9
+      .csv: 70
+      .gdf: 10
+      .geo: 1
+      .gif: 6
+      .html: 50
+      .inp: 20
+      .ipynb: 5
+      .j2: 2
+      .json: 158
+      .md: 149
+      .pdf: 1
+      .png: 22
+      .py: 398
+      .sha256: 1
+      .svg: 3
+      .txt: 14
+      .xlsx: 1
+      .yaml: 34
+      .yml: 274
+  - folder: knowledge
+    files_by_extension:
+      .md: 21
+  - folder: notebooks
+    files_by_extension:
+      .ipynb: 1
+  - folder: references
+    files_by_extension:
+      .html: 1
+      .json: 1
+      .md: 2
+      .pdf: 1
+      .png: 1
+      .svg: 1
+  - folder: scripts
+    files_by_extension:
+      (none): 1
+      .bat: 7
+      .csv: 5
+      .example: 1
+      .html: 1
+      .in: 1
+      .js: 1
+      .json: 20
+      .md: 13
+      .png: 2
+      .ps1: 4
+      .py: 958
+      .sh: 83
+      .template: 3
+      .toml: 2
+      .txt: 14
+      .yaml: 2
+      .yml: 4
+  - folder: src
+    files_by_extension:
+      (none): 61
+      '.1': 3
+      '.2': 3
+      '.3': 3
+      '.4': 3
+      '.5': 3
+      '.6': 3
+      .H: 1
+      .PNG: 4
+      .bat: 10
+      .blend: 10
+      .blend1: 5
+      .css: 7
+      .csv: 31
+      .dat: 1
+      .deck: 37
+      .disabled: 4
+      .fbx: 3
+      .geo: 1
+      .gz: 3
+      .html: 81
+      .ini: 2
+      .j2: 22
+      .js: 6
+      .json: 24
+      .md: 282
+      .nas: 1
+      .obj: 10
+      .ply: 1
+      .png: 12
+      .pptx: 1
+      .py: 3594
+      .sql: 38
+      .stl: 3
+      .svg: 8
+      .txt: 4
+      .typed: 1
+      .water: 2
+      .whl: 1
+      .xlsx: 4
+      .yaml: 11
+      .yml: 260
+  - folder: tests
+    files_by_extension:
+      (none): 13
+      '.1': 1
+      '.1759122346612': 1
+      '.3': 1
+      .F06: 2
+      .asc: 3
+      .bat: 13
+      .bdf: 2
+      .cdb: 1
+      .chtMultiRegionFoam: 4
+      .cpp: 1
+      .csv: 53
+      .dat: 56
+      .frc: 1
+      .gdf: 2
+      .gef: 1
+      .geojson: 2
+      .hst: 1
+      .html: 11
+      .ini: 1
+      .inp: 1
+      .json: 171
+      .kml: 1
+      .lis: 1
+      .md: 57
+      .mmx: 1
+      .other: 1
+      .owr: 5
+      .png: 29
+      .pot: 1
+      .py: 4983
+      .qtf: 1
+      .sh: 1
+      .sim: 2
+      .simpleFoam: 1
+      .svg: 1
+      .toml: 2
+      .txt: 24
+      .wbjn: 1
+      .xls: 1
+      .xlsx: 7
+      .xml: 25
+      .xy: 1
+      .yaml: 115
+      .yml: 205
+  exclusions:
+    binary: 1048
+    generated_output_folders: 669
+    lock_files: 1
+    over_1_MiB: 279
+    registry_outputs: 2
+  excluded_generated_folder_names: [__pycache__, .pytest_cache, _build, build, dist, generated, htmlcov, node_modules, output, outputs, results, site]
+  method: Tracked files are searched independently with recorded regular expressions; Python definitions are confirmed with AST and name matches are reconciled individually.
+  beyond_seed_implementations: 2012
+  non_candidate_search_hits: Documentation, generated model instances and single-case input settings were searched but are not implementation candidates; rejected_candidates retains named definitions and executable method candidates.
+  exclusion_rules: [Binary files, Files over one MiB, Lock files, Generated output folders listed below]
+  python_ast_parse_failures: 6
+families:
+- id: &a60c0aff48e catenary-mooring-line-statics
+  title: Catenary and mooring line statics
+  search_signals:
+  - {search: algorithm, pattern: &a9c577fe4e3 '\b(?:acosh|arccosh|asinh|arcsinh|sinh|cosh)\s*\(|solve_catenary|catenary_forces|catenaryForces|CatenarySolver|LazyWaveSolver|_catnry|_fulcat|_catinb|_stretc|touchdown_length|\b(?:ea|EA)\b|catenaryEquation|safe_sinh|safe_cosh|\bea\d?\b|table\.h|interp_table|anchor_pull|build_line_table|horizontal_lb|horizontal_distance_ft'}
+  - {search: vocabulary, pattern: &a5e7ec2269e 'catenary|dynmoor|mooring.?static|_fulcat|_catnry|_stretc'}
+  - {search: constants_or_keys, pattern: &a8dca2d8f65 horizontal_tension|weight_per_length|axial_stiffness|w_per_length|weight_per_unit_length}
+  implementations:
+# include catenary-mooring-line-statics
+  identical_groups: [body-001, body-003, body-004, body-012, body-014, body-035, body-039, body-046, body-047]
+  notes: Routes include inextensible geometry, elastic line terms, tabulated line response and solver delegates. Issue 2050 concerns a reference fixture, rather than an elastic-stretch formula; unresolved fixture dependencies remain not_checked.
+  first_module: docs
+  search_audit:
+  - search: algorithm
+    matching_files: 1614
+  - search: vocabulary
+    matching_files: 1950
+  - search: constants_or_keys
+    matching_files: 593
+  reconciliation:
+    matched_definitions: 145
+    unresolved_definitions: 84
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: &ad7fa84c98c effective-tension-riser-stack-up
+  title: Effective tension and riser stack-up
+  search_signals:
+  - {search: algorithm, pattern: &a06ea121aab 'effective_tension|effectiveTension|top_tension|tensioner|stack_up|internal_pressure.*(?:area|A_i)|external_pressure.*(?:area|A_o)'}
+  - {search: vocabulary, pattern: &a230d22ae0d effective.tension|tensioner|stack.up}
+  - {search: constants_or_keys, pattern: &a4a32478c10 internal_pressure|external_pressure|fluid_density|buoyancy_module}
+  implementations:
+# include effective-tension-riser-stack-up
+  identical_groups: [body-008, body-011, body-018, body-021, body-023, body-025, body-042, body-043]
+  notes: Routes include pressure-area corrections, suspended-weight approximations and component-by-component stack-up sums; these are not interchangeable effective-tension definitions.
+  first_module: docs
+  search_audit:
+  - search: algorithm
+    matching_files: 1313
+  - search: vocabulary
+    matching_files: 1363
+  - search: constants_or_keys
+    matching_files: 550
+  reconciliation:
+    matched_definitions: 93
+    unresolved_definitions: 66
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: &a4a6997f7bf orcaflex-text-model-writers
+  title: OrcaFlex text-model writers
+  search_signals:
+  - {search: algorithm, pattern: &a31f1b6057b '(?:yaml\.(?:dump|safe_dump)|write_text|open\(|\.write\(|save\(|SaveData|dump\().*|to_orcaflex_dict|ObjectType|EndAConnection|LineConfig|VesselConfig|WaveTrains|CurrentRamp|WindSpeed|\.write\(|\.ya?ml|yaml\.safe_dump|shutil\.copy|\.write\(|write_model|ModularModelGenerator|ProjectInputSpec|yaml\.safe_dump|\.write_text'}
+  - {search: vocabulary, pattern: &af2adc26229 orcaflex|OrcaFlex|includefile|modular_generator}
+  - {search: constants_or_keys, pattern: &a2dcc795b8e '[\"\''](?:Lines|LineTypes|Vessels|6DBuoys|General|IncludeFile|includefile)[\"\'']|%YAML'}
+  implementations:
+# include orcaflex-text-model-writers
+  identical_groups: [body-017, body-027, body-028, body-029, body-031, body-034, body-036, body-041, body-048]
+  notes: Routes include merged YAML, include-file generators, dictionary builders and callers of those generators. Model fragments are listed with the writers that consume them.
+  first_module: docs
+  search_audit:
+  - search: algorithm
+    matching_files: 9107
+  - search: vocabulary
+    matching_files: 4367
+  - search: constants_or_keys
+    matching_files: 2168
+  reconciliation:
+    matched_definitions: 235
+    unresolved_definitions: 155
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: &a453a1f09d6 rao-readers-and-orcaflex-converters
+  title: RAO readers and OrcaFlex converters
+  search_signals:
+  - {search: algorithm, pattern: &a32bedd02aa \.lis\b|\.hyd\b|\.owr\b|read_rao|parse_rao|read_hyd|read_wamit|read_nemoh|parse_lis|rao_data|rao_table|RAOAmplitude|RAOPhase|DisplacementRAOs|read_csv|read_excel|loadtxt|open_dataset|netCDF4|read_hydrodynamic|parse_aqwa|parse_wamit|parse_nemoh|convert_rao|RAOInterpolator|self\.content|_table_span|parse_aqwa_lis_file|AQWALISParser}
+  - {search: vocabulary, pattern: &a310edc5219 '\bRAO\b|\braos?\b|AQWA|WAMIT|NEMOH|HydroD|BEMRosetta|Capytaine'}
+  - {search: constants_or_keys, pattern: &a90c8f3dd8e ADDED MASS|RADIATION DAMPING|displacement_rao|displacementRAO|DisplacementRAOs|RAOPeriodOrFrequency|RAOAmplitude|RAOPhase|RAODirection}
+  implementations:
+# include rao-readers-and-orcaflex-converters
+  identical_groups: [body-005, body-040]
+  notes: Routes include fixed-format listings, delimited tables, diffraction solver formats and OrcaFlex conversion. Frequency-grid extent and units require separate assessment at each reader.
+  first_module: docs
+  search_audit:
+  - search: algorithm
+    matching_files: 1506
+  - search: vocabulary
+    matching_files: 4344
+  - search: constants_or_keys
+    matching_files: 1490
+  reconciliation:
+    matched_definitions: 260
+    unresolved_definitions: 163
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: &a7fa80f5c67 irregular-frequency-treatment
+  title: Irregular-frequency treatment
+  search_signals:
+  - {search: algorithm, pattern: &a0c0cbd0270 irregular_frequenc|irregularFrequency|IrregularFrequency|lid_mesh|lid_panels|generate_lid|lid_z|lid_faces|interior_surface|control_surface}
+  - {search: vocabulary, pattern: &aaada972a12 irregular.frequency|free.surface.panel|lid}
+  - {search: constants_or_keys, pattern: &a08299db8be generate_lid|remove_irregular|lid_z|lid_faces|irregular_frequencies}
+  implementations:
+# include irregular-frequency-treatment
+  identical_groups: &aaffc5c7843 []
+  notes: Routes include lid geometry, solver settings and validation helpers; selecting a setting does not demonstrate removal of irregular-frequency effects.
+  first_module: docs
+  search_audit:
+  - search: algorithm
+    matching_files: 167
+  - search: vocabulary
+    matching_files: 10011
+  - search: constants_or_keys
+    matching_files: 88
+  reconciliation:
+    matched_definitions: 1308
+    unresolved_definitions: 1258
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: wave-spectra
+  title: Wave spectra
+  search_signals:
+  - {search: algorithm, pattern: &a59814e705b jonswap|pierson.moskowitz|bretschneider|ochi.hubble|torsethaugen|gaussian.swell|\bISSC\b|spectral_moment|normalize_to_significant|spectral_density|gamma\s*\*\*|S_PM|S_pm|np\.exp|math\.exp|spectral_density|spectrum\s*\*|sigma\s*=}
+  - {search: vocabulary, pattern: &af44e5a5512 spectrum|spectral.density|wave.spectra|JONSWAP}
+  - {search: constants_or_keys, pattern: &a60e376e5f7 0\.07|0\.09|0\.287|peak_enhancement}
+  implementations:
+# include wave-spectra
+  identical_groups: [file-001, file-003, body-002, body-013, body-016, body-019, body-020, body-022, body-024, body-030]
+  notes: Routes include analytical spectra, normalized discrete spectra and callers. Issue 2543 assessments distinguish directly inspected normalization code from unassessed delegates.
+  first_module: docs
+  search_audit:
+  - search: algorithm
+    matching_files: 1170
+  - search: vocabulary
+    matching_files: 1210
+  - search: constants_or_keys
+    matching_files: 2314
+  reconciliation:
+    matched_definitions: 103
+    unresolved_definitions: 54
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: &a39dabc73ba wind-and-current-force-routes
+  title: Wind and current force routes
+  search_signals:
+  - {search: algorithm, pattern: &ad202c980d2 '(?:0\.5|1\s*/\s*2).*(?:rho|density).*(?:cd|drag|area)|(?:wind|current|drag|lift)_forces?|calculate_(?:wind|current)|OCIMF|current_profile|wind_height_coefficient'}
+  - {search: vocabulary, pattern: &a518f26ecb9 OCIMF|wind.load|current.load|wind.force|current.force|drag.coefficient|current.profile}
+  - {search: constants_or_keys, pattern: &ab4a1b6c0e7 Cxw|Cyw|CXw|CYw|CXc|CYc|drag_coefficient|lift_coefficient|wind_speed|current_velocity}
+  implementations:
+# include wind-and-current-force-routes
+  identical_groups: [body-006, body-007, body-010, body-015, body-026, body-037, body-044, body-045]
+  notes: Routes include coefficient interpolation, quadratic drag, height or depth profiles and combined-load callers.
+  first_module: examples
+  search_audit:
+  - search: algorithm
+    matching_files: 721
+  - search: vocabulary
+    matching_files: 1518
+  - search: constants_or_keys
+    matching_files: 2782
+  reconciliation:
+    matched_definitions: 177
+    unresolved_definitions: 150
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: &a71442a175b sn-curves-and-miner-damage
+  title: S-N curves and Miner damage
+  search_signals:
+  - {search: algorithm, pattern: &aa72e01de69 'rainflow|miner|cycles_to_failure|log_a|log10.*(?:cycles|stress)|(?:stress|stress_range|delta_sigma).*\*\*.*\bm\b|damage_sum|thickness_correction|endurance_limit|sn_curve|SNcurve|sn_data|stress_life'}
+  - {search: vocabulary, pattern: &a060902422d 'S.N.curve|fatigue.damage|C203|BS.?7608|RP.?2A|SNcurve|SN.?Curve'}
+  - {search: constants_or_keys, pattern: &a4a413f2353 thickness_correction|endurance_limit|n_cycles|sn_curve|stress_ranges}
+  implementations:
+# include sn-curves-and-miner-damage
+  identical_groups: [file-002, body-009, body-032, body-033, body-038]
+  notes: Routes include curve data access, rainflow counters, thickness adjustments and cumulative damage; cycle-range conventions differ.
+  first_module: docs
+  search_audit:
+  - search: algorithm
+    matching_files: 977
+  - search: vocabulary
+    matching_files: 1237
+  - search: constants_or_keys
+    matching_files: 648
+  reconciliation:
+    matched_definitions: 138
+    unresolved_definitions: 76
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: &a794c4a707f cathodic-protection-calculations
+  title: Cathodic protection calculations
+  search_signals:
+  - {search: algorithm, pattern: &a19ed7909e7 'anode_(?:mass|resistance)|current_demand|coating_breakdown|protection_current|anode_current|anode_count|anode_capacity|electrochemical_capacity|coating_factor|current_density|cp_design|resistivity|utilization|utilisation|anode_length|anode_radius'}
+  - {search: vocabulary, pattern: &a9580672983 cathodic|B401|F103|15589|anode|ABS.*ship}
+  - {search: constants_or_keys, pattern: &a65b4466755 current_density|utilization_factor|electrochemical_capacity|coating_breakdown_factor}
+  implementations:
+# include cathodic-protection-calculations
+  identical_groups: *aaffc5c7843
+  notes: Routes include current-demand, coating-breakdown, anode-resistance and mass calculations, with separate configuration and reporting callers.
+  first_module: examples
+  search_audit:
+  - search: algorithm
+    matching_files: 2140
+  - search: vocabulary
+    matching_files: 1077
+  - search: constants_or_keys
+    matching_files: 248
+  reconciliation:
+    matched_definitions: 289
+    unresolved_definitions: 162
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: api-5ct-5l-grade-tables
+  title: API 5CT and API 5L grade tables
+  search_signals:
+  - {search: algorithm, pattern: &ab880620ea5 '(?:API.?5[CLT]|_api5l|API5L|API5CT|MATERIAL_LIBRARY|STEEL_GRADES|GRADE_REGISTRY|_GRADES|steel_material|smys|SMYS)'}
+  - {search: vocabulary, pattern: &a894c77421f 'API.?5CT|API.?5L|steel.grade|casing.grade'}
+  - {search: constants_or_keys, pattern: &af30293805d '\b(?:J55|K55|N80|L80|P110|Q125|X42|X52|X60|X65|X70|X80)\b'}
+  implementations:
+# include api-5ct-5l-grade-tables
+  identical_groups: *aaffc5c7843
+  notes: Only table locations, grade names and access methods are indexed; strength values are not reproduced.
+  first_module: docs
+  search_audit:
+  - search: algorithm
+    matching_files: 1169
+  - search: vocabulary
+    matching_files: 430
+  - search: constants_or_keys
+    matching_files: 719
+  reconciliation:
+    matched_definitions: 22
+    unresolved_definitions: 21
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: &ada1ca9f368 external-solver-batch-run-stacks
+  title: External solver batch-run stacks
+  search_signals:
+  - {search: algorithm, pattern: &abbdc262d82 'subprocess\.(?:run|Popen|call)|ProcessPoolExecutor|ThreadPoolExecutor|CalculateStatics|RunSimulation|run_batch|batch_run|wait_for_license|license_wait|execute_solver|run_solver|collect_results'}
+  - {search: vocabulary, pattern: &a20214657b8 OrcFxAPI|orcaflex|aqwa|OpenFOAM|ANSYS|solver|workflows}
+  - {search: constants_or_keys, pattern: &a3eec8d7de0 CalculateStatics|RunSimulation|Solve|wait_for_license|license_wait|max_retries|collect_results}
+  implementations:
+# include external-solver-batch-run-stacks
+  identical_groups: *aaffc5c7843
+  notes: Separate solver and workflow stacks are retained as separate implementations; generic automation without an external-solver route is rejected.
+  first_module: docs
+  search_audit:
+  - search: algorithm
+    matching_files: 1026
+  - search: vocabulary
+    matching_files: 9020
+  - search: constants_or_keys
+    matching_files: 8556
+  reconciliation:
+    matched_definitions: 919
+    unresolved_definitions: 767
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: &a07dc977c19 dnv-rp-e305-on-bottom-stability
+  title: DNV-RP-E305 on-bottom stability
+  search_signals:
+  - {search: algorithm, pattern: &a4ade019a8e E305|e305|on_bottom_stability|weight_build_up|hydrodynamic_loads|lateral_stability|vertical_stability|submerged_weight|passive_resistance|soil_resistance|stability_parameter|weight_demand|WeightResult|WeightDemand|demand|lateral|hydrodynamic|buoyancy|force|_annulus|weight_build_up|math\.pi|wave_velocity_m_s|reference_current_m_s|evaluate_case|weight_build_up}
+  - {search: vocabulary, pattern: &a45ad2f8ea0 generalised.stability|generalized.stability|dynamic.stability|hydrodynamic.force|soil.resistance}
+  - {search: constants_or_keys, pattern: &a9d948fcba5 lateral_resistance|submerged_weight|passive_resistance|soil_friction|stability_parameter}
+  implementations:
+# include dnv-rp-e305-on-bottom-stability
+  identical_groups: *aaffc5c7843
+  notes: Routes include hydrodynamic load, soil resistance and stability criteria; generalised and dynamic routes are distinguished by their source symbols.
+  first_module: *a1e802d86e7
+  search_audit:
+  - search: algorithm
+    matching_files: 8723
+  - search: vocabulary
+    matching_files: 95
+  - search: constants_or_keys
+    matching_files: 518
+  reconciliation:
+    matched_definitions: 554
+    unresolved_definitions: 537
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: linear-wave-kinematics
+  title: Linear wave dispersion and kinematics
+  search_signals:
+  - {search: algorithm, pattern: &a397a0b8005 '\b(?:tanh|sinh|cosh)\s*\(|solve_dispersion|wave_number|wavenumber|velocity_transfer'}
+  - {search: vocabulary, pattern: &a749cc84a27 wave.kinematics|dispersion|orbital.velocity|Airy}
+  - {search: constants_or_keys, pattern: &a1fbc2b2cbd water_depth|omega|seabed|wave_number|wavenumber}
+  implementations:
+# include linear-wave-kinematics
+  identical_groups: *aaffc5c7843
+  notes: Discovered during the spectrum and stability search; routes use finite-depth iteration, deep-water approximations and velocity transfer functions.
+  discovered: true
+  first_module: *a37c5301771
+  search_audit:
+  - search: algorithm
+    matching_files: 557
+  - search: vocabulary
+    matching_files: 520
+  - search: constants_or_keys
+    matching_files: 4949
+  reconciliation:
+    matched_definitions: 107
+    unresolved_definitions: 99
+  coverage: partial
+  coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
+- id: second-order-slow-drift-response
+  title: Second-order mean and slowly varying drift
+  search_signals:
+  - search: algorithm
+    pattern: compute_mean_drift_force|newman_approximation|full_qtf_slowly_varying|get_mean_drift
+  - search: vocabulary
+    pattern: mean.drift|slowly.varying|quadratic.transfer|QTF
+  - search: constants_or_keys
+    pattern: real_part|imag_part|sv_spectrum
+  inventory_scope:
+    revision: fdeec718ae5d13710fc39079e426313f447a7dd1
+    source_paths:
+    - src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
+    - src/digitalmodel/orcawave/drift_forces.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Supplemental curated source inspection; the earlier repository-wide snapshot is retained.
+  coverage: partial
+  limitations:
+  - Force spectra and mean loads are catalogued; coupled response and finite-duration extremes are NOT_EVALUATED. Related issue 2617 is recorded separately; inventory membership does not resolve it.
+  implementations:
+# include second-order-slow-drift-response
+  identical_groups: []
+  search_audit:
+  - search: algorithm
+    matching_files: 2
+  - search: vocabulary
+    matching_files: 2
+  - search: constants_or_keys
+    matching_files: 1
+  reconciliation:
+    matched_definitions: 11
+    unresolved_definitions: 0
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+- id: extreme-statistics
+  title: Extreme statistics and return levels
+  search_signals:
+  - search: algorithm
+    pattern: fit_weibull|fit_gumbel|gumbel_fit|gumbel_quantile|return_level|long_term_extreme|rayleigh_(?:exceedance|quantile)|short_term_statistics|extrapolate_current
+  - search: vocabulary
+    pattern: Weibull|Gumbel|Rayleigh|return.level|annual.maxima
+  - search: constants_or_keys
+    pattern: samples_per_year|return_periods|location|scale|shape
+  inventory_scope:
+    revision: fdeec718ae5d13710fc39079e426313f447a7dd1
+    source_paths:
+    - src/digitalmodel/drilling_riser/postprocess/extremes.py
+    - src/digitalmodel/hydrodynamics/river_currents/extremes.py
+    - src/digitalmodel/orcaflex/postprocessor.py
+    - src/digitalmodel/orcawave/motion_statistics.py
+    - src/digitalmodel/subsea/pipeline/free_span/weibull_current.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Supplemental curated source inspection; the earlier repository-wide snapshot is retained.
+  coverage: partial
+  limitations:
+  - Block-maxima fits, probability-plot fits and response tails have different sampling assumptions. Distribution selection, uncertainty qualification and design acceptance are NOT_EVALUATED; issue 2618 is retained for independent assessment.
+  implementations:
+# include extreme-statistics
+  identical_groups: []
+  search_audit:
+  - search: algorithm
+    matching_files: 5
+  - search: vocabulary
+    matching_files: 5
+  - search: constants_or_keys
+    matching_files: 5
+  reconciliation:
+    matched_definitions: 19
+    unresolved_definitions: 1
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+- id: design-waves
+  title: Design-wave inputs and regular-wave representations
+  search_signals:
+  - search: algorithm
+    pattern: RegularWaveBC|_wave_surface|_build_wave_trains|dispersion_wavenumber
+  - search: vocabulary
+    pattern: design.wave|regular.wave|Stokes|Dean.stream|Airy
+  - search: constants_or_keys
+    pattern: WaveHeight|WavePeriod|wave_height|wave_period|phase
+  inventory_scope:
+    revision: fdeec718ae5d13710fc39079e426313f447a7dd1
+    source_paths:
+    - src/digitalmodel/hydrodynamics/planing_hull/solver.py
+    - src/digitalmodel/solvers/openfoam/validation/wave_tank.py
+    - src/digitalmodel/solvers/openfoam/wave_models.py
+    - src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Supplemental curated source inspection; the earlier repository-wide snapshot is retained.
+  coverage: partial
+  limitations:
+  - This family covers prescribed regular-wave representations and input builders. A conditioned design-wave or NewWave constructor, crest selection, return-period derivation and breaking limits are NOT_EVALUATED. Selecting a theory in an input file does not implement or validate that theory.
+  implementations:
+# include design-waves
+  identical_groups: []
+  search_audit:
+  - search: algorithm
+    matching_files: 4
+  - search: vocabulary
+    matching_files: 4
+  - search: constants_or_keys
+    matching_files: 4
+  reconciliation:
+    matched_definitions: 6
+    unresolved_definitions: 0
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+- id: sloshing
+  title: Tank sloshing periods and resonance screening
+  search_signals:
+  - search: algorithm
+    pattern: rectangular_tank_periods|cylindrical_tank_periods|api650_convective_period|oval_tank_periods|horizontal_cylinder_periods|resonance_check|screen_tank
+  - search: vocabulary
+    pattern: sloshing|convective.period|antisymmetric.mode
+  - search: constants_or_keys
+    pattern: fill_depth|fill_fraction|excitation_periods|resonance_tolerance
+  inventory_scope:
+    revision: fdeec718ae5d13710fc39079e426313f447a7dd1
+    source_paths:
+    - src/digitalmodel/hydrodynamics/sloshing.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Supplemental curated source inspection; the earlier repository-wide snapshot is retained.
+  coverage: partial
+  limitations:
+  - Analytical and equivalent-geometry screens are catalogued. Empirical constants, resonance tolerances, nonlinear impact loads and CFD qualification are NOT_EVALUATED. Referenced standards are source claims in existing code, not independently verified compliance.
+  implementations:
+# include sloshing
+  identical_groups: []
+  search_audit:
+  - search: algorithm
+    matching_files: 1
+  - search: vocabulary
+    matching_files: 1
+  - search: constants_or_keys
+    matching_files: 1
+  reconciliation:
+    matched_definitions: 8
+    unresolved_definitions: 0
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+- id: geotechnics
+  title: Geotechnical foundation and soil-response methods
+  search_signals:
+  - search: algorithm
+    pattern: skin_friction|end_bearing|axial_capacity|alpha_method_capacity|anchor_capacity|bearing_capacity|cyclic_stress_ratio|cyclic_resistance_ratio|assess_liquefaction|analyze_profile
+  - search: vocabulary
+    pattern: pile|anchor|mudmat|liquefaction|slope.stability
+  - search: constants_or_keys
+    pattern: su_kpa|phi_deg|effective_stress|n1_60cs
+  inventory_scope:
+    revision: fdeec718ae5d13710fc39079e426313f447a7dd1
+    source_paths:
+    - src/digitalmodel/geotechnical/anchors.py
+    - src/digitalmodel/geotechnical/cfg_workflows.py
+    - src/digitalmodel/geotechnical/liquefaction.py
+    - src/digitalmodel/geotechnical/mudmat.py
+    - src/digitalmodel/geotechnical/pile_capacity.py
+    - src/digitalmodel/geotechnical/piles.py
+    - src/digitalmodel/geotechnical/slope_stability.py
+    - src/digitalmodel/geotechnical/workflow.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Supplemental curated source inspection; the earlier repository-wide snapshot is retained.
+  coverage: partial
+  limitations:
+  - Reviewed foundation, liquefaction and workflow entry points are included; soil data quality, empirical factors and standard compliance are NOT_EVALUATED. Slope analysis is an external numerical delegate and was not executed. Scour has its own family.
+  implementations:
+# include geotechnics
+  identical_groups: []
+  search_audit:
+  - search: algorithm
+    matching_files: 8
+  - search: vocabulary
+    matching_files: 7
+  - search: constants_or_keys
+    matching_files: 8
+  reconciliation:
+    matched_definitions: 28
+    unresolved_definitions: 0
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+- id: scour
+  title: Sediment-motion thresholds, scour and protection screening
+  search_signals:
+  - search: algorithm
+    pattern: critical_sediment_motion|pipeline_scour_depth|monopile_scour_depth|rock_armour_thickness|ScourWorkflow
+  - search: vocabulary
+    pattern: scour|incipient.motion|rock.armour
+  - search: constants_or_keys
+    pattern: shields_parameter|scour_depth_m|critical_shear|burial_depth_m
+  inventory_scope:
+    revision: fdeec718ae5d13710fc39079e426313f447a7dd1
+    source_paths:
+    - src/digitalmodel/geotechnical/cfg_workflows.py
+    - src/digitalmodel/geotechnical/scour.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Supplemental source inspection at the recorded base revision with working-tree amendments; per-entry digests identify the inspected source bytes. The earlier repository-wide snapshot is retained.
+  coverage: partial
+  limitations:
+  - The incipient-motion threshold is not a scour-depth predictor. Legacy scour curves and protection coefficients are NOT_EVALUATED; their source attribution and suitability require separate qualification. The configuration route does not establish design acceptance.
+  implementations:
+# include scour
+  identical_groups: []
+  search_audit:
+  - search: algorithm
+    matching_files: 2
+  - search: vocabulary
+    matching_files: 2
+  - search: constants_or_keys
+    matching_files: 1
+  reconciliation:
+    matched_definitions: 10
+    unresolved_definitions: 0
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+- id: pipelay-screening
+  title: J-lay and reel-lay analytical screening
+  search_signals:
+  - search: algorithm
+    pattern: ^router$|run_jlay|run_reel_lay|_reel_result|^calculate_sagbend$|lay_rate_at_hs
+  - search: vocabulary
+    pattern: stinger|_operability|residual_curvature
+  - search: constants_or_keys
+    pattern: straightener_efficiency|allowable_sagbend_strain|max_hs_welding
+  inventory_scope:
+    revision: fdeec718ae5d13710fc39079e426313f447a7dd1
+    source_paths:
+    - src/digitalmodel/pipelay/workflow.py
+    - src/digitalmodel/orcaflex/pipelay_analysis.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Issue 2766 covers the J-lay and reel-lay branches, their optional operability checks and shared stinger calculation.
+  limitations:
+  - S-lay and input validation are outside this inventory. Numerical qualification, physical validation and native solver agreement are not established by these references.
+  implementations:
+# include pipelay-screening
+  identical_groups: []
+  search_audit:
+  - search: algorithm
+    matching_files: 2
+  - search: vocabulary
+    matching_files: 2
+  - search: constants_or_keys
+    matching_files: 2
+  reconciliation:
+    matched_definitions: 9
+    unresolved_definitions: 0
+  coverage: partial
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+- id: riser-database-tables-and-lookups
+  title: Riser database tables and cited factor lookups
+  search_signals:
+  - {search: algorithm, pattern: _load_table|_riser_input_row|_pipe_row|\bload\b}
+  - {search: vocabulary, pattern: get_(riser_dff|riser_scf|\w+_factor|flexjoint_angle_limit)\b}
+  - {search: constants_or_keys, pattern: get_amjig_envelope_criteria|criteria_by_mode}
+  inventory_scope:
+    revision: fdeec718ae5d13710fc39079e426313f447a7dd1
+    source_paths:
+    - scripts/riser_database/build_tables.py
+    - src/digitalmodel/riser_database/code_check_getters.py
+    - src/digitalmodel/riser_database/getters.py
+    - src/digitalmodel/riser_database/loader.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Issue 6725 covers bounded table loading, unit-aware catalogue extraction, cited factor lookup and wiki-side criteria lookup for the riser database.
+  limitations:
+  - Lookups validate citation metadata, not clause text or factor values against the licensed standards. The generator runs outside the package. Physical input domains and consuming-model checks are not established.
+  identical_groups: []
+  implementations:
+# include riser-database-tables-and-lookups
+  search_audit:
+  - {search: algorithm, matching_files: 2}
+  - {search: vocabulary, matching_files: 2}
+  - {search: constants_or_keys, matching_files: 1}
+  reconciliation: {matched_definitions: 12, unresolved_definitions: 0}
+  coverage: partial
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+byte_identical_groups:
+- id: file-001
+  sha256: 4a68dd1a06f8301328a10b6ac09bbf38cf704b25d60471ecdaca6296dc5d7864
+  paths: [*a5d1b53684e, *a10b85b6355]
+  family_ids: &a5997ebe022 [wave-spectra]
+- id: file-002
+  sha256: 786db274111d91a8ea4e2f66f6c44b115cee82956040a3f62fb46d38113f0e82
+  paths: [*ac5b871f537, *ae337d484dc]
+  family_ids: [*a71442a175b]
+- id: file-003
+  sha256: 9c3d2967faf818d98e88da45aadb24a281eaba706dedc46ee07ee23f75434769
+  paths:
+  - tests/marine_ops/marine_engineering/legacy/test_wave_spectra.py
+  - tests/marine_ops/marine_engineering/test_wave_spectra.py
+  family_ids:
+  - wave-spectra
+identical_body_groups:
+- id: body-001
+  sha256: 01d9208867bb6a5405540c9e303addf24223cd3cccd8aa2dde097bc8a5d677cb
+  members:
+  - path: *a7145556ff3
+    symbol: *afccfcb2f5c
+    line: 111
+  - path: *ab092e62f8a
+    symbol: *afccfcb2f5c
+    line: 111
+- id: body-002
+  sha256: 032818e0b36ac687cd5a98f57ef21ff027af184f64227b1e12a6601d361aa646
+  members:
+  - path: *afac9637b92
+    symbol: *a7df03356cb
+    line: 141
+  - path: *a07b58b662f
+    symbol: *a7df03356cb
+    line: 141
+- id: body-003
+  sha256: 0a7f752dd902df1a6a0b10723c0385d0aebcfa9019884eed512239f5f26e0f42
+  members:
+  - path: *aa85019dee3
+    symbol: *a66e93313ed
+    line: 263
+  - path: *a9d9c13d158
+    symbol: *a66e93313ed
+    line: 253
+- id: body-004
+  sha256: 14b084accc9d379712cd84fda6651fad2e909b86e8f891e19f12d1173a27a5c0
+  members:
+  - path: *a7145556ff3
+    symbol: *aa46ed40734
+    line: 97
+  - path: *ab092e62f8a
+    symbol: *aa46ed40734
+    line: 97
+- id: body-005
+  sha256: 17c13dc20232a2039bb964f5e579fc155f0b89534c5e5eba2ec4a21f945861cc
+  members:
+  - path: *a68dd1b26db
+    symbol: temp_lis_file
+    line: 34
+  - path: *a84abbcc0a9
+    symbol: temp_lis_file
+    line: 28
+- id: body-006
+  sha256: 207a998c274b5732d13865d4b0b2e4a7eb0683c7c50d32b4325ebde54d8ee2d9
+  members:
+  - path: *a6fe663f020
+    symbol: *a62a81726d6
+    line: 853
+  - path: *aa3834d8642
+    symbol: *a62a81726d6
+    line: 901
+- id: body-007
+  sha256: 2652ea702eb25ac294cc1a1b95960c00f6dbf946ab3aa6485f7ab21fb27ce715
+  members:
+  - path: *a6fe663f020
+    symbol: *a3647bbb429
+    line: 104
+  - path: *aa3834d8642
+    symbol: *a3647bbb429
+    line: 152
+- id: body-008
+  sha256: 2e6bb9c7656ec4b6ead278c7e1139a69f011099323ffbf9019c5cb1018766a85
+  members:
+  - path: *aa46446c4ed
+    symbol: *af97e94bcfd
+    line: 699
+  - path: *ad7d52647c3
+    symbol: *af97e94bcfd
+    line: 1139
+- id: body-009
+  sha256: 321ed2262487675d9923ac541c1e423fc70b7c0484e6ab3f66adb10575d04632
+  members:
+  - path: *ac5b871f537
+    symbol: process_single_test_file
+    line: 25
+  - path: *ae337d484dc
+    symbol: process_single_test_file
+    line: 25
+  - path: tests/signal_processing/signal_analysis/reference_fatigue_processor.py
+    symbol: process_single_test_file
+    line: 25
+- id: body-010
+  sha256: 356c88e033880f243a5c08235699ce25cd4101722ebfd5f2f0939d2992d03330
+  members:
+  - path: *aa85019dee3
+    symbol: *a012128857c
+    line: 196
+  - path: *a9d9c13d158
+    symbol: *a012128857c
+    line: 185
+- id: body-011
+  sha256: 3bb442303fc8194fc156f0ee2d75f2a50b19995fc5218a5c0590db15e947463a
+  members:
+  - path: *aa46446c4ed
+    symbol: *af9e1b3b4cc
+    line: 560
+  - path: *ad7d52647c3
+    symbol: *af9e1b3b4cc
+    line: 784
+- id: body-012
+  sha256: 41ba3a3408d649186c9fa9a319bf8135c9e6b4b55c717a951a3375b167bebebe
+  members:
+  - path: *ab8ebe9c0cd
+    symbol: catenary_system
+    line: 12
+  - path: *a19d2fe3f66
+    symbol: catenary_system
+    line: 39
+- id: body-013
+  sha256: 44a0d188c14d6951b3459f84fe10e1d69bca98151df91fa12980ba82cd913f58
+  members:
+  - path: *afac9637b92
+    symbol: *aa77ceb58e3
+    line: 125
+  - path: *a07b58b662f
+    symbol: *aa77ceb58e3
+    line: 125
+- id: body-014
+  sha256: 4e7518464116e977443aa1f563c3a0d04c339a8aa16dca4197fb5089132e23fc
+  members:
+  - path: *a7145556ff3
+    symbol: *a3431980da9
+    line: 528
+  - path: *ab092e62f8a
+    symbol: *a3431980da9
+    line: 536
+- id: body-015
+  sha256: 4f76ea9b20f77754ae6cdfe3414ede650ca9757e7491ca74e592d10aab10ad14
+  members:
+  - path: *a6fe663f020
+    symbol: *ae26f29d04b
+    line: 1216
+  - path: *aa3834d8642
+    symbol: *ae26f29d04b
+    line: 1250
+- id: body-016
+  sha256: 53eed61b5888f51d34d8be13b2b2b02c9e559a7f2d91c4247024e967c8f00e82
+  members:
+  - path: *afac9637b92
+    symbol: *ab80fb120bf
+    line: 412
+  - path: *a07b58b662f
+    symbol: *ab80fb120bf
+    line: 412
+- id: body-017
+  sha256: 567b580eb70cd8553d4bb765a4870b0459cba5a5ff7c0172ed1ee896b457db16
+  members:
+  - path: *a954ffcf875
+    symbol: *a77fc45ac8a
+    line: 598
+  - path: *a676c80fc7d
+    symbol: *a77fc45ac8a
+    line: 629
+- id: body-018
+  sha256: 5c0a196fa8d67e16382e4f35da7486be2492e21d948d9a3443e6fcadf79488e0
+  members:
+  - path: *aa46446c4ed
+    symbol: *aaf422cae31
+    line: 497
+  - path: *ad7d52647c3
+    symbol: *aaf422cae31
+    line: 680
+- id: body-019
+  sha256: 5da6cd0d5465fd68aaa454b5cc5622c6c37b69f610bc325f08bafff5a485d611
+  members:
+  - path: *afac9637b92
+    symbol: *a4163e2ad75
+    line: 502
+  - path: *a07b58b662f
+    symbol: *a4163e2ad75
+    line: 502
+- id: body-020
+  sha256: 64eb349f56bd2c574d7c663a6445d0ac0dec724503411b0b2a42aacaf0976368
+  members:
+  - path: *aa46446c4ed
+    symbol: *ad2888e8999
+    line: 208
+  - path: *ad7d52647c3
+    symbol: *ad2888e8999
+    line: 250
+- id: body-021
+  sha256: 6848458e94ddfdd9e6831f3739025324a30bc8eb1e2e26a3d529e6959cdfe332
+  members:
+  - path: *aa46446c4ed
+    symbol: *aedea72508a
+    line: 685
+  - path: *ad7d52647c3
+    symbol: *aedea72508a
+    line: 1116
+- id: body-022
+  sha256: 69f22adb93901e23ed545eac9bf982f0d6fc498605d03edeed5bee90ad2c0742
+  members:
+  - path: *aa46446c4ed
+    symbol: *a8bfb57c378
+    line: 310
+  - path: *adc64c7d554
+    symbol: *a4cfa37d8cd
+    line: 193
+  - path: src/digitalmodel/solvers/orcaflex/orcaflex_model_components.py
+    symbol: OrcaflexModelComponents.RayleighDampingCoefficients
+    line: 401
+- id: body-023
+  sha256: 72b192c45ed24f0b4d38182f2f6f1dd6217e39ec054141f8a0ad644d2fb35e38
+  members:
+  - path: *aa46446c4ed
+    symbol: *aed3e613c1a
+    line: 533
+  - path: *ad7d52647c3
+    symbol: *aed3e613c1a
+    line: 750
+- id: body-024
+  sha256: 80f6ce2122da22fba7b6287169917c1fef9eea3ec0e967666cdd75a56d2bd69d
+  members:
+  - path: *a5d1b53684e
+    symbol: analyze_excel_file
+    line: 28
+  - path: *a10b85b6355
+    symbol: analyze_excel_file
+    line: 28
+- id: body-025
+  sha256: 829a3cf4ab8aeed6b606e249bb10b416409f825a4071fbbe5d0f4d8173032ed1
+  members:
+  - path: *a90ea073e2f
+    symbol: *a2d5384007c
+    line: 832
+  - path: *aec661ca1f1
+    symbol: *a2d5384007c
+    line: 908
+  - path: src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py
+    symbol: VonMises_Pipe.init_calculate_required_properties
+    line: 1250
+- id: body-026
+  sha256: 8380c6707cf4dc892b3d0010858f7e44ac799ee11165f3322705357924de0810
+  members:
+  - path: *aa85019dee3
+    symbol: *a78a2ff1c8b
+    line: 112
+  - path: *a9d9c13d158
+    symbol: *a78a2ff1c8b
+    line: 107
+- id: body-027
+  sha256: 86537bf2fdfeb751ba073fa1c4c52b7765e3bde523607035afd5a604023631bc
+  members:
+  - path: *a466185e519
+    symbol: *a0e002d82e9
+    line: 55
+  - path: *a9bb19873a0
+    symbol: *a9943beedc3
+    line: 55
+- id: body-028
+  sha256: 87d933c5666c7a6df28672cee8bc7b923b1ca5ea8b730c21333c92c35b6f78ab
+  members:
+  - path: *a429781e872
+    symbol: base_spec
+    line: 22
+  - path: *aa8872ce9f1
+    symbol: base_spec
+    line: 22
+  - path: tests/drilling_riser/global_model/test_statics_path.py
+    symbol: base_spec
+    line: 27
+  - path: tests/drilling_riser/global_model/test_w5_channels.py
+    symbol: base_spec
+    line: 74
+- id: body-029
+  sha256: 886ed5387326622e4fe0fd6a0ea1a59e8667d633249cac4edbb914636b77295c
+  members:
+  - path: *aa46446c4ed
+    symbol: *ae1cfa385c1
+    line: 65
+  - path: *ad7d52647c3
+    symbol: *ae1cfa385c1
+    line: 88
+- id: body-030
+  sha256: 8e05b328a6874a5c35e88ae702b151047c1d93263edd859ee5e95a1cdaa233ce
+  members:
+  - path: *afac9637b92
+    symbol: *ac1d078c30f
+    line: 372
+  - path: *a07b58b662f
+    symbol: *ac1d078c30f
+    line: 372
+- id: body-031
+  sha256: 9603402361204f555893b509ee4583432d101b7804e80c3b724722c3e587a26a
+  members:
+  - path: *a3b38bcab04
+    symbol: _load_data_compat
+    line: 37
+  - path: *ac49882bfbd
+    symbol: _load_data_compat
+    line: 39
+  - path: docs/domains/orcawave/examples/L04 Sectional bodies/run_orcawave.py
+    symbol: _load_data_compat
+    line: 40
+  - path: docs/domains/orcawave/examples/L05 Panel pressures/run_orcawave.py
+    symbol: _load_data_compat
+    line: 40
+- id: body-032
+  sha256: a25a142164a084bf2f0149a97610bfa470dfbc1d37960738e6d2b32cc214d54d
+  members:
+  - path: *a4629db8d0f
+    symbol: _span_input
+    line: 319
+  - path: *acfbdc36041
+    symbol: _span_input
+    line: 309
+- id: body-033
+  sha256: a8d2217ebd40f00cf49d246dc61d8003cbf585d8527ca995802fbeb0791ab1be
+  members:
+  - path: *a1752f24a37
+    symbol: simple_sn
+    line: 31
+  - path: *abcad9770ac
+    symbol: simple_sn
+    line: 24
+- id: body-034
+  sha256: a9bffff8a375ce11b34f41eb0edcdf962bf8fdcd49689d88e1325674a875b857
+  members:
+  - path: *aa46446c4ed
+    symbol: *a6078c9ab61
+    line: 382
+  - path: *ad7d52647c3
+    symbol: *a6078c9ab61
+    line: 508
+- id: body-035
+  sha256: abe0bbb43bd621121f6541feb94e3a2b6b5375ffaef3a41041b02d17e4c8ace5
+  members:
+  - path: *a7145556ff3
+    symbol: *a809598627f
+    line: 165
+  - path: *ab092e62f8a
+    symbol: *a809598627f
+    line: 165
+- id: body-036
+  sha256: ac5acb0f72a39a69e4d67c1845712e94c897ed129d586a078bf190c24f258829
+  members:
+  - path: *aa46446c4ed
+    symbol: *a92b8b554c0
+    line: 139
+  - path: *ad7d52647c3
+    symbol: *a92b8b554c0
+    line: 181
+- id: body-037
+  sha256: ae776931061c392a2f82ff79f336baf54e3e8baaa3d23cdc5ebb2020b63afd67
+  members:
+  - path: *ae8921bb332
+    symbol: extract_ocimf_database
+    line: 220
+  - path: *afcba074be6
+    symbol: extract_ocimf_database
+    line: 220
+- id: body-038
+  sha256: b238f55272d2444208a6f2728daf008ab1d7db1844b1e4dd05299971311e10a1
+  members:
+  - path: *a03ffe46fdb
+    symbol: *a4af3b3e945
+    line: 299
+  - path: *ac09834e3bf
+    symbol: *a4efbe00803
+    line: 761
+- id: body-039
+  sha256: cfe62cffe86478c58098fd00c613be456e462828c658f5a23499ea62c1575f9d
+  members:
+  - path: *a7145556ff3
+    symbol: *a074bc31525
+    line: 220
+  - path: *ab092e62f8a
+    symbol: *a074bc31525
+    line: 220
+- id: body-040
+  sha256: d3a121df2aae042d3dd3eca09e232fd2f72784d3a725f2cd43104bb7c0e58b01
+  members:
+  - path: *aaa70209bcf
+    symbol: *a15c5cbaee8
+    line: 221
+  - path: *a0421327e7a
+    symbol: *a2ec3675a5b
+    line: 227
+- id: body-041
+  sha256: d8a4df944b0445e284449bae8a466ded21942f80869796274fbbb4d3ef90369f
+  members:
+  - path: *a78a29b2ecc
+    symbol: OrcaFlex.get
+    line: 75
+  - path: *a0a9eaf1b8b
+    symbol: OrcaFlex.get
+    line: 60
+  - path: src/digitalmodel/web/digitaltwinfeed/OffshoreRiser/OffshoreRiser.py
+    symbol: OrcaFlex.get
+    line: 67
+- id: body-042
+  sha256: da8b1f589afbd4188b7813383d70f412717a6d76486472939fc3d96bcc15918e
+  members:
+  - path: *aa46446c4ed
+    symbol: *ae0fcdeb90f
+    line: 538
+  - path: *ad7d52647c3
+    symbol: *ae0fcdeb90f
+    line: 755
+- id: body-043
+  sha256: e16caa60b82ea89b236921bb3f3c0833cf91e1a9d3758d809cfaf8fa141ea283
+  members:
+  - path: *aa46446c4ed
+    symbol: *ad8e4a27408
+    line: 590
+  - path: *ad7d52647c3
+    symbol: *ad8e4a27408
+    line: 844
+- id: body-044
+  sha256: ea469481793059805da239675e9837b3deda0b998fa77771d485e1a3e4a904ba
+  members:
+  - path: *a6fe663f020
+    symbol: *a2c46fc94d4
+    line: 1191
+  - path: *aa3834d8642
+    symbol: *a2c46fc94d4
+    line: 1225
+- id: body-045
+  sha256: ebc667828797c2b77ef916d67673d794441fcd163eb6e8d78c7ddf5cf53eee1e
+  members:
+  - path: *aa85019dee3
+    symbol: *a2ccdf7da2e
+    line: 499
+  - path: *a9d9c13d158
+    symbol: *a2ccdf7da2e
+    line: 491
+- id: body-046
+  sha256: f2d0d754ac7a6e3469d9da8cc29e9c94dd9bd2c6cac976e96dc084b1f95bb70c
+  members:
+  - path: *a7145556ff3
+    symbol: *ad15ba1b9c7
+    line: 379
+  - path: *ab092e62f8a
+    symbol: *ad15ba1b9c7
+    line: 379
+- id: body-047
+  sha256: f6f5ae73741e07ac0b39f7dde01bc1abcd51462030ac61acec28f645d7d28166
+  members:
+  - path: *a7145556ff3
+    symbol: *ac62ae00a34
+    line: 248
+  - path: *ab092e62f8a
+    symbol: *ac62ae00a34
+    line: 248
+- id: body-048
+  sha256: fa69f58c090c1ba959d78c2a05722325b631fdfc116be4b1786ee1ee58a53bd3
+  members:
+  - path: *a954ffcf875
+    symbol: SaveData.saveDataYaml
+    line: 429
+  - path: *a676c80fc7d
+    symbol: SaveData.saveDataYaml
+    line: 469
+known_defects:
+- number: 2050
+  title: 'Catenary reference fixture: both published answers are inconsistent with their own stated geometry'
+  state: OPEN
+  family: *a60c0aff48e
+  fixture:
+    path: tests/fixtures/test_vectors/mooring_risers/mooring_catenary_solver.yaml
+    current_state: corrected_reference_enabled_and_superseded_answers_disabled
+    use_as_test: true
+  evidence: 'tests/fixtures/test_vectors/mooring_risers/mooring_catenary_solver.yaml:L105-L140'
+  assessment: The corrected reference is enabled and both former answers are disabled; issue closure is not established by the registry.
+- {number: 2107, title: 'bug(diffraction): AQWA .LIS frequency table is bounded by a fixed byte window and silently truncates the grid', state: OPEN, family: *a453a1f09d6}
+- {number: 2543, title: 'fix(installation): JONSWAP spectrum divided by its normalising factor in crane tip motion', state: OPEN, family: wave-spectra}
+other_defects:
+- issue: 2466
+  family: *a7fa80f5c67
+  path: *ac672980c33
+  symbol: create_floating_body
+  line: 51
+  evidence: 'src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py:L51-L116'
+  what: Requested lids are validated and attached explicitly; invalid geometry, empty lids and unattached lids raise errors. The former return-without-lid fallback was removed.
+  status: resolved
+- issue: 2617
+  family: second-order-slow-drift-response
+  path: src/digitalmodel/orcawave/drift_forces.py
+  symbol: full_qtf_slowly_varying
+  line: 297
+  evidence: src/digitalmodel/orcawave/drift_forces.py:L297-L366
+  what: Current source uses positive frequency lags and excludes the constant diagonal. Independent variance acceptance for issue 2617 is NOT_EVALUATED by this inventory change.
+  status: not_checked
+- issue: 2618
+  family: extreme-statistics
+  path: src/digitalmodel/orcaflex/postprocessor.py
+  symbol: fit_weibull
+  line: 289
+  evidence: src/digitalmodel/orcaflex/postprocessor.py:L289-L353
+  what: Current source estimates shape, location and scale; the issue describes an earlier fixed-location implementation. Statistical qualification and issue resolution are NOT_EVALUATED by this inventory change.
+  status: not_checked
+seed_verification:
+- {path: examples/asset_integrity/, exists: 'yes', family: none, symbol: null, status: different, evidence: The tracked location does not contain a verified implementation of a mapped family.}
+- {path: *a604b130d0d, exists: 'yes', family: *a4a6997f7bf, symbol: null, status: confirmed, evidence: 'scripts/generate_all_specs.py:L39-L39'}
+- path: *a2a657e1f6f
+  exists: 'yes'
+  family: *a4a6997f7bf
+  symbol: *a822b2e9dc1
+  status: confirmed
+  evidence: 'scripts/generate_calm_buoy_project.py:L311-L387'
+- path: *a92647912d3
+  exists: 'yes'
+  family: *a4a6997f7bf
+  symbol: create_wave_file
+  status: confirmed
+  evidence: 'scripts/generate_env_files.py:L38-L77'
+- path: *ade342fe1f3
+  exists: 'yes'
+  family: *a60c0aff48e
+  symbol: catenary
+  status: confirmed
+  evidence: 'scripts/orcaflex/prepare_slay_campaign.py:L27-L51'
+- {path: src/digitalmodel/bemrosetta/parsers/aqwa_parser.py, exists: 'no', family: rao-readers-and-orcaflex-converters, symbol: AQWAParser.parse, status: moved, moved_to: src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py, evidence: &ab7786f82d2 'src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py:L67-L67'}
+- {path: src/digitalmodel/constants/, exists: 'no', family: none, symbol: null, status: absent, evidence: No tracked file or directory at the pinned revision.}
+- path: *a3b59c6c98d
+  exists: 'yes'
+  family: *ad7fa84c98c
+  symbol: *af2f534924a
+  status: confirmed
+  evidence: 'src/digitalmodel/drilling_riser/global_model/build.py:L36-L42'
+- {path: src/digitalmodel/fatigue/, exists: 'yes', family: wave-spectra, symbol: null, status: confirmed, evidence: 'src/digitalmodel/fatigue/scf_library.py:L108-L108'}
+- {path: src/digitalmodel/free_span/wave_velocity.py, exists: 'no', family: linear-wave-kinematics, symbol: solve_dispersion, status: moved, moved_to: src/digitalmodel/subsea/pipeline/free_span/wave_velocity.py, evidence: 'src/digitalmodel/subsea/pipeline/free_span/wave_velocity.py:L147-L147'}
+- path: *aa46446c4ed
+  exists: 'yes'
+  family: *a60c0aff48e
+  symbol: *a5a5d3bd1b5
+  status: confirmed
+  evidence: 'src/digitalmodel/infrastructure/base_solvers/marine/orcaflex_model_components.py:L627-L683'
+- path: *af09de5cc54
+  exists: 'yes'
+  family: *ad7fa84c98c
+  symbol: *a54516e5461
+  status: confirmed
+  evidence: 'src/digitalmodel/infrastructure/base_solvers/marine/typical_riser_stack_up_calculations.py:L416-L528'
+  line: 416
+- {path: src/digitalmodel/marine_ops/marine_engineering/, exists: 'yes', family: *a60c0aff48e, symbol: null, status: confirmed, evidence: 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L198-L198'}
+- path: *a1185a63faa
+  exists: 'yes'
+  family: *a4a6997f7bf
+  symbol: *abdc0ff2305
+  status: confirmed
+  evidence: 'src/digitalmodel/orcaflex/model_builder.py:L113-L125'
+- {path: src/digitalmodel/solvers/orcaflex/modular_generator/, exists: 'yes', family: *ad7fa84c98c, symbol: null, status: confirmed, evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/builders/groups_builder.py:L93-L93'}
+- path: *ad7d52647c3
+  exists: 'yes'
+  family: *a60c0aff48e
+  symbol: *a5a5d3bd1b5
+  status: confirmed
+  evidence: 'src/digitalmodel/solvers/orcaflex/orcaflex_model_components.py:L929-L1089'
+- path: *ac76d14a1e3
+  exists: 'yes'
+  family: *a4a6997f7bf
+  symbol: *a3541dd1d77
+  status: confirmed
+  evidence: 'src/digitalmodel/solvers/orcaflex/template_generator.py:L243-L294'
+- {path: src/digitalmodel/structural/fatigue/, exists: 'yes', family: wave-spectra, symbol: null, status: confirmed, evidence: 'src/digitalmodel/structural/fatigue/analysis.py:L511-L623'}
+- path: *add56802170
+  exists: 'yes'
+  family: *a60c0aff48e
+  symbol: orcaflexModel
+  status: confirmed
+  evidence: 'src/digitalmodel/subsea/catenary_riser/legacy/orcaflexModel.py:L16-L361'
+- path: *a307fabc3ab
+  exists: 'yes'
+  family: *a60c0aff48e
+  symbol: _catinb
+  status: confirmed
+  evidence: 'src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L413-L490'
+- path: *ab1127dce73
+  exists: 'yes'
+  family: *a4a6997f7bf
+  symbol: *a13fe2a6995
+  status: confirmed
+  evidence: 'src/digitalmodel/subsea/mooring_analysis/orcaflex_generator.py:L235-L286'
+- path: *ab1c1b255e9
+  exists: 'yes'
+  family: *ad7fa84c98c
+  symbol: *a92da7c2b44
+  status: confirmed
+  evidence: 'src/digitalmodel/subsea/viv_analysis/frequency_calculator.py:L274-L322'
+  line: 274
+- {path: src/digitalmodel/workflows/, exists: 'yes', family: *ad7fa84c98c, symbol: null, status: confirmed, evidence: 'src/digitalmodel/workflows/workflow_automation/cli.py:L84-L84'}
+rejected_candidates:
+# include rejected_candidates
+notes: ['Built by search with git ls-files, grep and ast; no solver was executed.', 'Function and class body digests use ast.dump without location attributes after removal of docstrings; names, defaults and decorators remain part of the digest.', 'A family can include examples, test helpers, model-section builders and explicit delegates; these relations are not independent numerical validation.', 'not_checked is an unresolved defect assessment, including delegates and non-AQWA readers; issue state does not establish whether a code path is affected.', Python table modules without a defining class are script entries; table contents and licensed strength values are not reproduced., Python module table entries use a null symbol with table_name because their defining assignment is not a function or class., Fresh main-signal search hits in prose and single-case input data are not implementations; rejected_candidates records the named or executable candidates retained after syntax inspection.]

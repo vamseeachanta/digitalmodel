@@ -1,0 +1,5 @@
+rejected_candidates.181: |
+  - path: tests/code_checks/test_code_check_workflow.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]

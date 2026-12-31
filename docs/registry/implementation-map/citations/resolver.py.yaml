@@ -1,0 +1,23 @@
+rejected_candidates.523: |
+  - path: src/digitalmodel/citations/resolver.py
+    symbol: _validate_clone
+    line: 296
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1030: |
+  - path: src/digitalmodel/citations/resolver.py
+    symbol: resolve_wiki_base
+    line: 74
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/citations/resolver.py
+    symbol: resolve_wiki_path
+    line: 205
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

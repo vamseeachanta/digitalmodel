@@ -1,0 +1,15 @@
+rejected_candidates.934: |
+  - path: src/digitalmodel/structural/offshore_container/dnv_2_7_1.py
+    symbol: Utilization
+    line: 138
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/offshore_container/dnv_2_7_1.py
+    symbol: utilization
+    line: 149
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,29 @@
+rejected_candidates.28: |
+  - path: *a2a657e1f6f
+    symbol: CALMBuoyProjectGenerator.generate_readme
+    line: 805
+    families: *af82562913d
+    reason: *aa4e066eaf8
+rejected_candidates.434: |
+  - path: *a2a657e1f6f
+    symbol: CALMBuoyProjectGenerator.validate_human_input
+    line: 204
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a657e1f6f
+    symbol: CALMBuoyProjectGenerator.run_validation
+    line: 708
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.991: |
+  - path: *a2a657e1f6f
+    symbol: CALMBuoyProjectGenerator._resolve_metocean_condition
+    line: 85
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

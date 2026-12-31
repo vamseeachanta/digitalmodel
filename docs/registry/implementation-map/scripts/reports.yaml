@@ -1,0 +1,54 @@
+rejected_candidates.271: |
+  - path: scripts/reports/build_floating_wind_module_report.py
+    symbol: calculate_catenary
+    line: 812
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.443: |
+  - path: scripts/reports/build_vessel_seakeeping_module_report.py
+    symbol: validate_output
+    line: 62
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.737: |
+  - path: scripts/reports/build_w2w_gangway_module_report.py
+    symbol: jonswap_moment
+    line: 105
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1000: |
+  - path: scripts/reports/build_riser_bom_module_report.py
+    symbol: SolvedLength
+    line: 69
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1200: |
+  - path: scripts/reports/build_geotechnical_module_report.py
+    symbol: lateral_soil_springs_case
+    line: 1208
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reports/build_geotechnical_module_report.py
+    symbol: lateral_soil_response_case
+    line: 1275
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reports/build_passing_ship_module_report.py
+    symbol: calculate.forces
+    line: 162
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

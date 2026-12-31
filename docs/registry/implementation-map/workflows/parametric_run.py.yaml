@@ -1,0 +1,34 @@
+orcaflex-text-model-writers.44: |
+  - path: src/digitalmodel/workflows/parametric_run.py
+    symbol: _write_yaml
+    line: 272
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: workflows/parametric_run.py
+    file_sha256: 80b44ab61b7411d161f072b339decab8fb4d69208d950f0106e096cc57071900
+    body_sha256: 0df065693054e9aad38f2b269ae05362d73aba7ff8b6afe41ad154c733c72606
+rejected_candidates.724: |
+  - path: src/digitalmodel/workflows/parametric_run.py
+    symbol: _validate_run_settings
+    line: 102
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1180: |
+  - path: src/digitalmodel/workflows/parametric_run.py
+    symbol: _resolve_input_path
+    line: 293
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/parametric_run.py
+    symbol: _resolve_output_path
+    line: 303
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

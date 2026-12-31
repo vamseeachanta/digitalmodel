@@ -1,0 +1,23 @@
+rejected_candidates.752: |
+  - path: src/digitalmodel/seismic/inelastic.py
+    symbol: ConstantDuctilitySpectrum
+    line: 180
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/seismic/inelastic.py
+    symbol: constant_ductility_spectrum
+    line: 200
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1315: |
+  - path: src/digitalmodel/seismic/inelastic.py
+    symbol: constant_ductility_spectrum.demand
+    line: 268
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

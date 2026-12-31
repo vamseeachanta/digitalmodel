@@ -1,0 +1,15 @@
+rejected_candidates.292: |
+  - path: src/digitalmodel/subsea/mining_riser.py
+    symbol: Tube.axial_stiffness_n
+    line: 155
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/mining_riser.py
+    symbol: BundleSection.axial_stiffness_n
+    line: 220
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

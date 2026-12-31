@@ -1,0 +1,103 @@
+api-5ct-5l-grade-tables.7: |
+  - path: src/digitalmodel/materials/grades.py
+    symbol:
+    line: 28
+    kind: table
+    what: *a9d1f1e5dea
+    signals: *aaaead1bb9c
+    relation: independent
+    module: materials/grades.py
+    file_sha256: 4be7b32cf536e519d9dd716a124b5ef5f222f5c32d90bd20604793602206df90
+    table_name: _E_LINE_PIPE
+rejected_candidates.947: |
+  - path: src/digitalmodel/materials/grades.py
+    symbol: MaterialGrade.smys_psi
+    line: 83
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: _api5l
+    line: 109
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: all_grades
+    line: 266
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: smys_mpa
+    line: 277
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: smys_psi
+    line: 302
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: legacy_smys_psi_dict
+    line: 322
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: smys_kn_m2
+    line: 346
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: smys_pa
+    line: 356
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: legacy_smys_table_mpa
+    line: 422
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: legacy_pipe_db_grades_mpa
+    line: 430
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: legacy_pipe_db_grades_pa
+    line: 438
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: legacy_riser_pipe_grades_mpa
+    line: 451
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/materials/grades.py
+    symbol: legacy_pipeline_material_library_mpa
+    line: 469
+    families:
+    - api-5ct-5l-grade-tables
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

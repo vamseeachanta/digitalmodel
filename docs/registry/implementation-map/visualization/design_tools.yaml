@@ -1,0 +1,35 @@
+rejected_candidates.160: |
+  - path: src/digitalmodel/visualization/design_tools/freecad_integration.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+rejected_candidates.689: |
+  - path: src/digitalmodel/visualization/design_tools/freecad_hull.py
+    symbol: FreeCADHullGenerator.create_solid
+    line: 76
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/visualization/design_tools/freecad_hull.py
+    symbol: FreeCADHullGenerator._freecad_solid
+    line: 164
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1159: |
+  - path: src/digitalmodel/visualization/design_tools/design_table.py
+    symbol: DesignTable.run_batch_hydrostatics
+    line: 130
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/visualization/design_tools/design_table.py
+    symbol: DesignTable.run_batch_fem
+    line: 302
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

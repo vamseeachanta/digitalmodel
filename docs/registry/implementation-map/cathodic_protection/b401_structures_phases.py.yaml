@@ -1,0 +1,41 @@
+cathodic-protection-calculations.19: |
+  - path: &a1ae3b2713c src/digitalmodel/cathodic_protection/b401_structures_phases.py
+    symbol: _component_results
+    line: 31
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: &a3b125dc722 cathodic_protection/b401_structures_phases.py
+    file_sha256: f1b28c3a9b10c7d122eb046cc8916f8a76f7fa7e421c91f78a217ab33e6600ae
+    body_sha256: 7c24cdedb527b96459841dbb57a9506b21a103298cf479836a34e3d8f86a9ecf
+  - path: *a1ae3b2713c
+    symbol: _phase_family_row
+    line: 55
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a3b125dc722
+    file_sha256: f1b28c3a9b10c7d122eb046cc8916f8a76f7fa7e421c91f78a217ab33e6600ae
+    body_sha256: 3175dce5a71cb90a65897d5ca0ae4732a6d55f32cab1aad1646c2d3ee02414b1
+  - path: *a1ae3b2713c
+    symbol: _one_phase
+    line: 127
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *a3b125dc722
+    file_sha256: f1b28c3a9b10c7d122eb046cc8916f8a76f7fa7e421c91f78a217ab33e6600ae
+    delegates_to:
+    - {path: *a1ae3b2713c, symbol: _phase_family_row}
+    body_sha256: 0185ea904f58dd31cfb89eb98e85c0e18ad1098a3c0ca1e67b556d8099f0b784
+rejected_candidates.893: |
+  - path: *a1ae3b2713c
+    symbol: run_b401_structures_phases
+    line: 264
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

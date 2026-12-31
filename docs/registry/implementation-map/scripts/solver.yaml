@@ -1,0 +1,38 @@
+rejected_candidates.378: |
+  - path: scripts/solver/worker.py
+    symbol: _run_aqwa
+    line: 47
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.448: |
+  - path: scripts/solver/validate_manifest.py
+    symbol: validate_manifest
+    line: 85
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1007: |
+  - path: scripts/solver/orcina_adapter.py
+    symbol: solve
+    line: 9
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/solver/worker.py
+    symbol: _run_aqwa
+    line: 47
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/solver/worker.py
+    symbol: run_solver
+    line: 70
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

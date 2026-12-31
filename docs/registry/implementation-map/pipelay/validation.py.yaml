@@ -1,0 +1,37 @@
+rejected_candidates.629: |
+  - path: src/digitalmodel/pipelay/validation.py
+    symbol: validate_outputs
+    line: 57
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/pipelay/validation.py
+    symbol: validate_units
+    line: 75
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/pipelay/validation.py
+    symbol: validate_cycle
+    line: 96
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/pipelay/validation.py
+    symbol: validate_settings
+    line: 111
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.817: |
+  - path: src/digitalmodel/pipelay/validation.py
+    symbol: validate_cycle
+    line: 96
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

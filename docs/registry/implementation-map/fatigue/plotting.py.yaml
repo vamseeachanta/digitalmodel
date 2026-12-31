@@ -1,0 +1,10 @@
+rejected_candidates.86: |
+  - path: &a04bd48272a src/digitalmodel/fatigue/plotting.py
+    symbol:
+    reason: *a060311478d
+    families: *adde808aa94
+  - path: *a04bd48272a
+    symbol: plot_sn_curve
+    line: 17
+    reason: *a0957e52299
+    families: *adde808aa94

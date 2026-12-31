@@ -1,0 +1,58 @@
+cathodic-protection-calculations.39: |
+  - path: *aa5dfa611a6
+    symbol: _model_outputs
+    line: 32
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: caller
+    module: &a307d76eede cathodic_protection/report_verification.py
+    file_sha256: cc4d86dc8526b78ae477aa41b5a2fc2d9f9d6b01c0efdd1e36057a2ca96b6b20
+    delegates_to:
+    - *ab4105b43fb
+    - *a1d83bfd0fa
+    body_sha256: 3366d65701422510517b396267474ac9b561453f8d3add4ddbb6a03b1bfbeff0
+  - path: *aa5dfa611a6
+    symbol: aggregate_table
+    line: 45
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a307d76eede
+    file_sha256: cc4d86dc8526b78ae477aa41b5a2fc2d9f9d6b01c0efdd1e36057a2ca96b6b20
+    delegates_to: *a42876f2847
+    body_sha256: 096bf263ebf7c7d7a2065f3c38390ba9c7a396fa85ff95f0ad4a7e547054b666
+  - path: *aa5dfa611a6
+    symbol: _quantity_rows
+    line: 128
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *a307d76eede
+    file_sha256: cc4d86dc8526b78ae477aa41b5a2fc2d9f9d6b01c0efdd1e36057a2ca96b6b20
+    body_sha256: c0b5f77e17efea59f95e71a98dfd8ed5851a49e9f5305134e362bd3003dfcec3
+  - path: *aa5dfa611a6
+    symbol: measured_options
+    line: 169
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: *a307d76eede
+    file_sha256: cc4d86dc8526b78ae477aa41b5a2fc2d9f9d6b01c0efdd1e36057a2ca96b6b20
+    delegates_to:
+    - *a9642bbf0c9
+    - {path: *aa5dfa611a6, symbol: _quantity_rows}
+    body_sha256: a48190431e3b9003f9341e6d3e237296f6c5b83613005e96e43ac31e673cffe4
+  - path: *aa5dfa611a6
+    symbol: verification_summary
+    line: 240
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a307d76eede
+    file_sha256: cc4d86dc8526b78ae477aa41b5a2fc2d9f9d6b01c0efdd1e36057a2ca96b6b20
+    body_sha256: 60bf595ea4a90ebda05f80bf2da60ca177e9080cfb72763b22c0eb06124e666e

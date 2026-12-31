@@ -1,0 +1,63 @@
+rejected_candidates.20: |
+  - path: scripts/ci/detect_touched_domains.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+rejected_candidates.427: |
+  - path: scripts/ci/collection_reachability.py
+    symbol: validate_evidence
+    line: 183
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/ci/select_family_tests.py
+    symbol: validate_revisions
+    line: 69
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.987: |
+  - path: scripts/ci/check_digitalmodel_imports.py
+    symbol: Resolver
+    line: 39
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/ci/check_include_targets.py
+    symbol: resolve_target
+    line: 103
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/ci/derive_src_routes.py
+    symbol: resolved_row
+    line: 192
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/ci/generate_owners.py
+    symbol: resolve
+    line: 96
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/ci/geotechnical_timing.py
+    symbol: solver_timing
+    line: 66
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/ci/step_timings_render.py
+    symbol: solver_fields
+    line: 73
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

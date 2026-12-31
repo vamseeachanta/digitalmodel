@@ -1,0 +1,15 @@
+rejected_candidates.971: |
+  - path: docs/collide_pe/solve.py
+    symbol: solve_problem
+    line: 76
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: docs/collide_pe/solve.py
+    symbol: solve_file
+    line: 103
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

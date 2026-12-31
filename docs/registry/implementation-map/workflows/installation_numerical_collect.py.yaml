@@ -1,0 +1,8 @@
+rejected_candidates.1175: |
+  - path: src/digitalmodel/workflows/installation_numerical_collect.py
+    symbol: _resolve
+    line: 18
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

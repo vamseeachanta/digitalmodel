@@ -1,0 +1,15 @@
+rejected_candidates.1384: |
+  - path: src/digitalmodel/geotechnical/soil_seabed_writer.py
+    symbol: seabed_from_soil_case
+    line: 93
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/soil_seabed_writer.py
+    symbol: apply_seabed_to_spec
+    line: 215
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

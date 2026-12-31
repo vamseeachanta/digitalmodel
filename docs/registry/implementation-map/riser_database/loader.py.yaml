@@ -1,0 +1,29 @@
+riser-database-tables-and-lookups.0: |
+  - path: src/digitalmodel/riser_database/loader.py
+    symbol: _load_table
+    line: 274
+    kind: function
+    what: Checks the manifest SHA-256, exact column order, non-ragged rows, finite plain-decimal optional floats, unique keys and the manifest row count of one bounded CSV table.
+    relation: independent
+    module: riser_database/loader.py
+    file_sha256: 7181d7d197559a605165c1a6287e9364c01af6de69b00c6093ed0dfbb4c3e481
+    body_sha256: bc0fa213ff5d44b2920eeeb2e2a68d06d505e3f17adb6e64fa4678f50056b510
+    signals: []
+  - path: src/digitalmodel/riser_database/loader.py
+    symbol: RiserDatabase.load
+    line: 335
+    kind: function
+    what: Reads the bounded manifest, refuses repeated keys, requires its exact table set and a whole positive row count per table, and loads each table.
+    relation: delegate
+    module: riser_database/loader.py
+    file_sha256: 7181d7d197559a605165c1a6287e9364c01af6de69b00c6093ed0dfbb4c3e481
+    body_sha256: bb8c5b77bce131c73e8fbc08a237c90a149e2b25bf3925f554de423580eb6604
+    delegates_to:
+    - path: src/digitalmodel/riser_database/loader.py
+      symbol: _load_table
+    signals: []
+rejected_candidates.136: |
+  - path: src/digitalmodel/riser_database/loader.py
+    symbol:
+    reason: *a060311478d
+    families: [*ad7fa84c98c, *a71442a175b]

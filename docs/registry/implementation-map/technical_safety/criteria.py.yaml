@@ -1,0 +1,8 @@
+rejected_candidates.684: |
+  - path: src/digitalmodel/technical_safety/criteria.py
+    symbol: validate_citation
+    line: 89
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

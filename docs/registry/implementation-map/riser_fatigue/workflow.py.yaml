@@ -1,0 +1,47 @@
+sn-curves-and-miner-damage.30: |
+  - path: *ab708e20f36
+    symbol: router
+    line: 85
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: &a759e3ab0fb riser_fatigue/workflow.py
+    file_sha256: 078dc00f42bc4febf9a104c0ee682075233c6241b44387cd6948bbba59413c20
+    delegates_to:
+    - {path: *ab708e20f36, symbol: _curve_settings}
+    body_sha256: e2fc08c980f8f7bd4b46d2dc235602f5f3aa269abca20ed37856a51f267a573d
+  - path: *ab708e20f36
+    symbol: _viv_damage
+    line: 262
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a759e3ab0fb
+    file_sha256: 078dc00f42bc4febf9a104c0ee682075233c6241b44387cd6948bbba59413c20
+    delegates_to: *a7bd168c4db
+    body_sha256: 1ecd2c51fda74ae2c03ecce273b480db6d45302fb74cc4fccf2d04eec92ed1c5
+  - path: *ab708e20f36
+    symbol: _curve_settings
+    line: 334
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *a759e3ab0fb
+    file_sha256: 078dc00f42bc4febf9a104c0ee682075233c6241b44387cd6948bbba59413c20
+    body_sha256: af72aef53a16e2d89f9477c13627dcc4a5d475fcbcc41f51b627b9973d5b630e
+rejected_candidates.138: |
+  - path: *ab708e20f36
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+rejected_candidates.1123: |
+  - path: *ab708e20f36
+    symbol: resolve_dff
+    line: 53
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

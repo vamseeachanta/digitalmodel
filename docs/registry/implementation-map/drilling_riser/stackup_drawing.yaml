@@ -1,0 +1,118 @@
+rejected_candidates.83: |
+  - path: src/digitalmodel/drilling_riser/stackup_drawing/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*ad7fa84c98c]
+  - path: &aa2066ddc8f src/digitalmodel/drilling_riser/stackup_drawing/reconcile.py
+    symbol:
+    line: 159
+    families: *a29609fbd38
+    reason: &a715b1ce54e Drawing schema, rendering or reconciliation; no tension calculation is implemented.
+  - path: *aa2066ddc8f
+    symbol: _geometry_problems
+    line: 1183
+    families: *a29609fbd38
+    reason: *a715b1ce54e
+  - path: *aa2066ddc8f
+    symbol: _row_key
+    line: 1331
+    families: *a29609fbd38
+    reason: *a715b1ce54e
+  - path: *aa2066ddc8f
+    symbol: _expected_cells
+    line: 1370
+    families: *a29609fbd38
+    reason: *a715b1ce54e
+  - path: *aa2066ddc8f
+    symbol: _prov_for
+    line: 1441
+    families: *a29609fbd38
+    reason: *a715b1ce54e
+  - path: *aa2066ddc8f
+    symbol: _design_value_problems
+    line: 1508
+    families: *a29609fbd38
+    reason: *a715b1ce54e
+  - path: *aa2066ddc8f
+    symbol: reconcile
+    line: 1597
+    families: *a29609fbd38
+    reason: Checks drawing labels and components; no pressure-area or stack-up tension calculation is implemented.
+  - path: &aaf6e75a3b5 src/digitalmodel/drilling_riser/stackup_drawing/render.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ad7fa84c98c]
+  - path: *aaf6e75a3b5
+    symbol: _Renderer.tensioners
+    line: 846
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: &a661d6aa7be src/digitalmodel/drilling_riser/stackup_drawing/schema.py
+    symbol:
+    reason: *a060311478d
+    families: [*a60c0aff48e]
+  - path: *a661d6aa7be
+    symbol: StackupDrawingSpec.validate
+    line: 440
+    families: [*ad7fa84c98c]
+    reason: *a715b1ce54e
+  - path: *a661d6aa7be
+    symbol: StackupDrawingSpec._provenance_entries
+    line: 640
+    families: *a29609fbd38
+    reason: *a715b1ce54e
+  - path: *a661d6aa7be
+    symbol: StackupDrawingSpec.non_finite_fields
+    line: 657
+    families: *a29609fbd38
+    reason: *a715b1ce54e
+  - path: *a661d6aa7be
+    symbol: StackupDrawingSpec.from_dict
+    line: 707
+    families: *a29609fbd38
+    reason: *a715b1ce54e
+rejected_candidates.314: |
+  - path: *a661d6aa7be
+    symbol: TensionerSystem
+    line: 324
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.547: |
+  - path: *aa2066ddc8f
+    symbol: _validate_zones
+    line: 1012
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a661d6aa7be
+    symbol: valid_basis
+    line: 84
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a661d6aa7be
+    symbol: StackupDrawingSpec.validate
+    line: 440
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1047: |
+  - path: *aa2066ddc8f
+    symbol: _resolve
+    line: 2863
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/stackup_drawing/workflow.py
+    symbol: _resolve
+    line: 89
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

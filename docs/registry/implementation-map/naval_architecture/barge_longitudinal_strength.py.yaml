@@ -1,0 +1,29 @@
+rejected_candidates.923: |
+  - path: src/digitalmodel/naval_architecture/barge_longitudinal_strength.py
+    symbol: BargeStrengthCheck.deck_utilisation
+    line: 120
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/barge_longitudinal_strength.py
+    symbol: BargeStrengthCheck.bottom_utilisation
+    line: 124
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/barge_longitudinal_strength.py
+    symbol: BargeStrengthCheck.inertia_utilisation
+    line: 128
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/barge_longitudinal_strength.py
+    symbol: BargeStrengthCheck.utilisation
+    line: 132
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

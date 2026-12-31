@@ -1,0 +1,140 @@
+rejected_candidates.35: |
+  - path: scripts/reporting/cp_portfolio_coverage.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+rejected_candidates.442: |
+  - path: scripts/reporting/build_cp_review_portfolio.py
+    symbol: validate_import_origins
+    line: 80
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/build_cp_review_portfolio.py
+    symbol: validate_candidate
+    line: 409
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/build_published_jacket_analysis.py
+    symbol: validate_inputs
+    line: 49
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aaee15cdc08
+    symbol: _validate
+    line: 128
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/calc_report_html.py
+    symbol: build_validation_card
+    line: 802
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/capability_report_inventory.py
+    symbol: _validate_row
+    line: 146
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/cp_portfolio_contract.py
+    symbol: validate_registry
+    line: 11
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/cp_portfolio_contract.py
+    symbol: validate_release
+    line: 20
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/cp_portfolio_contract.py
+    symbol: validate_child
+    line: 59
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/cp_portfolio_coverage.py
+    symbol: validate_mode_coverage
+    line: 152
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/cp_review_document.py
+    symbol: validate_comments
+    line: 186
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/generate_calc_report.py
+    symbol: _validate_computed_by
+    line: 130
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/generate_calc_report.py
+    symbol: load_and_validate
+    line: 168
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/knowledge_pack_acceptance.py
+    symbol: validate_document
+    line: 151
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/knowledge_pack_acceptance.py
+    symbol: anchor_source_valid
+    line: 322
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/knowledge_pack_acceptance.py
+    symbol: validate_output
+    line: 652
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/report_evidence_audit.py
+    symbol: validate_observation
+    line: 323
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.999: |
+  - path: scripts/reporting/capability_report_inventory.py
+    symbol: _resolve
+    line: 88
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/reporting/cp_portfolio_contract.py
+    symbol: resolve_pointer
+    line: 46
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

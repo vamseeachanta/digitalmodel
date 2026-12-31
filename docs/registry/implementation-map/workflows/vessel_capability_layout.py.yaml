@@ -1,0 +1,15 @@
+rejected_candidates.728: |
+  - path: src/digitalmodel/workflows/vessel_capability_layout.py
+    symbol: validate_trace
+    line: 352
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/vessel_capability_layout.py
+    symbol: _validation_conclusions
+    line: 524
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

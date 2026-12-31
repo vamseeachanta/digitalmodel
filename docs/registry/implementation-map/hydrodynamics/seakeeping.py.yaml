@@ -1,0 +1,29 @@
+wave-spectra.6: |
+  - path: &a7b30e287e8 src/digitalmodel/hydrodynamics/seakeeping.py
+    symbol: operability_analysis
+    line: 166
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: hydrodynamics/seakeeping.py
+    file_sha256: 07f8cd3b49ed958ae565bf632826c7207ff1d29bd5714381e2426c2601fc0b80
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/seakeeping.py:L166-L349'
+    body_sha256: 029ee2e8d328df27dc0093b6811a31abe5d9ca5c2bd450cb5359f0e63c79262f
+rejected_candidates.103: |
+  - path: *a7b30e287e8
+    symbol: *a21b1699fe9
+    line: 57
+    reason: *a0957e52299
+    families: [wave-spectra]
+rejected_candidates.740: |
+  - path: *a7b30e287e8
+    symbol: spectral_moments
+    line: 86
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

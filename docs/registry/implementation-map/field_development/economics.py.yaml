@@ -1,0 +1,29 @@
+rejected_candidates.1049: |
+  - path: src/digitalmodel/field_development/economics.py
+    symbol: _resolve_capex_adapter
+    line: 382
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/field_development/economics.py
+    symbol: _resolve_abex_adapter
+    line: 478
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/field_development/economics.py
+    symbol: _resolve_financial_adapter
+    line: 505
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/field_development/economics.py
+    symbol: _resolve_fiscal_calculator
+    line: 813
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

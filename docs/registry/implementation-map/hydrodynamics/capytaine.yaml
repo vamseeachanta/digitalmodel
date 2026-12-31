@@ -1,0 +1,168 @@
+irregular-frequency-treatment.4: |
+  - path: &ac672980c33 src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py
+    symbol: create_floating_body
+    line: 51
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a1913a0a2f4
+    relation: independent
+    module: hydrodynamics/capytaine
+    file_sha256: 6ceaac973392ec0a971e4b01994d6ad913fc65db9fc2001c31c1c18cd9015c57
+    body_sha256: 460be9202293655f8568fcfd47b368dd6d6dc8e317324b9cb53a522c8573a827
+rejected_candidates.95: |
+  - path: src/digitalmodel/hydrodynamics/capytaine/models.py
+    symbol:
+    reason: *a060311478d
+    families: [*a7fa80f5c67]
+rejected_candidates.385: |
+  - path: src/digitalmodel/hydrodynamics/capytaine/mean_drift.py
+    symbol: _require_capytaine31
+    line: 59
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac672980c33
+    symbol: _import_capytaine
+    line: 26
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac672980c33
+    symbol: _require_capytaine3
+    line: 38
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac672980c33
+    symbol: _capytaine_format_string
+    line: 198
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
+    symbol: _import_capytaine
+    line: 24
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
+    symbol: CapytaineSolver
+    line: 34
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.573: |
+  - path: src/digitalmodel/hydrodynamics/capytaine/lid.py
+    symbol: resolved_lid
+    line: 16
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/lid.py
+    symbol: _component_lids
+    line: 48
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/lid.py
+    symbol: merge_lid_cells
+    line: 73
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
+    symbol: CapytaineSolver.validate_inputs
+    line: 62
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1066: |
+  - path: src/digitalmodel/hydrodynamics/capytaine/lid.py
+    symbol: resolved_lid
+    line: 16
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/models.py
+    symbol: SolverConfig
+    line: 165
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
+    symbol: CapytaineSolver
+    line: 34
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
+    symbol: CapytaineSolver.solve
+    line: 109
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
+    symbol: CapytaineSolver._build_solver
+    line: 189
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
+    symbol: CapytaineSolver.bem_solver
+    line: 325
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1256: |
+  - path: src/digitalmodel/hydrodynamics/capytaine/results.py
+    symbol: excitation_force_table
+    line: 89
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/results.py
+    symbol: plot_excitation_force
+    line: 255
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1385: |
+  - path: src/digitalmodel/hydrodynamics/capytaine/models.py
+    symbol: WaveConditions.omega_array
+    line: 114
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/models.py
+    symbol: WaveConditions.from_omega_range
+    line: 146
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/capytaine/screening.py
+    symbol: finite_depth_wave_number
+    line: 76
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,29 @@
+rejected_candidates.727: |
+  - path: src/digitalmodel/workflows/sweep_catalog.py
+    symbol: validate_catalog
+    line: 22
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/sweep_catalog.py
+    symbol: _validate_family
+    line: 44
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/sweep_catalog.py
+    symbol: _validate_axes
+    line: 74
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/sweep_catalog.py
+    symbol: _validate_prerequisites
+    line: 85
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

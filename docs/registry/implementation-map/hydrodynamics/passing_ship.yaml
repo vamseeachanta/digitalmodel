@@ -1,0 +1,257 @@
+rejected_candidates.101: |
+  - path: src/digitalmodel/hydrodynamics/passing_ship/calculator.py
+    symbol:
+    families: [*a07dc977c19]
+    reason: *aba6a311013
+  - path: &afab08f868d src/digitalmodel/hydrodynamics/passing_ship/exporters.py
+    symbol: ResultExporter.to_orcaflex_format
+    line: 190
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *afab08f868d
+    symbol: &a02b3059171 ResultExporter.to_aqwa_format
+    line: 220
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *afab08f868d
+    symbol: *a02b3059171
+    line: 220
+    reason: *a3f2430ac9e
+    families: [*a453a1f09d6]
+rejected_candidates.343: |
+  - path: src/digitalmodel/hydrodynamics/passing_ship/configuration.py
+    symbol: VesselConfig
+    line: 31
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.577: |
+  - path: src/digitalmodel/hydrodynamics/passing_ship/calculator.py
+    symbol: PassingShipCalculator._validate_scenario
+    line: 353
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/cli.py
+    symbol: create_parser.validate_args
+    line: 178
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/configuration.py
+    symbol: CalculationConfig.validate_separation
+    line: 129
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/configuration.py
+    symbol: PassingShipConfig.validate_configuration
+    line: 152
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/formulations.py
+    symbol: _validate_force_inputs
+    line: 38
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py
+    symbol: MooringLineSpec.validate_line_type
+    line: 126
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py
+    symbol: MooredVesselSpec.validate_loading_condition
+    line: 218
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py
+    symbol: PassingTrack.validate_speed
+    line: 286
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py
+    symbol: PassingTrack.validate_separation
+    line: 295
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py
+    symbol: PassingShipScenario.validate_vessel_type
+    line: 320
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py
+    symbol: EnvironmentSpec.validate_water_density
+    line: 370
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py
+    symbol: EnvironmentSpec.validate_water_depth
+    line: 393
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/preparation.py
+    symbol: validate_model
+    line: 44
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/visualization.py
+    symbol: InteractivePlotManager.add_parameter_sliders
+    line: 394
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.800: |
+  - path: src/digitalmodel/hydrodynamics/passing_ship/analysis.py
+    symbol: wind_force
+    line: 42
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1073: |
+  - path: src/digitalmodel/hydrodynamics/passing_ship/mooring_response.py
+    symbol: solve_response
+    line: 54
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/preparation.py
+    symbol: launch_solver
+    line: 217
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1263: |
+  - path: src/digitalmodel/hydrodynamics/passing_ship/analysis.py
+    symbol: wind_force
+    line: 42
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/calculator.py
+    symbol: ForceResults
+    line: 37
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/calculator.py
+    symbol: PassingShipCalculator.calculate_forces
+    line: 238
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/cli.py
+    symbol: plot_results.force
+    line: 486
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/configuration.py
+    symbol: UnitConverter._convert_force
+    line: 413
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *afab08f868d
+    symbol: ResultExporter._forces
+    line: 334
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/force_time_history.py
+    symbol: ForceTimeHistory
+    line: 40
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/formulations.py
+    symbol: _validate_force_inputs
+    line: 38
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/formulations.py
+    symbol: calculate_surge_force_infinite
+    line: 268
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/formulations.py
+    symbol: calculate_sway_force_infinite
+    line: 319
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/formulations.py
+    symbol: calculate_forces_with_depth
+    line: 525
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/visualization.py
+    symbol: ForceDistributionPlotter
+    line: 41
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/visualization.py
+    symbol: ForceDistributionPlotter.plot_force_distribution
+    line: 54
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/passing_ship/visualization.py
+    symbol: plot_forces
+    line: 605
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1388: |
+  - path: src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py
+    symbol: EnvironmentSpec.validate_water_depth
+    line: 393
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

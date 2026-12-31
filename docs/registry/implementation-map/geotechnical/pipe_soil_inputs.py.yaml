@@ -1,0 +1,23 @@
+rejected_candidates.1058: |
+  - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
+    symbol: _resolve
+    line: 114
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1381: |
+  - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
+    symbol: Seabed
+    line: 92
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
+    symbol: seabed_spec_from_case
+    line: 628
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

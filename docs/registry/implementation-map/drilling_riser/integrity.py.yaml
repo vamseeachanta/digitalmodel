@@ -1,0 +1,38 @@
+rejected_candidates.309: |
+  - path: src/digitalmodel/drilling_riser/integrity.py
+    symbol: riser_effective_tension
+    line: 48
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/integrity.py
+    symbol: minimum_top_tension
+    line: 111
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.848: |
+  - path: src/digitalmodel/drilling_riser/integrity.py
+    symbol: annual_fatigue_damage
+    line: 248
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.909: |
+  - path: src/digitalmodel/drilling_riser/integrity.py
+    symbol: tensile_utilization
+    line: 157
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/integrity.py
+    symbol: combined_loading_utilization
+    line: 211
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,20 @@
+rejected_candidates.146: |
+  - path: src/digitalmodel/specialized/custom/PipeSizing.py
+    symbol:
+    families: [*a60c0aff48e]
+    reason: *aba6a311013
+rejected_candidates.1321: |
+  - path: src/digitalmodel/specialized/custom/PipeSizing.py
+    symbol: PipeSizing.buoyancySectionProperties
+    line: 181
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/specialized/custom/PipeSizing.py
+    symbol: PipeSizing.buoyancyFactorAndDiameter
+    line: 289
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

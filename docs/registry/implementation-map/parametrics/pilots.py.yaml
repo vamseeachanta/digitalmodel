@@ -1,0 +1,25 @@
+orcaflex-text-model-writers.21: |
+  - path: &ac40d73cf52 src/digitalmodel/parametrics/pilots.py
+    symbol: orcawave_depth_sweep.runner
+    line: 110
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: parametrics/pilots.py
+    file_sha256: 6621a60e9ada7d2c3e14f33b85ef6e3d375e9759fd34e3a9d669b83d7f8ce86b
+    body_sha256: 57f1558320b3df7a59d8b8d07a094907440438857a6378ae9d56710ae856e743
+rejected_candidates.134: |
+  - path: *ac40d73cf52
+    symbol: orcaflex_fowt_watch_circle_sweep
+    line: 142
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+rejected_candidates.1113: |
+  - path: *ac40d73cf52
+    symbol: ansys_padeye_sweep
+    line: 43
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

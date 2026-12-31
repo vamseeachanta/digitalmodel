@@ -1,0 +1,22 @@
+rejected_candidates.1249: |
+  - path: src/digitalmodel/geotechnical/slope_input_labels.py
+    symbol: ReinforcementRule
+    line: 74
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/slope_input_labels.py
+    symbol: ReinforcementInput
+    line: 83
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/slope_input_labels.py
+    symbol: reinforcement_properties
+    line: 90
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,35 @@
+cathodic-protection-calculations.6: |
+  - path: *a0ccbf8ba6c
+    symbol: calculate_remaining_life
+    line: 155
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: &abbdbaab4a6 cathodic_protection/anode_depletion.py
+    file_sha256: 9e425ed6cb53c8e5a2792c122869ed444510a8467c4a0738eb2076a1baf03a28
+    body_sha256: 2fb7585dc150e77ce159627b051bf0a191dc3329197d52b8f2f695ce12a5ba35
+  - path: *a0ccbf8ba6c
+    symbol: *aa7b32a2b24
+    line: 233
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a93ea0350aa
+    relation: independent
+    module: *abbdbaab4a6
+    file_sha256: 9e425ed6cb53c8e5a2792c122869ed444510a8467c4a0738eb2076a1baf03a28
+    body_sha256: b7102f00e43fc3065a2d7f6dafebdccf6064e7439a012ae10d532fdf7038ffff
+rejected_candidates.60: |
+  - path: *a0ccbf8ba6c
+    symbol: AnodeStatus
+    line: 66
+    reason: *a0957e52299
+    families: *ad83741651f
+rejected_candidates.512: |
+  - path: *a0ccbf8ba6c
+    symbol: _validate_profile_argument
+    line: 222
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,22 @@
+rejected_candidates.928: |
+  - path: src/digitalmodel/riser/dnv_f201_design.py
+    symbol: pressure_containment_utilisation
+    line: 156
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/dnv_f201_design.py
+    symbol: system_collapse_utilisation
+    line: 168
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser/dnv_f201_design.py
+    symbol: propagating_buckle_utilisation
+    line: 180
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,9 @@
+rejected_candidates.107: |
+  - path: src/digitalmodel/infrastructure/common/cp_DNV_RP_B401_2021.py
+    symbol:
+    reason: *a060311478d
+    families: [*a794c4a707f]
+  - path: src/digitalmodel/infrastructure/common/cp_sacrificial_anode_b401.py
+    symbol:
+    reason: *a060311478d
+    families: [*a794c4a707f]

@@ -1,0 +1,19 @@
+sn-curves-and-miner-damage.37: |
+  - path: src/digitalmodel/structural/spectral_fatigue.py
+    symbol: narrow_band_damage
+    line: 137
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: independent
+    module: structural/spectral_fatigue.py
+    file_sha256: 532d805d6470e9a47d277f2f64b2bf258fa658a12d38d9698098c399b189f1db
+    body_sha256: ac8a40ba330885c6352f3dcdbcaea2fa0ff926041967d34d0e88358e05ffddb8
+rejected_candidates.760: |
+  - path: src/digitalmodel/structural/spectral_fatigue.py
+    symbol: spectral_moment
+    line: 33
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

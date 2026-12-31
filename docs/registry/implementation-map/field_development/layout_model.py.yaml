@@ -1,0 +1,30 @@
+catenary-mooring-line-statics.3: |
+  - path: src/digitalmodel/field_development/layout_model.py
+    symbol: _catenary_riser_polyline
+    line: 453
+    kind: function
+    what: *a072da784e4
+    signals: *abfbf37eaef
+    relation: independent
+    module: field_development/layout_model.py
+    file_sha256: 41c105bcb1ad66fb09be411bb6499eba4123300cef00c000d2d5f0b914a2c5f2
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/field_development/layout_model.py:L453-L500'
+    body_sha256: 57afd9da3f87c0bf41014f595035ef74cc15802c6c05c2a6f3430e1633e42d03
+rejected_candidates.554: |
+  - path: src/digitalmodel/field_development/layout_model.py
+    symbol: _validate_schema
+    line: 299
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/field_development/layout_model.py
+    symbol: _validate_electrical
+    line: 346
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

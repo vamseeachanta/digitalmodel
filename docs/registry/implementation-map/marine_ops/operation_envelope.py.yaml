@@ -1,0 +1,47 @@
+wave-spectra.13: |
+  - path: &a0d74c03e28 src/digitalmodel/marine_ops/operation_envelope.py
+    symbol: operation_envelope
+    line: 229
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: &ab6ca6d4816 marine_ops/operation_envelope.py
+    file_sha256: 440ba686675bdcc2efe04a30132cb5912b96dc297614a5e86e34470d3f921c97
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/operation_envelope.py:L229-L301'
+    delegates_to:
+    - {path: *a0d74c03e28, symbol: _significant_response}
+    body_sha256: c26b7374805a63c3624fee10641372b06693ca8ae20837e37c73b6e225e7c894
+  - path: *a0d74c03e28
+    symbol: _significant_response
+    line: 427
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: *ab6ca6d4816
+    file_sha256: 440ba686675bdcc2efe04a30132cb5912b96dc297614a5e86e34470d3f921c97
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/operation_envelope.py:L427-L434'
+    body_sha256: b39a6b922204a7ac2e35f4da0b8fac87d502ecf334f4d271856987482fdc1b12
+rejected_candidates.594: |
+  - path: *a0d74c03e28
+    symbol: EnvelopeResult.require_valid_points
+    line: 175
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1095: |
+  - path: *a0d74c03e28
+    symbol: resolve_operation
+    line: 137
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

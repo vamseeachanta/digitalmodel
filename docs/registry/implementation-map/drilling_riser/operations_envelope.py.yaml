@@ -1,0 +1,16 @@
+rejected_candidates.911: |
+  - path: src/digitalmodel/drilling_riser/operations_envelope.py
+    symbol: RiserModel.utilisation
+    line: 455
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1044: |
+  - path: src/digitalmodel/drilling_riser/operations_envelope.py
+    symbol: RiserModel._solve
+    line: 349
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

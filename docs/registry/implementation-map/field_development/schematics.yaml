@@ -1,0 +1,29 @@
+rejected_candidates.1379: |
+  - path: src/digitalmodel/field_development/schematics/elements/seabed.py
+    symbol: draw_seabed_line
+    line: 70
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/field_development/schematics/fpso_spread.py
+    symbol: FpsoSpreadSchematic._compute_seabed_y
+    line: 74
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/field_development/schematics/platform_standalone.py
+    symbol: PlatformSchematic._compute_seabed_y
+    line: 74
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/field_development/schematics/subsea_tieback.py
+    symbol: SubseaTiebackSchematic._compute_seabed_y
+    line: 87
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

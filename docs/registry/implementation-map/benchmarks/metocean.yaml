@@ -1,0 +1,30 @@
+rejected_candidates.732: |
+  - path: benchmarks/metocean/run.py
+    symbol: _reduce_wave_spectra
+    line: 157
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: benchmarks/metocean/run.py
+    symbol: _wave_spectra
+    line: 175
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: benchmarks/metocean/run.py
+    symbol: _orcawave_spectrum
+    line: 213
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.960: |
+  - path: benchmarks/metocean/run.py
+    symbol: _resolve
+    line: 65
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

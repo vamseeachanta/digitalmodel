@@ -1,0 +1,1186 @@
+wave-spectra.25: |
+  - path: &aae5b5bb33f src/digitalmodel/structural/fatigue/analysis.py
+    symbol: &a2a0c70d752 FatigueAnalysisEngine.analyze_psd
+    line: 511
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/structural/fatigue/analysis.py:L511-L623'
+    delegates_to:
+    - {path: *aae5b5bb33f, symbol: &aae1c58f968 FatigueAnalysisEngine._perform_frequency_validation}
+    body_sha256: a3e5e3e9851a8e685d1a67d1aea20695665b1adaba2ebfcad4e3efe1ca941592
+  - path: *aae5b5bb33f
+    symbol: *aae1c58f968
+    line: 917
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/structural/fatigue/analysis.py:L917-L940'
+    body_sha256: 602f8d9f85d57633d9c14210e30b403993e50242263aa0d25f7296b03ef3c324
+  - path: &a3b25fa582f src/digitalmodel/structural/fatigue/frequency_domain.py
+    symbol: &a31596fd0f2 NarrowBandMethod.calculate_damage_rate
+    line: 305
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: structural/fatigue
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/structural/fatigue/frequency_domain.py:L305-L337'
+    body_sha256: 462bd78d3a1b3992e0b43518b1b62040e73b3695fc09cd8b652428c4bc388169
+  - path: *a3b25fa582f
+    symbol: &a426088637a DirlikMethod.calculate_damage_rate
+    line: 357
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: structural/fatigue
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/structural/fatigue/frequency_domain.py:L357-L421'
+    body_sha256: 321db1207a210d8738d2818b84355a0db7babe5c933a041e2904e0f20d7a9de5
+  - path: *a3b25fa582f
+    symbol: &a8b4f8229ed TovoBenasciuttiMethod.calculate_damage_rate
+    line: 435
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: structural/fatigue
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/structural/fatigue/frequency_domain.py:L435-L475'
+    body_sha256: 231333031dc38bf4d935dc77dd3a27f7096572267075ca81345748dcb3b69d56
+  - path: *a3b25fa582f
+    symbol: &a17f338ff5a SingleMomentMethod.calculate_damage_rate
+    line: 488
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: structural/fatigue
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/structural/fatigue/frequency_domain.py:L488-L523'
+    body_sha256: 7712948f3da73d622131a0948fddf6fc6afd8550d38d54139fcca8fc913b9589
+  - path: &ae41ff6a6ca src/digitalmodel/structural/fatigue/scatter_fatigue.py
+    symbol: _resolve_wave_spectrum_func
+    line: 315
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 0736afab4690448a1633d784e0d4c836187fbe7d35643aa86d3d21b1471e93ec
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/structural/fatigue/scatter_fatigue.py:L315-L355'
+    body_sha256: a293d80f7a156b4db8e8cf835bd47b4af64206e5b3e6e6dfb613989f1457a97c
+  - path: *ae41ff6a6ca
+    symbol: _resolve_wave_spectrum_func._jonswap_wrapper
+    line: 339
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 0736afab4690448a1633d784e0d4c836187fbe7d35643aa86d3d21b1471e93ec
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/structural/fatigue/scatter_fatigue.py:L339-L353'
+    body_sha256: 1a001708f5b013b1dae706118ed12c438fe5bdabaa22e36725886e56faf4b4f9
+sn-curves-and-miner-damage.35: |
+  - path: &acf157cdd64 src/digitalmodel/structural/fatigue/__init__.py
+    symbol: quick_fatigue_analysis
+    line: 228
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: structural/fatigue
+    file_sha256: 15337d0f7106f84018a5420b914274bad3eb41f55b4892818b0855c636602ad2
+    delegates_to: &aba221a9ac4
+    - {path: &a72abaf30f8 src/digitalmodel/structural/fatigue/sn_curves.py, symbol: get_api_curve}
+    - {path: *a72abaf30f8, symbol: get_bs_curve}
+    - &ad5d1a98907 {path: *a72abaf30f8, symbol: get_dnv_curve}
+    body_sha256: f2e20bc923f7042e868caca99e087ceb4d6a6a390d94424b30e4cb9f39c5edc3
+  - path: *acf157cdd64
+    symbol: get_module_info
+    line: 417
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 15337d0f7106f84018a5420b914274bad3eb41f55b4892818b0855c636602ad2
+    body_sha256: 1de74b8158b0061baf8aaa04bbfec2da04eb8de9bb5ac845dffcd37b8c403e05
+  - path: *aae5b5bb33f
+    symbol:
+    line: 48
+    kind: script
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+  - path: *aae5b5bb33f
+    symbol: FatigueAnalysisEngine._setup_sn_curve
+    line: 363
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: wrapper
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    delegates_to: *aba221a9ac4
+    body_sha256: a80f86720e1c780cfdb59ad0f59b309a2bf3d566a2e15616cb49314062804e59
+  - path: *aae5b5bb33f
+    symbol: FatigueAnalysisEngine._setup_damage_calculator
+    line: 387
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    body_sha256: 764214d5e8f92eb6c5b580d642c1d1ed064cae06c21f1a374c18c53fbd17a47b
+  - path: *aae5b5bb33f
+    symbol: FatigueAnalysisEngine._setup_rainflow_counter
+    line: 407
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    body_sha256: 096bfe56a0919f0bf8030ef8fb993471e3641aa61944fb213c705a3ffee75d2d
+  - path: *aae5b5bb33f
+    symbol: FatigueAnalysisEngine.analyze_time_series
+    line: 417
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    delegates_to:
+    - {path: *aae5b5bb33f, symbol: &ab462f63242 FatigueAnalysisEngine._perform_engineering_validation}
+    body_sha256: cfd9dddbc3721f3bbb8c1c3151cf3f86baa559d9f223ebb307d8883c808f9638
+  - path: *aae5b5bb33f
+    symbol: *a2a0c70d752
+    line: 511
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    body_sha256: a3e5e3e9851a8e685d1a67d1aea20695665b1adaba2ebfcad4e3efe1ca941592
+  - path: *aae5b5bb33f
+    symbol: FatigueAnalysisEngine.calculate_high_stress_range_life
+    line: 625
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    body_sha256: ddfd8ff1bdf1dc3638c769a23c02944d918709eb3baa9fce44df1b06f68d3340
+  - path: *aae5b5bb33f
+    symbol: FatigueAnalysisEngine.analyze_shear_data
+    line: 672
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    body_sha256: eb2ebc18539f2969a8b229e63f2e0976179413f581cecf6f19142efbc7a721a1
+  - path: *aae5b5bb33f
+    symbol: *ab462f63242
+    line: 858
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    body_sha256: 6053bdc3fb401bb7a3fb17ac5ba9810f8166e4eb0f2cec73d7b5998f47056651
+  - path: *aae5b5bb33f
+    symbol: &a66bf1c2309 quick_time_domain_analysis
+    line: 1130
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    body_sha256: 1e5de89deb35287f7d96b6cec4c9eb6c4948ddfa8880d238d4d3d17110ad5f8e
+  - path: *aae5b5bb33f
+    symbol: quick_frequency_domain_analysis
+    line: 1163
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 43e4eaddc5ecc3806462ba996739cd61e4e6c49b01cac5ec6991af66cfbca28a
+    body_sha256: 38e0c3be6caf8b003034f9a1afb7a89f25db17c83b1f0db1944f709e4760fe40
+  - path: &ac5c1e137ca src/digitalmodel/structural/fatigue/damage_accumulation.py
+    symbol:
+    line: 32
+    kind: script
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 55953edcf807ed37dd4af4f91fdbb1a14d0bec8878d7d4cfb2bc85687ba77c9d
+  - path: *ac5c1e137ca
+    symbol: LinearDamageAccumulation.calculate_damage
+    line: 168
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 55953edcf807ed37dd4af4f91fdbb1a14d0bec8878d7d4cfb2bc85687ba77c9d
+    delegates_to:
+    - {path: *ac5c1e137ca, symbol: &ad0489251de LinearDamageAccumulation._apply_mean_stress_correction}
+    body_sha256: 8ec7f4524c43d8c6ac780a5e3c13c1b4e3366eb30974727448149d17f32ab6ab
+  - path: *ac5c1e137ca
+    symbol: *ad0489251de
+    line: 260
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 55953edcf807ed37dd4af4f91fdbb1a14d0bec8878d7d4cfb2bc85687ba77c9d
+    body_sha256: 32e60fc9f6dba21ce01904e73d3af341e8db8779cbd066e267911628a5522635
+  - path: *ac5c1e137ca
+    symbol: ModifiedMinersRule.calculate_damage
+    line: 348
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 55953edcf807ed37dd4af4f91fdbb1a14d0bec8878d7d4cfb2bc85687ba77c9d
+    body_sha256: d4a5e451e918bdfaaa98732cf34415213238333ad79a67971500ae085652229a
+  - path: *ac5c1e137ca
+    symbol: NonlinearDamageAccumulation.calculate_damage
+    line: 438
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: wrapper
+    module: structural/fatigue
+    file_sha256: 55953edcf807ed37dd4af4f91fdbb1a14d0bec8878d7d4cfb2bc85687ba77c9d
+    delegates_to:
+    - {path: *ac5c1e137ca, symbol: &ad61d8311d6 NonlinearDamageAccumulation._corten_dolan_damage}
+    - {path: *ac5c1e137ca, symbol: &a6c16d951e9 NonlinearDamageAccumulation._double_linear_damage}
+    - {path: *ac5c1e137ca, symbol: &ae591bd22a7 NonlinearDamageAccumulation._marco_starkey_damage}
+    body_sha256: 36b78a365e7347abb9faa72cbd59b73f8cb47e9e89c08389091b4e2a5af0a23f
+  - path: *ac5c1e137ca
+    symbol: *ae591bd22a7
+    line: 463
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 55953edcf807ed37dd4af4f91fdbb1a14d0bec8878d7d4cfb2bc85687ba77c9d
+    body_sha256: a02a6bfe3e6393bbad890c347bb74f113891d066362fdf8e50b3b6345b0b7ed1
+  - path: *ac5c1e137ca
+    symbol: *ad61d8311d6
+    line: 512
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 55953edcf807ed37dd4af4f91fdbb1a14d0bec8878d7d4cfb2bc85687ba77c9d
+    body_sha256: 5004f7c9ca3952154e92f774d746266331e02853d848e23f0f5b42dcf57a7a00
+  - path: *ac5c1e137ca
+    symbol: *a6c16d951e9
+    line: 558
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 55953edcf807ed37dd4af4f91fdbb1a14d0bec8878d7d4cfb2bc85687ba77c9d
+    body_sha256: a2cabeadfc399cd450059f54694901244c624d631da3f6f0cd910705dc0d17d9
+  - path: *ac5c1e137ca
+    symbol: compare_damage_methods
+    line: 716
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 55953edcf807ed37dd4af4f91fdbb1a14d0bec8878d7d4cfb2bc85687ba77c9d
+    body_sha256: fa621549add21183d8d9372d920778395705a890a773aae5d5e8880fd0311469
+  - path: &ad3680212a4 src/digitalmodel/structural/fatigue/design_code_report.py
+    symbol: _build_curve
+    line: 124
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 60efb4d3142a3e1969c2912cfcc1c2232b6c666f1cf821a44747298609c4eec5
+    body_sha256: f0a11346064f188e089301610947f98a66649badceb7250fde3e9281da806ae6
+  - path: &a815483138c src/digitalmodel/structural/fatigue/fatigue_reliability.py
+    symbol: failure_probability
+    line: 103
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 29e194ed277aaebfa0c43064e6fd5d5eb85fb4273e942c00903d65172d69ec55
+    body_sha256: 5431bc488d2a65992fc65a470332dfb25b5aa1437daf481e530823d7e3166c4a
+  - path: *a815483138c
+    symbol: sensitivity_analysis
+    line: 165
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 29e194ed277aaebfa0c43064e6fd5d5eb85fb4273e942c00903d65172d69ec55
+    body_sha256: 6428ed52e6e146781d1a356b709d671cd167c71680385328002bafd169c95410
+  - path: *a815483138c
+    symbol: monte_carlo_fatigue
+    line: 253
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 29e194ed277aaebfa0c43064e6fd5d5eb85fb4273e942c00903d65172d69ec55
+    body_sha256: 8062b2fa762c58862212c6217392a7f73a310f78a3333fbae594a1813c53f411
+  - path: *a3b25fa582f
+    symbol:
+    line: 30
+    kind: script
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
+  - path: *a3b25fa582f
+    symbol: *a31596fd0f2
+    line: 305
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
+    body_sha256: 462bd78d3a1b3992e0b43518b1b62040e73b3695fc09cd8b652428c4bc388169
+  - path: *a3b25fa582f
+    symbol: *a426088637a
+    line: 357
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
+    body_sha256: 321db1207a210d8738d2818b84355a0db7babe5c933a041e2904e0f20d7a9de5
+  - path: *a3b25fa582f
+    symbol: *a8b4f8229ed
+    line: 435
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
+    body_sha256: 231333031dc38bf4d935dc77dd3a27f7096572267075ca81345748dcb3b69d56
+  - path: *a3b25fa582f
+    symbol: *a17f338ff5a
+    line: 488
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
+    body_sha256: 7712948f3da73d622131a0948fddf6fc6afd8550d38d54139fcca8fc913b9589
+  - path: *a3b25fa582f
+    symbol: compare_frequency_methods
+    line: 747
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
+    body_sha256: ea8fdbb4a8b079c463bc0c4723c45c262ee6018601d5da5014ad89d0f5f1dfd4
+  - path: &a9639bc1945 src/digitalmodel/structural/fatigue/parametric_sweep.py
+    symbol: run_sweep
+    line: 75
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 6caa88829c371c6445dea28db4d98a870bf06a4055f7e45918e84f385dad0842
+    body_sha256: 6632684c6866475885b6392d43ecaddbe2e7098511566d6fa7d23481bce4b409
+  - path: *a9639bc1945
+    symbol: compute_sensitivity._single_damage
+    line: 197
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 6caa88829c371c6445dea28db4d98a870bf06a4055f7e45918e84f385dad0842
+    body_sha256: 9185da4c67bc189741419fbea6cb9fea7c1d5d31995dd6c40d6d2e86233c4519
+  - path: *a9639bc1945
+    symbol: _build_scatter_json
+    line: 544
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 6caa88829c371c6445dea28db4d98a870bf06a4055f7e45918e84f385dad0842
+    body_sha256: 7d2fdc17b7056cfb48c9b28a8651fc8f9edf158051cffe02777e6f815830f410
+  - path: &a99c85b63ba src/digitalmodel/structural/fatigue/rainflow.py
+    symbol:
+    line: 32
+    kind: script
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: structural/fatigue
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
+  - path: *a99c85b63ba
+    symbol: *a8b42a3c232
+    line: 113
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: caller
+    module: structural/fatigue
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
+    delegates_to:
+    - {path: *a99c85b63ba, symbol: &a2c50feb162 RainflowCounter._rainflow_count}
+    body_sha256: 6b612e70c2a9920994d145b4fc19609c08bc455bc261f6c7e5c7c08fbd94d652
+  - path: *a99c85b63ba
+    symbol: *a2c50feb162
+    line: 228
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: structural/fatigue
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
+    body_sha256: 85694030f62337cf979d64975b3355a365fd9d110fe0a2450822a3e2bcd83c87
+  - path: *a99c85b63ba
+    symbol: RainflowCounter.extract_cycles_with_means
+    line: 422
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: caller
+    module: structural/fatigue
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
+    delegates_to:
+    - {path: *a99c85b63ba, symbol: *a8b42a3c232}
+    body_sha256: 0a769566186b1842aeb0b362329a6a929f9be0e001f420d76df84d3e20a583eb
+  - path: *a99c85b63ba
+    symbol: rainflow_count
+    line: 603
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: structural/fatigue
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
+    body_sha256: 6a24e39c31ed266fae65b41bafc3b9e3810a7e6172212d8dfc82c90de9254d8d
+  - path: *a99c85b63ba
+    symbol: rainflow_with_means
+    line: 629
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: structural/fatigue
+    file_sha256: fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c
+    body_sha256: 588bae2cdef75c6e501dc20f700a58988fd737abc2400951adc6b89a72f32363
+  - path: *ae41ff6a6ca
+    symbol: scatter_fatigue_damage
+    line: 109
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 0736afab4690448a1633d784e0d4c836187fbe7d35643aa86d3d21b1471e93ec
+    body_sha256: 27aeb58589afbc29b0329e767615f0731584f5d156b1aa2f04908bf0c78f33d5
+  - path: &aaec54cb23b src/digitalmodel/structural/fatigue/skill.py
+    symbol: fatigue_assessment
+    line: 235
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: ccda2fe9dca43d0da334eeb5b71143c7831f7b8171158c8343e8603dd51f00a6
+    delegates_to:
+    - {path: *aaec54cb23b, symbol: _validate_input}
+    body_sha256: 7a41e59c1e3cbb68f8a8262ef0febf8e06eec22b2a7defee26346e349aeb7136
+  - path: &a5d8892052d src/digitalmodel/structural/fatigue/sn_curve_plotter.py
+    symbol: main
+    line: 441
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 591bad2715abdadf0c4d657537b31944819024025ff6112a32f243351d2889c9
+    body_sha256: abb5c139eb13f090ae53e5758ac7a50360280f5b4481100069df1c0026f34f2c
+  - path: *a72abaf30f8
+    symbol:
+    line: 32
+    kind: script
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+  - path: *a72abaf30f8
+    symbol: &a41d672c120 StandardSNCurves._ensure_loaded
+    line: 563
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 404f3ac29e723265ed369dd2ffd5f66ded754d9f1c1cce969374558d2600cdbe
+  - path: *a72abaf30f8
+    symbol: StandardSNCurves.register_custom_curve
+    line: 633
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 2dea159b1b266dbf1b6d924bf9c18653ea5f41214c3dea77c735bd63b2c14399
+  - path: *a72abaf30f8
+    symbol: StandardSNCurves.get_dnv_c203_curve
+    line: 677
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: a1aed92284c99254ff48458543be6e072020df605d1263820058f4d2d41a5a6f
+  - path: *a72abaf30f8
+    symbol: StandardSNCurves.get_curve
+    line: 740
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 0ba47fb119f12b4dc3efe1a56b8d66d5020e9fea6cff974920e25ce5a64ba1b7
+  - path: *a72abaf30f8
+    symbol: StandardSNCurves.get_multislope_curve
+    line: 803
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 0cbe446af93b6f5891b4acc658e5b2362b2eb300fa1c23ec53db04d2a9bc4900
+  - path: *a72abaf30f8
+    symbol: ThicknessCorrection.apply_thickness_effect
+    line: 1044
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 3259e268dfd2f8be1c754294aa4b0d8dddb192a27c8381b0d1fbedd645018b13
+  - path: *a72abaf30f8
+    symbol: SNDataFitting.fit_power_law
+    line: 1131
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 860643cb22f0b462f2c922dcf208083fec7f03a0fe67f0ca5997b864fad52246
+  - path: *a72abaf30f8
+    symbol: get_dnv_curve
+    line: 1303
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 43d361e97aa8c841eddd1f6312dae83a27d8cf7e07e1714616010b85614d6639
+  - path: *a72abaf30f8
+    symbol: get_api_curve
+    line: 1318
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: c3c9858e666a903281a6516672363c7faf35422affb83547053d195935c249d2
+  - path: *a72abaf30f8
+    symbol: get_bs_curve
+    line: 1323
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 68aec8748faa458468ddfce1162572cde421af0b0370ae8ffd722df4e4dea0fd
+  - path: *a72abaf30f8
+    symbol: _dnv_curves_from_c203
+    line: 1336
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: e56dce3e661894d7e843db737a9422834a19c313f4ee687e2feda9fc568e65a1
+  - path: &a38fc104b7a src/digitalmodel/structural/fatigue/worked_examples.py
+    symbol: _dnv_seawater_cp
+    line: 62
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 32eb2983903e14f1ff86013d1e36f8f53e54b3d0de28b0bd8fe1a4f8cb6c7b4e
+    body_sha256: 14b66a911aee44c053bff81feaf3676c45c298135e08fea6cbae2e7f151146dc
+  - path: *a38fc104b7a
+    symbol: _dnv_seawater_free
+    line: 84
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 32eb2983903e14f1ff86013d1e36f8f53e54b3d0de28b0bd8fe1a4f8cb6c7b4e
+    body_sha256: 7052f7dbd9bccc659a3924f910c3cacca349a698210dd63c9e8b96f019de62a3
+  - path: *a38fc104b7a
+    symbol: _chain_seawater_cp
+    line: 104
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 32eb2983903e14f1ff86013d1e36f8f53e54b3d0de28b0bd8fe1a4f8cb6c7b4e
+    body_sha256: 7b39da623993cb210de493515f2ff9c0aa09057e1b4d9cf8fb7635bbdac47b66
+  - path: *a38fc104b7a
+    symbol: pipeline_girth_weld
+    line: 231
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: structural/fatigue
+    file_sha256: 32eb2983903e14f1ff86013d1e36f8f53e54b3d0de28b0bd8fe1a4f8cb6c7b4e
+    delegates_to:
+    - &ad6b2b150d4 {path: *a38fc104b7a, symbol: _compute_example}
+    - {path: *a38fc104b7a, symbol: _dnv_seawater_cp}
+    body_sha256: 7d3dae4b466c1e6443a2287f764c50e000e591783ba36ada43ea0cd0f8dde5fd
+  - path: *a38fc104b7a
+    symbol: scr_touchdown
+    line: 301
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: structural/fatigue
+    file_sha256: 32eb2983903e14f1ff86013d1e36f8f53e54b3d0de28b0bd8fe1a4f8cb6c7b4e
+    delegates_to:
+    - *ad6b2b150d4
+    - {path: *a38fc104b7a, symbol: _dnv_seawater_free}
+    body_sha256: b10499a80518b724f1a0c26a1b847d390312dafc772fa11b8674104454ca46dc
+  - path: *a38fc104b7a
+    symbol: mooring_chain
+    line: 365
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: structural/fatigue
+    file_sha256: 32eb2983903e14f1ff86013d1e36f8f53e54b3d0de28b0bd8fe1a4f8cb6c7b4e
+    delegates_to:
+    - {path: *a38fc104b7a, symbol: _chain_seawater_cp}
+    - *ad6b2b150d4
+    body_sha256: a4856124d8600815393090cdc6b86b08d9f1f8caf410a3273380bbe3d6d7c468
+  - path: *a38fc104b7a
+    symbol: _compute_example
+    line: 439
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 32eb2983903e14f1ff86013d1e36f8f53e54b3d0de28b0bd8fe1a4f8cb6c7b4e
+    body_sha256: 40cb1ce6443bd46ba6a1b8ea39800569a7d2bbfeee26bac2c01177ca6207d716
+sn-curves-and-miner-damage.45: |
+  - path: src/digitalmodel/structural/fatigue/sn_curves.py
+    symbol: PowerLawSNCurve.get_allowable_cycles
+    line: 246
+    kind: function
+    what: Evaluates an S-N curve or its inverse with the applicable branch and fatigue limit.
+    signals:
+    - S.N.curve|fatigue.damage|C203|BS.?7608|RP.?2A|SNcurve|SN.?Curve
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 2dfde6d3a6ff128df67962ba2d16b1d7c7f04d5e09d17598d8bbf5f404d5bbce
+  - path: src/digitalmodel/structural/fatigue/sn_curves.py
+    symbol: PowerLawSNCurve.get_stress_range
+    line: 285
+    kind: function
+    what: Evaluates an S-N curve or its inverse with the applicable branch and fatigue limit.
+    signals: []
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 9779e5b4e3f4de63e895458254d1a14652b8840b00507c23c1faae969f1c9749
+  - path: src/digitalmodel/structural/fatigue/sn_curves.py
+    symbol: BilinearSNCurve.get_allowable_cycles
+    line: 391
+    kind: function
+    what: Evaluates an S-N curve or its inverse with the applicable branch and fatigue limit.
+    signals: []
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 4cf3b5cf54d21c954564e53d8ebc65fda36959e923b19b774067544e939157a8
+  - path: src/digitalmodel/structural/fatigue/sn_curves.py
+    symbol: BilinearSNCurve.get_stress_range
+    line: 413
+    kind: function
+    what: Evaluates an S-N curve or its inverse with the applicable branch and fatigue limit.
+    signals:
+    - thickness_correction|endurance_limit|n_cycles|sn_curve|stress_ranges
+    relation: independent
+    module: structural/fatigue
+    file_sha256: 797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578
+    body_sha256: 360070559acc86e81f8c7692006d36573896de147d493f453672446246852d73
+rejected_candidates.147: |
+  - path: *aae5b5bb33f
+    symbol: MultislopeSNCurve.__init__
+    line: 188
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *aae5b5bb33f
+    symbol: MultislopeSNCurve.get_stress_range
+    line: 291
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *ac5c1e137ca
+    symbol: ModifiedMinersRule.__init__
+    line: 322
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *ad3680212a4
+    symbol: DesignCodeReport._sn_curve_table_html
+    line: 350
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a99c85b63ba
+    symbol: RainflowCounter.__init__
+    line: 101
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a99c85b63ba
+    symbol: RainflowBatch.__init__
+    line: 501
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *aaec54cb23b
+    symbol: _validate_input
+    line: 146
+    families: *adde808aa94
+    reason: *aa4e066eaf8
+  - path: src/digitalmodel/structural/fatigue/sn_comparison_report.py
+    symbol:
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a5d8892052d
+    symbol: SNCurvePlotter.__init__
+    line: 86
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a5d8892052d
+    symbol: SNCurvePlotter.calculate_sn_points
+    line: 134
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a5d8892052d
+    symbol: SNCurvePlotter.plot_curves
+    line: 218
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a5d8892052d
+    symbol: SNCurvePlotter.create_comparison_plot
+    line: 350
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a72abaf30f8
+    symbol: BilinearSNCurve.__init__
+    line: 341
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a72abaf30f8
+    symbol: StandardSNCurves
+    line: 435
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a72abaf30f8
+    symbol: *a41d672c120
+    line: 563
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a72abaf30f8
+    symbol: StandardSNCurves._all_curves_dict
+    line: 619
+    reason: *a0957e52299
+    families: *adde808aa94
+  - path: *a72abaf30f8
+    symbol: StandardSNCurves.list_curves
+    line: 850
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: *a72abaf30f8
+    symbol: plot_sn_curve
+    line: 1241
+    reason: *a0957e52299
+    families: *adde808aa94
+rejected_candidates.247: |
+  - path: *a72abaf30f8
+    symbol: StandardSNCurves._find_sn_data_file
+    line: 549
+    families: [*a71442a175b]
+    reason: Locates the curve-data YAML file; no S-N curve or damage calculation is evaluated.
+rejected_candidates.661: |
+  - path: *aae5b5bb33f
+    symbol: FatigueValidationResults
+    line: 158
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aae5b5bb33f
+    symbol: FatigueAnalysisEngine._validate_time_series_input
+    line: 727
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aae5b5bb33f
+    symbol: FatigueAnalysisEngine._validate_psd_input
+    line: 768
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aae5b5bb33f
+    symbol: *ab462f63242
+    line: 858
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aae5b5bb33f
+    symbol: *aae1c58f968
+    line: 917
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a9639bc1945
+    symbol: _validate_histogram
+    line: 490
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aaec54cb23b
+    symbol: _validate_input
+    line: 146
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a5d8892052d
+    symbol: SNCurvePlotter._validate_data
+    line: 109
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72abaf30f8
+    symbol: PowerLawSNCurve._validate_citations
+    line: 234
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72abaf30f8
+    symbol: _validate_thicknesses
+    line: 1027
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.759: |
+  - path: *a3b25fa582f
+    symbol: FrequencyDomainBase._calculate_spectral_moments
+    line: 106
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.824: |
+  - path: *aae5b5bb33f
+    symbol: MultislopeSNCurve.get_allowable_cycles
+    line: 248
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac5c1e137ca
+    symbol: LoadCycle
+    line: 44
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac5c1e137ca
+    symbol: _cycle_frame
+    line: 79
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a99c85b63ba
+    symbol: CycleStatistics
+    line: 54
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a99c85b63ba
+    symbol: *a8b42a3c232
+    line: 113
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a99c85b63ba
+    symbol: RainflowCounter._combine_similar_cycles
+    line: 270
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a99c85b63ba
+    symbol: RainflowCounter.extract_cycles_with_means
+    line: 422
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a99c85b63ba
+    symbol: RainflowBatch.get_combined_cycles
+    line: 577
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aaec54cb23b
+    symbol: _build_cycles_dataframe
+    line: 219
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72abaf30f8
+    symbol: SNCurveBase.get_allowable_cycles
+    line: 78
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72abaf30f8
+    symbol: PowerLawSNCurve.get_allowable_cycles
+    line: 246
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72abaf30f8
+    symbol: BilinearSNCurve.get_allowable_cycles
+    line: 391
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/fatigue/sn_definitions.py
+    symbol: intercept_cycles_pa_m
+    line: 101
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/fatigue/sn_definitions.py
+    symbol: cycles_to_failure
+    line: 113
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.866: |
+  - path: *aae5b5bb33f
+    symbol: MultislopeSNCurve
+    line: 180
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac5c1e137ca
+    symbol: ModifiedMinersRule
+    line: 314
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a99c85b63ba
+    symbol: RainflowParameters
+    line: 44
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a99c85b63ba
+    symbol: RainflowCounter
+    line: 93
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a99c85b63ba
+    symbol: RainflowCounter._rainflow_with_means
+    line: 458
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a99c85b63ba
+    symbol: RainflowBatch
+    line: 494
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aaec54cb23b
+    symbol: _get_sn_curve
+    line: 190
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a5d8892052d
+    symbol: SNCurvePlotter
+    line: 78
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72abaf30f8
+    symbol: SNCurveBase
+    line: 67
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72abaf30f8
+    symbol: PowerLawSNCurve
+    line: 158
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72abaf30f8
+    symbol: BilinearSNCurve
+    line: 333
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a72abaf30f8
+    symbol: _bs7608_revised_from_library
+    line: 1431
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/fatigue/sn_definitions.py
+    symbol: cycles_to_failure
+    line: 113
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1139: |
+  - path: *ae41ff6a6ca
+    symbol: _resolve_wave_spectrum_func
+    line: 315
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,19 @@
+wind-and-current-force-routes.5: |
+  - path: src/digitalmodel/drilling_riser/drift_off.py
+    symbol: environmental_force_n
+    line: 119
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: drilling_riser/drift_off.py
+    file_sha256: 6cb3471cbae9fde578669951dd6b3cd49bcac99f0fee14a675c83937d6e16832
+    body_sha256: 7ad587bf18fb2d239eac4548b963f8622baa0131d46e4b73d7443de92e3d8911
+rejected_candidates.1227: |
+  - path: src/digitalmodel/drilling_riser/drift_off.py
+    symbol: environmental_force_n
+    line: 119
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -205,3 +205,38 @@ def test_atlas_inputs_are_read_from_a_sparse_checkout(tmp_path):
     refresh.parent.mkdir(parents=True)
     shutil.copy(ROOT / fast_gate.ATLAS_REFRESH, refresh)
     assert fast_gate.atlas_basis(tmp_path) == fast_gate.atlas_basis()
+
+
+def test_paths_can_import_from_workflow_sparse_checkout(tmp_path):
+    """Exercise the imports with only Python sources in the workflow's cones."""
+    import shutil
+    import subprocess
+
+    import yaml
+
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/pr-docs-atlas.yml").read_text()
+    )
+    checkout = workflow["jobs"]["paths"]["steps"][0]["with"]
+    for directory in checkout["sparse-checkout"].splitlines():
+        cone = ROOT / directory
+        sources = list(cone.rglob("*.py"))
+        for parent in cone.relative_to(ROOT).parents:
+            sources.extend((ROOT / parent).glob("*.py"))
+        for source in sources:
+            target = tmp_path / source.relative_to(ROOT)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+    shutil.copy(ROOT / "pyproject.toml", tmp_path)
+    subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-S",
+            "-c",
+            "import sys; sys.path[:0] = ['scripts/ci', sys.argv[1]]; import pr_workflows",
+            str(Path(yaml.__file__).parents[1]),
+        ],
+        cwd=tmp_path,
+        check=True,
+    )

@@ -1,0 +1,17 @@
+wave-spectra.14: |
+  - path: src/digitalmodel/motion_forecast/wave_forecast.py
+    symbol: synthesize_directional_forecast
+    line: 129
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: motion_forecast/wave_forecast.py
+    file_sha256: 883405fa96c0bf64c74c744c8d93371da179b96f121637848afa3ebb75766544
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/motion_forecast/wave_forecast.py:L129-L205'
+    delegates_to: &a3a9601836e
+    - {path: &ad0007b5cf1 src/digitalmodel/motion_forecast/wave_source.py, symbol: jonswap_spectrum}
+    body_sha256: ed61b3af4e42ffa5fece699e7032096759489dfcbb81fa6f806d58b44dad4369

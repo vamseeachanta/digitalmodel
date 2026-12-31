@@ -1,0 +1,47 @@
+sn-curves-and-miner-damage.10: |
+  - path: *a8bada9dc15
+    symbol: miner_damage
+    line: 20
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/damage.py
+    file_sha256: 7f776f8106ad1858fe6725cd3e6e0890ae1e0f1bf67e4f8d55e5c2c78b87bc15
+    body_sha256: ec884f5471ce52d5c06692f23734d51d1629abe32fee2a25a3d7df7eb2443790
+  - path: *a8bada9dc15
+    symbol: design_life_check
+    line: 180
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/damage.py
+    file_sha256: 7f776f8106ad1858fe6725cd3e6e0890ae1e0f1bf67e4f8d55e5c2c78b87bc15
+    delegates_to: &aae8603f976
+    - *aa1c7c319a5
+    body_sha256: df6055880a7cf66615842fc567c6202195c88cf36e0316fd8aec93bbdc0abe0e
+rejected_candidates.548: |
+  - path: *a8bada9dc15
+    symbol: validate_histogram
+    line: 158
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.787: |
+  - path: *a8bada9dc15
+    symbol: _allowable_cycles
+    line: 127
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.851: |
+  - path: *a8bada9dc15
+    symbol: thickness_correction
+    line: 229
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

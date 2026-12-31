@@ -1,0 +1,8 @@
+rejected_candidates.811: |
+  - path: src/digitalmodel/mooring_fatigue/curves.py
+    symbol: MooringCurve.cycles
+    line: 75
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

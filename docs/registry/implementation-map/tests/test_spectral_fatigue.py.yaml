@@ -1,0 +1,10 @@
+rejected_candidates.237: |
+  - path: &a68792c5433 tests/test_spectral_fatigue.py
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: *a68792c5433
+    symbol: TestSpectralMoments
+    line: 7
+    reason: *a0957e52299
+    families: [wave-spectra]

@@ -1,0 +1,9 @@
+rejected_candidates.122: |
+  - path: &a336cc27edb src/digitalmodel/orcaflex/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*a60c0aff48e]
+  - path: *a336cc27edb
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013

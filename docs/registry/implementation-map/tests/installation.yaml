@@ -1,0 +1,21 @@
+rejected_candidates.193: |
+  - path: &aa584dc32cf tests/installation/test_installation_pamphlet.py
+    symbol: test_scan_derives_rao_artifact_from_returned_files
+    line: 393
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *aa584dc32cf
+    symbol: test_scan_explicit_rao_artifact_takes_precedence
+    line: 428
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *aa584dc32cf
+    symbol: _write_rao_artifact
+    line: 564
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *aa584dc32cf
+    symbol: test_load_rao_set_from_artifact_errors
+    line: 618
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]

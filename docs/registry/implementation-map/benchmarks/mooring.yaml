@@ -1,0 +1,8 @@
+rejected_candidates.962: |
+  - path: benchmarks/mooring/run.py
+    symbol: _resolve
+    line: 79
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

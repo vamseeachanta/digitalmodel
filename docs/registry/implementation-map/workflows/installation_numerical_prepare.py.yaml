@@ -1,0 +1,131 @@
+orcaflex-text-model-writers.38: |
+  - path: *a47f0580181
+    symbol: _field
+    line: 22
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: &aea65ebc842 workflows/installation_numerical_prepare.py
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    body_sha256: 89aaa8c38678e2b7e360f4672ce6bb88d4e6bd7a7cc325cfae1ab32f811f41bf
+  - path: *a47f0580181
+    symbol: _line
+    line: 29
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *aea65ebc842
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    body_sha256: 6ed6b8a8fffbf13d5ad8c2c63a5fa3fa840c17b9c4e747091ce86955c3f867eb
+  - path: *a47f0580181
+    symbol: _value
+    line: 39
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: caller
+    module: *aea65ebc842
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    delegates_to:
+    - &ac96fea7545 {path: *a47f0580181, symbol: _field}
+    - *a87bfaf1236
+    body_sha256: cb149b8ae006cfb88fdf788b313eca3ce01d273bbbe1f77b28cc2edee0473827
+  - path: *a47f0580181
+    symbol: _anchors
+    line: 62
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: *aea65ebc842
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    delegates_to:
+    - &a864aabd6d7 {path: *a47f0580181, symbol: _timing}
+    body_sha256: 71c331e88030d65ef14a0fbb736c8e15427978e394d69d6483e051911a28bf68
+  - path: *a47f0580181
+    symbol: _timing
+    line: 90
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *aea65ebc842
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    body_sha256: 9ec23d6ce32312cbb3c0f61e7769a08982c6acfd3d1305689c78822886651c60
+  - path: *a47f0580181
+    symbol: _ordered
+    line: 109
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *aea65ebc842
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    delegates_to:
+    - *ac96fea7545
+    - *a864aabd6d7
+    - *a49894525df
+    body_sha256: 2072bc7b5cd91a2783c841f10c93b60d596f3c5232bfa7b12dffb85ed87fa655
+  - path: *a47f0580181
+    symbol: _apply_native
+    line: 162
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: wrapper
+    module: *aea65ebc842
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    delegates_to: &a54ea860808
+    - *ac96fea7545
+    body_sha256: 7f28ba27ebf702b9007f3bb3eccceff8c69037c969bdfb2a85c176f2a446412c
+  - path: *a47f0580181
+    symbol: _counts
+    line: 169
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: wrapper
+    module: *aea65ebc842
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    delegates_to: *a54ea860808
+    body_sha256: b3d12d8e0c8f15b177460f9c3fb2bcd63eabade30ab631405ca9a481d19d6ef7
+  - path: *a47f0580181
+    symbol: _variation
+    line: 180
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: caller
+    module: *aea65ebc842
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    delegates_to:
+    - *ad8e79762dd
+    - *ac96fea7545
+    body_sha256: 1a4482c209e5bf3ca8c55bf1e2d5cb08d5565dbb0356dc83de15fd692db124d3
+  - path: *a47f0580181
+    symbol: _native_case
+    line: 191
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: *aea65ebc842
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    delegates_to:
+    - {path: *a47f0580181, symbol: _apply_native}
+    - {path: *a47f0580181, symbol: _counts}
+    - *ac96fea7545
+    - *a3cd5dc5b17
+    body_sha256: a041253b3e199fd92b0ee7e32ad104a44809dbe18f860db2e18d0d1a36204621
+  - path: *a47f0580181
+    symbol: _request
+    line: 215
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *aea65ebc842
+    file_sha256: e0913eb5a22a41ef6346d8f7dc93c1d1e78017e47ebf8baa75e108468099e025
+    body_sha256: cae12b9d40c53f1c337e0f1e5857de6e3ffb4bd401396e4575667e44016fb85c

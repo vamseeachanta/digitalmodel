@@ -1,0 +1,29 @@
+sn-curves-and-miner-damage.20: |
+  - path: &acd2dffa523 src/digitalmodel/fatigue/woehler_fitting.py
+    symbol: generate_test_data
+    line: 18
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: &af3ae234e58 fatigue/woehler_fitting.py
+    file_sha256: 9f08df6e1722d78959372a9ab1704fc762f31b8d2a4829d6c49a7393f6330149
+    body_sha256: 8fd35cd1622bbde0a154b830795bac4aa7eec4cf4fc7dc35ea5c171b1b71cf17
+  - path: *acd2dffa523
+    symbol: _fallback_log_regression
+    line: 137
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *af3ae234e58
+    file_sha256: 9f08df6e1722d78959372a9ab1704fc762f31b8d2a4829d6c49a7393f6330149
+    body_sha256: d6a1be1e8880e994f03510291ff8dfb4be3ab5f5e8c7c9282aa1a300c2ad3ef9
+rejected_candidates.550: |
+  - path: *acd2dffa523
+    symbol: _validate_input
+    line: 92
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

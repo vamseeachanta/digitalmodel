@@ -2,6 +2,88 @@
 
 The map lists implementations of method families for module knowledge packs. Its revision records the checkout used for regeneration. Existing paths and exact qualified Python symbols are required in the current checkout; line coordinates, file digests and identical-body digests describe the snapshot and are reported as staleness diagnostics when they drift.
 
+## Add or update a module
+
+Each module owns one YAML file under `docs/registry/implementation-map/`.
+Use distinct names even when case is ignored. The directory accepts only
+`.yaml` files and the root `manifest.yaml.in`.
+Append `.yaml` to the implementation's `module` value, keeping its directories.
+For instance, `geotechnical/piles.py` uses `geotechnical/piles.py.yaml`.
+Agent packs use the package key. Rejected candidates use the first two
+components of their path after removing a leading `src/digitalmodel/`.
+
+In a new file use the family id, `agent_packs` or `rejected_candidates` as the
+key. Put the rows in a YAML literal block so that anchors can refer to earlier
+modules in the joined document. This example shows the shape of a new pack.
+
+```yaml
+agent_packs: |
+  example:
+    agent_pack: src/digitalmodel/example/docs/agent-pack.md
+    qa_family: EC
+```
+
+For implementations and rejected candidates the block holds list items
+starting with `- path:`. Keep existing numbered keys when editing a file.
+The suffix orders consecutive rows from the original snapshot. New keys
+need no number. The join appends them in module path order within each
+section. Only changes to shared metadata or the set of families need
+`manifest.yaml.in`. Stage the module file and run the check from the repository root.
+
+```sh
+python scripts/generate_implementation_map.py
+python scripts/reusable/implementation_map.py stats
+python scripts/reusable/implementation_map.py join > "$TMPDIR/implementation-map.yaml"
+```
+
+The reference check, CI test selector and worked examples assemble the map
+in memory. Keep the joined output out of Git. Historical evidence at a pinned
+commit still uses that commit's original YAML.
+
+## Move an open branch during a merge of main
+
+When Git reports a modify/delete conflict on `docs/registry/implementation-map.yaml`,
+leave that file as Git wrote it. Run these commands on the PR branch.
+
+```sh
+python scripts/reusable/implementation_map.py migrate --dry
+python scripts/reusable/implementation_map.py migrate
+python scripts/generate_implementation_map.py
+git diff --cached --stat
+```
+
+Use this command when the branch still has the old YAML and main has
+the module files. The helper compares the branch with the merge base in
+Git's index. It accepts CRLF checkouts and refuses local edits or file
+names that differ only in case.
+
+Every family must retain a nonempty list of implementations with a
+`module` on each row. If main and the branch together remove the last
+implementation, both migration commands name the family and stop before
+writing or staging anything. Resolve the removals by hand.
+
+After checking the joined YAML, a live migration writes the changed files
+and joins them again from disk. It stages the resolution and removes the
+old map only if the two joined documents match.
+
+Both commands resolve YAML aliases in the merge base, the branch and
+main. If main replaces an alias with a literal and the branch changes
+its anchor, migration stops when the edits conflict or the planned join
+would lose either edit. Resolve the affected row and its anchor together.
+
+Main keeps the positions of existing module blocks. If the branch changes
+the relative order of rows across modules, migration stops for manual
+review before writing or staging anything. New modules and extra runs
+appended to a module go after numbered blocks in module path order, even
+when a new module was inserted in the middle of the old file. Rows in
+each new block keep their relative order.
+
+Review competing changes to the same module section, changes to shared
+metadata and ambiguous changes to block boundaries by hand. Compare
+`git diff :1:docs/registry/implementation-map.yaml :2:docs/registry/implementation-map.yaml`
+and transfer those edits before resolving the old path. Other conflicts
+stay untouched.
+
 ## Revision history
 
 | Revision | Date | Change and reason |
@@ -34,7 +116,7 @@ Tracked files were enumerated with `git ls-files`. Independent searches used alg
 
 The original snapshot has 13 families and 2348 entries; 2228 entries lie outside the first module recorded for each family. Seed verification: 19 confirmed, 1 different, 1 absent and 2 moved. Search found 1959 entries outside the original seed paths.
 
-Eight [supplemental engineering families](implementation-map-families.md) identify 82 members. The map now contains 21 families and 2,397 entries, counting a function in each family where it appears. Each supplemental `inventory_scope` records the source revision and files inspected. The original snapshot counts above remain historical. Coverage is partial. The 31 other matching names that were read in the supplemental scopes, and one name awaiting review (`gumbel_mpm`), are excluded from member counts.
+Eight [supplemental engineering families](implementation-map-families.md) identify 82 members. The 31 December 2026 snapshot contains 21 families and 2,397 entries, counting a function in each family where it appears. Each supplemental `inventory_scope` records the source revision and files inspected. The original snapshot counts above remain historical. Coverage is partial. The 31 other matching names that were read in the supplemental scopes, and one name awaiting review (`gumbel_mpm`), are excluded from member counts.
 
 | Supplemental family id | Members | Scope |
 | --- | ---: | --- |
@@ -63,7 +145,7 @@ Issue 2050 describes a catenary reference-fixture inconsistency. The fixture now
 
 A module knowledge pack takes the rows for its family into section 9, including implementations outside its own folder. A path absent at the pack revision is reported as absent at that revision. Relations distinguish independent methods, copies, callers, examples and test helpers.
 
-To refresh derived metadata, run `python scripts/generate_implementation_map.py --write` with Python 3.11 and the declared PyYAML and ruamel.yaml dependencies to reproduce the recorded AST digests. Without `--write`, the command validates live references and prints individual staleness diagnostics. The generator retains curated implementation classifications, removes vanished rejection references and rejection memberships that are already mapped, enumerates tracked files, reruns each recorded search independently, confirms Python definitions with AST, refreshes coordinates and digests, and rebuilds identical-file and identical-body groups. The generated YAML and this summary are excluded from their own searches. Update the summary figures from the regenerated YAML.
+For a deliberate repository-wide refresh of derived metadata, run `python scripts/generate_implementation_map.py --write` with Python 3.11 and the declared PyYAML and ruamel.yaml dependencies to reproduce the recorded AST digests. Without `--write`, the command validates live references and prints individual staleness diagnostics. The generator retains curated implementation classifications, removes vanished rejection references and rejection memberships that are already mapped, enumerates tracked files, reruns each recorded search independently, confirms Python definitions with AST, refreshes coordinates and digests, and rebuilds identical-file and identical-body groups. The module files, manifest and this summary are excluded from their own searches. Routine module edits need only the read-only check.
 
 Every searched non-test Python definition whose name matches a recorded pattern is reconciled by path and qualified symbol. A whole-file rejection does not dispose of a named definition. Unclassified matches are retained individually in `rejected_candidates` with `disposition: needs_review`, and the affected family is marked `partial` with an unresolved count. These rows are excluded from implementation counts pending engineering inspection. Recorded search escapes are normalized before matching. A name match does not establish an implementation, and resolved name coverage does not establish semantic completeness or discover dynamic code.
 
@@ -74,3 +156,7 @@ The original snapshot's name reconciliation records 2469 unresolved family match
 AST reconciliation excludes 8 searched Python files that cannot be parsed with Python 3.11. Definition coverage for those files remains unestablished.
 
 Tracked links that resolve outside the checkout are excluded from search inventory. Escaping map references remain validation failures. The former lid fallback is recorded as resolved by issue 2466; requested lids now fail explicitly on invalid geometry or missing attachment.
+
+## Continual improvement
+
+Review unresolved name matches and inspect the families whose coverage remains partial.

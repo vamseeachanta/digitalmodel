@@ -1,0 +1,98 @@
+sn-curves-and-miner-damage.9: |
+  - path: &a2b204ede9b src/digitalmodel/fatigue/counting_contract.py
+    symbol:
+    line: 47
+    kind: script
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: &ab8af5d8509 fatigue/counting_contract.py
+    file_sha256: 3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc
+  - path: *a2b204ede9b
+    symbol: _adapt_pylife_4pt
+    line: 421
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *ab8af5d8509
+    file_sha256: 3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc
+    body_sha256: 75cca1f45477665fbe091a7249b9962cd960141ffc1722ab17b8d0e23a5158ec
+  - path: *a2b204ede9b
+    symbol: _adapt_pypi_rainflow
+    line: 432
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *ab8af5d8509
+    file_sha256: 3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc
+    body_sha256: 458444df2e6e5d766135994187a131e3a7037b19a3be70181e603ff7dabfe297
+  - path: *a2b204ede9b
+    symbol: _adapt_sigproc_astm
+    line: 446
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *ab8af5d8509
+    file_sha256: 3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc
+    body_sha256: 97a3c50b36228c7124d6677e449b10bc80d09e2c1702a7d4dbb9f4bdc32cac2f
+  - path: *a2b204ede9b
+    symbol: _adapt_calm_buoy
+    line: 461
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *ab8af5d8509
+    file_sha256: 3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc
+    body_sha256: bbc9f20edb60b0d0713c4981df52986b7f139daf2337ddc768fb6bab17062765
+  - path: *a2b204ede9b
+    symbol: _adapt_fapps_counting
+    line: 470
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *ab8af5d8509
+    file_sha256: 3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc
+    body_sha256: d004fedf1c4195c00c512f8376dd019d7a1d42b101fd67a4e0ea1b9bf7824564
+  - path: *a2b204ede9b
+    symbol: _adapt_fapps_counter
+    line: 479
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *ab8af5d8509
+    file_sha256: 3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc
+    body_sha256: 2be0334a62709bf674b263b6ba2fd5c67333b290c472e7ff6ca3a4b99fd6c359
+  - path: *a2b204ede9b
+    symbol: _adapt_struct_fatigue
+    line: 486
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *ab8af5d8509
+    file_sha256: 3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc
+    body_sha256: 31e88b4df1823c97446cb0a69430a4fe057afcb141f8fbc1bf2a116e60009b6e
+  - path: *a2b204ede9b
+    symbol: _is_counting_name
+    line: 864
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *ab8af5d8509
+    file_sha256: 3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc
+    body_sha256: 413e35908b2a8e352c365026e58bd8e8c83dd56a56e7784164bd3d4e8efec62b
+rejected_candidates.786: |
+  - path: *a2b204ede9b
+    symbol: CycleCount
+    line: 106
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

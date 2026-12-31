@@ -1,0 +1,21 @@
+rejected_candidates.22: |
+  - path: scripts/conversion/yaml_to_include.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+rejected_candidates.332: |
+  - path: scripts/conversion/yaml_to_include.py
+    symbol: OrcaFlexYAMLConverter
+    line: 27
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.988: |
+  - path: scripts/conversion/yaml_to_include.py
+    symbol: OrcaFlexYAMLConverter
+    line: 27
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

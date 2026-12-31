@@ -1,0 +1,36 @@
+orcaflex-text-model-writers.8: |
+  - path: &a299291a79b src/digitalmodel/floating_wind/solver_tier.py
+    symbol: prepare_variant
+    line: 293
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: &a2555e12629 floating_wind/solver_tier.py
+    file_sha256: 8ac9da2a54e22dfddb7266b8c5a204e78711b5f5f322a8c9b3425aaf34c131f3
+    body_sha256: 3133916408ec75049af0e25ea59cde5b3974ea5928c5dc38b513137511c8b768
+irregular-frequency-treatment.2: |
+  - path: *a299291a79b
+    symbol: build_orcawave_spec
+    line: 191
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a3c0cecf927
+    relation: independent
+    module: *a2555e12629
+    file_sha256: 8ac9da2a54e22dfddb7266b8c5a204e78711b5f5f322a8c9b3425aaf34c131f3
+    body_sha256: 74514a1cb367287e600a0fa9e257aeaa374c696558bd51cb8c8299ef510ed0cc
+rejected_candidates.91: |
+  - path: *a299291a79b
+    symbol: build_orcaflex_motion_config
+    line: 264
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+rejected_candidates.1054: |
+  - path: *a299291a79b
+    symbol: SolverCase
+    line: 68
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,23 @@
+rejected_candidates.1169: |
+  - path: src/digitalmodel/wind_energy/monopile_checks.py
+    symbol: solve_pile
+    line: 198
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1363: |
+  - path: src/digitalmodel/wind_energy/monopile_checks.py
+    symbol: lateral_resistance_kn_m
+    line: 148
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/wind_energy/monopile_checks.py
+    symbol: _size_one.lateral
+    line: 524
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,21 @@
+second-order-slow-drift-response.1: |
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
+    symbol: QTFComponent.get_mean_drift
+    line: 67
+    kind: function
+    what: Extracts the signed real part of stored diagonal values for difference-frequency QTFs; rejects sum-frequency use and non-real diagonals.
+    relation: data_model
+    module: hydrodynamics/bemrosetta/models/qtf_data.py
+    file_sha256: e4741325e34023cc388044784f78b7612393e5a747ce3979d7603c6c52fd2402
+    body_sha256: 82294ec0ee8bcafc00cdd5c0c8192dd77db1c334041cd5ba697827456d875c28
+    signals: []
+  - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
+    symbol: QTFData.get_mean_drift_forces
+    line: 154
+    kind: function
+    what: Collects mean-drift diagonals by degree of freedom and heading.
+    relation: data_model
+    module: hydrodynamics/bemrosetta/models/qtf_data.py
+    file_sha256: e4741325e34023cc388044784f78b7612393e5a747ce3979d7603c6c52fd2402
+    body_sha256: 14839de9f9f8f1c48a3d7934d58fd9dc890014ee5bd555489c6963868f83db4a
+    signals: []

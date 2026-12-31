@@ -1,0 +1,16 @@
+rejected_candidates.679: |
+  - path: src/digitalmodel/subsea/structural_checks/api_rp2a.py
+    symbol: _validate_allowables
+    line: 168
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1340: |
+  - path: src/digitalmodel/subsea/structural_checks/api_rp2a.py
+    symbol: elastic_tubular_demands
+    line: 216
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,36 @@
+rejected_candidates.515: |
+  - path: src/digitalmodel/cathodic_protection/dnv_rp_f106.py
+    symbol: ValidationResult
+    line: 73
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/cathodic_protection/dnv_rp_f106.py
+    symbol: HolidayDetectionResult
+    line: 86
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/cathodic_protection/dnv_rp_f106.py
+    symbol: validate_thickness
+    line: 226
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/cathodic_protection/dnv_rp_f106.py
+    symbol: holiday_detection_result
+    line: 261
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/cathodic_protection/dnv_rp_f106.py
+    symbol: holiday_detection_voltage
+    line: 292
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

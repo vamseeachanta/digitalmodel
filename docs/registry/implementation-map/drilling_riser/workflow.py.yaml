@@ -1,0 +1,24 @@
+effective-tension-riser-stack-up.15: |
+  - path: &a5b2999ef64 src/digitalmodel/drilling_riser/workflow.py
+    symbol: router
+    line: 32
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: caller
+    module: &a7067f19883 drilling_riser/workflow.py
+    file_sha256: 0c7e4197b9ca194151d37fbb1bdeb56af03693ee50dc4471a3bdada7c411304c
+    delegates_to:
+    - {path: *ac49bbe02c0, symbol: effective_tension}
+    - {path: *a5b2999ef64, symbol: _write_profile_csv}
+    body_sha256: 568f60ef6171766104405910bb097cd3046e2f3b1dd3a9a09da756325574b828
+  - path: *a5b2999ef64
+    symbol: _write_profile_csv
+    line: 154
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *a7067f19883
+    file_sha256: 0c7e4197b9ca194151d37fbb1bdeb56af03693ee50dc4471a3bdada7c411304c
+    body_sha256: c88b75c99932dc0987a4c41f2b3a2f42e4f59a2cb65424fa5833a62165a3bac2

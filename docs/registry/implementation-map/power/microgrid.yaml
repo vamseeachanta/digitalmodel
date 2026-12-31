@@ -1,0 +1,15 @@
+rejected_candidates.1115: |
+  - path: src/digitalmodel/power/microgrid/droop_control.py
+    symbol: _solve_with_isochronous
+    line: 232
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/power/microgrid/droop_control.py
+    symbol: _solve_droop_only
+    line: 286
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

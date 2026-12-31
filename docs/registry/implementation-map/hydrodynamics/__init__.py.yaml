@@ -1,0 +1,5 @@
+rejected_candidates.92: |
+  - path: src/digitalmodel/hydrodynamics/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra, *a39dabc73ba]

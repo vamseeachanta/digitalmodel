@@ -1,0 +1,22 @@
+rejected_candidates.1287: |
+  - path: src/digitalmodel/marine_ops/rudder_forces.py
+    symbol: rudder_force
+    line: 70
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/rudder_forces.py
+    symbol: rudder_normal_force
+    line: 82
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/rudder_forces.py
+    symbol: rudder_transverse_force
+    line: 87
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.475: |
+  - path: src/digitalmodel/ansys/cylinder_preparation_history.py
+    symbol: validate_preparation_history
+    line: 160
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

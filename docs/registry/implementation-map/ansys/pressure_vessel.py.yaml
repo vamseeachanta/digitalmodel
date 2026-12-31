@@ -1,0 +1,27 @@
+wind-and-current-force-routes.2: |
+  - path: src/digitalmodel/ansys/pressure_vessel.py
+    symbol: PressureVesselGenerator.generate_wind_load
+    line: 567
+    kind: function
+    what: *a7ae0a82610
+    signals: *a786da6059f
+    relation: independent
+    module: ansys/pressure_vessel.py
+    file_sha256: 4bb84e64fefc8df098b0f75b740ffbec48d431551f6552587e6aac5181b44063
+    body_sha256: 6a3cbc5473ea10c81e1cf20117296fcecd90c5a59faaa7f9b43168fbffbba041
+rejected_candidates.303: |
+  - path: src/digitalmodel/ansys/pressure_vessel.py
+    symbol: PressureVesselGenerator.generate_internal_pressure
+    line: 492
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1202: |
+  - path: src/digitalmodel/ansys/pressure_vessel.py
+    symbol: ASMEThicknessCalc.check_nozzle_reinforcement
+    line: 285
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.707: |
+  - path: src/digitalmodel/workflows/installation_full_report_pdf.py
+    symbol: _validation_references
+    line: 246
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

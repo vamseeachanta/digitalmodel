@@ -1,0 +1,29 @@
+rejected_candidates.764: |
+  - path: src/digitalmodel/wind/mooring.py
+    symbol: npd_spectrum
+    line: 147
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/wind/mooring.py
+    symbol: spectrum_series
+    line: 161
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/wind/mooring.py
+    symbol: spectrum_study
+    line: 184
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/wind/mooring.py
+    symbol: _spectrum_study
+    line: 196
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

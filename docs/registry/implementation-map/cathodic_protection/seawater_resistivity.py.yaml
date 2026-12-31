@@ -1,0 +1,8 @@
+rejected_candidates.904: |
+  - path: src/digitalmodel/cathodic_protection/seawater_resistivity.py
+    symbol: seawater_resistivity_ohm_m
+    line: 101
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

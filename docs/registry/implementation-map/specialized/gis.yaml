@@ -1,0 +1,16 @@
+rejected_candidates.1136: |
+  - path: src/digitalmodel/specialized/gis/layers/temporal_layer.py
+    symbol: TemporalLayer._resolve_id_column
+    line: 283
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1404: |
+  - path: src/digitalmodel/specialized/gis/layers/well_layer.py
+    symbol: WellLayer.filter_by_water_depth
+    line: 196
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

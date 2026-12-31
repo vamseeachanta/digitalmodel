@@ -1,0 +1,21 @@
+rejected_candidates.205: |
+  - path: tests/reporting/test_cp_evidence.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: tests/reporting/test_cp_portfolio_coverage.py
+    symbol:
+    families: [*a794c4a707f]
+    reason: *aba6a311013
+  - path: tests/reporting/test_cp_portfolio_mode_fixtures.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: tests/reporting/test_engine_golden.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+  - path: tests/reporting/test_reference_jacket_analysis.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a794c4a707f]

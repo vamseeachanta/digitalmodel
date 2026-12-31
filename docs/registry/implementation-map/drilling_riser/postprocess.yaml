@@ -1,0 +1,90 @@
+effective-tension-riser-stack-up.10: |
+  - path: &a24aaed6e8a src/digitalmodel/drilling_riser/postprocess/checks.py
+    symbol: t_min
+    line: 188
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: &a5488ae855a drilling_riser/postprocess
+    file_sha256: b05662bb44e3bb1a64a74af15b9051e710d0ab09f12fb5ec74effb437528c175
+    body_sha256: 083f71e0e3221b35b9905592ae65b9f65b64c4f2c55f603c84dd279972f8a42e
+  - path: *a24aaed6e8a
+    symbol: tension_setting_max
+    line: 193
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: *a5488ae855a
+    file_sha256: b05662bb44e3bb1a64a74af15b9051e710d0ab09f12fb5ec74effb437528c175
+    body_sha256: 6a739fd9e5c9dd62f6472825507c2f4f313de461d4c9a44a42d5647e96b85192
+  - path: *a24aaed6e8a
+    symbol: tensioner_stroke
+    line: 214
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *a5488ae855a
+    file_sha256: b05662bb44e3bb1a64a74af15b9051e710d0ab09f12fb5ec74effb437528c175
+    body_sha256: 0a5c79f8af66b3e0b87791251054cb939eda2e3eb742fc9222c8c429e19a59a6
+orcaflex-text-model-writers.7: |
+  - path: &aef5cfa2189 src/digitalmodel/drilling_riser/postprocess/stress_range.py
+    symbol: extract
+    line: 76
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a5488ae855a
+    file_sha256: 4fd27aaa6b9dd0a4b3c97f4ae05a5f56efd834621296d26b557d3d55932b7502
+    body_sha256: f7b4bfd099685f319324ddeeac7133b1b78bd59de1af5defe3e14d471a495310
+  - path: *aef5cfa2189
+    symbol: merge_stress_range
+    line: 98
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a5488ae855a
+    file_sha256: 4fd27aaa6b9dd0a4b3c97f4ae05a5f56efd834621296d26b557d3d55932b7502
+    body_sha256: 3f78276c5d00d6bec37bcf9caeb1ebd5a7578a121de1591e6dee01869a31b650
+  - path: *aef5cfa2189
+    symbol: extract_significant
+    line: 374
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a5488ae855a
+    file_sha256: 4fd27aaa6b9dd0a4b3c97f4ae05a5f56efd834621296d26b557d3d55932b7502
+    body_sha256: e3d8ef9f8211822aefec387ceb1d1b5ffce85861ee05c0c6de35b87f16e981a9
+rejected_candidates.81: |
+  - path: src/digitalmodel/drilling_riser/postprocess/aggregate.py
+    symbol:
+    reason: *a060311478d
+    families: [*ad7fa84c98c]
+rejected_candidates.250: |
+  - path: src/digitalmodel/drilling_riser/postprocess/extremes.py
+    symbol: GumbelFit
+    line: 30
+    families:
+    - extreme-statistics
+    reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
+rejected_candidates.1233: |
+  - path: src/digitalmodel/drilling_riser/postprocess/evaluate.py
+    symbol: evaluate_case
+    line: 82
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1414: |
+  - path: src/digitalmodel/drilling_riser/postprocess/extremes.py
+    symbol: gumbel_mpm
+    line: 105
+    families:
+    - extreme-statistics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

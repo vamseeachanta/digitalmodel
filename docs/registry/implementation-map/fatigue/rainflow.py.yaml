@@ -1,0 +1,22 @@
+sn-curves-and-miner-damage.14: |
+  - path: src/digitalmodel/fatigue/rainflow.py
+    symbol: fatigue_life
+    line: 214
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/rainflow.py
+    file_sha256: c7f2722c176f05d239cfaead8f57133604f9b8dc616f55195899a054128e7728
+    delegates_to: &a7bd168c4db
+    - *aa1c7c319a5
+    - *a96137f1046
+    body_sha256: 6a7bc6ad124eeb3b20235ea52ec0a4362d76ef588bba6f7b6e4f7fc584dfcf3c
+rejected_candidates.855: |
+  - path: src/digitalmodel/fatigue/rainflow.py
+    symbol: rainflow_count
+    line: 58
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

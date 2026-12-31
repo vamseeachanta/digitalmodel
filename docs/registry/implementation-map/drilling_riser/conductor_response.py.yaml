@@ -1,0 +1,8 @@
+rejected_candidates.1041: |
+  - path: src/digitalmodel/drilling_riser/conductor_response.py
+    symbol: solve_conductor_moment
+    line: 51
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.540: |
+  - path: src/digitalmodel/data_systems/environmental_load_cases.py
+    symbol: RuleValidationError
+    line: 106
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

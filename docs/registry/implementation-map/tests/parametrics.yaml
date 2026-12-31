@@ -1,0 +1,6 @@
+rejected_candidates.204: |
+  - path: tests/parametrics/test_pilots.py
+    symbol: test_orcaflex_fowt_sweep_returns_real_results
+    line: 44
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]

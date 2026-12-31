@@ -1,0 +1,11 @@
+external-solver-batch-run-stacks.12: |
+  - path: src/digitalmodel/workflows/installation_instability_diagnostic.py
+    symbol: run_case
+    line: 113
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: workflows/installation_instability_diagnostic.py
+    file_sha256: a4f864cafef643005e20d1787800ba3fbb2b48e15bbaf245cfaf2379289028df
+    body_sha256: 9a60d1f0637cc18a253ea0a18742521bb341255fef6c075dd6ccbec213bca8d1

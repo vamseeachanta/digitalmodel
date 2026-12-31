@@ -1,0 +1,28 @@
+rejected_candidates.149: |
+  - path: src/digitalmodel/structural/offshore_resilience/structural_health.py
+    symbol:
+    families: [*a794c4a707f]
+    reason: *aba6a311013
+rejected_candidates.826: |
+  - path: src/digitalmodel/structural/offshore_resilience/lifecycle_planning.py
+    symbol: marginal_field_lifecycle_score
+    line: 247
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/offshore_resilience/minimum_facility.py
+    symbol: lifecycle_value_index
+    line: 217
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1405: |
+  - path: src/digitalmodel/structural/offshore_resilience/minimum_facility.py
+    symbol: MinimumFacilityPlatform.water_depth_midpoint_ft
+    line: 118
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

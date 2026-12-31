@@ -1,0 +1,15 @@
+wave-spectra.28: |
+  - path: src/digitalmodel/vessel_seakeeping/workflow.py
+    symbol: _spectrum_type
+    line: 140
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: vessel_seakeeping/workflow.py
+    file_sha256: 56cb111cb605be05f0849b61f0f8b22004fba0681aee875a27a6e494222cd028
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/vessel_seakeeping/workflow.py:L140-L146'
+    body_sha256: 15e5c05dee2bf21509ca0d809d79498224b541866b6cbd68f483824e603924cb

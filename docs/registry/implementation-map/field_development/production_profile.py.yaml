@@ -1,0 +1,15 @@
+rejected_candidates.555: |
+  - path: src/digitalmodel/field_development/production_profile.py
+    symbol: _validate_number
+    line: 46
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/field_development/production_profile.py
+    symbol: _validate_profile
+    line: 61
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,30 @@
+rejected_candidates.496: |
+  - path: src/digitalmodel/asset_integrity/dnv_rp_f101.py
+    symbol: _validate_strength_and_demand
+    line: 844
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/asset_integrity/dnv_rp_f101.py
+    symbol: _validate_geometry
+    line: 873
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/asset_integrity/dnv_rp_f101.py
+    symbol: _validate
+    line: 880
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1207: |
+  - path: src/digitalmodel/asset_integrity/dnv_rp_f101.py
+    symbol: _validate_strength_and_demand
+    line: 844
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

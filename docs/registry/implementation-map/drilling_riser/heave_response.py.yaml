@@ -1,0 +1,30 @@
+rejected_candidates.275: |
+  - path: src/digitalmodel/drilling_riser/heave_response.py
+    symbol: buoyancy_stretch
+    line: 257
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1230: |
+  - path: src/digitalmodel/drilling_riser/heave_response.py
+    symbol: BuoyancyStretchInput
+    line: 237
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/heave_response.py
+    symbol: BuoyancyStretchResult
+    line: 248
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/heave_response.py
+    symbol: buoyancy_stretch
+    line: 257
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

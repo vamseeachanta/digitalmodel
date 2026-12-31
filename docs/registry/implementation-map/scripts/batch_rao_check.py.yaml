@@ -1,0 +1,5 @@
+rejected_candidates.12: |
+  - path: scripts/batch_rao_check.py
+    symbol:
+    reason: *a060311478d
+    families: &a043364c84f [*a4a6997f7bf, *a453a1f09d6]

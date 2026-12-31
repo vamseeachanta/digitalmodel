@@ -1,0 +1,5 @@
+agent_packs.1: |
+  subsea/hipps:
+    agent_pack: src/digitalmodel/subsea/hipps/docs/agent-pack.md
+    qa_family: EC
+    code_pin: 3554b14fde67f44b1c52b81b6c72106282eaff29

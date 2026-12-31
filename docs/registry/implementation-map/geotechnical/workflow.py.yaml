@@ -1,0 +1,38 @@
+geotechnics.6: |
+  - path: src/digitalmodel/geotechnical/workflow.py
+    symbol: GeotechnicalWorkflow.router
+    line: 55
+    kind: function
+    what: Dispatches the general geotechnical configuration route.
+    relation: delegate
+    module: geotechnical/workflow.py
+    file_sha256: f0f10621a48fa00c457fe1f3e331288e39492cbe866e0549fda69c1e2f2e0470
+    body_sha256: 4fc2bf956b6dc6df23d612e6e14a16b634c82809356cf70ae4d4a5d15449b8dd
+    signals: []
+rejected_candidates.260: |
+  - path: src/digitalmodel/geotechnical/workflow.py
+    symbol: GeotechnicalWorkflow._run_pile_axial_capacity
+    line: 66
+    families:
+    - geotechnics
+    reason: Configuration adapter that calls mapped capacity functions and writes a summary; no separate method is implemented.
+  - path: src/digitalmodel/geotechnical/workflow.py
+    symbol: GeotechnicalWorkflow._run_drag_anchor
+    line: 127
+    families:
+    - geotechnics
+    reason: Configuration adapter that calls mapped capacity functions and writes a summary; no separate method is implemented.
+  - path: src/digitalmodel/geotechnical/workflow.py
+    symbol: GeotechnicalWorkflow._run_suction_anchor
+    line: 165
+    families:
+    - geotechnics
+    reason: Configuration adapter that calls mapped capacity functions and writes a summary; no separate method is implemented.
+rejected_candidates.1062: |
+  - path: src/digitalmodel/geotechnical/workflow.py
+    symbol: _resolve_dir
+    line: 34
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

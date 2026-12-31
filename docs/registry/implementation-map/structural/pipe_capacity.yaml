@@ -1,0 +1,233 @@
+effective-tension-riser-stack-up.31: |
+  - path: &aec661ca1f1 src/digitalmodel/structural/pipe_capacity/common/PipeCapacity.py
+    symbol: *a2d5384007c
+    line: 908
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: copy
+    module: structural/pipe_capacity
+    file_sha256: a5101323ddd70bee5e5ce7facf2d3b484f64d8d07325eec31fa04ce1efae159f
+    body_sha256: 829a3cf4ab8aeed6b606e249bb10b416409f825a4071fbbe5d0f4d8173032ed1
+  - path: &aff9050a46a src/digitalmodel/structural/pipe_capacity/custom/DNV_OS_F101/RigidPipe.py
+    symbol: *a4bf0cbdc7a
+    line: 500
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: copy
+    module: structural/pipe_capacity
+    file_sha256: d0311479a276e2c8b379fd419e873dcedeae9ce98fb25613686740b1133de23d
+    body_sha256: 0d647fe8175d857bb3c9d6473856afccb9dbc88c7a494dc9de026236b96f12cd
+  - path: &a6fd4a39df1 src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py
+    symbol: *a2d5384007c
+    line: 1250
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: copy
+    module: structural/pipe_capacity
+    file_sha256: 78d93c1bb5fbf32b2d19a7f45d0ae3d2f27396720c5364c976ade9ad0352575f
+    body_sha256: 829a3cf4ab8aeed6b606e249bb10b416409f825a4071fbbe5d0f4d8173032ed1
+rejected_candidates.151: |
+  - path: src/digitalmodel/structural/pipe_capacity/PipeSizing.py
+    symbol:
+    families: [*a60c0aff48e]
+    reason: *aba6a311013
+  - path: *aec661ca1f1
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: src/digitalmodel/structural/pipe_capacity/common/PipeSizing.py
+    symbol:
+    families: [*a60c0aff48e]
+    reason: *aba6a311013
+  - path: *a6fd4a39df1
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: src/digitalmodel/structural/pipe_capacity/custom/PipeSizing.py
+    symbol:
+    families: [*a60c0aff48e]
+    reason: *aba6a311013
+rejected_candidates.322: |
+  - path: *aec661ca1f1
+    symbol: PipeCapacity.internal_pressure
+    line: 61
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aec661ca1f1
+    symbol: PipeCapacity.external_pressure
+    line: 147
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aec661ca1f1
+    symbol: PipeCapacity.internal_pressure_specification_code_based_evaluation
+    line: 242
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aec661ca1f1
+    symbol: PipeCapacity.external_pressure_specification_code_based_evaluation
+    line: 439
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6fd4a39df1
+    symbol: PipeCapacity.internal_pressure
+    line: 355
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6fd4a39df1
+    symbol: PipeCapacity.external_pressure
+    line: 441
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6fd4a39df1
+    symbol: PipeCapacity.internal_pressure_specification_code_based_evaluation
+    line: 536
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6fd4a39df1
+    symbol: PipeCapacity.external_pressure_specification_code_based_evaluation
+    line: 768
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.363: |
+  - path: src/digitalmodel/structural/pipe_capacity/custom/saveData.py
+    symbol: saveDataJson
+    line: 9
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/custom/saveData.py
+    symbol: saveDataYaml
+    line: 14
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/custom/saveData.py
+    symbol: saveDataFrame
+    line: 24
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.666: |
+  - path: src/digitalmodel/structural/pipe_capacity/api_std_2rd.py
+    symbol: APIStd2RDCollapseInverse._validate_collapse_wall
+    line: 39
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/api_std_2rd.py
+    symbol: APIStd2RDCollapseInverse._validate_collapse_inputs
+    line: 46
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/burst_regime.py
+    symbol: _valid_wall
+    line: 60
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/custom/DNV_OS_F201/dnv_os_f201_lrfd_wsd.py
+    symbol: _validate_combined_loading
+    line: 90
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.935: |
+  - path: src/digitalmodel/structural/pipe_capacity/custom/API_STD_2RD/APISTD2RDMethods.py
+    symbol: APISTD2RDMethod1Utilization
+    line: 218
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1146: |
+  - path: src/digitalmodel/structural/pipe_capacity/api_std_2rd.py
+    symbol: resolve_pressure_value
+    line: 17
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/custom/DNV_OS_F101/solvePolynomialEquation.py
+    symbol: solvePolynomialEquation
+    line: 20
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6fd4a39df1
+    symbol: DNVWallThickness._resolve_design_factors
+    line: 51
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1326: |
+  - path: src/digitalmodel/structural/pipe_capacity/PipeSizing.py
+    symbol: PipeSizing.buoyancySectionProperties
+    line: 132
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/PipeSizing.py
+    symbol: PipeSizing.buoyancyFactorAndDiameter
+    line: 193
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/common/PipeSizing.py
+    symbol: PipeSizing.buoyancySectionProperties
+    line: 181
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/common/PipeSizing.py
+    symbol: PipeSizing.buoyancyFactorAndDiameter
+    line: 289
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/custom/PipeSizing.py
+    symbol: PipeSizing.buoyancySectionProperties
+    line: 181
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/pipe_capacity/custom/PipeSizing.py
+    symbol: PipeSizing.buoyancyFactorAndDiameter
+    line: 289
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

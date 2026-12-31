@@ -1,0 +1,66 @@
+rejected_candidates.202: |
+  - path: &a6fa6c04fd7 tests/orcawave/test_drift_forces.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *a6fa6c04fd7
+    symbol: TestNewmanApproximation
+    line: 62
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: tests/orcawave/test_hydro_coefficients.py
+    symbol: TestWAMITFormat
+    line: 124
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: &a3bcf03f2c9 tests/orcawave/test_motion_statistics.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a3bcf03f2c9
+    symbol: TestResponseSpectrum
+    line: 50
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: tests/orcawave/test_rao_processing.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: &a42ba82550c tests/orcawave/test_section_qa_summary.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a42ba82550c
+    symbol: TestQASummaryFailures
+    line: 93
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: &a82b00741f3 tests/orcawave/test_wave_spectrum.py
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: *a82b00741f3
+    symbol: TestPiersonMoskowitz
+    line: 62
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a82b00741f3
+    symbol: TestJONSWAP
+    line: 85
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a82b00741f3
+    symbol: TestOtherSpectra
+    line: 112
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a82b00741f3
+    symbol: TestSpectralMoments
+    line: 169
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a82b00741f3
+    symbol: TestGenerateSpectrum
+    line: 236
+    reason: *a0957e52299
+    families: *a5997ebe022

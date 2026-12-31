@@ -1,0 +1,36 @@
+rejected_candidates.602: |
+  - path: src/digitalmodel/naval_architecture/holtrop_mennen.py
+    symbol: _validate_positive
+    line: 54
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/holtrop_mennen.py
+    symbol: _validate_coefficient
+    line: 62
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/holtrop_mennen.py
+    symbol: _validate_finite
+    line: 69
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/holtrop_mennen.py
+    symbol: _validate_non_negative
+    line: 76
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/holtrop_mennen.py
+    symbol: _validate_bulb
+    line: 83
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

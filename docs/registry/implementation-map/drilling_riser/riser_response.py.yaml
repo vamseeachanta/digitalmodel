@@ -1,0 +1,22 @@
+rejected_candidates.1045: |
+  - path: src/digitalmodel/drilling_riser/riser_response.py
+    symbol: solve_static_response
+    line: 178
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/riser_response.py
+    symbol: _fd_solve
+    line: 361
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/riser_response.py
+    symbol: _solve_varying_tension
+    line: 380
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.300: |
+  - path: examples/structural/wall_thickness_quickcheck/quick_check.py
+    symbol: external_pressure_from_depth
+    line: 77
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

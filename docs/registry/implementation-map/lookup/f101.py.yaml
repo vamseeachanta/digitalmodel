@@ -1,0 +1,15 @@
+rejected_candidates.1085: |
+  - path: src/digitalmodel/lookup/f101.py
+    symbol: _solve_adjusted
+    line: 130
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/lookup/f101.py
+    symbol: _solve_factor
+    line: 141
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

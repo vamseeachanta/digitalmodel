@@ -1,0 +1,8 @@
+rejected_candidates.849: |
+  - path: src/digitalmodel/fatigue/_scf_details.py
+    symbol: scf_cruciform_joint_c203
+    line: 142
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

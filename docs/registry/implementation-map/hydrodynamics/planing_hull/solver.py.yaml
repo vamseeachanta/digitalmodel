@@ -1,0 +1,11 @@
+design-waves.2: |
+  - path: src/digitalmodel/hydrodynamics/planing_hull/solver.py
+    symbol: PlaningMotionSolver._wave_surface
+    line: 238
+    kind: function
+    what: Evaluates first- and second-harmonic regular-wave surface elevation in an encounter frame.
+    relation: independent
+    module: hydrodynamics/planing_hull/solver.py
+    file_sha256: 026c190aa53b673d8c62cdcde193325d5ca342c21eca090c924dfad238292331
+    body_sha256: 1eec33fc086f5a884656ce5315a6b8a180089e10733a7e4332dfe8c777c39c55
+    signals: []

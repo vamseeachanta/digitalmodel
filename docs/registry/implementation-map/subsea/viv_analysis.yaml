@@ -1,0 +1,241 @@
+effective-tension-riser-stack-up.37: |
+  - path: &ab1c1b255e9 src/digitalmodel/subsea/viv_analysis/frequency_calculator.py
+    symbol: FrequencyCalculator.calculate_natural_frequency
+    line: 80
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: caller
+    module: subsea/viv_analysis
+    file_sha256: 035e3ceaa9d25a4191692190763c799ecce3de1b6da2fdd85d988412f4152cb9
+    delegates_to:
+    - {path: *ab1c1b255e9, symbol: &adb48f26ec8 FrequencyCalculator._frequency_tension_controlled}
+    body_sha256: 0b58b364f17613f483c2b157b510b9be0b2fde3fc087dbb3484f4a2940bfa5c9
+  - path: *ab1c1b255e9
+    symbol: *adb48f26ec8
+    line: 189
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: subsea/viv_analysis
+    file_sha256: 035e3ceaa9d25a4191692190763c799ecce3de1b6da2fdd85d988412f4152cb9
+    body_sha256: ce211c779329eac4c73045e61ab04ea90f9b9d768f022d0aff1b41cc571c916e
+  - path: *ab1c1b255e9
+    symbol: &a92da7c2b44 FrequencyCalculator.calculate_effective_tension
+    line: 274
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: subsea/viv_analysis
+    file_sha256: 035e3ceaa9d25a4191692190763c799ecce3de1b6da2fdd85d988412f4152cb9
+    body_sha256: 6a9905b58d5b2fb8a6d350f450cb9a9c0e8647042443aa07b97821e1c572b790
+  - path: *ab1c1b255e9
+    symbol: FrequencyCalculator.check_stability
+    line: 324
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: caller
+    module: subsea/viv_analysis
+    file_sha256: 035e3ceaa9d25a4191692190763c799ecce3de1b6da2fdd85d988412f4152cb9
+    delegates_to:
+    - {path: *ab1c1b255e9, symbol: *a92da7c2b44}
+    body_sha256: ccef39f5c52499575ee081b05879bef5dd7d0520669040f6e10d66e692c1b094
+wind-and-current-force-routes.26: |
+  - path: src/digitalmodel/subsea/viv_analysis/screening.py
+    symbol: VIVScreening.screen_with_current_profile
+    line: 349
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: subsea/viv_analysis
+    file_sha256: 6b308d67b07ce4a0cab2075a8fec91a6adf0fd8e4aa31fd704af02db43cb2a3a
+    body_sha256: 0af457a5a238e5043ed274dafe990ef5c83f14fd43e7c8dc8eb3de1f2a4d5c13
+  - path: src/digitalmodel/subsea/viv_analysis/viv_analysis_legacy.py
+    symbol: viv_analysis
+    line: 52
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: subsea/viv_analysis
+    file_sha256: 0353db88745cfcbaeb28b014689660c482ae2b7a410c9f554d92a9ad841fc084
+    body_sha256: eb7f73a76dd55fc0f68da9b4121f3cdc9333384bdcc832878d8ca3df1389aba5
+  - path: src/digitalmodel/subsea/viv_analysis/vortex_shedding.py
+    symbol: VortexSheddingAnalyzer.analyze_with_profile
+    line: 198
+    kind: function
+    what: *a7ae0a82610
+    signals: *ac7e985efc8
+    relation: independent
+    module: subsea/viv_analysis
+    file_sha256: be2ca0efc69b5ba21ced9a2b412ff338812a4c00bde8eb5fd03f462e25f442ab
+    body_sha256: f4cccba2e20d9a0231d2444646928389118391db8621a680853554773d20852d
+sn-curves-and-miner-damage.40: |
+  - path: &af59a8b5eff src/digitalmodel/subsea/viv_analysis/fatigue.py
+    symbol: &a127faceef1 VIVFatigueCalculator.calculate_damage
+    line: 135
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: subsea/viv_analysis
+    file_sha256: ca0879ac434ffd441f1d3e1b4778a1494d21f2650910fcf35733e47598c69222
+    body_sha256: d46ac9c376b05eeb6df184fe355125bdf3b0d322ea2c5c313a3fe20610aef941
+  - path: *af59a8b5eff
+    symbol: &a5220f2b42d VIVFatigueCalculator.calculate_fatigue_life
+    line: 171
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: subsea/viv_analysis
+    file_sha256: ca0879ac434ffd441f1d3e1b4778a1494d21f2650910fcf35733e47598c69222
+    body_sha256: ee00a78269806e70c8863699e059a0d4d6c6b4a5a73da2d7852c1ccba1963c1e
+  - path: *af59a8b5eff
+    symbol: VIVFatigueCalculator.analyze_viv_fatigue
+    line: 205
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: subsea/viv_analysis
+    file_sha256: ca0879ac434ffd441f1d3e1b4778a1494d21f2650910fcf35733e47598c69222
+    delegates_to:
+    - &a4dce6274a4 {path: *af59a8b5eff, symbol: *a127faceef1}
+    - {path: *af59a8b5eff, symbol: *a5220f2b42d}
+    body_sha256: 70df8ace504c49837471026d719e5e2c7a8c552942e3cbdcfbde06e0dce83c17
+  - path: *af59a8b5eff
+    symbol: VIVFatigueCalculator.cumulative_damage
+    line: 273
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: subsea/viv_analysis
+    file_sha256: ca0879ac434ffd441f1d3e1b4778a1494d21f2650910fcf35733e47598c69222
+    delegates_to:
+    - *a4dce6274a4
+    body_sha256: 61ff25cc92403ed728ec68bd7cd7cc017a5fb4e93465a4e97c05d7d9be704877
+rejected_candidates.158: |
+  - path: src/digitalmodel/subsea/viv_analysis/models.py
+    symbol:
+    reason: *a060311478d
+    families: [*a71442a175b]
+  - path: src/digitalmodel/subsea/viv_analysis/viv_analysis_components.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+rejected_candidates.326: |
+  - path: src/digitalmodel/subsea/viv_analysis/riser.py
+    symbol: effective_tension
+    line: 451
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.681: |
+  - path: src/digitalmodel/subsea/viv_analysis/screening.py
+    symbol: _require_valid_speeds
+    line: 474
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/viv_analysis/validation.py
+    symbol: validate_lock_in_inputs
+    line: 15
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.831: |
+  - path: *af59a8b5eff
+    symbol: VIVFatigueCalculator.calculate_allowable_cycles
+    line: 44
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab1c1b255e9
+    symbol: FrequencyCalculator
+    line: 42
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/viv_analysis/riser.py
+    symbol: drag_coefficient_smooth_cylinder
+    line: 62
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/viv_analysis/riser.py
+    symbol: drag_coefficient_bundle
+    line: 108
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/viv_analysis/riser.py
+    symbol: _cycles
+    line: 309
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/viv_analysis/riser.py
+    symbol: sn_d_curve_cycles
+    line: 348
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/viv_analysis/screening.py
+    symbol: VIVScreening.critical_current_velocity
+    line: 435
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/viv_analysis/viv_analysis_components.py
+    symbol: VIVAnalysisComponents.plot_current_profiles
+    line: 343
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/viv_analysis/viv_histogram.py
+    symbol: rayleigh_bin_cycles
+    line: 80
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.873: |
+  - path: src/digitalmodel/subsea/viv_analysis/riser.py
+    symbol: viv_fatigue_damage
+    line: 377
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/subsea/viv_analysis/viv_histogram.py
+    symbol: rayleigh_bin_cycles
+    line: 80
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1409: |
+  - path: src/digitalmodel/subsea/viv_analysis/tensioned_beam_modes.py
+    symbol: wkb_local_wavenumber
+    line: 223
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,102 @@
+orcaflex-text-model-writers.31: |
+  - path: &a78a29b2ecc src/digitalmodel/web/digitaltwinfeed/BuoySALM/BuoySALM.py
+    symbol: OrcaFlex.get
+    line: 75
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: web/digitaltwinfeed
+    file_sha256: 43bfacc8f8f683b42cfa4b9a3315e001c142db6f0c75d00b73006424e21ca870
+    body_sha256: d8a4df944b0445e284449bae8a466ded21942f80869796274fbbb4d3ef90369f
+  - path: &a0a9eaf1b8b src/digitalmodel/web/digitaltwinfeed/FFS/FFS.py
+    symbol: OrcaFlex.get
+    line: 60
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: copy
+    module: web/digitaltwinfeed
+    file_sha256: 064a80b27c5d764c260df6cabf74c0462e58a264e927913ea5c6c701757dd783
+    body_sha256: d8a4df944b0445e284449bae8a466ded21942f80869796274fbbb4d3ef90369f
+  - path: &a7df971651f src/digitalmodel/web/digitaltwinfeed/OffshoreRiser/OffshoreRiser.py
+    symbol: OrcaFlex.get
+    line: 67
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: copy
+    module: web/digitaltwinfeed
+    file_sha256: f3929905b5999519ac9e8b55b361a5f58f743689f53bed4b043b78df9f381a0c
+    body_sha256: d8a4df944b0445e284449bae8a466ded21942f80869796274fbbb4d3ef90369f
+sn-curves-and-miner-damage.43: |
+  - path: src/digitalmodel/web/digitaltwinfeed/app.py
+    symbol: page
+    line: 90
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: web/digitaltwinfeed
+    file_sha256: b72dd027173c94e40facdb69eb88402d8ef60758a338829309758726de5b2baa
+    body_sha256: 568362609a36a49646f43959415a3d2bbd374d47fb5b397d4e8e4a3c445a6438
+rejected_candidates.161: |
+  - path: *a78a29b2ecc
+    symbol: OrcaFlex.get
+    line: 75
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a0a9eaf1b8b
+    symbol: OrcaFlex.get
+    line: 60
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a7df971651f
+    symbol: OrcaFlex.get
+    line: 67
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+rejected_candidates.366: |
+  - path: *a78a29b2ecc
+    symbol: OrcaFlex
+    line: 67
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a0a9eaf1b8b
+    symbol: OrcaFlex
+    line: 57
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a7df971651f
+    symbol: OrcaFlex
+    line: 63
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1161: |
+  - path: *a78a29b2ecc
+    symbol: OrcaFlex
+    line: 67
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a0a9eaf1b8b
+    symbol: OrcaFlex
+    line: 57
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a7df971651f
+    symbol: OrcaFlex
+    line: 63
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

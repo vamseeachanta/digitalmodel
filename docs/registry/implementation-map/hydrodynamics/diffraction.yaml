@@ -1,0 +1,2663 @@
+orcaflex-text-model-writers.10: |
+  - path: &a2462c16b7f src/digitalmodel/hydrodynamics/diffraction/benchmark_mesh_schematic.py
+    symbol: _add_fdf_surface_traces
+    line: 274
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: &a37c5301771 hydrodynamics/diffraction
+    file_sha256: 4c0599b2d137847e1ee6ba49f2517c96f431e69cfb63549f09648b7f482ae45f
+    body_sha256: 5087e2c316012cd94ee3305d269faf99497bacf867a7def192ed153c676977ca
+  - path: &a055babb2be src/digitalmodel/hydrodynamics/diffraction/diffraction_cli.py
+    symbol: run_aqwa
+    line: 170
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *a37c5301771
+    file_sha256: c9eead71d35310ba3fc7e3a560fa94c9eb2d9e8666de3ddd1400c4eb3d9d5382
+    body_sha256: aa2c1412f670d0479e50d367090dc4b27bdf62dd2954c7a8768dbab00e5149ad
+  - path: &a2a48750ade src/digitalmodel/hydrodynamics/diffraction/input_schemas.py
+    symbol: DiffractionSpec.to_yaml
+    line: 1357
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 732bcd83cb71e406f30409df9f9b730c1e51612a5f4b81f7cb33aff5e0d46b4e
+    body_sha256: 7d06cf8389969e96f54c63d088ff851923ca707e3524e4ccdaae659b035c663a
+  - path: &a2af64b638a src/digitalmodel/hydrodynamics/diffraction/orcaflex_exporter.py
+    symbol: OrcaFlexExporter.export_vessel_type
+    line: 245
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *a37c5301771
+    file_sha256: e417bbf4a158dc30df78093496f8839f0f38793ada9181d0b5dda2d2fe44cb66
+    body_sha256: aa6138ac348bae044c777185d6d4a2a73eafce7935d36916a8ee9c530967d5cc
+  - path: &a913b0f3014 src/digitalmodel/hydrodynamics/diffraction/orcawave_backend.py
+    symbol: _write_yml
+    line: 826
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: *a37c5301771
+    file_sha256: f5fb830d9ffbec56c85613ec2ad6a342efabd23cbaa58feab165438942b5c7dd
+    body_sha256: 96399c0368b69e32ce0c74ce81f27383d1713ccbd08f19cd5da4b99a7ec25419
+  - path: &a4e85618e81 src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
+    symbol: &a527eb3952b OrcaWaveRunner._execute_via_api
+    line: 655
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *a37c5301771
+    file_sha256: b0e0ece87d0631e03f285b76da14ddc24c80f98306111235a2668759d4e5ff44
+    body_sha256: 367e6aba56af2f4c2a977082a5f35eb571d003f5fabb217d343e02b86ac5b95c
+rao-readers-and-orcaflex-converters.7: |
+  - path: &a7492f6ee8b src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py
+    symbol: &a68a40f9091 AQWAConverter._extract_rao_data
+    line: 240
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: caller
+    module: *a37c5301771
+    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L240-L311'
+    delegates_to: &ae9e805f6a2
+    - {path: &af596d56e68 src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py, symbol: parse_aqwa_lis_file}
+    body_sha256: f1ab3144366d4c2ef49661938eb5d108f63343e47d3b32bebc3f8c06a0fa8ec7
+  - path: *a7492f6ee8b
+    symbol: &a932db7b5f2 AQWAConverter._extract_added_mass_data
+    line: 313
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: caller
+    module: *a37c5301771
+    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L313-L349'
+    delegates_to: *ae9e805f6a2
+    body_sha256: f72f44a9a5781b0a021d4b92c1994a9cf451cb73cb1d94fcd8cc39703d887c2c
+  - path: *a7492f6ee8b
+    symbol: &ab1eb1ba66f AQWAConverter._extract_damping_data
+    line: 351
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: caller
+    module: *a37c5301771
+    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L351-L383'
+    delegates_to: *ae9e805f6a2
+    body_sha256: 2c618ff8299b5cb42be7892adde83ff7306d655ef992ca0c1f3232ddf0a2a376
+  - path: *a7492f6ee8b
+    symbol: &a99e3430df6 AQWAConverter._build_rao_set
+    line: 385
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a37c5301771
+    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L385-L437'
+    body_sha256: cb8d5db3b9df88badb3acf9a47ecf44e4362c873a8eb9ed7eab55e5f6f867ec3
+  - path: *a7492f6ee8b
+    symbol: &a7697964d46 AQWAConverter._build_added_mass_set
+    line: 439
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L439-L480'
+    body_sha256: e6e9caa585850b3071a7ee3d7c9e1bbffc1ed483fc3840f5022fe643d2ac1655
+  - path: *a7492f6ee8b
+    symbol: &ae45d0182cb AQWAConverter._build_damping_set
+    line: 482
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L482-L519'
+    body_sha256: 1707a7c37b168230d62208ef2cc9f62ef300fe92357cf7225125760c62e0a2a8
+  - path: *af596d56e68
+    symbol: &a15b452ea9d AQWALISParser.extract_frequencies_and_periods
+    line: 67
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a968cdae6e9
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: 'no'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L67-L114'
+    body_sha256: 4876578c9f34631b944ac74c32920bf1df97de9014a4cceca5ed3597328f840a
+  - path: *af596d56e68
+    symbol: AQWALISParser.extract_headings
+    line: 116
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: 'yes'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L116-L129'
+    body_sha256: 53a6f6e9b0fee67444a9f17c37ecf4ee569765545f4a63b7c508220ec43120dd
+  - path: *af596d56e68
+    symbol: &a70b3eae002 AQWALISParser._table_span
+    line: 143
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: 'no'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L143-L175'
+    body_sha256: abb59da8cb51661f4fb77dab79eb07de0a811ec737b62d7f109f3834b38f7dc2
+  - path: *af596d56e68
+    symbol: &aa72ac7dfc8 AQWALISParser.parse_added_mass_table
+    line: 177
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a968cdae6e9
+    relation: caller
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: 'no'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L177-L237'
+    delegates_to: &ab78774e85a
+    - {path: *af596d56e68, symbol: *a70b3eae002}
+    body_sha256: 27f1b099df1bff03f1849688c9b208338c3d5cad1c7a30f83ee8c62e7db4d582
+  - path: *af596d56e68
+    symbol: &ae239a4631d AQWALISParser.parse_damping_table
+    line: 239
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: caller
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: 'no'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L239-L297'
+    delegates_to: *ab78774e85a
+    body_sha256: 9dc5635a47eed656f7227dfb4b8dd9de2cb59edb0401fc90a00a7d3034a4bf34
+  - path: *af596d56e68
+    symbol: &a890ff4de56 AQWALISParser.parse_rao_table
+    line: 299
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: 'yes'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L299-L466'
+    body_sha256: 38fd0e01c1180f3b3fbc02959dc3312e69e5331e490939876e4a49802db19b5f
+  - path: *af596d56e68
+    symbol: AQWALISParser.parse_all
+    line: 474
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: wrapper
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L474-L574'
+    delegates_to:
+    - {path: *af596d56e68, symbol: *a15b452ea9d}
+    - {path: *af596d56e68, symbol: *aa72ac7dfc8}
+    - {path: *af596d56e68, symbol: *ae239a4631d}
+    - {path: *af596d56e68, symbol: *a890ff4de56}
+    body_sha256: c4067f50da3792a7c8e6e32e91b77d9d7c412edf51068472b62a3eadd897b017
+  - path: *af596d56e68
+    symbol: parse_aqwa_lis_file
+    line: 632
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L632-L660'
+    body_sha256: 1b32d99d3c2f440fb905eafc1723b52a174c70017da813cf285942aab189587a
+  - path: *af596d56e68
+    symbol: extract_aqwa_frequencies
+    line: 663
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L663-L666'
+    body_sha256: 5ea9e8494ef6620b67e550c52c07279e1420f945aabe5409c594c0cea9146f31
+  - path: *af596d56e68
+    symbol: extract_aqwa_headings
+    line: 669
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L669-L672'
+    body_sha256: 43383da7903fe3880204740b1b6514b8bc15244e1129f72b7bfb0abf0137de81
+  - path: *af596d56e68
+    symbol: extract_aqwa_added_mass
+    line: 675
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L675-L678'
+    body_sha256: bdad8a764edd00b09ada04620b90a931c4d83202ab434b3b759cd9aed60eec8a
+  - path: *af596d56e68
+    symbol: extract_aqwa_damping
+    line: 681
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L681-L684'
+    body_sha256: 594244bdd7e57f2139d08d286e893b381ad8b361cdba42d42e12b0101afab854
+  - path: *af596d56e68
+    symbol: extract_aqwa_raos
+    line: 687
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L687-L690'
+    body_sha256: f4f7658fac79192a642b68900c4a22b33c62b242b0f20dde8c9dd7f72b487cba
+  - path: &aa0ce050d00 src/digitalmodel/hydrodynamics/diffraction/aqwa_result_extractor.py
+    symbol: &a0078e154ab AQWAResultExtractor.extract
+    line: 51
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a37c5301771
+    file_sha256: b99a35b9c171a132d34f5ef6ef63ae01eda0266f6526da7704c7430f330f88cc
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_result_extractor.py:L51-L115'
+    body_sha256: c9445ffcaee8c5482ed1a53eec924d9193481971b8d856503d1c9d1b6fad19f7
+  - path: &ac38e8cfa4f src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
+    symbol: AQWARunner._capture_lis_file
+    line: 940
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *a37c5301771
+    file_sha256: ac46538ac79ce730fc6187d32fc5656fecdd61c6b705e2ef33a458beb2098102
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py:L940-L975'
+    body_sha256: 9e2cbe9489a31c0107595da1e30983047ab93661ac3ed8ac48942299d75e666e
+  - path: &ae259dd3d76 src/digitalmodel/hydrodynamics/diffraction/cli.py
+    symbol: convert_aqwa
+    line: 126
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 99b1facef47874d76b632dab33bbff6a52c767b6ff4774afcfdd65d39e62ec61
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/cli.py:L126-L236'
+    body_sha256: 6af387ae2eff6349b9b0b707cb0fc6b00734ed47510c33e1251c6151eaaa7248
+  - path: *a055babb2be
+    symbol: create_parser
+    line: 15
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: c9eead71d35310ba3fc7e3a560fa94c9eb2d9e8666de3ddd1400c4eb3d9d5382
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/diffraction/diffraction_cli.py:L15-L111'}
+    body_sha256: 70b649d13e38c57e441204d8487631eca979ade29abda35a827fef1626074fc7
+  - path: *a2af64b638a
+    symbol: OrcaFlexExporter.export_raos_csv
+    line: 282
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: e417bbf4a158dc30df78093496f8839f0f38793ada9181d0b5dda2d2fe44cb66
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/orcaflex_exporter.py:L282-L339'
+    body_sha256: 3448997141f0857c92dc43d4677d1d5abf25375c49bfc8ebd13434edc3fd415d
+  - path: *a2af64b638a
+    symbol: OrcaFlexExporter._write_rao_sheet
+    line: 550
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: e417bbf4a158dc30df78093496f8839f0f38793ada9181d0b5dda2d2fe44cb66
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/orcaflex_exporter.py:L550-L574'
+    body_sha256: 604e984d753ffaf1e5e372a797d5a7c59e203bee273752d1bfc4617f65d7124c
+  - path: *a2af64b638a
+    symbol: OrcaFlexExporter._write_discretization_sheet
+    line: 615
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: e417bbf4a158dc30df78093496f8839f0f38793ada9181d0b5dda2d2fe44cb66
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/orcaflex_exporter.py:L615-L633'
+    body_sha256: 2e18ba470c2fddbdf9686559cf437bc94662b023961b393bea01d4918a0591fe
+  - path: *a4e85618e81
+    symbol: *a527eb3952b
+    line: 655
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *a37c5301771
+    file_sha256: b0e0ece87d0631e03f285b76da14ddc24c80f98306111235a2668759d4e5ff44
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py:L655-L726'
+    body_sha256: 367e6aba56af2f4c2a977082a5f35eb571d003f5fabb217d343e02b86ac5b95c
+  - path: *a4e85618e81
+    symbol: OrcaWaveRunner._read_live_attrs
+    line: 824
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a968cdae6e9
+    relation: independent
+    module: *a37c5301771
+    file_sha256: b0e0ece87d0631e03f285b76da14ddc24c80f98306111235a2668759d4e5ff44
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py:L824-L837'
+    body_sha256: a06eeca88a2477f81ae792333d1e18281bd51746e048ec45b5c48310c379b6bb
+  - path: *a4e85618e81
+    symbol: OrcaWaveRunner._build_results_from_object
+    line: 839
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: *a37c5301771
+    file_sha256: b0e0ece87d0631e03f285b76da14ddc24c80f98306111235a2668759d4e5ff44
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py:L839-L979'
+    body_sha256: b0c8652364f815959a1bd06a68a945fbba8b66d85dde702e95fc4755ea70508e
+  - path: src/digitalmodel/hydrodynamics/diffraction/orcawave_test_utilities.py
+    symbol: MockDataGenerator.create_mock_vessel
+    line: 301
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 6c2cff9bef1e8cbac1880701a5a10c5883a716313f49f2d6559d7dc7d6ac804d
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/diffraction/orcawave_test_utilities.py:L301-L417'}
+    body_sha256: 70db9eef2c53ab3eb0161118c54e335ef5ac112406c44481325b53be0d80e125
+  - path: &a1998cdeb22 src/digitalmodel/hydrodynamics/diffraction/orcawave_to_orcaflex.py
+    symbol: &a641f5cccfd convert_orcawave_xlsx_to_orcaflex
+    line: 293
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 2606c37ac596b5bb0782528f73b3a339658cea70eab12c63abe9e420682a1d8a
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/orcawave_to_orcaflex.py:L293-L347'
+    delegates_to:
+    - {path: &a093e965986 src/digitalmodel/hydrodynamics/hull_library/rao_extractor.py, symbol: &abaf456846e xlsx_to_hydro_coefficients}
+    - &a3283a0a8f0 {path: *a093e965986, symbol: xlsx_to_rao_data}
+    body_sha256: b0ccfd9d762f575e916038fe1d9e966ee7c934454b18c88f3b17ab0434e55965
+  - path: *a1998cdeb22
+    symbol:
+    line: 372
+    kind: script
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 2606c37ac596b5bb0782528f73b3a339658cea70eab12c63abe9e420682a1d8a
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/diffraction/orcawave_to_orcaflex.py:L372-L383'}
+  - path: &aa9a21fb46e src/digitalmodel/hydrodynamics/diffraction/polars_exporter.py
+    symbol: PolarsExporter.export_all_csv
+    line: 111
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 5cccc00e9eabc0467b9c387bb430e71cb8a53d122a2cd8158b7e02729edd8f78
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/diffraction/polars_exporter.py:L111-L116'}
+    body_sha256: b96f2a12b820c713fd4d4bbcf5096d8ac5197d1751bd410b69f741cbeb61b30a
+  - path: *aa9a21fb46e
+    symbol: PolarsExporter._build_rao_records
+    line: 122
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 5cccc00e9eabc0467b9c387bb430e71cb8a53d122a2cd8158b7e02729edd8f78
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/diffraction/polars_exporter.py:L122-L143'}
+    body_sha256: 600c5a875aceed2691370ceb778a959daab10c37a337d78b59400adb27782bed
+  - path: src/digitalmodel/hydrodynamics/diffraction/report_generator.py
+    symbol:
+    line: 56
+    kind: script
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: *a37c5301771
+    file_sha256: b665fe524916aab8b2754bba8d12b8a7443a526fd57b0efed830c3f86c259463
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/diffraction/report_generator.py:L56-L691'}
+  - path: &ab05e19d1ed src/digitalmodel/hydrodynamics/diffraction/reverse_parsers.py
+    symbol: OrcaWaveInputParser.parse
+    line: 480
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 3211b70bd222ce5d03168aeab3d3a7596206e2c780d791bab020f246053ee42b
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/reverse_parsers.py:L480-L543'
+    body_sha256: c813ae3df2fce2c1ad9049c148b69c43e140820feab2feff55f31152a4b43907
+  - path: &a060ce4b856 src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py
+    symbol: OrcaWaveConverter._extract_rao_data
+    line: 150
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: caller
+    module: *a37c5301771
+    file_sha256: 262df9c8e446607211f07368bc9b8c5ded8d5a66b82505e27ed00e890c2f1b4c
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L150-L174'
+    delegates_to:
+    - {path: &a26f687154c src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_data_extraction.py, symbol: extract_all_rao_data}
+    body_sha256: 98937bfe8a4f16fcc5718b1de04c467f7718647c6c63e9280e3ec7a8138d5e13
+  - path: *a060ce4b856
+    symbol: OrcaWaveConverter._build_rao_set
+    line: 212
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 262df9c8e446607211f07368bc9b8c5ded8d5a66b82505e27ed00e890c2f1b4c
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L212-L268'
+    body_sha256: b1871a3df9b3b35686fa38c582620744e30fccc3ded3fadd88c04f5991b96628
+  - path: *a060ce4b856
+    symbol: OrcaWaveConverter._build_added_mass_set
+    line: 270
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 262df9c8e446607211f07368bc9b8c5ded8d5a66b82505e27ed00e890c2f1b4c
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L270-L302'
+    body_sha256: 8c89badbbf18b1090859fd20e5eef099f7ebabda37911a839e7ca4cadab3a47c
+  - path: *a060ce4b856
+    symbol: OrcaWaveConverter._build_damping_set
+    line: 304
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 262df9c8e446607211f07368bc9b8c5ded8d5a66b82505e27ed00e890c2f1b4c
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L304-L336'
+    body_sha256: e3c4b736499b3558e7fdaae8510189d96286137da1b04179f770829bae5288f3
+  - path: *a26f687154c
+    symbol: OrcaWaveDataExtractor.extract_rao_frequencies
+    line: 46
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: ee88f5979058884fa10d6df878a98491ade0bdf0e83a89a5331dc482746de158
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_data_extraction.py:L46-L77'
+    body_sha256: 5860b5c38fe2d2d6be54eeab3fc9c244c95e7f3c3524f9e1ef29d4adfe92582d
+  - path: *a26f687154c
+    symbol: OrcaWaveDataExtractor.extract_rao_headings
+    line: 79
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: *a37c5301771
+    file_sha256: ee88f5979058884fa10d6df878a98491ade0bdf0e83a89a5331dc482746de158
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_data_extraction.py:L79-L105'
+    body_sha256: 3ea0305a8bd78f08953add372eda60e29782a9049d458d2434a14f21c370290c
+  - path: *a26f687154c
+    symbol: extract_all_rao_data
+    line: 380
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: *a37c5301771
+    file_sha256: ee88f5979058884fa10d6df878a98491ade0bdf0e83a89a5331dc482746de158
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_data_extraction.py:L380-L408'
+    body_sha256: caba0cb4d60c277cb557569ae8a6dffc5cffa89b87c9a74a1b777a0cd7682324
+  - path: &ab9b0ace995 src/digitalmodel/hydrodynamics/diffraction/wamit_reference_loader.py
+    symbol: WamitReferenceLoader.from_owd
+    line: 84
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a968cdae6e9
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 5f06e69b25e2d53ee87376eaeb9a6cae47f6f36e40f238a30ef16d408d0d03ab
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/wamit_reference_loader.py:L84-L185'
+    body_sha256: 1586732cef5883f3675bd60e2ede0c5577a8614d417c76eb44121ba01014f99e
+  - path: *ab9b0ace995
+    symbol: &a7fc3a6816c WamitReferenceLoader.from_yaml
+    line: 187
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 5f06e69b25e2d53ee87376eaeb9a6cae47f6f36e40f238a30ef16d408d0d03ab
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/wamit_reference_loader.py:L187-L325'
+    body_sha256: 25ed589f253178ee840d4905182377f2cf0220fef4736a8d72e77496a2072fc8
+  - path: *ab9b0ace995
+    symbol: WamitReferenceLoader._build_results
+    line: 429
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 5f06e69b25e2d53ee87376eaeb9a6cae47f6f36e40f238a30ef16d408d0d03ab
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/wamit_reference_loader.py:L429-L581'
+    body_sha256: 5e224bdd4d65ebfcd67970ab71777d4a4f6d3dc38893b8bfdbbef3151c3259f1
+irregular-frequency-treatment.5: |
+  - path: &a655c3f9f03 src/digitalmodel/hydrodynamics/diffraction/aqwa_backend.py
+    symbol: &a516e2d3534 AQWABackend._build_options
+    line: 526
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a3c0cecf927
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 010e5f0d5f765965d6e2be27e9b6f92d862e34794f4628638f5d956f33436e4c
+    body_sha256: 58ed82d18b3aca29711261909b934312adf950b5c47139f7c53882e3813ba840
+  - path: *a655c3f9f03
+    symbol: AQWABackend.build_deck2
+    line: 633
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a1913a0a2f4
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 010e5f0d5f765965d6e2be27e9b6f92d862e34794f4628638f5d956f33436e4c
+    body_sha256: d2900ef908826a60e51d597b4b3f7b49837d75182fdd1aa449724dd1b7bab1c4
+  - path: *a2a48750ade
+    symbol: SolverOptions._migrate_irregular_frequency_fields
+    line: 732
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a1913a0a2f4
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 732bcd83cb71e406f30409df9f9b730c1e51612a5f4b81f7cb33aff5e0d46b4e
+    body_sha256: fd279e9343cb99774d534c5b1564fec3ffc66a58147ec7c6ed7a552871e0c579
+  - path: *a2a48750ade
+    symbol: ControlSurfaceSpec.check_control_surface_defined
+    line: 1133
+    kind: function
+    what: *a1df6f6ab14
+    signals: &af478a817c4 [*a0c0cbd0270]
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 732bcd83cb71e406f30409df9f9b730c1e51612a5f4b81f7cb33aff5e0d46b4e
+    body_sha256: 46a53246d993e4ced57a415cfd88557f28aab28205703c7205d2f8f0bbf5471a
+  - path: *a2a48750ade
+    symbol: BodySpec.resolve_control_surface
+    line: 1234
+    kind: function
+    what: *a1df6f6ab14
+    signals: *af478a817c4
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 732bcd83cb71e406f30409df9f9b730c1e51612a5f4b81f7cb33aff5e0d46b4e
+    body_sha256: 68adb4277b0fab7e13084f33f83505b23cca4a2952d2fb36ea6006fe85e67ab9
+  - path: &a9f9c0e6586 src/digitalmodel/hydrodynamics/diffraction/mesh_orientation.py
+    symbol: _refuse_if_unreliable
+    line: 461
+    kind: function
+    what: *a1df6f6ab14
+    signals: *adbecefad1d
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 457fa9fc6e724ff20d166b864e4572a4a6b2b18af00d661559bbcbae9c74b4da
+    body_sha256: 3130df7f15fef81cc450581f4c915cfe8f2bdbb3c7cba3bc3e230b660f9bb7c1
+  - path: *a9f9c0e6586
+    symbol: repair_gdf_text
+    line: 546
+    kind: function
+    what: *a1df6f6ab14
+    signals: *adbecefad1d
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 457fa9fc6e724ff20d166b864e4572a4a6b2b18af00d661559bbcbae9c74b4da
+    delegates_to:
+    - {path: *a9f9c0e6586, symbol: _refuse_if_unreliable}
+    body_sha256: 76067a5e1e1018a3b7be0527694a2c0e221a2a2ec9db2a0081e890540acd325c
+  - path: &a81c266e8ec src/digitalmodel/hydrodynamics/diffraction/mesh_packaging.py
+    symbol: &ac23f89ccc3 _slot_passthrough_extensions
+    line: 64
+    kind: function
+    what: *a1df6f6ab14
+    signals: *af478a817c4
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 5f383ee972987895adbcbd0066cee81c62304f4e43dba3ac3e561790e56bda86
+    body_sha256: cab5849a4cf6c926cd3def00fbd48ea9de51102d8a72d6cec8362c5cb7174339
+  - path: *a81c266e8ec
+    symbol: _iter_mesh_slots
+    line: 71
+    kind: function
+    what: *a1df6f6ab14
+    signals: *adbecefad1d
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 5f383ee972987895adbcbd0066cee81c62304f4e43dba3ac3e561790e56bda86
+    body_sha256: 04ba8fa70e186f87dcc929948a7de3e6dcd719b9dcf22f2d137f973e83ee186a
+  - path: *a81c266e8ec
+    symbol: _check_supported_formats
+    line: 130
+    kind: function
+    what: *a1df6f6ab14
+    signals: *af478a817c4
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 5f383ee972987895adbcbd0066cee81c62304f4e43dba3ac3e561790e56bda86
+    delegates_to:
+    - {path: *a81c266e8ec, symbol: _iter_mesh_slots}
+    - {path: *a81c266e8ec, symbol: *ac23f89ccc3}
+    body_sha256: 25aae557eeabe1a5e10da99a711e34e6c10992fc6c94c3c9b93ca18d76ff8456
+  - path: *a913b0f3014
+    symbol: _build_body_dict
+    line: 320
+    kind: function
+    what: *a1df6f6ab14
+    signals: *adbecefad1d
+    relation: independent
+    module: *a37c5301771
+    file_sha256: f5fb830d9ffbec56c85613ec2ad6a342efabd23cbaa58feab165438942b5c7dd
+    body_sha256: e23301cb12de9a2a6c20f245057e0e63853efc889d911732252c0fff000ca350
+  - path: *a913b0f3014
+    symbol: _build_general_section
+    line: 499
+    kind: function
+    what: *a1df6f6ab14
+    signals: *adbecefad1d
+    relation: independent
+    module: *a37c5301771
+    file_sha256: f5fb830d9ffbec56c85613ec2ad6a342efabd23cbaa58feab165438942b5c7dd
+    body_sha256: a09bbbfa45b31e1cdb32fd30c693334753272e93d924a3ed344068707bb7b912
+  - path: *ab05e19d1ed
+    symbol: &ae6bc14df74 AQWAInputParser._parse_solver_options
+    line: 192
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a3c0cecf927
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 3211b70bd222ce5d03168aeab3d3a7596206e2c780d791bab020f246053ee42b
+    body_sha256: cc4f27b5d45d93a98c2ed7da6175505a5ddc0d8a41305bb84a2123fb57b7921c
+  - path: *ab05e19d1ed
+    symbol: OrcaWaveInputParser._parse_solver_options
+    line: 632
+    kind: function
+    what: *a1df6f6ab14
+    signals: *a3c0cecf927
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 3211b70bd222ce5d03168aeab3d3a7596206e2c780d791bab020f246053ee42b
+    body_sha256: 2c39eb8b6d12a2d49ad7ed6649338c6ce8854292515529bea47d448302f8de6b
+external-solver-batch-run-stacks.5: |
+  - path: &a9d6a95c19f src/digitalmodel/hydrodynamics/diffraction/aqwa_batch_runner.py
+    symbol: &a4170351eaa AQWABatchRunner._run_parallel
+    line: 158
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a53b704c3ea
+    relation: independent
+    module: *a37c5301771
+    file_sha256: d65fe651fdfb3cbf2f8872a928e643edccc48fba1848c189666c02c002549408
+    body_sha256: 57545e6643c82a917666e71241b2de9b3e57688ccd118d0490b1784f0689a1df
+  - path: *a9d6a95c19f
+    symbol: &a3ca5bab168 AQWABatchRunner._process_single_job
+    line: 171
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *a37c5301771
+    file_sha256: d65fe651fdfb3cbf2f8872a928e643edccc48fba1848c189666c02c002549408
+    body_sha256: 2c7677bce1ded40e7115a7c5e567e5c6f31dc56a4dd7bbddcc1eb4a79959412e
+  - path: &a8cf3eb3548 src/digitalmodel/hydrodynamics/diffraction/orcawave_batch_runner.py
+    symbol: OrcaWaveBatchRunner._process_single_job
+    line: 171
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *a37c5301771
+    file_sha256: df0e41692e3335058a6556c92c604df7ae74a62bf9c936926cab8f639e83b92c
+    body_sha256: 23789deedc854f1b56e92aee05768220aa71a2c545fd85103d8c157235e7567f
+  - path: src/digitalmodel/hydrodynamics/diffraction/workflow.py
+    symbol: DiffractionWorkflow.router
+    line: 45
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: *a37c5301771
+    file_sha256: bb451f809f02b27b1d398e02e457a823274116e9a0682acc71d881700a5983bc
+    body_sha256: ccef4204c23a46d5f4339a779bf3fedd140c54aa52cd79c87b29598bfd91b74f
+linear-wave-kinematics.0: |
+  - path: &aa5d64d2293 src/digitalmodel/hydrodynamics/diffraction/analytical_cylinder.py
+    symbol: wavenumbers
+    line: 123
+    kind: function
+    what: &ad7ee0c6640 Evaluates wave number or orbital-velocity transfer from the dispersion relation.
+    signals: &aff1185f302 [*a397a0b8005, *a1fbc2b2cbd]
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 423771975136c089107c82bf09b07b589f36b5dd3caeaba8863869cf7a08a6ca
+    body_sha256: 8159a5e534b1d0f5ade8b9c7eaa5c9bc9f4ae92942feb2c8a5f3c0882c455097
+  - path: *aa5d64d2293
+    symbol: wavenumbers.propagating
+    line: 139
+    kind: function
+    what: *ad7ee0c6640
+    signals: [*a397a0b8005]
+    relation: independent
+    module: *a37c5301771
+    file_sha256: 423771975136c089107c82bf09b07b589f36b5dd3caeaba8863869cf7a08a6ca
+    body_sha256: 2fbad9c69d52b41ef6729f9423bf194101ae8a7887957676a1a43800341d4a9d
+rejected_candidates.97: |
+  - path: src/digitalmodel/hydrodynamics/diffraction/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: *a655c3f9f03
+    symbol: AQWABackend.generate_single
+    line: 198
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a655c3f9f03
+    symbol: AQWABackend.generate_modular
+    line: 240
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a655c3f9f03
+    symbol: AQWABackend._workbench_header
+    line: 295
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a655c3f9f03
+    symbol: AQWABackend._make_filename
+    line: 328
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a655c3f9f03
+    symbol: AQWABackend._resolve_mesh_path
+    line: 334
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a655c3f9f03
+    symbol: AQWABackend._load_mesh
+    line: 343
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a655c3f9f03
+    symbol: AQWABackend._parse_gdf
+    line: 476
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a655c3f9f03
+    symbol: AQWABackend.build_deck0
+    line: 493
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a655c3f9f03
+    symbol: *a516e2d3534
+    line: 526
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a655c3f9f03
+    symbol: AQWABackend._build_ah1_option
+    line: 537
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a655c3f9f03
+    symbol: AQWABackend.build_deck2
+    line: 633
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a655c3f9f03
+    symbol: AQWABackend.build_deck5
+    line: 818
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a655c3f9f03
+    symbol: AQWABackend.build_deck6
+    line: 953
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a9d6a95c19f
+    symbol: AQWABatchConfig
+    line: 75
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a9d6a95c19f
+    symbol: AQWABatchConfig.from_yaml
+    line: 87
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *a9d6a95c19f
+    symbol: AQWABatchJobResult
+    line: 101
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a9d6a95c19f
+    symbol: AQWABatchReport
+    line: 116
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a9d6a95c19f
+    symbol: AQWABatchRunner.run
+    line: 142
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a9d6a95c19f
+    symbol: AQWABatchRunner._run_sequential
+    line: 152
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a9d6a95c19f
+    symbol: *a4170351eaa
+    line: 158
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *a9d6a95c19f
+    symbol: *a3ca5bab168
+    line: 171
+    reason: *a0957e52299
+    families: *acfbf4d8720
+  - path: *a9d6a95c19f
+    symbol: AQWABatchRunner._run_solver
+    line: 230
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a9d6a95c19f
+    symbol: AQWABatchRunner._extract_results
+    line: 240
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a9d6a95c19f
+    symbol: AQWABatchRunner._validate_results
+    line: 270
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *a9d6a95c19f
+    symbol: AQWABatchRunner._build_report
+    line: 312
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a9d6a95c19f
+    symbol: AQWABatchRunner.export_report
+    line: 339
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a9d6a95c19f
+    symbol: run_aqwa_batch
+    line: 371
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a9d6a95c19f
+    symbol: run_aqwa_batch_from_specs
+    line: 378
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a7492f6ee8b
+    symbol: AQWAConverter.__init__
+    line: 71
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a7492f6ee8b
+    symbol: AQWAConverter.convert_to_unified_schema
+    line: 153
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a7492f6ee8b
+    symbol: *a68a40f9091
+    line: 240
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a7492f6ee8b
+    symbol: *a932db7b5f2
+    line: 313
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a7492f6ee8b
+    symbol: *ab1eb1ba66f
+    line: 351
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a7492f6ee8b
+    symbol: *a99e3430df6
+    line: 385
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a7492f6ee8b
+    symbol: *a7697964d46
+    line: 439
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a7492f6ee8b
+    symbol: *ae45d0182cb
+    line: 482
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a7492f6ee8b
+    symbol: convert_aqwa_results
+    line: 547
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: &a3c32e7066b src/digitalmodel/hydrodynamics/diffraction/aqwa_deck_basis.py
+    symbol: AqwaBasis.describe
+    line: 87
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a3c32e7066b
+    symbol: read_aqwa_basis
+    line: 322
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a3c32e7066b
+    symbol: read_aqwa_basis
+    line: 322
+    reason: *a3f2430ac9e
+    families: [*a453a1f09d6]
+  - path: *af596d56e68
+    symbol: AQWALISParser.__init__
+    line: 34
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *af596d56e68
+    symbol: AQWALISParser.parse_all
+    line: 474
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *af596d56e68
+    symbol: parse_aqwa_lis_file
+    line: 632
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *af596d56e68
+    symbol: extract_aqwa_frequencies
+    line: 663
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *af596d56e68
+    symbol: extract_aqwa_headings
+    line: 669
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *af596d56e68
+    symbol: extract_aqwa_added_mass
+    line: 675
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *af596d56e68
+    symbol: extract_aqwa_damping
+    line: 681
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *af596d56e68
+    symbol: extract_aqwa_raos
+    line: 687
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *aa0ce050d00
+    symbol: *a0078e154ab
+    line: 51
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *ac38e8cfa4f
+    symbol: AQWARunConfig
+    line: 98
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac38e8cfa4f
+    symbol: AQWARunResult
+    line: 187
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner.__init__
+    line: 287
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner.run
+    line: 302
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner.prepare
+    line: 339
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner.execute
+    line: 394
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._extract_and_validate
+    line: 541
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._run_validation
+    line: 584
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._apply_strict_mode
+    line: 615
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._mark_validation_skipped
+    line: 642
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._detect_executable
+    line: 656
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._copy_mesh_files
+    line: 748
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._invoke_solver
+    line: 814
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._detect_aqwa_error
+    line: 883
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._derive_spec_name
+    line: 994
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ac38e8cfa4f
+    symbol: run_aqwa
+    line: 1010
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: &a4a4243e3a0 src/digitalmodel/hydrodynamics/diffraction/batch_processor.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a4a4243e3a0
+    symbol: BatchProcessor._process_aqwa
+    line: 206
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_input_comparison.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *a2462c16b7f
+    symbol: build_mesh_schematic_html
+    line: 27
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8
+  - path: *a2462c16b7f
+    symbol: _build_panel_mesh3d_html
+    line: 320
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8
+  - path: &a158b90ea30 src/digitalmodel/hydrodynamics/diffraction/benchmark_plotter.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: *a158b90ea30
+    symbol: BenchmarkPlotter.build_raw_rao_data_html
+    line: 208
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *ae259dd3d76
+    symbol: convert_aqwa
+    line: 126
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ae259dd3d76
+    symbol: run_aqwa_cmd
+    line: 1104
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ae259dd3d76
+    symbol: batch_aqwa_cmd
+    line: 1237
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: src/digitalmodel/hydrodynamics/diffraction/diagnostic_basis.py
+    symbol:
+    reason: *a3f2430ac9e
+    families: [*a7fa80f5c67]
+  - path: *a055babb2be
+    symbol: run_aqwa
+    line: 170
+    reason: *a0957e52299
+    families: *a4e9ab42df0
+  - path: *a2a48750ade
+    symbol: DiffractionSpec._validate_control_surface_method
+    line: 1316
+    families: [*a7fa80f5c67]
+    reason: *aa4e066eaf8
+  - path: src/digitalmodel/hydrodynamics/diffraction/multi_solver_comparator.py
+    symbol: MultiSolverComparator.compare_raos
+    line: 576
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a2af64b638a
+    symbol: &ae53e0c571f OrcaFlexExporter.export_summary_report
+    line: 458
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a2af64b638a
+    symbol: *ae53e0c571f
+    line: 458
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8
+  - path: *a8cf3eb3548
+    symbol: OrcaWaveBatchRunner._run_parallel
+    line: 158
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a8cf3eb3548
+    symbol: OrcaWaveBatchRunner._validate_results
+    line: 299
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *a8cf3eb3548
+    symbol: OrcaWaveBatchRunner.export_report
+    line: 368
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a1998cdeb22
+    symbol: *a641f5cccfd
+    line: 293
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_schemas.py
+    symbol: validate_rao_completeness
+    line: 534
+    reason: *a0957e52299
+    families: *a7af8fa6fee
+  - path: src/digitalmodel/hydrodynamics/diffraction/postprocess.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: &a7959e46f31 src/digitalmodel/hydrodynamics/diffraction/rao_plotter.py
+    symbol: RAOPlotter.plot_single_dof
+    line: 88
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: *a7959e46f31
+    symbol: RAOPlotter._add_dof_traces
+    line: 232
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: src/digitalmodel/hydrodynamics/diffraction/report_builders_responses.py
+    symbol: _build_load_raos_html
+    line: 55
+    reason: *a3f2430ac9e
+    families: *af82562913d
+  - path: *ab05e19d1ed
+    symbol: AQWAInputParser.parse
+    line: 82
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ab05e19d1ed
+    symbol: AQWAInputParser._read_decks
+    line: 144
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *ab05e19d1ed
+    symbol: AQWAInputParser._parse_vessel_name
+    line: 184
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *ab05e19d1ed
+    symbol: *ae6bc14df74
+    line: 192
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *ab05e19d1ed
+    symbol: AQWAInputParser._parse_environment
+    line: 217
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a26f687154c
+    symbol: OrcaWaveDataExtractor.validate_data_consistency
+    line: 333
+    families: [*a453a1f09d6]
+    reason: *aa4e066eaf8
+  - path: src/digitalmodel/hydrodynamics/diffraction/solver/report_extractors.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: *ab9b0ace995
+    symbol: *a7fc3a6816c
+    line: 187
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+rejected_candidates.342: |
+  - path: *a2af64b638a
+    symbol: OrcaFlexExporter
+    line: 121
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.386: |
+  - path: *a655c3f9f03
+    symbol: AQWABackend
+    line: 166
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a655c3f9f03
+    symbol: AQWABackend._expand_headings_for_aqwa
+    line: 923
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a9d6a95c19f
+    symbol: AQWAExecutionMode
+    line: 50
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a9d6a95c19f
+    symbol: AQWABatchJobConfig
+    line: 60
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a9d6a95c19f
+    symbol: AQWABatchRunner
+    line: 136
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a7492f6ee8b
+    symbol: _check_rao_data
+    line: 35
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a7492f6ee8b
+    symbol: AQWAConverter
+    line: 68
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a3c32e7066b
+    symbol: AqwaBasis
+    line: 43
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_deck_check.py
+    symbol: parse_listing_with_deck
+    line: 124
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af596d56e68
+    symbol: AQWALISParser
+    line: 27
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa0ce050d00
+    symbol: AQWAExtractionResult
+    line: 27
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa0ce050d00
+    symbol: AQWAResultExtractor
+    line: 40
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac38e8cfa4f
+    symbol: AQWARunStatus
+    line: 81
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner
+    line: 269
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_correlation.py
+    symbol: build_raw_rao_data_html
+    line: 327
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/external_matrix_contract.py
+    symbol: validate_aqwa_matrix_axes
+    line: 62
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/input_consistency.py
+    symbol: _aqwa_meshes
+    line: 46
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/input_consistency.py
+    symbol: _aqwa
+    line: 77
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2af64b638a
+    symbol: _native_rao_tables
+    line: 48
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a1998cdeb22
+    symbol: rao_data_to_diffraction_results
+    line: 73
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_schemas.py
+    symbol: HydrodynamicMatrix
+    line: 245
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab05e19d1ed
+    symbol: AQWAInputParser
+    line: 67
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/wamit_files.py
+    symbol: WamitData
+    line: 117
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/wamit_files.py
+    symbol: read_wamit_file
+    line: 409
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/wamit_files.py
+    symbol: read_wamit
+    line: 448
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/wamit_files.py
+    symbol: write_wamit
+    line: 535
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/wamit_files.py
+    symbol: from_capytaine
+    line: 731
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab9b0ace995
+    symbol: WamitReferenceLoader
+    line: 71
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab9b0ace995
+    symbol: WamitReferenceLoader._redimensionalize_wamit
+    line: 327
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.574: |
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._validate_mesh_references
+    line: 785
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_abscissa.py
+    symbol: _validated_abscissa
+    line: 320
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_verdict.py
+    symbol: _invalid_correlation_reason
+    line: 128
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ae259dd3d76
+    symbol: _echo_validation_block
+    line: 67
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ae259dd3d76
+    symbol: mesh_validate
+    line: 602
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ae259dd3d76
+    symbol: validate_spec
+    line: 647
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/deck_validation.py
+    symbol: validate_mesh
+    line: 30
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/diffraction_scorer.py
+    symbol: validate_result
+    line: 200
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/external_matrix_contract.py
+    symbol: validate_aqwa_matrix_axes
+    line: 62
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/gmsh_mesh_builder.py
+    symbol: GmshMeshSpec.validate_geometry_type
+    line: 215
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/gmsh_mesh_builder.py
+    symbol: GmshMeshSpec.validate_for_geometry
+    line: 224
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: VesselGeometry.validate_reference_point
+    line: 180
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: VesselInertia.validate_cog
+    line: 255
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: VesselInertia.validate_inertia_tensor
+    line: 265
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: VesselInertia.validate_rog
+    line: 299
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: EnvironmentSpec.validate_water_depth
+    line: 411
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: EnvironmentSpec.validate_water_density
+    line: 434
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: IrregularFrequencyMethod
+    line: 594
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: SolverOptions._validate_qtf_solve_type
+    line: 801
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: DampingLidSpec
+    line: 942
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: BodySpec._warn_control_surface_override
+    line: 1218
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/mesh_pipeline.py
+    symbol: MeshPipeline.validate
+    line: 243
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/mesh_preflight.py
+    symbol: validate_symmetry
+    line: 160
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/multi_solver_comparator.py
+    symbol: MultiSolverComparator._validate_inputs
+    line: 284
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/multi_solver_comparator.py
+    symbol: MultiSolverComparator._validate_matrix_units
+    line: 297
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/multi_solver_comparator.py
+    symbol: MultiSolverComparator._invalid_abscissa_stats
+    line: 558
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a913b0f3014
+    symbol: _build_damping_lid_section
+    line: 728
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4e85618e81
+    symbol: OrcaWaveRunner._run_validation
+    line: 730
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4e85618e81
+    symbol: OrcaWaveRunner._mark_validation_skipped
+    line: 1018
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4e85618e81
+    symbol: OrcaWaveRunner._validate_mesh_references
+    line: 1086
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_schemas.py
+    symbol: validate_matrix_set
+    line: 581
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_schemas.py
+    symbol: validate_diffraction_results
+    line: 621
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator
+    line: 40
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator.run_all_validations
+    line: 58
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator._validate_equilibrium
+    line: 131
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator._validate_data_integrity
+    line: 161
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator._validate_physical_validity
+    line: 232
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator._validate_ranges
+    line: 291
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator._validate_frequency_coverage
+    line: 335
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator._validate_heading_coverage
+    line: 381
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator._validate_resonance
+    line: 421
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator._validate_symmetry
+    line: 460
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: OutputValidator._print_validation_summary
+    line: 521
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
+    symbol: validate_results
+    line: 563
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
+    symbol: BenchmarkLid
+    line: 63
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
+    symbol: BenchmarkInput.validate_grid
+    line: 125
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/report_generator.py
+    symbol: _build_validation_sanity_html
+    line: 101
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/report_generator.py
+    symbol: _sec_validation
+    line: 371
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/roll_damping.py
+    symbol: _validate_table
+    line: 215
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a26f687154c
+    symbol: OrcaWaveDataExtractor.validate_data_consistency
+    line: 333
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/spec_converter.py
+    symbol: SpecConverter.validate
+    line: 212
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/spec_converter.py
+    symbol: SpecConverter._validate_mesh_files
+    line: 254
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/validation_runner.py
+    symbol: ValidationOutcome
+    line: 69
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/validation_runner.py
+    symbol: run_validation
+    line: 118
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/wamit_l00_validation.py
+    symbol: CaseValidation
+    line: 98
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/wamit_l00_validation.py
+    symbol: run_l00_validation
+    line: 316
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab9b0ace995
+    symbol: _validate_matrix_entries
+    line: 606
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.798: |
+  - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_deck_writer.py
+    symbol: write_ocimf_blocks
+    line: 124
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/geometry_quality.py
+    symbol: _panel_cycle
+    line: 86
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1067: |
+  - path: src/digitalmodel/hydrodynamics/diffraction/__init__.py
+    symbol: _resolve_solver_names
+    line: 209
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/__init__.py
+    symbol: _resolve_test_utilities
+    line: 217
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa5d64d2293
+    symbol: _solve
+    line: 207
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a655c3f9f03
+    symbol: AQWABackend
+    line: 166
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a655c3f9f03
+    symbol: AQWABackend._resolve_water_depth
+    line: 912
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a655c3f9f03
+    symbol: AQWABackend._expand_headings_for_aqwa
+    line: 923
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a9d6a95c19f
+    symbol: AQWAExecutionMode
+    line: 50
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a9d6a95c19f
+    symbol: AQWABatchJobConfig
+    line: 60
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a9d6a95c19f
+    symbol: AQWABatchRunner
+    line: 136
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a7492f6ee8b
+    symbol: AQWAConverter
+    line: 68
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a3c32e7066b
+    symbol: AqwaBasis
+    line: 43
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af596d56e68
+    symbol: AQWALISParser
+    line: 27
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa0ce050d00
+    symbol: AQWAExtractionResult
+    line: 27
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aa0ce050d00
+    symbol: AQWAResultExtractor
+    line: 40
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac38e8cfa4f
+    symbol: AQWARunStatus
+    line: 81
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner
+    line: 269
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac38e8cfa4f
+    symbol: AQWARunner._solver_command
+    line: 530
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_abscissa.py
+    symbol: OrderedSolverData
+    line: 111
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_abscissa.py
+    symbol: order_solver_data
+    line: 147
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_dof_tables.py
+    symbol: _build_solver_column_table
+    line: 77
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a158b90ea30
+    symbol: BenchmarkPlotter._add_solver_traces
+    line: 267
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a158b90ea30
+    symbol: BenchmarkPlotter._get_solver_style
+    line: 296
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_rao_helpers.py
+    symbol: get_solver_style
+    line: 32
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_rao_helpers.py
+    symbol: add_solver_traces
+    line: 125
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py
+    symbol: SolverType
+    line: 90
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py
+    symbol: BenchmarkRunner._generate_hydro_data_yaml._solver_grid
+    line: 371
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py
+    symbol: benchmark_solvers_cmd
+    line: 1137
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ae259dd3d76
+    symbol: _resolve_partial_spec
+    line: 704
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ae259dd3d76
+    symbol: resolve_cmd
+    line: 768
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/external_matrix_contract.py
+    symbol: validate_aqwa_matrix_axes
+    line: 62
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/input_consistency.py
+    symbol: _aqwa_meshes
+    line: 46
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/input_consistency.py
+    symbol: _aqwa
+    line: 77
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: SolverPrecision
+    line: 101
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: SolverOptions
+    line: 649
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: SolverOptions._validate_qtf_solve_type
+    line: 801
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: SolverOptions.resolved_qtf
+    line: 839
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2a48750ade
+    symbol: BodySpec.resolve_control_surface
+    line: 1234
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a81c266e8ec
+    symbol: resolve_mesh_path
+    line: 122
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/mesh_pipeline.py
+    symbol: MeshPipeline.prepare_for_solver
+    line: 191
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/multi_solver_comparator.py
+    symbol: MultiSolverComparator
+    line: 244
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2af64b638a
+    symbol: OrcaFlexExporter
+    line: 121
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a913b0f3014
+    symbol: _resolve_mesh_format
+    line: 70
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a913b0f3014
+    symbol: _effective_solve_type
+    line: 480
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a913b0f3014
+    symbol: _build_solver_section
+    line: 663
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a913b0f3014
+    symbol: _check_supported_solver_options
+    line: 678
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a8cf3eb3548
+    symbol: OrcaWaveBatchRunner._run_solver
+    line: 251
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/orcawave_doctor.py
+    symbol: _orcfxapi_info
+    line: 32
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4e85618e81
+    symbol: resolve_thread_count
+    line: 308
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4e85618e81
+    symbol: OrcaWaveRunner._solver_command
+    line: 632
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4e85618e81
+    symbol: OrcaWaveRunner._invoke_solver
+    line: 1113
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/resolver.py
+    symbol: ResolverInputs
+    line: 204
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/resolver.py
+    symbol: ResolverConfig
+    line: 216
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/resolver.py
+    symbol: resolve
+    line: 231
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/resolver.py
+    symbol: _resolve_geometry
+    line: 273
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/resolver.py
+    symbol: _resolve_environment
+    line: 329
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/resolver.py
+    symbol: _resolve_frequencies
+    line: 365
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/resolver.py
+    symbol: _resolve_headings
+    line: 391
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/resolver.py
+    symbol: _resolve_solver_options
+    line: 417
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/resolver.py
+    symbol: _resolve_inertia
+    line: 472
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab05e19d1ed
+    symbol: AQWAInputParser
+    line: 67
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab05e19d1ed
+    symbol: OrcaWaveInputParser._parse_solver_options
+    line: 632
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab05e19d1ed
+    symbol: OrcaWaveInputParser._reverse_solve_type
+    line: 909
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/solver/report_extractors.py
+    symbol: _orcfxapi
+    line: 68
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/solver/report_extractors.py
+    symbol: build_report_data_from_solver_results
+    line: 349
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/spec_author.py
+    symbol: intent_to_resolver_inputs
+    line: 276
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/wamit_l00_validation.py
+    symbol: batch_solve
+    line: 279
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/workflow.py
+    symbol: _solver_provenance
+    line: 20
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/workflow.py
+    symbol: DiffractionWorkflow._run_solver
+    line: 80
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/workflow.py
+    symbol: DiffractionWorkflow._resolve_spec_path
+    line: 204
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/workflow.py
+    symbol: DiffractionWorkflow._resolve_output_dir
+    line: 219
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1257: |
+  - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_ah1_parser.py
+    symbol: _parse_force_rao
+    line: 502
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/equilibrium_checks.py
+    symbol: check_force_balance
+    line: 71
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/mesh_preflight.py
+    symbol: buoyancy_preflight
+    line: 222
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2af64b638a
+    symbol: OrcaFlexExporter._mass_force_prefix
+    line: 646
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_schemas.py
+    symbol: HydrodynamicMatrix
+    line: 245
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
+    symbol: BuoyancyMismatchWarning
+    line: 59
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
+    symbol: buoyancy_check
+    line: 164
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/quality_gates.py
+    symbol: enforce_quality_gates
+    line: 410
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1386: |
+  - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_backend.py
+    symbol: AQWABackend._resolve_water_depth
+    line: 912
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_result_extractor.py
+    symbol: AQWAResultExtractor._extract_water_depth
+    line: 199
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
+    symbol: AQWARunner._spec_water_depth
+    line: 633
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/input_schemas.py
+    symbol: EnvironmentSpec.validate_water_depth
+    line: 411
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/long_wave_limits.py
+    symbol: wavenumber
+    line: 79
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/orcawave_backend.py
+    symbol: _water_depth_value
+    line: 223
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
+    symbol: OrcaWaveRunner._spec_water_depth
+    line: 1009
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/output_schemas.py
+    symbol: require_water_depth
+    line: 83
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/result_extractor.py
+    symbol: ResultExtractor._extract_water_depth
+    line: 136
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/wamit_files.py
+    symbol: WamitData.omegas
+    line: 175
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/diffraction/wamit_reference_loader.py
+    symbol: _parse_water_depth
+    line: 589
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

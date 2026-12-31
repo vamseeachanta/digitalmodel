@@ -1,0 +1,8 @@
+rejected_candidates.763: |
+  - path: src/digitalmodel/wind/gust_spectra_figures.py
+    symbol: spectrum_chart
+    line: 26
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

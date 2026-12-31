@@ -1,0 +1,22 @@
+rejected_candidates.1310: |
+  - path: src/digitalmodel/riser_database/flexible_jumper_cases.py
+    symbol: can_net_buoyancy_n
+    line: 290
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser_database/flexible_jumper_cases.py
+    symbol: tower_lines_submerged_weight_n
+    line: 304
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser_database/flexible_jumper_cases.py
+    symbol: submerged_weight_n_m
+    line: 478
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

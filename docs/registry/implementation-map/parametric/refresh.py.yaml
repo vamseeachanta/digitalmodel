@@ -1,0 +1,15 @@
+sn-curves-and-miner-damage.27: |
+  - path: &a3b64f2e118 src/digitalmodel/parametric/refresh.py
+    symbol:
+    line: 27
+    kind: script
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: parametric/refresh.py
+    file_sha256: aefa1248de2ff215ecba5c9ea232a66b112c471c4b7b76ded847c87d6abf221c
+rejected_candidates.133: |
+  - path: *a3b64f2e118
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013

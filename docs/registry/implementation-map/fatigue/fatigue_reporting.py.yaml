@@ -1,0 +1,33 @@
+sn-curves-and-miner-damage.13: |
+  - path: src/digitalmodel/fatigue/fatigue_reporting.py
+    symbol: _sec_fatigue_locations
+    line: 493
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: fatigue/fatigue_reporting.py
+    file_sha256: cae318f1ee479f187c02275404841d112ecc054e842ade5e87362d86e97f06de
+    body_sha256: 67cf9586e0d92b1e414ea8b4d6606aa1e2da48d431d235cfdf59788fa1a01a69
+rejected_candidates.914: |
+  - path: src/digitalmodel/fatigue/fatigue_reporting.py
+    symbol: FatigueCheckLocation._verdict_follows_utilisation
+    line: 94
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fatigue/fatigue_reporting.py
+    symbol: _utilisation_text
+    line: 128
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fatigue/fatigue_reporting.py
+    symbol: _max_utilisation
+    line: 132
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

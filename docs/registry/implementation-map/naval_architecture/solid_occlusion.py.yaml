@@ -1,0 +1,8 @@
+rejected_candidates.612: |
+  - path: src/digitalmodel/naval_architecture/solid_occlusion.py
+    symbol: SolidIndex
+    line: 97
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,31 @@
+rejected_candidates.218: |
+  - path: tests/test_aqwa.py
+    symbol: TestAqwaClass
+    line: 23
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/test_aqwa.py
+    symbol: TestAqwaRouter
+    line: 40
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/test_aqwa.py
+    symbol: TestGetCfgWithMasterData
+    line: 388
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/test_aqwa.py
+    symbol: TestAqwaEdgeCases
+    line: 553
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/test_aqwa.py
+    symbol: TestAqwaIntegration
+    line: 651
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: tests/test_aqwa.py
+    symbol: TestAqwaPerformance
+    line: 761
+    reason: *a0957e52299
+    families: *a4e9ab42df0

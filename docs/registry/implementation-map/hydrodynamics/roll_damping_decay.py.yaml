@@ -1,0 +1,8 @@
+rejected_candidates.803: |
+  - path: src/digitalmodel/hydrodynamics/roll_damping_decay.py
+    symbol: DecayCycle
+    line: 23
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

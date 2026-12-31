@@ -1,0 +1,15 @@
+rejected_candidates.232: |
+  - path: *a42fec96ce0
+    symbol:
+    reason: *a0957e52299
+    families: [*a07dc977c19]
+  - path: *a42fec96ce0
+    symbol: TestLateralStability
+    line: 106
+    reason: *a0957e52299
+    families: [*a07dc977c19, *a39dabc73ba]
+  - path: *a42fec96ce0
+    symbol: TestVerticalStability
+    line: 183
+    reason: *a0957e52299
+    families: [*a07dc977c19]

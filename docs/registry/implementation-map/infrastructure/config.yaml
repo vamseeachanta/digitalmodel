@@ -1,0 +1,77 @@
+rejected_candidates.108: |
+  - path: src/digitalmodel/infrastructure/config/settings.py
+    symbol:
+    reason: *a060311478d
+    families: [*a71442a175b]
+rejected_candidates.584: |
+  - path: src/digitalmodel/infrastructure/config/framework.py
+    symbol: SchemaValidator
+    line: 111
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/config/framework.py
+    symbol: SchemaValidator.validate
+    line: 177
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/config/framework.py
+    symbol: ConfigManager.validate
+    line: 372
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/config/framework.py
+    symbol: ConfigManager.is_valid
+    line: 394
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/config/models.py
+    symbol: ConfigModel.mark_validated
+    line: 163
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/config/registry.py
+    symbol: ConfigValidationError
+    line: 48
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/config/registry.py
+    symbol: ConfigRegistry._validate_config
+    line: 448
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/config/settings.py
+    symbol: GlobalSettings.validate_optional_path
+    line: 204
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1081: |
+  - path: src/digitalmodel/infrastructure/config/framework.py
+    symbol: SchemaValidator.create_solver_schema
+    line: 249
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/infrastructure/config/registry.py
+    symbol: ConfigRegistry._resolve_inheritance
+    line: 244
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

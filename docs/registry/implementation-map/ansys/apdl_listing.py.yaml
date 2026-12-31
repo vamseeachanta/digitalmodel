@@ -1,0 +1,8 @@
+rejected_candidates.379: |
+  - path: src/digitalmodel/ansys/apdl_listing.py
+    symbol: parse_listing
+    line: 76
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

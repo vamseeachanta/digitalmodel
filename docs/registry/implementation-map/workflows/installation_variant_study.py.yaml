@@ -1,0 +1,43 @@
+orcaflex-text-model-writers.40: |
+  - path: &a9fd383593e src/digitalmodel/workflows/installation_variant_study.py
+    symbol: _verify_master
+    line: 72
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: &a2f68f3d7cc workflows/installation_variant_study.py
+    file_sha256: f906f9812bd7d6b7ba8ba3cd16bba9855f709feec53f77efa8646ef0b663602d
+    body_sha256: b494aa32b687f89e57412b2b57417811f5fd9227cee8489944fd19474d130d97
+  - path: *a9fd383593e
+    symbol: _verify_settings
+    line: 82
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a2f68f3d7cc
+    file_sha256: f906f9812bd7d6b7ba8ba3cd16bba9855f709feec53f77efa8646ef0b663602d
+    body_sha256: d1b4da70a9922ffeb4a2c51810eca0a99b483eaf10d372ba2666ea60f10646ce
+  - path: *a9fd383593e
+    symbol: prepare_variant_study
+    line: 117
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *a2f68f3d7cc
+    file_sha256: f906f9812bd7d6b7ba8ba3cd16bba9855f709feec53f77efa8646ef0b663602d
+    delegates_to:
+    - {path: *aad1ce1796b, symbol: prepare_matrix}
+    - {path: *a9fd383593e, symbol: _verify_master}
+    - {path: *a9fd383593e, symbol: _verify_settings}
+    body_sha256: 30385bf058871e4849bbb2151059b6a2f9484536a40e95dc0fd5fb5e628ca950
+rejected_candidates.718: |
+  - path: *a9fd383593e
+    symbol: _validate
+    line: 43
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

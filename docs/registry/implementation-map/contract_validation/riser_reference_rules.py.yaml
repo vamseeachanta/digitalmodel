@@ -1,0 +1,51 @@
+rejected_candidates.533: |
+  - path: src/digitalmodel/contract_validation/riser_reference_rules.py
+    symbol: _validate_effective_declarations
+    line: 92
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_reference_rules.py
+    symbol: _validate_dag_guards
+    line: 116
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_reference_rules.py
+    symbol: _validate_symbolic_handoffs
+    line: 135
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_reference_rules.py
+    symbol: _validate_release_propagation
+    line: 154
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_reference_rules.py
+    symbol: _validate_monitoring_bindings
+    line: 183
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/contract_validation/riser_reference_rules.py
+    symbol: validate_references
+    line: 205
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1035: |
+  - path: src/digitalmodel/contract_validation/riser_reference_rules.py
+    symbol: _resolve
+    line: 81
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

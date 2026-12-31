@@ -1,0 +1,10 @@
+rejected_candidates.227: |
+  - path: &aec95c9c20e tests/test_integration_phase1.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *aec95c9c20e
+    symbol: TestPhase1Integration
+    line: 29
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *a07dc977c19, *ada1ca9f368]

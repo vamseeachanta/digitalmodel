@@ -1,0 +1,78 @@
+catenary-mooring-line-statics.10: |
+  - path: &aa9e31d180b src/digitalmodel/riser_configuration_screen/static.py
+    symbol: _lazy
+    line: 48
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: &a32d13febc1 riser_configuration_screen/static.py
+    file_sha256: 8c0bf520da414a67915031844f5c5c98ca7edcad41381b22becbd192f0af92da
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'src/digitalmodel/riser_configuration_screen/static.py:L48-L63'}
+    body_sha256: 6b6adb77ccc95d6ea7adbc490512a953a005e73d2b65e5b73bfdb874ad0c8067
+  - path: *aa9e31d180b
+    symbol: _lazy_shape
+    line: 72
+    kind: function
+    what: *a072da784e4
+    signals: *a6f822e7711
+    relation: independent
+    module: *a32d13febc1
+    file_sha256: 8c0bf520da414a67915031844f5c5c98ca7edcad41381b22becbd192f0af92da
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'src/digitalmodel/riser_configuration_screen/static.py:L72-L89'}
+    body_sha256: 4751b9006642772365efb9e390d74c5b1a7baf91c60e06a1120f3db8d03da105
+  - path: *aa9e31d180b
+    symbol: scr_offsets
+    line: 166
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: *a32d13febc1
+    file_sha256: 8c0bf520da414a67915031844f5c5c98ca7edcad41381b22becbd192f0af92da
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'src/digitalmodel/riser_configuration_screen/static.py:L166-L220'}
+    body_sha256: 8dd1eec2ddf39edf8132bdef20e6454131bab1cac16c36a0f630c51b13ae125b
+  - path: *aa9e31d180b
+    symbol: scr_offsets.residual
+    line: 193
+    kind: function
+    what: *a072da784e4
+    signals: *a345cf3fd76
+    relation: independent
+    module: *a32d13febc1
+    file_sha256: 8c0bf520da414a67915031844f5c5c98ca7edcad41381b22becbd192f0af92da
+    defects:
+    - {issue: 2050, affected: not_applicable, evidence: 'src/digitalmodel/riser_configuration_screen/static.py:L193-L195'}
+    body_sha256: 07a4651331979369479752383374b51eb89687fb29b012bb2ea8251a3fc2a5a4
+effective-tension-riser-stack-up.25: |
+  - path: *aa9e31d180b
+    symbol: _lazy_row
+    line: 92
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *a32d13febc1
+    file_sha256: 8c0bf520da414a67915031844f5c5c98ca7edcad41381b22becbd192f0af92da
+    body_sha256: 988f92d6dbd557d422d2e2ae13a14988109adb00841a3e0a13d45c875852ca48
+  - path: *aa9e31d180b
+    symbol: scr_offsets
+    line: 166
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: *a32d13febc1
+    file_sha256: 8c0bf520da414a67915031844f5c5c98ca7edcad41381b22becbd192f0af92da
+    body_sha256: 8dd1eec2ddf39edf8132bdef20e6454131bab1cac16c36a0f630c51b13ae125b
+rejected_candidates.1309: |
+  - path: src/digitalmodel/riser_configuration_screen/static.py
+    symbol: _buoyancy_lengths
+    line: 66
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

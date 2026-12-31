@@ -1,0 +1,21 @@
+rejected_candidates.159: |
+  - path: src/digitalmodel/usecase_registry/__init__.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+rejected_candidates.687: |
+  - path: src/digitalmodel/usecase_registry/__init__.py
+    symbol: validate_registry
+    line: 78
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1157: |
+  - path: src/digitalmodel/usecase_registry/__init__.py
+    symbol: by_solver
+    line: 62
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

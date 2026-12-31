@@ -1,0 +1,29 @@
+rejected_candidates.714: |
+  - path: src/digitalmodel/workflows/installation_replay.py
+    symbol: _validate_external_files
+    line: 80
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/installation_replay.py
+    symbol: validate_manifest
+    line: 111
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/installation_replay.py
+    symbol: _validate_execution
+    line: 136
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/installation_replay.py
+    symbol: _validate_selection
+    line: 145
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

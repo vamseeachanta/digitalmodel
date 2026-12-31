@@ -1,0 +1,50 @@
+rejected_candidates.1251: |
+  - path: src/digitalmodel/geotechnical/tabulated_py_curves.py
+    symbol: ForceCurve
+    line: 130
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/tabulated_py_curves.py
+    symbol: interpolate_force
+    line: 180
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/tabulated_py_curves.py
+    symbol: _pressure_force_product
+    line: 210
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/tabulated_py_curves.py
+    symbol: force_from_pressure
+    line: 227
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/tabulated_py_curves.py
+    symbol: force_from_line_resistance
+    line: 242
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/tabulated_py_curves.py
+    symbol: pressure_from_force
+    line: 261
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/geotechnical/tabulated_py_curves.py
+    symbol: round_force_up
+    line: 281
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

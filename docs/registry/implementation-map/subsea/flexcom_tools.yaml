@@ -1,0 +1,8 @@
+rejected_candidates.674: |
+  - path: src/digitalmodel/subsea/flexcom_tools/scr_model_creator.py
+    symbol: _validate
+    line: 98
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.457: |
+  - path: src/digitalmodel/ansys/analysis_observed.py
+    symbol: validate_observed_transition
+    line: 220
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

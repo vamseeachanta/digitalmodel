@@ -1,0 +1,30 @@
+cathodic-protection-calculations.4: |
+  - path: *a3a919c240a
+    symbol: _flags
+    line: 62
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: &a5cbf71102b cathodic_protection/abs_ships_layout.py
+    file_sha256: c03d25c08a6538c30c814a186d21a1b54d724e2cf5c6946f402fb85c97932a11
+    body_sha256: c568d0f805bccdd67a1ed47aa39b23043df0c020d226c458e97cea723e54b18f
+  - path: *a3a919c240a
+    symbol: evaluate_layout
+    line: 98
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a5cbf71102b
+    file_sha256: c03d25c08a6538c30c814a186d21a1b54d724e2cf5c6946f402fb85c97932a11
+    delegates_to:
+    - {path: *a3a919c240a, symbol: _flags}
+    - {path: *a3a919c240a, symbol: _required_inputs}
+    body_sha256: 7d7aeee64871ddde3e6d2d0c45f136a9b6e86e3e18398d66f0e826aed3de7b1b
+rejected_candidates.58: |
+  - path: *a3a919c240a
+    symbol: _required_inputs
+    line: 36
+    families: *ad83741651f
+    reason: *aa4e066eaf8

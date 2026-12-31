@@ -1,0 +1,50 @@
+wave-spectra.8: |
+  - path: &a2174ebdc7c src/digitalmodel/hydrodynamics/wave_spectrum/workflow.py
+    symbol: router
+    line: 18
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: &a74dcf412d7 hydrodynamics/wave_spectrum
+    file_sha256: e95492bce9a30180bf120957c0c612a82eb1296a5d7fba1d9c0ca1458575dba5
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectrum/workflow.py:L18-L78'
+    delegates_to:
+    - {path: *a2174ebdc7c, symbol: _spectrum_name}
+    body_sha256: 4bfe9108ff57cca95e344c9f6fc4ae318c1f2f76ac92d9a640560247939f8bf0
+  - path: *a2174ebdc7c
+    symbol: _spectrum_name
+    line: 104
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: *a74dcf412d7
+    file_sha256: e95492bce9a30180bf120957c0c612a82eb1296a5d7fba1d9c0ca1458575dba5
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectrum/workflow.py:L104-L122'
+    body_sha256: 524fb0a22a8f79d7fee3bb0cd6d4d5541f0a8473bd2c042585a2b4f88d0c18bc
+rejected_candidates.105: |
+  - path: *a2174ebdc7c
+    symbol: _spectrum_csv_path
+    line: 156
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a2174ebdc7c
+    symbol: _write_spectrum_csv
+    line: 178
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+rejected_candidates.742: |
+  - path: *a2174ebdc7c
+    symbol: _write_spectrum_csv
+    line: 178
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

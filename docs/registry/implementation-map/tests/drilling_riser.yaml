@@ -1,0 +1,204 @@
+rejected_candidates.186: |
+  - path: *a429781e872
+    symbol: test_failed_count_must_leave_a_tensioner
+    line: 38
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: *a429781e872
+    symbol: test_failed_tensioner_is_removed_and_the_others_keep_their_tension
+    line: 47
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: *a429781e872
+    symbol: test_effective_vertical_target_with_a_failed_tensioner
+    line: 62
+    reason: *a0957e52299
+    families: *a29609fbd38
+  - path: *a429781e872
+    symbol: test_tensioner_representation_and_rao_origin_shift
+    line: 116
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: tests/drilling_riser/global_model/test_damping_offset_current.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c, *a4a6997f7bf]
+  - path: *a11690d48c3
+    symbol:
+    reason: *a0957e52299
+    families: *a29609fbd38
+  - path: *a11690d48c3
+    symbol: test_recoil_splits_the_lmrp_off_the_bop_and_steps_the_tensioners
+    line: 54
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: &a9bc717ce22 tests/drilling_riser/global_model/test_fatigue_channels.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a9bc717ce22
+    symbol: test_extract_counts_the_time_history_and_keeps_the_orcaflex_count_for_information
+    line: 91
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a71442a175b]
+  - path: &a0ef580c29f tests/drilling_riser/global_model/test_hand_checks.py
+    symbol:
+    reason: *a060311478d
+    families: [*ad7fa84c98c]
+  - path: *a0ef580c29f
+    symbol: test_effective_tension_chain_top_and_bottom
+    line: 55
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: *af810b166d9
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c, *ada1ca9f368]
+  - path: &a8ebf1cdb7a tests/drilling_riser/global_model/test_irregular_wave.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a8ebf1cdb7a
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: *a8ebf1cdb7a
+    symbol: test_irregular_wave_emits_a_jonswap_train_with_tp_gamma_and_seed
+    line: 26
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a8ebf1cdb7a
+    symbol: test_irregular_wave_loads_in_orcaflex_as_specified
+    line: 59
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, wave-spectra]
+  - path: *a05bc90342b
+    symbol:
+    reason: *a060311478d
+    families: [*ad7fa84c98c]
+  - path: *a05bc90342b
+    symbol: test_tensioner_rating_is_recorded_and_checked
+    line: 75
+    reason: *a0957e52299
+    families: [*ad7fa84c98c, *a4a6997f7bf]
+  - path: *a05bc90342b
+    symbol: test_vessel_type_carries_displacement_raos_with_conventions
+    line: 122
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a453a1f09d6]
+  - path: *ab5d8ee4b60
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: tests/drilling_riser/global_model/test_orcaflex_dynamics.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c, *a4a6997f7bf]
+  - path: *ad09923b9b2
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: &a6114ba7ec6 tests/drilling_riser/global_model/test_parallel_runner.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a6114ba7ec6
+    symbol:
+    families: [*ada1ca9f368]
+    reason: *aba6a311013
+  - path: tests/drilling_riser/global_model/test_spec_and_build.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c, *a4a6997f7bf]
+  - path: *ac0409fee1c
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a2964d7582a
+    symbol: test_vertical_force_rating_check_uses_the_vertical_share_per_tensioner
+    line: 104
+    reason: *a0957e52299
+    families: [*ad7fa84c98c, *a4a6997f7bf]
+  - path: *a2964d7582a
+    symbol: test_tensioner_vertical_sum_is_invariant_to_a_vessel_offset
+    line: 114
+    reason: *a0957e52299
+    families: [*ad7fa84c98c, *a4a6997f7bf]
+  - path: *a610a8e5419
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: tests/drilling_riser/postprocess/test_evaluate.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: tests/drilling_riser/stackup_drawing/test_decision_ids_dd_width.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: &a58fc9929c9 tests/drilling_riser/stackup_drawing/test_review_r1.py
+    symbol:
+    reason: *a060311478d
+    families: [*ad7fa84c98c]
+  - path: *a58fc9929c9
+    symbol: test_f4_entry_for_a_missing_tensioner_row_fails
+    line: 120
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: &a7399151eaf tests/drilling_riser/stackup_drawing/test_table_layout.py
+    symbol:
+    families: [*a60c0aff48e]
+    reason: *aba6a311013
+  - path: *a7399151eaf
+    symbol: test_spec_without_a_register_is_not_established
+    line: 321
+    families: *a29609fbd38
+    reason: *a715b1ce54e
+  - path: &a193fd747e6 tests/drilling_riser/test_assembly.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: *a193fd747e6
+    symbol: test_tensioner_system_factor_identity_edges
+    line: 123
+    reason: *a0957e52299
+    families: *a29609fbd38
+  - path: *a193fd747e6
+    symbol: test_tensioner_system_factor_validation
+    line: 131
+    reason: *a0957e52299
+    families: *a29609fbd38
+  - path: tests/drilling_riser/test_assembly_golden.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: tests/drilling_riser/test_calc_contracts.py
+    symbol:
+    reason: *a0957e52299
+    families: *a29609fbd38
+  - path: tests/drilling_riser/test_registry_batch.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: &a128a96ab8a tests/drilling_riser/test_riser_stackup_workflow.py
+    symbol:
+    reason: *a060311478d
+    families: *a29609fbd38
+  - path: *a128a96ab8a
+    symbol: test_riser_stackup_workflow_writes_profile_next_to_input
+    line: 10
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables, *a07dc977c19, *ad7fa84c98c, *a4a6997f7bf]
+  - path: &a52ccc753f9 tests/drilling_riser/test_stackup_doc_verified.py
+    symbol:
+    reason: *a0957e52299
+    families: *a29609fbd38
+  - path: *a52ccc753f9
+    symbol: TestEffectiveTension
+    line: 87
+    reason: *a0957e52299
+    families: [*a07dc977c19, *ad7fa84c98c]
+  - path: tests/drilling_riser/test_tsj_workflow.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]

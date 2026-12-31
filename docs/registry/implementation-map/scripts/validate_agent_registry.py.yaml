@@ -1,0 +1,57 @@
+rejected_candidates.450: |
+  - path: scripts/validate_agent_registry.py
+    symbol: validate_required_fields
+    line: 13
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/validate_agent_registry.py
+    symbol: validate_performance_metrics
+    line: 54
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/validate_agent_registry.py
+    symbol: validate_availability_metrics
+    line: 114
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/validate_agent_registry.py
+    symbol: validate_definition_file
+    line: 171
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/validate_agent_registry.py
+    symbol: validate_alias_uniqueness
+    line: 202
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/validate_agent_registry.py
+    symbol: validate_performance_history
+    line: 232
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/validate_agent_registry.py
+    symbol: validate_registry_structure
+    line: 270
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/validate_agent_registry.py
+    symbol: validate_registry
+    line: 318
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

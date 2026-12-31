@@ -1,0 +1,34 @@
+geotechnics.1: |
+  - path: src/digitalmodel/geotechnical/pile_capacity.py
+    symbol: alpha_method_capacity
+    line: 62
+    kind: function
+    what: Routes a single-layer clay pile calculation to shared pile kernels.
+    relation: delegate
+    module: geotechnical/pile_capacity.py
+    file_sha256: cc85f6d6661f423b1502b8ab7c0bedb9a7a1ced512ad4b4bf48b8313d0a6d3ec
+    body_sha256: 2fe16a1dfa6eccb59feb483d9a4e6b4d1f536b1dd0092b817910e3e1529e4e39
+    signals: []
+  - path: src/digitalmodel/geotechnical/pile_capacity.py
+    symbol: alpha_method_capacity_multilayer
+    line: 178
+    kind: function
+    what: Accumulates layer shaft contributions and tip bearing.
+    relation: delegate
+    module: geotechnical/pile_capacity.py
+    file_sha256: cc85f6d6661f423b1502b8ab7c0bedb9a7a1ced512ad4b4bf48b8313d0a6d3ec
+    body_sha256: 51f0afdf004d0372d4c4d0be5516db0378f72c98b7d1a661194dfb7e6267ddc7
+    signals: []
+rejected_candidates.258: |
+  - path: src/digitalmodel/geotechnical/pile_capacity.py
+    symbol: LayerFriction
+    line: 34
+    families:
+    - geotechnics
+    reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
+  - path: src/digitalmodel/geotechnical/pile_capacity.py
+    symbol: PileCapacityResult
+    line: 46
+    families:
+    - geotechnics
+    reason: Result or fit record that stores values; the calculation that fills it is mapped separately.

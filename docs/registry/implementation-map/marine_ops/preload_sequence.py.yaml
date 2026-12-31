@@ -1,0 +1,15 @@
+rejected_candidates.595: |
+  - path: src/digitalmodel/marine_ops/preload_sequence.py
+    symbol: PreloadCriteria.validate
+    line: 84
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/preload_sequence.py
+    symbol: _validate_history
+    line: 135
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

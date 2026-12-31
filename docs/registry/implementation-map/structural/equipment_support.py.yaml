@@ -1,0 +1,23 @@
+rejected_candidates.823: |
+  - path: src/digitalmodel/structural/equipment_support.py
+    symbol: wind_force_on_equipment
+    line: 446
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1323: |
+  - path: src/digitalmodel/structural/equipment_support.py
+    symbol: nonstructural_seismic_force
+    line: 150
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/structural/equipment_support.py
+    symbol: wind_force_on_equipment
+    line: 446
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

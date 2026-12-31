@@ -1,0 +1,5 @@
+rejected_candidates.178: |
+  - path: tests/capabilities/test_wall_thickness_3d.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]

@@ -1,0 +1,23 @@
+rejected_candidates.286: |
+  - path: src/digitalmodel/riser_database/hybrid_riser_tower_cases.py
+    symbol: _elastic_catenary_ends
+    line: 666
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1312: |
+  - path: src/digitalmodel/riser_database/hybrid_riser_tower_cases.py
+    symbol: can_net_buoyancy_n
+    line: 258
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/riser_database/hybrid_riser_tower_cases.py
+    symbol: line_submerged_weight_n_m
+    line: 264
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

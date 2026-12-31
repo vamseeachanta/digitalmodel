@@ -1,0 +1,132 @@
+catenary-mooring-line-statics.9: |
+  - path: &af346a9131f src/digitalmodel/orcaflex/riser_config.py
+    symbol: &ae2fcc2dd48 SCRDesignInput.calculate_geometry
+    line: 177
+    kind: function
+    what: *a072da784e4
+    signals: *a174aef9efa
+    relation: independent
+    module: orcaflex/riser_config.py
+    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    defects:
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/orcaflex/riser_config.py:L177-L236'
+    body_sha256: 16efd1592a9581fbb2bb0f6199dc0b858c65fc69ecc33655647c0ca30f42f7d9
+effective-tension-riser-stack-up.20: |
+  - path: *af346a9131f
+    symbol: *ae2fcc2dd48
+    line: 177
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: orcaflex/riser_config.py
+    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    body_sha256: 16efd1592a9581fbb2bb0f6199dc0b858c65fc69ecc33655647c0ca30f42f7d9
+  - path: *af346a9131f
+    symbol: TTRDesignInput.calculate_stroke
+    line: 346
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: orcaflex/riser_config.py
+    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    body_sha256: 2653587558cd80b31934da689ad88710c8c006bd3ebd3a8a4d2bd3acebf51dac
+  - path: *af346a9131f
+    symbol: TTRDesignInput.calculate_top_tension
+    line: 384
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: orcaflex/riser_config.py
+    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    body_sha256: e1d4c655152cf26037082c3b91d8ee39e5a0b11c998066cd1e6ee5511f09d575
+api-5ct-5l-grade-tables.9: |
+  - path: *af346a9131f
+    symbol:
+    line: 59
+    kind: table
+    what: *a9d1f1e5dea
+    signals: *a9f5c42b015
+    relation: independent
+    module: orcaflex/riser_config.py
+    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    table_name: PIPE_GRADES
+  - path: *af346a9131f
+    symbol: RiserPipeProperties.steel_mass_per_m
+    line: 117
+    kind: function
+    what: *a9d1f1e5dea
+    signals: *a9f5c42b015
+    relation: independent
+    module: orcaflex/riser_config.py
+    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    body_sha256: d9c47cee352a14c1b8cbbdad1fabc2b4d03cc91c809672f2bb0dd5e09fd2a3b4
+  - path: *af346a9131f
+    symbol: RiserPipeProperties.bending_stiffness
+    line: 146
+    kind: function
+    what: *a9d1f1e5dea
+    signals: *a9f5c42b015
+    relation: independent
+    module: orcaflex/riser_config.py
+    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    body_sha256: 613c866c427a79b7f10783d92abe31509d7f79824f3ece5b02115cbfb4756884
+  - path: *af346a9131f
+    symbol: RiserPipeProperties.axial_stiffness
+    line: 153
+    kind: function
+    what: *a9d1f1e5dea
+    signals: *a9f5c42b015
+    relation: independent
+    module: orcaflex/riser_config.py
+    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    body_sha256: 770b8d5d128dbed6436405a81f368e77ba4c6270b31689ea13395aa379c62653
+rejected_candidates.283: |
+  - path: *af346a9131f
+    symbol: RiserPipeProperties.axial_stiffness
+    line: 153
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.620: |
+  - path: *af346a9131f
+    symbol: RiserPipeProperties._validate_section
+    line: 81
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1302: |
+  - path: src/digitalmodel/orcaflex/riser_config.py
+    symbol: RiserPipeProperties.submerged_weight_per_m
+    line: 138
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/orcaflex/riser_config.py
+    symbol: LazyWaveDesignInput.buoyancy_volume_per_m
+    line: 256
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/orcaflex/riser_config.py
+    symbol: LazyWaveDesignInput.buoyancy_mass_per_m
+    line: 261
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/orcaflex/riser_config.py
+    symbol: LazyWaveDesignInput.size_buoyancy_section
+    line: 281
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

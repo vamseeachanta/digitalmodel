@@ -1,0 +1,44 @@
+rejected_candidates.310: |
+  - path: src/digitalmodel/drilling_riser/oilfield_weight_buildup.py
+    symbol: buoyancy_module_net_upthrust
+    line: 165
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/oilfield_weight_buildup.py
+    symbol: buoyancy_module_weight
+    line: 180
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/oilfield_weight_buildup.py
+    symbol: top_tension
+    line: 189
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1231: |
+  - path: src/digitalmodel/drilling_riser/oilfield_weight_buildup.py
+    symbol: buoyancy_module_net_upthrust
+    line: 165
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/oilfield_weight_buildup.py
+    symbol: buoyancy_module_weight
+    line: 180
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/drilling_riser/oilfield_weight_buildup.py
+    symbol: buoyancy_compensation
+    line: 200
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

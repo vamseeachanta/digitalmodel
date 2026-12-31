@@ -1,0 +1,502 @@
+rejected_candidates.213: |
+  - path: tests/solvers/benchmark/test_cases.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/openfoam/test_marine_solvers.py
+    symbol:
+    families: [wave-spectra]
+    reason: *aba6a311013
+  - path: tests/solvers/openfoam/test_runner.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: tests/solvers/openfoam/validation/test_maccamy_fuchs.py
+    symbol:
+    families: [linear-wave-kinematics]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/analysis/scripts/run_analysis.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/analysis/scripts/run_orcaflex_analysis.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: *ac46d4b570d
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: &a5a98d4e03e tests/solvers/orcaflex/analysis/test_dat_analysis.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a5a98d4e03e
+    symbol: check_orcaflex_availability
+    line: 131
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a1bcc179251
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/batch_processing/scripts/run_batch_processing.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/core/scripts/run_core.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/file_preparation/scripts/run_file_preparation.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/file_preparation/scripts/run_orcaflex_file_preparation.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/file_preparation/test_orcaflex_file_preparation.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/format_converter/conftest.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/format_converter/test_format_detector.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: tests/solvers/orcaflex/format_converter/test_modular_to_single.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: tests/solvers/orcaflex/format_converter/test_single_to_modular.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a3475542db4
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: *a3475542db4
+    symbol: TestSpecToSingleConverter
+    line: 102
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a3475542db4
+    symbol: TestModularToSpecConverter
+    line: 155
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, wave-spectra]
+  - path: &ae7aff24462 tests/solvers/orcaflex/format_converter/test_yaml_utils.py
+    symbol:
+    reason: *a060311478d
+    families: *af82562913d
+  - path: *ae7aff24462
+    symbol: TestOrcaFlexDumper
+    line: 49
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *ae7aff24462
+    symbol: TestOrcaFlexDump
+    line: 78
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *ae7aff24462
+    symbol: TestOrcaFlexLoad
+    line: 140
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &a16258876a2 tests/solvers/orcaflex/modular_generator/builders/test_environment_builder.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a16258876a2
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: *a16258876a2
+    symbol: TestSingleWaveTrain
+    line: 111
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: tests/solvers/orcaflex/modular_generator/conftest.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a128960a3a0
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: tests/solvers/orcaflex/modular_generator/schema/test_equipment_compat.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/orcaflex/modular_generator/test_24in_spec.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/orcaflex/modular_generator/test_backward_compat.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/orcaflex/modular_generator/test_basefile_writer.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: &a16ffa1941b tests/solvers/orcaflex/modular_generator/test_extractor.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a16ffa1941b
+    symbol:
+    families: [*a60c0aff48e]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/modular_generator/test_generator_from_spec.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/orcaflex/modular_generator/test_generic_builder.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/modular_generator/test_jumper_input.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: tests/solvers/orcaflex/modular_generator/test_jumper_pipeline_line_sections.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/modular_generator/test_m_jumper_library_specs.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: *ab5c2a0bfad
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *ab5c2a0bfad
+    symbol: TestSmokeGeneration
+    line: 793
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *adaaf12220c
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: &a5b709d24e9 tests/solvers/orcaflex/modular_generator/test_riser_generation.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a5b709d24e9
+    symbol:
+    reason: *a060311478d
+    families: [*ada1ca9f368]
+  - path: *a5b709d24e9
+    symbol: TestRiserSpecLoading
+    line: 175
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *a4a6997f7bf]
+  - path: *a5b709d24e9
+    symbol: TestRiserModularGeneration
+    line: 212
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *a4a6997f7bf]
+  - path: *a5b709d24e9
+    symbol: TestRiserLinkBuilderGeneration
+    line: 365
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *a4a6997f7bf]
+  - path: *a5b709d24e9
+    symbol: TestRiserOrcaFlexLoad
+    line: 450
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ada1ca9f368, *a4a6997f7bf]
+  - path: *a5b709d24e9
+    symbol: TestPliantWaveOrcaFlexConvergence
+    line: 485
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &ad9739438d1 tests/solvers/orcaflex/modular_generator/test_roundtrip_fidelity.py
+    symbol:
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: *ad9739438d1
+    symbol: _load_catenary_spec
+    line: 66
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: tests/solvers/orcaflex/modular_generator/test_slay_builders.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c, *a4a6997f7bf]
+  - path: &a5ecf21bbb1 tests/solvers/orcaflex/modular_generator/test_slay_schema.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: *a5ecf21bbb1
+    symbol:
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: *a5ecf21bbb1
+    symbol: TestTensioner
+    line: 188
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: *a5ecf21bbb1
+    symbol: TestCrossValidation
+    line: 236
+    reason: *a0957e52299
+    families: [*ad7fa84c98c]
+  - path: tests/solvers/orcaflex/modular_generator/test_wave_trains.py
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: tests/solvers/orcaflex/reorganize_tests.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &a8386e65771 tests/solvers/orcaflex/reporting/test_extractors.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ad7fa84c98c, *a4a6997f7bf]
+  - path: *a8386e65771
+    symbol:
+    families: [*a60c0aff48e]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/reporting/test_models.py
+    symbol: test_orcaflex_analysis_report_minimal
+    line: 12
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/reporting/test_section_builders.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a71442a175b]
+  - path: tests/solvers/orcaflex/test_c13_removed_dat_references.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/test_dynamics_progress.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_examples_downloader.py
+    symbol: TestOrcaflexExampleDownloader
+    line: 21
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_hybrid_templates.py
+    symbol:
+    reason: *a0957e52299
+    families: *ae21016381d
+  - path: &ac976792068 tests/solvers/orcaflex/test_include_library.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *ac976792068
+    symbol: TestOrcaFlexIntegration
+    line: 260
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_inverse_resolver.py
+    symbol: test_generates_orcaflex_model_yaml
+    line: 212
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: &a98e7bf7585 tests/solvers/orcaflex/test_library_generator.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a98e7bf7585
+    symbol:
+    families: [*a60c0aff48e]
+    reason: *aba6a311013
+  - path: &a658319c5ec tests/solvers/orcaflex/test_load_orcaflex_files.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: *a658319c5ec
+    symbol: test_orcaflex_api_load
+    line: 123
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: &aed4eb5029c tests/solvers/orcaflex/test_mock_is_explicit.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *aed4eb5029c
+    symbol: test_import_of_orcaflex_package_still_succeeds_without_license
+    line: 302
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_modal_benchmark.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/test_model_generator.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a437be2cf79
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: *a437be2cf79
+    symbol: TestNoOrcaflexFlag
+    line: 273
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_opp_config_expansion.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/test_oq1_oq2_classifications.py
+    symbol: TestOQ1WindFactorClassification
+    line: 32
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: tests/solvers/orcaflex/test_orcaflex_cli.py
+    symbol: TestCLIAvailability
+    line: 13
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &ad197d8e748 tests/solvers/orcaflex/test_orcaflex_converter_enhanced.py
+    symbol:
+    reason: *a060311478d
+    families: [*a4a6997f7bf]
+  - path: *ad197d8e748
+    symbol: TestOrcaFlexConverterEnhanced
+    line: 53
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_orcaflex_unit.py
+    symbol: TestAvailabilityFlags
+    line: 69
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_orcaflex_yml_converter_import.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_production_optimization.py
+    symbol:
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_run_state_gating.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: tests/solvers/orcaflex/test_sim_retention.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_skip_list_reconciliation.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: &a1533b3024e tests/solvers/orcaflex/test_slay_campaign_preparation.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a1533b3024e
+    symbol: test_catenary_satisfies_force_geometry_and_curvature
+    line: 28
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ad7fa84c98c]
+  - path: *a1533b3024e
+    symbol: test_catenary_rejects_nonphysical_inputs
+    line: 38
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *a46c9857758
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_solver_version_record.py
+    symbol: test_importing_the_orcaflex_package_does_not_import_orcfxapi
+    line: 224
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_spec_author.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: tests/solvers/orcaflex/test_spec_upgrader.py
+    symbol:
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: *a2281368517
+    symbol: TestModelValidator
+    line: 347
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/test_yaml_validator.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, wave-spectra]
+  - path: tests/solvers/orcaflex/test_yaml_validator_timestep.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/orcaflex/universal/scripts/run_universal.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: &aeb507ae3a3 tests/solvers/orcaflex/universal/test_universal_runner.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *aeb507ae3a3
+    symbol: TestRealOrcaFlexFiles
+    line: 184
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/solvers/orcaflex/update_imports.py
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: tests/solvers/orcawave/diffraction/test_setup.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: tests/solvers/smoke/native_harness_child.py
+    symbol:
+    reason: *a060311478d
+    families: [*a4a6997f7bf]
+  - path: tests/solvers/smoke/test_ci_registration.py
+    symbol:
+    families: *af82562913d
+    reason: *aba6a311013
+  - path: tests/solvers/smoke/test_model_probe_cli.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a335105c6ca
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a44d84872d8
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: tests/solvers/smoke/test_prepare_mooring_qualification.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: tests/solvers/smoke/test_workflow_contract.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *a211bf1275d
+    symbol:
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *a211bf1275d
+    symbol: mock_solver_factory.MockSolverFactory.create_catenary_solver
+    line: 124
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *ada1ca9f368]

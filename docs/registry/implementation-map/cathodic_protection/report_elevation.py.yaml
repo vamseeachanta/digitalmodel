@@ -1,0 +1,8 @@
+rejected_candidates.521: |
+  - path: src/digitalmodel/cathodic_protection/report_elevation.py
+    symbol: validate_geometry
+    line: 186
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

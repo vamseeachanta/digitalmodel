@@ -1,0 +1,36 @@
+rejected_candidates.610: |
+  - path: src/digitalmodel/naval_architecture/rudder_stock_torque.py
+    symbol: _validate_finite
+    line: 97
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/rudder_stock_torque.py
+    symbol: _validate_positive
+    line: 104
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/rudder_stock_torque.py
+    symbol: _validate_nonnegative
+    line: 111
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/rudder_stock_torque.py
+    symbol: _validate_angle
+    line: 118
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/naval_architecture/rudder_stock_torque.py
+    symbol: validate_rudder_stock_torque_input
+    line: 262
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,23 @@
+rejected_candidates.306: |
+  - path: src/digitalmodel/data_systems/pipelay_cases.py
+    symbol: slay_tensioner
+    line: 787
+    families:
+    - *ad7fa84c98c
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.541: |
+  - path: src/digitalmodel/data_systems/pipelay_cases.py
+    symbol: _check_slider_line_types
+    line: 272
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/data_systems/pipelay_cases.py
+    symbol: slider_line_types
+    line: 887
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

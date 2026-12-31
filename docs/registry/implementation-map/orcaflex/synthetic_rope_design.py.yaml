@@ -1,0 +1,8 @@
+rejected_candidates.284: |
+  - path: src/digitalmodel/orcaflex/synthetic_rope_design.py
+    symbol: axial_stiffness_for_load_history
+    line: 277
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

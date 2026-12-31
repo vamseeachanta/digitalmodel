@@ -1,0 +1,507 @@
+orcaflex-text-model-writers.15: |
+  - path: &ad4dddf451d src/digitalmodel/marine_ops/installation/jumper_input.py
+    symbol: generate_input
+    line: 92
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: 576fdf5ac764c3751efd165e6c6e1f0296d355d0cdb197e966c05ceb3dd2f578
+    delegates_to:
+    - {path: *ad4dddf451d, symbol: validate_input}
+    - &a731d44dde0 {path: &a338812d14e src/digitalmodel/marine_ops/installation/jumper_to_modular_spec.py, symbol: build_modular_spec}
+    body_sha256: 7c10dcacf61bcf02812e2436450a774654279f6b6433dfaa01ae7176d99d2a2f
+  - path: src/digitalmodel/marine_ops/installation/jumper_installation_schema.py
+    symbol: JumperInstallationSpec.to_yaml
+    line: 333
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: f35bcb580aa091779da4af4f0739e9008e92df27d167b7f80e0b7e1ed50f44f5
+    body_sha256: 1d8e31cea3ef06398714570f4d91735c65e49a858eea1848d5c8dbc34c655a00
+  - path: *a338812d14e
+    symbol: build_line_types
+    line: 93
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: c8f8917b57b78280c24795f88ec0cc78e813bc668f83f9013b61fe6e7a911093
+    body_sha256: 88ebd0b691e1acecd439c62525da3e80b1769ca53887c379560c1121c741110e
+  - path: *a338812d14e
+    symbol: build_modular_spec
+    line: 272
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a509c5dfbb2
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: c8f8917b57b78280c24795f88ec0cc78e813bc668f83f9013b61fe6e7a911093
+    delegates_to:
+    - {path: *a338812d14e, symbol: build_line_types}
+    body_sha256: a5fd7dabae677b3bbd4d629ff4601b76f8dc93b10d99fb2965ee1f130c05f9a9
+rao-readers-and-orcaflex-converters.14: |
+  - path: &aef71158d71 src/digitalmodel/marine_ops/installation/crane_tip_motion.py
+    symbol: crane_tip_raos
+    line: 94
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: a52465a290c02c105bf62d1ba216db40ce64c31dd5d805e3cdd414752ee3ce02
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L94-L177'
+    body_sha256: d7d0c3bdb49190d6fc94d38928437aeb741fafb3711f7055b1b45fd5b96bdfd7
+  - path: &af79e6bd209 src/digitalmodel/marine_ops/installation/models.py
+    symbol: Vessel.has_complete_raos
+    line: 227
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *aa78a02b006
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: 8c001b3a78851f6176281d5700fe2a764bc4093cf392933971df0cc706b52fc6
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/installation/models.py:L227-L235'
+    body_sha256: 29995506f1c62ed744f10912208efb592d6acbee0f9e5c7bbabb9882aef61e9b
+wave-spectra.10: |
+  - path: *aef71158d71
+    symbol: _complex_rao
+    line: 33
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: a52465a290c02c105bf62d1ba216db40ce64c31dd5d805e3cdd414752ee3ce02
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L33-L35'
+    body_sha256: 999eb57b35fcf4ee2ed678ceaec4c8bb5fc42599e405019a282cce920d651244
+  - path: *aef71158d71
+    symbol: crane_tip_raos
+    line: 94
+    kind: function
+    what: *a28b9c3911c
+    signals: *a653af6d17d
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: a52465a290c02c105bf62d1ba216db40ce64c31dd5d805e3cdd414752ee3ce02
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L94-L177'
+    delegates_to:
+    - {path: *aef71158d71, symbol: _complex_rao}
+    body_sha256: d7d0c3bdb49190d6fc94d38928437aeb741fafb3711f7055b1b45fd5b96bdfd7
+  - path: *aef71158d71
+    symbol: crane_tip_significant_motion
+    line: 180
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: a52465a290c02c105bf62d1ba216db40ce64c31dd5d805e3cdd414752ee3ce02
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L180-L219'
+    delegates_to: &aea9a8b7bfe
+    - {path: *aef71158d71, symbol: _jonswap_spectrum}
+    body_sha256: d9097332ed4d47696398dfba0027f008629ed32c895736d3f40361537b89c9bb
+  - path: *aef71158d71
+    symbol: crane_tip_significant_velocity
+    line: 222
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: a52465a290c02c105bf62d1ba216db40ce64c31dd5d805e3cdd414752ee3ce02
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L222-L237'
+    delegates_to: *aea9a8b7bfe
+    body_sha256: f74d4fb3d2060629ea6dc6b6e71b6aaef96689df0cd20dfcc92abf087fd063ff
+  - path: *aef71158d71
+    symbol: _jonswap_spectrum
+    line: 357
+    kind: function
+    what: *a28b9c3911c
+    signals: *a26117c9aa7
+    relation: independent
+    module: marine_ops/installation
+    file_sha256: a52465a290c02c105bf62d1ba216db40ce64c31dd5d805e3cdd414752ee3ce02
+    defects:
+    - issue: 2543
+      affected: 'yes'
+      evidence: 'src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L357-L404'
+    body_sha256: 27053dd0f496b0ca415569346f08373417ed2c5a25b4360a2c712ac4b2e2f186
+rejected_candidates.113: |
+  - path: *ad4dddf451d
+    symbol: validate_input
+    line: 31
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8
+  - path: src/digitalmodel/marine_ops/installation/jumper_installation.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: &a15fa8df5ca src/digitalmodel/marine_ops/installation/jumper_lift.py
+    symbol: compute_orcaflex_sections
+    line: 815
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a15fa8df5ca
+    symbol: generate_orcaflex_line_sections_yaml
+    line: 1197
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *af79e6bd209
+    symbol:
+    families: [*a07dc977c19]
+    reason: *aba6a311013
+rejected_candidates.279: |
+  - path: src/digitalmodel/marine_ops/installation/fibre_sling.py
+    symbol: axial_stiffness_from_strain
+    line: 101
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/fibre_sling.py
+    symbol: axial_stiffness_from_break_fraction
+    line: 115
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/fibre_sling.py
+    symbol: secant_axial_stiffness
+    line: 128
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/sling_equal_strain.py
+    symbol: vertical_sling_stretch
+    line: 116
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/sling_equal_strain.py
+    symbol: reference_lengthening_stretch
+    line: 179
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/sling_equal_strain.py
+    symbol: sling_tension_from_stretch
+    line: 202
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.348: |
+  - path: src/digitalmodel/marine_ops/installation/jumper_installation.py
+    symbol: PipelineConfig
+    line: 56
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.395: |
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: assembly_lumped_hydrodynamics
+    line: 1018
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.591: |
+  - path: *aef71158d71
+    symbol: _validate_amplitudes
+    line: 325
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/four_point_skew.py
+    symbol: _validate
+    line: 76
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ad4dddf451d
+    symbol: validate_input
+    line: 31
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/jumper_installation_schema.py
+    symbol: JumperInstallationSpec.validate_cranes_nonempty
+    line: 294
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.745: |
+  - path: *aef71158d71
+    symbol: _wave_spectrum
+    line: 341
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/hanging_monopile.py
+    symbol: jonswap
+    line: 492
+    families:
+    - wave-spectra
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.808: |
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: assembly_drag_force_n
+    line: 1689
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: drag_force_n
+    line: 2305
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.922: |
+  - path: *a15fa8df5ca
+    symbol: compute_crane_utilisation
+    line: 761
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15fa8df5ca
+    symbol: compute_crane_dynamic_utilisation
+    line: 778
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/seafastening.py
+    symbol: CapacityCheck.max_utilisation
+    line: 421
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1092: |
+  - path: src/digitalmodel/marine_ops/installation/four_point_skew.py
+    symbol: _solve
+    line: 209
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/four_point_skew.py
+    symbol: solve_case
+    line: 228
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/rigid_jumper_statics.py
+    symbol: _solve
+    line: 94
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1283: |
+  - path: src/digitalmodel/marine_ops/installation/jtube_pull_in.py
+    symbol: _arc.demand
+    line: 367
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15fa8df5ca
+    symbol: BuoyancyModuleProperties
+    line: 289
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a15fa8df5ca
+    symbol: compute_buoyancy
+    line: 582
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a338812d14e
+    symbol: _annulus_area
+    line: 67
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: assembly_lumped_hydrodynamics
+    line: 1018
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: assembly_drag_force_n
+    line: 1689
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: submerged_weight_n
+    line: 2207
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: submerged_weight_at_immersion_n
+    line: 2274
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: drag_force_n
+    line: 2305
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af79e6bd209
+    symbol: Structure.submerged_weight_N
+    line: 94
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/seafastening.py
+    symbol: SupportForces
+    line: 73
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/seafastening.py
+    symbol: support_forces
+    line: 90
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/shore_approach.py
+    symbol: ShorePipe.submerged_weight_kn_m
+    line: 77
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/shore_approach.py
+    symbol: BuoyancySegment
+    line: 131
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/splash_zone.py
+    symbol: slamming_force
+    line: 23
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/splash_zone.py
+    symbol: varying_buoyancy_force
+    line: 60
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1395: |
+  - path: src/digitalmodel/marine_ops/installation/hanging_monopile_report.py
+    symbol: _seabed
+    line: 227
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/jumper_installation_schema.py
+    symbol: SeabedSpec
+    line: 71
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: _water_depth
+    line: 234
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: _airy
+    line: 1353
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: _airy_phase
+    line: 1359
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: airy_surface_elevation
+    line: 1367
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
+    symbol: assembly_wave_kinematics
+    line: 1556
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/installation/lift_structure_writer.py
+    symbol: _source_seabed
+    line: 52
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

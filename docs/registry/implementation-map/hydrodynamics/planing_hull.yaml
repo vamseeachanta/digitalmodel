@@ -1,0 +1,58 @@
+linear-wave-kinematics.6: |
+  - path: src/digitalmodel/hydrodynamics/planing_hull/solver.py
+    symbol: PlaningMotionSolver._wave_number
+    line: 229
+    kind: function
+    what: Evaluates the deep-water wave number from angular frequency.
+    signals:
+    - \b(?:tanh|sinh|cosh)\s*\(|solve_dispersion|wave_number|wavenumber|velocity_transfer
+    - water_depth|omega|seabed|wave_number|wavenumber
+    relation: independent
+    module: hydrodynamics/planing_hull
+    file_sha256: 026c190aa53b673d8c62cdcde193325d5ca342c21eca090c924dfad238292331
+    body_sha256: ca60a4db2fb72072b69c5fb8505698b945d7d0f325c8b7a38bb1006d4b26b1f8
+rejected_candidates.578: |
+  - path: src/digitalmodel/hydrodynamics/planing_hull/geometry.py
+    symbol: PlaningHullGeometry._validate
+    line: 43
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/planing_hull/solver.py
+    symbol: _validate_rao_inputs
+    line: 559
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1074: |
+  - path: src/digitalmodel/hydrodynamics/planing_hull/solver.py
+    symbol: PlaningMotionSolver
+    line: 81
+    families:
+    - external-solver-batch-run-stacks
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1264: |
+  - path: src/digitalmodel/hydrodynamics/planing_hull/solver.py
+    symbol: PlaningMotionSolver._excitation_forces
+    line: 283
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/planing_hull/strip_model.py
+    symbol: PlaningStripModel.water_entry_force_per_length
+    line: 120
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/hydrodynamics/planing_hull/strip_model.py
+    symbol: PlaningStripModel.buoyancy_force_per_length
+    line: 152
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

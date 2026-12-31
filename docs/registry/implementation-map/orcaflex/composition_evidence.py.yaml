@@ -1,0 +1,16 @@
+rejected_candidates.351: |
+  - path: src/digitalmodel/orcaflex/composition_evidence.py
+    symbol: orcaflex_line_domain
+    line: 50
+    families:
+    - *a4a6997f7bf
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1107: |
+  - path: src/digitalmodel/orcaflex/composition_evidence.py
+    symbol: orcaflex_line_domain
+    line: 50
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

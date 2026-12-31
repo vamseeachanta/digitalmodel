@@ -1,0 +1,6 @@
+rejected_candidates.21: |
+  - path: scripts/compare_return_periods.py
+    symbol: create_comparison_plot
+    line: 88
+    families: *af82562913d
+    reason: *aa4e066eaf8

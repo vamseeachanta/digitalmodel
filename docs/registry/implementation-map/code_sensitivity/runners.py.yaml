@@ -1,0 +1,30 @@
+rejected_candidates.846: |
+  - path: src/digitalmodel/code_sensitivity/runners.py
+    symbol: sn_curve
+    line: 187
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.907: |
+  - path: src/digitalmodel/code_sensitivity/runners.py
+    symbol: _anode_steps
+    line: 343
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/code_sensitivity/runners.py
+    symbol: cp_b401
+    line: 349
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/code_sensitivity/runners.py
+    symbol: cp_iso_15589_2
+    line: 366
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

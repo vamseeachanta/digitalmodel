@@ -1,0 +1,16 @@
+rejected_candidates.1089: |
+  - path: src/digitalmodel/marine_ops/ct_hydraulics/ct_hydraulics.py
+    symbol: CTHydraulics._resolve_ct_id
+    line: 189
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1281: |
+  - path: src/digitalmodel/marine_ops/ct_hydraulics/ct_hydraulics.py
+    symbol: CTHydraulics._compute_annulus_section
+    line: 245
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

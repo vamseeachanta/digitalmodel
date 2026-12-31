@@ -1,0 +1,15 @@
+rejected_candidates.503: |
+  - path: src/digitalmodel/asset_integrity/riser_joint_report.py
+    symbol: _validate_register
+    line: 406
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/asset_integrity/riser_joint_report.py
+    symbol: _validate_basis
+    line: 449
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

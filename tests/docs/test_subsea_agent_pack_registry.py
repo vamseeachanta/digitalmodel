@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from scripts.reusable.implementation_map import read_map
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -30,7 +32,7 @@ def test_every_registered_pack_exists():
 def test_new_pack_registration_and_section_order():
     registry = yaml.safe_load((ROOT / "docs/registry/module-routing.yaml").read_text())
     entry = next(row for row in registry["modules"] if row["module"] == "subsea")
-    implementation = yaml.safe_load((ROOT / "docs/registry/implementation-map.yaml").read_text())
+    implementation = read_map(ROOT)
     for module in ("capping_stack", "hipps"):
         path = f"src/digitalmodel/subsea/{module}/docs/agent-pack.md"
         assert entry["submodules"][module] == {"agent_pack": path, "qa_family": "EC"}

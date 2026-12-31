@@ -1,0 +1,16 @@
+rejected_candidates.708: |
+  - path: src/digitalmodel/workflows/installation_monitoring_demo.py
+    symbol: validate_metadata
+    line: 88
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1174: |
+  - path: src/digitalmodel/workflows/installation_monitoring_demo.py
+    symbol: resolve_channels
+    line: 66
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

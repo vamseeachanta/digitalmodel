@@ -1,0 +1,8 @@
+rejected_candidates.477: |
+  - path: src/digitalmodel/ansys/cylinder_pressure_lineage.py
+    symbol: validate_lineage
+    line: 129
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -13,7 +13,6 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -99,7 +98,7 @@ def _full(path):
 
 @pytest.fixture(scope="module")
 def document():
-    return yaml.safe_load((ROOT / "docs/registry/implementation-map.yaml").read_text())
+    return GENERATOR.registry.read_map(ROOT)
 
 
 @pytest.fixture(scope="module")
@@ -311,12 +310,14 @@ def test_published_inventory_total_matches_family_rows(document):
 
 
 def test_implementation_map_entry_total_matches_yaml(document):
-    """The map page's family and entry totals equal the YAML (issue 8584 round 2)."""
-    import re
-    text = (ROOT / "docs/registry/implementation-map.md").read_text()
-    match = re.search(r"The map now contains (\d+) families and ([\d,]+) entries", text)
-    assert match, "entry-total sentence missing from implementation-map.md"
+    """Live totals come from the same joined rows the reference tests use."""
+    import subprocess
+    import sys
+
+    output = subprocess.check_output(
+        [sys.executable, ROOT / "scripts/reusable/implementation_map.py", "stats"],
+        cwd=ROOT, text=True,
+    )
     families = document["families"]
-    entries = sum(len(f.get("implementations") or []) for f in families)
-    assert int(match.group(1)) == len(families)
-    assert int(match.group(2).replace(",", "")) == entries
+    entries = sum(len(f["implementations"]) for f in families)
+    assert output.strip() == f"{len(families)} families and {entries:,} entries"

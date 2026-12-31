@@ -1,0 +1,11 @@
+design-waves.1: |
+  - path: src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py
+    symbol: EnvironmentBuilder._build_wave_trains
+    line: 259
+    kind: function
+    what: Builds deterministic or spectral wave-train inputs using the respective height and period keys.
+    relation: delegate
+    module: solvers/orcaflex/modular_generator/builders/environment_builder.py
+    file_sha256: 2530120a88c02e579cd90a2ef62bb99a22b55d1ef3ef27a7efadad900405eb80
+    body_sha256: 0a51bba80875e78a2e206ce5aaa074678ed5333bc4c4f5ec2ef80b439f9c1fd6
+    signals: []

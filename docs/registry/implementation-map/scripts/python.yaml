@@ -1,0 +1,874 @@
+rejected_candidates.34: |
+  - path: scripts/python/digitalmodel/analysis/AQWAVesselTypeImport.py
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: &af0fe4f5224 scripts/python/digitalmodel/analysis/AqwaServerMgr.py
+    symbol: AqwaServerMgr.__init__
+    line: 71
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *af0fe4f5224
+    symbol: AqwaServerMgr.BaseReset
+    line: 95
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *af0fe4f5224
+    symbol: &aa3681d3528 AqwaUserForceServer.__init__
+    line: 308
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *af0fe4f5224
+    symbol: &a665e1682fc AqwaUserForceServer.Start
+    line: 312
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: scripts/python/digitalmodel/analysis/Max_Hs_JONSWAP_Generator.py
+    symbol:
+    reason: *a060311478d
+    families: [*a4a6997f7bf]
+  - path: *a47f55528a3
+    symbol: StackUpDiagram
+    line: 26
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: &ab135248127 scripts/python/digitalmodel/analysis/catenary_moorpy.py
+    symbol: CatenaryCalculator.__init__
+    line: 4
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: *ab135248127
+    symbol: CatenaryCalculator.calculate
+    line: 23
+    reason: *a0957e52299
+    families: *ae3b272ff32
+  - path: *a2ae037e56d
+    symbol: plot_catenary
+    line: 95
+    reason: *a0957e52299
+    families: *ae3b272ff32
+  - path: scripts/python/digitalmodel/doc_tools/check_migration_execution.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf, *a71442a175b]
+  - path: *a9d1a9b5db7
+    symbol:
+    families: [*a07dc977c19]
+    reason: *aba6a311013
+  - path: scripts/python/digitalmodel/index_assets.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: scripts/python/digitalmodel/legacy/12_-_WaveTrainSelection.py
+    symbol:
+    reason: *a060311478d
+    families: [wave-spectra]
+  - path: scripts/python/digitalmodel/legacy/14_-_WaveTrainSelectionByIndex.py
+    symbol:
+    reason: *a060311478d
+    families: *a5997ebe022
+  - path: scripts/python/digitalmodel/legacy/23_-_RangeGraphStaticState.py
+    symbol:
+    reason: *a060311478d
+    families: [*ada1ca9f368]
+  - path: scripts/python/digitalmodel/legacy/24_-_RangeGraphObjectExtra.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/25_-_RangeGraphArclengthRange.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/37_-_SingleLineModePeriods.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/38_-_WholeSystemModePeriods.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/39_-_ModalAnalysisSpecification.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/40_-_ModeDetails.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/41_-_ModeShapeComponentIdentification.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/47_-_ExcelInteropChartOpenPyXL.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/48_-_ExcelInteropChartXlsxWriter.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/49_-_SerializationJSONPart1.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/53_-_SerializationHDF5Part1.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/55_-_SerializationHDF5AdvancedPart1.py
+    symbol:
+    reason: *a060311478d
+    families: *abfd1fc8fc7
+  - path: scripts/python/digitalmodel/legacy/58_-_ScipyRootFinding.py
+    symbol:
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *adff19d374f
+    symbol: parse_aqwa_block_interactive
+    line: 28
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a9708a508f5
+    symbol: parse_rao_section_simple
+    line: 15
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *a872e34679a
+    symbol:
+    reason: *a0957e52299
+    families: [wave-spectra]
+  - path: *a872e34679a
+    symbol: &a7bf44a18f1 IntegrationChartGenerator.generate_environmental_to_catenary_workflow
+    line: 301
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *a39dabc73ba]
+  - path: *a872e34679a
+    symbol: &af81cda6014 IntegrationChartGenerator.generate_aqwa_to_motion_workflow
+    line: 429
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a453a1f09d6]
+  - path: *a872e34679a
+    symbol: &aed6a58182f IntegrationChartGenerator.generate_wave_spectrum_to_motion_validation
+    line: 507
+    reason: *a0957e52299
+    families: [*a7fa80f5c67, wave-spectra]
+  - path: *a872e34679a
+    symbol: &ae3195f30e5 IntegrationChartGenerator.generate_ocimf_mooring_validation
+    line: 652
+    reason: *a0957e52299
+    families: [*a7fa80f5c67, *a39dabc73ba]
+  - path: *a872e34679a
+    symbol: &a14b3ccc698 IntegrationChartGenerator.generate_hydro_rao_validation
+    line: 783
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *a872e34679a
+    symbol: &a5276026f92 IntegrationChartGenerator.generate_combined_loading_catenary
+    line: 934
+    reason: *a0957e52299
+    families: [*a60c0aff48e, *a39dabc73ba]
+  - path: *a872e34679a
+    symbol: &a17524db24f IntegrationChartGenerator.generate_combined_loading_catenary.catenary_shape
+    line: 942
+    reason: *a0957e52299
+    families: [*a60c0aff48e]
+  - path: scripts/python/digitalmodel/legacy/generate_optimization_report.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: *a497991610b
+    symbol: RAOQAReportGenerator.create_rao_frequency_plot
+    line: 206
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: *a497991610b
+    symbol: RAOQAReportGenerator.generate_html_report
+    line: 392
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *aa85019dee3
+    symbol: *a66e93313ed
+    line: 263
+    reason: *a3f2430ac9e
+    families: [*ada1ca9f368]
+  - path: *aa85019dee3
+    symbol: &ac643be7e62 PerformanceProfiler.profile_catenary_solver.run_solver
+    line: 289
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *a83ba2fa01d
+    symbol: generate_rao_plots
+    line: 22
+    reason: *a0957e52299
+    families: [*a453a1f09d6]
+  - path: scripts/python/digitalmodel/legacy/run_with_workers.py
+    symbol:
+    families: [*a4a6997f7bf]
+    reason: *aba6a311013
+  - path: *a4b6c9f603c
+    symbol: &aa408f0f465 validate_excel_reference_case
+    line: 21
+    families: [*a60c0aff48e]
+    reason: *aa4e066eaf8
+  - path: *a6fe663f020
+    symbol: *a15e2beab10
+    line: 228
+    reason: *a0957e52299
+    families: [*a7fa80f5c67]
+  - path: *a6fe663f020
+    symbol: *a15e2beab10
+    line: 228
+    families: [*a39dabc73ba]
+    reason: *aa4e066eaf8
+  - path: *a6fe663f020
+    symbol: &ac5b3cd7d3a Phase2Validator._create_ocimf_force_error_charts
+    line: 515
+    reason: *a0957e52299
+    families: [*a7fa80f5c67, *a39dabc73ba]
+  - path: *a6fe663f020
+    symbol: &a1a6e691b69 Phase2Validator._create_ocimf_interpolation_charts
+    line: 594
+    reason: *a0957e52299
+    families: [*a39dabc73ba]
+  - path: scripts/python/digitalmodel/orcawave/check_orcawave_validation.py
+    symbol: OrcaWaveValidationTab.validate_config
+    line: 290
+    families: [*a4a6997f7bf]
+    reason: *aa4e066eaf8
+  - path: *ac671e6a48d
+    symbol: *a0248ace949
+    line: 69
+    families: *af82562913d
+    reason: *aa4e066eaf8
+  - path: scripts/python/digitalmodel/tools/check_stability_analysis.py
+    symbol: TestStabilityAnalyzer
+    line: 14
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: scripts/python/digitalmodel/tools/cleanup-root.py
+    symbol:
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: scripts/python/digitalmodel/tools/deploy-web-contextualization.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *ac8a74e496f
+    symbol: OrcaFlexTestStandardizer._find_test_folders
+    line: 68
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *ac8a74e496f
+    symbol: &ada9cecb434 OrcaFlexTestStandardizer.create_readme
+    line: 132
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ac8a74e496f
+    symbol: *ada9cecb434
+    line: 132
+    reason: *a3f2430ac9e
+    families: [*a4a6997f7bf]
+  - path: *ac8a74e496f
+    symbol: *aeae1a04c8f
+    line: 203
+    reason: *a0957e52299
+    families: [*ada1ca9f368]
+  - path: *ac8a74e496f
+    symbol: OrcaFlexTestStandardizer.create_helper_scripts
+    line: 241
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]
+  - path: *ac8a74e496f
+    symbol: OrcaFlexTestStandardizer.generate_report
+    line: 328
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: &a4615c9456c scripts/python/digitalmodel/tools/stl_to_aqwa_converter.py
+    symbol: convert_stl_to_aqwa_dat
+    line: 27
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: *a4615c9456c
+    symbol: convert_msh_to_aqwa_dat
+    line: 149
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
+  - path: &a8602406550 scripts/python/digitalmodel/tools/verify_aqwa_mesh.py
+    symbol: load_aqwa_dat
+    line: 11
+    reason: *a0957e52299
+    families: [*ada1ca9f368, *a4a6997f7bf]
+  - path: *a8602406550
+    symbol: load_aqwa_dat
+    line: 11
+    reason: *a3f2430ac9e
+    families: [*a453a1f09d6]
+rejected_candidates.270: |
+  - path: *ab135248127
+    symbol: CatenaryCalculator
+    line: 3
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2ae037e56d
+    symbol: solve_catenary
+    line: 52
+    families:
+    - *a60c0aff48e
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.334: |
+  - path: scripts/python/digitalmodel/analysis/saveData.py
+    symbol: saveData
+    line: 4
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/analysis/saveData.py
+    symbol: saveDataFrame
+    line: 15
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac8a74e496f
+    symbol: OrcaFlexTestStandardizer
+    line: 34
+    families:
+    - orcaflex-text-model-writers
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.377: |
+  - path: *af0fe4f5224
+    symbol: AqwaMsg
+    line: 60
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af0fe4f5224
+    symbol: AqwaServerMgr
+    line: 70
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af0fe4f5224
+    symbol: AqwaUserForceServer
+    line: 307
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/analysis/check_stl_to_gdf_converters.py
+    symbol: test_capytaine_conversion
+    line: 181
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/legacy/extract_hydro_coefficients.py
+    symbol: HydrodynamicCoefficientExtractor
+    line: 35
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a497991610b
+    symbol: RAOQAReportGenerator.load_rao_data
+    line: 62
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.441: |
+  - path: scripts/python/digitalmodel/analysis/APIRP2RD.py
+    symbol: APIRP2RDPipe.pipeNominalID
+    line: 43
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/analysis/APIRP2RDPipe.py
+    symbol: APIRP2RDpipe.pipeNominalID
+    line: 41
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/analysis/check_file_edit.py
+    symbol: get_valid_pytest_output_file
+    line: 22
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/analysis/check_viz.py
+    symbol: get_valid_pytest_output_file
+    line: 21
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_migration_execution.py
+    symbol: TestMigrationValidation
+    line: 254
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_migration_execution.py
+    symbol: TestMigrationValidation.test_migration_log_validation
+    line: 301
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_migration_execution.py
+    symbol: TestMigrationValidation.test_symlink_validation
+    line: 347
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_migration_metadata.py
+    symbol: TestFrontmatterGeneration.test_yaml_validation
+    line: 131
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_migration_metadata.py
+    symbol: TestLinkValidation
+    line: 254
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_migration_metadata.py
+    symbol: TestLinkValidation.test_link_validation
+    line: 309
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_migration_metadata.py
+    symbol: LinkValidator
+    line: 460
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_migration_metadata.py
+    symbol: LinkValidator.validate_file_links
+    line: 478
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_navigation_system.py
+    symbol: TestCrossReferenceSystem.test_link_validation
+    line: 251
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_structure_creation.py
+    symbol: TestDocumentationStructure.test_maximum_depth_validation
+    line: 69
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_structure_creation.py
+    symbol: TestDocumentationStructure.test_category_boundary_validation
+    line: 93
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/check_structure_creation.py
+    symbol: TestDocumentationStructure._is_valid_kebab_case
+    line: 128
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/content_migrator.py
+    symbol: ContentMigrator.validate_migration
+    line: 234
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/link_validator.py
+    symbol: LinkValidator
+    line: 19
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/link_validator.py
+    symbol: LinkValidator.validate_file_links
+    line: 135
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/link_validator.py
+    symbol: LinkValidator.validate_all_links
+    line: 218
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/navigation_generator.py
+    symbol: CrossReferenceAnalyzer.validate_internal_links
+    line: 521
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a4b6c9f603c
+    symbol: *aa408f0f465
+    line: 21
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6fe663f020
+    symbol: Phase2Validator
+    line: 70
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6fe663f020
+    symbol: Phase2Validator.validate_hydro_coefficients
+    line: 392
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6fe663f020
+    symbol: Phase2Validator.create_validation_charts
+    line: 495
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6fe663f020
+    symbol: *ae26f29d04b
+    line: 1216
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/orcawave/check_orcawave_validation.py
+    symbol: OrcaWaveValidationTab
+    line: 12
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/orcawave/check_orcawave_validation.py
+    symbol: OrcaWaveValidationTab.validate_mesh
+    line: 192
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/orcawave/check_orcawave_validation.py
+    symbol: OrcaWaveValidationTab.validate_config
+    line: 290
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/orcawave/mcp_orcawave.py
+    symbol: validate
+    line: 86
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac671e6a48d
+    symbol: OrcaWaveValidator
+    line: 14
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac671e6a48d
+    symbol: *a0248ace949
+    line: 69
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac671e6a48d
+    symbol: OrcaWaveValidator.validate_with_orcawave
+    line: 177
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac671e6a48d
+    symbol: OrcaWaveValidator.run_validation
+    line: 189
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/check_git_repo_analysis.py
+    symbol: TestUserConfiguration.test_input_validation_commits
+    line: 146
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/check_git_repo_analysis.py
+    symbol: TestUserConfiguration.test_input_validation_months
+    line: 162
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/check_git_repo_analysis.py
+    symbol: TestUserConfiguration.test_input_validation_dates
+    line: 178
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/file-organization-checker.py
+    symbol: FileOrganizationChecker._validate_directory_structure
+    line: 134
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/file-organization-checker.py
+    symbol: FileOrganizationChecker._validate_module_directory
+    line: 186
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/file-organization-checker.py
+    symbol: FileOrganizationChecker._validate_sub_specs_directory
+    line: 213
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/file-organization-checker.py
+    symbol: FileOrganizationChecker._validate_module_structure
+    line: 256
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/file-organization-checker.py
+    symbol: FileOrganizationChecker._validate_file_naming
+    line: 296
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/file-organization-checker.py
+    symbol: FileOrganizationChecker._validate_cross_references
+    line: 354
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/file-organization-checker.py
+    symbol: FileOrganizationChecker._validate_module_naming
+    line: 371
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/git_repo_analyzer.py
+    symbol: UserConfigurationHandler.validate_commit_count
+    line: 233
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/git_repo_analyzer.py
+    symbol: UserConfigurationHandler.validate_month_count
+    line: 248
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/tools/git_repo_analyzer.py
+    symbol: UserConfigurationHandler.validate_date
+    line: 263
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.774: |
+  - path: *a1a69ab12d7
+    symbol: make_comparison_loaded_vs_ballast_cxc
+    line: 315
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.844: |
+  - path: *a01593060c6
+    symbol: rainflow_counting.simple_rainflow
+    line: 31
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.880: |
+  - path: scripts/python/digitalmodel/analysis/APISTD2RDMethods.py
+    symbol: APISTD2RDMethod1Utilization
+    line: 136
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.998: |
+  - path: *af0fe4f5224
+    symbol: AqwaMsg
+    line: 60
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af0fe4f5224
+    symbol: AqwaServerMgr
+    line: 70
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af0fe4f5224
+    symbol: AqwaUserForceServer
+    line: 307
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a2ae037e56d
+    symbol: solve_catenary
+    line: 52
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/analysis/poisson.py
+    symbol: fem_solve
+    line: 61
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/analysis/prepro.py
+    symbol: runSolver
+    line: 172
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aad8a24f6d8
+    symbol: solve_catenary
+    line: 13
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/analysis/solvePolynomialEquation.py
+    symbol: solvePolynomialEquation
+    line: 19
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/link_validator.py
+    symbol: LinkValidator.resolve_relative_path
+    line: 110
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/doc_tools/navigation_generator.py
+    symbol: CrossReferenceAnalyzer.resolve_link_path
+    line: 550
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aab6bd0896f
+    symbol: analyze_solver_settings
+    line: 131
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ac8a74e496f
+    symbol: OrcaFlexTestStandardizer
+    line: 34
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1199: |
+  - path: *af0fe4f5224
+    symbol: ForceTorque
+    line: 254
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af0fe4f5224
+    symbol: Analysis.ApplyForceOnStructureAtPoint
+    line: 293
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af0fe4f5224
+    symbol: AqwaUserForceServer
+    line: 307
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af0fe4f5224
+    symbol: BlankForceAddMass
+    line: 386
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *af0fe4f5224
+    symbol: BlankForce
+    line: 482
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/python/digitalmodel/legacy/extract_hydro_coefficients.py
+    symbol: HydrodynamicCoefficientExtractor
+    line: 35
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *a6fe663f020
+    symbol: *ac5b3cd7d3a
+    line: 515
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,19 @@
+external-solver-batch-run-stacks.13: |
+  - path: src/digitalmodel/workflows/installation_trace_extract.py
+    symbol: extract
+    line: 211
+    kind: function
+    what: *a5d0238fa9b
+    signals: *a89bab1ad0e
+    relation: independent
+    module: workflows/installation_trace_extract.py
+    file_sha256: 18986dce5c2d21ce6f74ee020a1add334c50288a887f9cbda9f259da82d5fd0a
+    body_sha256: 8e316e8a7e6f98bef63afe9d7f67f1bb172c888ef88b5383896266ac9e164c31
+rejected_candidates.717: |
+  - path: src/digitalmodel/workflows/installation_trace_extract.py
+    symbol: _validate_profile
+    line: 113
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

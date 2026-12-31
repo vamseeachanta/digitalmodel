@@ -1,0 +1,6 @@
+rejected_candidates.36: |
+  - path: *a0f6cac4141
+    symbol: load_rao_csv
+    line: 42
+    reason: *a0957e52299
+    families: [*a4a6997f7bf]

@@ -1,0 +1,70 @@
+rao-readers-and-orcaflex-converters.16: |
+  - path: &a7e09aeeacf src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py
+    symbol: read_rao_workbook
+    line: 155
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a721041d87f
+    relation: independent
+    module: marine_ops/vessel_db
+    file_sha256: d0b348ff0034a8aa41a82cc65cb2bcd7466274e339cf7545576a1d58a369719f
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L155-L165'}
+    body_sha256: d388743c14ef8c1d7c4dbd69a590c6c5b893c2a2f30566b8c66aa5918cc41127
+  - path: *a7e09aeeacf
+    symbol: real_rao_datasets
+    line: 168
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: marine_ops/vessel_db
+    file_sha256: d0b348ff0034a8aa41a82cc65cb2bcd7466274e339cf7545576a1d58a369719f
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L168-L182'}
+    delegates_to:
+    - {path: *a7e09aeeacf, symbol: read_rao_workbook}
+    body_sha256: 225d28d83e76242fb89b63a55661ca507ab627de43ed9913dc0331a694962d7c
+  - path: src/digitalmodel/marine_ops/vessel_db/promote.py
+    symbol: promote
+    line: 179
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84c9fb2c69
+    relation: independent
+    module: marine_ops/vessel_db
+    file_sha256: 3cf6119c01da7e00c2c7ec765111951278675eae5023d82b01487f5baa296624
+    defects:
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/vessel_db/promote.py:L179-L205'}
+    body_sha256: d22abefba4e5d83fc2a0964a5a198bc3c61dda884abe4bd0a29695589014cdb6
+rejected_candidates.398: |
+  - path: src/digitalmodel/marine_ops/vessel_db/wed_adapter.py
+    symbol: _read_csv
+    line: 103
+    families:
+    - *a453a1f09d6
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.597: |
+  - path: src/digitalmodel/marine_ops/vessel_db/loader.py
+    symbol: validate_provenance
+    line: 257
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1096: |
+  - path: *a7e09aeeacf
+    symbol: resolve_rao_library_dir
+    line: 38
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/marine_ops/vessel_db/wed_adapter.py
+    symbol: resolve_wed_curated_dir
+    line: 58
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

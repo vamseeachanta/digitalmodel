@@ -1,0 +1,5 @@
+rejected_candidates.76: |
+  - path: src/digitalmodel/drilling_riser/__init__.py
+    symbol:
+    reason: *a060311478d
+    families: [*ad7fa84c98c]

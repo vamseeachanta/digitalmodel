@@ -1,0 +1,15 @@
+rejected_candidates.422: |
+  - path: scripts/build_results_workbook.py
+    symbol: _is_validation
+    line: 53
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/build_results_workbook.py
+    symbol: _validation_rows
+    line: 76
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

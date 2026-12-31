@@ -1,0 +1,135 @@
+orcaflex-text-model-writers.39: |
+  - path: *aad1ce1796b
+    symbol: _snapshot
+    line: 41
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a6cb00a24cb
+    relation: independent
+    module: &a691b6a445f workflows/installation_seastates.py
+    file_sha256: 21b42f5bcba169fb721854a56ea7cccee2954501226b9068ad26c59ca9c8ca33
+    body_sha256: 58b205e232965ec9916779596a0229dadd851b0c324959262e39d10a667761ef
+  - path: *aad1ce1796b
+    symbol: _structure
+    line: 47
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a691b6a445f
+    file_sha256: 21b42f5bcba169fb721854a56ea7cccee2954501226b9068ad26c59ca9c8ca33
+    body_sha256: b2bade9fab8a21dedafab9047bb5063d1a420bb009aa72c64b8e84f46d48e821
+  - path: *aad1ce1796b
+    symbol: _request
+    line: 154
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *a691b6a445f
+    file_sha256: 21b42f5bcba169fb721854a56ea7cccee2954501226b9068ad26c59ca9c8ca33
+    body_sha256: c54213456d059fe8ff92d87e6a1a1e01f5b0f764b306f799e97ace886468e9e6
+  - path: *aad1ce1796b
+    symbol: generate_case
+    line: 169
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: *a691b6a445f
+    file_sha256: 21b42f5bcba169fb721854a56ea7cccee2954501226b9068ad26c59ca9c8ca33
+    delegates_to:
+    - *a427e8059b1
+    - *a3cd5dc5b17
+    - &a7dbc53db08 {path: *aad1ce1796b, symbol: _structure}
+    body_sha256: 94fc1f2135447096e2a6b4aabee119fcc8a06aeafbd8f807be5097a92da402cc
+  - path: *aad1ce1796b
+    symbol: prepare_matrix
+    line: 203
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: *a691b6a445f
+    file_sha256: 21b42f5bcba169fb721854a56ea7cccee2954501226b9068ad26c59ca9c8ca33
+    delegates_to:
+    - *ad8e79762dd
+    - *afeee067d68
+    body_sha256: cec29ba17f0a6cde0ffe1f4d5ae12e3aca25c87eb22fac4a415025775583afbd
+  - path: *aad1ce1796b
+    symbol: _change_payload
+    line: 244
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: *a691b6a445f
+    file_sha256: 21b42f5bcba169fb721854a56ea7cccee2954501226b9068ad26c59ca9c8ca33
+    body_sha256: e2d6acc646b4d3b2cc2d1c644d79b1f22e0af473e972112473f8e98a03ae5ebb
+  - path: *aad1ce1796b
+    symbol: materialize_case
+    line: 261
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a2663f1a1f2
+    relation: independent
+    module: *a691b6a445f
+    file_sha256: 21b42f5bcba169fb721854a56ea7cccee2954501226b9068ad26c59ca9c8ca33
+    delegates_to:
+    - *afeee067d68
+    - *a427e8059b1
+    - *a3cd5dc5b17
+    - *a7dbc53db08
+    body_sha256: b12e93539196f482baffe5895320b6196cf14b4ebca04707c5c4a5f9440fb679
+wave-spectra.31: |
+  - path: *aad1ce1796b
+    symbol: _configure
+    line: 82
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: *a691b6a445f
+    file_sha256: 21b42f5bcba169fb721854a56ea7cccee2954501226b9068ad26c59ca9c8ca33
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'src/digitalmodel/workflows/installation_seastates.py:L82-L106'}
+    body_sha256: 611c7a1e078d2b723ac33382dbc90366366b5b52ab5ddc3f96feec94017d27e9
+  - path: *aad1ce1796b
+    symbol: _verify
+    line: 109
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: *a691b6a445f
+    file_sha256: 21b42f5bcba169fb721854a56ea7cccee2954501226b9068ad26c59ca9c8ca33
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'src/digitalmodel/workflows/installation_seastates.py:L109-L138'}
+    body_sha256: 570befda48f77b315cdb5ce46a53bcf366724289f829e62118852fd34be48519
+  - path: *aad1ce1796b
+    symbol: _change_payload
+    line: 244
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: *a691b6a445f
+    file_sha256: 21b42f5bcba169fb721854a56ea7cccee2954501226b9068ad26c59ca9c8ca33
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'src/digitalmodel/workflows/installation_seastates.py:L244-L258'}
+    body_sha256: e2d6acc646b4d3b2cc2d1c644d79b1f22e0af473e972112473f8e98a03ae5ebb
+rejected_candidates.716: |
+  - path: *aad1ce1796b
+    symbol: _validated_wave_reference
+    line: 70
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *aad1ce1796b
+    symbol: _validate_timeout
+    line: 147
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

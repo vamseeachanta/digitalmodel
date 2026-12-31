@@ -1,0 +1,13 @@
+rejected_candidates.176: |
+  - path: *a94b29b38ed
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: tests/asset_integrity/test_codes_register.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: tests/asset_integrity/test_level3_escalation.py
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]

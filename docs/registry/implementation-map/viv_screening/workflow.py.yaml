@@ -1,0 +1,55 @@
+orcaflex-text-model-writers.30: |
+  - path: &a049f12bf4a src/digitalmodel/viv_screening/workflow.py
+    symbol: save_echo
+    line: 475
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aeef24b049b
+    relation: independent
+    module: &afdb0a64d73 viv_screening/workflow.py
+    file_sha256: 249563be9b0d8c17acd0f046c22b2cadc9bb887372473940b347963fa4a13114
+    body_sha256: 73c9004fb8e1f643379676a7c5df4890060ef3c9f2f68eafe7ff781b3ce4e42f
+sn-curves-and-miner-damage.42: |
+  - path: *a049f12bf4a
+    symbol: router
+    line: 47
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: *afdb0a64d73
+    file_sha256: 249563be9b0d8c17acd0f046c22b2cadc9bb887372473940b347963fa4a13114
+    delegates_to:
+    - *a96137f1046
+    - {path: *ae38664dcf2, symbol: parse_inputs}
+    - {path: *a049f12bf4a, symbol: _damage_rate}
+    body_sha256: 4a574b33c0430bfb85f8ae340597bb6f95011fa8c5e9034c82dce1be24bf0e3a
+  - path: *a049f12bf4a
+    symbol: _damage_rate
+    line: 295
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a811d300025
+    relation: independent
+    module: *afdb0a64d73
+    file_sha256: 249563be9b0d8c17acd0f046c22b2cadc9bb887372473940b347963fa4a13114
+    delegates_to: *aae8603f976
+    body_sha256: bd3fef64bbf3a124b41be2a3c9d5e9d65e572502bf643bfbd0708dd25b247824
+  - path: *a049f12bf4a
+    symbol: _provenance
+    line: 353
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a3c15e3ae40
+    relation: independent
+    module: *afdb0a64d73
+    file_sha256: 249563be9b0d8c17acd0f046c22b2cadc9bb887372473940b347963fa4a13114
+    body_sha256: ba3b1d0dcaadfab5144a209b1ed1cfd0ce213b9a29904f9ae6507a5003ffad82
+rejected_candidates.835: |
+  - path: *a049f12bf4a
+    symbol: _annual_cycles
+    line: 281
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

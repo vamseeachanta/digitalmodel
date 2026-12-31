@@ -1,0 +1,38 @@
+rejected_candidates.416: |
+  - path: examples/report-evals/evalkit.py
+    symbol: validate
+    line: 298
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.877: |
+  - path: examples/report-evals/issue-002-cp-anode-editions/eval.py
+    symbol: _b401_count
+    line: 89
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/report-evals/issue-002-cp-anode-editions/eval.py
+    symbol: anode_results
+    line: 126
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: examples/report-evals/issue-002-cp-anode-editions/eval.py
+    symbol: compute.run_anodes
+    line: 231
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1368: |
+  - path: examples/report-evals/issue-001-sloshing-frequency/eval.py
+    symbol: omega_linear
+    line: 36
+    families:
+    - linear-wave-kinematics
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

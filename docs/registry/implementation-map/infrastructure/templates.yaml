@@ -1,0 +1,10 @@
+api-5ct-5l-grade-tables.6: |
+  - path: src/digitalmodel/infrastructure/templates/api_std_2rd_template.yml
+    symbol:
+    line: 24
+    kind: table
+    what: *a9d1f1e5dea
+    signals: *ac22fdc3c48
+    relation: independent
+    module: infrastructure/templates
+    file_sha256: 93af14def86191a7a5d63d0c7fdbd2a430fc9ae52c076311dd76284f220cb43a

@@ -1,0 +1,22 @@
+rejected_candidates.428: |
+  - path: scripts/consolidate_agent_registry.py
+    symbol: validate_unique_aliases
+    line: 272
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/consolidate_agent_registry.py
+    symbol: create_consolidated_registry
+    line: 301
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: scripts/consolidate_agent_registry.py
+    symbol: save_consolidated_registry
+    line: 420
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

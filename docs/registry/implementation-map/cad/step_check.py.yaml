@@ -1,0 +1,8 @@
+rejected_candidates.509: |
+  - path: src/digitalmodel/cad/step_check.py
+    symbol: read_solid_shape
+    line: 47
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

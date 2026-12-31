@@ -1,0 +1,30 @@
+rejected_candidates.789: |
+  - path: src/digitalmodel/fatigue/orcaflex_fatigue.py
+    symbol: SNCurve.cycles
+    line: 42
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fatigue/orcaflex_fatigue.py
+    symbol: CycleDamage
+    line: 63
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/fatigue/orcaflex_fatigue.py
+    symbol: _CheckedCurve.cycles
+    line: 156
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.854: |
+  - path: src/digitalmodel/fatigue/orcaflex_fatigue.py
+    symbol: SNCurve
+    line: 39
+    families:
+    - *a71442a175b
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

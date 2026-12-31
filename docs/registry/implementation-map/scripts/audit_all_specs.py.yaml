@@ -1,0 +1,23 @@
+rejected_candidates.11: |
+  - path: &ab43c18828b scripts/audit_all_specs.py
+    symbol:
+    reason: *a0957e52299
+    families: *af82562913d
+  - path: *ab43c18828b
+    symbol: audit_orcaflex_spec
+    line: 85
+    reason: *a0957e52299
+    families: *abfd1fc8fc7
+  - path: *ab43c18828b
+    symbol: audit_orcaflex_spec
+    line: 85
+    reason: *a3f2430ac9e
+    families: *af82562913d
+rejected_candidates.419: |
+  - path: *ab43c18828b
+    symbol: _validate_alt_schema
+    line: 57
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,64 @@
+cathodic-protection-calculations.32: |
+  - path: *ab63db71a67
+    symbol: coating_breakdown_factor
+    line: 103
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: &ab01ec92abc cathodic_protection/iso_15589_2.py
+    file_sha256: 51b482c728624116e24705f909ef3921515bb17b544f42c4f5f00edd985b36bc
+    body_sha256: 1dcfa5f2ff3799e479241a553ac952d7bfde2c8584bf6da202a169bcdb70b68f
+  - path: *ab63db71a67
+    symbol: pipeline_current_demand
+    line: 136
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: *ab01ec92abc
+    file_sha256: 51b482c728624116e24705f909ef3921515bb17b544f42c4f5f00edd985b36bc
+    body_sha256: 9f126fbda47b8de4d38ad53f5a2fbe13fca0093d96aa2dabd7552997ecb4ef3e
+  - path: *ab63db71a67
+    symbol: anode_output_current
+    line: 190
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ab01ec92abc
+    file_sha256: 51b482c728624116e24705f909ef3921515bb17b544f42c4f5f00edd985b36bc
+    body_sha256: 5fb4188dbc4817a52d782309718cb4e31b971eff8aaa3c91130063fd9b40a6da
+  - path: *ab63db71a67
+    symbol: anode_mass_requirement
+    line: 230
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *ab01ec92abc
+    file_sha256: 51b482c728624116e24705f909ef3921515bb17b544f42c4f5f00edd985b36bc
+    body_sha256: d58241938ac9cc0f1b0cafbb56163a74184167175904f150809fa9a308298916
+rejected_candidates.901: |
+  - path: *ab63db71a67
+    symbol: initial_current_density
+    line: 75
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: *ab63db71a67
+    symbol: anode_resistance
+    line: 162
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1220: |
+  - path: *ab63db71a67
+    symbol: pipeline_current_demand
+    line: 136
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

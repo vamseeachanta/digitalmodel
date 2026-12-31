@@ -1,0 +1,16 @@
+rejected_candidates.794: |
+  - path: src/digitalmodel/foam_system/pump_redundancy.py
+    symbol: PumpRedundancyCriteria
+    line: 98
+    families:
+    - *a39dabc73ba
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1238: |
+  - path: src/digitalmodel/foam_system/pump_redundancy.py
+    symbol: FireWaterDemand
+    line: 216
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,34 @@
+orcaflex-text-model-writers.45: |
+  - path: src/digitalmodel/workflows/skills/skill_resolver.py
+    symbol: SkillResolver._parse_skill_file
+    line: 98
+    kind: writer
+    what: *ae08252f3a6
+    signals: *aa3ea9723a0
+    relation: independent
+    module: workflows/skills
+    file_sha256: 8e92e43a560c821c80555fb693fa296d9af54fd44f7f9ada032a9e27b0232ffc
+    body_sha256: 69f2fd48dcc36fbdc735d4d77eb2e1031caa9f541b14cb69b29bbdee2165d5c5
+rejected_candidates.725: |
+  - path: src/digitalmodel/workflows/skills/skill_resolver.py
+    symbol: SkillResolver.validate_dependencies
+    line: 389
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1181: |
+  - path: src/digitalmodel/workflows/skills/skill_resolver.py
+    symbol: SkillResolver
+    line: 52
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/skills/skill_resolver.py
+    symbol: SkillResolver.resolve_dependencies
+    line: 161
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

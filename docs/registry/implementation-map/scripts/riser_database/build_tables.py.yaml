@@ -1,0 +1,21 @@
+riser-database-tables-and-lookups.1: |
+  - path: scripts/riser_database/build_tables.py
+    symbol: _riser_input_row
+    line: 103
+    kind: function
+    what: Extracts a catalogue row from a unified riser example, converting metres to millimetres; a missing value stays empty.
+    relation: independent
+    module: scripts/riser_database/build_tables.py
+    file_sha256: 862ff0b33acbe7123a53a75d942b738baed3f7573991e892b50f5929b318a707
+    body_sha256: 364281c87ee7a982eaa8f29b446a1e960fe2fbef05cc450bf2afd494a5731af6
+    signals: []
+  - path: scripts/riser_database/build_tables.py
+    symbol: _pipe_row
+    line: 126
+    kind: function
+    what: Extracts a catalogue row from a pipe configuration, converting inches to millimetres and a filename depth token from feet to metres.
+    relation: independent
+    module: scripts/riser_database/build_tables.py
+    file_sha256: 862ff0b33acbe7123a53a75d942b738baed3f7573991e892b50f5929b318a707
+    body_sha256: a8b165c0c10f1741c665c530aab47eeadbe27e2f7854cc35a84e33280546fa9a
+    signals: []

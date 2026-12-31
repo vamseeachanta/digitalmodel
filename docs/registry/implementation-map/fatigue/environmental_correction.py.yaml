@@ -1,0 +1,23 @@
+sn-curves-and-miner-damage.11: |
+  - path: &ab2868dd15a src/digitalmodel/fatigue/environmental_correction.py
+    symbol: environment_correction
+    line: 246
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: independent
+    module: &a3d4d9e0d22 fatigue/environmental_correction.py
+    file_sha256: d2a4bb2a96fa69c5107fe389b1691544ee26b4e2756145bfaa9a675583a40a32
+    body_sha256: 37c6c61c79afc272b04ae899d4cd1d0c98020bb032d01c6017c6d3b8af5f1243
+  - path: *ab2868dd15a
+    symbol: apply_environment_to_sn
+    line: 377
+    kind: function
+    what: *a0b83b0ff16
+    signals: *ae576e525ff
+    relation: independent
+    module: *a3d4d9e0d22
+    file_sha256: d2a4bb2a96fa69c5107fe389b1691544ee26b4e2756145bfaa9a675583a40a32
+    delegates_to:
+    - {path: *ab2868dd15a, symbol: environment_correction}
+    body_sha256: e59c50a646684d7a40b87a02fee6bcc4f3c85014f35aca5ccf54a40be4825e8a

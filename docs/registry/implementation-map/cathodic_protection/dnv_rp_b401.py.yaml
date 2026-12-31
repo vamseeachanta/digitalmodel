@@ -1,0 +1,77 @@
+cathodic-protection-calculations.26: |
+  - path: *a830e9e82e9
+    symbol: current_demand
+    line: 105
+    kind: function
+    what: *a0dda86fbaf
+    signals: *aac6a17f29b
+    relation: independent
+    module: &a26b6c76add cathodic_protection/dnv_rp_b401.py
+    file_sha256: 0d3fde07190df69b7887fabdc9c5f1d80effc968231cd385c71cfec92ab7fd42
+    body_sha256: 4da132a5344bd8b95d56e3b152591e72636c5f087785a894e8ca4ab0b634512d
+  - path: *a830e9e82e9
+    symbol: anode_mass_requirement
+    line: 133
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a26b6c76add
+    file_sha256: 0d3fde07190df69b7887fabdc9c5f1d80effc968231cd385c71cfec92ab7fd42
+    body_sha256: 0d4a5932d7320e0ac8a83ac1221d64368724375d2d5aed8f0cc716d71f048da5
+  - path: *a830e9e82e9
+    symbol: coating_breakdown_factor
+    line: 164
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a7892f92637
+    relation: independent
+    module: *a26b6c76add
+    file_sha256: 0d3fde07190df69b7887fabdc9c5f1d80effc968231cd385c71cfec92ab7fd42
+    body_sha256: 5f717efa0665102bfa79d2a57e09ce55338984bc4a8fe37302a8165d3fa3a4a3
+  - path: *a830e9e82e9
+    symbol: anode_current_output
+    line: 232
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a26b6c76add
+    file_sha256: 0d3fde07190df69b7887fabdc9c5f1d80effc968231cd385c71cfec92ab7fd42
+    body_sha256: d8bd4c2964f6b3807325ee1859554291f63134c4ebc35c4e0b2c615c99f9763e
+  - path: *a830e9e82e9
+    symbol: number_of_anodes
+    line: 298
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a26b6c76add
+    file_sha256: 0d3fde07190df69b7887fabdc9c5f1d80effc968231cd385c71cfec92ab7fd42
+    body_sha256: e2766e401c4b5fac5c416935857d4b3645dfb5c334b2b9bbe84ca5ec5a9b171f
+  - path: *a830e9e82e9
+    symbol: flush_anode_resistance
+    line: 375
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a26b6c76add
+    file_sha256: 0d3fde07190df69b7887fabdc9c5f1d80effc968231cd385c71cfec92ab7fd42
+    body_sha256: 707a2be58644f837d23b3edb6773f63690edd7e350ea4d45da19b9b213bf66c9
+rejected_candidates.897: |
+  - path: *a830e9e82e9
+    symbol: anode_resistance_slender_standoff
+    line: 192
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1218: |
+  - path: *a830e9e82e9
+    symbol: current_demand
+    line: 105
+    families:
+    - *a07dc977c19
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

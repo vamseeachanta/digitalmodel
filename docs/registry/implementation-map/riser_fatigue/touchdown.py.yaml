@@ -1,0 +1,16 @@
+sn-curves-and-miner-damage.29: |
+  - path: &a9c6c2cf683 src/digitalmodel/riser_fatigue/touchdown.py
+    symbol: assess_touchdown_fatigue
+    line: 176
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: independent
+    module: riser_fatigue/touchdown.py
+    file_sha256: 8526925bd4f427ef0648a22150c021e09c0f80f7ee9cac3a898737fbbbef0852
+    body_sha256: 24d1e4e97cdcb0c98fa557c5ae67cc2e0e7b2ec125f597beb548ae5d8b68a597
+rejected_candidates.137: |
+  - path: *a9c6c2cf683
+    symbol:
+    reason: *a060311478d
+    families: [api-5ct-5l-grade-tables]

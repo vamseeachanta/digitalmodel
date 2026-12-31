@@ -1,0 +1,8 @@
+rejected_candidates.556: |
+  - path: src/digitalmodel/field_development/scene_contract.py
+    symbol: validate_scene
+    line: 104
+    families:
+    - irregular-frequency-treatment
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

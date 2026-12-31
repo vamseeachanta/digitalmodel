@@ -1,0 +1,42 @@
+cathodic-protection-calculations.13: |
+  - path: &ab351677f7c src/digitalmodel/cathodic_protection/b401_component_route.py
+    symbol: _design_family
+    line: 38
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: caller
+    module: &a5f248fe29d cathodic_protection/b401_component_route.py
+    file_sha256: 5e0753ee3da2b12e323455dde181cf22599acc0a5bc4d2e043bf985dc9f6c72e
+    delegates_to:
+    - {path: *a8aa83039cf, symbol: design_anode_family}
+    - {path: *abac4fbc273, symbol: allocation_check}
+    body_sha256: 3447f13d2f5886d34fae328fff481ec741bbb923a0fcb2c7f3381cac173c5c1f
+  - path: *ab351677f7c
+    symbol: _component_candidate
+    line: 108
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a5f248fe29d
+    file_sha256: 5e0753ee3da2b12e323455dde181cf22599acc0a5bc4d2e043bf985dc9f6c72e
+    body_sha256: c0a6a803be92020e521e7dc52b7fd745455d28fbafe18378c11ba5d146588b17
+  - path: *ab351677f7c
+    symbol: _results_payload
+    line: 229
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a5f248fe29d
+    file_sha256: 5e0753ee3da2b12e323455dde181cf22599acc0a5bc4d2e043bf985dc9f6c72e
+    body_sha256: aa392b6b9f8cf88cc4d328a32562893f2d7fce3fd53e7604c7a58e2646ae1242
+rejected_candidates.890: |
+  - path: *ab351677f7c
+    symbol: run_b401_components
+    line: 295
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,29 @@
+sn-curves-and-miner-damage.38: |
+  - path: src/digitalmodel/subsea/connectors/fatigue.py
+    symbol: assess_jumper_fatigue
+    line: 62
+    kind: function
+    what: *a0b83b0ff16
+    signals: *a799f0be845
+    relation: caller
+    module: subsea/connectors
+    file_sha256: 3cc3999a33b0aaea6f45973075300a113c14b7a6f284893c14d7604cf3053b63
+    delegates_to:
+    - {path: *a2888772a72, symbol: assess_fatigue}
+    body_sha256: 925920cfc807af6f64001e58bf520885b87c879034a5724d44cff99c99c9c7a9
+rejected_candidates.939: |
+  - path: src/digitalmodel/subsea/connectors/connector_design.py
+    symbol: ConnectorCheckResult.utilisation
+    line: 108
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1333: |
+  - path: src/digitalmodel/subsea/connectors/connector_design.py
+    symbol: end_cap_force
+    line: 114
+    families:
+    - dnv-rp-e305-on-bottom-stability
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

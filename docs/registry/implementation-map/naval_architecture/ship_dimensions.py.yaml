@@ -1,0 +1,16 @@
+rejected_candidates.611: |
+  - path: src/digitalmodel/naval_architecture/ship_dimensions.py
+    symbol: validate_vessel_entry
+    line: 97
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+rejected_candidates.1103: |
+  - path: src/digitalmodel/naval_architecture/ship_dimensions.py
+    symbol: _resolve_hull_id
+    line: 176
+    families:
+    - *ada1ca9f368
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

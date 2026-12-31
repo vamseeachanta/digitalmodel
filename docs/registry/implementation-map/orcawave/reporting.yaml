@@ -1,0 +1,40 @@
+orcaflex-text-model-writers.19: |
+  - path: &a7f4946e981 src/digitalmodel/orcawave/reporting/sections/rao_plots.py
+    symbol: build_rao_plots
+    line: 23
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: orcawave/reporting
+    file_sha256: 1dbe1735ebcae88b929f98387f473a76c9274b95d3bf96bd285795393f577a54
+    body_sha256: 52e8528bf24228757aa50d36b6b982e34bb4d30fe4d0bb3ec6668344b60240ae
+rao-readers-and-orcaflex-converters.18: |
+  - path: src/digitalmodel/orcawave/reporting/sections/qa_summary.py
+    symbol: _run_checks
+    line: 30
+    kind: reader
+    what: *aaa8e7d5515
+    signals: *a84f1a640dd
+    relation: independent
+    module: orcawave/reporting
+    file_sha256: 345585236fb73a0d9fcf1121524ffcc95415e70f1c00db436f5acdb41c9f6569
+    defects:
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/orcawave/reporting/sections/qa_summary.py:L30-L78'
+    body_sha256: 6aa3b2f61aa731e8834098e1dec5af705e56d3b97607dba1917a0bda6e00d076
+rejected_candidates.130: |
+  - path: src/digitalmodel/orcawave/reporting/builder.py
+    symbol:
+    families: [*a453a1f09d6]
+    reason: *aba6a311013
+  - path: *a7f4946e981
+    symbol:
+    reason: *a060311478d
+    families: [*a453a1f09d6]
+  - path: *a7f4946e981
+    symbol: build_rao_plots
+    line: 23
+    reason: *a0957e52299
+    families: [*a453a1f09d6]

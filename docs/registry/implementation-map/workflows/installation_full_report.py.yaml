@@ -1,0 +1,30 @@
+wave-spectra.29: |
+  - path: src/digitalmodel/workflows/installation_full_report.py
+    symbol: _design
+    line: 134
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: workflows/installation_full_report.py
+    file_sha256: b04203c9b8959e12a603434e05b4a849c60b868aa68b01b69c91f041cd9cf415
+    defects:
+    - issue: 2543
+      affected: not_checked
+      evidence: 'src/digitalmodel/workflows/installation_full_report.py:L134-L154'
+    body_sha256: f312c877e59903b59cfd90a901eb60fa995a769e8a6019eaac4786cfd701ec09
+rejected_candidates.706: |
+  - path: src/digitalmodel/workflows/installation_full_report.py
+    symbol: _validate_sources
+    line: 53
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/workflows/installation_full_report.py
+    symbol: _validation_recommendations
+    line: 198
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,65 @@
+cathodic-protection-calculations.12: |
+  - path: &a646e0b315f src/digitalmodel/cathodic_protection/b401_component_report.py
+    symbol: _component_rows
+    line: 74
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: &a0c9505843a cathodic_protection/b401_component_report.py
+    file_sha256: c97bc7b5d7959c5fd09cf4724d34a828d6a38b090323dc5479c3cb05e15b61c5
+    body_sha256: 6e9cbf81206f4bc12a8bb8ec78c93cb2447e8101439c4af33c6a1281b42c5f2f
+  - path: *a646e0b315f
+    symbol: _allocation_rows
+    line: 117
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a0c9505843a
+    file_sha256: c97bc7b5d7959c5fd09cf4724d34a828d6a38b090323dc5479c3cb05e15b61c5
+    body_sha256: 1d6d42aeffcb6cc817f90a7c77170d99df930dd011e418296b84e697be5187db
+  - path: *a646e0b315f
+    symbol: _host_rows
+    line: 148
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a0c9505843a
+    file_sha256: c97bc7b5d7959c5fd09cf4724d34a828d6a38b090323dc5479c3cb05e15b61c5
+    body_sha256: 3d69c38dae966b2a573b1d3fbb1a6a154d4bd0bbc7ceb487f7f6791bb395a93b
+  - path: *a646e0b315f
+    symbol: _references
+    line: 197
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a0c9505843a
+    file_sha256: c97bc7b5d7959c5fd09cf4724d34a828d6a38b090323dc5479c3cb05e15b61c5
+    body_sha256: 42d7f3597fadf22d37c4a094887f23145a073db1c5578671c5f2619b46ef2a09
+  - path: *a646e0b315f
+    symbol: _adequacy_rows
+    line: 323
+    kind: function
+    what: *a0dda86fbaf
+    signals: *a907c8ade51
+    relation: independent
+    module: *a0c9505843a
+    file_sha256: c97bc7b5d7959c5fd09cf4724d34a828d6a38b090323dc5479c3cb05e15b61c5
+    body_sha256: 6c1a52206b3472fc17891ec729d3a98b0d1b62c78ab88afebfbe4edbcd88cff9
+rejected_candidates.64: |
+  - path: *a646e0b315f
+    symbol: _anode_section
+    line: 279
+    reason: *a0957e52299
+    families: [*a794c4a707f]
+rejected_candidates.889: |
+  - path: *a646e0b315f
+    symbol: build_b401_component_sections
+    line: 372
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,13 @@
+wave-spectra.30: |
+  - path: src/digitalmodel/workflows/installation_report_sections.py
+    symbol: design_data
+    line: 19
+    kind: function
+    what: *a28b9c3911c
+    signals: *ad5eef87bc0
+    relation: independent
+    module: workflows/installation_report_sections.py
+    file_sha256: 304f2f981b823540aed8f972da954749244e5f3dd3310837826de89d137709ff
+    defects:
+    - {issue: 2543, affected: not_checked, evidence: 'src/digitalmodel/workflows/installation_report_sections.py:L19-L37'}
+    body_sha256: fe4a8f9fa51f8b4d7d37dac59587e7b721d12bdffb5478ff1a34000ee9e782bb

@@ -1,0 +1,116 @@
+effective-tension-riser-stack-up.36: |
+  - path: src/digitalmodel/subsea/vertical_riser/legacy/orcaRiserStackup.py
+    symbol: StackUpDiagram
+    line: 27
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/vertical_riser
+    file_sha256: c3bd82a8a3c35f1a64258b79ecd9243765b946e5f88aacb1ccad02120137cb9f
+    body_sha256: 0c7e783db999138aa33b82085a824723841159fa2680697b356d76edf4fb53ac
+  - path: &ab62273084a src/digitalmodel/subsea/vertical_riser/vertical_riser_components.py
+    symbol: VerticalRiser.prepare_riser_model
+    line: 29
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: caller
+    module: subsea/vertical_riser
+    file_sha256: c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030
+    delegates_to:
+    - {path: *ab62273084a, symbol: &aa2c60bc652 VerticalRiser.assign_key_properties_to_self}
+    - {path: *ab62273084a, symbol: &aae2f76f63e VerticalRiser.evaluate_stack_up_properties}
+    - {path: *ab62273084a, symbol: &a2eea29caac VerticalRiser.prepare_tensioner_data}
+    - {path: *ab62273084a, symbol: &a3ff82a5126 VerticalRiser.read_riser_input_data}
+    body_sha256: 7432a9afd7becce113899589b859167edf19d10afeca21801cdb0661efecaa22
+  - path: *ab62273084a
+    symbol: *a3ff82a5126
+    line: 42
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/vertical_riser
+    file_sha256: c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030
+    body_sha256: 3c079e0974569c8e238480c3b4fc11624061364be74a599014fa9e8dd764046c
+  - path: *ab62273084a
+    symbol: *aa2c60bc652
+    line: 51
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/vertical_riser
+    file_sha256: c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030
+    body_sha256: dacb6800419a6e65bac7a09a94bb5c225b9ee76ff5f0b40f219cc9ff63455066
+  - path: *ab62273084a
+    symbol: &ae053a982a9 VerticalRiser.get_fea_properties
+    line: 121
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/vertical_riser
+    file_sha256: c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030
+    body_sha256: b43ef277121435edb5c25f69d4aa77b6d9e0d5359a28b33541de4babd2585de9
+  - path: *ab62273084a
+    symbol: *a2eea29caac
+    line: 317
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/vertical_riser
+    file_sha256: c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030
+    body_sha256: 6774a6e1c1d5291b64eb56352243bb3578c4c99906a1bcfe7eb58c501bb7e67b
+  - path: *ab62273084a
+    symbol: *aae2f76f63e
+    line: 345
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/vertical_riser
+    file_sha256: c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030
+    body_sha256: 42504eef757d90b2147ff2925b732fe8df8f436fce3cdc189c33442875067f8a
+  - path: *ab62273084a
+    symbol: VerticalRiser.save_data
+    line: 394
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/vertical_riser
+    file_sha256: c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030
+    body_sha256: d3105ad7f438d7e6729d8690808379cc963a1539500d4b9aca59804bee1d3921
+  - path: *ab62273084a
+    symbol: VerticalRiser.alter_properties_for_Shear7_software
+    line: 423
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: subsea/vertical_riser
+    file_sha256: c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030
+    body_sha256: 7d2626d38ddc594335df5e1bd8d78d4690d248b8e7f88d00106c6a6b4e683475
+orcaflex-text-model-writers.29: |
+  - path: *ab62273084a
+    symbol: *ae053a982a9
+    line: 121
+    kind: writer
+    what: *ae08252f3a6
+    signals: *a4abe3763d9
+    relation: independent
+    module: subsea/vertical_riser
+    file_sha256: c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030
+    body_sha256: b43ef277121435edb5c25f69d4aa77b6d9e0d5359a28b33541de4babd2585de9
+rejected_candidates.157: |
+  - path: *ab62273084a
+    symbol:
+    reason: *a0957e52299
+    families: [api-5ct-5l-grade-tables]
+  - path: *ab62273084a
+    symbol:
+    families: [*a60c0aff48e]
+    reason: *aba6a311013

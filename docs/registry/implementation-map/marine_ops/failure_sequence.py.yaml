@@ -1,0 +1,8 @@
+rejected_candidates.920: |
+  - path: src/digitalmodel/marine_ops/failure_sequence.py
+    symbol: FailureMode.utilization
+    line: 28
+    families:
+    - *a794c4a707f
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,8 @@
+rejected_candidates.637: |
+  - path: src/digitalmodel/reservoir/stratigraphic.py
+    symbol: _validate_inputs
+    line: 60
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

@@ -1,0 +1,15 @@
+rejected_candidates.690: |
+  - path: src/digitalmodel/visualization/reporting/models.py
+    symbol: ValidationResult
+    line: 41
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  - path: src/digitalmodel/visualization/reporting/models.py
+    symbol: StandardReport.add_validation
+    line: 236
+    families:
+    - *a7fa80f5c67
+    disposition: needs_review
+    reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.

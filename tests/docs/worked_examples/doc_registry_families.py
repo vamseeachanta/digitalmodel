@@ -1,13 +1,12 @@
 """Worked examples of docs/registry/implementation-map-families.md, run on the current code (#5416)."""
 
-from pathlib import Path
-import yaml
+from scripts.reusable.implementation_map import read_map
 
 DOCUMENT = "docs/registry/implementation-map-families.md"
 
 
 def cases():
-    doc = yaml.safe_load(Path("docs/registry/implementation-map.yaml").read_text(encoding="utf-8"))
+    doc = read_map()
     fam = {f["id"]: f for f in doc["families"]}
     sc = fam["scour"]
     calc = sorted(
