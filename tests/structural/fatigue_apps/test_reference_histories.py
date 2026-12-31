@@ -206,3 +206,92 @@ def test_output_cannot_overwrite_input(tmp_path):
         RainflowCounter(output_dir=tmp_path).process_batch(tmp_path, "unit*")
     assert history.read_bytes() == before
 
+
+# Review round 3 (the second reader).
+
+
+@pytest.mark.parametrize("processor", ["reference", "strut"])
+@pytest.mark.parametrize("blank", ["\n", "\r\n", " \n"])
+def test_blank_line_before_repeated_condition_header(tmp_path, monkeypatch, processor, blank):
+    """Point 1: pandas skips a leading blank line, so the header it reads is checked."""
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "input/fatigue_conditions.csv"
+    path.parent.mkdir()
+    path.write_text(blank + "condition_id,wind_speed,wind_direction,hs,tp,wave_direction,"
+                    "occurrence_pct,occurrence_pct\n7,10,90,0.5,2.7,90,0,100\n", newline="")
+    with pytest.raises(ValueError, match="Repeated CSV columns.*occurrence_pct"):
+        if processor == "reference":
+            ref.ReferenceSeaStateProcessor(tmp_path).load_fatigue_conditions(path)
+        else:
+            strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+
+
+def test_blank_line_before_repeated_time_header(tmp_path):
+    """Point 1: two time columns after a blank line are refused, not read as 0-20 s."""
+    for name in ("wind_090deg", "wave_090deg_Tp270cs"):
+        path = tmp_path / CONFIG / name / "Strut2.csv"
+        path.parent.mkdir(parents=True)
+        path.write_text("\ntime,time,Effective Vessel End\n0,0,0\n1,10,400\n2,20,0\n")
+    with pytest.raises(ValueError, match="Repeated CSV columns.*time"):
+        _processor(tmp_path).process_fatigue_condition(CONFIG, CONDITION, 2)
+
+
+def test_default_pattern_keeps_load_history(tmp_path):
+    """Point 2: *.npz does not select unit_cycles.csv, yet the history must survive."""
+    np.savez(tmp_path / "unit.npz", combined_loads=[0, 20, 0],
+             metadata=json.dumps({"condition_id": 7}))
+    history = tmp_path / "unit_cycles.csv"
+    pd.DataFrame({"time": [0, 1, 2], "load": [0, 30, 0]}).to_csv(history, index=False)
+    before = history.read_bytes()
+    with pytest.raises(ValueError, match="Refusing to overwrite"):
+        RainflowCounter(output_dir=tmp_path).process_batch(tmp_path)
+    assert history.read_bytes() == before
+    assert not (tmp_path / "rainflow_summary.csv").exists()
+
+
+def test_default_pattern_replaces_prior_cycle_report(tmp_path):
+    """Point 2: a cycle report from an earlier run may still be replaced."""
+    np.savez(tmp_path / "unit.npz", combined_loads=[0, 20, 0],
+             metadata=json.dumps({"condition_id": 7}))
+    counter = RainflowCounter(output_dir=tmp_path / "out")
+    counter.process_batch(tmp_path)
+    counter.process_batch(tmp_path)
+    data = pd.read_csv(tmp_path / "out/unit_cycles.csv", comment="#")
+    assert data["range"].tolist() == [20]
+
+
+def _bom_csv(path, time, tension):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    pd.DataFrame({"time": time, "Effective Vessel End": tension}).to_csv(
+        path, index=False, encoding="utf-8-sig")
+    assert path.read_bytes().startswith(b"\xef\xbb\xbftime,")
+
+
+def test_utf8_signature_strut_history(tmp_path):
+    """Point 3: an Excel 'CSV UTF-8' history keeps its time header."""
+    for name in ("wind01", "wave01"):
+        _bom_csv(tmp_path / f"unit_mwl_{name}_Strut1.csv", [0, 1, 2], [0, 100, 0])
+    scaler = strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+    sea = strut.SeaState("SS002", 10, 0, 0.5, 2.7, 0, 100)
+    loads, meta = scaler.process_sea_state("unit", sea, 1)
+    np.testing.assert_array_equal(loads, [0, 200, 0])
+    assert meta["duration_s"] == 2
+
+
+def test_utf8_signature_reference_history(tmp_path):
+    """Point 3: the reference loader decodes the signature too."""
+    _bom_csv(tmp_path / CONFIG / "wind_090deg/Strut2.csv", [0, 1, 2], [0, 100, 0])
+    times, tensions = ref.ReferenceSeaStateProcessor(tmp_path).load_strut_data(
+        CONFIG, "wind_090deg", 2)
+    np.testing.assert_array_equal(times, [0, 1, 2])
+    np.testing.assert_array_equal(tensions, [0, 100, 0])
+
+
+def test_latin1_history_still_read(tmp_path):
+    """Point 3: a legacy Latin-1 history (a degree sign, no signature) is still read."""
+    path = tmp_path / CONFIG / "wind_090deg/Strut2.csv"
+    path.parent.mkdir(parents=True)
+    path.write_bytes("time,Effective Vessel End,Angle (°)\n0,0,1\n1,100,1\n2,0,1\n".encode("latin-1"))
+    times, tensions = ref.ReferenceSeaStateProcessor(tmp_path).load_strut_data(
+        CONFIG, "wind_090deg", 2)
+    np.testing.assert_array_equal(tensions, [0, 100, 0])
