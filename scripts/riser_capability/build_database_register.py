@@ -241,6 +241,9 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         records = array(data["records"], selector)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        # An empty file loads as None; a list or scalar root has no citations key.
+        if not isinstance(sources, dict):
+            raise ValueError(f"{relative}: sources.yml must be a mapping")
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
             citations = sources["citations"]
