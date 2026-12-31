@@ -199,7 +199,7 @@ def test_case_folder_refuses_unrecorded_or_edited_content(tmp_path):
     prepare_case_folder(folder)  # absent: created
     (folder / "sub").mkdir()
     (folder / "sub" / "a.yml").write_text("a", encoding="utf-8")
-    record_case_folder(folder)
+    record_case_folder(folder, generated={"sub/a.yml"})
     assert (folder / MANIFEST_NAME).is_file()
     (folder / "sub" / "a.yml").write_text("edited", encoding="utf-8")
     with pytest.raises(FileExistsError, match="a.yml"):
@@ -215,7 +215,7 @@ def test_case_folder_refuses_unrecorded_or_edited_content(tmp_path):
         prepare_case_folder(legacy)  # written before manifests existed: never deleted
     assert (legacy / "run.md").read_text(encoding="utf-8") == "old"
     (folder / "x.txt").write_text("x", encoding="utf-8")
-    record_case_folder(folder)
+    record_case_folder(folder, generated={"x.txt"})
     (folder / MANIFEST_NAME).write_text("{not json", encoding="utf-8")
     with pytest.raises(FileExistsError, match="manifest"):
         prepare_case_folder(folder)
@@ -311,3 +311,37 @@ def test_packaged_hydro_bytes_are_the_verified_bytes(tmp_path, monkeypatch):
         expected = {module.WAMIT_IMPORT if n == module.WAMIT_OUTPUT else n: c
                     for n, c in files.items()}
         assert hydro == expected
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_junction_cannot_redirect_deletion(tmp_path, monkeypatch, nested):
+    folder = tmp_path / "case"
+    target = folder / "sub" if nested else folder
+    target.mkdir(parents=True)
+    model = target / "model.yml"
+    model.write_bytes(b"keep")
+    record_case_folder(folder, generated={model.relative_to(folder).as_posix()})
+    monkeypatch.setattr(Path, "is_junction", lambda path: path == target, raising=False)
+    with pytest.raises(FileExistsError):
+        prepare_case_folder(folder)
+    assert model.read_bytes() == b"keep"
+
+
+def test_manifest_cannot_adopt_solver_output(tmp_path):
+    (tmp_path / "model.yml").write_bytes(b"model")
+    record_case_folder(tmp_path)
+    output = tmp_path / "result.sim"
+    output.write_bytes(b"keep")
+    with pytest.raises(FileExistsError):
+        record_case_folder(tmp_path)
+    with pytest.raises(FileExistsError):
+        prepare_case_folder(tmp_path)
+    assert output.read_bytes() == b"keep"
+
+
+def test_first_record_excludes_unowned_output(tmp_path):
+    (tmp_path / "model.yml").write_bytes(b"model")
+    (tmp_path / "result.sim").write_bytes(b"keep")
+    with pytest.raises(FileExistsError):
+        record_case_folder(tmp_path)
+    assert not (tmp_path / MANIFEST_NAME).exists()

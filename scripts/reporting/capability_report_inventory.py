@@ -4,6 +4,15 @@
 
 Usage: uv run --no-project python scripts/reporting/capability_report_inventory.py
 --root . --observations docs/audits/capability-report-inventory.json --out-dir OUTPUT
+[--with-discovery]
+
+The committed files in docs/audits hold the reviewed observations and the counts
+derived from them only. The discovery counts and hash change with every tracked
+HTML page, so storing them made every report pull request edit the same lines
+(issue 8157). They are built from the tree with --with-discovery, which refuses an
+output folder inside the checkout; the main-after-merge workflow publishes them as
+an artifact, and tests/reporting/test_capability_report_inventory.py checks them
+on every pull request without storing them.
 
 The JSON's observations block is explicit regeneration input. Generated counts,
 coverage and gaps are separate. Source changes require a new review and new
@@ -33,6 +42,9 @@ STATUSES = ('RETAINED', 'INDICATIVE', 'MISSING', 'UNKNOWN')
 DEFAULT_ROOTS = ('docs/reports', 'docs/domains/openfoam', 'docs/benchmarks',
                  'docs/subsea/cross_sections')
 EXCLUDED_PARTS = {'private', 'confidential', '.git', '.agents', '.claude', 'audits'}
+# Generated fields that depend on which HTML pages are tracked, not on the review.
+DISCOVERY_FIELDS = ('discovered_roots', 'discovered_report_count', 'unreviewed_report_count',
+                    'discovery_sha256')
 
 
 class InventoryError(ValueError):
@@ -285,6 +297,16 @@ def build_inventory(root: Path, observations: dict) -> dict:
     }
 
 
+def committed_view(document: dict) -> dict:
+    """Drop discovery-derived fields so a new report page leaves the stored file unchanged."""
+    document = copy.deepcopy(document)
+    document['schema_version'] = 2
+    for field in DISCOVERY_FIELDS:
+        document['generated'].pop(field, None)
+    document['gaps'] = [gap for gap in document['gaps'] if gap['kind'] != 'coverage']
+    return document
+
+
 def _link(path: str | None) -> str:
     if path is None:
         return 'Not identified'
@@ -318,9 +340,14 @@ def render_html(document: dict) -> str:
               f'<p>Observation time: {escape(observations["observed_at"])}. '
               f'Source revision: <code>{document["source_revision"]}</code>.</p>',
               '<p>Discovery roots: ' + ', '.join(escape(p) for p in observations['scope_roots']) + '.</p>',
-              f'<p>{document["generated"]["discovered_report_count"]} tracked HTML pages were enumerated; '
-              f'{document["generated"]["unreviewed_report_count"]} are outside the reviewed subset. '
-              'Supporting pages are included in discovery. This is not a complete repository census.</p>',
+              (f'<p>{document["generated"]["discovered_report_count"]} tracked HTML pages were enumerated; '
+               f'{document["generated"]["unreviewed_report_count"]} are outside the reviewed subset. '
+               'Supporting pages are included in discovery. This is not a complete repository census.</p>'
+               if 'discovered_report_count' in document['generated'] else
+               '<p>Discovery counts are not stored in this file, so a new report does not change it. '
+               'The main-after-merge workflow builds them for each merge commit '
+               '(artifact capability-report-inventory). '
+               'Supporting pages are included in discovery. This is not a complete repository census.</p>'),
               '<p>Only tracked, public paths are eligible. No report producer or solver runs. '
               'Audit outputs are excluded from discovery and source hashes. '
               'The JSON observations block preserves judgments, criteria, observation time and source digests. '
@@ -398,6 +425,8 @@ def main(argv=None) -> int:
     parser.add_argument('--root', type=Path, default=Path('.'))
     parser.add_argument('--observations', type=Path)
     parser.add_argument('--out-dir', type=Path, required=True)
+    parser.add_argument('--with-discovery', action='store_true',
+                        help='include discovery counts; the output must be outside the checkout')
     args = parser.parse_args(argv)
     try:
         root = args.root.resolve()
@@ -405,8 +434,12 @@ def main(argv=None) -> int:
                         else initial_observations(root))
         document = build_inventory(root, observations)
         out = args.out_dir.resolve()
+        if args.with_discovery and out.is_relative_to(root):
+            raise InventoryError('discovery output must be outside the checkout')
         if out.is_relative_to(root) and out != root / 'docs/audits':
             raise InventoryError('output inside checkout must use docs/audits')
+        if not args.with_discovery:
+            document = committed_view(document)
         write_outputs(document, args.out_dir)
     except InventoryError as exc:
         parser.exit(2, f'inventory rejected: {exc}\n')

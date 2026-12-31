@@ -1,0 +1,1 @@
+- Umbilicals: `steep_s_assembly.to_modular_spec` writes the A02 steep-S umbilical assembly (FPSO, Arch buoy, two umbilical lines, two tethers, four bridles) for the OrcaFlex modular generator; an infinite end bending stiffness is emitted as `Infinity` (part of #7296).

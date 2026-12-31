@@ -1,0 +1,1 @@
+- Lateral pile case runner builds PISA distributed lateral load springs (Cowden clay, General Dunkirk Sand) per layer from su or unit weight and relative density, and G0; results name the PISA components that are not established (#7317).

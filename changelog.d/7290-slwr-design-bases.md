@@ -1,0 +1,1 @@
+- `data/slwr_design_bases/` and `load_slwr_design_bases`: published SLWR design bases, two semi-submersible rows at 3000 m from Chen et al. (2025), CC BY, with the printed inconsistencies held as gaps (#7290).

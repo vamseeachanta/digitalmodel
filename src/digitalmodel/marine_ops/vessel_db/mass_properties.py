@@ -39,7 +39,17 @@ class MassProperties:
 
         Diagonal inertia tensor about the centre of mass (principal-axis
         assumption — off-diagonal terms need a full weight breakdown we don't have).
+
+        Raises ValueError, naming the missing radii, if any diagonal term is
+        absent (for example a record with no beam has no ``Ixx``).
         """
+        missing = [k for k in ("Ixx", "Iyy", "Izz") if k not in self.inertia_te_m2]
+        if missing:
+            gaps = ", ".join(g for g in self.gaps if g in _AXES) or ", ".join(missing)
+            raise ValueError(
+                f"inertia tensor incomplete for {self.vessel_name!r}: "
+                f"missing {', '.join(missing)} (radius of gyration gap: {gaps})"
+            )
         Ixx = self.inertia_te_m2["Ixx"]
         Iyy = self.inertia_te_m2["Iyy"]
         Izz = self.inertia_te_m2["Izz"]
@@ -80,8 +90,14 @@ def from_record(rec: Record) -> Optional[MassProperties]:
         return None
 
     beam = dims.get("beam")
-    lbp = dims.get("lbp") or dims.get("loa")
+    lbp = dims.get("lbp")
+    length_label = "length_bp"
+    if not lbp:
+        lbp = dims.get("loa")
+        length_label = "loa"  # documented fallback when LBP is absent
     estimates = estimate_gyradii(beam, lbp, rec.vessel_type)
+    for est in estimates.values():
+        est.basis = est.basis.replace("length_bp", length_label)
 
     prov: dict[str, str] = {"mass_te": "cited"}
     gaps: list[str] = []

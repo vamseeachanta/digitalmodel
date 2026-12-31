@@ -1,0 +1,1 @@
+- Real-gas static column (Kay, Wichert-Aziz, Hall-Yarborough Z) and shut-in wellhead pressure (`well/gas_column.py`, #7827).

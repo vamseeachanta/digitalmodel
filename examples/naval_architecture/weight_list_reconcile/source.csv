@@ -1,0 +1,6 @@
+name,weight,lcg,tcg,vcg,includes
+Hull structure,1200,140.0,0.0,18.0,
+Machinery,300,90.0,0.0,12.0,
+Deck machinery,80,60.0,0.0,40.0,Crane
+Outfit,120,150.0,0.0,30.0,
+Temporary staging removed,-20,100.0,0.0,60.0,

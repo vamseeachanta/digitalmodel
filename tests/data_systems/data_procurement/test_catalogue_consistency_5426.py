@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_pipe_catalogue_uses_the_b36_10m_outside_diameter_and_wall():
-    """Before, NPS 2 was 2.000 in OD: burst overstated by 18.75 % (55.29 against 46.56 MPa)."""
+    """NPS 2 uses the actual OD and the catalogue's canonical X52 yield strength."""
     client = PipeSpecificationClient()
     pipe = client.get_pipe(2, "SCH 40", "X52") if hasattr(client, "get_pipe") else next(
         p for p in client.pipe_database
@@ -34,7 +34,11 @@ def test_pipe_catalogue_uses_the_b36_10m_outside_diameter_and_wall():
     assert pipe["outer_diameter_in"] == NPS_OD_IN[2.0] == 2.375
     burst = 2 * pipe["yield_strength_mpa"] * pipe["wall_thickness_in"] / pipe["outer_diameter_in"]
     assert pipe["burst_pressure_mpa"] == pytest.approx(burst, rel=1e-9)
-    assert pipe["burst_pressure_mpa"] == pytest.approx(46.56, abs=0.01)
+    limit = 2 * 360 * 0.154 / 2.375
+    assert pipe["burst_pressure_mpa"] == pytest.approx(limit, rel=1e-9)
+    for demand, expected in ((limit, True), (limit * 1.000001, False)):
+        found = client.find_by_pressure_rating(demand, diameter=2, safety_factor=1.0)
+        assert (pipe in found) == expected
     for p in client.pipe_database:
         nps = float(p["nominal_diameter"])
         assert p["outer_diameter_in"] == NPS_OD_IN[nps]

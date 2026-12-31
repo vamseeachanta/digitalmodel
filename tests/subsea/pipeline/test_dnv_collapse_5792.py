@@ -3,8 +3,8 @@
 Hand calculation, D 0.3239 m, t 0.0159 m, SMYS 450 MPa, E 207000 MPa,
 nu 0.3, f_0 0.005:
 f_y = 450 x 0.96 = 432 MPa (Eq. 5.4); p_el = 53.81675 MPa;
-p_p = 2 x 432 x 0.0159/0.3239 = 42.41309 MPa (Eq. 5.12, alpha_fab 1.0);
-Eq. 5.13 root p_c = 36.29466 MPa (SMYS gave 37.41156 MPa, +3.1 %).
+p_p = 2 x 432 x 0.0159/0.3239 = 42.41309 MPa (Eq. 5.13, alpha_fab 1.0);
+Eq. 5.11 root p_c = 36.29466 MPa (SMYS gave 37.41156 MPa, +3.1 %).
 At 1500 m, p_e = 1025 x 9.81 x 1500 = 15.082875 MPa;
 Eq. 5.10, normal class: U = 15.082875 / (36.29466 / (1.15 x 1.14)) = 0.54481
 (the former gamma_inc x gamma_m x gamma_SC(1.138) divisor gave 0.5804).

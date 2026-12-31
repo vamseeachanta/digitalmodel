@@ -1,0 +1,13 @@
+{
+  "records": [
+    {
+      "basis": "Design year of 365 days times 24 hours, without leap days.",
+      "confidence": "high",
+      "field": "hours_per_year",
+      "impact": 1,
+      "reference": null,
+      "source": "assumed_default",
+      "value": 8760.0
+    }
+  ]
+}

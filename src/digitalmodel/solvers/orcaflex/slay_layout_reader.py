@@ -4,7 +4,13 @@ The reader returns declared input geometry only: sea surface, seabed, vessel,
 global support (roller centre) points and the two line ends. It does not
 compute the suspended configuration. Anything outside the convention used by
 the generator (``lines_builder.py`` and ``vessel_builder.py``) is refused with
-``ValueError`` instead of being drawn with a guessed transform.
+``ValueError`` instead of being drawn with a guessed transform; a value that
+is not a real number is refused with ``TypeError``.
+
+Only a ``Free`` or ``Fixed`` vessel is read: OrcaFlex gives those an
+``InitialPosition`` in global axes, while an ``Anchored`` vessel's z is a height
+above the seabed and a vessel connected to a parent object is placed in the
+parent's local axes (Orcina webhelp, Objectconnections.htm).
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ from digitalmodel.solvers.orcaflex.format_converter.modular_to_single import (
 
 Point = tuple[float, float, float]
 _END_KEY = "Connection, ConnectionX, ConnectionY, ConnectionZ"
+_GLOBAL_VESSEL_CONNECTIONS = ("Free", "Fixed")
 
 
 @dataclass(frozen=True)
@@ -92,6 +99,11 @@ def layout_from_model(model: dict) -> SlayLayout:
     seabed_z = surface_z - positive("SeabedOriginDepth", env.get("SeabedOriginDepth"))
 
     vessel = _one(model, "Vessels")
+    connection = vessel.get("Connection")
+    if not (isinstance(connection, str) and connection in _GLOBAL_VESSEL_CONNECTIONS):
+        raise ValueError(
+            f"vessel Connection must be Free or Fixed (global InitialPosition), got {connection!r}"
+        )
     for key in ("InitialHeel", "InitialTrim"):
         if key in vessel:
             _zero(key, vessel[key])
@@ -101,15 +113,23 @@ def layout_from_model(model: dict) -> SlayLayout:
     heading = finite("InitialHeading", vessel.get("InitialHeading"))
     length = positive("Length", vessel.get("Length"))
     systems = {}
-    for cs in vessel.get("SupportCoordinateSystems") or []:
+    for i, cs in enumerate(vessel.get("SupportCoordinateSystems") or []):
+        if not isinstance(cs, dict):
+            raise ValueError(f"SupportCoordinateSystems[{i}] must be a mapping")
         name = cs.get("SupportCoordinateSystemName")
+        if name is None:
+            raise ValueError(f"SupportCoordinateSystems[{i}] has no SupportCoordinateSystemName")
+        if name in systems:
+            raise ValueError(f"duplicate support coordinate system name {name!r}")
         orientation = _point(f"{name} orientation", cs.get("SupportCoordinateSystemOrientation"))
-        for i, v in enumerate(orientation):
-            _zero(f"{name} SupportCoordinateSystemOrientation[{i}]", v)
+        for j, v in enumerate(orientation):
+            _zero(f"{name} SupportCoordinateSystemOrientation[{j}]", v)
         systems[name] = _point(f"{name} position", cs.get("SupportCoordinateSystemPos"))
     cos_h, sin_h = math.cos(math.radians(heading)), math.sin(math.radians(heading))
     supports = []
     for i, support in enumerate(vessel.get("Supports") or []):
+        if not isinstance(support, dict):
+            raise ValueError(f"Supports[{i}] must be a mapping")
         cs_name = support.get("SupportCoordinateSystem")
         if cs_name not in systems:
             raise ValueError(f"support {i} names unknown coordinate system {cs_name!r}")

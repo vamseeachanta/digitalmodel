@@ -1,0 +1,1 @@
+- Landing-string joint screen: combined tube von Mises check (wall tension, Lame bore and outside pressure, surface torque) at the top of each joint type, with `tube_von_mises` (#7294).

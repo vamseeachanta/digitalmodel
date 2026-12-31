@@ -7,12 +7,15 @@ cantilever mesh-convergence sweep for validation.
 
 import os
 import shutil
+import stat
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Optional, Sequence
 
 import numpy as np
+
+from digitalmodel.common.validate import positive
 
 from .bdf_writer import BDFWriter
 from .convergence import MeshConvergenceStudy
@@ -28,6 +31,48 @@ def find_mystran() -> Optional[str]:
     if override and Path(override).exists():
         return override
     return shutil.which("mystran")
+
+
+def _remove_stale_outputs(work_dir: Path, job_name: str) -> None:
+    """Remove ``job_name`` F06/OP2/ERR outputs (either case) without following links.
+
+    Issue 3040: each slot is inspected with ``lstat`` before any removal, so a
+    dangling link is removed rather than left for the solver to write through,
+    and a directory in a slot raises ``IsADirectoryError`` with nothing removed.
+    Where the platform supports ``dir_fd``, inspection and removal are relative
+    to one descriptor of ``work_dir``.
+    """
+    exts = ("F06", "f06", "OP2", "op2", "ERR", "err")
+    names = [f"{job_name}.{ext}" for ext in exts]
+    relative = {os.stat, os.unlink} <= os.supports_dir_fd
+    fd = None
+    if relative:
+        fd = os.open(work_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        def where(name: str):
+            return (name, {"dir_fd": fd}) if relative else (work_dir / name, {})
+
+        present = []
+        for name in names:
+            path, kw = where(name)
+            try:
+                mode = os.stat(path, follow_symlinks=False, **kw).st_mode
+            except FileNotFoundError:
+                continue
+            if stat.S_ISDIR(mode):
+                raise IsADirectoryError(
+                    f"stale MYSTRAN output slot is a directory: {name}"
+                )
+            present.append(name)
+        for name in present:
+            path, kw = where(name)
+            try:
+                os.unlink(path, **kw)
+            except FileNotFoundError:  # same file under both cases
+                pass
+    finally:
+        if fd is not None:
+            os.close(fd)
 
 
 def is_mystran_available() -> bool:
@@ -237,7 +282,13 @@ class MystranChain:
     # ------------------------------------------------------------------
 
     def solve(self, timeout: float = 300.0) -> dict:
-        """Run MYSTRAN. Returns dict with ``success``, ``message``, ``errors``."""
+        """Run MYSTRAN. Returns dict with ``success``, ``message``, ``errors``.
+
+        Domain (issue 3040): ``timeout`` in seconds is a finite real > 0
+        (Python or NumPy), checked before stale outputs are removed. Booleans,
+        text, None, NaN, infinity, masked, complex and time values are refused.
+        """
+        timeout = positive("MystranChain.solve timeout", timeout)
         exe = find_mystran()
         if exe is None:
             raise RuntimeError("MYSTRAN executable not found (PATH or $MYSTRAN_EXE)")
@@ -245,11 +296,8 @@ class MystranChain:
             raise RuntimeError("No BDF file — call setup_analysis first")
 
         # Remove stale outputs so a failed run cannot be read as success
+        _remove_stale_outputs(self.work_dir, self.JOB_NAME)
         parser = MystranResultParser(self.JOB_NAME, self.work_dir)
-        for ext in ("F06", "OP2", "ERR"):
-            p = parser.find_output(ext)
-            if p is not None:
-                p.unlink()
 
         result = subprocess.run(
             [exe, self._bdf_path.name],

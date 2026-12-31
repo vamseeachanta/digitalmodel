@@ -19,7 +19,12 @@
       "revision": "3",
       "date": "2026-10-16",
       "change": "The remaining internal-analysis wording is removed from the introduction to complete the public evidence description."
+    },
+    {
+      "revision": "4",
+      "date": "2026-12-26",
+      "change": "The wave and bending stress references now identify the implemented IACS UR S11 Rev.10 clauses. Still-water demand and the evidence gaps for strength acceptance are unchanged."
     }
   ],
-  "revision": "3"
+  "revision": "4"
 }

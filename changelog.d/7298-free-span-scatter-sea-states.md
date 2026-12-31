@@ -1,0 +1,1 @@
+- Free-span cases can take their sea-state axis from a cited wave scatter (`scatter_sea_states`, first row NDBC 44008, 2023), and each case keeps the bin's hours, probability and basis; unknown sea-state keys are now refused (#7298).

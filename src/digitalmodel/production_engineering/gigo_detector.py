@@ -25,6 +25,11 @@ Diagnostic logic:
   ``pi_diagnostics.skin_from_pi`` (issue #6280).
 - Default → UNKNOWN (investigate field conditions)
 
+``compare`` refuses a record that fails ``validate_test_record`` and a
+non-finite model rate (review findings F22 and F24, #7109). A test without
+oil has no GOR. The traverse carries gas as oil rate x GOR, so such a test is
+compared gas-free when it has no gas and refused when it has gas (F25).
+
 All thresholds are screening heuristics without a published source.
 
 Before a falling PI is read as formation damage, use
@@ -40,6 +45,9 @@ from enum import Enum
 import math
 from typing import Optional, Protocol
 
+from scipy.optimize import brentq
+
+from digitalmodel.production_engineering.ipr_models import liquid_fraction_of_ipr_rate
 from digitalmodel.production_engineering.pi_diagnostics import (
     PwfSource,  # noqa: F401  (re-exported for triage callers)
     ReservoirRockFluid,
@@ -51,6 +59,7 @@ from digitalmodel.production_engineering.pi_diagnostics import (
 )
 from digitalmodel.production_engineering.test_quality_scorer import (
     ProductionTestRecord,
+    validate_test_record,
 )
 from digitalmodel.production_engineering.vlp_correlations import (
     FlowConditions,
@@ -110,9 +119,8 @@ class GigoDetector:
     """
     Compares model-predicted operating rate against field test rate.
 
-    The model rate is estimated by finding the operating point on the IPR
-    at the flowing wellhead pressure measured during the test, then applying
-    the VLP correction to derive implied bottomhole pressure.
+    Solve the IPR/VLP intersection at the measured flowing wellhead pressure.
+    Compare total liquid unless the IPR declares rate_basis="oil".
     """
 
     def compare(
@@ -143,7 +151,13 @@ class GigoDetector:
 
         Returns:
             GigoResult with divergence fraction and physics-based diagnosis.
+
+        Raises:
+            ValueError: the record fails ``validate_test_record`` (F22), an
+                optional input is invalid, or the IPR gives a non-finite
+                model rate (F24).
         """
+        validate_test_record(test)
         if model_gor_scf_per_bbl is not None and not (
             math.isfinite(model_gor_scf_per_bbl) and model_gor_scf_per_bbl >= 0.0
         ):
@@ -151,16 +165,35 @@ class GigoDetector:
         if skin is not None and not math.isfinite(skin):
             raise ValueError("skin must be finite")
 
-        # Model rate: use IPR at the measured flowing wellhead pressure
-        flow = FlowConditions(
-            q_l_bopd=max(1.0, test.liquid_rate_blpd),
-            watercut=test.watercut,
-            gor_scf_per_bbl=test.gor_scf_per_bbl or 500.0,
-        )
-        pwf_vlp = simplified_homogeneous_pwf(flow, tubing, fluid, whp_psi)
-        model_rate = ipr.flow_rate(pwf_vlp)
+        # Solve q = IPR(VLP(q)) at the measured water cut and GOR.
+        # The traverse carries gas as oil rate x GOR, so a test without oil
+        # can only be represented when it also has no gas (GOR is then moot).
+        # Measured gas with zero oil would be discarded, so it is refused.
+        gor = test.gor_scf_per_bbl
+        if gor is None:
+            if test.gas_rate_mscfd > 0:
+                raise ValueError(
+                    "a test with gas but no oil cannot be compared: the traverse "
+                    "carries gas as oil rate x GOR and would discard "
+                    f"{test.gas_rate_mscfd!r} Mscf/d of measured gas"
+                )
+            gor = 0.0
+        oil_basis = getattr(ipr, "rate_basis", "liquid") == "oil"
+        fraction = liquid_fraction_of_ipr_rate(ipr, test.watercut)
 
-        test_rate = test.oil_rate_bopd
+        def residual(q: float) -> float:
+            flow = FlowConditions(q / fraction, test.watercut, gor)
+            pwf = simplified_homogeneous_pwf(flow, tubing, fluid, whp_psi)
+            rate = ipr.flow_rate(pwf)
+            if isinstance(rate, bool) or not math.isfinite(rate):
+                raise ValueError(f"the IPR gave a non-finite model rate, {rate!r} at Pwf {pwf!r} psi")
+            return rate - q
+
+        # Approach zero from the flowing side, before friction becomes significant.
+        low = 1e-10
+        upper = residual(low) + low
+        model_rate = brentq(residual, low, upper) if upper > low else 0.0
+        test_rate = test.oil_rate_bopd if oil_basis else test.liquid_rate_blpd
         if model_rate <= 0:
             divergence = 1.0
         else:
@@ -256,7 +289,7 @@ class GigoDetector:
         cause_names = [c.value for c in causes]
         return (
             f"Model {direction} test by {divergence:.0%}. "
-            f"Model: {model_rate:.0f} bopd, Test: {test_rate:.0f} bopd. "
+            f"Model: {model_rate:.0f} bbl/d, Test: {test_rate:.0f} bbl/d. "
             f"Likely causes: {', '.join(cause_names)}."
         )
 

@@ -1,0 +1,1 @@
+- The input-database register counts the regional metocean catalogue `data/regional_metocean/` (7 regions, Metocean, register revision 16) and resolves every region and nested `citation_id` in `sources.yml`; `data/regional_metocean/` changes now run the `infrastructure-core` and `subsea` gates (#7309).

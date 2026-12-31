@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "database": "mooring_chain",
+  "units": {
+    "coefficient_breaking_load": "kN/mm2 (MBL = c d^2 (44 - 0.08 d), d in mm)",
+    "coefficient_proof_load": "kN/mm2 (proof = c d^2 (44 - 0.08 d), d in mm)",
+    "coefficient_mass_in_air": "kg/m/mm2 (mass = c d^2, d in mm)",
+    "coefficient_axial_stiffness": "kN/mm2 (EA = c d^2, d in mm)",
+    "nominal_diameter": "mm"
+  },
+  "records": [
+    {
+      "id": "dnv-os-e302-2008-c1-break-r3",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "breaking_load",
+      "grade": "R3",
+      "construction": "any",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0223,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-break-r3s",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "breaking_load",
+      "grade": "R3S",
+      "construction": "any",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0249,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-break-r4",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "breaking_load",
+      "grade": "R4",
+      "construction": "any",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0274,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-break-r4s",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "breaking_load",
+      "grade": "R4S",
+      "construction": "any",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0304,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-break-r5",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "breaking_load",
+      "grade": "R5",
+      "construction": "any",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.032,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "api-2f-1997-break-orq",
+      "status": "cited",
+      "citation_id": "api-spec-2f-1997-p6",
+      "property": "breaking_load",
+      "grade": "ORQ",
+      "construction": "any",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0211,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-proof-r3-studlink",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "proof_load",
+      "grade": "R3",
+      "construction": "studlink",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0156,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-proof-r3s-studlink",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "proof_load",
+      "grade": "R3S",
+      "construction": "studlink",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.018,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-proof-r4-studlink",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "proof_load",
+      "grade": "R4",
+      "construction": "studlink",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0216,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-proof-r4s-studlink",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "proof_load",
+      "grade": "R4S",
+      "construction": "studlink",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.024,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-proof-r5-studlink",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "proof_load",
+      "grade": "R5",
+      "construction": "studlink",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0251,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-proof-r3-studless",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "proof_load",
+      "grade": "R3",
+      "construction": "studless",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0156,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-proof-r3s-studless",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "proof_load",
+      "grade": "R3S",
+      "construction": "studless",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0174,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-proof-r4-studless",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "proof_load",
+      "grade": "R4",
+      "construction": "studless",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0192,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-proof-r4s-studless",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "proof_load",
+      "grade": "R4S",
+      "construction": "studless",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0213,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-proof-r5-studless",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "proof_load",
+      "grade": "R5",
+      "construction": "studless",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0223,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "orcina-chain-mass-studlink",
+      "status": "cited",
+      "citation_id": "orcina-chain-mass",
+      "property": "mass_in_air",
+      "grade": null,
+      "construction": "studlink",
+      "formula": "c_d2",
+      "coefficient": 0.0219,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "orcina-chain-mass-studless",
+      "status": "cited",
+      "citation_id": "orcina-chain-mass",
+      "property": "mass_in_air",
+      "grade": null,
+      "construction": "studless",
+      "formula": "c_d2",
+      "coefficient": 0.0199,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "orcina-chain-ea-studlink",
+      "status": "cited",
+      "citation_id": "orcina-chain-stiffness",
+      "property": "axial_stiffness",
+      "grade": null,
+      "construction": "studlink",
+      "formula": "c_d2",
+      "coefficient": 101.0,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "orcina-chain-ea-studless",
+      "status": "cited",
+      "citation_id": "orcina-chain-stiffness",
+      "property": "axial_stiffness",
+      "grade": null,
+      "construction": "studless",
+      "formula": "c_d2",
+      "coefficient": 85.4,
+      "diameter_range_mm": null
+    }
+  ]
+}

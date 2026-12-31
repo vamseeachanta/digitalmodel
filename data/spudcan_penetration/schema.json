@@ -1,0 +1,547 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Spudcan penetration case catalogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "spudcan_penetration"
+    },
+    "units": {
+      "const": {
+        "diameter_m": "m",
+        "area_m2": "m2",
+        "sand_thickness_m": "m",
+        "interface_su_kpa": "kPa",
+        "clay_gradient_kpa_m": "kPa/m",
+        "sand_submerged_weight_kn_m3": "kN/m3",
+        "clay_submerged_weight_kn_m3": "kN/m3",
+        "relative_density": "1",
+        "preload_kn": "kN",
+        "predicted_peak_kn": "kN",
+        "observed_final_penetration_m": "m",
+        "layer_depth_m": "m",
+        "submerged_weight_kn_m3": "kN/m3",
+        "su_top_kpa": "kPa",
+        "su_gradient_kpa_m": "kPa/m",
+        "friction_angle_deg": "deg",
+        "dilation_angle_deg": "deg"
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "citation_id",
+          "region",
+          "profile_type",
+          "spudcan",
+          "soil",
+          "published"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "status": {
+            "enum": [
+              "cited",
+              "synthetic"
+            ]
+          },
+          "citation_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "region": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "profile_type": {
+            "enum": [
+              "sand_over_clay",
+              "layered"
+            ]
+          },
+          "spudcan": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "diameter_m",
+              "area_m2"
+            ],
+            "properties": {
+              "diameter_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "area_m2": {
+                "$ref": "#/$defs/positive"
+              }
+            }
+          },
+          "soil": {
+            "type": "object"
+          },
+          "published": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "preload_kn",
+              "predicted_peak_kn",
+              "prediction_method",
+              "observed_final_penetration_m",
+              "observed_punch_through",
+              "gaps"
+            ],
+            "properties": {
+              "preload_kn": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/positive"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "predicted_peak_kn": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/positive"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "prediction_method": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "observed_final_penetration_m": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "$ref": "#/$defs/nonnegative"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "observed_punch_through": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gaps": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "profile_type": {
+                  "const": "sand_over_clay"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "soil": {
+                  "$ref": "#/$defs/sand_over_clay_soil"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "profile_type": {
+                  "const": "layered"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "soil": {
+                  "$ref": "#/$defs/layered_soil"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "nonnegative": {
+      "type": "number",
+      "minimum": 0
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "table": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_class": {
+          "enum": [
+            "mill_catalogue",
+            "manufacturer_catalogue",
+            "public_paper",
+            "public_thesis",
+            "public_agency_report",
+            "own_design_basis",
+            "synthetic_fixture"
+          ]
+        },
+        "reuse_terms": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "catalogue_number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "description": "A locator for the values in each referencing row; class declarations require independent source review."
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
+        "citations": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    },
+    "sand_over_clay_soil": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sand_thickness_m",
+        "interface_su_kpa",
+        "clay_gradient_kpa_m",
+        "sand_submerged_weight_kn_m3",
+        "clay_submerged_weight_kn_m3",
+        "relative_density",
+        "su_datum"
+      ],
+      "properties": {
+        "sand_thickness_m": {
+          "$ref": "#/$defs/positive"
+        },
+        "interface_su_kpa": {
+          "$ref": "#/$defs/positive"
+        },
+        "clay_gradient_kpa_m": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "sand_submerged_weight_kn_m3": {
+          "$ref": "#/$defs/positive"
+        },
+        "clay_submerged_weight_kn_m3": {
+          "$ref": "#/$defs/positive"
+        },
+        "relative_density": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "su_datum": {
+          "const": "interface"
+        }
+      }
+    },
+    "layered_soil": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "su_datum",
+        "layers"
+      ],
+      "description": "Three or more contiguous layers from the mudline; layer depths in layer_depth_m units; su_top_kpa is the clay strength at the layer top.",
+      "properties": {
+        "su_datum": {
+          "const": "layer_top"
+        },
+        "layers": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/sand_layer"
+              },
+              {
+                "$ref": "#/$defs/clay_layer"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "sand_layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "top_m",
+        "bottom_m",
+        "submerged_weight_kn_m3",
+        "relative_density",
+        "friction_angle_deg",
+        "dilation_angle_deg"
+      ],
+      "properties": {
+        "type": {
+          "const": "sand"
+        },
+        "top_m": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "bottom_m": {
+          "$ref": "#/$defs/positive"
+        },
+        "submerged_weight_kn_m3": {
+          "$ref": "#/$defs/positive"
+        },
+        "relative_density": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "friction_angle_deg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 90
+        },
+        "dilation_angle_deg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 90
+        }
+      }
+    },
+    "clay_layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "top_m",
+        "bottom_m",
+        "submerged_weight_kn_m3",
+        "su_top_kpa",
+        "su_gradient_kpa_m"
+      ],
+      "properties": {
+        "type": {
+          "const": "clay"
+        },
+        "top_m": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "bottom_m": {
+          "$ref": "#/$defs/positive"
+        },
+        "submerged_weight_kn_m3": {
+          "$ref": "#/$defs/positive"
+        },
+        "su_top_kpa": {
+          "$ref": "#/$defs/positive"
+        },
+        "su_gradient_kpa_m": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

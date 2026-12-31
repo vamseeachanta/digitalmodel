@@ -14,5 +14,9 @@ General:
 
   # Dynamics
   DynamicsSolutionMethod: {{ dynamics_solution_method }}
+  {# The constant step is read only under implicit integration with a constant step (#2132). #}
+  {% if dynamics_solution_method == 'Implicit time domain' %}
+  ImplicitUseVariableTimeStep: No
   ImplicitConstantTimeStep: 0.1
+  {% endif %}
   TargetLogSampleInterval: 0.1

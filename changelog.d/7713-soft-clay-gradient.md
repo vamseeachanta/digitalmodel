@@ -1,0 +1,1 @@
+- Stiff-over-soft spudcan screen takes an optional soft-clay strength gradient (`soft_gradient_kpa_m`, Hu et al. 2015 equation 5 reference); the Lee et al. (2015) Table 2 Group II case is now compared (screen 103.96 MN against the published LDFE 173.52 MN, ratio 0.599; a method comparison, not a validation) (#7713).

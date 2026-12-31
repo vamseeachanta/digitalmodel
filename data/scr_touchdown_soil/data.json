@@ -1,0 +1,100 @@
+{
+ "schema_version": 1,
+ "database": "scr_touchdown_soil",
+ "units": {
+  "backbone": "dimensionless: Np = F/(c_h D) = a (h/D)^b, Eq. 4; c_h is the undrained shear strength at the trench base",
+  "np_max_cap": "dimensionless: Np_max = intercept - slope (w/D - 1) for w/D < w_over_d_limit, plateau beyond, Eqs. 5 to 8",
+  "ko_over_c": "dimensionless: unload initial stiffness ko over soil strength c, Table 2",
+  "omega, phi, psi": "dimensionless hyperbolic, tension-limit and separation parameters, Table 2",
+  "undrained_shear_strength_psf": "lbf/ft2 (report value)",
+  "undrained_shear_strength_kpa": "kPa (psf x 4.4482216152605 / 0.09290304 / 1000)",
+  "riser_od_in": "in (report value)",
+  "riser_od_m": "m (riser_od_in x 0.0254)",
+  "riser_length_ft": "ft (report value)",
+  "riser_length_m": "m (riser_length_ft x 0.3048)"
+ },
+ "records": [
+  {
+   "id": "aubeny-2006-theoretical-smooth",
+   "status": "cited",
+   "citation_id": "mms-510-seafloor-scr-2006",
+   "kind": "theoretical_backbone",
+   "roughness": "smooth",
+   "backbone": {
+    "a": 4.97,
+    "b": 0.23,
+    "h_over_d_max": 0.5
+   },
+   "backbone_second_column": {
+    "a": 4.88,
+    "b": 0.21,
+    "printed_range": "h/D < 0.5",
+    "range_established": false
+   },
+   "np_max_cap": {
+    "w_over_d_ref": 1.0,
+    "intercept": 6.73,
+    "slope": 2.33,
+    "w_over_d_limit": 2.0,
+    "plateau": 4.4
+   }
+  },
+  {
+   "id": "aubeny-2006-theoretical-rough",
+   "status": "cited",
+   "citation_id": "mms-510-seafloor-scr-2006",
+   "kind": "theoretical_backbone",
+   "roughness": "rough",
+   "backbone": {
+    "a": 6.73,
+    "b": 0.29,
+    "h_over_d_max": 0.5
+   },
+   "backbone_second_column": {
+    "a": 6.15,
+    "b": 0.15,
+    "printed_range": "h/D < 0.5",
+    "range_established": false
+   },
+   "np_max_cap": {
+    "w_over_d_ref": 1.0,
+    "intercept": 7.74,
+    "slope": 1.22,
+    "w_over_d_limit": 2.75,
+    "plateau": 5.6
+   }
+  },
+  {
+   "id": "aubeny-2006-dunlap-1990-measured",
+   "status": "cited",
+   "citation_id": "mms-510-seafloor-scr-2006",
+   "kind": "measured_py",
+   "test": "Instrumented pipe penetration and unload in a clay-filled test basin, Dunlap et al. (1990), as interpreted in the report",
+   "backbone": {
+    "a": 6.7,
+    "b": 0.254
+   },
+   "backbone_b_in_text": 0.253,
+   "ko_over_c": 660.0,
+   "omega": 0.433,
+   "phi": 0.203,
+   "psi": 0.661
+  },
+  {
+   "id": "aubeny-2006-stride-field-test-seabed",
+   "status": "cited",
+   "citation_id": "mms-510-seafloor-scr-2006",
+   "kind": "field_test_seabed",
+   "test": "Harbour field test of a 360 ft SCR section, Bridge and Willis (2002), STRIDE JIP, as reported",
+   "soil": "high_plasticity_clay",
+   "undrained_shear_strength_psf": 73.0,
+   "undrained_shear_strength_kpa": 3.495258905564516,
+   "strength_basis": "estimated",
+   "sensitivity": 3.3,
+   "riser_od_in": 6.625,
+   "riser_od_m": 0.16827499999999998,
+   "riser_length_ft": 360.0,
+   "riser_length_m": 109.72800000000001
+  }
+ ]
+}

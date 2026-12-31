@@ -1,0 +1,1 @@
+- `docs/registry/implementation-map.yaml` regenerated with `scripts/generate_implementation_map.py --write` at main `fdeec718a`: staleness diagnostics fall from 1437 to 0, and 360 new name-pattern matches are listed as `needs_review` candidates, not as implementations (#7600).

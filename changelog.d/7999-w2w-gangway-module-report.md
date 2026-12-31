@@ -1,0 +1,1 @@
+- `marine_ops/w2w_gangway` module report (`docs/reports/modules/w2w_gangway/`); `GangwayEnvelope`, `LandingPoint` and `gangway_operability_table` refuse booleans. The report records that the acceleration criterion depends on the 8 ωp spectral cut-off. The capability report inventory counts the new report page (#7999).

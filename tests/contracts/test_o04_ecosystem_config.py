@@ -1,5 +1,6 @@
 """Regression contracts for owner board O04 reconciliation."""
 
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -90,6 +91,41 @@ def test_lockfile_matches_project_version():
     locked = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     package = next(p for p in locked["package"] if p["name"] == "digitalmodel")
     assert package["version"] == project["project"]["version"]
+
+
+def committed_lock() -> str:
+    """uv.lock as committed at HEAD, else as on disk.
+
+    CI and the fast gate launch tests with `uv run --no-sources`, which
+    re-locks the working copy to PyPI sources before pytest starts; that
+    rewrite is how the bad lock reached #6329. Reading HEAD checks what
+    `uv sync --frozen` users actually get.
+    """
+    try:
+        return subprocess.run(
+            ["git", "show", "HEAD:uv.lock"], cwd=ROOT, check=True,
+            capture_output=True, text=True, encoding="utf-8",
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return (ROOT / "uv.lock").read_text(encoding="utf-8")
+
+
+def test_lockfile_assetutilities_matches_pyproject_source():
+    # #6329 re-locked assetutilities from PyPI 0.1.0, which lacks workflow_api,
+    # while pyproject.toml pins the git tag. `uv sync --frozen` then installed
+    # a package that digitalmodel.workflow_api cannot import from.
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    locked = tomllib.loads(committed_lock())
+    pin = project["tool"]["uv"]["sources"]["assetutilities"]
+    package = next(p for p in locked["package"] if p["name"] == "assetutilities")
+    source = package["source"]
+    assert "registry" not in source, source
+    assert source["git"].startswith(f"{pin['git']}?tag={pin['tag']}#"), source
+    project_pkg = next(p for p in locked["package"] if p["name"] == "digitalmodel")
+    (requirement,) = [
+        r for r in project_pkg["metadata"]["requires-dist"] if r["name"] == "assetutilities"
+    ]
+    assert requirement.get("git") == f"{pin['git']}?tag={pin['tag']}", requirement
 
 
 def test_global_lint_preserves_main_default_rules():

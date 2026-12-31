@@ -1,0 +1,1 @@
+- Add `elbow_mesh`, an S8R mid-surface shell mesh of a 90 degree elbow with straight tangents and named end and mid-bend rings, for the elbow benchmark (#6444).

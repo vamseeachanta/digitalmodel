@@ -105,3 +105,11 @@ def test_generator_mesh_counts_and_start_field():
     assert np.allclose(np.sum(u[:, :2] * wall[:, :2], axis=1), 0, atol=1e-12)
     far = mc.initial_velocity(np.array([[-1e4, 3.0, 0.0]]))
     assert far[0, 0] == pytest.approx(1.0, abs=1e-6)
+
+
+def test_reduce_zero_touch_from_below_is_not_a_crossing():
+    # reduce.py keeps the same crossing rule as cylinder_stats (#6888 review).
+    reduce = _load("reduce")
+    t = np.arange(7.0)
+    assert reduce.up_crossings(t, np.array([1.0, -1, 0, -1, 0, 1, -1])).tolist() == [4.0]
+    assert reduce.up_crossings(t, np.array([1.0, -1, -1, -1, -1, -1, 0])).tolist() == [6.0]

@@ -27,9 +27,18 @@ def _zero(station, quantity):
 
 
 def _check(checks, rule, key, residual, limit):
+    """Decide one check with the shared absolute_residual operator (#6993).
+
+    The record keeps its frozen shape; its operator, unit, comparator and basis
+    are those of ``cylinder_criterion_operators.evaluate_cylinder_check``.
+    """
+    # Late import: cylinder_criterion_operators imports STATIONS from this module.
+    from digitalmodel.ansys import cylinder_criterion_operators as operators
     response = list(key) if isinstance(key, tuple) else key
-    checks.append({'criterion': rule, 'response': response, 'residual': str(abs(residual)),
-                   'limit': str(limit), 'passed': abs(residual) <= limit})
+    check = {'criterion': rule, 'response': response, 'residual': str(abs(residual)),
+             'limit': str(limit)}
+    check['passed'] = operators.evaluate_cylinder_check(check).status == 'PASS'
+    checks.append(check)
 
 
 def _primary(values, reference, checks):

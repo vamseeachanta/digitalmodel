@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from digitalmodel.common.source_digest import source_text_sha256
 from digitalmodel.workflows.installation_response_metrics import tension_event_metrics, _signals
 from digitalmodel.workflows.installation_trace_extract import verify_profile_metadata, verify_profile_arrays
 from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexLoader
@@ -255,7 +256,7 @@ def compare_pair(parent, candidate, *, parent_receipt_sha256, candidate_receipt_
     result = compare_arrays(a['arrays'], b['arrays'], channels, kind=kind)
     result['source_paths_equal'] = Path(parent).resolve() == Path(candidate).resolve()
     result['expected_changes'] = expected_changes
-    result['comparator_sha256'] = sha256(Path(__file__).read_bytes()).hexdigest()
+    result['comparator_sha256'] = source_text_sha256(__file__)
     result['warnings'] = {name: data['receipt']['warnings'] for name, data in [('parent', a), ('candidate', b)]}
     result['warning_counts'] = {name: len(values) for name, values in result['warnings'].items()}
     result['warnings_changed'] = result['warnings']['parent'] != result['warnings']['candidate']

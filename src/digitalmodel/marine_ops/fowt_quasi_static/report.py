@@ -16,14 +16,21 @@ from typing import Any
 import numpy as np
 import yaml
 
+from digitalmodel._output_paths import validate_output_paths
 from digitalmodel.reporting._renderer import ReportRenderer
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite_values, non_negative, non_negative_values
 
 TITLE = ("Mooring analysis: IEA 15 MW reference turbine on the VolturnUS-S "
          "semi-submersible, static offsets and quasi-static line tensions")
 BASIS = "docs/domains/orcaflex/wind/fowt-volturnus/basis.yml"
 INPUT = "examples/workflows/fowt-volturnus-mooring/input.yml"
 SOURCES = "docs/domains/orcaflex/wind/fowt-volturnus/SOURCES.md"
+INERTIA_ORIGIN = {"at_cg": "centre of gravity", "at_tower_top": "tower top"}
+INERTIA_ASSUMPTION = {
+    "at_cg": "The analysis assumes the published tensor refers to the RNA centre of gravity.",
+    "at_tower_top": "The tower-top reading is adopted as assumed because exchanging the tensor labels reduces the identity residual, and inertia diagonals about tower top cannot be smaller than the corresponding centre-of-gravity diagonals for a displaced reference point.",
+}
 AXES = ("Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw")
 CSS = """
 body{font:16px/1.55 Georgia,serif;color:#18303b;background:#eef2f2;margin:0}
@@ -91,25 +98,36 @@ def section(index: int, title: str, body: str) -> str:
 
 
 def _plots(results: dict, phase: bool = False) -> str:
-    """Embed deterministic six-degree amplitude and phase figures in memory."""
+    """Plot finite six-axis responses on the solved frequency and heading grid.
+
+    Frequencies and amplitudes are nonnegative. Phases are signed radians.
+    """
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
-    omega = np.asarray(results["omega"])
+    omega = non_negative_values("omega", results["omega"])
+    headings = finite_values("headings", results["headings"])
+    damping = non_negative("additional_damping", results["additional_damping"])
+    inertia = "adopted inertia"
+    if not results.get("legacy_response"):
+        inertia += " at the " + INERTIA_ORIGIN[results["adopted_reading"]]
     mask = (omega >= 0.05) & (omega <= 2.0)
     figures = []
     quantities = (("rao_phase", "Phase [rad]"),) if phase else (("rao_amplitude", "Amplitude"),)
     for key, label in quantities:
-        values = np.asarray(results[key], dtype=float).copy()
+        amplitude = non_negative_values("rao_amplitude", results["rao_amplitude"])
+        values = finite_values(key, results[key]).copy() if phase else amplitude
+        if (omega.ndim != 1 or headings.ndim != 1 or not omega.size or not headings.size
+                or values.shape != (omega.size, headings.size, 6) or values.shape != amplitude.shape):
+            raise ValueError("Expected six responses at each frequency and heading")
         if phase:
-            amplitude = np.asarray(results["rao_amplitude"])
             values[amplitude < 1e-6*np.max(amplitude)] = np.nan
         figure = Figure(figsize=(11, 9), layout="constrained")
         FigureCanvasAgg(figure)
         for axis, plot in enumerate(figure.subplots(3, 2).flat):
-            for index, heading in enumerate((0, 30, 60)):
-                plot.plot(omega[mask], values[mask, index, axis], label=f"{heading}°")
+            for index, heading in enumerate(headings):
+                plot.plot(omega[mask], values[mask, index, axis], label=f"{number(heading)}°")
             unit = "m/m" if axis < 3 else "rad/m"
             plot.set(title=AXES[axis], xlabel="Frequency [rad/s]",
                      ylabel=f"{label} [{unit}]" if key == "rao_amplitude" else label)
@@ -119,7 +137,7 @@ def _plots(results: dict, phase: bool = False) -> str:
         output = BytesIO()
         figure.savefig(output, format="png", dpi=125, metadata={"Software": "Matplotlib"})
         encoded = base64.b64encode(output.getvalue()).decode("ascii")
-        figures.append(f"<img alt='Six degree response {label.lower()}' src='data:image/png;base64,{encoded}'><p class='caption'>Six-degree response {label.lower()}, adopted inertia and 5 % additional damping; wave elevation amplitude is the input.</p>")
+        figures.append(f"<img alt='Six degree response {label.lower()}' src='data:image/png;base64,{encoded}'><p class='caption'>Six-degree response {label.lower()}, {inertia} and {number(100*damping)} % additional damping; wave elevation amplitude is the input.</p>")
         if phase:
             figures.append("<p>Phase is omitted where response amplitude is below 1e-6 of the global peak amplitude across modes, headings and frequencies. Phase of a numerically zero response is undefined; this is a display criterion only.</p>")
         figure.clear()
@@ -184,13 +202,20 @@ def _validation(basis: dict, results: dict) -> str:
         (AXES[i], number(hydro["stiffness"][i][i]), number(results["mooring_stiffness"][i][i]))
         for i in range(6)],
         "Computed restoring stiffness diagonal at the zero-offset intact condition; translations use N/m and rotations N m/rad. Rotational hydrostatic terms include current-system gravitational restoring; the published Table 3 terms exclude gravitational restoring and are not directly equivalent.")
+    reading = results["adopted_reading"]
+    other = "at_cg" if reading == "at_tower_top" else "at_tower_top"
     output += table(("Inertia reading", "Ixx [kg m²]", "Iyy [kg m²]", "Izz [kg m²]", "Ixy [kg m²]", "Ixz [kg m²]", "Iyz [kg m²]"), [
-        ("CG" if key == "at_cg" else "Tower top (assumed)",
+        (("CG" if key == "at_cg" else "Tower top") + (" (assumed)" if key == reading else ""),
          *(number(basis["system"]["inertia_readings"][key]["value"][i][j])
            for i, j in ((0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2))))
         for key in ("at_cg", "at_tower_top")],
         "Full-system inertia tensor about the still-water origin before reflection projection, aggregated from public component properties under both RNA origin interpretations.")
-    rows = [(AXES[i], number(published["natural_periods"]["value"][i]), number(results["periods"]["at_tower_top"][i]), delta(results["periods"]["at_tower_top"][i], published["natural_periods"]["value"][i]), number(results["periods"]["at_cg"][i]), delta(results["periods"]["at_cg"][i], results["periods"]["at_tower_top"][i])) for i in range(6)]
+    adopted_periods = non_negative_values("adopted periods", results["periods"][reading])
+    other_periods = non_negative_values("alternative periods", results["periods"][other])
+    reference = non_negative_values("published periods", published["natural_periods"]["value"])
+    rows = [(AXES[i], number(reference[i]), number(adopted_periods[i]),
+             delta(adopted_periods[i], reference[i]), number(other_periods[i]),
+             delta(other_periods[i], adopted_periods[i])) for i in range(6)]
     output += table(("Mode", "Published [s]", "Adopted [s]", "Validation difference", "Other reading [s]", "Reading effect"), rows,
                     "Table 6. Natural-period validation against Allen et al. (2020), Table 11, printed page 21, with inertia interpretation sensitivity. The published periods are reciprocals of tabulated frequencies.")
     output += table(("Quantity", "Peak ω [rad/s]", "Heading [°]", "Fine value [SI]", "Absolute difference"), [(r["quantity"], number(r["omega"]), number(r["heading"]) if "heading" in r else "heading-independent", number(r["fine"]), f"{r['difference_percent']:.1f} %") for r in results["convergence"]],
@@ -230,12 +255,15 @@ def _case_name(case: dict) -> str:
 
 def _sensitivity(results: dict) -> str:
     """Quantify inertia and damping effects without asserting uncomputed acceptance."""
-    rows = [("CG" if r["reading"] == "at_cg" else "Tower top (assumed)", number(100*r["damping"]), number(r["surge_peak"]), number(r["heave_peak"]), number(r["pitch_peak"])) for r in results["sensitivity"]]
+    reading = results["adopted_reading"]
+    damping = non_negative("additional_damping", results["additional_damping"])
+    rows = [(("CG" if r["reading"] == "at_cg" else "Tower top")
+             + (" (assumed)" if r["reading"] == reading else ""), number(100*r["damping"]), number(r["surge_peak"]), number(r["heave_peak"]), number(r["pitch_peak"])) for r in results["sensitivity"]]
     output = table(("Tensor interpretation", "Extra damping [%]", "Peak surge [m/m]", "Peak heave [m/m]", "Peak pitch [rad/m]"), rows,
                    "Table 11. Response sensitivity to both published inertia readings and additional damping.")
-    adopted = next(r for r in results["sensitivity"] if r["reading"] == "at_tower_top" and r["damping"] == 0.05)
-    other = next(r for r in results["sensitivity"] if r["reading"] == "at_cg" and r["damping"] == 0.05)
-    output += "<p>At 5 % additional damping, the other inertia reading changes peak surge, heave and pitch response by "+", ".join(delta(other[k], adopted[k]) for k in ("surge_peak", "heave_peak", "pitch_peak"))+", respectively. These are global peaks over 0.05–2 rad/s and the evaluated headings.</p>"
+    adopted = next(r for r in results["sensitivity"] if r["reading"] == reading and r["damping"] == damping)
+    other = next(r for r in results["sensitivity"] if r["reading"] != reading and r["damping"] == damping)
+    output += f"<p>At {number(100*damping)} % additional damping, the other inertia reading changes peak surge, heave and pitch response by "+", ".join(delta(other[k], adopted[k]) for k in ("surge_peak", "heave_peak", "pitch_peak"))+", respectively. These are global peaks over 0.05–2 rad/s and the evaluated headings.</p>"
     inertia_cases = results.get("inertia_case_sensitivity")
     if inertia_cases:
         output += table(("Configuration", "Adopted utilisation [–]", "Other reading [–]", "Reading effect"), [
@@ -283,7 +311,9 @@ def _contents() -> str:
 
 
 def _findings(results: dict, intact: dict, damaged: dict) -> str:
-    """Bind numbered findings to their governing cases and stated criteria."""
+    """Bind findings to governing cases. Standalone extracts may omit the inertia origin."""
+    inertia = (INERTIA_ASSUMPTION[results["adopted_reading"]] + " "
+               if "adopted_reading" in results else "")
     output = "<h3>6.1 Governing stationkeeping condition</h3>"+_damaged_capacity()
     for case in (intact, damaged):
         output += (f"<p>For {escape(_case_name(case))}, line {case['governing']['line']} "
@@ -298,7 +328,8 @@ def _findings(results: dict, intact: dict, damaged: dict) -> str:
                "<h3>6.3 Published inertia inconsistency</h3><p>The published RNA inertia "
                "about the centre of gravity and about tower top disagrees with the "
                "parallel-axis identity by 27.2 %, 34.2 % and 35.9 % on the three diagonals. "
-               "The tower-top reading is adopted as assumed because exchanging the tensor labels reduces the identity residual, and inertia diagonals about tower top cannot be smaller than the corresponding centre-of-gravity diagonals for a displaced reference point. The inconsistency remains unresolved. Appendix A quantifies "
+               f"{inertia}"
+               "The inconsistency remains unresolved. Appendix A quantifies "
                "the effects of both readings and of additional damping.</p>"
                f"<h3>6.4 Symmetry approximation</h3><p>The 0° sway, roll and yaw response "
                f"ratio is {number(results['symmetry_ratio'])} relative to peak response "
@@ -362,13 +393,33 @@ def validate_cases(cases: list[dict]) -> None:
 
 
 def build_report(root: Path, results: dict, output_dir: Path) -> tuple[Path, Path]:
-    """Build a deterministic HTML analysis and its byte-bound input manifest."""
+    """Render complete prescribed cases with their solved inertia and damping.
+
+    New results include the inertia origin, nonnegative additional damping
+    fraction and finite heading vector. Retained legacy results omit all three.
+    """
     root, output_dir = Path(root), Path(output_dir)
+    html_path = output_dir/"fowt-volturnus-mooring-analysis.html"
+    manifest_path = html_path.with_suffix(".manifest.json")
+    # Compare both destinations with each other and with every input, by name
+    # and by file identity (hard links), before anything is read or written.
+    validate_output_paths(html_path, manifest_path,
+                          *(root/name for name in (BASIS, INPUT, SOURCES)))
     basis = yaml.safe_load((root/BASIS).read_text())
     validate_cases(results["cases"])
+    # Historical manifests predate response metadata. Their solver always
+    # exported the tower-top, 5 % curves on these three headings.
+    response_keys = {"adopted_reading", "additional_damping", "headings"}
+    if response_keys.isdisjoint(results):
+        display = dict(results, adopted_reading="at_tower_top", additional_damping=0.05,
+                       headings=[0, 30, 60], legacy_response=True)
+    elif not response_keys.issubset(results) or results["adopted_reading"] not in INERTIA_ORIGIN:
+        raise ValueError("Incomplete or invalid response settings")
+    else:
+        display = results
     import matplotlib
     with matplotlib.rc_context(matplotlib.rcParamsDefault):
-        sections = _document_sections(basis, results)
+        sections = _document_sections(basis, display)
     notice = (root/SOURCES).read_text().split("## Publisher data notice\n", 1)[1].split("\n## ", 1)[0].strip()
     sections[-1] = sections[-1].removesuffix("</section>")+(
         "<h3 id='appendix-c'>Appendix C. Public data terms</h3>"
@@ -376,22 +427,27 @@ def build_report(root: Path, results: dict, output_dir: Path) -> tuple[Path, Pat
         +escape(notice)+"</pre></section>")
     renderer = ReportRenderer()
     html = renderer.render_html(sections, title=TITLE, css=CSS).rstrip()+"\n"
+    # Same file as html_path, validated above. The literal stays at the write
+    # so the report provenance ratchet (#1019) still sees this HTML output.
     output = renderer.write_html(html, output_dir/"fowt-volturnus-mooring-analysis.html")
     manifest = {"html_sha256": sha256(output.read_bytes()).hexdigest(),
                 "input_digests": {name: sha256((root/name).read_bytes()).hexdigest() for name in (BASIS, INPUT, SOURCES)},
                 "results": results}
-    manifest_path = output.with_suffix(".manifest.json")
     manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2, allow_nan=False)+"\n")
     return output, manifest_path
 
 
 def _methodology(results: dict) -> str:
     """Describe the numerical method and explicitly adopted assumptions."""
+    damping = non_negative("additional_damping", results["additional_damping"])
+    basis = ("assumed, based on previous experience; 2 % and 10 % sensitivities are carried"
+             if results.get("legacy_response") else
+             "as specified for these curves. Appendix A lists the damping sensitivities")
     methodology: str = ("<p>First-order added mass, radiation damping and excitation are calculated with Capytaine "+escape(results["versions"]["Capytaine"])+". Elastic catenary equilibrium, tangent stiffness and line tensions are calculated with MoorPy "+escape(results["versions"]["MoorPy"])+". Only horizontal mean equilibrium is solved. Mean heave and attitude remain fixed at the reference draft; reaction forces and moments are reported in Table 10.</p>"
-        "<p>The submerged boundary is the union of circular columns and rectangular radial pontoons with an irregular-frequency lid. Two panel resolutions are evaluated. Natural periods solve det[K−ω²(M+A(ω))]=0 with six-degree coupling and zero-offset mooring stiffness for the intact system. Radiation damping is supplemented in surge, heave and pitch by 5 % critical damping, assumed, based on previous experience; 2 % and 10 % sensitivities are carried. The additional coefficient is Bextraᵢ(ω)=2ζ√[(Mᵢᵢ+Aᵢᵢ(ω))Kᵢᵢ]; its frequency dependence is retained, and the response remains linear in motion amplitude.</p>"
+        f"<p>The submerged boundary is the union of circular columns and rectangular radial pontoons with an irregular-frequency lid. Two panel resolutions are evaluated. Natural periods solve det[K−ω²(M+A(ω))]=0 with six-degree coupling and zero-offset mooring stiffness for the intact system. Radiation damping is supplemented in surge, heave and pitch by {number(100*damping)} % critical damping, {basis}. The additional coefficient is Bextraᵢ(ω)=2ζ√[(Mᵢᵢ+Aᵢᵢ(ω))Kᵢᵢ]; its frequency dependence is retained, and the response remains linear in motion amplitude.</p>"
         "<p>The response is obtained from [K−ω²(M+A)−iω(B+Bextra)]q=F over 0.05–2 rad/s, consistent with the exp(−iωt) excitation convention. The intact system uses zero-offset stiffness; the damaged system uses stiffness at its constrained mean equilibrium. Aligned load and wave headings are assumed. The xz plane is a reflection plane; lateral mass-centre offset and inertia cross-products that break this reflection are projected to zero, an assumed symmetry approximation.</p>"
         "<p>For response spectral density |RAO|²S, m₀ and m₂ are frequency moments. Significant single amplitude is 2√m₀; the Rayleigh three-hour maximum is √[2m₀ ln N], where N=T/(2π√(m₀/m₂)), following Longuet-Higgins (1952). Each horizontal maximum is added independently with both signs to the static mean, and the largest tension of four combinations is retained. This envelope is an assumption about concurrent horizontal excursions; the two maxima need not occur simultaneously. Elastic catenary relations follow Irvine (1981). Seabed friction is assumed zero; anchor holding capacity is not established by line-strength utilisation.</p>"
-        "<p>The published RNA tensors do not satisfy Iref=ICG+m[(r·r)I−rrᵀ]. The published RNA inertia about the centre of gravity and about tower top gives diagonal discrepancies of 27.2 %, 34.2 % and 35.9 %. Treating the tensor published as about the centre of gravity as about either the RNA centre of gravity or tower top produces the two analysed readings. The tower-top reading is adopted as assumed because exchanging the tensor labels reduces the identity residual, and inertia diagonals about tower top cannot be smaller than the corresponding centre-of-gravity diagonals for a displaced reference point. The full-tensor relative residual falls from 31.7 % to 23.1 % when labels are exchanged. Retaining the tensor published as about the centre of gravity as the trusted endpoint is a further assumption; neither reading resolves the published inconsistency. Published RNA mass and centre of gravity are retained separately.</p>")
+        "<p>The published RNA tensors do not satisfy Iref=ICG+m[(r·r)I−rrᵀ]. The published RNA inertia about the centre of gravity and about tower top gives diagonal discrepancies of 27.2 %, 34.2 % and 35.9 %. Treating the tensor published as about the centre of gravity as about either the RNA centre of gravity or tower top produces the two analysed readings. "+INERTIA_ASSUMPTION[results["adopted_reading"]]+" The full-tensor relative residual falls from 31.7 % to 23.1 % when labels are exchanged. Retaining the tensor published as about the centre of gravity as the trusted endpoint is a further assumption; neither reading resolves the published inconsistency. Published RNA mass and centre of gravity are retained separately.</p>")
     return methodology
 
 
@@ -415,7 +471,7 @@ def _document_sections(basis: dict, results: dict) -> list[str]:
     summary = _damaged_capacity()+"<p>"
     for case in (intact, damaged):
         summary += (f"The governing {case['state']} design offset is ({offset(case['design'][0])}, {offset(case['design'][1])}) m, with line utilisation {utilisation(case['governing']['utilisation'])} at {number(case['heading'])}° in the {case['sea']} sea. ")
-    summary = summary.rstrip()+" Coupled dynamics and mean wave drift are not included. Design offsets exclude low-frequency (slow-drift) response and are not upper bounds; the surge natural period is "+offset(results["periods"]["at_tower_top"][0])+" s. No allowable excursion or anchor holding criterion is established; tension strength alone does not establish stationkeeping acceptance.</p>"+remedies
+    summary = summary.rstrip()+" Coupled dynamics and mean wave drift are not included. Design offsets exclude low-frequency (slow-drift) response and are not upper bounds; the surge natural period is "+offset(results["periods"][results["adopted_reading"]][0])+" s. No allowable excursion or anchor holding criterion is established; tension strength alone does not establish stationkeeping acceptance.</p>"+remedies
     cover = f"<header class='cover'><p class='eyebrow'>AceEngineer Inc. · Floating wind and mooring</p><h1>{TITLE}</h1><p>15 October 2026 · Revision C</p></header>"
     methodology = _methodology(results)
     references = _references()

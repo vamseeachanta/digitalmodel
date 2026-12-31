@@ -92,7 +92,11 @@ def _increments(text, feature):
 
 
 def parse_compatible_license(raw, *, feature, minimum_version):
-    """Parse observed increment availability; this never performs a checkout."""
+    """Parse observed increment availability; this never performs a checkout.
+
+    LF and CRLF line endings, with or without a UTF-8 BOM, give the same record.
+    A lone carriage return would merge feature records, so it raises ValueError.
+    """
     if feature != 'ansys' or not isinstance(raw, bytes):
         raise ValueError('original ansys feature-query bytes required')
     minimum = _decimal(minimum_version)
@@ -100,6 +104,8 @@ def parse_compatible_license(raw, *, feature, minimum_version):
         text = raw.decode('utf-8-sig')
     except UnicodeDecodeError as error:
         raise ValueError('licence observation decoding failed') from error
+    if '\r' in text.replace('\r\n', ''):
+        raise ValueError('unsupported licence line separator: lone carriage return')
     candidates, available = [], 0
     for version, issued, used, queued, reserved in _increments(text, feature):
         if used + reserved > issued:

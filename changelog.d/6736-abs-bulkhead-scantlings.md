@@ -1,0 +1,1 @@
+- ABS Steel Vessel Rules (2014) 3-2-9/5.1 and 5.3 bulkhead plate thickness and stiffener section modulus checks (`structural_analysis.abs_scantlings`, part of #6736).

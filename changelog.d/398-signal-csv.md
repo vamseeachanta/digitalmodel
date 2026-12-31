@@ -1,0 +1,1 @@
+- Rainflow, FFT, PSD and filter read CSV records once. They reject blank or numeric column labels, uneven rows and missing, nonnumeric or nonfinite signal samples before analysis.

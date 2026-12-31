@@ -180,10 +180,9 @@ jobs:
 
 ## Related Documentation
 
-- `docs/domains/standards/FILE_ORGANIZATION_STANDARDS.md` - File organization rules
-- `docs/domains/standards/TESTING_FRAMEWORK_STANDARDS.md` - Testing standards
-- `docs/domains/workflow/DEVELOPMENT_WORKFLOW.md` - Development workflow
-- `CLAUDE.md` - Project-specific configuration
+- `.claude/standards/file-management.md` - File organization rules
+- `tests/DOMAINS.md` - Test domains and routing
+- `AGENTS.md` - Development workflow and project-specific configuration
 
 ---
 

@@ -426,9 +426,9 @@ def test_psi_factor_is_exact():
 
 @pytest.mark.parametrize("height", [-100.0, NAN, np.array([10.0, -1.0])])
 def test_column_pressure_refuses_invalid_height(height):
-    """1025 x 9.81 x 100 = 1 005 525 Pa."""
+    """1025 x 9.80665 x 100 = 1 005 181.625 Pa (g_n, #6179)."""
     from digitalmodel.hydrostatics.fluid_column import hydrostatic_pressure
 
-    assert hydrostatic_pressure(1025.0, 100.0) == pytest.approx(1_005_525.0)
+    assert hydrostatic_pressure(1025.0, 100.0) == pytest.approx(1_005_181.625)
     with pytest.raises(ValueError, match="height"):
         hydrostatic_pressure(1025.0, height)

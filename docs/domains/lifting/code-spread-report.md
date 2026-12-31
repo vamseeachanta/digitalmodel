@@ -16,11 +16,14 @@ note. Working is limited to the steps exposed by the existing runners.
 
 ## Number style
 
-Every number the template prints goes through `report.fmt_number`: five significant
-figures, no exponent and no trailing zeros. A whole number longer than five digits keeps
-all its integer digits (2064417.6987 prints as 2064418). Integers and text print as they
-are, and a missing value reads "not established". r2 printed raw floats in the appendix,
-such as 2.294427190999916 and 1260.4665216477138; r4 prints 2.2944 and 1260.5. Utilisations
+Every number the template prints goes through `report.fmt_number`: four significant
+figures, no exponent and no trailing zeros. A whole number longer than four digits keeps
+all its integer digits (2064417.6987 prints as 2064418). A value that is not 1 never prints
+as 1: digits are added, up to 12 significant figures, until it differs, so a ratio is never
+rounded onto its limit (1.00004 prints as 1.00004). Integers and text print as they are,
+NaN prints as nan, and a missing value reads "not established". r2 printed raw floats in the
+appendix, such as 2.294427190999916 and 1260.4665216477138; r4 prints 2.2944 and 1260.5, and
+r5 prints 2.294 and 1260. Utilisations
 written by a module's own text use `reporting.display.format_ratio` (three decimals, more
 if the value would otherwise read as the limit). This is display only: verdicts use the
 unrounded values, and the result JSON keeps full precision. A solver deck shown in the
@@ -44,7 +47,7 @@ result = code_sensitivity("lifting_padeye", {
 write_report(result, "docs/domains/lifting/code-spread-40t.html", revision="r2")
 ```
 
-The committed r4 page also passes the sketch, the solved FEA (linear and elastic-plastic),
+The committed r5 page also passes the sketch, the solved FEA (linear and elastic-plastic),
 the pictures and the improvement list; run `examples/code_sensitivity/padeye_spread.py` to
 rebuild it.
 

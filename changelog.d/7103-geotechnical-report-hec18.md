@@ -1,0 +1,1 @@
+- Geotechnical module report revision M: HEC-18 pier scour screen worked by hand; F28 fixed (scour.py refuses an integer too large for a float, and the HEC-18 screen refuses booleans and text, with ValueError) (#7103).

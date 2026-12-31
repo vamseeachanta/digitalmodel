@@ -6,6 +6,8 @@
 # `not downloaded`, with the reason. `terms_quote` is an exact extract of the publisher's page on `terms_read`
 # (tags stripped, whitespace collapsed); `terms_note` is our summary; `terms_quote_from` names another entry
 # whose quote, from the same terms page, applies.
+# `excitation` says what made the riser move; `fit_for_current_viv_comparison` is 'yes' only for a riser in an
+# external current, the case the VIV screening prediction covers.
 # No file from any dataset is in this repository.
 schema_version: 1
 title: Measured-VIV dataset registry
@@ -29,6 +31,9 @@ datasets:
     measured: Three accelerometers; eight strain gauges, four at the riser entrance and four at the exit; raw DAQ
       voltages (CSV). Collection 25-29 April 2022, EPSRC EP/P033148/1.
     fit_for_modal_reconstruction: poor; strain only at the two ends, not distributed along the length
+    excitation: internal gas-liquid flow in a curved flexible jumper in air (README_General_Outline.txt gives gas
+      and liquid superficial velocities for test points SP1-SP4 and MP1-MP10 at the NEL flow facility; no current)
+    fit_for_current_viv_comparison: 'no'
     download: allowed
     files_sha256: {}   # not downloaded yet: about 3 GB zip; pin checksums when step 3 uses it
 
@@ -48,6 +53,8 @@ datasets:
       y at 5.59 m; notes columns 69-71); top and bottom tension; carriage speed; 16 test series (source DHL03
       notes, 9 March 2022)
     fit_for_modal_reconstruction: good; distributed curvature along the full length
+    excitation: external stepped current from the towing carriage
+    fit_for_current_viv_comparison: 'yes'
     download: not downloaded
     reason: no licence named; the reuse conditions are behind a signed electronic acknowledgment, which has not
       been signed.
@@ -65,6 +72,8 @@ datasets:
       fibres of 35 gauges each; processed curvature data (.mat), ADCP current profiles, benchmark cases, bare and
       straked configurations (sources web.mit.edu/shear7/experiments.html and the repository ReadMe, June 2007)
     fit_for_modal_reconstruction: good; high-mode field-scale response with distributed strain
+    excitation: external sheared current (Gulf Stream, ADCP profiles)
+    fit_for_current_viv_comparison: 'yes'
     download: not downloaded
     reason: as mit-viv-dhl03
 
@@ -78,6 +87,8 @@ datasets:
     measured: Strain gauges and accelerometers along a 38 m riser model in uniform and sheared current (from
       published papers, not from a data record)
     fit_for_modal_reconstruction: good if released
+    excitation: external uniform and sheared current
+    fit_for_current_viv_comparison: 'yes'
     download: not downloaded
     reason: no publisher terms page or data record found
 
@@ -94,5 +105,7 @@ datasets:
     measured: FBG strain along the pipe in uniform, linearly sheared and bidirectionally sheared flow (25 CF and
       19 IL points in uniform flow, per the paper)
     fit_for_modal_reconstruction: good; distributed strain
+    excitation: external uniform, linearly sheared and bidirectionally sheared flow
+    fit_for_current_viv_comparison: 'yes'
     download: not downloaded
     reason: no licence; the README says the data are available after negotiation

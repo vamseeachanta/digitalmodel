@@ -1,0 +1,1 @@
+- TTR static screen and case specs take their top tension from the hydropneumatic tensioner: host offset and set-down map to tensioner stroke for push-up and pull-up arrangements (`screen_ttr_with_tensioner`; part of #7292).

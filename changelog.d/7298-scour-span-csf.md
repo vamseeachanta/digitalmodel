@@ -1,0 +1,1 @@
+- `expected_scour_span_m` takes the concrete stiffness factor in the static deflection, EI (1 + CSF) (DNV-RP-F105 2006 Sec. 6.7.7) (#7298).

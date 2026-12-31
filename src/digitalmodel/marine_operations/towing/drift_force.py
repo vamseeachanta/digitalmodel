@@ -5,14 +5,20 @@ from dataclasses import dataclass
 
 from digitalmodel.tug.constants import AIR_DENSITY_T_M3, SEAWATER_DENSITY_T_M3
 
-from ._validation import nonnegative, positive
+from ._validation import nonnegative, number, positive, vector
 
 Vector = tuple[float, float]
 
 
 @dataclass(frozen=True)
 class Flow:
-    """Velocity towards (x, y), projected area normal to flow and drag coefficient."""
+    """Velocity towards (x, y), projected area normal to flow and drag coefficient.
+
+    Each field takes real scalars (Python or NumPy integers and floats,
+    Decimal, Fraction, 0-d numeric arrays) and is stored as float: velocity
+    components finite, area and drag coefficient finite and nonnegative.
+    Booleans, complex values, text, None and dates raise ValueError (#6920).
+    """
 
     velocity_m_s: Vector
     area_m2: float
@@ -20,21 +26,27 @@ class Flow:
 
     def __post_init__(self) -> None:
         nonnegative(area_m2=self.area_m2, drag_coefficient=self.drag_coefficient)
-        if len(self.velocity_m_s) != 2 or not all(
-            map(math.isfinite, self.velocity_m_s)
-        ):
-            raise ValueError("velocity_m_s must have two finite components")
+        object.__setattr__(self, "velocity_m_s", vector("velocity_m_s", self.velocity_m_s))
+        object.__setattr__(self, "area_m2", number("area_m2", self.area_m2))
+        object.__setattr__(
+            self, "drag_coefficient", number("drag_coefficient", self.drag_coefficient)
+        )
 
     def drag_n(self, tow_velocity_m_s: Vector, density_kg_m3: float) -> Vector:
-        """Quadratic drag in the direction of fluid velocity relative to the tow."""
+        """Quadratic drag in the direction of fluid velocity relative to the tow.
+
+        Density must be a finite positive real scalar; a force that overflows
+        a float raises ValueError.
+        """
         positive(density_kg_m3=density_kg_m3)
-        vx, vy = tow_velocity_m_s
-        if not math.isfinite(vx) or not math.isfinite(vy):
-            raise ValueError("tow velocity must be finite")
+        density = number("density_kg_m3", density_kg_m3)
+        vx, vy = vector("tow_velocity_m_s", tow_velocity_m_s)
         u, v = self.velocity_m_s[0] - vx, self.velocity_m_s[1] - vy
-        scale = 0.5 * density_kg_m3 * self.drag_coefficient * self.area_m2
+        scale = 0.5 * density * self.drag_coefficient * self.area_m2
         scale *= math.hypot(u, v)
-        return scale * u, scale * v
+        force = scale * u, scale * v
+        _finite_result("drag force", force)
+        return force
 
 
 @dataclass(frozen=True)
@@ -66,11 +78,23 @@ def drift_force(
     water_density_kg_m3: float = 1000 * SEAWATER_DENSITY_T_M3,
     air_density_kg_m3: float = 1000 * AIR_DENSITY_T_M3,
 ) -> DriftForce:
-    """Sum signed current, wind and independently supplied wave drift vectors."""
-    if len(wave_drift_n) != 2 or not all(map(math.isfinite, wave_drift_n)):
-        raise ValueError("wave_drift_n must have two finite components")
-    return DriftForce(
+    """Sum signed current, wind and independently supplied wave drift vectors.
+
+    Velocities and wave drift take two finite real components; densities are
+    finite positive real scalars. Inputs are refused as in :class:`Flow`, and
+    a component, total or resultant that overflows a float raises ValueError.
+    """
+    wave = vector("wave_drift_n", wave_drift_n)
+    loads = DriftForce(
         current.drag_n(tow_velocity_m_s, water_density_kg_m3),
         wind.drag_n(tow_velocity_m_s, air_density_kg_m3),
-        wave_drift_n,
+        wave,
     )
+    _finite_result("total drift force", loads.total_n)
+    _finite_result("drift force resultant", (loads.resultant_n,))
+    return loads
+
+
+def _finite_result(name: str, force: Vector) -> None:
+    if not all(map(math.isfinite, force)):
+        raise ValueError(f"{name} overflows a float; check the input magnitudes")

@@ -10,6 +10,7 @@ import multiprocessing
 import subprocess
 import sys
 from collections import Counter
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -318,6 +319,355 @@ def test_closed_tetrahedron_topology(tmp_path, tetrahedron, separate_vertices):
     )
     assert stats.is_watertight
     assert stats.num_edges == 6  # Six distinct edges of the fixture tetrahedron.
+
+
+# S085: a repeated position is a duplicate only in topological context.
+# STL repeats coordinates per facet by format; an indexed mesh that reaches one
+# position through two referenced indices has an unwelded seam.
+@pytest.mark.parametrize("format_type,separate_vertices,extra_record,expected", [
+    ("stl_ascii", True, False, False),
+    ("stl_binary", True, False, False),
+    ("obj", False, False, False),
+    ("obj", True, False, True),
+    ("obj", False, True, False),  # Unreferenced repeated record.
+])
+def test_duplicate_vertices_use_topology_context(
+    tmp_path, tetrahedron, format_type, separate_vertices, extra_record, expected
+):
+    vertices, faces = tetrahedron
+    if separate_vertices:
+        vertices = vertices[faces].reshape(-1, 3)
+        faces = np.arange(len(vertices)).reshape(-1, 3)
+    if extra_record:
+        vertices = np.vstack((vertices, vertices[0]))
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", format_type, vertices, faces
+    )
+    assert stats.has_duplicate_vertices is expected
+    assert stats.is_watertight  # Welded closure is unchanged by the encoding.
+
+
+# S083: an edge ratio with a zero-length edge is unbounded. The face must
+# report an infinite aspect ratio, never the maximum of the other faces.
+@pytest.mark.parametrize("bad_face", [[0, 0, 1], [1, 2, 2], [3, 3, 3]])
+@pytest.mark.parametrize("index_type", [int, np.int32])
+def test_zero_length_edge_aspect_ratio_unbounded(
+    tmp_path, tetrahedron, bad_face, index_type
+):
+    vertices, faces = tetrahedron
+    validator = GeometryValidator(str(tmp_path))
+    closed = validator._compute_mesh_statistics("synthetic", "obj", vertices, faces)
+    # Fixture faces: edges 1, 1, sqrt(2) and one equilateral face, sqrt(2) each.
+    assert closed.max_aspect_ratio == pytest.approx(np.sqrt(2.0))
+    faces = np.vstack((faces, bad_face)).astype(index_type)
+    stats = validator._compute_mesh_statistics("synthetic", "obj", vertices, faces)
+    assert stats.max_aspect_ratio == np.inf
+    assert stats.has_degenerate_faces
+    assert validator._assess_quality(stats) < validator._assess_quality(closed)
+
+
+# S084: the reported volume is the absolute signed volume, so orientation is
+# reported separately from directed-edge incidence and the signed volume sign.
+@pytest.mark.parametrize("case,expected", [
+    ("as_built", "outward"),
+    ("reversed", "inward"),
+    ("one_flipped", "inconsistent"),
+    ("hole", "undetermined"),
+])
+@pytest.mark.parametrize("separate_vertices", [False, True])
+@pytest.mark.parametrize("index_type", [int, np.int32])
+def test_orientation_reported_beside_absolute_volume(
+    tmp_path, tetrahedron, case, expected, separate_vertices, index_type
+):
+    vertices, faces = tetrahedron
+    if case == "reversed":
+        faces = faces[:, ::-1]
+    elif case == "one_flipped":
+        faces = np.vstack((faces[:-1], faces[-1][::-1]))
+    elif case == "hole":
+        faces = faces[:-1]
+    if separate_vertices:
+        vertices = vertices[faces].reshape(-1, 3)
+        faces = np.arange(len(vertices)).reshape(-1, 3)
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "stl_binary", vertices, faces.astype(index_type)
+    )
+    assert stats.orientation == expected
+    if case in ("as_built", "reversed"):
+        # Unit right tetrahedron: volume 1/6 whichever way the faces wind.
+        assert stats.volume == pytest.approx(1.0 / 6.0)
+        assert stats.is_watertight
+
+
+def box(length, width, height, offset=(0.0, 0.0, 0.0), reverse=False):
+    """Closed box, faces wound outward (or inward when reversed)."""
+    corners = np.array([[x, y, z] for z in (0, height) for y in (0, width)
+                        for x in (0, length)], dtype=float) + offset
+    faces = np.array([
+        [0, 2, 3], [0, 3, 1], [4, 5, 7], [4, 7, 6],  # bottom, top
+        [0, 1, 5], [0, 5, 4], [2, 6, 7], [2, 7, 3],  # y = 0, y = width
+        [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5],  # x = 0, x = length
+    ])
+    return corners, faces[:, ::-1] if reverse else faces
+
+
+def two_shells(first, second):
+    """One mesh holding two disjoint closed shells."""
+    (v1, f1), (v2, f2) = first, second
+    return np.vstack((v1, v2)), np.vstack((f1, f2 + len(v1)))
+
+
+# S084, multiple shells: disjoint shells share no edge, so each shell's sign
+# is checked; a reversed shell must not hide behind the net volume.
+@pytest.mark.parametrize("second,reverse_first,reverse_second,expected,volume", [
+    # Catamaran: two 30 x 4 x 3 m hulls, 360 m3 each.
+    ("demi_hull", False, False, "outward", 720.0),
+    ("demi_hull", True, True, "inward", 720.0),
+    ("demi_hull", False, True, "mixed", 0.0),  # 360 - 360
+    # Hull 30 x 4 x 3 = 360 m3 plus a 2.5 x 1 x 1 = 2.5 m3 skeg.
+    ("skeg", False, False, "outward", 362.5),
+    ("skeg", False, True, "mixed", 357.5),  # 360 - 2.5
+    ("skeg", True, False, "mixed", 357.5),  # |-360 + 2.5|
+    # The 2.5 m3 box below hull corner (0, 0, 0), sharing that one welded
+    # vertex but no edge: still two shells.
+    ("corner_box", False, False, "outward", 362.5),
+    ("corner_box", False, True, "mixed", 357.5),  # 360 - 2.5
+    ("corner_box", True, False, "mixed", 357.5),  # |-360 + 2.5|
+])
+@pytest.mark.parametrize("separate_vertices", [False, True])
+def test_orientation_checked_per_shell(
+    tmp_path, second, reverse_first, reverse_second, expected, volume,
+    separate_vertices,
+):
+    hull = box(30.0, 4.0, 3.0, reverse=reverse_first)
+    if second == "demi_hull":
+        other = box(30.0, 4.0, 3.0, (0.1, 10.3, -2.7), reverse_second)
+    elif second == "skeg":
+        other = box(2.5, 1.0, 1.0, (10.0, 1.5, -1.0), reverse_second)
+    else:
+        other = box(2.5, 1.0, 1.0, (-2.5, -1.0, -1.0), reverse_second)
+    vertices, faces = two_shells(hull, other)
+    if separate_vertices:
+        vertices = vertices[faces].reshape(-1, 3)
+        faces = np.arange(len(vertices)).reshape(-1, 3)
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "stl_binary", vertices, faces
+    )
+    assert stats.is_watertight
+    assert stats.orientation == expected
+    assert stats.volume == pytest.approx(volume, abs=1e-9)
+
+
+# S084: two unit tetrahedra that share only the origin vertex. Shells join
+# through a shared edge, not a shared vertex, so each sign is checked.
+@pytest.mark.parametrize("reverse_second,expected,volume", [
+    (False, "outward", 1.0 / 3.0),  # 1/6 + 1/6
+    (True, "mixed", 0.0),  # 1/6 - 1/6
+])
+def test_orientation_shells_touching_at_vertex(
+    tmp_path, tetrahedron, reverse_second, expected, volume
+):
+    vertices, faces = tetrahedron
+    # Point reflection keeps the origin and flips the winding, so the copy's
+    # faces are reversed to stay outward; its vertices 1-3 become 4-6.
+    mirrored = -vertices[1:]
+    second = faces[:, ::-1].copy()
+    second[second > 0] += len(vertices) - 1
+    if reverse_second:
+        second = second[:, ::-1]
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", np.vstack((vertices, mirrored)),
+        np.vstack((faces, second)),
+    )
+    assert stats.is_watertight
+    assert stats.orientation == expected
+    assert stats.volume == pytest.approx(volume, abs=1e-12)
+
+
+# S084: |r0| and |c| are both about sqrt(15² + 5²). The two large sides
+# contribute 4 * 300 to the sum of cross magnitudes. The volume bound is
+# therefore about 64 * eps * 2 * sqrt(250) * 1200 / 6 = 8.99e-11 m³.
+@pytest.mark.parametrize("height,expected", [
+    (1e-9, "outward"), (1e-12, "outward"), (2e-13, "undetermined"),
+])
+def test_thin_box_at_origin_outward(tmp_path, height, expected):
+    vertices, faces = box(30.0, 10.0, height)
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", vertices, faces
+    )
+    assert stats.volume == pytest.approx(300 * height, rel=1e-12, abs=0)
+    assert stats.orientation == expected
+
+
+def test_coplanar_slivers_have_no_orientation(tmp_path, tetrahedron):
+    # All four points are exact binary combinations of two vectors, so
+    # the determinant is zero. Nearly parallel edges lose cross-product
+    # precision even though the longest/shortest edge ratio is near three.
+    a = np.array([100000001, 200000003, 300000007])
+    b = np.array([1, 2, 4])
+    vertices = np.array([0 * a, a, 2 * a + b, 3 * a + b]) / 2**28
+    _, faces = tetrahedron
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", vertices, faces
+    )
+    assert stats.is_watertight and not stats.has_degenerate_faces
+    assert stats.orientation == "undetermined"
+
+
+@pytest.mark.parametrize("side", [1e-100, 1e100])
+def test_orientation_at_extreme_scales(tmp_path, tetrahedron, side):
+    vertices, faces = tetrahedron
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", vertices * side, faces
+    )
+    # Three right triangles and one equilateral triangle of side sqrt(2) * side.
+    area = (3 + np.sqrt(3)) * side**2 / 2
+    assert stats.surface_area == pytest.approx(area, rel=1e-12, abs=0)
+    assert stats.volume == pytest.approx(side**3 / 6, rel=1e-12, abs=0)
+    assert stats.is_watertight
+    assert stats.orientation == "outward"
+
+
+def test_unrepresentable_mesh_statistics_rejected(tmp_path, tetrahedron):
+    vertices, faces = tetrahedron
+    with np.errstate(over="ignore", invalid="ignore"), pytest.raises(ValueError, match="vertices"):
+        GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+            "synthetic", "obj", vertices * 1e200, faces[:-1]
+        )
+
+
+# S084, zero volume: a closed "flat pillow" (one quad, two triangles a side)
+# on tilted planes has zero true volume; the rounding sign must not decide.
+# At offset 1e4 the pillow sits far from the origin; without the |c| term of
+# the bound 14 of these 40 read outward or inward.
+@pytest.mark.parametrize("offset", [0.0, 1e4])
+@pytest.mark.parametrize("seed", range(40))
+def test_zero_volume_closed_surface_undetermined(tmp_path, seed, offset):
+    rng = np.random.default_rng(seed)
+    square = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=float)
+    axes, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+    vertices = square @ axes[:2] * rng.uniform(1, 50) + rng.normal(scale=20, size=3)
+    vertices = vertices + offset
+    faces = np.array([[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]])
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", vertices, faces
+    )
+    assert stats.is_watertight
+    assert stats.orientation == "undetermined"
+
+
+# S084, open surface: the removed face touches no origin vertex, so the
+# undetermined label comes from the closure test, not the zero-volume test.
+@pytest.mark.parametrize("removed", range(4))
+def test_open_surface_orientation_undetermined(tmp_path, tetrahedron, removed):
+    vertices, faces = tetrahedron
+    vertices = vertices + (5.0, -3.0, 2.0)
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", vertices, np.delete(faces, removed, axis=0)
+    )
+    assert not stats.is_watertight
+    assert stats.volume > 0  # The open sum is nonzero about the origin.
+    assert stats.orientation == "undetermined"
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.float32, np.longdouble])
+def test_numeric_vertex_types_accepted(tmp_path, tetrahedron, dtype):
+    vertices, faces = tetrahedron
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", vertices.astype(dtype), faces.astype(np.int32)
+    )
+    # Only face (1, 2, 3) contributes: (1, 0, 0) . (1, 1, 1) / 6 = 1/6.
+    assert stats.volume == pytest.approx(1.0 / 6.0)
+    assert stats.orientation == "outward"
+
+
+def _write_tug_files(directory, vertices, faces):
+    """Write the three tug_30m_1 files that validate_all requests."""
+    import struct
+    triangles = vertices[faces]
+    lines = ["solid t"]
+    for tri in triangles:
+        lines += ["facet normal 0 0 0", "outer loop"]
+        lines += ["vertex %r %r %r" % tuple(map(float, point)) for point in tri]
+        lines += ["endloop", "endfacet"]
+    (directory / "tug_30m_1_0.25 Mesh_Ascii.stl").write_text("\n".join(lines))
+    data = b"\0" * 80 + struct.pack("<I", len(triangles))
+    for tri in triangles:
+        data += struct.pack("<12fH", 0, 0, 0, *tri.reshape(-1), 0)
+    (directory / "tug_30m_1_0.25 Mesh_Binary.stl").write_bytes(data)
+    obj = ["v %r %r %r" % tuple(map(float, point)) for point in vertices]
+    obj += ["f %d %d %d" % tuple(face + 1) for face in faces]
+    (directory / "tug_30m_1_0.25 Mesh_Binary.obj").write_text("\n".join(obj))
+
+
+@pytest.mark.parametrize("reverse,expected", [(False, "outward"), (True, "inward")])
+def test_orientation_in_report_and_json(tmp_path, monkeypatch, reverse, expected):
+    import json
+    vertices, faces = box(30.0, 10.0, 6.0, reverse=reverse)
+    geometry_dir = tmp_path / "geometry"
+    geometry_dir.mkdir()
+    _write_tug_files(geometry_dir, vertices, faces)
+    # main() writes beside the script; point it at tmp_path instead.
+    monkeypatch.setattr(geometry, "__file__", str(tmp_path / "a" / "b" / "x.py"))
+    monkeypatch.setattr(sys, "argv", ["x", "--path", str(geometry_dir),
+                                      "--no-parallel"])
+    assert geometry.main() == 0
+    results_dir = tmp_path / "a" / "results" / "generic_vessel" / "validation"
+    (json_file,) = results_dir.glob("validation_results_*.json")
+    results = json.loads(json_file.read_text())
+    assert len(results) == 3
+    for entry in results.values():
+        assert entry["orientation"] == expected
+        assert entry["volume"] == pytest.approx(1800.0)  # 30 * 10 * 6
+    (report_file,) = results_dir.glob("validation_report_*.txt")
+    assert report_file.read_text().count(f"Orientation: {expected}") == 3
+
+
+@pytest.mark.parametrize("vertex_fault", [
+    "nan", "inf", "boolean", "complex", "masked", "missing_column",
+    "none", "timedelta", "datetime", "text",
+])
+def test_unusual_vertex_values_rejected(tmp_path, tetrahedron, vertex_fault):
+    vertices, faces = tetrahedron
+    if vertex_fault == "nan":
+        vertices = vertices.copy()
+        vertices[1, 0] = np.nan
+    elif vertex_fault == "inf":
+        vertices = vertices.copy()
+        vertices[1, 0] = np.inf
+    elif vertex_fault == "boolean":
+        vertices = vertices.astype(bool)
+    elif vertex_fault == "complex":
+        vertices = vertices + 1j
+    elif vertex_fault == "masked":
+        vertices = np.ma.masked_array(vertices, mask=np.eye(4, 3, dtype=bool))
+    elif vertex_fault == "none":
+        vertices = vertices.astype(object)
+        vertices[1, 0] = None
+    elif vertex_fault == "timedelta":
+        vertices = vertices.astype("timedelta64[s]")
+    elif vertex_fault == "datetime":
+        vertices = vertices.astype("datetime64[D]")
+    elif vertex_fault == "text":
+        vertices = [["0", "0", "0"], ["1,0", "0", "0"], ["0", "1", "0"],
+                    ["0", "0", "1"]]
+    else:
+        vertices = vertices[:, :2]
+    with pytest.raises((TypeError, ValueError)):
+        GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+            "synthetic", "obj", vertices, faces
+        )
+
+
+@pytest.mark.parametrize("index", [True, np.True_, 1.0, None, np.timedelta64(1)])
+def test_non_integer_face_indices_rejected(tmp_path, tetrahedron, index):
+    vertices, faces = tetrahedron
+    faces = [list(face) for face in faces]
+    faces[0][1] = index
+    with pytest.raises(ValueError):
+        GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+            "synthetic", "obj", vertices, faces
+        )
 
 
 @pytest.mark.parametrize("defect", ["hole", "duplicate", "nonmanifold"])
@@ -647,3 +997,149 @@ def test_real_pool_startup_cleanup(
         capture_output=True, text=True, timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("setting", [
+    "omitted", None, "", "   ", "missing-dir", "a-file", "${GEOMETRY_PATH}",
+    True, np.bool_(True), 0, np.int32(3), 1.5, float("nan"), 1j, ["geometry"],
+])
+def test_g0_geometry_setting_refused_before_subprocess(workflow, monkeypatch, tmp_path, setting):
+    """G0-GEOMETRY (S011, S012): an absent, malformed or nonexistent geometry
+    directory setting fails phase-1 validation instead of bypassing it."""
+    (tmp_path / "a-file").write_text("not a directory\n", encoding="utf-8")
+    vessel = {}
+    if setting in ("missing-dir", "a-file"):
+        vessel["geometry_path"] = str(tmp_path / setting)
+    elif not (isinstance(setting, str) and setting == "omitted"):
+        vessel["geometry_path"] = setting
+    workflow.config = {"analysis": {"vessel": vessel}}
+
+    def unexpected_run(*args, **kwargs):
+        pytest.fail("refused geometry setting reached the validation subprocess")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", unexpected_run)
+    assert workflow._validate_geometry_files() is False
+
+
+@pytest.mark.parametrize("relative", [False, True])
+def test_g0_geometry_existing_directory_reaches_validation(
+    workflow, monkeypatch, tmp_path, relative
+):
+    """An existing directory, absolute or repository-relative, is still validated."""
+    geometry_dir = tmp_path / "geometry"
+    geometry_dir.mkdir()
+    monkeypatch.setattr(workflow, "_find_repo_root", lambda: tmp_path)
+    setting = "geometry" if relative else str(geometry_dir)
+    workflow.config = {"analysis": {"vessel": {"geometry_path": setting}}}
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", fake_run)
+    assert workflow._validate_geometry_files() is True
+    assert calls[0][calls[0].index("--path") + 1] == str(geometry_dir)
+
+
+@pytest.mark.parametrize("prior", [False, True])
+def test_g5_dry_run_does_not_record_solver_execution(workflow, monkeypatch, prior):
+    """G5-STATE (S006): a dry run skips the solver, so phase 2 passes without
+    recording `orcawave_executed`, and clears a stale True from a prior run."""
+    workflow.dry_run = True
+    workflow.workflow_state["orcawave_executed"] = prior
+
+    def unexpected_run(*args, **kwargs):
+        pytest.fail("dry run reached the solver subprocess")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", unexpected_run)
+    assert workflow._phase2_orcawave_execution() is True
+    assert workflow.workflow_state["orcawave_executed"] is False
+    assert workflow.failure_kind is None
+
+
+def test_g5_failed_run_clears_stale_solver_execution(workflow, monkeypatch, tmp_path):
+    """G5-STATE (S006): a failed solver run after a successful one leaves
+    `orcawave_executed` False instead of keeping the earlier True."""
+    workflow.dry_run = False
+    workflow.scripts_dir = tmp_path
+    (tmp_path / "run_diffraction_analysis.bat").write_text("", encoding="utf-8")
+    workflow.workflow_state["orcawave_executed"] = True
+    monkeypatch.setattr(
+        orchestrator.subprocess, "run",
+        lambda args, **kwargs: subprocess.CompletedProcess(args, 1, "", "solver error"),
+    )
+    assert workflow._phase2_orcawave_execution() is False
+    assert workflow.workflow_state["orcawave_executed"] is False
+    assert workflow.failure_kind == "solver_error"
+
+
+def final_report(workflow, capsys):
+    """Write the final report and return its text from the results file."""
+    workflow._generate_final_report()
+    capsys.readouterr()
+    report, = workflow.results_dir.glob("final_report_*.txt")
+    return report.read_text()
+
+
+@pytest.mark.parametrize("start_time", [None, float("nan"), float("inf"), True,
+                                        "1700000000", datetime(2026, 1, 1)])
+def test_final_report_duration_not_recorded_without_start_time(
+    workflow, capsys, start_time
+):
+    """S021: an absent or unusable start time is not reported as zero minutes."""
+    workflow.start_time = start_time
+    text = final_report(workflow, capsys)
+    assert "Duration: not recorded" in text
+    assert "0.0 minutes" not in text
+
+
+@pytest.mark.parametrize("start_offset", [0, np.int64(0), np.float32(0)])
+def test_final_report_duration_from_recorded_start(workflow, capsys, monkeypatch, start_offset):
+    monkeypatch.setattr(orchestrator.time, "time", lambda: 1000.0 + 90.0)
+    workflow.start_time = 1000 + start_offset
+    assert "Duration: 1.5 minutes" in final_report(workflow, capsys)
+
+
+@pytest.mark.parametrize("grid,count", [
+    ({"start": 0, "end": 180, "increment": 15}, 13),
+    ({"start": 0, "end": 90, "increment": 30}, 4),
+    ({"start": 0, "end": 1.5, "increment": 0.1}, 16),
+    ({"start": 0, "end": 0.3, "increment": 0.1}, 4),
+    ({"start": -90, "end": 90, "increment": 45}, 5),
+    ({"start": 30, "end": 30, "increment": 15}, 1),
+    ({"start": np.int32(0), "end": np.int32(60), "increment": np.int32(20)}, 4),
+])
+def test_final_report_heading_count_from_configured_grid(workflow, capsys, grid, count):
+    """S022: the heading count is read from the configured grid, ends inclusive."""
+    workflow.config = {"wave_directions": grid}
+    assert f"Directions: {count} points" in final_report(workflow, capsys)
+
+
+@pytest.mark.parametrize("wave_directions", [
+    None, {}, [0, 15, 30], "0:180:15",
+    {"start": 0, "end": 180},
+    {"start": 0, "increment": 15},
+    {"end": 180, "increment": 15},
+    {"start": 0, "end": 180, "increment": 0},
+    {"start": 0, "end": 180, "increment": -15},
+    {"start": 180, "end": 0, "increment": 15},
+    {"start": 0, "end": 100, "increment": 15},
+    {"start": 0, "end": 180, "increment": float("nan")},
+    {"start": float("-inf"), "end": 180, "increment": 15},
+    {"start": 0, "end": 180, "increment": 1e-320},
+    {"start": 0, "end": 180, "increment": True},
+    {"start": np.bool_(False), "end": 180, "increment": 15},
+    {"start": 0, "end": "180", "increment": 15},
+    {"start": 0, "end": 180, "increment": None},
+    {"start": 0, "end": 180 + 0j, "increment": 15},
+    {"start": 0, "end": timedelta(180), "increment": 15},
+    {"start": datetime(2026, 1, 1), "end": 180, "increment": 15},
+    {"start": 0, "end": np.ma.masked, "increment": 15},
+])
+def test_final_report_heading_count_refuses_unusable_grid(workflow, capsys, wave_directions):
+    """S022: without a usable configured grid no heading count is reported."""
+    workflow.config = {} if wave_directions is None else {"wave_directions": wave_directions}
+    text = final_report(workflow, capsys)
+    assert "Directions: not established" in text
+    assert "13 points" not in text

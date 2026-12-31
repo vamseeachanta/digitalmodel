@@ -2,6 +2,7 @@
 # ABOUTME: wave bending, combined envelope, yield, and simplified ultimate (S11A).
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.hull_girder_strength import (
@@ -53,7 +54,7 @@ def test_wave_bending_moment_golden():
 
 # --- IACS UR S11 rule Cb floor ------------------------------------------------
 def test_rule_block_coefficient_floor():
-    # S11 2.2.1: Cb not to be taken less than 0.60 in the wave load formulae.
+    # S11.2.2.1 applies a 0.60 floor to the wave-load input.
     assert rule_block_coefficient(0.45) == 0.60
     assert rule_block_coefficient(0.82) == 0.82
     with pytest.raises(ValueError, match="positive"):
@@ -67,7 +68,7 @@ def test_wave_bending_moment_applies_cb_floor():
     assert floored.sagging_kn_m == pytest.approx(at_floor.sagging_kn_m)
 
 
-# --- IACS UR S11 bending distribution factor M (Fig. 1) -----------------------
+# --- IACS UR S11 bending distribution factor M (Fig. 2) -----------------------
 @pytest.mark.parametrize(
     "xi, m",
     [
@@ -89,7 +90,7 @@ def test_bending_distribution_factor_rejects_out_of_range():
         bending_distribution_factor(1.2)
 
 
-# --- IACS UR S11 wave shear force (Figs. 2-3) ---------------------------------
+# --- IACS UR S11 wave shear force (Figs. 3-4) ---------------------------------
 def test_shear_distribution_factors_at_rule_knots():
     cb = 0.8
     aft_hump = 1.59 * cb / (cb + 0.7)    # F1, 0.2L-0.3L
@@ -224,18 +225,129 @@ def test_ultimate_moment_and_check():
 
     chk = ultimate_strength_check(
         msw_kn_m=1.0e6, mwv_kn_m=2.0e6, ultimate_moment_kn_m=m_u)
-    # design = 1.0*1e6 + 1.2*2e6 = 3.4e6; factored cap = 1e7/1.1 = 9.09e6.
+    # design = 1.0*1e6 + 1.2*2e6 = 3.4e6; hogging factored cap
+    # = 1e7/(1.05*1.15) = 8.28e6 (S11A.5.4).
     assert math.isclose(chk.design_moment_kn_m, 3.4e6, rel_tol=1e-9)
-    assert math.isclose(chk.factored_capacity_kn_m, 1.0e7 / 1.1, rel_tol=1e-9)
-    assert math.isclose(chk.utilization, 3.4e6 / (1.0e7 / 1.1), rel_tol=1e-9)
+    assert math.isclose(chk.factored_capacity_kn_m, 1.0e7 / 1.2075, rel_tol=1e-9)
+    assert math.isclose(chk.utilization, 3.4e6 / (1.0e7 / 1.2075), rel_tol=1e-9)
     assert chk.passes is True
     assert chk.gamma_w == 1.2
 
 
 def test_ultimate_check_uses_magnitudes_for_sagging():
     # Negative (sagging) moments enter as magnitudes.
-    chk = ultimate_strength_check(-1.0e6, -2.0e6, -1.0e7)
+    chk = ultimate_strength_check(-1.0e6, -2.0e6, -1.0e7, condition="sagging")
     assert chk.design_moment_kn_m == pytest.approx(3.4e6)
+    assert chk.utilization == pytest.approx(0.357)  # 3.4e6 * 1.05 / 1e7
+
+
+# Issue 6254: IACS UR S11A (June 2015) S11A.5.4 divides M_U by gamma_M x gamma_DB,
+# gamma_M 1.05, gamma_DB 1.15 hogging and 1.0 sagging. Issue example, kN m:
+# demand 1.0 x 250,000 + 1.2 x 500,000 = 850,000; hogging limit
+# 1,000,000 / (1.05 x 1.15) = 828,157 (fails); sagging 1,000,000 / 1.05 = 952,381.
+def test_s11a_hogging_resistance_factor_6254():
+    chk = ultimate_strength_check(250_000.0, 500_000.0, 1_000_000.0)
+    assert chk.design_moment_kn_m == pytest.approx(850_000.0, rel=1e-12)
+    assert chk.factored_capacity_kn_m == pytest.approx(
+        1_000_000.0 / 1.2075, rel=1e-12)
+    assert chk.gamma_r == pytest.approx(1.2075, rel=1e-12)
+    assert chk.passes is False
+
+
+def test_s11a_sagging_resistance_factor_6254():
+    chk = ultimate_strength_check(
+        250_000.0, 500_000.0, 1_000_000.0, condition="sagging")
+    assert chk.factored_capacity_kn_m == pytest.approx(
+        1_000_000.0 / 1.05, rel=1e-12)
+    assert chk.condition == "sagging"
+    assert chk.passes is True
+
+
+def test_s11a_agreed_double_bottom_factor_6254():
+    # A lower hogging gamma_DB agreed by the class society (here 1.0).
+    chk = ultimate_strength_check(
+        250_000.0, 500_000.0, 1_000_000.0, gamma_db=1.0)
+    assert chk.gamma_r == pytest.approx(1.05, rel=1e-12)
+    assert chk.passes is True
+
+
+def test_s11a_numpy_integer_moments_6254():
+    chk = ultimate_strength_check(
+        np.int32(250_000), np.int32(500_000), np.int64(1_000_000))
+    assert chk.factored_capacity_kn_m == pytest.approx(
+        1_000_000.0 / 1.2075, rel=1e-12)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"condition": "hog"},
+    {"condition": None},
+    {"gamma_db": float("nan")},
+    {"gamma_db": 0.9},
+    {"gamma_m": float("nan")},
+    {"gamma_r": 1.1, "gamma_db": 1.15},
+])
+def test_s11a_refuses_bad_factors_6254(kwargs):
+    with pytest.raises(ValueError):
+        ultimate_strength_check(250_000.0, 500_000.0, 1_000_000.0, **kwargs)
+
+
+@pytest.mark.parametrize("name, value", [
+    ("msw_kn_m", np.bool_(True)),
+    ("mwv_kn_m", np.complex128(1j)),
+    ("ultimate_moment_kn_m", 10**500),
+    ("gamma_s", None),
+    ("gamma_w", ""),
+    ("gamma_m", None),
+    ("gamma_db", np.array([1.])),
+    ("gamma_r", np.bool_(True)),
+])
+def test_s11a_refuses_invalid_scalars(name, value):
+    inputs = dict(msw_kn_m=250_000, mwv_kn_m=500_000, ultimate_moment_kn_m=1_000_000)
+    inputs[name] = value
+    with pytest.raises(ValueError, match=name):
+        ultimate_strength_check(**inputs)
+
+
+def test_s11a_total_cannot_silently_override_material_factor():
+    with pytest.raises(ValueError, match="gamma_m"):
+        ultimate_strength_check(850_000, 0, 1_000_000, gamma_r=1.1, gamma_m=2.0)
+
+
+def test_s11a_refuses_capacity_too_small_to_resolve_resistance_factor():
+    # The least positive float divided by 1.2075 rounds back to itself.
+    tiny = math.ulp(0.0)
+    with pytest.raises(ValueError, match="ultimate_moment_kn_m"):
+        ultimate_strength_check(tiny, 0, tiny)
+
+
+def test_s11a_numpy_magnitudes_do_not_wrap():
+    # abs(INT_MIN) overflows in its original signed integer type.
+    chk = ultimate_strength_check(np.int32(-2**31), 0, 1)
+    assert chk.design_moment_kn_m == 2**31
+    assert not chk.passes
+
+
+def test_s11a_numpy_factor_product_does_not_wrap():
+    # Synthetic factors: the product is 5 * 2**62, not 2**62.
+    chk = ultimate_strength_check(1, 0, 2**63, gamma_m=np.int64(2**62), gamma_db=np.int64(5))
+    assert chk.utilization == pytest.approx(2.5)
+    assert not chk.passes
+
+
+@pytest.mark.parametrize("capacity, factors", [
+    (0, {}),
+    (5e-324, {"gamma_r": 3}),
+    (1, {"gamma_m": 1e308, "gamma_db": 2}),
+])
+def test_s11a_refuses_zero_factored_capacity_even_at_zero_demand(capacity, factors):
+    with pytest.raises(ValueError):
+        ultimate_strength_check(0, 0, capacity, **factors)
+
+
+@pytest.mark.parametrize("still, wave, capacity", [(1e308, 1e308, 1), (1e308, 0, 0.1)])
+def test_s11a_refuses_overflowing_demand_or_utilization(still, wave, capacity):
+    with pytest.raises(ValueError):
+        ultimate_strength_check(still, wave, capacity)
 
 
 # --- integration: compression-flange ultimate stress via panel solver --------
@@ -267,13 +379,14 @@ def test_worked_example_chain():
     yld = section_modulus_check(env.sagging_kn_m, 18.0, 355.0)
     assert yld.stress_mpa > 0
     m_u = hull_girder_ultimate_moment(18.0, 0.85 * 355.0)  # 85% knockdown
-    ult = ultimate_strength_check(0.6e6, abs(w.sagging_kn_m), m_u)
+    ult = ultimate_strength_check(0.6e6, abs(w.sagging_kn_m), m_u, condition="sagging")
     assert ult.ultimate_capacity_kn_m == pytest.approx(0.85 * 355.0 * 18.0 * 1e3)
+    assert ult.factored_capacity_kn_m == pytest.approx(5_431_500 / 1.05)
     assert isinstance(ult.passes, bool)
 
 
 # --- MCP worked case and refused inputs (issue 5060) --------------------------
-# IACS UR S11 (Rev. 7, 2010) 2.2.1, amidships. Hand check for L 200 m, B 32 m,
+# IACS UR S11 Rev.10 (Dec 2020) S11.2.2.1, amidships. Hand check for L 200 m, B 32 m,
 # Cb 0.80: C = 10.75 - ((300 - 200)/100)^1.5 = 9.75;
 # M_hog = 190 * 9.75 * 200^2 * 32 * 0.80 * 1e-3 = 1,896,960 kN*m;
 # M_sag = -110 * 9.75 * 200^2 * 32 * (0.80 + 0.7) * 1e-3 = -2,059,200 kN*m.

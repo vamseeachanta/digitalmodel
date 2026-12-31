@@ -1,0 +1,1 @@
+- CalculiX tensile bar: optional mid-length width imperfection and per-element axial strains; past the Considere peak the strain is largest at mid-length (#3874).

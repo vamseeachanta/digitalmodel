@@ -7,6 +7,10 @@
 #
 # Produces weld_fatigue_result.csv and weld_fatigue_result.html next to it.
 #
+# The same check runs through the engine as the `weld_fatigue` basename:
+# examples/workflows/weld-fatigue-quickcheck/input.yml (registry row
+# weld-fatigue-quickcheck).
+#
 # Standard: DNV-RP-C203 "Fatigue design of offshore steel structures".
 #   S-N class parameters: Table 2-1 (in air) / Table 2-2 (seawater w/ CP).
 #   Allowable cycles:  N = a * S^(-m),  log10(a) and m per detail class.

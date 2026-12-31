@@ -1,0 +1,318 @@
+{
+ "note": "Deckhand MCP tool berthing_energy (server aceengineer 1.0.0, commit c6f946f914a353106bfc9ce883aae396c6fa74b7, a JavaScript port of tug.fendering.berthing_energy), run on 23 Dec 2026 as the local stdio server of that commit, at 24 nodes of the energy table with Cc = 1 (20 drawn with seed 192, the two nearest the pass/fail edge, the smallest and the largest energy). Fender rated energy 1000 kJ. Values are the tool's own output, unrounded. One case was also called on the live service and matched the local server exactly.",
+ "rated_energy_kj": 1000.0,
+ "cells": [
+  {
+   "inputs": {
+    "displacement_t": 70710.67811865476,
+    "velocity_m_s": 0.2449489742783178,
+    "ce": 0.8,
+    "cm": 1.5,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 2545.584412271571,
+   "utilisation": 2.5455844122715714,
+   "adequate": false
+  },
+  {
+   "inputs": {
+    "displacement_t": 31622.776601683792,
+    "velocity_m_s": 0.1,
+    "ce": 0.3,
+    "cm": 2.0,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 94.86832980505139,
+   "utilisation": 0.09486832980505139,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 2000.0,
+    "velocity_m_s": 0.3,
+    "ce": 0.8,
+    "cm": 1.5,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 108,
+   "utilisation": 0.108,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 200000.0,
+    "velocity_m_s": 0.2,
+    "ce": 0.6,
+    "cm": 1.65,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 3960.0000000000005,
+   "utilisation": 3.9600000000000004,
+   "adequate": false
+  },
+  {
+   "inputs": {
+    "displacement_t": 31622.776601683792,
+    "velocity_m_s": 0.2,
+    "ce": 0.8,
+    "cm": 1.1,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 500.9047813706714,
+   "utilisation": 0.5009047813706714,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 141421.35623730952,
+    "velocity_m_s": 0.06324555320336758,
+    "ce": 0.8,
+    "cm": 1.65,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 373.35238046649704,
+   "utilisation": 0.37335238046649705,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 50000.0,
+    "velocity_m_s": 0.1224744871391589,
+    "ce": 0.5,
+    "cm": 1.8,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 337.5,
+   "utilisation": 0.3375,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 141421.35623730952,
+    "velocity_m_s": 0.08,
+    "ce": 0.6,
+    "cm": 1.8,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 439.8769864405275,
+   "utilisation": 0.43987698644052753,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 20000.0,
+    "velocity_m_s": 0.2449489742783178,
+    "ce": 0.8,
+    "cm": 1.5,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 648,
+   "utilisation": 0.648,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 14142.13562373095,
+    "velocity_m_s": 0.08,
+    "ce": 0.6,
+    "cm": 2.0,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 54.30580079512685,
+   "utilisation": 0.05430580079512685,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 70710.67811865476,
+    "velocity_m_s": 0.2,
+    "ce": 1.0,
+    "cm": 1.1,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 1555.634918610405,
+   "utilisation": 1.555634918610405,
+   "adequate": false
+  },
+  {
+   "inputs": {
+    "displacement_t": 7071.067811865475,
+    "velocity_m_s": 0.45,
+    "ce": 0.5,
+    "cm": 1.1,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 354.3930798959329,
+   "utilisation": 0.3543930798959329,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 3162.2776601683795,
+    "velocity_m_s": 0.9,
+    "ce": 0.4,
+    "cm": 1.8,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 922.1201657050996,
+   "utilisation": 0.9221201657050996,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 100000.0,
+    "velocity_m_s": 0.1,
+    "ce": 1.0,
+    "cm": 1.8,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 810.0000000000002,
+   "utilisation": 0.8100000000000003,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 7071.067811865475,
+    "velocity_m_s": 0.3674234614174767,
+    "ce": 0.5,
+    "cm": 1.1,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 262.51339251550576,
+   "utilisation": 0.26251339251550576,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 7071.067811865475,
+    "velocity_m_s": 0.08,
+    "ce": 0.5,
+    "cm": 1.1,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 11.200571413994917,
+   "utilisation": 0.011200571413994916,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 20000.0,
+    "velocity_m_s": 0.1,
+    "ce": 0.4,
+    "cm": 1.65,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 59.40000000000001,
+   "utilisation": 0.059400000000000015,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 200000.0,
+    "velocity_m_s": 0.05,
+    "ce": 0.5,
+    "cm": 1.5,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 187.50000000000006,
+   "utilisation": 0.18750000000000006,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 10000.0,
+    "velocity_m_s": 0.08,
+    "ce": 0.5,
+    "cm": 2.0,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 28.8,
+   "utilisation": 0.0288,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 20000.0,
+    "velocity_m_s": 0.05,
+    "ce": 0.5,
+    "cm": 1.1,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 12.375000000000004,
+   "utilisation": 0.012375000000000004,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 500000.0,
+    "velocity_m_s": 0.06324555320336758,
+    "ce": 0.5,
+    "cm": 2.0,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 999.9999999999998,
+   "utilisation": 0.9999999999999998,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 50000.0,
+    "velocity_m_s": 0.2,
+    "ce": 0.5,
+    "cm": 2.0,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 1000.0000000000002,
+   "utilisation": 1.0000000000000002,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 1000.0,
+    "velocity_m_s": 0.02,
+    "ce": 0.3,
+    "cm": 1.1,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 0.0594,
+   "utilisation": 5.94e-05,
+   "adequate": true
+  },
+  {
+   "inputs": {
+    "displacement_t": 1000000.0,
+    "velocity_m_s": 0.9,
+    "ce": 1.0,
+    "cm": 2.0,
+    "cs": 1.0,
+    "cc": 1.0
+   },
+   "berthing_energy_kj": 810000,
+   "utilisation": 810,
+   "adequate": false
+  }
+ ]
+}

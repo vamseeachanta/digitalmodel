@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import asdict
+from pathlib import Path
 
 import pytest
 
@@ -171,6 +172,18 @@ def test_pressure_rejects_invalid_domain(key, bad):
     args[key] = bad
     with pytest.raises(ValueError):
         pressure_screen(**args)
+
+
+GUIDE = Path(__file__).resolve().parents[2] / "docs/domains/installation/pipelay-screening.md"
+
+
+def test_guide_distinguishes_measured_and_applied_ovality():
+    for measured in (0.002, 0.004):
+        result = pressure_screen(**{**pressure_inputs(), "ovality": measured})
+        assert result.applied_ovality == 0.005
+        assert result.collapse_pa == pytest.approx(22.943424742e6)
+    text = GUIDE.read_text(encoding="utf-8").split("## Ovality carry-over")[1].split("##")[0]
+    assert "applied ovality" in text and "0.005" in text
 
 
 def test_ovality_floor_and_increase_are_reported():
@@ -399,6 +412,30 @@ def test_citation_unconfigured_wiki_stops_calculation(citation_wiki, monkeypatch
     assert error.value.code_id == "DNVGL-ST-F101"
 
 
+@pytest.mark.parametrize("conflict", [
+    "source_project: sample\nsource_project: null",
+    "revision: 2021",
+    "section: unexpected",
+])
+def test_duplicate_provenance_stops_calculation(citation_wiki, conflict):
+    path = citation_wiki / CITATION_RECORDS[0]["wiki_path"]
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("---\n", f"---\n{conflict}\n", 1), encoding="utf-8")
+    with pytest.raises(CitationResolutionError, match="invalid_frontmatter"):
+        pressure_screen(**pressure_inputs())
+
+
+def test_legacy_locators_are_assumptions():
+    pressure = pressure_screen(**pressure_inputs())
+    strain = displacement_controlled_check(**dcc_inputs())
+    assert "assumed" in pressure.citations[0].note.lower()
+    assert "assumed" in strain.citations[0].note.lower()
+    assert "equation (41)" in strain.citations[0].note
+    guide = " ".join(GUIDE.read_text(encoding="utf-8").split())
+    assert "DNV section numbers in Table 1 are assumed" in guide
+    assert "Page 57 and equation (41) are assumed" in guide
+
+
 def test_citation_malformed_frontmatter_stops_calculation(citation_wiki):
     path = citation_wiki / CITATION_RECORDS[0]["wiki_path"]
     text = path.read_text(encoding="utf-8")
@@ -431,7 +468,6 @@ def test_citation_nested_metadata_cannot_mask_top_level(citation_wiki, record_in
 def test_example_uses_validated_sidecars_with_synthetic_metadata():
     import json
     import runpy
-    from pathlib import Path
 
     example = Path(__file__).resolve().parents[2] / "examples/workflows/pipelay-screening/example.py"
     payload = runpy.run_path(example.as_posix())["worked_example"]()
@@ -441,3 +477,57 @@ def test_example_uses_validated_sidecars_with_synthetic_metadata():
     assert payload["conditional_displacement_interaction"]["utilisation"] == pytest.approx(0.49194913549)
     assert len(payload["pressure"]["citations"]) == 2
     assert len(payload["conditional_displacement_interaction"]["citations"]) == 1
+
+
+def test_poisson_ratio_numpy_scalars_match_floats():
+    """After-merge read of #6579: refusing booleans keeps NumPy real scalars."""
+    np = pytest.importorskip("numpy")
+    base = pressure_screen(**pressure_inputs())
+    same = pressure_screen(**{**pressure_inputs(), "poisson_ratio": np.float64(0.3)})
+    assert same.elastic_collapse_pa == pytest.approx(base.elastic_collapse_pa)
+    # A NumPy integer 0 is a real nu = 0: Pel = 2*200e9*(0.02/0.5)^3 = 25.6 MPa.
+    zero = pressure_screen(**{**pressure_inputs(), "poisson_ratio": np.int64(0)})
+    assert zero.elastic_collapse_pa == pytest.approx(25.6e6)
+
+
+def test_review_float32_collapse():
+    import numpy as np
+
+    args = dict(pressure_inputs(), wall_thickness_m=.03125, fabrication_factor=.85,
+                yield_strength_pa=350e6, external_pressure_pa=28e6)
+    # Exercise NumPy 1.26's opt-in single-precision scalar arithmetic.
+    previous = np._get_promotion_state()
+    try:
+        np._set_promotion_state("weak")
+        with np.errstate(over="ignore", invalid="ignore"):
+            result = pressure_screen(**{k: np.float32(v) for k, v in args.items()})
+    finally:
+        np._set_promotion_state(previous)
+    # Smaller positive root of the BSEE collapse cubic, Pel=107.31456, Pp=37.1875 MPa.
+    assert result.collapse_pa == pytest.approx(35.04424e6, rel=1e-6)
+    assert not result.collapse_passes
+
+
+def test_review_unsigned_cable():
+    import numpy as np
+
+    result = ar_cable_tension(horizontal_end_force_n=30000, downward_end_force_n=40000,
+                              suspended_cable_length_m=np.uint16(1000),
+                              cable_submerged_weight_n_per_m=np.uint16(100),
+                              submerged_head_weight_n=0, dynamic_factor=1.2)
+    assert result.top_vertical_force_n == 140000
+    assert result.design_top_tension_n == pytest.approx(1.2 * math.hypot(30000, 140000))
+
+
+@pytest.mark.parametrize("diameter,wall", [(.45, .03), (.3555, .0079)])
+def test_review_open_ratio(diameter, wall):
+    with pytest.raises(ValueError, match="D/t"):
+        pressure_screen(**dict(pressure_inputs(), outer_diameter_m=diameter, wall_thickness_m=wall))
+
+
+def test_review_unsigned_pressure():
+    import numpy as np
+
+    with pytest.raises(ValueError, match="internal overpressure"):
+        pressure_screen(**dict(pressure_inputs(), external_pressure_pa=np.uint32(2e6),
+                               minimum_internal_pressure_pa=np.uint32(3e6)))

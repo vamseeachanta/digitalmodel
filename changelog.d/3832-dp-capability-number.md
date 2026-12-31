@@ -1,0 +1,1 @@
+- Added DP capability numbers on a caller's environment table: the highest row held at each heading, intact and over named failure groups (#3832).

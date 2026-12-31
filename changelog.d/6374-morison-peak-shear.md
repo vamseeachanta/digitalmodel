@@ -1,0 +1,1 @@
+- `wind_energy.waves.morison_pile_load` now reports the largest absolute base shear over the sampled wave cycle and its `shear_phase_deg`. The peak moment retains its own `phase_deg` (#6374).

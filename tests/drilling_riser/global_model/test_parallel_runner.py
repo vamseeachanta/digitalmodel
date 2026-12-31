@@ -367,10 +367,9 @@ def test_input_digest_covers_non_yaml_model_files(tmp_path):
     assert pr.input_digest(tmp_path / "master.yml", case) != d0
 
 
-def test_failed_case_leaves_no_orphan_sim_when_not_kept(monkeypatch, tmp_path):
+def _run_failing_extract(monkeypatch, tmp_path, *, attempt=1, keep_sim=False, error=None):
     class Model:
         def __init__(self, path, *, threadCount):
-            assert threadCount == 1
             self.state = "static"
             self.threadCount = 1
 
@@ -384,23 +383,54 @@ def test_failed_case_leaves_no_orphan_sim_when_not_kept(monkeypatch, tmp_path):
 
     class Adapter:
         def build(self, case, model_dir):
-            model_dir.mkdir(parents=True)
+            model_dir.mkdir(parents=True, exist_ok=True)
             (model_dir / "master.yml").write_text("a: 1\n", encoding="utf-8")
             return model_dir / "master.yml"
 
         def extract(self, model, case):
-            raise ValueError("extraction broke")
+            raise error if error is not None else ValueError("extraction broke")
 
     monkeypatch.setattr(pr, "_api", lambda pin, dll: (ofx, "11.6c"))
     monkeypatch.setattr(pr, "_adapter", lambda path: Adapter())
     case = {"case_id": "F1", "analysis": "statics"}
     prepared = Adapter().build(case, tmp_path / "prepared")
-    rec = pr.run_one(case, adapter="x:y", out_dir=str(tmp_path),
-                     admitted_input_sha256=control_fingerprint(prepared, case),
-                     qa_evidence_sha256="synthetic-approved-record")
+    return pr.run_one(case, adapter="x:y", out_dir=str(tmp_path), attempt=attempt, keep_sim=keep_sim,
+                      admitted_input_sha256=control_fingerprint(prepared, case),
+                      qa_evidence_sha256="synthetic-approved-record")
+
+
+@pytest.mark.parametrize("keep_sim", (False, True))
+def test_failed_case_keeps_inputs_and_partial_sim_outside_work(monkeypatch, tmp_path, keep_sim):
+    rec = _run_failing_extract(monkeypatch, tmp_path, keep_sim=keep_sim)
     assert rec["status"] == "extraction_failed" and rec["sim_kept"] is None
-    assert not (tmp_path / "work" / "F1" / "F1.sim").exists()
-    assert not (tmp_path / "work" / "F1" / "model").exists()
+    assert rec["message"] == "ValueError: extraction broke"
+    assert rec["failed_evidence"] == "failed/F1/attempt-1"
+    kept = tmp_path / rec["failed_evidence"]
+    assert (kept / "model" / "master.yml").read_text(encoding="utf-8") == "a: 1\n"
+    assert (kept / "F1.sim").read_bytes() == b"sim"
+    assert not (tmp_path / "work" / "F1").exists()  # no orphan in the work folder
+
+
+def test_rebuild_after_failure_keeps_each_attempt(monkeypatch, tmp_path):
+    first = _run_failing_extract(monkeypatch, tmp_path, attempt=1)
+    second = _run_failing_extract(monkeypatch, tmp_path, attempt=2)
+    again = _run_failing_extract(monkeypatch, tmp_path, attempt=2)
+    assert [first["failed_evidence"], second["failed_evidence"], again["failed_evidence"]] == [
+        "failed/F1/attempt-1", "failed/F1/attempt-2", "failed/F1/attempt-2.1"]
+    for rec in (first, second, again):
+        assert (tmp_path / rec["failed_evidence"] / "F1.sim").is_file()
+
+
+def test_failed_evidence_move_error_leaves_work_in_place(monkeypatch, tmp_path):
+    def refuse(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(pr.shutil, "move", refuse)
+    rec = _run_failing_extract(monkeypatch, tmp_path)
+    assert rec["status"] == "extraction_failed" and rec["failed_evidence"] == "work/F1"
+    assert "disk full" in rec["failed_evidence_error"]
+    assert (tmp_path / "work" / "F1" / "F1.sim").is_file()
+    assert (tmp_path / "work" / "F1" / "model" / "master.yml").is_file()
 
 
 @pytest.mark.parametrize("filename", ("test_campaign.py", "test_w5_channels.py"))
@@ -591,3 +621,113 @@ def test_shared_qa_controls_select_both_consumer_shards():
     domains = detector["parse_domains"](root / "tests/DOMAINS.md")
     selected = detector["touched_domains"](["tests/solvers/orcaflex/qa_fixtures.py"], domains)
     assert {domain.name for domain in selected} == {"orcaflex-solver", "subsea"}
+
+
+# --------------------------------------------------------------------------- terminal-record failures (#2128)
+
+
+def _fail_ledger_append(monkeypatch, tmp_path):
+    real_open = Path.open
+
+    def flaky_open(self, mode="r", *a, **k):
+        if self.name == "ledger.jsonl" and "a" in mode:
+            raise OSError("disk full")
+        return real_open(self, mode, *a, **k)
+
+    monkeypatch.setattr(Path, "open", flaky_open)
+
+
+def test_ledger_append_failure_keeps_the_outcome_and_stops_the_batch(monkeypatch, counting_pool, tmp_path):
+    monkeypatch.setattr(pr, "run_one", _ok)
+    qa = make_qa(_cases(3), tmp_path / "qa", version="11.6c")
+    _fail_ledger_append(monkeypatch, tmp_path)
+    stop = tmp_path / "stop.json"
+    out = pr.run_cases(_cases(3), adapter="x:y", out_dir=tmp_path, max_workers=1, qa=qa, stop_record_path=stop)
+    by = {r["case_id"]: r for r in out["results"]}
+    assert by["C00"]["status"] == "ok" and "disk full" in by["C00"]["ledger_error"]
+    assert out["stop_reason"].startswith("ledger append failed")
+    assert [by[c]["status"] for c in ("C01", "C02")] == ["not_run", "not_run"]
+    assert json.loads(stop.read_text(encoding="utf-8"))["untouched_ids"] == ["C01", "C02"]
+
+
+def test_ledger_append_failure_is_not_retried(monkeypatch, counting_pool, tmp_path):
+    def fault(case, *, attempt, **_):
+        return {"case_id": case["case_id"], "attempt": attempt, "status": "infra_fault", "retry": True}
+
+    monkeypatch.setattr(pr, "run_one", fault)
+    qa = make_qa(_cases(1), tmp_path / "qa", version="11.6c")
+    _fail_ledger_append(monkeypatch, tmp_path)
+    out = pr.run_cases(_cases(1), adapter="x:y", out_dir=tmp_path, max_workers=1, qa=qa)
+    (pool,) = counting_pool.created
+    assert pool.submitted == [("C00", 1)]
+    assert out["results"][0]["status"] == "infra_fault" and out["results"][0]["ledger_error"]
+
+
+def test_callback_failure_keeps_ledger_and_outcome(monkeypatch, counting_pool, tmp_path):
+    monkeypatch.setattr(pr, "run_one", _ok)
+
+    def boom(rec):
+        raise RuntimeError("monitor down")
+
+    out = pr.run_cases(_cases(2), adapter="x:y", out_dir=tmp_path, max_workers=1, on_record=boom,
+                       qa=make_qa(_cases(2), tmp_path / "qa", version="11.6c"))
+    by = {r["case_id"]: r for r in out["results"]}
+    assert by["C00"]["status"] == "ok" and "monitor down" in by["C00"]["callback_error"]
+    assert out["stop_reason"].startswith("on_record callback failed")
+    assert by["C01"]["status"] == "not_run"
+    ledger = [json.loads(x) for x in (tmp_path / "ledger.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["case_id"] for r in ledger] == ["C00"]
+
+
+def test_stop_record_failure_returns_the_results(monkeypatch, counting_pool, tmp_path):
+    monkeypatch.setattr(pr, "run_one", _ok)
+    out = pr.run_cases(_cases(2), adapter="x:y", out_dir=tmp_path, max_workers=1,
+                       stop_record_path=tmp_path / "missing" / "stop.json",
+                       qa=make_qa(_cases(2), tmp_path / "qa", version="11.6c"))
+    assert [r["status"] for r in out["results"]] == ["ok", "ok"]
+    assert "No such file" in out["stop_record_error"] or "FileNotFound" in out["stop_record_error"]
+
+
+def test_reextract_ledger_failure_returns_the_record(monkeypatch, tmp_path):
+    _fail_ledger_append(monkeypatch, tmp_path)
+    rec = pr.reextract({"case_id": "R1", "analysis": "statics"}, adapter="x:y", out_dir=tmp_path,
+                       ledger_record={"sim_kept": "missing.sim", "threads": 1})
+    assert rec["status"] == "extraction_failed" and "disk full" in rec["ledger_error"]
+
+
+def test_failed_evidence_check_error_still_returns_the_record(monkeypatch, tmp_path):
+    real_exists = Path.exists
+
+    def refuse_failed(self, *a, **k):
+        if "failed" in self.parts:
+            raise PermissionError("failed folder unreadable")
+        return real_exists(self, *a, **k)
+
+    monkeypatch.setattr(Path, "exists", refuse_failed)
+    rec = _run_failing_extract(monkeypatch, tmp_path)
+    monkeypatch.setattr(Path, "exists", real_exists)
+    assert rec["status"] == "extraction_failed" and rec["retry"] is False
+    assert rec["failed_evidence"] == "work/F1" and "unreadable" in rec["failed_evidence_error"]
+    assert (tmp_path / "work" / "F1" / "F1.sim").read_bytes() == b"sim"
+
+
+def test_failed_evidence_non_os_move_error_still_returns_the_record(monkeypatch, tmp_path):
+    def broken(src, dst):
+        raise RuntimeError("move helper broke")
+
+    monkeypatch.setattr(pr.shutil, "move", broken)
+    rec = _run_failing_extract(monkeypatch, tmp_path)
+    assert rec["status"] == "extraction_failed" and rec["failed_evidence"] == "work/F1"
+    assert rec["failed_evidence_error"] == "RuntimeError: move helper broke"
+    assert (tmp_path / "work" / "F1" / "F1.sim").is_file()
+
+
+def test_unprintable_adapter_error_still_returns_the_record(monkeypatch, tmp_path):
+    class Unprintable(ValueError):
+        def __str__(self):
+            raise RuntimeError("no text")
+
+    rec = _run_failing_extract(monkeypatch, tmp_path, error=Unprintable())
+    assert rec["status"] == "extraction_failed" and rec["retry"] is False
+    assert rec["message"].startswith("Unprintable: <unprintable")
+    assert rec["failed_evidence"] == "failed/F1/attempt-1"

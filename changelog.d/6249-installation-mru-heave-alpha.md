@@ -1,0 +1,1 @@
+- Installation: `MRUBuffer.significant_heave` now gives the single-amplitude significant heave (2·std), the basis of `max_crane_tip_heave_m` and the planning `2√m0` (it gave 4·std, double amplitude), and `InstallationCriteria` refuses an `alpha_operational` outside (0, 1], so the DNV-ST-N001 alpha factor can only reduce the Hs limit (#6249).

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -14,6 +15,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable, Optional
 
+from ...common import validate
 from ..openfoam_runtime import mesh_cells, resolve_openfoam, run_metadata
 from .ladder_mesh_gate import (
     LadderMeshGateError,
@@ -44,6 +46,24 @@ _DIVERGENCE_MARKERS = (
     "divergence",
     "maximum number of iterations exceeded",
     "bounding",
+)
+# The positive completion line (#7149, C4). The solvers and mesh utilities the
+# runner starts end a finished run by printing "End" on its own line; under
+# mpirun only the master prints it, before "Finalising parallel run". The
+# layout was checked against the OpenFOAM v2312 logs kept in
+# docs/reports/issue-1959-solver-start (blockMesh, setFields, interFoam) and
+# docs/reports/issue-1173-kcs-paused-runs (topoSet, refineMesh, checkMesh).
+# foamToVTK is the exception: OpenCFD foamToVTK.C (v2312 lines 866-870,
+# v2412 lines 879-883, v2512 lines 899-903) ends with
+#     Info<< "\nEnd: " << timer.elapsedCpuTime() << " s, "
+#         << Foam::memInfo{}.peak() << " kB (peak)\n" << endl;
+#     return 0;
+# so its completion line is "End: <cpu> s, <peak> kB (peak)". A log without
+# the line for its application is not a layout the runner knows, so the stage
+# is not established as complete and fails.
+COMPLETION_LINE = "End"
+FOAM_TO_VTK_COMPLETION = re.compile(
+    r"End: [0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)? s, [0-9]+ kB \(peak\)"
 )
 
 
@@ -98,6 +118,9 @@ class OpenFOAMRunConfig:
         detach: Launch the solver with ``setsid nohup`` and return immediately.
             Nothing in-process bounds a detached run, so the budget is enforced
             out of band by the poller — see ``wallclock_budget_hours``.
+            Refused together with a prebuilt mesh manifest: the snapshot is
+            attested and its lock released when ``run`` returns, while a
+            detached solver is still writing into it.
         wallclock_budget_hours: Declared budget for a detached stage. Required
             when ``detach`` is set. This is where the fail-closed property
             actually lives: the poller compares elapsed time against it and
@@ -232,16 +255,57 @@ class OpenFOAMRunner:
                 execution.verify_unchanged()
         except PrebuiltMeshError as exc:
             self._fail(result, str(exc))
+            if exc.retained_snapshot is not None:
+                result.metadata["failed_snapshot"] = str(exc.retained_snapshot)
             result.duration_seconds = time.monotonic() - start
         finally:
+            # One status for every recording failure below: after a release
+            # failure the status is FAILED, which is not the execution's.
+            execution_status = result.status
             if execution is not None:
-                execution.release()
+                try:
+                    execution.release()
+                except Exception as exc:
+                    self._recording_failed(result, "lock release", exc, execution_status)
         if result.stages and result.status is not OpenFOAMRunStatus.RUNNING:
-            result.metadata["mesh_cells"] = mesh_cells(result.case_dir)
-            result.metadata["runtime_s"] = round(result.duration_seconds, 3)
-            record = {**result.metadata, "solver": result.solver, "status": result.status.value}
-            (result.case_dir / "run_manifest.json").write_text(json.dumps(record, indent=2) + "\n")
+            try:
+                result.metadata["mesh_cells"] = mesh_cells(result.case_dir)
+                result.metadata["runtime_s"] = round(result.duration_seconds, 3)
+                record = {**result.metadata, "solver": result.solver,
+                          "status": result.status.value}
+                (result.case_dir / "run_manifest.json").write_text(
+                    json.dumps(record, indent=2) + "\n")
+            except Exception as exc:
+                self._recording_failed(result, "run manifest", exc, execution_status)
         return result
+
+    @staticmethod
+    def _recording_failed(
+        result: OpenFOAMRunResult,
+        boundary: str,
+        exc: Exception,
+        execution_status: OpenFOAMRunStatus,
+    ) -> None:
+        """Fail the run without erasing it when a post-execution record fails (#2128).
+
+        The stages already ran, so the result is returned rather than raised; the
+        message keeps the execution status, any earlier error and the error type.
+        ``execution_status`` is the status the stages left, read once before the
+        lock release, so a second recording failure still names it.
+        """
+        if not isinstance(execution_status, OpenFOAMRunStatus):
+            raise TypeError(
+                "execution_status must be an OpenFOAMRunStatus, got "
+                f"{type(execution_status).__name__}"
+            )
+        reason = (
+            f"execution {execution_status.value}, {boundary} failed "
+            f"({type(exc).__name__})"
+        )
+        if result.error_message:
+            reason = f"{result.error_message} ({reason})"
+        result.status = OpenFOAMRunStatus.FAILED
+        result.error_message = reason
 
     def _preflight(
         self,
@@ -266,6 +330,17 @@ class OpenFOAMRunner:
             self._execution_preflight()
         except ValueError as exc:
             self._fail(result, str(exc))
+            return None
+        if using_prebuilt and self._config.detach:
+            # A configuration error, so it is refused before the dry-run and
+            # toolchain short circuits. run() checks the snapshot and drops
+            # the lock as soon as it returns; a detached solver is then still
+            # writing into the snapshot, so its result is never attested.
+            self._fail(
+                result,
+                "prebuilt mesh execution cannot be detached: the snapshot is "
+                "attested and its lock released before a detached solver ends",
+            )
             return None
         solver = self._config.solver or self._read_solver(case)
         result.solver = solver
@@ -784,18 +859,49 @@ class OpenFOAMRunner:
         caught it are the ones nothing routinely runs the attested path on.
         Absence of a toolchain read as absence of a problem.
         """
-        if return_code != 0:
+        # Accepted domain: name is the stage's executable name (str);
+        # return_code is a real, finite, whole number (int or NumPy integer);
+        # output is the log text (str) or None. Anything else fails closed:
+        # bool, NaN, None, complex, timedelta/datetime and text return codes
+        # are refused by validate.finite, and a non-text log has no
+        # completion line.
+        try:
+            code = validate.finite("return_code", return_code)
+        except (TypeError, ValueError) as exc:
+            return f"{name} return code is not a valid exit code: {exc}"
+        if not code.is_integer():
+            return f"{name} return code is not a whole number: {return_code!r}"
+        if code != 0:
             return f"{name} returned non-zero exit code {return_code}"
+        if output is not None and not isinstance(output, str):
+            return f"{name} log is not text: {type(output).__name__}"
         lowered = (output or "").lower()
         # Fatal markers apply to every stage — a FOAM FATAL is a FOAM FATAL.
         for marker in _ERROR_MARKERS:
             if marker.lower() in lowered:
                 return f"{name} log contains '{marker}'"
-        if not check_divergence:
-            return None
-        for marker in _DIVERGENCE_MARKERS:
-            if marker in lowered:
-                return f"{name} log contains '{marker}'"
+        if check_divergence:
+            for marker in _DIVERGENCE_MARKERS:
+                if marker in lowered:
+                    return f"{name} log contains '{marker}'"
+        # C4 (#7149): exit code 0 and no marker are not proof of completion.
+        # Only a log holding the application's completion line on its own
+        # counts: 'End' for every stage, or for foamToVTK its documented
+        # 'End: <cpu> s, <peak> kB (peak)'. The match is exact and
+        # case-sensitive ('end', 'Ending', 'End: soon' do not count).
+        def _completes(line: str) -> bool:
+            text = line.strip()
+            if text == COMPLETION_LINE:
+                return True
+            return name == "foamToVTK" and bool(
+                FOAM_TO_VTK_COMPLETION.fullmatch(text)
+            )
+
+        if not any(_completes(line) for line in (output or "").splitlines()):
+            return (
+                f"{name} log has no '{COMPLETION_LINE}' completion line; "
+                f"completion not established for an unrecognised log layout"
+            )
         return None
 
 

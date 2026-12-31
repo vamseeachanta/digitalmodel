@@ -1,0 +1,1 @@
+- Free-span cases: `effective_span_ratio` refuses beta outside DNV-RP-F105 (2006) Figure 6-1 (2 to 6), where the Sec. 6.7.9 fit gave negative or rising Leff/L (#7298).

@@ -1,0 +1,22 @@
+status: assumed
+source: Generic static exercise for issue 3947. Applies to every field below.
+length_m: 1000
+outer_diameter_m: 0.2444750
+wall_thickness_m: 0.018
+inner_strings: [[0.1, 0.01]]  # OD and wall in metres
+steel_density_kg_m3: 7850
+contents_density_kg_m3: 850
+seawater_density_kg_m3: 1025
+youngs_modulus_pa: 207000000000
+top_offset_m: 20
+current_load_n_per_m: 30
+minimum_tension_factor: 1.25
+tension_factor: 1.4
+stroke_capacity_m: 0.5
+top_pressure_pa: 10000000
+yield_pa: 450000000
+allowable_ratio: 0.67
+tension_change_n: 100000
+joint_length_m: 5
+wall_step_m: 0.002
+trial_factors: [1.2, 1.4, 1.6]

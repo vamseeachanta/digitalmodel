@@ -1,6 +1,7 @@
 """Tests for the shared CP formula kernel (issue #2211).
 
-Every expected value is hand-derived from DNV-RP-B401 Sec. 7 / Table 10-7.
+Hand calculations use the kernel formulas. DNV equation numbers are assumed
+pending edition checks (CP module report, finding F5).
 """
 
 from __future__ import annotations
@@ -125,6 +126,16 @@ class TestOutputAndCounts:
         with pytest.raises(ValueError, match="anode_output_A"):
             k.anodes_for_current(1.0, 0.0)
 
+    def test_exact_multiple_is_not_rounded_up_by_float_noise(self):
+        # #7101: 2.1 / 0.7 is 3.0000000000000004 in binary floating point;
+        # 2.1 A of demand at 0.7 A per anode needs exactly 3 anodes, not 4.
+        assert k.anodes_for_current(2.1, 0.7) == 3
+        # 4.2 kg at 0.6 kg net per anode needs exactly 7 anodes, not 8.
+        assert k.anode_count(4.2, 0.6) == 7
+        assert k.anode_count(4.2, 0.6, round_to_even=True) == 8
+        # A real excess of one part in a million still adds an anode.
+        assert k.anodes_for_current(2.1 * (1 + 1e-6), 0.7) == 4
+
 
 class TestTable107Resistance:
     def test_long_slender_standoff_review_a2(self):
@@ -212,3 +223,94 @@ class TestProximityFactor:
             k.resistance_proximity_factor(0.10)
         with pytest.raises(ValueError, match="distance_m"):
             k.resistance_proximity_factor(-0.1)
+
+
+# Whole-number ratios at floating-point boundaries (lookup PR review, round 2).
+def test_counts_do_not_add_an_anode_for_rounding():
+    from digitalmodel.cathodic_protection import _kernels as k
+
+    # 10000 m2 x 0.07 A/m2 = 700 A; 700 x 30 x 8760 / (2000 x 0.9) = 102,200 kg = 511 x 200 kg.
+    from digitalmodel.cathodic_protection.anode_sizing import (
+        calculate_anode_mass, calculate_current_demand)
+
+    i = calculate_current_demand(10000.0, 1.0, 70.0)
+    m = calculate_anode_mass(i, 30.0, 0.9, 2000.0)
+    assert m / 200.0 == 511.00000000000006  # binary arithmetic, as the sizing module computes it
+    assert k.anode_count(m, 200.0) == 511
+    assert 100 * 0.14 == 14.000000000000002
+    assert k.anodes_for_current(100 * 0.14, 1.0) == 14
+    assert k.anode_count(102200.0, 200.0) == 511 and k.anodes_for_current(14.0, 1.0) == 14
+    assert k.anode_count(0.0, 200.0) == 0
+
+
+def test_counts_round_up_a_ratio_genuinely_above():
+    from digitalmodel.cathodic_protection import _kernels as k
+
+    assert k.anodes_for_current(14.0 * (1 + 2e-9), 1.0) == 15
+    assert k.anodes_for_current(14.0 * (1 + 1e-11), 1.0) == 15  # above 1e-12: rounds up
+    assert k.anode_count(373544481.3735 * 0.002, 0.002) == 373544482  # 0.37 short is not rounding
+    assert k.anodes_for_current(14.000001, 1.0) == 15
+    assert k.anode_count(511.5 * 200.0, 200.0) == 512
+    assert k.anode_count(0.1, 200.0) == 1
+    assert k.anode_count(102201.0, 200.0, round_to_even=True) == 512
+
+
+def test_counts_refuse_non_finite_and_accept_numpy():
+    import numpy as np
+
+    for count in (k.anode_count, k.anodes_for_current):
+        for bad in (float("nan"), float("inf")):
+            with pytest.raises(ValueError, match="finite"):
+                count(bad, 1.0)
+        assert count(np.float32(3.0), 1.0) == 3
+        assert count(np.int32(7), 1.0) == 7
+
+
+@pytest.fixture
+def weak_promotion():
+    """Exercise NumPy 2 scalar promotion on NumPy 1.24+ (NEP 50)."""
+    import numpy as np
+
+    if not hasattr(np, "_set_promotion_state"):
+        yield
+        return
+    previous = np._get_promotion_state()
+    try:
+        np._set_promotion_state("weak")
+        yield
+    finally:
+        np._set_promotion_state(previous)
+
+
+def test_integer_exposure_preserves_anode_mass(weak_promotion):
+    """Synthetic 35 A for 20 years. B401 Eq. 2 attribution assumed."""
+    import numpy as np
+
+    current = np.uint8(35)
+    mass = k.anode_mass(current, 20, 2000, 0.9)
+    assert mass == pytest.approx(35 * 20 * 8760 / 1800)
+    assert k.anode_count(mass, 200) == 18
+    assert k.mass_consumed(current, 20, 2000) == pytest.approx(3066)
+
+
+def test_integer_length_preserves_metallic_drop(weak_promotion):
+    """Synthetic 0.0034 A/m over 1 km. F103:2019 Eq. (15) attribution assumed."""
+    import numpy as np
+
+    drop = k.conservative_metallic_drop(5.361008609411212e-6, 0.0034, np.int16(1000))
+    assert drop == pytest.approx(0.01822742927)
+
+
+@pytest.mark.parametrize("kernel, args", [
+    (k.anode_mass, (35, 20, 2000, 0.9)),
+    (k.mass_consumed, (35, 20, 2000)),
+    (k.conservative_metallic_drop, (5.361008609411212e-6, 0.0034, 1000)),
+])
+def test_exposure_and_drop_require_real_scalars(kernel, args):
+    import numpy as np
+
+    for index in range(len(args)):
+        for value in (True, np.bool_(True), np.ma.masked, np.nan, None, "1 A",
+                      np.timedelta64(1, "D"), np.datetime64("2026-01-01"), np.complex128(1j)):
+            with pytest.raises((TypeError, ValueError)):
+                kernel(*args[:index], value, *args[index + 1:])

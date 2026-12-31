@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import json
+import numbers
 import os
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -24,6 +25,7 @@ import pandas as pd
 import yaml
 from loguru import logger
 
+from digitalmodel.common.validate import positive
 from digitalmodel.hydrodynamics.diffraction.validation_runner import (
     VERDICT_FAIL,
     VERDICT_PASS,
@@ -180,13 +182,19 @@ def default_workers(cpu_count: int | None = None) -> int:
 
 
 def resolve_workers(run_settings: dict) -> int:
+    """Return the worker count: ``None`` gives the host default, else a strict count.
+
+    Domain (#3040 hosted resource boundary): a Python or NumPy integer >= 1.
+    Booleans, floats (even 2.0), strings, NaN, masked, complex, Decimal,
+    time and sequence values are refused instead of coerced by ``int()``.
+    """
     explicit = run_settings.get("workers")
     if explicit is None:
         return default_workers()
-    workers = int(explicit)
-    if workers < 1:
-        raise ValueError(f"run_batch.workers must be >= 1, got {explicit}")
-    return workers
+    positive("run_batch.workers", explicit)  # refuses bool, text, NaN, masked, complex
+    if not isinstance(explicit, numbers.Integral):
+        raise TypeError(f"run_batch.workers must be an integer count, got {explicit!r}")
+    return int(explicit)
 
 
 def _license_available() -> bool:

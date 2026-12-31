@@ -147,6 +147,7 @@ provisions:
     provision: "MATERIALS ductile_iron: E 170 GPa (assumed; typical value for EN 545 pipe)"
     verdict: issue
     issue: "#6182"
+    resolved: "code now 172 GPa (fix for #6182)"
     finding: "Both sources give 172 GPa; no public source for 170 GPa under EN 545 was found. Effect on wave speed is 0.2 % at D/e = 300/7."
     checks:
       - {what: "wave speed at 170 GPa, anchored, D/e 300/7, m/s", expr: "sqrt(2.19e9/998.2/(1+(1-0.28**2)*2.19e9*(300/7)/170e9))", value: 1205.9}
@@ -179,6 +180,7 @@ provisions:
     provision: "MATERIALS pvc: Poisson 0.38 (assumed)"
     verdict: issue
     issue: "#6182"
+    resolved: "code now 0.45 (fix for #6182)"
     finding: "Both sources give 0.45 to 0.46. With the pipe anchored throughout (c1 = 1 - nu^2), E 3.0 GPa and D/e 16, 0.38 gives a wave speed and Joukowsky rise 3.1 % lower than 0.45, which is the unconservative side for surge."
     checks:
       - {what: "wave speed with nu 0.38, m/s", expr: "sqrt(2.19e9/998.2/(1+(1-0.38**2)*2.19e9*16/3.0e9))", value: 446.7}

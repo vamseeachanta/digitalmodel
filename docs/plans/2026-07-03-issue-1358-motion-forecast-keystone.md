@@ -74,7 +74,7 @@ There is **no ready socket** — `subsea/rov/seastate_limits.py` is Hs-based scr
 - [ ] `engine.py` `basename=="motion_forecast"` dispatch test green; `router` returns mutated `cfg` with `cfg["motion_forecast"]`.
 - [ ] Horizon fail-closed enforced (test).
 - [ ] `seastate_limits.py` new RAO path added without regressing existing Hs-screen tests.
-- [ ] Full digitalmodel suite green on dev-primary (pure numerical + fixtures; no license).
+- [ ] Full digitalmodel suite green on the Linux development workstation (pure numerical + fixtures; no license).
 - [ ] IRF/Cummins explicitly filed as a follow-on issue (not in this PR).
 
 ## Open questions (for owner)

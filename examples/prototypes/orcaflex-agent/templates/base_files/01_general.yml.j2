@@ -8,8 +8,10 @@ General:
     - {{ stage_duration_buildup }}
     - {{ stage_duration_simulation }}
   TargetLogSampleInterval: {{ log_sample_interval }}
+  {#- Implicit time domain (below) with a constant step: the step is read only with
+      the variable step off, and the variable-step maximum is not read (#2132). #}
+  ImplicitUseVariableTimeStep: No
   ImplicitConstantTimeStep: {{ time_step }}
-  ImplicitVariableMaxTimeStep: ~
 
 StaticsMinDamping: 5
 DynamicsSolutionMethod: Implicit time domain

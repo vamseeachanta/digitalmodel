@@ -1,0 +1,1 @@
+- TTR solver-neutral case specs, a depth x tension-factor x offset matrix expander and a runner over the static screen (`subsea.riser.ttr_cases`, #7292).

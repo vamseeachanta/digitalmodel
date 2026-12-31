@@ -90,3 +90,25 @@ def test_missing_wave_height_breaks_forecast_window():
     result = assess(FakeClient([1, -99, 1, 1, 1, 1], first=START), hours=5)
     assert result["first_viable_window_start"] == "2026-01-01T08:00:00"
     assert result["workability_pct"] == pytest.approx(400 / 6)
+
+
+@pytest.mark.parametrize("bad", [True, "1.0", None])
+def test_non_number_wave_height_is_refused(bad):
+    """A boolean, text or empty forecast sample is refused as in ``window_spans`` (#6414),
+    not converted by ``float()`` into a calm hour (#7123)."""
+    with pytest.raises(ValueError, match="Hs readings must be real numbers"):
+        assess(FakeClient([1.0, bad, 1.0, 1.0, 1.0, 1.0], first=START), hours=5)
+
+
+@pytest.mark.parametrize("offset", [0, 21])
+def test_incomplete_forecast_boundaries(offset):
+    client = FakeClient([1] * 3, first=START + timedelta(hours=offset))
+    with pytest.raises(ValueError, match="coverage"):
+        assess(client, 23, required_duration_hours=3, required_workability_pct=90)
+
+
+def test_aware_forecast_records():
+    first = START.replace(tzinfo=timezone.utc)
+    result = assess(FakeClient([1] * 3, first=first), 2, required_duration_hours=2)
+    assert result["first_viable_window_start"] == START.isoformat()
+    assert result["longest_window_hours"] == 3

@@ -1,0 +1,1 @@
+- Slack-tank free-surface screen: the one-more-lengthwise-bulkhead option now bisects one existing compartment instead of redividing the tank into n + 1 equal parts; for n = 2 the remaining loss is 5/32 of the undivided loss, not 1/9 (#9269).

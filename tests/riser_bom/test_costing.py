@@ -3,7 +3,7 @@
 """Synthetic arithmetic only; no procurement records are used."""
 
 from dataclasses import replace
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal, Overflow, localcontext
 
 import pytest
 
@@ -60,6 +60,14 @@ def basis():
             Rate("installation_spread", "day", "11", CITATION),
         ),
     )
+
+
+@pytest.mark.parametrize("trap", [False, True])
+def test_cost_ignores_caller_exponent_limit(tmp_path, trap):
+    with localcontext(Emax=1, rounding=ROUND_DOWN) as ctx:
+        ctx.traps[Overflow] = trap
+        result = cost_bom(configuration(), basis(), citation_root=cited_root(tmp_path))
+    assert result["total"] == "131.5"  # 6 + 75 + 20 + 14 + 16.5
 
 
 def test_configuration_rolls_up_all_five_categories(tmp_path):
@@ -261,3 +269,38 @@ def test_joint_ceiling_retains_remainder_at_large_magnitude(tmp_path):
         citation_root=cited_root(tmp_path),
     )
     assert result["breakdown"][0]["quantity"] == "2"
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("riser_length_m", "1E+400"),
+        ("joint_length_m", "1E-400"),
+        ("coated_length_m", "1E-400"),
+        ("installation_days", "1E+400"),
+        ("ancillary_count", "1E+400"),
+    ],
+)
+def test_quantity_beyond_float_range_fails_closed(tmp_path, field, value):
+    """Finding F1: a decimal outside the float range is refused.
+
+    Before the fix such values were costed exactly, and an exponent such as
+    1E+1000000 made the whole-joint ceiling build a million-digit integer
+    (13 s measured; 1E+10000000 ran past 47 s).
+    """
+    with pytest.raises(ValueError, match="representable"):
+        cost_bom(
+            configuration(**{field: value}), basis(), citation_root=cited_root(tmp_path)
+        )
+
+
+def test_rate_beyond_float_range_fails_closed(tmp_path):
+    """Finding F1 applies to rate values as well as quantities."""
+    rates = list(basis().rates)
+    rates[0] = replace(rates[0], value="1E+400")
+    with pytest.raises(ValueError, match="representable"):
+        cost_bom(
+            configuration(),
+            replace(basis(), rates=tuple(rates)),
+            citation_root=cited_root(tmp_path),
+        )

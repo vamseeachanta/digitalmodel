@@ -25,12 +25,13 @@ pressure and liner.
 from __future__ import annotations
 
 import math
-import numbers
 from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
 from scipy.optimize import brentq
+
+from digitalmodel.common.validate import finite, finite_values
 
 __all__ = [
     "RambergOsgood",
@@ -47,30 +48,39 @@ _XT, _WT = np.polynomial.legendre.leggauss(_NT)
 
 
 def _real(name: str, value) -> float:
-    """Finite real number; refuses bool, None, text and NaN/inf."""
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
-        raise TypeError(f"{name} must be a real number; got {value!r}")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite; got {value!r}")
-    return value
+    """Finite real number; refuses bool, None, text, times, masked and NaN/inf.
+
+    The check is :func:`digitalmodel.common.validate.finite`. ``np.timedelta64``
+    subclasses ``np.signedinteger`` (so it passes ``numbers.Real``); the
+    validator reads the NumPy dtype kind and refuses it as a time.
+    """
+    try:
+        return finite(name, value)
+    except TypeError as exc:
+        raise TypeError(f"{name} must be a real number; got {value!r}") from exc
 
 
 def _real_array(name: str, value) -> np.ndarray:
     """Finite float array; refuses bool, None, text, complex, dates and times.
 
-    Only signed, unsigned and float dtypes (kinds ``i``, ``u``, ``f``) pass:
-    ``timedelta64`` is an ``np.number`` but carries a time unit (and NaT reads
-    as a finite -9.2e18), and complex input would silently lose its imaginary
-    part in ``astype(float)``.
+    The check is :func:`digitalmodel.common.validate.finite_values`, which
+    also refuses a masked entry, including one inside a list of masked rows
+    (whose plain cast would drop each row's mask). A refusal caused by the
+    type of an entry is raised as ``TypeError``; a NaN or infinity as
+    ``ValueError``.
     """
-    raw = np.asarray(value)
-    if raw.dtype.kind not in "iuf":
-        raise TypeError(f"{name} must be real numbers; got dtype {raw.dtype}")
-    out = raw.astype(float)
-    if not np.all(np.isfinite(out)):
-        raise ValueError(f"{name} must be finite")
-    return out
+    # The float cast reads None as NaN; a missing entry is a type error here.
+    if value is None or (
+        isinstance(value, (list, tuple, np.ndarray))
+        and any(item is None for item in np.asarray(value, dtype=object).flat)
+    ):
+        raise TypeError(f"{name} must be real numbers; got a missing (None) entry")
+    try:
+        return finite_values(name, value)
+    except ValueError as exc:
+        if isinstance(exc.__cause__, TypeError):
+            raise TypeError(f"{name} must be unmasked real numbers; {exc.__cause__}") from exc
+        raise
 
 
 def _pos(name: str, value) -> float:
@@ -133,8 +143,12 @@ class RambergOsgood:
                 break
         else:
             raise ArithmeticError("Ramberg-Osgood stress did not converge")
-        with np.errstate(over="ignore"):
-            mag = sr * np.exp(u)
+        # exp(u) = sigma / sr. Where it would leave the normal float range
+        # (|u| > ~708) it loses bits as a subnormal or overflows early when
+        # sr < 1, so fold ln sr into the exponent there. Not everywhere: the
+        # added ln sr costs ~4e-15 relative, which n amplifies in the strain.
+        with np.errstate(over="ignore", under="ignore"):
+            mag = np.where(np.abs(u) < 700.0, sr * np.exp(u), np.exp(u + math.log(sr)))
         if not np.all(np.isfinite(mag)):
             raise OverflowError("Ramberg-Osgood stress exceeds the float range")
         out = np.where(eps == 0.0, 0.0, np.sign(eps) * mag)
@@ -166,11 +180,13 @@ def tube_moment_from_stress(
     r = (ro + ri) / 2.0 + (ro - ri) / 2.0 * _XR
     th = math.pi / 4.0 * (1.0 + _XT)
     y = np.outer(r, np.sin(th))
-    sig = np.asarray(stress_of_strain(k * y), dtype=float)
+    stresses = stress_of_strain(k * y)
+    if np.ma.is_masked(stresses):
+        raise ValueError("stress_of_strain returned masked stresses")
+    # finite_values also refuses a list of masked rows, whose cast drops the masks.
+    sig = finite_values("stress_of_strain result", stresses)
     if sig.shape != y.shape:
         raise ValueError(f"stress_of_strain returned shape {sig.shape}; expected {y.shape}")
-    if not np.all(np.isfinite(sig)):
-        raise ValueError("stress_of_strain returned a non-finite stress")
     w = np.outer(_WR * (ro - ri) / 2.0 * r, _WT * math.pi / 4.0)
     return float(4.0 * np.sum(w * sig * y))
 
@@ -259,13 +275,14 @@ def ro_straightener_curvature_for_zero_residual(
     """Straightener curvature (1/m) that leaves the pipe straight on release.
 
     Root of ``ro_residual_curvature`` by brentq on ``[-kr, 0]``; returns
-    ``0.0`` for a zero reel curvature.
+    ``0.0`` for a zero reel curvature (after the tube is checked).
     """
     mat = _material(material)
     kr = _real("reel_curvature", reel_curvature)
+    d, t = outer_diameter_m, wall_thickness_m
+    _tube(d, t)  # before the short-cut: a bad tube fails even at kr = 0
     if kr == 0.0:
         return 0.0
-    d, t = outer_diameter_m, wall_thickness_m
     a = abs(kr)
     ks = brentq(
         lambda s: ro_residual_curvature(d, t, mat, a, s), -a, 0.0, xtol=1e-12 * a, rtol=1e-12

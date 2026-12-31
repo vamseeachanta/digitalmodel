@@ -36,7 +36,8 @@ hydrostatics; no client-derived values):
     area(30-40) = 0.7494129 m*rad (trapezoid on the 5-deg table agrees to
     ~0.3%).
 * 46 CFR 170.170 weather criterion with config P = 0.055 t/m2, A = 600 m2,
-  H = 5.0 m, T = min(14 deg, deck edge 30.96 deg) = 14 deg:
+  H = 5.0 m, T = min(14 deg, half-freeboard immersion atan(3/10) = 16.70 deg)
+  = 14 deg (170.170(a); the deck edge at 30.96 deg is the lifting limit only):
     GM_required = 0.055*600*5 / (8200*tan 14) = 165/2044.4896 = 0.0807046 m.
 * Crane lift 100 t at 15 m outreach -> HM = 1500 t*m, HA(0) = 0.1829268 m.
   On the 5-deg tabulated curve GZ is linear 0-5 deg with slope
@@ -433,7 +434,7 @@ def test_imo_intact_criteria_overridable_with_new_citation():
 
 def test_weather_criterion_hand_value():
     result = weather_criterion_cfr_170_170(
-        _weather(), W, GM_FLUID, deck_edge_immersion_deg=30.9637565
+        _weather(), W, GM_FLUID, half_freeboard_immersion_deg=16.6992442
     )
     # GM_required = 0.055*600*5/(8200*tan14) = 165/2044.4896 = 0.0807046 m
     assert result.required == pytest.approx(0.0807046, abs=1e-6)
@@ -442,11 +443,11 @@ def test_weather_criterion_hand_value():
     assert "46 CFR 170.170" in result.citation
 
 
-def test_weather_criterion_deck_edge_caps_heel_angle():
-    # Deck edge at 10 deg < 14 deg: T = 10 deg -> required grows by
-    # tan14/tan10 = 0.2493280/0.1763270 = 1.4140...
+def test_weather_criterion_half_freeboard_angle_caps_heel_angle():
+    # Half freeboard immersed at 10 deg < 14 deg: T = 10 deg -> required grows
+    # by tan14/tan10 = 0.2493280/0.1763270 = 1.4140...
     result = weather_criterion_cfr_170_170(
-        _weather(), W, GM_FLUID, deck_edge_immersion_deg=10.0
+        _weather(), W, GM_FLUID, half_freeboard_immersion_deg=10.0
     )
     assert result.required == pytest.approx(
         165.0 / (8200.0 * math.tan(math.radians(10.0))), abs=1e-6
@@ -548,7 +549,11 @@ def test_lifting_criteria_require_citation():
 
 
 def test_max_kg_gm0_governs_with_hand_value():
-    limits = max_kg_screening(HEELS, _kn(HEELS), KM_4, W, weather=_weather())
+    # Half freeboard atan(3/10) = 16.70 deg > 14 deg, so T = 14 deg.
+    limits = max_kg_screening(
+        HEELS, _kn(HEELS), KM_4, W, weather=_weather(),
+        half_freeboard_immersion_deg=16.6992442,
+    )
     by_key = {limit.key: limit for limit in limits}
     # GM0 >= 0.15 -> KG_limit = KM - 0.15 = 10.1833333 m
     assert by_key["imo_gm0"].kg_limit_m == pytest.approx(10.1833333, abs=1e-3)
@@ -651,3 +656,48 @@ def test_lifting_criteria_accept_numpy_int32():
     result = lifting_check(_curve(), case, W, crit, downflooding_angle_deg=None)
     assert result.passed
     assert result.equilibrium_heel_deg == pytest.approx(1.9377, abs=5e-3)
+
+
+# -- #6492 follow-up (after-merge read): 46 CFR 173.020(d) heel limits --------------
+# 173.020(c)-(d) lets a vessel within the hull-proportion ranges show it will not
+# heel beyond main-deck immersion / bilge emergence (protected, partially
+# protected, Great Lakes summer) or half the freeboard / half the draft (exposed,
+# Great Lakes winter). Those are geometric heel limits, so the docstrings must
+# not say Subpart B has no equilibrium-heel limit.
+
+
+def test_lifting_criteria_docstring_names_173_020_d_heel_limits():
+    doc = LiftingCriteria.__doc__
+    assert "no equilibrium-heel limit" not in doc
+    assert "no numeric heel limit" in doc
+    assert "173.020(d)" in doc
+
+
+def test_module_docstring_names_173_020_d_heel_limits():
+    from digitalmodel.naval_architecture import vessel_stability_screening as mod
+
+    assert "states neither of these two" not in mod.__doc__
+    assert "173.020(d)" in mod.__doc__
+
+
+def test_lifting_example_names_40_deg_as_173_020_b_area_cap():
+    block = _lifting_example_block()
+    assert "states none of" not in block
+    assert "40 deg" in block and "area cap in 173.020(b)" in block
+    assert "3.05 m-deg (protected/partially protected)" in block
+
+
+@pytest.mark.parametrize(
+    "hook_load, outreach",
+    [(float("nan"), 15.0), (100.0, float("nan")), (float("inf"), 15.0)],
+)
+def test_crane_case_rejects_non_finite_hook_inputs(hook_load, outreach):
+    with pytest.raises(ValueError):
+        CraneHeelingCase.from_hook_load("main crane", hook_load, outreach)
+
+
+def test_crane_case_numpy_int64_moment_matches_float():
+    np = pytest.importorskip("numpy")
+    case = CraneHeelingCase(name="main crane", heeling_moment_t_m=np.int64(1500))
+    # 1500 / 8200 = 0.18292683 m at zero heel
+    assert case.heeling_arm_m(8200.0, 0.0) == pytest.approx(0.18292683, rel=1e-7)

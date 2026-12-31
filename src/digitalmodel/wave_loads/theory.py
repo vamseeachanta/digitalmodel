@@ -25,10 +25,13 @@ from __future__ import annotations
 import math
 import warnings
 from dataclasses import dataclass, field
-from typing import Callable
+from itertools import pairwise
+from typing import Callable, Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate
+from digitalmodel.current_loads.profiles import _breakpoints
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import _G as G
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import solve_dispersion
 
@@ -51,16 +54,16 @@ class StreamFunctionOrderWarning(UserWarning):
 def _real(value: float, name: str) -> float:
     """Return ``value`` as a finite float; refuse anything that is not a real number.
 
-    Accepts ``int``, ``float`` and NumPy integer/floating scalars. Refuses
-    ``bool``/``numpy.bool_`` (not read as 0 or 1, issue 6378), ``None``,
-    strings and NaN/infinity with ``ValueError``.
+    Accepts ``int``, ``float``, NumPy integer/floating scalars (``dtype.kind``
+    in ``iuf``) and a 0-d numeric array, through
+    :func:`digitalmodel.common.validate.finite`. Refuses ``bool``/``numpy.bool_``
+    (issue 6378), ``numpy.timedelta64``/``datetime64`` (issue 7493), complex,
+    ``None``, strings and NaN/infinity with ``ValueError``.
     """
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)):
-        raise ValueError(f"{name} must be a finite number, not {type(value).__name__}")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite")
-    return value
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a finite number, not {type(value).__name__}") from exc
 
 
 def _positive(value: float, name: str) -> float:
@@ -71,13 +74,8 @@ def _positive(value: float, name: str) -> float:
 
 
 def _finite(value: float, name: str) -> float:
-    """Finite real number (int, float or NumPy real scalar); refuse bool, text, None, NaN, inf."""
-    if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
-        raise ValueError(f"{name} must be a finite real number")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite real number")
-    return value
+    """Finite real number (see :func:`_real`); refuse bool, timedelta, text, None, NaN, inf."""
+    return _real(value, name)
 
 
 def wave_number(period: float, depth: float) -> float:
@@ -91,21 +89,59 @@ def wave_number(period: float, depth: float) -> float:
 
 
 # --------------------------------------------------------------------- Doppler
-def effective_inline_current(current: Callable[[float], float], k: float, depth: float, n: int = 96) -> float:
+def effective_inline_current(current: Callable[[float], float], k: float, depth: float, n: int = 96,
+                             breakpoints: Sequence[float] = ()) -> float:
     """API RP 2A-WSD effective in-line current for the Doppler shift.
 
     ``V_I = 2k / sinh(2kd) * integral_{-d}^{0} U(z) cosh(2k(z + d)) dz``.
     ``current(s)`` is the speed at depth ``s`` below still water (``s = -z``).
-    Equals ``U`` for a uniform current.
+    A uniform current returns its own speed. For a bound ``profile.speed``,
+    split the integral at every tabulated depth, including those in nested
+    sums. Supply extra ``breakpoints`` for plain callables whose narrow peaks
+    might otherwise fall between adaptive samples.
+
+    ``k`` (1/m) and ``depth`` (m) must be positive finite reals. ``n`` is a
+    positive integer limiting subdivisions per segment. Breakpoint depths
+    must be finite nonnegative reals in metres. Depths below the bed are
+    ignored. The callable must return a finite real speed (m/s) at every
+    sampled depth, including in-water breakpoints.
     """
+    from scipy.integrate import quad
+
+    if not callable(current):
+        raise ValueError("current must be a callable speed profile")
     depth = _positive(depth, "depth")
-    x, w = np.polynomial.legendre.leggauss(n)
-    h = 0.5 * depth * (x + 1.0)  # height above seabed
-    u = np.array([current(depth - hh) for hh in h])
-    kd2 = 2.0 * k * depth
-    # cosh(2kh)/sinh(2kd) written to avoid overflow in deep water
-    weight = (np.exp(2.0 * k * (h - depth)) + np.exp(-2.0 * k * (h + depth))) / (1.0 - math.exp(-2.0 * kd2))
-    return float(2.0 * k * 0.5 * depth * np.sum(w * u * weight))
+    k = _positive(k, "k")
+    limit = _positive(n, "n")
+    if not limit.is_integer():
+        raise ValueError("n must be a positive integer")
+    depths = _breakpoints(getattr(current, "__self__", None))
+    depths.update(validate.non_negative_values("breakpoints", breakpoints).flat)
+    # x = 2 k s resolves the surface even when kd is large. Beyond x = 40
+    # the remaining kernel mass is below 1e-17. Include the bed reflection.
+    extent = 2 * k * depth
+    norm = -math.expm1(-2 * extent)
+    upper = min(extent, 40.0)
+    nodes = {0.0, upper}
+    for s in depths:
+        s = validate.non_negative("breakpoints", s)
+        if s <= depth:
+            # QUADPACK samples only the interior of each segment.
+            _finite(current(s), "current profile")
+            nodes.add(min(2 * k * s, upper))
+
+    def integrand(x: float) -> float:
+        speed = _finite(current(x / (2 * k)), "current profile")
+        return speed * (math.exp(-x) + math.exp(x - 2 * extent)) / norm
+
+    total = 0.0
+    for a, b in pairwise(sorted(nodes)):
+        result = quad(integrand, a, b, limit=int(limit), full_output=True, epsabs=1e-12, epsrel=1e-12)
+        # QUADPACK appends a diagnostic on failure when full_output is set.
+        if len(result) > 3 or not math.isfinite(result[0]):
+            raise ValueError("current profile quadrature did not converge")
+        total += result[0]
+    return float(total)
 
 
 def apparent_period(period: float, depth: float, current: float | Callable[[float], float] = 0.0,
@@ -125,37 +161,64 @@ def apparent_period(period: float, depth: float, current: float | Callable[[floa
     current, as does a profile whose effective in-line speed is not finite.
     """
     period, depth = _positive(period, "period"), _positive(depth, "depth")
-    if not callable(current):
-        current = _finite(current, "current")
     omega = 2.0 * math.pi / period
-    prof = current if callable(current) else (lambda s, c=current: c)
-    k = wave_number(period, depth)
-    vi = 0.0
-    for _ in range(200):
-        vi = effective_inline_current(prof, k, depth) if callable(current) else current
-        if not math.isfinite(vi):
-            raise ValueError("current profile gives a non-finite effective in-line speed")
+    if callable(current):
+        def residual(k: float) -> float:
+            if k == 0:
+                return -omega
+            vi = effective_inline_current(current, k, depth)
+            return math.sqrt(G * k * math.tanh(k * depth)) + k * vi - omega
 
-        def f(kk: float) -> float:
-            return (omega - kk * vi) ** 2 - G * kk * math.tanh(kk * depth)
+        k = _profile_root(residual, period, depth, omega)
+        vi = effective_inline_current(current, k, depth)
+        sigma = omega - k * vi
+        if sigma <= 0 or abs(sigma - math.sqrt(G * k * math.tanh(k * depth))) > tol * omega:
+            raise ValueError("current dispersion did not converge")
+        return 2.0 * math.pi / sigma, k, vi
 
-        # smallest root with sigma = omega - k V_I > 0: f(0+) = omega^2 > 0; scan for the first sign change
-        k_max = omega / vi * (1 - 1e-12) if vi > 0 else 50.0 * omega**2 / G + 50.0 / depth
-        grid = np.geomspace(1e-9 / depth, k_max, 2000)
-        vals = (omega - grid * vi) ** 2 - G * grid * np.tanh(grid * depth)
-        neg = np.nonzero(vals <= 0)[0]
-        if neg.size == 0:
-            raise ValueError("current opposes the wave strongly enough to block it")
-        i = int(neg[0])
-        k_new = _brent(f, grid[i - 1], grid[i])
-        done = abs(k_new - k) <= tol * k
-        k = k_new
-        if done or not callable(current):
-            break
+    # Uniform current: keep the vectorised bracket used by the lookup tables.
+    vi = _finite(current, "current")
+
+    def f(kk: float) -> float:
+        return (omega - kk * vi) ** 2 - G * kk * math.tanh(kk * depth)
+
+    k_max = omega / vi * (1 - 1e-12) if vi > 0 else 50.0 * omega**2 / G + 50.0 / depth
+    grid = np.geomspace(1e-9 / depth, k_max, 2000)
+    vals = (omega - grid * vi) ** 2 - G * grid * np.tanh(grid * depth)
+    neg = np.nonzero(vals <= 0)[0]
+    if neg.size == 0:
+        raise ValueError("current opposes the wave strongly enough to block it")
+    i = int(neg[0])
+    k = _brent(f, grid[i - 1], grid[i])
     sigma = omega - k * vi
     if sigma <= 0:
         raise ValueError("current opposes the wave strongly enough to block it")
     return 2.0 * math.pi / sigma, k, vi
+
+
+def _profile_root(residual: Callable[[float], float], period: float, depth: float, omega: float) -> float:
+    # First positive-intrinsic-frequency root. Near blocking both roots can
+    # lie between samples, so refine a local maximum before ruling it out.
+    left = middle = 0.0
+    previous = value = -omega
+    right = wave_number(period, depth) / 8
+    while right <= 50 * (omega**2 / G + 1 / depth):
+        trial = residual(right)
+        if trial >= 0:
+            break
+        if previous < value > trial:
+            from scipy.optimize import minimize_scalar
+
+            peak = minimize_scalar(lambda k: -residual(k), bounds=(left, right), method="bounded")
+            if peak.success and peak.fun <= 0:
+                middle, right = left, peak.x
+                break
+        left, middle = middle, right
+        previous, value = value, trial
+        right *= 1.2
+    else:
+        raise ValueError("current opposes the wave strongly enough to block it")
+    return _brent(residual, middle, right)
 
 
 def _brent(f: Callable[[float], float], a: float, b: float) -> float:
@@ -167,6 +230,8 @@ def _brent(f: Callable[[float], float], a: float, b: float) -> float:
 # ------------------------------------------------------------------ selection
 def breaking_height(period: float, depth: float, miche: float = 0.142, depth_ratio: float = 0.78) -> float:
     """Breaking height: the lower of Miche ``0.142 L tanh(kd)`` and ``0.78 d`` (linear L)."""
+    miche = _positive(miche, "miche")
+    depth_ratio = _positive(depth_ratio, "depth_ratio")
     k = wave_number(period, depth)
     L = 2.0 * math.pi / k
     return min(miche * L * math.tanh(k * depth), depth_ratio * depth)
@@ -243,6 +308,7 @@ class AiryWave:
 
     def __post_init__(self) -> None:
         _positive(self.height, "height")
+        object.__setattr__(self, "depth", _positive(self.depth, "depth"))
         if self.stretching not in ("wheeler", "none"):
             raise ValueError("stretching must be 'wheeler' or 'none'")
         object.__setattr__(self, "k", wave_number(self.period, self.depth))
@@ -302,6 +368,10 @@ class StreamFunctionWave:
     ``order`` is an ``int`` or NumPy integer >= 2 (bool, float, text, None
     raise ``ValueError``).
 
+    If Newton follows an extra crest, the solver retries with smaller
+    height increments and twice the Fourier order. ``order`` records the
+    order actually used.
+
     ``tail_ratio`` is ``|E_N| / |E_1|`` of the surface cosine series, a check
     of convergence in the order: above :data:`ORDER_TAIL_LIMIT` a
     :class:`StreamFunctionOrderWarning` is issued; raise ``order`` (e.g. by 4)
@@ -331,30 +401,35 @@ class StreamFunctionWave:
     def __post_init__(self) -> None:
         h, T, d = (_positive(self.height, "height"), _positive(self.period, "period"),
                    _positive(self.depth, "depth"))
-        if isinstance(self.order, (bool, np.bool_)) or not isinstance(self.order, (int, np.integer)):
+        if isinstance(self.order, bool) or not (
+                isinstance(self.order, int)
+                or (isinstance(self.order, np.integer) and self.order.dtype.kind in "iu")):
             raise ValueError(f"order must be an integer >= 2, not {type(self.order).__name__}")
         N = int(self.order)
         if N < 2:
             raise ValueError("order must be >= 2")
-        Hn, Tn, cen = h / d, T * math.sqrt(G / d), self.current_e / math.sqrt(G * d)
+        Hn, Tn, cen = h / d, T * math.sqrt(G / d), _finite(self.current_e, "current_e") / math.sqrt(G * d)
         kn0 = wave_number(T, d) * d
         hb = breaking_height(T, d) / d
         steps = self.steps or max(1, int(math.ceil(4 * Hn / hb)))
-        x = self._linear_guess(Hn / steps, Tn, kn0, cen, N)
-        prev = None
-        for s in range(1, steps + 1):
-            Hs = Hn * s / steps
-            if prev is not None and s > 1:
-                guess = 2 * x - prev  # linear extrapolation in height
-            else:
-                guess = x
-            sol = self._solve(guess, Hs, Tn, cen, N)
-            prev, x = x, sol
+        # Newton can converge to a higher harmonic with extra crests.
+        # Retry with smaller increments, allowing 0.01% H for truncation
+        # ripple at the surface nodes. The order check below still applies.
+        for count, N in ((steps, N), (max(16, 2 * steps), 2 * N)):
+            x = self._linear_guess(Hn / count, Tn, kn0, cen, N)
+            prev = None
+            for s in range(1, count + 1):
+                guess = x if prev is None else 2 * x - prev
+                prev, x = x, self._solve(guess, Hn * s / count, Tn, cen, N)
+            eta = x[1:N + 2]
+            if np.all(eta - np.minimum.accumulate(eta) <= 1e-4 * Hn):
+                break
+        else:
+            raise RuntimeError("stream function did not converge to a single crest")
         res = float(np.max(np.abs(self._residuals(x, Hn, Tn, cen, N))))
         if not np.all(np.isfinite(x)) or res > 1e-8:
             raise RuntimeError(f"stream function did not converge (H={h}, T={T}, d={d}, residual {res:.2e})")
         kn = x[0]
-        eta = x[1:N + 2]
         B = x[N + 2:2 * N + 2]
         ubar, Q, R = x[2 * N + 2:2 * N + 5]
         # cosine series of the surface: eta(X) = sum_j E_j cos(j k X)
@@ -365,6 +440,7 @@ class StreamFunctionWave:
         E[0] *= 0.5
         E[-1] *= 0.5
         sg = math.sqrt(G * d)
+        object.__setattr__(self, "order", N)
         object.__setattr__(self, "k", kn / d)
         object.__setattr__(self, "celerity", 2.0 * math.pi / (kn * Tn) * sg)
         object.__setattr__(self, "_B", B * sg * d)  # dimensional psi coefficients, m2/s

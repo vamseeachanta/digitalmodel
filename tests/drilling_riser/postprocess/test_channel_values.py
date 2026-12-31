@@ -155,12 +155,11 @@ def test_variable_axis_and_short_or_absent_axes(dynamic_document):
     rg["special_m"] = []
     assert ch.range_extreme(w, "riser", "te", "max") == (140, 5)
     del rg["arc1_m"]
-    assert ch.range_series(w, "riser", "te", "min") == [
-        (None, 20),
-        (None, 10),
-        (None, 10),
-    ]
-    assert ch.range_extreme(w, "riser", "te", "min") == (10, None)
+    # A minimum tension governs CR-14, so unlocated samples cannot qualify.
+    with pytest.raises(ch.MissingChannel, match="riser.te_min"):
+        ch.range_series(w, "riser", "te", "min")
+    with pytest.raises(ch.MissingChannel, match="riser.te_min"):
+        ch.range_extreme(w, "riser", "te", "min")
 
 
 @pytest.mark.parametrize(

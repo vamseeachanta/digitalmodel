@@ -59,7 +59,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from numbers import Integral
 from typing import Sequence
+
+from digitalmodel.common import validate as _v
 
 __all__ = [
     "PlateLayer",
@@ -76,6 +79,7 @@ __all__ = [
     "Rectangle",
     "BuiltUpSection",
     "built_up_section",
+    "PadeyeBaseMoments",
     "padeye_base_moments",
     "combined_stress",
     "api17d_padeye_design_load",
@@ -236,6 +240,7 @@ def built_up_section(rects: Sequence[Rectangle]) -> BuiltUpSection:
 
     Parallel-axis theorem: ``I = sum(b h^3/12) + sum(A (y - y_bar)^2)``.
     """
+    rects = [Rectangle(_v.finite("b", r.b), _v.finite("h", r.h), _v.finite("y", r.y)) for r in rects]
     area = sum(r.b * r.h for r in rects)
     _pos(area, "section area")
     ybar = sum(r.b * r.h * r.y for r in rects) / area
@@ -245,17 +250,47 @@ def built_up_section(rects: Sequence[Rectangle]) -> BuiltUpSection:
     return BuiltUpSection(area, ybar, own + transfer, iyy, own, transfer)
 
 
+class PadeyeBaseMoments(tuple):
+    """``(M_out, M_in)``, with the levers used in ``out_of_plane_lever`` and ``in_plane_lever``."""
+
+    def __new__(cls, m_out: float, m_in: float, out_of_plane_lever: float, in_plane_lever: float):
+        moments = super().__new__(cls, (m_out, m_in))
+        moments.out_of_plane_lever = out_of_plane_lever
+        moments.in_plane_lever = in_plane_lever
+        return moments
+
+    def __getnewargs__(self):
+        return (*self, self.out_of_plane_lever, self.in_plane_lever)
+
+
 def padeye_base_moments(in_plane: float, vertical: float, out_of_plane: float,
-                        hole_height: float, vertical_offset: float) -> tuple[float, float]:
+                        hole_height: float, vertical_offset: float, *,
+                        out_of_plane_lever: float | None = None) -> PadeyeBaseMoments:
     """Moments at the padeye base from the pin forces.
 
-    ``in_plane`` acts horizontally in the plate plane at the hole height,
-    ``vertical`` acts along the plate at a lever ``vertical_offset`` from the
-    base section's neutral axis, ``out_of_plane`` acts normal to the plate at
-    the hole height. Returns ``(M_out, M_in)``:
-    ``M_out = F_out * h`` and ``M_in = -F_in * h + F_v * e``.
+    ``in_plane`` acts horizontally in the plate plane at the hole height
+    ``h``; ``vertical`` acts along the plate at a lever ``vertical_offset``
+    from the base section's neutral axis; ``out_of_plane`` acts normal to the
+    plate at ``out_of_plane_lever`` above the base section: the height of its
+    load point (shackle contact, or the hole centre plus any depth from the
+    plate root down to the checked section). The default is ``h``, the
+    centre of the pin hole, where the 5 % side force of API RP 2A-WSD
+    5.4.2.1 is taken to act (assumed: the clause text was not read). Returns
+    ``(M_out, M_in)`` with the levers used as attributes:
+    ``M_out = F_out * h_out`` and ``M_in = -F_in * h + F_v * e``.
+
+    Forces and ``vertical_offset`` must be real and finite (any sign); the
+    two levers real, finite and positive. Booleans, None (other than the
+    lever default), text, complex, masked values, NaN, inf, timedelta and
+    datetime are refused for every input.
     """
-    return out_of_plane * hole_height, -in_plane * hole_height + vertical * vertical_offset
+    f_in, f_v = _v.finite("in_plane", in_plane), _v.finite("vertical", vertical)
+    f_out = _v.finite("out_of_plane", out_of_plane)
+    h = _v.positive("hole_height", hole_height)
+    e = _v.finite("vertical_offset", vertical_offset)
+    h_out = h if out_of_plane_lever is None else _v.positive("out_of_plane_lever",
+                                                             out_of_plane_lever)
+    return PadeyeBaseMoments(f_out * h_out, -f_in * h + f_v * e, h_out, h)
 
 
 def combined_stress(fx: float, fy: float, fs: float) -> float:
@@ -265,6 +300,7 @@ def combined_stress(fx: float, fy: float, fs: float) -> float:
     the result. No allowable is attached; compare with the limit of the code
     you work to.
     """
+    fx, fy, fs = _v.finite("fx", fx), _v.finite("fy", fy), _v.finite("fs", fs)
     return math.sqrt(fx * fx + fy * fy - fx * fy + 3.0 * fs * fs)
 
 
@@ -299,15 +335,19 @@ def api17d_padeye_design_load(mass_kg: float, lift_points: int, sling_angle_deg:
     force, so ``laf`` must be finite and at least 1: 1 gives the rule, above 1
     is a workbook margin not checked against an edition.
     """
-    _pos(mass_kg, "mass_kg")
+    mass_kg = _v.positive("mass_kg", mass_kg)
+    g = _v.positive("g", g)
+    if (not isinstance(lift_points, Integral) or isinstance(lift_points, bool)
+            or not 1 <= _v.finite("lift_points", lift_points) <= 4):
+        raise ValueError("lift_points must be an integer from 1 to 4")
+    laf = _v.real("laf", laf)
     if not (math.isfinite(laf) and laf >= 1.0):
         raise ValueError("laf must be finite and at least 1")
-    a = _sling_angle(sling_angle_deg)
+    a = _sling_angle(_v.finite("sling_angle_deg", sling_angle_deg))
     if lift_points == 1:
-        return single_point_factor * mass_kg * laf * g
-    if 2 <= lift_points <= 4:
-        return multi_point_factor * mass_kg / ((lift_points - 1) * math.cos(a)) * laf * g
-    raise ValueError("lift_points must be 1 to 4")
+        return _v.positive("single_point_factor", single_point_factor) * mass_kg * laf * g
+    factor = _v.positive("multi_point_factor", multi_point_factor)
+    return factor * mass_kg / ((int(lift_points) - 1) * math.cos(a)) * laf * g
 
 
 def dnv_shackle_wll(set_wll: float, lift_points: int, sling_angle_deg: float) -> float:
@@ -357,7 +397,8 @@ def api17d_weld_height(min_thickness: float, factor: float = 0.5) -> float:
 def api17d_clearance(design_load_n: float, threshold_n: float = 57_827.0,
                      large_mm: float = 25.4, small_mm: float = 12.7) -> float:
     """Clearance below the shackle, mm: 25.4 mm (1 in) above 57 827 N (13 000 lbf), else 12.7 mm."""
-    return large_mm if design_load_n > threshold_n else small_mm
+    load = _v.non_negative("design_load_n", design_load_n)
+    return large_mm if load > _v.positive("threshold_n", threshold_n) else small_mm
 
 
 def api17d_padeye_height(flange_width: float, weld_height: float, clearance: float) -> float:
@@ -430,9 +471,9 @@ def api17d_weld_stresses(load_n: float, sling_angle_deg: float, weld_height: flo
     degrees. ``static_sling_load_n`` is the unfactored sling load; set
     ``side_load_fraction`` to 0 to omit the side force.
     """
-    _nonneg(load_n, "load_n")
-    _nonneg(static_sling_load_n, "static_sling_load_n")
-    _nonneg(side_load_fraction, "side_load_fraction")
+    load_n = _v.non_negative("load_n", load_n)
+    static_sling_load_n = _v.non_negative("static_sling_load_n", static_sling_load_n)
+    side_load_fraction = _v.non_negative("side_load_fraction", side_load_fraction)
     a = _sling_angle(sling_angle_deg)
     h = _pos(weld_height, "weld_height")
     length = _pos(length, "length")

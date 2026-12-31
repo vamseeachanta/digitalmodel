@@ -421,3 +421,10 @@ class TestPackageLevelImports:
         )
         assert callable(evaluate_field_development)
         assert callable(compare_concepts)
+
+
+def test_no_economics_for_gated_host(gom_deepwater_spec):
+    from dataclasses import replace
+
+    with pytest.raises(ValueError, match="No feasible"):
+        evaluate_field_development(replace(gom_deepwater_spec, water_depth_m=3100))

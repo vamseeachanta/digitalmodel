@@ -16,7 +16,8 @@ selected pump's per-stage curve values:
 
 The screen passes when the required stages fit the pump housing, the brake
 power is within the motor rating, and the design rate is inside the pump's
-recommended operating range.
+recommended operating range. The rate utilization is the larger of
+rate / maximum and minimum / rate, and a failing check governs (#7109).
 
 Hazen-Williams (SI): hf = 10.67 * L * Q^1.852 / (C^1.852 * d^4.87), with Q in
 m^3/s, d and L in m, hf in m.
@@ -90,7 +91,8 @@ def size_esp(
 
     Every input must be finite. The dynamic fluid level (depth below surface, m)
     and the wellhead pressure (gauge, kPa) must be >= 0: a negative value would
-    lower the head and could pass an undersized pump.
+    lower the head and could pass an undersized pump. The pump must be
+    submerged and stage power must cover the hydraulic work.
     """
     inputs = {
         "flow_rate_m3_per_day": flow_rate_m3_per_day,
@@ -130,6 +132,13 @@ def size_esp(
     if not math.isfinite(max_stages) or max_stages <= 0:
         raise ValueError(f"max_stages must be finite and positive, got {max_stages}")
 
+    if pump_setting_depth_m <= dynamic_fluid_level_m:
+        raise ValueError("pump_setting_depth_m must exceed dynamic_fluid_level_m")
+    # DOE pump energy balance, rho*g*Q*H. Both stage ratings are for water.
+    hydraulic_w = 1000.0 * _G * (flow_rate_m3_per_day / _SECONDS_PER_DAY) * head_per_stage_m
+    if hydraulic_w > bhp_per_stage_hp * 745.7:
+        raise ValueError("stage hydraulic power exceeds brake power (efficiency above 100%)")
+
     net_lift = dynamic_fluid_level_m
     friction_head = hazen_williams_head_m(
         flow_rate_m3_per_day,
@@ -164,7 +173,10 @@ def size_esp(
             lower=min_rate_m3_per_day,
         ),
     ]
-    governing = max(checks, key=lambda c: c["utilization"])
+    # A failing check governs; a range check failing at its lower bound has a
+    # low demand/upper ratio and must not hand the result to a passing check.
+    failing = [c for c in checks if not c["passes"]]
+    governing = max(failing or checks, key=lambda c: c["utilization"])
     passes = all(c["passes"] for c in checks)
 
     return ESPResult(
@@ -191,8 +203,12 @@ def _check(
 ) -> dict[str, Any]:
     utilization = demand / allowable if allowable > 0 else float("inf")
     passes = within_limit(demand, allowable)
-    if lower is not None and not within_limit(lower, demand):
-        passes = False
+    if lower is not None:
+        # Range check: the nearer bound governs, lower / demand below it.
+        if lower > 0:
+            utilization = max(utilization, lower / demand if demand > 0 else float("inf"))
+        if not within_limit(lower, demand):
+            passes = False
     return {
         "name": name,
         "demand": demand,

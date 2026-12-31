@@ -230,5 +230,7 @@ pressures. Neither is a global buckling threshold.
 No installation benchmark or survey constrains unloading, permanent set,
 residual stress, plastic strain, roller loads, vessel motion or hydrodynamic
 history here. These quantities and current-edition compliance are **not established**.
-A candidate MCP screen and worked article can use this example after comparison
-with a measured or independently solved as-laid profile and load history.
+After the beam comparison above, `touchdown_state` is listed as a candidate
+MCP tool in `tests/contracts/mcp_candidate_functions.yaml`, pinned to this
+hand check and stated with these limits. The worked article and a tool for
+the full `screen_as_laid` chain are not written yet.

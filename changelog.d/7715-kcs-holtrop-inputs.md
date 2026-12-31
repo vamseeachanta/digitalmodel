@@ -1,0 +1,1 @@
+- KCS Holtrop-Mennen hull inputs (Lwl, CWP, CM, LCB, ABT, hB, AT) integrated from the committed workshop grid by `naval_architecture.kcs_holtrop_inputs` (part of #7715).

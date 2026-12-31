@@ -1,0 +1,1 @@
+- Rebuilt the marine software map page from the code-spread registry, so `tests/docs/test_marine_software_map.py` passes again (#6948).

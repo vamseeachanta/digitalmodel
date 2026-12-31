@@ -89,8 +89,7 @@ def download_all_examples(skip_large: bool = False):
                     total_extracted += len(extracted_files)
                     logger.info(f"✅ Success: Extracted {len(extracted_files)} OrcaFlex files")
                 else:
-                    # Still count as success if download worked but no OrcaFlex files
-                    successful_downloads += 1
+                    failed_downloads += 1
                     logger.warning("⚠️  No OrcaFlex files found in ZIP (may contain only docs)")
             else:
                 failed_downloads += 1
@@ -128,7 +127,7 @@ def download_all_examples(skip_large: bool = False):
         logger.info(f"  .sim files: {len(sim_files)}")
         logger.info(f"  .yml/.yaml files: {len(yml_files)}")
     
-    return successful_downloads > 0
+    return successful_downloads > 0 and failed_downloads == 0
 
 
 def download_smallest_example() -> bool:
@@ -156,6 +155,7 @@ def download_smallest_example() -> bool:
     extracted = downloader.extract_zip_file(zip_path, smallest)
     if not extracted:
         logger.warning("No OrcaFlex files extracted (ZIP might contain only docs)")
+        return False
     downloader.generate_catalog()
     return True
 

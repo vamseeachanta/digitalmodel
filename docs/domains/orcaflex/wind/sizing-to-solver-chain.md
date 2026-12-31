@@ -108,9 +108,11 @@ the requested output. A failure preserves existing data and leaves no partial
 requested output. Links and directory junctions are rejected during generated
 file enumeration; manifest paths use forward slashes.
 
-Diffraction schema validation is explicitly deferred: its package initializer
-imports solver components. Importing that package would violate this workflow's
-offline contract. No alternate loader or weakened validator is used.
+The written diffraction input is validated with `DiffractionSpec` before
+publication, without loading the solver subpackage or the solver binding. A
+refused input raises an error and nothing is published. The validation is
+structural only: the schema ignores unknown keys, and it establishes neither
+mesh quality nor native solver loading.
 
 The manifest records the canonical shared-input SHA-256, screening verdict,
 validation findings, sources, generated-file digests and all unevaluated checks.
@@ -143,6 +145,6 @@ digest is the report provenance. Without records every comparison is explicitly
 The three offline slices cover mapping/generation, stored-evidence comparison,
 and the report/example. Remaining work is the reviewed turbine/controller and
 mass inventory, flexible connection support, wetted mesh checks, diffraction
-schema validation and coefficient import, native loading, static equilibrium,
+coefficient import, native loading, static equilibrium,
 decays and operating/parked results on recorded solver versions. Those are
 preconditions for claiming the complete acceptance criteria of #2435.

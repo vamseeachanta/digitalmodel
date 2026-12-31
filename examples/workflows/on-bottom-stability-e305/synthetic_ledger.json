@@ -1,0 +1,76 @@
+{
+  "records": [
+    {
+      "basis": "Current is counted once in the flow velocity.",
+      "confidence": "high",
+      "field": "synthetic_a/extreme_wave/duplicate_current",
+      "impact": 0,
+      "reference": null,
+      "source": "assumed_default",
+      "value": false
+    },
+    {
+      "basis": "Phase samples seeding the bounded search (numerical, not a standard value).",
+      "confidence": "high",
+      "field": "synthetic_a/extreme_wave/phase_count",
+      "impact": 0,
+      "reference": null,
+      "source": "assumed_default",
+      "value": 720
+    },
+    {
+      "basis": "Current is counted once in the flow velocity.",
+      "confidence": "high",
+      "field": "synthetic_a/extreme_current/duplicate_current",
+      "impact": 0,
+      "reference": null,
+      "source": "assumed_default",
+      "value": false
+    },
+    {
+      "basis": "Phase samples seeding the bounded search (numerical, not a standard value).",
+      "confidence": "high",
+      "field": "synthetic_a/extreme_current/phase_count",
+      "impact": 0,
+      "reference": null,
+      "source": "assumed_default",
+      "value": 720
+    },
+    {
+      "basis": "Current is counted once in the flow velocity.",
+      "confidence": "high",
+      "field": "synthetic_b/extreme_wave/duplicate_current",
+      "impact": 0,
+      "reference": null,
+      "source": "assumed_default",
+      "value": false
+    },
+    {
+      "basis": "Phase samples seeding the bounded search (numerical, not a standard value).",
+      "confidence": "high",
+      "field": "synthetic_b/extreme_wave/phase_count",
+      "impact": 0,
+      "reference": null,
+      "source": "assumed_default",
+      "value": 720
+    },
+    {
+      "basis": "Current is counted once in the flow velocity.",
+      "confidence": "high",
+      "field": "synthetic_b/extreme_current/duplicate_current",
+      "impact": 0,
+      "reference": null,
+      "source": "assumed_default",
+      "value": false
+    },
+    {
+      "basis": "Phase samples seeding the bounded search (numerical, not a standard value).",
+      "confidence": "high",
+      "field": "synthetic_b/extreme_current/phase_count",
+      "impact": 0,
+      "reference": null,
+      "source": "assumed_default",
+      "value": 720
+    }
+  ]
+}

@@ -13,8 +13,8 @@ returned value.
 Editions and their sources (issue #2208):
 
 ``"2005"`` / ``"2010"``
-    DNV-RP-B401 October 2010 (2005 with 2008 amendments carries the same
-    tables). Wiki page ``standards/dnv-rp-b401.md`` (revision ``"2011"``),
+    DNV-RP-B401 October 2010 (2005 with 2008 amendments is assumed to
+    carry the same tables; the two prints are not compared table by table). Wiki page ``standards/dnv-rp-b401.md`` (revision ``"2011"``),
     dataset CSVs ``datasets/dnv-rp-b401/2005-with-2008-amendments/``.
     Tables 10-1 .. 10-8.
 ``"2017"``
@@ -34,8 +34,14 @@ Editions and their sources (issue #2208):
     <= 30 °C remains 1500 Ah/kg; the 60 and 80 °C rows give 680 and
     320 Ah/kg. These edition differences are already represented below.
 
-All four editions are verified against the text layer of the licensed PDFs
-(2026-09-26); ``edition_provenance`` returns ``verified-<edition>-tables``.
+The 2017 and 2021 tables are assumed from the CSV fixtures for this
+assessment. The ``verified-<edition>-tables`` flags record the original
+2026-09-26 extraction check. The 2005 and 2010 tokens read one
+shared fixture family: a single text-layer extraction recorded as
+``provisional-unverified`` in the dataset PROVENANCE.md and spot-checked
+against hand-derived values. No table-by-table comparison of the two
+prints is on file, so both tokens return ``shared-2005-2010-tables``
+(#4276 U2). No numerical difference between the two prints is known.
 
 The anode resistance formulae (Table 10-7 / A-7 / 8-7) are not value tables
 and stay in ``dnv_rp_b401.py``. The compositional limits (Table 10-5 / A-5 /
@@ -82,12 +88,16 @@ class EditionSource(NamedTuple):
     buried_current_density_section: str
 
 
+#: Provenance flag of the 2005 and 2010 tokens: one shared extraction, not
+#: verified edition by edition (#4276 U2).
+_SHARED_2005_2010: Final = "shared-2005-2010-tables"
+
 _SOURCE_BY_EDITION: Final[dict[Edition, EditionSource]] = {
     "2005": EditionSource(
         revision="2011",
         wiki_path=B401_WIKI_PATH,
         table_prefix="10",
-        provenance="verified-2005-tables",
+        provenance=_SHARED_2005_2010,
         protection_potential_section="Sec. 5.4.1 (design protective potential)",
         buried_current_density_section="Sec. 6.3 (buried surfaces)",
     ),
@@ -95,7 +105,7 @@ _SOURCE_BY_EDITION: Final[dict[Edition, EditionSource]] = {
         revision="2011",
         wiki_path=B401_WIKI_PATH,
         table_prefix="10",
-        provenance="verified-2010-tables",
+        provenance=_SHARED_2005_2010,
         protection_potential_section="Sec. 5.4.1 (design protective potential)",
         buried_current_density_section="Sec. 6.3 (buried surfaces)",
     ),
@@ -351,8 +361,9 @@ _COATING_B: Final[dict[tuple[PaintCategory, str], float]] = {
     (PaintCategory.IV, ">30"): 0.005,  # row >30, column IV (Table 8-4 only)
 }
 
-# Table 10-6 (= A-6): design electrochemical capacity (Ah/kg) at seawater
-# ambient temperatures (ref. 6.5). Editions 2005, 2010 and 2017.
+# Table 10-6, checked in the 2005 print amended April 2008 (p. 23)
+# and 2010 print amended April 2011 (p. 31). Table A-6 (2017) assumed.
+# Design electrochemical capacity (Ah/kg) at seawater ambient temperatures.
 _ANODE_CAPACITY: Final[dict[tuple[AnodeMaterial, AnodeEnvironment], float]] = {
     (AnodeMaterial.ALUMINIUM, AnodeEnvironment.SEAWATER): 2000.0,  # Al, seawater
     (AnodeMaterial.ALUMINIUM, AnodeEnvironment.SEDIMENT): 1500.0,  # Al, sediments
@@ -370,7 +381,8 @@ _ANODE_CLOSED_CIRCUIT_POTENTIAL: Final[
     (AnodeMaterial.ZINC, AnodeEnvironment.SEDIMENT): -0.95,  # Zn, sediments
 }
 
-# Table 8-6 (B401 May 2021), identical to DNVGL-RP-F103 (2019) Table 6-3:
+# Assumed from the matching B401 (2021) Table 8-6 and F103 (2019) Table 6-3
+# fixtures (test_f103_tables.py::test_table_6_3_equals_b401_2021_table_8_6).
 # design closed circuit potential (V) and electrochemical capacity (Ah/kg) by
 # anode surface temperature. Rows are applied stepwise: the first row whose
 # temperature is at or above the requested value is used (no interpolation),
@@ -469,8 +481,10 @@ def edition_provenance(edition: Edition | str | None = None) -> str:
     Returns
     -------
     str
-        ``"verified-<edition>-tables"``: every supported edition's tables are
-        verified against its own print.
+        ``"verified-2017-tables"`` or ``"verified-2021-tables"`` for an
+        edition whose tables were verified against its own print;
+        ``"shared-2005-2010-tables"`` for the 2005 and 2010 tokens, which
+        read one shared, provisionally extracted fixture family.
     """
     return edition_source(edition).provenance
 
@@ -591,6 +605,7 @@ def anode_temperature_row(
     """
     mat = AnodeMaterial(material)
     env = AnodeEnvironment(environment)
+    finite("anode_surface_temperature_c", anode_surface_temperature_c)
     rows = [
         row
         for row in _ANODE_ROWS_BY_TEMPERATURE
@@ -615,6 +630,7 @@ def _ambient_anode_row(
     edition: Edition,
 ) -> tuple[str, float, float]:
     """Row note, potential and capacity for editions with Table 10-6 / A-6."""
+    finite("anode_surface_temperature_c", anode_surface_temperature_c)
     if anode_surface_temperature_c > AMBIENT_ANODE_TEMPERATURE_C:
         raise ValueError(
             f"{standard_for_edition(edition)} {table_label(edition, 6)} tabulates "

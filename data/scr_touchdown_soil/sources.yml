@@ -1,0 +1,28 @@
+# Row citation contract: schema.json defines every required citation field.
+# Each data row references a key below through citation_id.
+# Values only, with locators; no text, figure or table of the report is reproduced.
+# Printed page 9: Table 1 (backbone a and b, smooth and rough) and Eqs. 4 to 8.
+#   Table 1 prints the heading "h/D < 0.5" over both coefficient columns; the
+#   range of the second column is therefore not established and is held as
+#   printed with range_established false.
+# Printed page 18: the regression of the Dunlap et al. (1990) basin data gives
+#   a = 6.70 and b = 0.253 in the text; Table 2 (page 19) prints b = 0.254.
+# Printed page 19: Table 2 (a, b, ko/c, omega, phi, psi from the basin data).
+# Printed page 20: the STRIDE harbour field test (6-5/8 in, 360 ft riser;
+#   high plasticity clay, estimated undrained shear strength 73 psf,
+#   sensitivity 3.3), reported from Bridge and Willis (2002).
+# tests/data_systems/test_scr_touchdown_soil_7289.py checks every value.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  mms-510-seafloor-scr-2006:
+    title: "Seafloor Interaction with Steel Catenary Risers, Final Project Report"
+    publisher: "C. P. Aubeny, G. Biscontin and J. Zhang, Texas A&M University (Offshore Technology Research Center), for the US Department of the Interior, Minerals Management Service, under the MMS/OTRC Cooperative Research Agreement 1435-01-04-CA-35515"
+    url: "https://www.bsee.gov/sites/bsee.gov/files/tap-technical-assessment-program/510aa.pdf"
+    catalogue_number: "BSEE Technical Assessment Program file 510aa; MMS project 510; OTRC library number 9/06A173"
+    revision: "Final project report, September 2006 (no day printed; held as the 1st); retrieved 2026-12-25"
+    date: "2006-09-01"
+    page: "Printed pages 9 (Table 1, Eqs. 4 to 8), 18 (text), 19 (Table 2) and 20 (field test)"
+    table: "Table 1: fitting coefficients for the power law; Table 2: P-y model parameters interpreted from Dunlap et al. (1990)"
+    source_class: "public_agency_report"
+    reuse_terms: "Report funded by a US federal agency and published without login on the BSEE Technical Assessment Program site. No licence statement is printed in the report; only numerical values are recorded here with their locators."

@@ -1,0 +1,1 @@
+- Pile axial load-displacement solver that integrates the API RP 2GEO Sec. 8.4 t-z and Q-z springs along a compressible pile, checked against the closed-form linear-spring head stiffness, part of #7316.

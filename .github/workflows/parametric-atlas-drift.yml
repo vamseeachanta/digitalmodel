@@ -23,8 +23,10 @@ on:
     - cron: "47 6 * * *"
   workflow_dispatch:
 
+# One running and one pending run per branch: the check reads the whole tree, so the
+# newest head covers every older one. Pull requests also cancel the running one.
 concurrency:
-  group: Parametric atlas drift-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  group: Parametric atlas drift-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

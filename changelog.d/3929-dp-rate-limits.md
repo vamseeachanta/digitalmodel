@@ -1,0 +1,1 @@
+- Added optional rate limits to DP thrust allocation: `allocate_thrust` takes `previous_kN` and `max_change_kN` and keeps each thrust vector within that change of its previous value (#3929).

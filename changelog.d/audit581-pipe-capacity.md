@@ -1,0 +1,1 @@
+- Use the outside fibre for pipe bending stress. Reject restrained thermal overload at zero differential pressure, inconsistent bores, missing walls, unsupported codes, invalid collapse loads and factors, and pressure inversions that leave no bore.

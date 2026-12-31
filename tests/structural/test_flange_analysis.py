@@ -1,8 +1,10 @@
 """Published Appendix 2 checks; no licensed solver is used."""
 
 from copy import deepcopy
+from math import inf, nan, nextafter
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 
@@ -115,6 +117,33 @@ def test_neck_material_basis_is_required(case, key):
     del case["design"][key]
     with pytest.raises(ValueError):
         analyze(case)
+
+
+@pytest.mark.parametrize("K", [
+    -1.0, 0.0, 0.9, 1.0, nan, inf, -inf, True, False, np.bool_(True),
+])
+def test_flange_factors_reject_invalid_diameter_ratio(K):
+    from digitalmodel.structural.flange_analysis.factors import flange_factors
+
+    with pytest.raises(ValueError, match=r"\bK\b"):
+        flange_factors(K)
+
+
+def test_flange_factors_accept_first_float_above_one():
+    from digitalmodel.structural.flange_analysis.factors import flange_factors
+
+    K = nextafter(1.0, inf)
+    assert flange_factors(K)["K"] == K
+
+
+def test_flange_factors_at_diameter_ratio_two():
+    from digitalmodel.structural.flange_analysis.factors import flange_factors
+
+    # ASME VIII-1 (2019), Fig 2-7.1, evaluated with K² = 4 and log10(2).
+    assert flange_factors(2) == pytest.approx({
+        "K": 2, "T": 1.50663781234314, "U": 3.25610369700532,
+        "Y": 2.96306117628189, "Z": 5 / 3,
+    }, rel=1e-12)
 
 
 def test_published_diameter_and_tapered_hub_factors():

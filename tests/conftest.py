@@ -11,12 +11,41 @@ from unittest.mock import MagicMock
 
 import pytest
 
-# Each pytest-xdist worker otherwise starts one BLAS thread per core, so four
-# workers run sixteen threads on four cores. Set before numpy is imported; an
-# explicit setting in the environment wins.
-if "PYTEST_XDIST_WORKER" in os.environ:
-    for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
-        os.environ.setdefault(_name, "1")
+# One BLAS thread in every pytest process. Each pytest-xdist worker otherwise
+# starts one BLAS thread per core, so four workers run sixteen threads on four
+# cores. A run in one process (a local check, or a fast-gate group of up to eight
+# files) otherwise sums in another order than the xdist workers, the nightly
+# shards (scripts/ci/full_suite.py) and the recorded outputs: a byte-exact
+# reproduction check failed in one process and passed under xdist. Set before
+# numpy is imported; an explicit setting in the environment wins.
+for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_name, "1")
+
+# One capytaine tabulation cache per pytest process (#9503). capytaine 3.1.0
+# writes its Green-function tabulation straight to a shared ``.npz`` under the
+# user cache directory, and on load catches only EOFError, FileNotFoundError,
+# KeyError and ValueError (green_functions/delhommeau.py,
+# ``_create_or_load_tabulation``). An xdist worker that finds the file while
+# another worker is still writing it reads a truncated archive, and numpy raises
+# zipfile.BadZipFile, which escapes. capytaine reads the variable when it is
+# imported (``tabulation_cache_dir=cache_directory()`` is a default argument),
+# so it is set here, before any test module imports capytaine. The xdist
+# controller loads this file before it starts the workers, which inherit its
+# environment, so the owning process id is recorded beside the directory and a
+# process that inherited another's directory makes its own. An explicit
+# setting in the environment (no owner recorded) wins.
+CAPYTAINE_CACHE_OWNER = "DIGITALMODEL_CAPYTAINE_CACHE_PID"
+_cache_owner = os.environ.get(CAPYTAINE_CACHE_OWNER)
+if "CAPYTAINE_CACHE_DIR" not in os.environ or (
+        _cache_owner is not None and _cache_owner != str(os.getpid())):
+    import atexit
+    import shutil
+    import tempfile
+
+    _capytaine_cache = tempfile.mkdtemp(prefix="capytaine-cache-")
+    os.environ["CAPYTAINE_CACHE_DIR"] = _capytaine_cache
+    os.environ[CAPYTAINE_CACHE_OWNER] = str(os.getpid())
+    atexit.register(shutil.rmtree, _capytaine_cache, ignore_errors=True)
 
 @pytest.hookimpl(wrapper=True)
 def pytest_collection(session):
@@ -243,13 +272,24 @@ collect_ignore = [
     # Not missing modules: stale test APIs (#1923, measured). Each entry needs a
     # migration, not an import repoint. tests/contracts/
     # test_collect_ignore_honesty.py fails if an entry here starts collecting.
-    # The #4982 entries were migrated or deleted (pull request for PRO-49).
+    # The first #4982 entries were migrated or deleted (#5368).
     # The two OrcaWave MCP modules were repointed and collect again (#4980).
     #
     # Collects 26 tests; all are red (21 failed, 5 errors) because the WRK-110
     # hull profiles, panels and catalog entries were never added under
     # data/hull_library/. This is undelivered data, not a collection failure (#4981).
     str(_tests_dir / "hydrodynamics/hull_library/test_hull_library_expansion.py"),
+    # tests/workflows/integration: these modules collect but are red under the
+    # root config (measured, #4982). Most patch modules that do not exist
+    # (digitalmodel.analysis, .migration, .preprocessing, .stress_testing,
+    # infrastructure.validation attributes); test_template_validation also asks
+    # for fixtures defined nowhere. test_cross_module_integration was rewritten
+    # against the real go_by_folder scanner and analyzer and collects again;
+    # test_legacy_compatibility was rewritten against the real legacy adapters.
+    str(_tests_dir / "workflows/integration/test_full_pipeline_workflow.py"),  # 9 failed
+    str(_tests_dir / "workflows/integration/test_integration_performance.py"),  # 11 failed
+    str(_tests_dir / "workflows/integration/test_multi_module_interaction.py"),  # 10 failed
+    str(_tests_dir / "workflows/integration/test_template_validation.py"),  # 7 failed, 2 errors
 ]
 
 # Add src/ to Python path

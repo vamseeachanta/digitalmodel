@@ -1,0 +1,1 @@
+- drilling_riser module report revision J: `response_correction`, residual fit, decision angle and flex-joint utilisation worked by hand; `flexjoint_utilisation` now uses the magnitude of a signed decision angle (F20) and refuses a zero, negative or non-finite `fj_max_limit_deg` (F21), part of #7102.

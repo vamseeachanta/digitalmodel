@@ -339,8 +339,6 @@ Use semantic versioning for templates:
 ## Support and Resources
 
 ### Documentation
-- Template reference guides in `docs/templates/`
-- Code examples in `examples/input_files/`
 - API documentation for validation functions
 
 ### Community

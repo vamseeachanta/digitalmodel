@@ -448,3 +448,61 @@ def test_incomplete_audit_reports_exact_missing_extra_and_duplicate_keys():
     assert result["coverage"]["missing"] == KEYS[1:]
     assert result["coverage"]["unexpected"] == (extra,)
     assert result["coverage"]["duplicates"] == (KEYS[0],)
+
+
+def test_equilibrium_gate_uses_shared_absolute_residual_operator():
+    """Net Fy = 10 - 9 = 1 N; Mz = 2*10 - 2*9 = 2 N mm about the origin (#6996).
+
+    Limits of 1 N and 2 N mm pass inclusively; 0.9 N fails the force check.
+    """
+    def unbalanced(force_limit):
+        return Equilibrium(
+            RESULT,
+            (Wrench("load", ("2", "0", "0"), ("0", "10", "0"), ("0",) * 3),),
+            (Wrench("support", ("2", "0", "0"), ("0", "-9", "0"), ("0",) * 3),),
+            ("0",) * 3,
+            CitedLimit(force_limit, "Synthetic force residual"),
+            CitedLimit("2", "Synthetic moment residual"),
+        )
+
+    rows = [sample(k) for k in KEYS]
+    gate = audit(rows, equilibrium=unbalanced("1"))["equilibrium"]
+    assert gate["status"] == "PASS"
+    force, moment = gate["force_check"], gate["moment_check"]
+    assert force["demand"] == D(1) and moment["demand"] == D(2)
+    for check, unit, source in (
+        (force, "N", "Synthetic force residual"),
+        (moment, "N mm", "Synthetic moment residual"),
+    ):
+        criterion = check["criterion"]["criterion"]
+        assert criterion["operator"] == "absolute_residual"
+        assert criterion["comparator"] == "<="
+        assert criterion["response_unit"] == unit
+        assert criterion["source"] == source
+        assert check["criterion"]["reference"] == {"value": "0", "unit": unit}
+    failed = audit(rows, equilibrium=unbalanced("0.9"))["equilibrium"]
+    assert failed["status"] == "NON_PASS"
+    assert failed["force_check"]["status"] == "NON_PASS"
+    assert failed["force_check"]["criterion"]["status"] == "FAIL"
+
+
+def test_stress_measures_use_shared_signed_value_operator():
+    """Uniaxial SX=6 everywhere: raw |trace| = 6 MPa against 6 (inclusive) and 5.9 (#6996)."""
+    rows = [sample(k, ("6", "0", "0", "0", "0", "0")) for k in KEYS]
+    result = audit(
+        rows,
+        equilibrium=balanced(),
+        limits={
+            "raw_abs_trace": CitedLimit("6", "Synthetic stress bound"),
+            "raw_von_mises": CitedLimit("5.9", "Synthetic stress bound"),
+        },
+    )
+    trace, vm = result["criteria"]["raw_abs_trace"], result["criteria"]["raw_von_mises"]
+    assert trace["status"] == "PASS" and vm["status"] == "NON_PASS"
+    for check in (trace, vm):
+        criterion = check["criterion"]["criterion"]
+        assert criterion["operator"] == "signed_value"
+        assert criterion["comparator"] == "<="
+        assert criterion["response_unit"] == "MPa"
+        assert criterion["source"] == "Synthetic stress bound"
+        assert check["criterion"]["reference"] is None

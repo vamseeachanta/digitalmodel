@@ -18,11 +18,11 @@ from digitalmodel.hydrodynamics.passing_ship.workflow import router
 
 
 def _moored(**kw):
-    return VesselConfig(length=200, beam=32, draft=12, block_coefficient=0.8, **kw)
+    return VesselConfig(length=200, beam=32, draft=12, block_coefficient=0.60, **kw)
 
 
 def _passing(draft=10):
-    return VesselConfig(length=180, beam=30, draft=draft, block_coefficient=0.75)
+    return VesselConfig(length=180, beam=30, draft=draft, block_coefficient=0.60)
 
 
 def _router_cfg(tmp_path, *, environment=None, **calculation):
@@ -34,13 +34,13 @@ def _router_cfg(tmp_path, *, environment=None, **calculation):
                 "length": 200,
                 "beam": 32,
                 "draft": 12,
-                "block_coefficient": 0.8,
+                "block_coefficient": 0.60,
             },
             "passing_vessel": {
                 "length": 180,
                 "beam": 30,
                 "draft": 10,
-                "block_coefficient": 0.75,
+                "block_coefficient": 0.60,
             },
             "environment": environment or {},
             "calculation": calculation,
@@ -218,13 +218,14 @@ def test_ps05_exports_carry_calculator_forces_not_zeros(tmp_path):
     )
     surge, sway = (float(v) for v in forc.split()[1:3])
     assert surge == pytest.approx(result["surge"], rel=1e-6)
-    assert sway == pytest.approx(result["sway"], rel=1e-6)
+    # AQWA and OrcaFlex vessel axes have +y port (#6245).
+    assert sway == pytest.approx(-result["sway"], rel=1e-6)
 
     orca = tmp_path / "forces.json"
     exporter.to_orcaflex_format(orca)
     histories = json.loads(orca.read_text())["TimeHistories"]
-    assert histories["SwayForce"][0] == pytest.approx(result["sway"])
-    assert histories["YawMoment"][0] == pytest.approx(result["yaw"])
+    assert histories["SwayForce"][0] == pytest.approx(-result["sway"])
+    assert histories["YawMoment"][0] == pytest.approx(-result["yaw"])
 
 
 def test_ps05_missing_force_component_raises(tmp_path):
@@ -246,8 +247,8 @@ def test_ps05_missing_force_component_raises(tmp_path):
 )
 def test_ps06_cli_does_not_substitute_scenario_defaults(tmp_path, calculation):
     header = (
-        "moored_vessel: {length: 200, beam: 32, draft: 12, block_coefficient: 0.8}\n"
-        "passing_vessel: {length: 180, beam: 30, draft: 10, block_coefficient: 0.75}\n"
+        "moored_vessel: {length: 200, beam: 32, draft: 12, block_coefficient: 0.60}\n"
+        "passing_vessel: {length: 180, beam: 30, draft: 10, block_coefficient: 0.60}\n"
         "environment: {}\n"
     )
     complete = tmp_path / "complete.yaml"

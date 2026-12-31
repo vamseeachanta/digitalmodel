@@ -28,8 +28,12 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Tuple
 
+from digitalmodel.common import validate
+
 from digitalmodel.marine_ops.installation.jumper_lift import (
     BarePipeProperties,
+    BuoyancyModuleProperties,
+    StrakeProperties,
     compute_bare_pipe,
     compute_buoyancy,
     compute_strake,
@@ -106,9 +110,9 @@ def build_line_types(
     if pipe is None:
         pipe = compute_bare_pipe()
     if buoy is None:
-        buoy = compute_buoyancy()
+        buoy = compute_buoyancy(BuoyancyModuleProperties(id_m=pipe.insulation_od_m))
     if strake is None:
-        strake = compute_strake()
+        strake = compute_strake(StrakeProperties(id_m=pipe.insulation_od_m))
 
     def _homogeneous(name: str, coating_t: float, coating_rho: float,
                      cdn: float, drag_od: float) -> Dict[str, Any]:
@@ -208,12 +212,70 @@ def walk_m_profile(
     return pts
 
 
+def _lift_geometry(lift: dict, corners: list[tuple[float, float, float]]):
+    """Place the M-profile on two rigid vessel pick points for a lift snapshot.
+
+    End positions are local to the vessel. Spline points are global, so apply
+    the initial heading and translation once. See the installation README.
+    """
+    def finite(value):
+        try:
+            return type(value) in (int, float) and math.isfinite(value)
+        except OverflowError:
+            return False
+
+    def xyz(values, field):
+        if not isinstance(values, list) or len(values) != 3 or not all(
+            finite(x) for x in values
+        ):
+            raise ValueError(f"lift {field} requires three finite coordinates")
+        return values
+
+    if not isinstance(lift, dict) or set(lift) != {"vessel", "vessel_type", "end_a_m"}:
+        raise ValueError("lift requires vessel, vessel_type and end_a_m")
+    vessel, kind = lift["vessel"], lift["vessel_type"]
+    for item in (vessel, kind):
+        if (not isinstance(item, dict) or not isinstance(item.get("name"), str)
+                or not item["name"].strip()):
+            raise ValueError("lift vessel and vessel_type require names")
+        properties = item.get("properties", {})
+        if not isinstance(properties, dict):
+            raise ValueError("lift properties must be a mapping")
+        for fields, key in ((item, "length"), (properties, "Length")):
+            if key in fields and (not finite(fields[key]) or fields[key] <= 0):
+                raise ValueError("lift vessel length must be finite and positive")
+        if "Name" in properties:
+            raise ValueError("lift names must use the typed name field")
+    if vessel["name"].strip().casefold() in {"fixed", "free", "anchored"}:
+        raise ValueError("lift vessel name conflicts with a connection keyword")
+    if vessel.get("vessel_type") != kind["name"]:
+        raise ValueError("lift vessel_type reference does not match its definition")
+    x0, y0, z0 = xyz(vessel.get("initial_position"), "initial_position")
+    props = vessel.get("properties")
+    if not isinstance(props, dict):
+        raise ValueError("lift vessel properties must specify Orientation")
+    roll, pitch, heading = xyz(props.get("Orientation"), "Orientation")
+    if roll or pitch:
+        raise ValueError("lift requires a level vessel at the initial position")
+    ax, ay, az = xyz(lift["end_a_m"], "end_a_m")
+    local = [(ax + x, ay + y, az + z) for x, y, z in corners]
+    c, s = math.cos(math.radians(heading)), math.sin(math.radians(heading))
+    world = [(x0 + c * x - s * y, y0 + s * x + c * y, z0 + z) for x, y, z in local]
+    for points in (local, world):
+        if not all(finite(v) for point in points for v in point):
+            raise ValueError("lift coordinates must remain finite after translation")
+        if any(a == b for a, b in zip(points, points[1:])):
+            raise ValueError("lift coordinates collapse adjacent spline points")
+    return local[0], local[-1], world
+
+
 def build_modular_spec(spec_path: str) -> Dict[str, Any]:
     """Convert a GoM tieback jumper domain spec.yml into ProjectInputSpec data.
 
     Returns a dict accepted by ``ProjectInputSpec(**data)`` (generic track)
     containing the full 27-section jumper line, the four jumper line types,
     and the environment/simulation data carried over from the domain spec.
+    A supplied ``lift`` defines vessel-relative ends instead of fixed hubs.
     Explicit ``simulation`` fields override the legacy conversion defaults;
     validation remains the responsibility of ``ProjectInputSpec``.
     """
@@ -233,7 +295,7 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
     seabed = env_in.get("seabed", {})
 
     water_depth = float(water.get("depth", 1400))
-    end_a_z = -(water_depth - _HUB_CLEARANCE_M)
+    end_a_z = 0.0 if "lift" in spec else -(water_depth - _HUB_CLEARANCE_M)
 
     corners = walk_m_profile(
         pipe_geom, pipe.bend_radius_m, config.connector_length_m, end_a_z
@@ -241,14 +303,27 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
     end_a = corners[0]
     end_b = corners[-1]
 
+    connection = "Fixed"
+    objects = {}
+    if "lift" in spec:
+        lift = spec["lift"]
+        end_a, end_b, corners = _lift_geometry(lift, corners)
+        connection = lift["vessel"]["name"]
+        objects = {"vessels": [lift["vessel"]], "vessel_types": [lift["vessel_type"]]}
+
+    # About local y, +90 degrees takes +Z to +X in the assumed M-profile.
+    # OrcaFlex line data, Pre-bend: curvature is defined by section.
+    turns = iter((1, 1, -1, -1, 1, 1))
     target_seg = 0.5
     section_rows = [
-        [sec["line_type"], round(sec["length_m"], 6), target_seg]
+        [sec["line_type"], round(sec["length_m"], 6), target_seg, 0,
+         next(turns) / pipe.bend_radius_m if sec["name"].endswith(" bend") else 0]
         for sec in sections
     ]
 
     line_properties: Dict[str, Any] = {
-        "IncludeTorsion": False,
+        "IncludeTorsion": True,
+        "PreBendSpecifiedBy": "Curvature",
         "TopEnd": "End A",
         "LengthAndEndOrientations": "Explicit",
         "Representation": "Finite element",
@@ -261,14 +336,14 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
             "ConnectionAzimuth, ConnectionDeclination, ConnectionGamma, "
             "ConnectionReleaseStage, ConnectionzRelativeTo"
         ): [
-            ["Fixed", end_a[0], end_a[1], end_a[2], 0, 0, 0, None, None],
-            ["Fixed", end_b[0], end_b[1], end_b[2], 0, 180, 0, None, None],
+            [connection, *end_a, 0, 0, 0, None, None],
+            [connection, *end_b, 0, 180, 0, None, None],
         ],
         "ConnectionxBendingStiffness, ConnectionyBendingStiffness": [
             ["Infinity", None],
             ["Infinity", None],
         ],
-        "LineType, Length, TargetSegmentLength": section_rows,
+        "LineType, Length, TargetSegmentLength, PreBendCurvaturex, PreBendCurvaturey": section_rows,
         "ContentsMethod": "Uniform",
         "IncludeAxialContentsInertia": True,
         "ContentsDensity": 0.0,  # air-filled during installation lift
@@ -285,6 +360,14 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
         ],
     }
 
+    # Incoming clockwise bearing from north to propagation angle from +X.
+    # JumperInstallationSpec.to_dict writes None for an omitted block or field.
+    simulation = spec.get("simulation") or {}
+    north = simulation.get("north_direction")
+    north = 0.0 if north is None else validate.finite("simulation.north_direction", north)
+    incoming = wave.get("direction")
+    direction = (0.0 if incoming is None else
+                 (north + 180 - validate.finite("wave.direction", incoming)) % 360)
     meta_in = spec.get("metadata", {})
     name = meta_in.get("name", config.name)
 
@@ -294,8 +377,9 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
             "description": (
                 f"{meta_in.get('description', config.description)} "
                 "(generated by jumper_to_modular_spec; M-profile orientation "
-                "and hub clearance are assumptions pending GA verification, "
-                "see #602/#480)"
+                + ("and rigid lift support are assumptions, see #2001)"
+                   if objects else
+                   "and hub clearance are assumptions pending GA verification, see #602/#480)")
             ),
             "structure": "jumper",
             "operation": "generic",
@@ -324,7 +408,7 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
                 "type": "airy",
                 "height": float(wave.get("significant", 0)),
                 "period": float(wave.get("period", 8)),
-                "direction": float(wave.get("direction", 0)),
+                "direction": direction,
             },
             "current": {"direction": 0},
             "wind": {
@@ -333,6 +417,7 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
             },
         },
         "generic": {
+            **objects,
             "line_types": build_line_types(
                 pipe,
                 connector_weight_kg=config.connector_weight_kg,
@@ -354,6 +439,6 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
             "time_step": 0.1,
             "stages": [10.0, 60.0],
             # Field contract: modular_generator/schema/simulation.py, Simulation.
-            **spec.get("simulation", {}),
+            **{k: v for k, v in simulation.items() if v is not None},
         },
     }

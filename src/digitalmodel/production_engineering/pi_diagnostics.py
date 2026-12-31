@@ -419,6 +419,21 @@ class TriageResult:
     pi_ratio_if_skin_removed: Optional[float] = None
 
 
+def _check_test_record(point: WellTestPoint) -> None:
+    """Refuse a water cut outside 0-1, a negative GOR and a non-finite or negative choke.
+
+    A NaN choke compared as equal in ``_comparability_issues`` (F15, #7109).
+    """
+    if not isinstance(point.stabilised, bool):
+        raise ValueError("stabilised must be boolean")
+    water_cut = _finite("water_cut_fraction", point.water_cut_fraction)
+    if not 0.0 <= water_cut <= 1.0:
+        raise ValueError(f"water_cut_fraction must be between 0 and 1, got {water_cut!r}")
+    _non_negative("gor_scf_stb", point.gor_scf_stb)
+    if point.choke_64ths is not None:
+        _non_negative("choke_64ths", point.choke_64ths)
+
+
 def _comparability_issues(
     current: WellTestPoint, previous: WellTestPoint, thresholds: TriageThresholds
 ) -> list[str]:
@@ -461,6 +476,8 @@ def pre_stimulation_triage(
     """
     cur = current.pi_result()
     prev = previous.pi_result()
+    for point in (current, previous):
+        _check_test_record(point)
     findings: list[TriageFinding] = []
 
     def stop(cause: TriageCause, step: int, name: str, reason: str, **extra) -> TriageResult:
@@ -516,8 +533,8 @@ def pre_stimulation_triage(
     # Step 2: depletion (rate against PI).
     pi_change = cur.pi_stb_d_psi / prev.pi_stb_d_psi - 1.0
     rate_drop = 1.0 - cur.q_oil_stb_d / prev.q_oil_stb_d
-    if abs(pi_change) <= thresholds.pi_change_fraction:
-        if rate_drop > thresholds.rate_drop_fraction:
+    if abs(pi_change) <= thresholds.pi_change_fraction + _PI_ROUNDOFF_REL_TOL:
+        if rate_drop > thresholds.rate_drop_fraction + _PI_ROUNDOFF_REL_TOL:
             issues = _comparability_issues(current, previous, thresholds)
             if issues:
                 return stop(

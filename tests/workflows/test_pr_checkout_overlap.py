@@ -33,6 +33,8 @@ START = "Start the full checkout in the background"
 WAIT = "Wait for the full checkout"
 SETUP = "Install uv and Python 3.12 (with cache)"
 HISTORY = "Fetch the history of main"
+WARM = "Prepare the test environment in the background"
+RUN = "Run the selected tests"
 
 
 def steps():
@@ -47,7 +49,7 @@ def git(*args, cwd):
 def test_checkout_overlaps_the_uv_restore_and_finishes_before_selection():
     by_name, names = steps()
     assert not any(step.get("uses", "").startswith("actions/checkout@") for step in by_name.values())
-    assert names[:8] == [BUDGET, COPY, RESTORE, MOUNT, START, SETUP, WAIT, "Select test files"]
+    assert names[:9] == [BUDGET, COPY, RESTORE, MOUNT, START, SETUP, WAIT, WARM, "Select test files"]
     # The full path runs exactly when the image did not give the checkout.
     for name in (START, SETUP, WAIT):
         assert by_name[name]["if"] == "steps.image.outcome != 'success'", name
@@ -240,6 +242,36 @@ def test_budget_comes_from_the_newest_nightly_of_seven_days_that_published_one(t
     assert not (runner / "slow-tests.txt").exists()
 
 
+def test_budget_download_names_the_repository_before_any_checkout(tmp_path):
+    """The budget step runs first, in an empty workspace. There `gh run download`
+    without --repo exits with "failed to run git: fatal: not a git repository", so
+    every PR run from 20 to 24 Dec 2026 logged "No nightly budget" (run 51632787305,
+    runner 2) and the budget never applied. This stub fails the same way unless the
+    repository is named, and runs the step in a folder that is not a git checkout."""
+    fetch = steps()[0][BUDGET]["run"] + WAIT_FOR_BUDGET
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    stub = """
+    gh() {
+        if [ "$1" = api ]; then printf '33\\n'; return; fi
+        case " $* " in
+            *" --repo example/repo "*) ;;
+            *) echo "failed to run git: fatal: not a git repository" >&2; return 1 ;;
+        esac
+        mkdir -p "$RUNNER_TEMP/test-budget"
+        echo "tests/a/test_unit.py::test_slow" > "$RUNNER_TEMP/test-budget/slow-tests.txt"
+    }
+    """
+    env = {**os.environ, "RUNNER_TEMP": str(runner), "GITHUB_REPOSITORY": "example/repo",
+           "GIT_CEILING_DIRECTORIES": str(tmp_path)}
+    done = subprocess.run(["bash", "-e", "-c", stub + fetch], cwd=workspace, env=env,
+                          check=True, capture_output=True, text=True)
+    assert "Test budget from nightly run 33." in done.stdout
+    assert (runner / "slow-tests.txt").read_text(encoding="utf-8") == "tests/a/test_unit.py::test_slow\n"
+
+
 def test_no_pr_test_above_ten_seconds_outside_the_mandatory_lists(tmp_path, monkeypatch):
     """Owner target (21 Dec 2026): a test above 10 s runs nightly only.
 
@@ -266,3 +298,39 @@ def test_no_pr_test_above_ten_seconds_outside_the_mandatory_lists(tmp_path, monk
         "tests/a/test_unit.py::test_slow": (2.5, "unit", 2.0),
         "tests/a/test_integration_flow.py::test_long": (12.0, "integration", 10.0),
     }
+
+
+def test_first_test_environment_sync_overlaps_the_selection(tmp_path):
+    """The gate's first `uv run` checked the lock and rebuilt the editable digitalmodel
+    on every runner before its first group: 2.1 to 3.3 s on 24 Dec 2026 (runs
+    51664368048, 51664275573, 51664259646). uv 0.14 keys that rebuild on the ctime of
+    pyproject.toml, which every mount or checkout renews, so the image cannot carry it.
+    It now starts in the background before the selection, and the test step waits
+    for it, so two uv syncs never write the same environment at once. A failed
+    warm-up fails nothing: the gate's first group repeats the sync and reports."""
+    by_name, names = steps()
+    assert names.index(WAIT) < names.index(WARM) < names.index("Select test files")
+    assert "if" not in by_name[WARM]  # both the image and the full checkout
+    run = by_name[RUN]["run"]
+    uv_with = run.split('--uv-with "', 1)[1].split('"', 1)[0]
+    # The launcher fast_gate.pytest_command builds for a group with the test extra.
+    launcher = f'uv run --no-sources --extra test --with "{uv_with}" python'
+    assert launcher in " ".join(by_name[WARM]["run"].replace("\\\n", " ").split())
+    assert run.index("test-env.status") < run.index("fast_gate.py run")
+
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    calls = tmp_path / "calls.txt"
+    (stubs / "uv").write_text(
+        f'#!/bin/sh\ncase "$*" in\n  *"--extra test --with"*) sleep 0.5; echo warm >> "{calls}"; exit 3 ;;\n'
+        f'  *) echo gate >> "{calls}" ;;\nesac\n', encoding="utf-8")
+    (stubs / "uv").chmod(0o755)
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    (runner / "test-budget.status").write_text("0\n", encoding="utf-8")
+    (runner / "test-budget.log").write_text("", encoding="utf-8")
+    env = {**os.environ, "RUNNER_TEMP": str(runner), "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}"}
+    subprocess.run(["bash", "-e", "-c", by_name[WARM]["run"]], cwd=tmp_path, env=env, check=True, timeout=30)
+    assert not calls.exists()  # still running
+    subprocess.run(["bash", "-e", "-c", run], cwd=tmp_path, env=env, check=True, timeout=30)
+    assert calls.read_text(encoding="utf-8").split() == ["warm", "gate"]

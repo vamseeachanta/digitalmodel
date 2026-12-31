@@ -1,0 +1,1 @@
+- SCR catalogue: the `a05-semisub-tsj` row carries the tapered stress-joint profile read from the A05 model (#7289).
