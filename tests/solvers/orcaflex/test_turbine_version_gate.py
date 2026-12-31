@@ -242,3 +242,41 @@ def test_numpy_integer_target_tuple_is_accepted():
         turbine_version_issue(SECTIONS_TURBINE, (np.timedelta64(12), 0))
     with pytest.raises((TypeError, ValueError)):
         turbine_version_issue(SECTIONS_TURBINE, (np.bool_(True), 0))
+
+
+@pytest.mark.parametrize("parent", ["BaseFile", "BaseFileNoTracking"])
+def test_inherited_segmented_turbine_is_refused(tmp_path, parent):
+    # Orcina, Variation models and Migrating to version 12.0.
+    (tmp_path / "base.yml").write_text(OLD_HEADER + SECTIONS_TURBINE)
+    child = tmp_path / "child.yml"
+    text = OLD_HEADER + f"{parent}: base.yml\nT1:\n  BladeSections: [{{BladeSectionLength: 6.0}}]\n"
+    child.write_text(text)
+    check_before_load(child, "11.6b")
+    with pytest.raises(TurbineTextFileError, match="cannot open"):
+        check_before_load(child, "12.0")
+    assert turbine_version_issue(text, "12.1", yaml.safe_load(text))[0] == "error"
+    result = OrcaFlexYAMLValidator(target_orcaflex_version="12.0").validate_file(child)
+    assert [i.severity.value for i in result.issues if i.property == "Turbines"] == ["error"]
+    assert turbine_version_issue(OLD_HEADER + f"{parent}: base.yml\nT1: {{BladeProfileSpecifiedBy: Span}}", "12.0") is None
+
+
+def test_repeated_inherited_edit_survives_yaml_collapse():
+    text = "BaseFile: base.yml\nT1: {BladeSections: []}\nT1: {BladeCount: 3}\n"
+    assert turbine_version_issue(text, "12.0", yaml.safe_load(text))[0] == "error"
+
+
+def test_inherited_sections_in_parsed_model_without_source():
+    model = {"BaseFile": "base.yml", "T1": {"BladeSections": []}}
+    assert turbine_version_issue("", "12.0", model)[0] == "error"
+
+
+@pytest.mark.parametrize("target", ["12.0junk", "12.0.", "12.0-1", (12, 0, True)])
+def test_invalid_version_suffix_on_variation(target):
+    with pytest.raises((TypeError, ValueError)):
+        turbine_version_issue("BaseFile: base.yml\n", target)
+
+
+@pytest.mark.parametrize("bad", [True, None, float("nan"), 12 + 0j, b"text"])
+def test_variation_gate_requires_yaml_text_even_for_earlier_versions(bad):
+    with pytest.raises(TypeError):
+        turbine_version_issue(bad, "11.6b")

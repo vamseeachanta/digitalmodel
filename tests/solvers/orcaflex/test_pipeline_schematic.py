@@ -843,3 +843,123 @@ def test_explicit_segmentation_requires_a_valid_count():
                   np.datetime64("2026-01-01"), 4 + 0j, "4", 4.5, 0, -1):
         with pytest.raises((TypeError, ValueError), match="NumberOfSegments"):
             PipelineSchematicGenerator._node_reference_arcs({**pipeline, "NumberOfSegments[1]": count}, 5)
+
+
+def _variation(generator, edits):
+    path = generator.yaml_file.with_name("variation.yml")
+    path.write_text(f"BaseFile: pipe.yml\n{edits}\n")
+    return PipelineSchematicGenerator(str(path))
+
+
+@pytest.mark.parametrize("name", ["Lines:\n  Pipeline:", "Lines:\n  PIPELINE:", "Pipeline:", "Lines:\n  - Name: PiPeLiNe"])
+def test_case_insensitive_pipeline_variation(straight_pipe, name):
+    # Orcina, The model. Node 4 is three intervals of 120 / 4 = 30 m from End A.
+    for k in range(1, 5):
+        _rewrite(straight_pipe, f"[{25*k}, 0, -20, 0, 90, 0]", f"[{30*k}, 0, -20, 0, 90, 0]")
+    _rewrite(straight_pipe, "Fixed, 100,", "Fixed, 120,")
+    _rewrite(straight_pipe, "25, End B", "90, End A")
+    variation = _variation(straight_pipe, name + "\n    Length[1]: 120")
+    for zone in ("Start", "Middle", "End"):
+        assert _marker(variation, f"Buoyancy Zone {zone}").position == (90, 0, -20)
+
+
+@pytest.mark.parametrize("base_edits, edits", [
+    ("", "NumberOfSections: 2\n    Length[1]: 50\n    LineType[2]: pipe\n"
+         "    Length[2]: 50\n    TargetSegmentLength[2]: 25"),
+    ("\n    TargetSegmentLength[1]: ~\n    NumberOfSegments[1]: 4", "TargetSegmentLength[1]: 25"),
+    ("", "TargetSegmentLength[1]: '~'\n    NumberOfSegments[1]: 2\n    TargetSegmentLength[1]: 25"),
+], ids=["grow", "restore-in-child", "restore-inline"])
+def test_sequential_section_setters(straight_pipe, base_edits, edits):
+    # Orcina, Line structure and text data examples. 2 * (50 / 25) = 100 / 25 = 4.
+    _rewrite(straight_pipe, "LineType, Length, NumberOfSegments:\n      - [pipe, 100, 4]",
+             "LineType, Length, TargetSegmentLength: [[pipe, 100, 25]]" + base_edits)
+    _rewrite(straight_pipe, "25, End B", "75, End A")
+    variation = _variation(straight_pipe, "Lines:\n  pipeline:\n    " + edits)
+    for zone in ("Start", "Middle", "End"):
+        assert _marker(variation, f"Buoyancy Zone {zone}").position == (75, 0, -20)
+
+
+def test_shrinking_sections_discards_the_tail():
+    pipeline = {"Length, NumberOfSegments": [[100, 4], [50, 2]], "NumberOfSections": np.int32(1)}
+    arcs = PipelineSchematicGenerator._node_reference_arcs(pipeline, np.int32(5))
+    assert arcs.tolist() == [0, 25, 50, 75, 100]
+    with pytest.raises(ValueError, match="section"):
+        PipelineSchematicGenerator._node_reference_arcs({**pipeline, "Length[2]": 25}, 5)
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "1", -1, 0, 1.5, 2,
+])
+def test_invalid_or_incomplete_resize(value):
+    pipeline = {"Length, NumberOfSegments": [[100, 4]], "NumberOfSections": value}
+    with pytest.raises((TypeError, ValueError)):
+        PipelineSchematicGenerator._node_reference_arcs(pipeline, 5)
+
+
+def test_indexed_end_connection(straight_pipe):
+    variation = _variation(straight_pipe, "Lines:\n  pipeline:\n    Connection[1]: Fixed")
+    end = variation.parse_model().boundary_conditions[0]
+    assert end.name == "End A - Fixed"
+    assert end.bc_type == BoundaryConditionType.FIXED_SEABED
+    assert end.properties["constraint"] == "Position restrained"
+
+
+def test_indexed_starting_shape_rotates_module(straight_pipe):
+    # Orcina, Line end orientation. The local x offset rotates onto global Y.
+    _bm_with_offset(straight_pipe)
+    variation = _variation(straight_pipe, "Lines:\n  pipeline:\n    StartingShapeGamma[4]: 90")
+    for zone in ("Start", "Middle", "End"):
+        assert _marker(variation, f"Buoyancy Zone {zone}").position == pytest.approx((75, -1.25, -20))
+
+
+@pytest.mark.parametrize("edit", [
+    "Connection[0]: Fixed", "Connection[3]: Free", "Connection[1]: null", "Connection[1]: true",
+    "StartingShapeGamma[6]: 90", "StartingShapeGamma[4]: .nan", "StartingShapeX[1]: true",
+    "StartingShapeZ[1]: '0'", "StartingShapeY[bad]: 1", "StartingShapeDec[4]: null",
+])
+def test_invalid_marker_setters_fail_closed(straight_pipe, edit):
+    with pytest.raises((TypeError, ValueError)):
+        _variation(straight_pipe, "pipeline:\n  " + edit).parse_model()
+
+
+def test_missing_starting_shape_column_is_refused(straight_pipe):
+    _rewrite(straight_pipe, "StartingShapeY, ", "")
+    with pytest.raises(ValueError, match="StartingShape"):
+        straight_pipe.parse_model()
+
+
+@pytest.mark.parametrize("setting", ["UnitsSystem: US", "LengthUnits: ft"])
+def test_later_general_settings_keep_units(straight_pipe, setting):
+    _rewrite(straight_pipe, "General: {UnitsSystem: SI}",
+             "General: {" + setting + "}\nGeneral: {StageDuration: [10, 100]}")
+    with pytest.raises(ValueError, match="UnitsSystem"):
+        straight_pipe.parse_model()
+    with pytest.raises(ValueError, match="UnitsSystem"):
+        _variation(straight_pipe, "General: {StageDuration: [20]}").parse_model()
+
+
+@pytest.mark.parametrize("edit", [
+    "StartingShapeY, StartingShapeZ: [[0, -20]]",
+    "TargetSegmentLength, LineType: [[25, pipe]]",
+    "ConnectionxBendingStiffness[1]: 1",
+    "StartingShapePosition[1]: [0, 0, 1]",
+    "LineType[1]: false",
+    "TargetSegmentLength[1]: .nan\n  TargetSegmentLength[1]: 25",
+    "NumberOfSegments[1]: true\n  TargetSegmentLength[1]: 25",
+])
+def test_unresolved_pipeline_edit_cannot_fall_back_to_base(straight_pipe, edit):
+    with pytest.raises((TypeError, ValueError)):
+        _variation(straight_pipe, "Pipeline:\n  " + edit).parse_model()
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(5, "s"),
+    np.datetime64("2026-01-01"), 5 + 0j, "5",
+])
+def test_marker_shape_needs_finite_coordinates(straight_pipe, bad):
+    straight_pipe.parse_model()
+    rows = np.array([[x, 0, -20] for x in range(0, 101, 25)], dtype=object)
+    rows[1, 0] = bad
+    with pytest.raises((TypeError, ValueError), match="StartingShape"):
+        straight_pipe._parse_boundary_conditions(rows)

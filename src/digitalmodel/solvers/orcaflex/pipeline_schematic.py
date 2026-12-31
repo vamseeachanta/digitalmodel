@@ -64,25 +64,121 @@ _SchematicLoader.add_constructor(
 )
 
 
-_SECTION_COLUMNS = {"Length", "TargetSegmentLength", "NumberOfSegments"}
+_SECTIONS = ("Length", "TargetSegmentLength", "NumberOfSegments", "LineType")
+_SHAPE = ("StartingShapeX", "StartingShapeY", "StartingShapeZ",
+          "StartingShapeAzm", "StartingShapeDec", "StartingShapeGamma")
+_CONNECTIONS = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
 
 
 def _pipeline_edits(model: _ModelMapping):
-    """Yield pipeline mappings in file order from a model with named or list-form Lines."""
+    """Read a YAML mapping with named or list-form Lines. Object names ignore case."""
+    if not isinstance(model, _ModelMapping):
+        raise TypeError("model must be a YAML mapping")
     for key, value in model.pairs:
-        if key == "pipeline":
+        if isinstance(key, str) and key.casefold() == "pipeline":
             yield value
         elif key == "Lines":
             if isinstance(value, list):
                 for line in value:
-                    if isinstance(line, dict) and line.get("Name") == "pipeline":
+                    name = line.get("Name") if isinstance(line, dict) else None
+                    if isinstance(name, str) and name.casefold() == "pipeline":
                         yield line
             elif isinstance(value, _ModelMapping):
                 for name, line in value.pairs:
-                    if name == "pipeline":
+                    if isinstance(name, str) and name.casefold() == "pipeline":
                         yield line
             else:
                 raise TypeError("Lines must be a mapping or list")
+
+
+def _pipeline_rows(pipeline: dict, columns: tuple[str, ...]) -> list[dict]:
+    """Apply Orcina table setters in order to fresh rows of a pipeline mapping.
+
+    Read section, connection or starting-shape columns. Full tables and sets of
+    parallel lists replace earlier rows. Indices are one-based. Counts must be
+    positive whole numbers, lengths positive and poses finite. Connections and
+    line types are names. A positive target controls segmentation until reset
+    to '~'. Omitted or indeterminate row data cannot supply marker geometry.
+    """
+    if not isinstance(pipeline, dict) or columns not in (_SECTIONS, _CONNECTIONS, _SHAPE):
+        raise TypeError("expected a pipeline mapping and a supported table")
+    rows = {}
+    size = 0
+    parallel = set()
+    label = {_SECTIONS: "section", _SHAPE: "StartingShape", _CONNECTIONS: "Connection"}[columns]
+    required = columns[:3] if columns == _SHAPE else columns[:1]
+    pairs = pipeline.pairs if isinstance(pipeline, _ModelMapping) else pipeline.items()
+    for key, value in pairs:
+        if not isinstance(key, str):
+            raise TypeError("pipeline property names must be text")
+        if columns == _SHAPE and key == "StartingShape":
+            key = ", ".join(_SHAPE)
+        if "," in key:
+            header = {name.strip() for name in key.split(",")}
+            if header.isdisjoint(columns):
+                continue
+            if not header.issuperset(required):
+                raise ValueError(f"incomplete {label} columns")
+            table = _table({key: value}, required)
+            rows = dict(enumerate(table, 1))
+            size = len(rows)
+            parallel.clear()
+        elif key in columns:
+            if not isinstance(value, list):
+                raise TypeError(f"{key} must be a list")
+            if not parallel or key in parallel:
+                rows = {i: {} for i in range(1, len(value) + 1)}
+                size = len(rows)
+                parallel.clear()
+            if len(value) != size:
+                raise ValueError(f"{key} has a different row count")
+            for i, cell in enumerate(value, 1):
+                rows[i][key] = cell
+            parallel.add(key)
+        elif columns == _SECTIONS and key == "NumberOfSections":
+            count = positive(key, value)
+            if not count.is_integer():
+                raise ValueError("NumberOfSections must be a whole number")
+            size = int(count)
+            # Do not allocate untrusted numbers of blank rows. New rows need
+            # explicit data, since the schematic cannot infer solver defaults.
+            rows = {i: row for i, row in rows.items() if i <= size}
+            parallel.clear()
+        elif columns == _CONNECTIONS and key == "EndAConnection":
+            size = max(1, size)
+            rows.setdefault(1, {})["Connection"] = value
+            parallel.clear()
+        elif "[" in key:
+            column = key.partition("[")[0].strip()
+            if column not in columns:
+                if columns != _SECTIONS and column.startswith(label):
+                    raise ValueError(f"unsupported pipeline edit {key!r}")
+                continue
+            match = re.fullmatch(rf"{column}\[([1-9][0-9]*)\]", key)
+            if not match or int(match[1]) > size:
+                raise ValueError(f"unresolved {label} edit {key!r}")
+            row = rows.setdefault(int(match[1]), {})
+            if column == "NumberOfSegments":
+                if row.get("TargetSegmentLength", "~") != "~":
+                    raise ValueError("cannot edit a section count controlled by TargetSegmentLength")
+                if not positive(key, value).is_integer():
+                    raise ValueError(f"{key} must be a whole number")
+            elif column == "TargetSegmentLength":
+                if not (isinstance(value, str) and value == "~"):
+                    positive(key, value)
+                    row.pop("NumberOfSegments", None)
+            elif column == "Length":
+                positive(key, value)
+            elif column in ("LineType", "Connection"):
+                if not isinstance(value, str) or not value.strip() or value == "~":
+                    raise ValueError(f"{key} must be a name")
+            else:
+                finite(key, value)
+            row[column] = value
+            parallel.clear()
+    if len(rows) != size or any(columns[0] not in row for row in rows.values()):
+        raise ValueError(f"incomplete {label} table")
+    return [rows[i] for i in range(1, size + 1)]
 
 
 class BoundaryConditionType(Enum):
@@ -185,10 +281,9 @@ class PipelineSchematicGenerator:
             raise ValueError("UnitsSystem must use SI lengths in metres")
 
         # Parse pipeline path
-        path_x, path_y, path_z = self._parse_pipeline_path()
-
-        # Parse boundary conditions
-        boundary_conditions = self._parse_boundary_conditions()
+        shape = self._parse_pipeline_path()
+        path_x, path_y, path_z = shape[:, :3].T
+        boundary_conditions = self._parse_boundary_conditions(shape)
 
         # Get metadata
         model_name = self.yaml_file.stem
@@ -210,9 +305,9 @@ class PipelineSchematicGenerator:
     def _load_model(self) -> Dict:
         """Read a YAML mapping and optionally one local BaseFile mapping.
 
-        Orcina Text data files, Ordering issues. Apply named pipeline setters
-        in order. A new section table supersedes the prior table and all its
-        indexed edits. Numeric fields are checked when computing node arcs.
+        Orcina Text data files, Ordering issues. Combine General properties
+        in order and retain all pipeline setters for the table readers. The
+        schematic accepts SI metre coordinates and a single named pipeline.
         """
         model = fast_yaml.safe_load(self.yaml_file.read_text(encoding="utf-8-sig"), loader=_SchematicLoader)
         if not isinstance(model, _ModelMapping):
@@ -227,32 +322,24 @@ class PipelineSchematicGenerator:
             if not isinstance(base, _ModelMapping) or "BaseFile" in base:
                 raise ValueError("BaseFile must be a standalone model mapping")
             sources.insert(0, base)
-            self._merge_yaml(base, model)
 
-        pipeline = {}
-        sections = {}
+        general = {}
+        pipeline = _ModelMapping()
+        pipeline.pairs = []
         for source in sources:
+            for key, settings in source.pairs:
+                if isinstance(key, str) and key.casefold() == "general":
+                    if not isinstance(settings, _ModelMapping):
+                        raise TypeError("General must be a YAML mapping")
+                    general.update(settings.pairs)
             for edit in _pipeline_edits(source):
                 if not isinstance(edit, _ModelMapping):
                     raise TypeError("pipeline must be a YAML mapping")
-                parallel = False
-                for key, value in edit.pairs:
-                    if not isinstance(key, str):
-                        raise TypeError("pipeline property names must be text")
-                    columns = {name.strip() for name in key.split(",")}
-                    if "," in key and columns & _SECTION_COLUMNS:
-                        sections = {key: value}
-                        parallel = False
-                    elif key in _SECTION_COLUMNS:
-                        if not parallel:
-                            sections = {}
-                            parallel = True
-                        sections[key] = value
-                    elif key.partition("[")[0].strip() in _SECTION_COLUMNS:
-                        sections[key] = value
-                    else:
-                        pipeline[key] = value
-        pipeline.update(sections)
+                pipeline.pairs.extend(edit.pairs)
+                pipeline.update(edit)
+        if len(sources) > 1:
+            self._merge_yaml(sources[0], model)
+        model["General"] = general
         model["Lines"] = {"pipeline": pipeline}
         return model
 
@@ -323,36 +410,24 @@ class PipelineSchematicGenerator:
                     else:
                         overlay["6DBuoys"] = [buoy]
 
-    def _parse_pipeline_path(self) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Extract pipeline trajectory from YAML."""
-        lines = self._raw_yaml.get("Lines", {})
-        pipeline = lines.get("pipeline", {})
+    def _parse_pipeline_path(self) -> np.ndarray:
+        """Read finite XYZ positions in metres and optional complete node angles in degrees."""
+        rows = _pipeline_rows(self._raw_yaml["Lines"]["pipeline"], _SHAPE)
+        if not rows:
+            raise ValueError("No StartingShape pipeline path data found in YAML")
+        fields = _SHAPE if any(k in row for row in rows for k in _SHAPE[3:]) else _SHAPE[:3]
+        if any(k not in row for row in rows for k in fields):
+            raise ValueError("incomplete StartingShape columns")
+        return finite_values("StartingShape", [[row[k] for k in fields] for row in rows])
 
-        # Get the starting shape data
-        shape_key = "StartingShapeX, StartingShapeY, StartingShapeZ, StartingShapeAzm, StartingShapeDec, StartingShapeGamma"
-        shape_data = pipeline.get(shape_key, [])
-
-        if not shape_data:
-            # Try alternative format
-            shape_data = pipeline.get("StartingShape", [])
-
-        if not shape_data:
-            raise ValueError("No pipeline path data found in YAML")
-
-        # Extract X, Y, Z coordinates
-        coords = np.array(shape_data)
-        path_x = coords[:, 0]
-        path_y = coords[:, 1]
-        path_z = coords[:, 2]
-
-        return path_x, path_y, path_z
-
-    def _parse_boundary_conditions(self) -> List[BoundaryCondition]:
-        """Extract boundary conditions from the model."""
+    def _parse_boundary_conditions(self, shape: np.ndarray) -> List[BoundaryCondition]:
+        """Use finite XYZ rows, optionally followed by azimuth, declination and gamma."""
+        shape = finite_values("StartingShape", shape)
+        if shape.ndim != 2 or not len(shape) or shape.shape[1] not in (3, len(_SHAPE)):
+            raise ValueError("StartingShape needs XYZ and optionally three angles per row")
         bcs = []
-
         pipeline = self._raw_yaml["Lines"]["pipeline"]
-        path_x, path_y, path_z = self._parse_pipeline_path()
+        path_x, path_y, path_z = shape[:, :3].T
         node_arcs = None  # reference (unstretched) arc length of each node, read on first use
 
         def nearest_node(distance, end):
@@ -366,8 +441,6 @@ class PipelineSchematicGenerator:
             arc = node_arcs[-1] - distance if end == "End B" else distance
             return int(np.argmin(np.abs(node_arcs - arc))), arc
 
-        angles = None
-
         def node_point(node, dx, dy, what):
             """Global position of local offset (dx, dy) in metres from a node, in its node axes.
 
@@ -376,26 +449,29 @@ class PipelineSchematicGenerator:
             Accepted input: finite real offsets; a nonzero offset also needs the orientation
             columns. Booleans, NaN, None, text, complex and time values raise.
             """
-            nonlocal angles
             dx = finite(f"{what} x offset (m)", dx)
             dy = finite(f"{what} y offset (m)", dy)
             origin = np.array([path_x[node], path_y[node], path_z[node]], dtype=float)
             if dx == 0 and dy == 0:
                 return tuple(float(v) for v in origin)
-            if angles is None:
-                angles = _table(pipeline, ("StartingShapeAzm", "StartingShapeDec", "StartingShapeGamma"))
-            if not angles:
+            if shape.shape[1] != len(_SHAPE):
                 raise ValueError("pipeline offsets require starting shape orientation")
-            az, dec, gamma = np.radians([finite(k, angles[node][k]) for k in
-                                         ("StartingShapeAzm", "StartingShapeDec", "StartingShapeGamma")])
+            az, dec, gamma = np.radians(shape[node, 3:])
             x = dx * np.cos(gamma) - dy * np.sin(gamma)
             y = dx * np.sin(gamma) + dy * np.cos(gamma)
             origin = origin + x * np.array([np.cos(az) * np.cos(dec), np.sin(az) * np.cos(dec), -np.sin(dec)])
             origin = origin + y * np.array([-np.sin(az), np.cos(az), 0])
             return tuple(float(v) for v in origin)
 
-        connections = _table(pipeline, ("Connection",)) or []
-        end_a = pipeline.get("EndAConnection", connections[0]["Connection"] if connections else None)
+        connections = _pipeline_rows(pipeline, _CONNECTIONS)
+        for row in connections:
+            name = row["Connection"]
+            if not isinstance(name, str) or not name.strip() or name == "~":
+                raise ValueError("Connection must name a restraint or an object")
+            for key in _CONNECTIONS[1:]:
+                if key in row:
+                    finite(key, row[key])
+        end_a = connections[0]["Connection"] if connections else None
         if end_a in ("Free", "Fixed", "Anchored"):
             free = end_a == "Free"
             properties = {"constraint": "Free" if free else "Position restrained"}
@@ -570,8 +646,9 @@ class PipelineSchematicGenerator:
         ``round(L / TargetSegmentLength)`` equal segments, or ``NumberOfSegments``
         when the target is ``~``; consecutive sections share their boundary node.
         The pipeline mapping must supply positive finite section lengths and a
-        positive finite target or positive whole segment count per row. LineType
-        is optional. One-based edits use the same domains. Only a literal
+        positive finite target or positive whole segment count per row.
+        NumberOfSections is a positive whole number. LineType is optional.
+        One-based edits use the same domains. Only a literal
         target of "~" selects explicit counts in place of a numeric target.
         The positive whole row count must equal the total segment count plus one.
         """
@@ -581,30 +658,15 @@ class PipelineSchematicGenerator:
         if not node_count.is_integer():
             raise ValueError("starting shape row count must be a whole number")
         node_count = int(node_count)
-        sections = _table(pipeline, ("Length",))
+        sections = _pipeline_rows(pipeline, _SECTIONS)
         if not sections:
             raise ValueError("pipeline markers need the line's section lengths and segmentation")
-
-        # _table returns fresh rows. Apply inline and inherited edits before
-        # dividing a section into segments, without changing the source model.
-        for key, value in pipeline.items():
-            if not isinstance(key, str) or "[" not in key:
-                continue
-            column = key.partition("[")[0].strip()
-            if column not in _SECTION_COLUMNS:
-                continue
-            match = re.fullmatch(rf"{column}\[([1-9][0-9]*)\]", key)
-            if not match or int(match[1]) > len(sections):
-                raise ValueError(f"unresolved section edit {key!r}")
-            sections[int(match[1]) - 1][column] = value
 
         arcs = [0.0]
         for index, section in enumerate(sections, 1):
             length = positive(f"section {index} Length (m)", section["Length"])
             target = section.get("TargetSegmentLength", "~")
             if not (isinstance(target, str) and target == "~"):
-                if f"NumberOfSegments[{index}]" in pipeline:
-                    raise ValueError("cannot edit a section count controlled by TargetSegmentLength")
                 target = positive(f"section {index} TargetSegmentLength (m)", target)
                 ratio = finite("segment ratio", length / target)
                 count = max(1, int(np.floor(ratio + 0.5)))

@@ -29,7 +29,8 @@ _SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 TURBINE_TEXT_BREAK: tuple[int, int] = (12, 0)
 
 _PROGRAM_RE = re.compile(r"^#\s*Program:\s*OrcaFlex\s+(\S+)", re.MULTILINE)
-_VERSION_RE = re.compile(r"^\s*(\d+)\.(\d+)")
+_VERSION_RE = re.compile(r"\s*([0-9]+)\.([0-9]+)(?:\.[0-9]+)*[a-zA-Z]?\s*")
+_PARENTS = ("BaseFile", "BaseFileNoTracking")
 
 FIX = (
     "Open it in OrcaFlex 11.x and save it as a binary data file (.dat), or use "
@@ -45,15 +46,15 @@ class TurbineTextFileError(ValueError):
 def parse_version(value: Any) -> tuple[int, int] | None:
     """``"11.6b"``, ``"12.0.1"`` or ``(12, 0)`` -> ``(major, minor)``; else None.
 
-    Accepted: a text version (``str``) or a tuple of two or more whole,
-    nonnegative Python or NumPy integers. A tuple element that is a bool, NumPy
-    bool, timedelta, NaN, fraction, negative or complex value is refused with
-    ``TypeError``/``ValueError`` (``digitalmodel.common.validate``); text that is
-    not ``<major>.<minor>...`` and any other type give None.
+    Accept at least two dotted decimal components with an optional final
+    letter, or a tuple of at least two nonnegative whole real scalars.
+    Invalid tuple components raise TypeError or ValueError. Unrecognised
+    text and other types give None, which the target version gate refuses.
     """
     if isinstance(value, tuple) and len(value) >= 2:
         parts = []
-        for name, part in zip(("major", "minor"), value[:2]):
+        for index, part in enumerate(value):
+            name = f"component {index + 1}"
             number = validate.non_negative(f"OrcaFlex {name} version", part)
             if number != int(number):
                 raise ValueError(f"OrcaFlex {name} version must be a whole number, got {part!r}")
@@ -61,7 +62,7 @@ def parse_version(value: Any) -> tuple[int, int] | None:
         return parts[0], parts[1]
     if not isinstance(value, str):
         return None
-    match = _VERSION_RE.match(value)
+    match = _VERSION_RE.fullmatch(value)
     if match is None:
         return None
     return int(match.group(1)), int(match.group(2))
@@ -146,14 +147,19 @@ def _raw_scan(text: str) -> tuple[bool, bool]:
     looks there: a non-empty top-level ``Turbines`` entry in any document, and a
     ``BladeSections`` key anywhere in the file. The whole file counts, with no
     tracking of which object an edit names: ``BladeSections`` is turbine blade
-    data, so in a turbine file it marks pre-12 blades wherever it appears.
+    data. A variation can inherit its turbine declaration, so a parent
+    reference plus explicit sections is sufficient. Do not load the parent.
     """
-    has_turbines = has_sections = False
+    if not isinstance(text, str):
+        raise TypeError("model text must be str")
+    has_turbines = has_sections = has_parent = False
     seen: set[int] = set()
     stack: list[Any] = []
     for document in yaml.compose_all(text, Loader=_SAFE_LOADER):
         if isinstance(document, yaml.MappingNode):
             for key, value in document.value:
+                if key.value in _PARENTS:
+                    has_parent = True
                 if key.value == "Turbines" and value.value not in ("", [], None) and not (
                         isinstance(value, yaml.ScalarNode) and value.tag.endswith(":null")):
                     has_turbines = True
@@ -170,7 +176,7 @@ def _raw_scan(text: str) -> tuple[bool, bool]:
                 stack.extend((key, value))
         elif isinstance(node, yaml.SequenceNode):
             stack.extend(node.value)
-    return has_turbines, has_sections
+    return has_turbines or (has_parent and has_sections), has_sections
 
 
 def blade_data_format(data: Any) -> str | None:
@@ -202,20 +208,27 @@ def turbine_version_issue(
     sections or the header names a writer before 12.0, and ``"warning"`` when
     neither the blade data nor a header tell the writer version. None when the
     file has no turbine, the target is before 12.0, or the file is 12.0 data.
+
+    Accept YAML text, a target supported by parse_version and optionally a
+    parsed model mapping. Variations with explicit BladeSections are pre-12
+    even if the turbine declaration occurs only in a parent file.
     """
+    if not isinstance(text, str):
+        raise TypeError(f"text must be str, got {type(text).__name__}")
+    if data is not None and not isinstance(data, dict):
+        raise TypeError("parsed model must be a mapping")
     target = parse_version(target_version)
     if target is None:
         raise ValueError(f"target OrcaFlex version not understood: {target_version!r}")
     if target < TURBINE_TEXT_BREAK:
         return None
-    if not isinstance(text, str):
-        raise TypeError(f"text must be str, got {type(text).__name__}")
     raw_turbines, raw_sections = _raw_scan(text)
     if data is None:
         data = _merged_turbines(yaml.load_all(text, Loader=_SAFE_LOADER))
-    if not (raw_turbines or contains_turbines(data)):
+    inherited = any(key in data for key in _PARENTS) and _has_key(data, "BladeSections")
+    if not (raw_turbines or inherited or contains_turbines(data)):
         return None
-    blades = "pre-12" if raw_sections else blade_data_format(data)
+    blades = "pre-12" if raw_sections or inherited else blade_data_format(data)
     if blades == "12":
         return None
     writer_text = written_by(text)
@@ -227,7 +240,7 @@ def turbine_version_issue(
                  "with pre-12.0 segmented BladeSections")
         return (
             "error",
-            f"Turbines section in a text data file {basis}: OrcaFlex "
+            f"Turbine model in a text data file {basis}: OrcaFlex "
             f"{target_text} cannot open a turbine text file saved before 12.0 "
             f"(OrcaFlex 12.0 release notes). {FIX}",
         )
