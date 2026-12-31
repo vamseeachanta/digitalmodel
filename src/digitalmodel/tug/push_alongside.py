@@ -17,7 +17,12 @@ between the positions x_fwd and x_aft (from midships, forward positive):
 Push capacity per tug = push fraction x bollard pull. A push fraction within
 1e-9 relative of 1 counts as 1. Tugs needed is the fewest tugs whose
 utilisation passes, by the same 1e-9 relative rule as the verdict
-(``common.limits.within_limit``).
+(``common.limits.within_limit``). The capacity bound of the feasible wind
+range uses the same rule: a current load within it of capacity counts as at
+capacity (issue 9641). Where the feasible range is one wind speed, the bounds
+from the two positions can cross by rounding; each crossed bound is then
+tested, as a wind speed, at both positions with the verdict's rule, and a
+bound that passes is the range (issue 9680).
 
 The force and moment coefficients and the push fraction are inputs. The source
 of each value is not established here: ROM 3.1 coefficients, published tug
@@ -46,7 +51,9 @@ TF_N = 1000.0 * G
 
 #: Densities shared with ``required_bollard_pull`` (tug toolkit constants), so
 #: the same wind or current gives the same force in tf: air 1.222 kg/m^3 as in
-#: DNV-OS-C301 (April 2011) Ch. 2 Sec. 1 B101, sea water 1025 kg/m^3.
+#: DNV-OS-C301 (April 2011) Ch. 2 Sec. 1 B101, p. 12, sea water 1025 kg/m^3.
+#: B101 reads "P = the air mass density (1.222 kg/m3)", checked on 31 Dec 2026 in
+#: https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2011-04/Os-C301.pdf#page=12
 DEFAULT_AIR_DENSITY_KG_M3 = AIR_DENSITY_T_M3 * 1000.0
 DEFAULT_WATER_DENSITY_KG_M3 = SEAWATER_DENSITY_T_M3 * 1000.0
 
@@ -212,6 +219,22 @@ def tug_push_alongside(
                            status="sized")
         positions[name] = row
 
+    def fleet_passes(v: float) -> bool:
+        """Both positions pass at wind speed ``v`` by the verdict's rule.
+
+        Push 0 or more (a reaction within 4 ulp of zero is zero, ``share``)
+        and utilisation passing ``within_limit(util, 1.0)``, as the rows.
+        """
+        fwd, aft = share(fw_unit * v**2 + fc, mw_unit * v**2 + mc)
+        for req, n in ((fwd, n_fwd), (aft, n_aft)):
+            req_tf = req / TF_N
+            if req < 0:
+                return False
+            util = req_tf / (n * capacity_tf) if n else (math.inf if req_tf > 0 else 0.0)
+            if not within_limit(util, 1.0):
+                return False
+        return True
+
     minimum = limiting = None
     if n_fwd is not None and n_aft is not None:
         # Intersect 0 <= a V² + b <= cap at both positions with V² >= 0.
@@ -223,12 +246,25 @@ def tug_push_alongside(
                     high = -1.0
                     break
                 continue
-            lower, upper = sorted((-b / a, (cap - b) / a))
+            # A current load within the verdict's 1e-9 tolerance of capacity
+            # counts as at capacity, so a passing fleet keeps V = 0 in its
+            # range (#9641, as in the website port, aceengineer-website #680).
+            b_cap = min(b, cap) if within_limit(b, cap) else b
+            lower, upper = sorted((-b / a, (cap - b_cap) / a))
             low, high = max(low, lower), min(high, upper)
         if low <= high:
             minimum, limiting = math.sqrt(low), math.sqrt(high)
         else:
-            warnings.append("no feasible wind speed for push alone with this fleet")
+            # The bounds come from different positions and can cross by
+            # rounding where the feasible range is one wind speed (#9680).
+            # Test each bound, as a wind speed, at both positions with the
+            # verdict's rule; a bound that passes is the range.
+            speed = next((v for v in (math.sqrt(x) for x in (low, high) if 0.0 <= x < math.inf)
+                          if fleet_passes(v)), None)
+            if speed is not None:
+                minimum = limiting = speed
+            else:
+                warnings.append("no feasible wind speed for push alone with this fleet")
 
     needed_total = None
     if all(p["tugs_needed"] is not None for p in positions.values()):
@@ -255,8 +291,9 @@ def tug_push_alongside(
             "steady beam wind and current act toward the tugs",
             "required push acts away from the tugs, positive resisting yaw turns the bow "
             "away from the tugs about midships",
-            f"air density {rho_a} kg/m^3 (default 1.222, DNV-OS-C301 Ch. 2 Sec. 1 "
-            f"B101, as in required_bollard_pull), water density {rho_w} kg/m^3",
+            f"air density {rho_a} kg/m^3 (default 1.222, DNV-OS-C301 April 2011, Ch. 2 "
+            f"Sec. 1 B101, p. 12, as in required_bollard_pull), water density "
+            f"{rho_w} kg/m^3",
             "1 tf = 9.80665 kN",
         ],
         "method": "drag-form wind and current loads with two-support statics",
