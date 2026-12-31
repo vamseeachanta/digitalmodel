@@ -53,10 +53,13 @@ import json
 import math
 import os
 import shutil
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import (
+    Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple,
+)
 
 import numpy as np
 
@@ -1163,13 +1166,68 @@ def _tessellate_breps_of(
 #  The stage
 # --------------------------------------------------------------------------- #
 
+#: Lock file that serialises publication and rollback in one output directory.
+PUBLISH_LOCK = ".hull-publish.lock"
+
+
+@contextmanager
+def _publish_lock(out: Path) -> Iterator[None]:
+    """Hold an exclusive lock on ``out`` across threads and processes.
+
+    ``out`` is an existing directory path. The lock is an operating-system
+    lock on byte 0 of :data:`PUBLISH_LOCK`, taken by a fresh handle, so two
+    publishers in one process exclude each other as two processes do. The
+    lock file is not followed when it is a symbolic link. The file stays in
+    place: removing it would let a waiting publisher lock a stale inode.
+    """
+    path = out / PUBLISH_LOCK
+    if path.is_symlink():
+        raise ValueError(f"refusing to lock through symbolic link {path.name}")
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    handle = os.open(path, flags, 0o666)
+    try:
+        if os.name == "nt":
+            import msvcrt  # noqa: PLC0415
+
+            while True:
+                try:
+                    msvcrt.locking(handle, msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:  # LK_LOCK gives up after ten seconds.
+                    continue
+            try:
+                yield
+            finally:
+                os.lseek(handle, 0, os.SEEK_SET)
+                msvcrt.locking(handle, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl  # noqa: PLC0415
+
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+    finally:
+        os.close(handle)
+
+
 def _publish_export(stage: Path, out: Path, manifest: Path) -> None:
     """Publish STLs from a staging directory in ``out``, then its JSON manifest.
 
     All arguments are paths. Existing targets must be writable regular files.
     Keep recovery copies outside the automatically cleaned staging directory
     until every replacement or every rollback operation has succeeded.
+    Publication, rollback and the backups they use run under
+    :func:`_publish_lock`, so a failing publisher never removes or overwrites
+    files that another publisher wrote to the same directory.
     """
+    with _publish_lock(out):
+        _publish_locked(stage, out, manifest)
+
+
+def _publish_locked(stage: Path, out: Path, manifest: Path) -> None:
+    """Body of :func:`_publish_export`; the caller holds the directory lock."""
     files = [*sorted(stage.glob("*.stl")), manifest]
     previous = Path(mkdtemp(prefix=".hull-backup-", dir=out))
     backups = {}
@@ -1285,7 +1343,9 @@ def ingest_triangles(
     Subdivision depth is a non-negative integer. Omitted options use the
     defaults above. Hull and appendage names must be nonblank single file
     stems without colons. Names are checked before staging. Publication writes
-    the staged STLs first and the manifest last. If rollback is incomplete,
+    the staged STLs first and the manifest last, under an exclusive lock on
+    ``out_dir/.hull-publish.lock`` shared by threads and processes, so a failed
+    publication rolls back only its own files. If rollback is incomplete,
     the error identifies the affected files and their retained backups.
     """
     # A Windows named stream would be invisible to the staged STL glob.

@@ -29,6 +29,9 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
+import threading
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -355,6 +358,118 @@ def test_failed_manifest_publication_restores_all_stls(
         ingest_triangles(longer, tmp_path, units_in="m", forward="+x",
                          draft_m=DRAFT, appendages={"fin": larger, "boss": FIN})
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+#: Audit-hook state for the interleaving tests. Hooks cannot be removed, so
+#: the hook installed once below is inert unless a test arms it.
+_RACE: dict = {}
+
+
+def _race_hook(event: str, args: tuple) -> None:
+    armed = _RACE.get("target")
+    if (
+        armed is not None
+        and event == "os.rename"
+        and threading.current_thread().name == "first"
+        and Path(args[1]) == armed
+    ):
+        _RACE["ready"].set()
+        _RACE["resume"].wait(30)
+        raise PermissionError(f"{armed.name} locked by a reader")
+
+
+sys.addaudithook(_race_hook)
+
+
+def _region_volumes(out: Path) -> dict:
+    record = json.loads((out / "hull_manifest.json").read_text())
+    return {r["name"]: r["displaced_volume_m3"] for r in record["regions"]["regions"]}
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_failed_publisher_cannot_roll_back_a_later_export(
+    tmp_path: Path, existing: bool
+) -> None:
+    """A rollback removes or restores only what its own publisher wrote."""
+    out, reference = tmp_path / "out", tmp_path / "reference"
+    out.mkdir()
+    reference.mkdir()
+    larger = closed_box((-2, 1), (-0.5, 0.5), (1, 3))
+    ingest(reference, appendages={"fin": larger})
+    if existing:
+        ingest(out, appendages={"fin": FIN})
+    _RACE.update(target=out / "hull.stl", ready=threading.Event(),
+                 resume=threading.Event())
+    errors: list = []
+
+    def first() -> None:
+        try:
+            ingest(out, appendages={"fin": FIN})
+        except PermissionError as exc:
+            errors.append(exc)
+
+    def second() -> None:
+        ingest(out, appendages={"fin": larger})
+
+    one = threading.Thread(target=first, name="first")
+    two = threading.Thread(target=second, name="second")
+    try:
+        one.start()
+        assert _RACE["ready"].wait(30)
+        two.start()
+        two.join(0.5)
+        # The second publisher waits for the first to finish its rollback.
+        assert two.is_alive()
+    finally:
+        _RACE["resume"].set()
+        one.join(30)
+        two.join(30)
+        _RACE.clear()
+    assert len(errors) == 1
+    for name in ("hull.stl", "fin.stl"):
+        assert (out / name).read_bytes() == (reference / name).read_bytes()
+    assert _region_volumes(out) == _region_volumes(reference)
+    assert _region_volumes(out)["fin"] == pytest.approx(6.0)
+
+
+def test_publication_waits_for_a_lock_held_by_another_process(
+    tmp_path: Path,
+) -> None:
+    holder = subprocess.Popen(
+        [sys.executable, "-c",
+         "import sys; from pathlib import Path\n"
+         "from digitalmodel.naval_architecture.hull_ingest import _publish_lock\n"
+         "with _publish_lock(Path(sys.argv[1])):\n"
+         "    print('locked', flush=True); sys.stdin.read()\n",
+         str(tmp_path)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    )
+    done = threading.Event()
+    try:
+        assert holder.stdout.readline().strip() == "locked"
+        worker = threading.Thread(
+            target=lambda: (ingest(tmp_path, appendages={"fin": FIN}), done.set())
+        )
+        worker.start()
+        assert not done.wait(0.5)
+        assert not (tmp_path / "hull.stl").exists()
+    finally:
+        holder.stdin.close()
+        holder.wait(30)
+    worker.join(30)
+    assert done.is_set()
+    assert _region_volumes(tmp_path)["fin"] == pytest.approx(4.0)
+
+
+def test_publish_lock_refuses_a_symbolic_link(tmp_path: Path) -> None:
+    from digitalmodel.naval_architecture.hull_ingest import _publish_lock
+
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.write_text("")
+    (tmp_path / ".hull-publish.lock").symlink_to(elsewhere)
+    with pytest.raises(ValueError, match="symbolic link"):
+        with _publish_lock(tmp_path):
+            pass
 
 
 @pytest.mark.parametrize("locked", [("fin.stl",), ("fin.stl", "hull.stl")])
