@@ -110,20 +110,37 @@ def _rows_to_histogram(rows: Union[pd.DataFrame, List[Dict[str, Any]], None]) ->
     return df[(df["range"] > 0) & (df["count"] > 0)].copy()
 
 
-def _build_curve(payload: Dict[str, Any], standard: str) -> PowerLawSNCurve:
-    if isinstance(payload.get("sn_curve"), PowerLawSNCurve):
-        return payload["sn_curve"]
+def _build_curve(payload: Dict[str, Any], standard: str) -> Optional[PowerLawSNCurve]:
+    """Accept a power-law curve or positive finite A and m for a known standard.
+
+    A class or one coefficient alone leaves the curve unknown. Even then,
+    supplied slopes, intercepts and knee cycles must be finite and positive,
+    the limit finite and nonnegative, and the cap positive (including +inf).
+    """
+    if "sn_curve" in payload:
+        curve = payload["sn_curve"]
+        if not isinstance(curve, PowerLawSNCurve):
+            raise ValueError("sn_curve must be a PowerLawSNCurve")
+        _check_curve(curve)
+        return curve
+    if "A" not in payload or "m" not in payload:
+        for key in ("A", "m", "A2", "m2", "knee_cycles"):
+            if key in payload:
+                positive(key, payload[key])
+        if "fatigue_limit" in payload:
+            non_negative("fatigue_limit", payload["fatigue_limit"])
+        if "cutoff_cycles" in payload and not real("cutoff_cycles", payload["cutoff_cycles"]) > 0:
+            raise ValueError("cutoff_cycles must be positive")
+        return None
     default_curve = _SUPPORTED_STANDARDS[standard]["default_curve"]
     curve_class = payload.get("curve_class", default_curve)
-    A = payload.get("A", 5.73e11)
-    m = payload.get("m", 3.0)
     fatigue_limit = payload.get("fatigue_limit", 0.0)
     # Keep the second segment and cap of a curve dictionary such as
     # StandardSNCurves.DNV_CURVES["D"]; dropping them understated damage.
     return PowerLawSNCurve(
         name=f"{standard}-{curve_class}",
-        A=A,
-        m=m,
+        A=payload["A"],
+        m=payload["m"],
         fatigue_limit=fatigue_limit,
         cutoff_cycles=payload.get("cutoff_cycles", 1e7),
         A2=payload.get("A2"),
@@ -273,24 +290,20 @@ class DesignCodeReport:
             payload[key] = positive(key, payload.get(key, default))
         if payload["dff"] < 1:
             raise ValueError("dff must be at least 1")
-        if "sn_curve" in payload and not isinstance(payload["sn_curve"], PowerLawSNCurve):
-            raise ValueError("sn_curve must be a PowerLawSNCurve")
         correction = payload.get("mean_stress_correction")
         if correction is not None and (
             not isinstance(correction, str)
             or correction.lower() not in ("goodman", "gerber", "soderberg")
         ):
             raise ValueError("Unknown mean_stress_correction")
-        has_curve = "sn_curve" in payload or ("A" in payload and "m" in payload)
         curve = _build_curve(payload, self.standard)
-        _check_curve(curve)
         payload["sn_curve"] = curve
         payload["references"] = list(payload.get("references", []))
         contributions = _checked_contributions(payload.get("damage_contributions"))
         damage = payload.get("damage", payload.get("total_damage"))
         # The report has only range and count. It cannot repeat a mean correction.
         if (
-            has_curve and correction is None and not histogram.empty
+            curve is not None and correction is None and not histogram.empty
             and "damage_contributions" not in payload
         ):
             contributions = _compute_contributions(histogram, curve, payload["scf"])
@@ -311,10 +324,13 @@ class DesignCodeReport:
         return payload
 
     def _sn_curve_table_html(self) -> str:
+        """Show checked curve parameters or a notice when the curve is absent."""
         curve = self.payload["sn_curve"]
+        if curve is None:
+            return "<p><em>S-N curve unavailable. Supply a curve or both A and m.</em></p>"
         curve_name = curve.name if curve.name else self.meta["default_curve"]
         curve_class = self.payload.get("curve_class") or _infer_curve_class(curve_name, self.standard)
-        log_a = math.log10(curve.A) if curve.A > 0 else 0.0
+        log_a = math.log10(curve.A)
         env = self.payload.get("environment", self.meta["environment"])
         return (
             "<table><thead><tr><th>Class</th><th>m-Slope</th><th>log(A)</th><th>CAFL (MPa)</th><th>Environment</th></tr></thead>"
@@ -322,13 +338,15 @@ class DesignCodeReport:
         )
 
     def _sn_chart_json(self) -> str:
-        """Plot the checked power-law curve and uncorrected occupied bins.
+        """Return JSON null without a curve. Plot only finite-life operating points.
 
         The normalized payload supplies a positive finite SCF and finite,
         positive ranges and counts. It lacks the means needed to apply a
         Goodman, Gerber or Soderberg correction to the operating points.
         """
         curve = self.payload["sn_curve"]
+        if curve is None:
+            return "null"
         hist = self.payload["histogram"]
         scf = self.payload["scf"]
         correction = self.payload.get("mean_stress_correction")
@@ -343,17 +361,18 @@ class DesignCodeReport:
         if correction is not None:
             title += f" ({correction.capitalize()} correction, operating points unavailable)"
         elif not hist.empty:
-            title += " with Operating Point Cloud"
-            eff = hist["range"].values * scf
-            n_allow = [float(curve.get_allowable_cycles(v)) for v in eff]
-            n_allow = [v if np.isfinite(v) else 1e9 for v in n_allow]
-            counts = hist["count"].values
-            sizes = 8 + 16 * (counts / max(float(counts.max()), 1.0))
-            traces.append({
-                "type": "scatter", "mode": "markers", "name": "Operating points",
-                "x": n_allow, "y": eff.tolist(),
-                "marker": {"size": sizes.tolist(), "color": "#d9534f", "opacity": 0.72},
-            })
+            eff = hist["range"].to_numpy() * scf
+            allowable = np.array([_allowable(curve, stress) for stress in eff])
+            finite = np.isfinite(allowable)
+            if finite.any():
+                title += " with Operating Point Cloud"
+                counts = hist["count"].to_numpy()[finite]
+                sizes = 8 + 16 * (counts / max(float(counts.max()), 1.0))
+                traces.append({
+                    "type": "scatter", "mode": "markers", "name": "Operating points",
+                    "x": allowable[finite].tolist(), "y": eff[finite].tolist(),
+                    "marker": {"size": sizes.tolist(), "color": "#d9534f", "opacity": 0.72},
+                })
         layout = {
             "title": title,
             "xaxis": {"title": "Allowable Cycles N", "type": "log"},
@@ -418,10 +437,13 @@ class DesignCodeReport:
         return f"<ul>{body}</ul>"
 
     def generate(self, output_path: Optional[str] = None) -> str:
+        """Render the normalized report and optionally write it to a file path."""
         damage = float(self.payload["damage"])
         recs = _recommendations_for_damage(damage * float(self.payload["dff"]))
         recs_html = "".join(f"<li>{item}</li>" for item in recs)
-        chart_json = self._sn_chart_json()
+        chart = ""
+        if self.payload["sn_curve"] is not None:
+            chart = _CHART_TEMPLATE.format(chart_json=self._sn_chart_json())
         html = _HTML_TEMPLATE.format(
             title=self.title,
             standard=self.standard,
@@ -435,7 +457,7 @@ class DesignCodeReport:
             damage_table=self._damage_table_html(),
             recommendations=f"<ul>{recs_html}</ul>",
             references=self._references_html(),
-            chart_json=chart_json,
+            chart=chart,
         )
         if output_path:
             Path(output_path).write_text(html, encoding="utf-8")
@@ -452,12 +474,22 @@ def generate_design_code_report(
     report = DesignCodeReport(standard=standard, result=result, **kwargs)
     return report.generate(output_path=output_path)
 
+
+_CHART_TEMPLATE = """<h2>Interactive S-N Chart</h2>
+  <div class=\"panel\"><div id=\"sn-chart\" style=\"height:430px;\"></div></div>
+
+  <script src=\"https://cdn.plot.ly/plotly-2.27.0.min.js\"></script>
+  <script>
+    const chart = {chart_json};
+    Plotly.newPlot('sn-chart', chart.data, chart.layout, {{responsive: true}});
+  </script>
+"""
+
 _HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang=\"en\">
 <head>
   <meta charset=\"UTF-8\" />
   <title>{title}</title>
-  <script src=\"https://cdn.plot.ly/plotly-2.27.0.min.js\"></script>
   <style>
     body {{ font-family: Arial, sans-serif; margin: 24px; color: #1f2937; background: #f6f8fb; }}
     h1 {{ color: #0f2744; margin-bottom: 4px; }}
@@ -489,8 +521,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
   <h2>Damage Calculation Methodology</h2>
   <div class=\"panel\">Palmgren-Miner linear accumulation is applied as D = Σ(ni/Ni), where ni is applied cycles and Ni is allowable cycles from the selected S-N curve.</div>
 
-  <h2>Interactive S-N Chart</h2>
-  <div class=\"panel\"><div id=\"sn-chart\" style=\"height:430px;\"></div></div>
+  {chart}
 
   <h2>Damage Breakdown</h2>
   {damage_table}
@@ -504,9 +535,6 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
   <h2>References</h2>
   <div class=\"panel\">{references}</div>
 
-  <script>
-    Plotly.newPlot('sn-chart', {chart_json}.data, {chart_json}.layout, {{responsive: true}});
-  </script>
 </body>
 </html>
 """

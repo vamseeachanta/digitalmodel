@@ -237,3 +237,60 @@ def test_grouped_counts_keep_full_width(curve, method, expected, dtype):
     report = DesignCodeReport("DNV", dict(result, sn_curve=curve)).generate()
     assert "<strong>FAIL</strong>" in report
     assert "<strong>PASS</strong>" not in report
+
+
+@pytest.mark.parametrize("parameters", [{}, {"A": 1e12}, {"m": np.int32(3)}])
+def test_missing_curve_has_no_parameters_or_chart(parameters):
+    report = DesignCodeReport("DNV", {
+        "curve_class": "F3", "environment": "Seawater + CP",
+        "histogram": [{"range": 100, "count": np.int32(150000)}],
+        "damage_contributions": None, **parameters,
+    })
+    html = report.generate()
+    assert "<strong>NOT EVALUATED</strong>" in html
+    assert "log(A)" not in html
+    assert "sn-chart" not in html
+    assert "Plotly.newPlot" not in html
+    assert report.payload["sn_curve"] is None
+    assert json.loads(report._sn_chart_json()) is None
+
+
+@pytest.mark.parametrize("column", ["range", "count"])
+def test_missing_histogram_column_does_not_establish_a_curve(column):
+    report = DesignCodeReport("DNV", {
+        "histogram": pd.DataFrame({column: [np.int32(100)]}), "total_damage": 1.2,
+    })
+    html = report.generate()
+    assert "<strong>FAIL</strong>" in html
+    assert "log(A)" not in html
+    assert "Plotly.newPlot" not in html
+
+
+def test_infinite_life_bins_have_no_operating_point():
+    report = DesignCodeReport("DNV", {
+        "sn_curve": PowerLawSNCurve("synthetic", 1e12, 3, fatigue_limit=100),
+        "histogram": [{"range": s, "count": 1} for s in (99, 100)],
+        "damage_contributions": None,
+    })
+    chart = json.loads(report._sn_chart_json())
+    assert [trace["mode"] for trace in chart["data"]] == ["lines"]
+    assert "Operating Point Cloud" not in chart["layout"]["title"]
+
+
+def test_finite_life_markers_keep_their_ranges_and_counts():
+    # Effective ranges are 100, 101, 99 and 200 MPa. Of these only 101
+    # and 200 have finite N. Sizes are 8 + 16 * count / max(plotted counts).
+    report = DesignCodeReport("DNV", {
+        "A": 1e12, "m": np.int32(3), "fatigue_limit": 100, "scf": np.int32(2),
+        "histogram": pd.DataFrame({
+            "range": [50, 50.5, 49.5, 100],
+            "count": np.array([100, 1, 50, 4], dtype=np.int32),
+        }),
+        "damage_contributions": None,
+    })
+    chart = json.loads(report._sn_chart_json())
+    points = chart["data"][1]
+    assert points["x"] == pytest.approx([1e12 / 101**3, 125000])
+    assert points["y"] == [101, 200]
+    assert points["marker"]["size"] == [12, 24]
+    assert "log(A)" in report.generate()
