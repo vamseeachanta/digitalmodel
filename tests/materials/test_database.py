@@ -88,8 +88,9 @@ def test_provenance_pins_the_repository_source(database):
         assert provenance.original_source_terms == "not re-verified in this job"
 
 
-# The PR #2741 merge: the revision the pack's line locators were last anchored
-# at. Historical evidence only; it does not identify the current grade source.
+# The PR #2741 merge: the revision of the pack's tagged historical locators
+# (issue #6120). Historical evidence only; it does not identify the current
+# grade source.
 _HISTORICAL_LOCATOR_ANCHOR = "b4c10284fa7d28398e6fa02c262c219c0fec8fef"
 _UNPINNED_FORBIDDEN_CLAIMS = (
     r"shipped records assign",
@@ -480,18 +481,30 @@ def test_key_lookup_does_not_reenter_grade_reconciliation(database, monkeypatch)
     assert database[record.key] is record
 
 
-def _assert_pack_citations_resolve(revision):
-    """Every pack locator must name a nonempty range in the given Git tree.
+# Pack locators: [path:Lx-Ly] resolves at the assigned revision, and
+# [path@<hash>:Lx-Ly] is a historical locator at the PR #2741 merge, kept
+# where the cited text no longer exists at the assigned revision (issue #6120).
+_PACK_CITATION = re.compile(r"\[([^\]\s@]+)(?:@([a-f0-9]{40}))?:L(\d+)-L(\d+)\]")
 
-    Expected bounds come from Git's source text, independently of the loader.
-    This checks resolution; engineering meaning still requires document review.
-    """
+
+def _pack_citations():
     root = Path(__file__).resolve().parents[2]
     pack = (root / "src/digitalmodel/materials/docs/agent-pack.md").read_text(
         encoding="utf-8"
     )
-    citations = re.findall(r"\[([^\]\s]+):L(\d+)-L(\d+)\]", pack)
+    citations = _PACK_CITATION.findall(pack)
     assert citations, "the pack must retain its source locators"
+    # Every bracketed L-range must parse; none may escape the pattern above.
+    assert len(citations) == len(re.findall(r":L\d+-L\d+\]", pack))
+    return root, citations
+
+
+def _assert_citations_resolve(root, revision, citations):
+    """Every locator must name a nonempty range in the given Git tree.
+
+    Expected bounds come from Git's source text, independently of the loader.
+    This checks resolution; engineering meaning still requires document review.
+    """
     sources = {}
     for path, first, last in citations:
         if path not in sources:
@@ -504,19 +517,44 @@ def _assert_pack_citations_resolve(revision):
 
 
 def test_pack_line_citations_resolve_at_assigned_revision(database):
-    """Issue #2778: locators resolve at the assigned revision (pending if unpinned)."""
+    """Issue #6120: untagged locators resolve at the assigned revision."""
     revision = database.lookup("X52").provenance.repository_revision
     _require_assigned_revision(revision)
-    _assert_pack_citations_resolve(revision)
+    root, citations = _pack_citations()
+    _assert_citations_resolve(
+        root, revision, [(p, a, b) for p, tag, a, b in citations if not tag])
 
 
-def test_pack_line_citations_resolve_at_historical_anchor():
-    """Historical locator check only: the PR #2741 merge, not the current source.
+def test_pack_historical_citations_resolve_at_the_pr_2741_merge():
+    """Issue #6120: tagged locators name only the PR #2741 merge and resolve there."""
+    root, citations = _pack_citations()
+    historical = [(p, a, b) for p, tag, a, b in citations if tag]
+    assert historical, "fixed defects keep their historical evidence"
+    assert {tag for _, tag, _, _ in citations if tag} == {_HISTORICAL_LOCATOR_ANCHOR}
+    _assert_citations_resolve(root, _HISTORICAL_LOCATOR_ANCHOR, historical)
 
-    The pack's locators were anchored there; this keeps them readable until
-    they are re-anchored at the assigned revision (issue #6120).
-    """
-    _assert_pack_citations_resolve(_HISTORICAL_LOCATOR_ANCHOR)
+
+# Spot checks that re-anchored locators name the symbol their pack row cites,
+# read from Git at the assigned revision (issue #6120).
+@pytest.mark.parametrize("path, first, last, needle", [
+    ("src/digitalmodel/materials/grades.py", 195, 242, "def _en(name: str)"),
+    ("src/digitalmodel/materials/grades.py", 132, 148, "def _duplex("),
+    ("src/digitalmodel/materials/grades.py", 262, 299, "def get(name: str)"),
+    ("src/digitalmodel/materials/grades.py", 446, 500,
+     "def legacy_pipeline_material_library_mpa("),
+    ("src/digitalmodel/materials/line_pipe.py", 412, 463, "def line_pipe("),
+    ("src/digitalmodel/materials/line_pipe.py", 356, 364, "def available_schedules("),
+    ("src/digitalmodel/materials/line_pipe.py", 186, 266, "def __post_init__("),
+    ("tests/materials/test_grade_matrix.py", 25, 67,
+     "def test_api_5l_published_values("),
+])
+def test_reanchored_locator_names_its_symbol(database, path, first, last, needle):
+    revision = database.lookup("X52").provenance.repository_revision
+    _require_assigned_revision(revision)
+    root, citations = _pack_citations()
+    assert (path, "", str(first), str(last)) in citations
+    text = legacy_evidence.read_evidence(root, revision, path).decode("utf-8")
+    assert needle in "\n".join(text.splitlines()[first - 1:last])
 
 
 def test_materials_ci_checkout_includes_pinned_history():
