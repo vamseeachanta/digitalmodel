@@ -58,7 +58,9 @@ reflection and zero layer values. Revision AF refuses Decimal and
 out-of-range pile layer values in `axial_capacity`, naming the layer, and caps alpha for a subnormal
 Su (#9586). Revision AG refuses an F3 layer given as a dict or set and
 names the F8 layer when `sand_parameters` is empty, incomplete or not a
-mapping (a missing set was already named in AF). Computed
+mapping (a missing set was already named in AF). Revision AH checks both
+sides of the scour boundaries and distinguishes classified dense sand from
+layers subject to the liquefaction triggering check. Computed pile
 capacities are unchanged. The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:

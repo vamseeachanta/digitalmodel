@@ -163,5 +163,10 @@
     "change": "F3 now requires an ordered sequence or a 1-D array of thickness, Su and effective vertical stress. This prevents a dict's keys or a set's iteration order from supplying soil values. F8 now names the 1-based layer when sand_parameters is empty, incomplete or not a mapping (a bare TypeError before); a missing set was already named in AF. Computed capacities are unchanged.",
     "date": "2026-12-30",
     "revision": "AG"
+  },
+  {
+    "change": "One combined geotechnical change replaces #6087, #6171, #6690, #6704, #6904, #7931, #8270, #8577, #9131, #9200, #9431 and #9652. Liquefaction screening rejects durations, uses the original depth and blow count to select each equation before rounding, and excludes clean sand with corrected blow count at least 30 from triggering. The scour comparison samples both sides of the rounding tolerance at current ratios 0.4 and 0.7. The CPT pages and the seven sand flags are corrected. Computed pile capacities of the report are unchanged.",
+    "date": "2026-12-31",
+    "revision": "AH"
   }
 ]
