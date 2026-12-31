@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 _FORCE_UNIT = re.compile(
     r"\b(?:(?:da|[a-zA-Zµμ])?N"
     r"|(?i:kpf|k?lb[fs]?|kip[fs]?|kgf|tef|tf|ozf|dyn|dyne|poundal|kp|kilopond"
-    r"|tonnes?|(?:pound|ton|kilogram)s?[ -]force|(?:kilo|mega)?newtons?))\b"
+    r"|ton(?:ne)?s?|(?:pound|kilogram)s?[ -]force|(?:mega)?newtons?))\b"
     r"(?:\s*[/·*^]\s*\w+)?"
 )
 
@@ -186,9 +186,10 @@ class ProductionDataHandler:
 
         Supply nonblank directory names without NUL characters and a Boolean
         sampling flag. Time and tension samples must be finite real numbers.
-        Location and component descriptions may accompany kN. Reject other
-        force declarations, including bare tonne and tonnes. Legacy headers
-        assume kN unless a bracketed single token leaves the unit ambiguous.
+        Accept the symbol kN or the case-insensitive words kilonewton and
+        kilonewtons. Location and component descriptions may accompany the
+        unit. Reject other force labels, including ton, tonne and their plurals.
+        Legacy headers assume kN unless a single bracketed token is ambiguous.
         """
         for name, value in (("config_name", config_name), ("ref_dir", ref_dir)):
             if not isinstance(value, str) or not value.strip() or "\0" in value:
@@ -231,9 +232,9 @@ class ProductionDataHandler:
             logger.error(f"Error loading {file_path}: {e}")
             return np.array([]), np.array([])
 
-        # Scan inside location descriptions too. A kN label elsewhere in
-        # the header cannot override a conflicting force declaration.
-        header = tension_col.replace("_", " ")
+        # Normalize only the spelled-out unit. Keep symbols case-sensitive
+        # and scan the whole header for conflicts and compound units.
+        header = re.sub(r"(?i)\bkilonewtons?\b", "kN", tension_col.replace("_", " "))
         units = _FORCE_UNIT.findall(header)
         # Without a force declaration, a lone symbol such as (unknown)
         # could be an unsupported unit. With kN, other labels describe the load.

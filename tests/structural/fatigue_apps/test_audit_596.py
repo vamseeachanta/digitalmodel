@@ -109,8 +109,12 @@ def test_us_force_units_are_not_kn(processors, tmp_path, header):
         processors[0].process_fatigue_condition("cfg", CASE, np.int32(1))
 
 
-@pytest.mark.parametrize("label", ["tonne", "tonnes", "TONNES (kN)"])
-def test_bare_tonne_labels_are_not_kn(processors, tmp_path, label):
+@pytest.mark.parametrize("label", [
+    "tonne", "tonnes", "TONNES (kN)", "ton", "tons", "[metric tons]",
+    "(metric ton)", "short tons", "long ton", "METRIC_TONS (kN)",
+    "(kilonewtons) [metric tons]", "(kiloNewtons) (MN)", "kilonewtons/m",
+])
+def test_incompatible_tension_labels_are_not_kn(processors, tmp_path, label):
     path = tmp_path / "cfg/wind_0deg/Strut1.csv"
     path.write_text(f"Time (s),Vessel End Effective Tension {label}\n0,0\n0.1,10\n0.2,0\n")
     with pytest.raises(ValueError, match="kN"):
@@ -129,6 +133,10 @@ def test_bare_tonne_labels_are_not_kn(processors, tmp_path, label):
     "Vessel End Effective Tension (kN) (Midships)",
     "Vessel End Effective Tension (Fwd) (kN)",
     "Vessel End Effective Tension (kN) (Strut 1)",
+    "Vessel End Effective Tension (kilonewton)",
+    "Vessel End Effective Tension (kilonewtons)",
+    "Vessel End Effective Tension (kiloNewtons)",
+    "Vessel End Effective Tension (Forward) [KILONEWTON]",
 ])
 def test_valid_csv_one_cycle(processors, tmp_path, header):
     path = tmp_path / "cfg/wind_0deg/Strut1.csv"
