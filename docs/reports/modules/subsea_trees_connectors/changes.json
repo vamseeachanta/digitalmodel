@@ -35,7 +35,7 @@
     "revision": "G"
   },
   {
-    "change": "Pin the reviewed sources to e1763010 on main. Package bytes and worked results are unchanged.",
+    "change": "Require qualified X and Y pressure limits and include ambient exposure. Correct unsigned margins and critical onset.",
     "date": "2026-12-30",
     "revision": "H"
   }

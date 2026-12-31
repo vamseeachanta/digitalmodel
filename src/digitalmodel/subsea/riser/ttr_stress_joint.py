@@ -269,7 +269,7 @@ def screen_ttr_tapered_stress_joint(
     the bore is the riser bore throughout. The submerged weight of the joint
     enters the total weight, the tension factor and ``T(z)``. ``joint_*`` arrays
     sample the joint at ``n_joint_points`` equally spaced sections from the
-    wellhead to the joint top.
+    wellhead to the joint top. Peaks use the solver grid and both joint ends.
 
     With ``top_internal_pressure_pa`` (gauge, at the riser top; the water
     surface is taken at the riser top, consistent with the submerged weight
@@ -346,7 +346,7 @@ def screen_ttr_tapered_stress_joint(
     if inner_strings is None or isinstance(inner_strings, (str, bytes)):
         raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got {inner_strings!r}")
     pairs = validate.finite_values("inner_strings", inner_strings)
-    if pairs.size and (pairs.ndim != 2 or pairs.shape[1] != 2):
+    if pairs.shape != (0,) and (pairs.ndim != 2 or pairs.shape[1] != 2):
         raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
     if (pairs <= 0).any():
         raise ValueError("inner_strings OD and wall must be finite and positive")
@@ -427,13 +427,26 @@ def screen_ttr_tapered_stress_joint(
     z, y, moment, angle_upper = _solve(L, X, w, 2 * n, ei_of, tension_of)
     base_moment = float((4.0 * moment[0] - m_coarse[0]) / 3.0)
 
-    joint_z = np.linspace(0.0, lj, int(n_joint_points))
+    output_z = np.linspace(0.0, lj, n_joint_points)
+    grid = np.append(z[z < lj], lj)
+    joint_z = np.union1d(grid, output_z)
+    internal = np.searchsorted(joint_z, grid)
+    output = np.searchsorted(joint_z, output_z)
+
+    def peak(values):
+        return internal[np.argmax(values[internal])]
+
+    def samples(values):
+        result = values[output]
+        result.flags.writeable = False
+        return result
+
     joint_od = od_of(joint_z)
     joint_m = np.interp(joint_z, z, moment)
     joint_m[0] = base_moment
     joint_i = math.pi / 64.0 * (joint_od**4 - bore**4)
     joint_s = joint_m * (joint_od / 2.0) / joint_i
-    k = int(np.argmax(np.abs(joint_s)))
+    k = peak(np.abs(joint_s))
     above = z > lj
     riser_s = moment[above] * (outer_diameter_m / 2.0) / (math.pi / 64.0 * (outer_diameter_m**4 - bore**4))
     kr = int(np.argmax(np.abs(riser_s)))
@@ -447,7 +460,7 @@ def screen_ttr_tapered_stress_joint(
         s_a = t_tw / (math.pi / 4.0 * (joint_od**2 - bore**2))
         s_c = s_a + np.abs(joint_s)  # tension-side fibre
         s_cc = s_a - np.abs(joint_s)  # compression-side fibre
-        kc = int(np.argmax(np.maximum(np.abs(s_c), np.abs(s_cc))))
+        kc = peak(np.maximum(np.abs(s_c), np.abs(s_cc)))
         peak_signed = float(s_c[kc]) if abs(s_c[kc]) >= abs(s_cc[kc]) else float(s_cc[kc])
         ri, ro = bore / 2.0, joint_od / 2.0
         span = ro**2 - ri**2
@@ -461,7 +474,7 @@ def screen_ttr_tapered_stress_joint(
             for sign in (1.0, -1.0):
                 ax = s_a + sign * m_over_i * r_wall
                 vm = np.maximum(vm, np.sqrt(0.5 * ((ax - hoop) ** 2 + (hoop - radial) ** 2 + (radial - ax) ** 2)))
-        kv = int(np.argmax(vm))
+        kv = peak(vm)
         extra = {}
         if allowable_stress_pa is not None:
             demand = vm.copy()
@@ -480,38 +493,35 @@ def screen_ttr_tapered_stress_joint(
                     demand[k_end] = max(demand[k_end], best)
                 end_vm = (end_vm[0], end_vm[1])
             util = demand / float(allowable_stress_pa)
-            ku = int(np.argmax(util))
-            util.flags.writeable = False
+            ku = peak(util)
             extra = dict(
                 allowable_stress_pa=float(allowable_stress_pa),
                 joint_end_stress_concentration_factors=scf,
                 joint_end_von_mises_stress_pa=end_vm,
-                joint_von_mises_utilisation=util,
+                joint_von_mises_utilisation=samples(util),
                 peak_joint_von_mises_utilisation=float(util[ku]),
                 peak_joint_von_mises_utilisation_location_m=float(joint_z[ku]),
                 not_established=TAPERED_JOINT_UTILISATION_NOT_ESTABLISHED,
             )
-        for arr in (t_tw, s_a, s_c, s_cc, hoop_in, hoop_out, rad_in, rad_out, vm):
-            arr.flags.writeable = False
         axial = dict(
-            joint_true_wall_tension_n=t_tw,
-            joint_axial_stress_pa=s_a,
-            joint_combined_axial_stress_pa=s_c,
+            joint_true_wall_tension_n=samples(t_tw),
+            joint_axial_stress_pa=samples(s_a),
+            joint_combined_axial_stress_pa=samples(s_c),
             peak_joint_combined_axial_stress_pa=abs(peak_signed),
             peak_joint_combined_axial_stress_location_m=float(joint_z[kc]),
-            joint_compression_side_axial_stress_pa=s_cc,
+            joint_compression_side_axial_stress_pa=samples(s_cc),
             peak_joint_combined_axial_stress_signed_pa=peak_signed,
-            joint_hoop_stress_inner_pa=hoop_in,
-            joint_hoop_stress_outer_pa=hoop_out,
-            joint_radial_stress_inner_pa=rad_in,
-            joint_radial_stress_outer_pa=rad_out,
-            joint_von_mises_stress_pa=vm,
+            joint_hoop_stress_inner_pa=samples(hoop_in),
+            joint_hoop_stress_outer_pa=samples(hoop_out),
+            joint_radial_stress_inner_pa=samples(rad_in),
+            joint_radial_stress_outer_pa=samples(rad_out),
+            joint_von_mises_stress_pa=samples(vm),
             peak_joint_von_mises_stress_pa=float(vm[kv]),
             peak_joint_von_mises_stress_location_m=float(joint_z[kv]),
             not_established=TAPERED_JOINT_PRESSURE_NOT_ESTABLISHED,
         )
         axial.update(extra)
-    for arr in (z, y, moment, joint_z, joint_od, joint_m, joint_s):
+    for arr in (z, y, moment, output_z):
         arr.flags.writeable = False
     return TTRTaperedJointResult(
         submerged_weight_n_per_m=w_r,
@@ -528,10 +538,10 @@ def screen_ttr_tapered_stress_joint(
         effective_tension_n=tension_of(z),
         base_moment_nm=base_moment,
         angle_upper_rad=float(angle_upper),
-        joint_z_m=joint_z,
-        joint_outer_diameter_m=joint_od,
-        joint_bending_moment_nm=joint_m,
-        joint_bending_stress_pa=joint_s,
+        joint_z_m=output_z,
+        joint_outer_diameter_m=samples(joint_od),
+        joint_bending_moment_nm=samples(joint_m),
+        joint_bending_stress_pa=samples(joint_s),
         peak_joint_bending_stress_pa=float(abs(joint_s[k])),
         peak_joint_bending_stress_location_m=float(joint_z[k]),
         peak_riser_bending_stress_pa=float(abs(riser_s[kr])),

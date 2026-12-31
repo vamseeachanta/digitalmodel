@@ -39,6 +39,21 @@ def test_naval_roll_limit_is_doubled_rms_and_names_source(tmp_path):
         "axis": "roll", "value": 4.0, "unit": "deg", "statistic": "rms"}
 
 
+def test_duplicate_motion_names_cannot_overwrite_limit_sources(tmp_path):
+    cfg = _cfg(tmp_path, {"name": "bridge", "limit": "vertical_acceleration", "unit": "g"}, NAVAL)
+    dofs = cfg["vessel_seakeeping"]["dofs"]
+    dofs.append({**dofs[0], "name": " bridge ", "limit": "lateral_acceleration"})
+    with pytest.raises(ValueError, match="duplicate.*bridge"):
+        router(cfg)
+
+    dofs[1]["name"] = "lateral"
+    result = router(cfg)["vessel_seakeeping"]
+    # Naval vessel, Table 7. Both RMS sources survive with distinct names.
+    sources = result["motion_limits"]["dofs"]
+    assert [sources[name]["value"] for name in ("bridge", "lateral")] == [0.2, 0.1]
+    assert [dof["criterion"] for dof in result["dofs"]] == [0.4, 0.2]
+
+
 def test_single_limit_sets_joint_verdict_at_and_above_threshold(tmp_path):
     # With Hs = 2 m, a constant roll RAO gives its own value in degrees.
     cfg = _cfg(tmp_path, {"limit": "roll", "rao_amplitude": [8.0] * 4}, NAVAL)

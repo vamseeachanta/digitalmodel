@@ -36,9 +36,6 @@ CHANGES = [{
 }, {
     "revision": "G", "date": "2026-12-30",
     "change": "Check the resolution of the reflected peak independently of the rating. Scalar report values are unchanged.",
-}, {
-    "revision": "H", "date": "2026-12-30",
-    "change": "Pin the reviewed sources to e1763010 on main. Package bytes and worked results are unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
