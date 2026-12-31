@@ -33,9 +33,7 @@ CHANGES = [{"revision": "A", "date": "2026-10-28", "change":
            {"revision": "C", "date": "2026-12-26", "change":
             "Rebinds the reviewed source revision to main commit 5751a9c1 (the merge of #5456), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes."},
            {"revision": "D", "date": "2026-12-27", "change":
-            "Show tip displacement to two decimals and correct the conversion and input limits."},
-           {"revision": "E", "date": "2026-12-29", "change":
-            "Bind revision D to the squash merge of #9261 on main (4ee63711). The reviewed package and worked values are unchanged."}]
+            "Show tip displacement to two decimals and correct the conversion and input limits."}]
 INPUTS = {
     # Synthetic assumptions: WORKED input table and FRAME_TEST TestCantileverBeam.
     "drag": {"chute_diameter_ft": 5.0, "cd": 1.1, "cx": 1.25, "rho": 0.0023,

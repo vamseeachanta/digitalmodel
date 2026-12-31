@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_mooring_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/mooring_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "24637c960f2744db2c7274fac1ca80f0f032784b"
+REVISION = "fcba79c8563fac883084e2cec94f98845159c08c"
 
 # Synthetic fixture [H]. g = 9.81 m/s2 is the documented implementation
 # convention, so w = 100 * 9.81 / 1000 = 0.981 kN/m and a = 981 / w = 1000 m.
@@ -172,10 +172,43 @@ def test_reviewed_revision_is_reachable_and_holds_package_sources():
     revision = manifest["reviewed_source_revision"]
     ancestor = subprocess.run([*git, "merge-base", "--is-ancestor", revision, "HEAD"])
     assert ancestor.returncode == 0, f"{revision} is not an ancestor of HEAD"
-    for path, digest in manifest["sources"].items():
-        if path.startswith("src/"):
-            content = subprocess.check_output([*git, "show", f"{revision}:{path}"])
-            assert hashlib.sha256(content).hexdigest() == digest, path
+    check_reviewed_baseline(git, manifest)
+
+
+def check_reviewed_baseline(git, manifest):
+    """The pin holds every reviewed digest; each later change or new file is declared."""
+    revision = manifest["reviewed_source_revision"]
+    reviewed = manifest["reviewed_sources"]
+    package = {path for path in manifest["sources"] if path.startswith("src/")}
+    assert set(reviewed) | set(manifest["added_since_review"]) == package
+    assert not set(reviewed) & set(manifest["added_since_review"])
+    for path, digest in reviewed.items():
+        content = subprocess.check_output([*git, "show", f"{revision}:{path}"])
+        assert hashlib.sha256(content).hexdigest() == digest, path
+    for path in manifest["added_since_review"]:
+        absent = subprocess.run([*git, "cat-file", "-e", f"{revision}:{path}"], capture_output=True)
+        assert absent.returncode != 0, f"{path} exists at {revision}; bind its reviewed digest"
+    changed = sorted(path for path in reviewed if manifest["sources"][path] != reviewed[path])
+    assert changed == manifest["changed_since_review"], "changed_since_review is incomplete"
+
+
+def test_reviewed_baseline_refuses_an_undeclared_change():
+    git = ["git", "-C", str(ROOT)]
+    if subprocess.check_output([*git, "rev-parse", "--is-shallow-repository"]).strip() == b"true":
+        pytest.skip("shallow checkout cannot prove the reviewed bytes")
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    models = "src/digitalmodel/subsea/mooring_analysis/models.py"
+    cautions = "src/digitalmodel/common/safety_cautions.py"
+    assert manifest["changed_since_review"] == [models]
+    assert manifest["added_since_review"] == [cautions]
+    check_reviewed_baseline(git, manifest)
+    with pytest.raises(AssertionError, match="changed_since_review"):
+        check_reviewed_baseline(git, {**manifest, "changed_since_review": []})
+    forged = {**manifest, "reviewed_sources": {**manifest["reviewed_sources"], models: manifest["sources"][models]}}
+    with pytest.raises(AssertionError):
+        check_reviewed_baseline(git, forged)
+    with pytest.raises(AssertionError):
+        check_reviewed_baseline(git, {**manifest, "added_since_review": []})
 
 
 @pytest.mark.parametrize("factor", [2, -1])

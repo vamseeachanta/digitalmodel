@@ -35,9 +35,7 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             {"revision": "F", "date": "2026-12-26", "change":
              "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged."},
            {"revision": "G", "date": "2026-12-30", "change":
-            "Record the two-surface connector stress envelope, seal inputs, welded-bore end-cap thrust and optional bend radius check."},
-           {"revision": "H", "date": "2026-12-30", "change":
-            "Bind the reviewed package and shared limit checks to the squash of #9124 on main. The worked results are unchanged."}]
+            "Record the two-surface connector stress envelope, seal inputs, welded-bore end-cap thrust and optional bend radius check."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {
@@ -334,8 +332,6 @@ Production flow is <strong>{h['production_rate_m3_s']:.5f} m³/s</strong> agains
 <li><a href="https://github.com/vamseeachanta/digitalmodel/issues/3342">Module-report scope and outstanding qualification work</a>.</li></ul>
 <details><summary>SHA-256 source evidence</summary><ul>{digests}</ul></details>
 <p><a href="results.json">Unrounded calculation data</a> · <a href="changes.json">Revision history</a> · <a href="manifest.json">Delivery manifest</a> · <a href="README.md">Rebuild command</a></p>
-<h3>Continual improvement</h3>
-<p>Check combined connector stresses against independent worked examples for both bending directions.</p>
 <script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script>
 </main></body></html>

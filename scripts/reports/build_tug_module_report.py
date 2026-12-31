@@ -6,6 +6,8 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run on synthetic inputs; no licensed text is used.
 """
+import hashlib
+import json
 import math
 from pathlib import Path
 import sys
@@ -14,7 +16,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/tug"
-REVIEWED_REVISION = "e8eca8ae70d94fd157fe63925f299274a496ef51"
+REVIEWED_REVISION = "eee3303b5df22070a0ffaf14a3811e2c7f11628f"
+# Package digests at REVIEWED_REVISION. A file whose current bytes differ is
+# listed under changed_since_review in the manifest.
+REVIEWED_SOURCES = {
+    "src/digitalmodel/tug/__init__.py":
+        "ffccd7a1ecd7cad4921402526fda74a76b161f6c4cc152f6efa0590630418ae6",
+    "src/digitalmodel/tug/_inputs.py":
+        "8dc20e6490ebe12c1f1c16943b8b666e51f6bc0e11fecf854f04d8728a3824a0",
+    "src/digitalmodel/tug/bollard_pull.py":
+        "cffb7e7c952d0dc61777bb53fcb3ed356bd21b977f28fd047c21ba5d5cf6942a",
+    "src/digitalmodel/tug/constants.py":
+        "0e703efb289125d53ade9f9c454928204bc31b83b50746676d5d1b182997dfe0",
+    "src/digitalmodel/tug/fendering.py":
+        "c8484a3e308d891179cbf2461b259a40debc2c867639d7ad870729bc01809415",
+    "src/digitalmodel/tug/towline.py":
+        "536222b7330157764acfd55e037498daf2df21b0c72ec4f0f00104faa7785365",
+}
 MODULES = ("__init__", "_inputs", "constants", "bollard_pull", "towline", "fendering")
 SPEC = kit.ReportSpec(
     slug="tug",
@@ -25,7 +43,7 @@ SPEC = kit.ReportSpec(
     reviewed_revision=REVIEWED_REVISION,
     builder="scripts/reports/build_tug_module_report.py",
     report_test="tests/reporting/test_tug_module_report.py",
-    sources=[f"{PACKAGE}/{name}.py" for name in MODULES] + ["src/digitalmodel/common/safety_cautions.py"],
+    sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7113: public API inventory of the bollard pull, "
               "towline and fendering core, a synthetic worked example checked against hand "
@@ -46,8 +64,10 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit eee3303b (the squash merge "
               "of #8831), which holds the bound source bytes. The earlier revision b36466aa is "
               "not a commit of main (#8950). No reported value changes."},
-             {"revision": "F", "date": "2026-12-27", "change":
+             {"revision": "F", "date": "2026-12-30", "change":
               "The towline result adds a sourced caution about securing shackle pins. "
+              "The reviewed revision stays eee3303b; towline.py changed after it and the "
+              "manifest lists it under changed_since_review with its reviewed digest. "
               "The worked loads and strength checks are unchanged."}],
     readme_intro=("inventories the bollard pull, towline and fendering API of\n"
                   "`src/digitalmodel/tug`, works one synthetic example against independent\n"
@@ -146,7 +166,7 @@ def sections(data):
     ])
     return [
         f"<p>The bollard pull, towline and fendering functions of <code>tug</code> reproduce independent hand values for every number in this report: a 3000 kW ASD tug gives {bp['ahead_t']:.3f} t ahead [H1], the DNV 2020 utility factor at that pull is {tl['dnv_factor']:.3f} and the required towline MBL {tl['dnv_required_mbl_t']:.3f} t [H4], and a 10 000 t vessel at 0.2 m/s needs {berth['energy_kj']:.3f} kJ of fender energy [H6]. The code review found one defect class, fixed here (F1, section 8): <code>bollard_pull</code> and <code>escort_force</code> accepted NaN, inf and booleans, so a NaN power returned a NaN pull and a NaN speed an escort force flagged as exceeding the bollard pull. Open findings F2 and F3 change no value.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package supports tug selection and towing safety: bollard pull from installed power, escort forces, the pull to hold a tow, towline MBL by class rule, snap-back energy, fender height and berthing energy. Report scope is the core in the table below; <code>stability_girting</code>, <code>jackup_wet_tow</code> and <code>emissions</code> are not exercised here and are listed in the module knowledge pack.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. Files changed since that review: {changed_text()}. The package supports tug selection and towing safety: bollard pull from installed power, escort forces, the pull to hold a tow, towline MBL by class rule, snap-back energy, fender height and berthing energy. Report scope is the core in the table below; <code>stability_girting</code>, <code>jackup_wet_tow</code> and <code>emissions</code> are not exercised here and are listed in the module knowledge pack.</p>{inventory}",
         "<p>All inputs are synthetic and chosen so every result is a short closed form.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Tug", "3000 kW, ASD (factor 0.0145 t/kW, astern 0.95, transverse 1.00 from constants)", "Synthetic power; module constants"),
@@ -180,10 +200,49 @@ def sections(data):
     ]
 
 
+def changed_since_review():
+    """Package files whose current bytes differ from REVIEWED_REVISION."""
+    return sorted(path for path, digest in REVIEWED_SOURCES.items() if hashlib.sha256((kit.ROOT / path).read_bytes()).hexdigest() != digest)
+
+
+def changed_text():
+    changed = changed_since_review()
+    return ", ".join(f"<code>{path}</code>" for path in changed) if changed else "none"
+
+
+def check_reviewed_revision(manifest):
+    """The pin holds the reviewed digests and every other difference is declared.
+
+    Raises AssertionError on a mismatch; LookupError only when a shallow
+    checkout lacks the commit, so callers may skip, not pass.
+    """
+    revision = manifest["reviewed_source_revision"]
+    assert revision == SPEC.reviewed_revision, "manifest revision differs from the builder"
+    assert kit.FULL_SHA.fullmatch(revision), revision
+    if kit._git("cat-file", "-e", f"{revision}^{{commit}}").returncode:
+        if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+            raise LookupError(f"{revision} is not in this shallow checkout")
+        raise AssertionError(f"reviewed revision {revision} is not a commit of this repository")
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(SPEC.sources) == set(REVIEWED_SOURCES), "review must cover every package source"
+    for path, digest in reviewed.items():
+        assert digest == REVIEWED_SOURCES[path], path
+        shown = kit._git("show", f"{revision}:{path}")
+        assert shown.returncode == 0, f"{path} does not exist at {revision}"
+        assert hashlib.sha256(shown.stdout).hexdigest() == digest, f"{path} at {revision} differs from the reviewed digest"
+    changed = sorted(path for path in reviewed if manifest["sources"][path] != reviewed[path])
+    assert changed == manifest["changed_since_review"], "changed_since_review is incomplete"
+
+
 def build(scratch, output_dir):
-    """Write the five deliverables."""
+    """Write the five deliverables and record the reviewed baseline."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["reviewed_sources"] = dict(REVIEWED_SOURCES)
+    manifest["changed_since_review"] = changed_since_review()
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

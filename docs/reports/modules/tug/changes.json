@@ -25,8 +25,8 @@
     "revision": "E"
   },
   {
-    "change": "The towline result adds a sourced caution about securing shackle pins. The worked loads and strength checks are unchanged.",
-    "date": "2026-12-27",
+    "change": "The towline result adds a sourced caution about securing shackle pins. The reviewed revision stays eee3303b; towline.py changed after it and the manifest lists it under changed_since_review with its reviewed digest. The worked loads and strength checks are unchanged.",
+    "date": "2026-12-30",
     "revision": "F"
   }
 ]

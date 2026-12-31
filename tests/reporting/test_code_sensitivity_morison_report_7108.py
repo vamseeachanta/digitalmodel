@@ -145,12 +145,12 @@ def test_report_shows_revision_g():
     assert "5.6 Morison base shear" in text and "Table 18." in text
 
 
-def test_towline_caution_follows_morison_precision_and_worked_examples():
+def test_towline_caution_follows_lift_point_assumptions():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     subjects = {
         "I": "plate_buckling", "J": "viv", "K": "corroded_pipe", "L": "S460",
         "M": "mooring_line_fatigue", "N": "Cap chi", "O": "Morison shears",
-        "P": "shackle pin caution",
+        "P": "3 t minimum", "Q": "shackle pin caution",
     }
     revisions = [row for row in changes if row["revision"] in subjects]
     assert [row["revision"] for row in revisions] == list(subjects)

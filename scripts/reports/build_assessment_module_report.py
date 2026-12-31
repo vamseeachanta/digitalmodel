@@ -39,9 +39,7 @@ SPEC = kit.ReportSpec(
               "Audit 011 preserves threshold equality at supplied knots and after scaling. "
               "The eight hand checks retain their values."},
              {"revision": "D", "date": "2026-12-28", "change":
-              "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged."},
-             {"revision": "E", "date": "2026-12-30", "change":
-              "Bind the reviewed package to the squash merge of #9516 on main (9c76f392). The package bytes and worked values are unchanged."}],
+              "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged."}],
     readme_intro=("inventories `fe_crack_growth` (exact Paris-law integration of a\n"
                   "supplied piecewise-linear ΔK(a) table, with threshold arrest) and\n"
                   "`level1_screener` (Level 1 minimum measured thickness against the B31.8, B31.4\n"

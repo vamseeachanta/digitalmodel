@@ -1,17 +1,36 @@
 {
+  "added_since_review": [
+    "src/digitalmodel/common/safety_cautions.py"
+  ],
   "artifacts": {
     "README.md": "c839108465147dc16e3cdbebc5340b50f32cab57bde36e6e62831886062eff62",
-    "changes.json": "3193566f0ed313c6ae24a27de8acaf29daeac39c9da88d2a98efdcacd46d471f",
-    "index.html": "90d5fff2cf012ab740a459023ac7807c334a62612cbd58d42b8b37d787c2d108",
+    "changes.json": "3a11a1e21f21a0d10706adb456dcc975872a9dfb16d7de1f52e77a06c28cf28a",
+    "index.html": "0c0b07658e2249feeead62560f9a2b31197186e8867210d9c8564b38aefaca0d",
     "results.json": "af6365a45476bf70837539bf65a5cdd744390911bb998759235a0efb0eaac606"
   },
+  "changed_since_review": [
+    "src/digitalmodel/subsea/mooring_analysis/models.py"
+  ],
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
-  "reviewed_source_revision": "24637c960f2744db2c7274fac1ca80f0f032784b",
+  "reviewed_source_revision": "fcba79c8563fac883084e2cec94f98845159c08c",
+  "reviewed_sources": {
+    "src/digitalmodel/subsea/mooring_analysis/README.md": "25c9a447056e642a65e0bae733adaefc026d6dea3720bd15c125555bae959d1d",
+    "src/digitalmodel/subsea/mooring_analysis/__init__.py": "d1092567effe8e0c7c0c4dda4fea2959368045cf9b45940bd0addc7a375ac3e6",
+    "src/digitalmodel/subsea/mooring_analysis/catenary.py": "69560453b33a79aac28e6f8308ea20b5d8f03cc3472dd42bc7f5b7e2fac48422",
+    "src/digitalmodel/subsea/mooring_analysis/cli.py": "baa96ed5a123f5b18c025d4a85fe082e5690a6b46f80fb62a9c7e06fdb47e603",
+    "src/digitalmodel/subsea/mooring_analysis/designer.py": "67fe3e1c2bb0841b450320bee553c5573049ea888a9c075758567b15c1762ff4",
+    "src/digitalmodel/subsea/mooring_analysis/dynmoor.py": "2f8e7ada1b0976b832aba4a921a6cb8460277c56c64000938a699bcb52dc6c87",
+    "src/digitalmodel/subsea/mooring_analysis/endpoint_geometry.py": "48a8f011d85299ef12765eb6ac1109a6f4f4bddf66623529b0881e16856c3517",
+    "src/digitalmodel/subsea/mooring_analysis/fpso_workflow.py": "c65aa453fdaa91323d15fef14196e8a77232d9a160adf290bf6bdd7b4ef3862a",
+    "src/digitalmodel/subsea/mooring_analysis/models.py": "faec8a470db00c43689a4a65e138b23f0ac0cf37c7f080df0ddfd6e88d706c22",
+    "src/digitalmodel/subsea/mooring_analysis/moorpy_adapter.py": "934125a585de860afa77e3e51c44389a66a80bbd9907055b0155e3ac39343b32",
+    "src/digitalmodel/subsea/mooring_analysis/orcaflex_generator.py": "e644cf31b387ec945611df61ff1f55e7336f3b7107e42d12e652eda83fa33019"
+  },
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_mooring_analysis_module_report.py": "6697c5dc50f603f40b63f6ece76de4abaa63109732df9d403d0843ce6f1f89c0",
+    "scripts/reports/build_mooring_analysis_module_report.py": "77f0c9372bdf68a2ff501343f292a9308f51c9706b83423cfadcf118aeaf6a1d",
     "src/digitalmodel/common/safety_cautions.py": "5d5eb68ee31e59d83ab09ef889e1f09fec05fc5a0d29947c3540ce6786140772",
     "src/digitalmodel/subsea/mooring_analysis/README.md": "25c9a447056e642a65e0bae733adaefc026d6dea3720bd15c125555bae959d1d",
     "src/digitalmodel/subsea/mooring_analysis/__init__.py": "d1092567effe8e0c7c0c4dda4fea2959368045cf9b45940bd0addc7a375ac3e6",
@@ -24,7 +43,7 @@
     "src/digitalmodel/subsea/mooring_analysis/models.py": "d37bb1349a744ae9dd864c281d92490204dfc680b78e536c4dd12dfeba70cae5",
     "src/digitalmodel/subsea/mooring_analysis/moorpy_adapter.py": "934125a585de860afa77e3e51c44389a66a80bbd9907055b0155e3ac39343b32",
     "src/digitalmodel/subsea/mooring_analysis/orcaflex_generator.py": "e644cf31b387ec945611df61ff1f55e7336f3b7107e42d12e652eda83fa33019",
-    "tests/reporting/test_mooring_analysis_module_report.py": "b65d1abb438bbe9573ad65ad8b5fb3dca308801557323ad2c3deaa87d52ef68f",
+    "tests/reporting/test_mooring_analysis_module_report.py": "8d77535f1b8f4196b6e0e9568c39a8481d7a7f7ca8463a9538784a67b5f2e734",
     "tests/subsea/mooring_analysis/test_cli_catalog_isolation.py": "3b228a01b57e23fa1ba92186063d51e8bd1d95b8a39fd4d4a4577f67565e0429"
   }
 }

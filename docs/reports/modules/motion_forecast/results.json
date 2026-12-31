@@ -461,17 +461,17 @@
     "k_N_per_m": 40000.0,
     "m_kg": 10000.0,
     "resonant_2_m": {
-      "daf": 17.05067157,
+      "daf": 17.0408074,
       "daf_valid": false,
-      "min_tension_N": -751394.8129,
+      "min_tension_N": -751770.813,
       "snatch": true
     },
     "steady_r_0_5": {
-      "daf": 1.308977462,
+      "daf": 1.308632667,
       "daf_valid": true,
-      "min_tension_N": 33771.20462,
+      "min_tension_N": 33761.73273,
       "snatch": false,
-      "tension_amplitude_N": 13327.68765
+      "tension_amplitude_N": 13322.26652
     },
     "still_water": {
       "daf": 1.0,

@@ -33,10 +33,5 @@
     "change": "Record the two-surface connector stress envelope, seal inputs, welded-bore end-cap thrust and optional bend radius check.",
     "date": "2026-12-30",
     "revision": "G"
-  },
-  {
-    "change": "Bind the reviewed package and shared limit checks to the squash of #9124 on main. The worked results are unchanged.",
-    "date": "2026-12-30",
-    "revision": "H"
   }
 ]

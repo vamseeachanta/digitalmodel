@@ -134,8 +134,11 @@ def restrained_force_profile(
         raise ValueError("temperature_c must have one value per distance_m")
     if _byte_data(internal_pressure_pa):
         raise ValueError("internal_pressure_pa cannot be a byte buffer")
-    if isinstance(internal_pressure_pa, (str, bytes)) or not hasattr(
-            internal_pressure_pa, "__iter__"):
+    if isinstance(internal_pressure_pa, (Mapping, Set)):
+        raise ValueError("internal_pressure_pa must be a scalar or an ordered sequence")
+    if (getattr(internal_pressure_pa, "ndim", None) == 0
+            or isinstance(internal_pressure_pa, (str, bytes))
+            or not hasattr(internal_pressure_pa, "__iter__")):
         pressures = [internal_pressure_pa] * points
         per_point = False
     else:
@@ -144,8 +147,10 @@ def restrained_force_profile(
         if len(pressures) != points:
             raise ValueError(f"internal_pressure_pa holds {len(pressures)} values for "
                              f"{points} profile points")
-    pressures = [_v.non_negative("internal_pressure_pa", _finite("internal_pressure_pa", p))
-                 for p in pressures]
+    try:
+        pressures = [_v.non_negative("internal_pressure_pa", p) for p in pressures]
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     rises = [t - t_inst for t in temps]
     if min(rises) < 0:
         raise ValueError(
