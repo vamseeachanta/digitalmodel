@@ -69,6 +69,28 @@ interface.
 
 ## Quick Start
 
+### Mesh filenames
+
+The AQWA runner and `package_spec_meshes` reserve existing directory entries,
+including links, before assigning filenames. Names that differ only in case
+compete for the same slot. A different hull gets the next free suffix.
+An unchanged copy or conversion can keep its filename on repeat runs.
+For example, when `a.gdf` matches an existing `A.GDF`, packaging keeps
+`A.GDF` in the spec and uses `gdf` as the format identifier.
+
+The default OrcaWave quality gates block a GDF mesh with a crossed wetted
+panel even when no buoyancy tolerance is set. `OrcaWaveRunner.prepare`
+records the panel index in `mesh_quality_report.json` and raises
+`MeshQualityError` before writing the deck.
+
+### Panel orientation
+
+Use finite xyz coordinates and zero-based integer vertex indices. A four-slot DAT
+triangle ends in a zero in the file. The reader stores that slot as `-1`.
+`orientation_report` and `panel_vector_areas` use only the three corners.
+`orient_outward` keeps the padding in place when it reverses a triangle.
+Any other negative index or an index beyond the vertex array is invalid.
+
 ### Paired benchmark inputs
 
 Run `python -m digitalmodel.hydrodynamics.diffraction.paired_inputs row.yml out`
@@ -113,11 +135,15 @@ rho*V of the wetted mesh, where V = integral(z n_z dA) over the full body
 `equilibrium_checks.check_mass_displacement`: abs(m - rho*V) <= tolerance *
 rho*V. `buoyancy_relative_tolerance` defaults to 0.01, a stated screening value
 and not a class-rule criterion; set it from the mass budget and mesh
-resolution. Status `WARN` (outside the tolerance) or `NOT_EVALUATED` (the mesh
-is not a closed, outward wetted surface) raises `BuoyancyMismatchWarning`. Both
-models are still written, because a moored or deliberately trimmed benchmark
-need not float freely at its mesh draft. For the example above, V = 1 m3 and
-rho*V = 1025 kg, so the status is `PASS`.
+resolution. For the example above, V = 1 m3 and rho*V = 1025 kg, so the
+status is `PASS`.
+
+Both `WARN` and `NOT_EVALUATED` raise `BuoyancyMismatchWarning`. The writer
+still produces both decks for a mass mismatch or an open hull. A crossed
+wetted panel blocks generation before either solver runs its writer.
+`write_pair` then returns only the path to `consistency.json`. The report
+sets `consistent` to false and records `NOT_EVALUATED`, the panel index and
+`blocks_generation` in `buoyancy`. It omits the unreliable displacement.
 
 Lid panels must face upwards on the exterior free surface. The shared numeric
 factor sets AQWA DAMP and OrcaWave epsilon. AQWA alone uses the gap length,
