@@ -57,14 +57,14 @@ def test_basic_usage_example():
         length=180.0,
         beam=32.0,
         draft=12.0,
-        block_coefficient=0.85
+        block_coefficient=0.60
     )
 
     passing_vessel = VesselConfig(
         length=200.0,
         beam=35.0,
         draft=14.0,
-        block_coefficient=0.80
+        block_coefficient=0.60
     )
 
     environment = EnvironmentalConfig(
@@ -163,10 +163,10 @@ def test_configuration_examples():
     # Test basic configuration using actual Pydantic models
     config = PassingShipConfig(
         moored_vessel=VesselConfig(
-            length=180.0, beam=32.0, draft=12.0, block_coefficient=0.85
+            length=180.0, beam=32.0, draft=12.0, block_coefficient=0.60
         ),
         passing_vessel=VesselConfig(
-            length=200.0, beam=35.0, draft=14.0, block_coefficient=0.80
+            length=200.0, beam=35.0, draft=14.0, block_coefficient=0.60
         ),
         environment=EnvironmentalConfig(
             water_depth=50.0, water_density=1025.0
@@ -231,7 +231,7 @@ def test_api_reference_examples():
     print("PASS: g_kernel function works")
 
     # Test force calculation with calculate_forces_with_depth
-    vessel_params = {'L': 180.0, 'B': 32.0, 'T': 12.0, 'Cb': 0.85}
+    vessel_params = {'L': 180.0, 'B': 32.0, 'T': 12.0, 'Cb': 0.60}
     passing_params = {'U': 5.0, 'y': 50.0, 'x': 0.0}
 
     fx, fy, mz = calculate_forces_with_depth(

@@ -14,7 +14,7 @@ established because the example has no propagated uncertainty budget.
 
 ## Basis and geometry
 
-[NOAA Field Procedures Manual (2020), section 1.5.6.2, pages 26–28](https://nauticalcharts.noaa.gov/publications/docs/standards-and-requirements/fpm/field_procedures_manual_2020.pdf)
+[NOAA Field Procedures Manual (February 2021), section 1.5.6.2, pages 26–28](https://nauticalcharts.noaa.gov/publications/docs/standards-and-requirements/fpm/field_procedures_manual_2020.pdf)
 describes reciprocal flat-bottom lines for roll, reciprocal slope lines for
 pitch, same-direction lines at different speeds for timing, and parallel offset
 lines with overlapping outer swaths for yaw. The equations here are derived

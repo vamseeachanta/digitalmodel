@@ -39,9 +39,9 @@ def test_rows_flag_nonzero_sigma_y_and_keep_utilization():
     assert rows[0]["status"] == rows[1]["status"]
 
 
-def test_tiny_sigma_y_rounded_to_zero_is_still_flagged():
+def test_tiny_sigma_y_is_preserved_and_flagged():
     rows = run_sweep(_cfg([(120.0, 0.001, 0.0)]))
-    assert rows[0]["sigma_y"] == 0.0
+    assert rows[0]["sigma_y"] == 0.001
     assert rows[0]["not_evaluated"] == "sigma_y"
 
 
@@ -82,3 +82,11 @@ def test_outputs_carry_flag_to_csv_and_json(tmp_path):
     assert [r["not_evaluated"] for r in payload["lookup"]] == ["", "sigma_y"]
     assert payload["meta"]["n_not_evaluated"] == 1
     assert all(math.isfinite(r["utilization"]) for r in payload["lookup"])
+
+
+def test_index_keeps_evaluated_and_unevaluated_loads_distinct(tmp_path):
+    cfg = _cfg([(100, 0, 0), (100, 0.004, 0)])
+    paths = write_outputs(run_sweep(cfg), utility_curves(cfg), tmp_path)
+    data = json.loads(paths["results_json"].read_text())
+    assert len(data["index"]) == len(data["index_status"]) == 2
+    assert [r["sigma_y"] for r in data["lookup"]] == [0, 0.004]

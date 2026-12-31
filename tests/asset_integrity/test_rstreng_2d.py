@@ -151,6 +151,44 @@ def test_default_safety_factor_value():
 
 
 # --- validation / errors ---------------------------------------------------
+def test_zero_bore_has_no_pressure_rating():
+    # OD - 2t = 1 - 2(0.5) = 0 in, even with no recorded loss.
+    with pytest.raises(ValueError, match="diameter"):
+        rstreng_2d_river_bottom(1, T, [0, 1], [[0], [0]], SMYS, maop_psi=1000)
+
+
+@pytest.mark.parametrize("wall", [None, 0, True, np.nan])
+def test_projection_needs_a_positive_wall(wall):
+    with pytest.raises(ValueError, match="t "):
+        project_grid([[0], [0]], wall)
+
+
+@pytest.mark.parametrize("x,grid", [
+    ([0, True], [[0.2], [0.2]]),
+    ([0, 1], [[False], [0.0]]),
+    ([0, 1], [["0"], [0.1]]),
+    ([0, 1], np.ma.array([[0], [0.1]], mask=[[True], [False]])),
+])
+def test_profile_refuses_coerced_measurements(x, grid):
+    with pytest.raises(ValueError, match="depth_grid|axial_positions_in"):
+        rstreng_2d_river_bottom(12, T, x, grid, SMYS, maop_psi=1000)
+
+
+def test_projection_rejects_missing_depth():
+    with pytest.raises(ValueError, match="depth_grid"):
+        project_grid([[None], [0.1]], T)
+
+
+@pytest.mark.parametrize("invalid", [True, None])
+def test_projection_needs_measured_arc_widths(invalid):
+    grid = [[0, 0.2], [0.1, 0.3]]
+    with pytest.raises(ValueError, match="circ_weights"):
+        project_grid(grid, T, projection="area_weighted", circ_weights=[invalid, 2])
+    # (0 + 3 * .2) / 4 and (.1 + 3 * .3) / 4 in.
+    profile = project_grid(grid, T, projection="area_weighted", circ_weights=[1, 3])
+    assert profile == pytest.approx([0.15, 0.25])
+
+
 def test_unknown_projection_raises():
     with pytest.raises(ValueError, match="projection"):
         rstreng_2d_river_bottom(D, T, X, GRID, SMYS, projection="median")
@@ -344,3 +382,37 @@ def test_legacy_construction_without_raw_qualification_is_not_evaluated():
     assert legacy.raw_grid_applicability.ok is False
     assert legacy.screening_eligible is False
     assert "RSTRENG_2D_RAW_DEPTH_NOT_EVALUATED" in legacy.applicability.flags
+
+
+def test_sensitivity_only_cannot_pass_even_with_raw_depth_in_range():
+    """Synthetic rectangle. See docs/domains/rstreng-2d-validation-2026-06-29.md."""
+    grid = [[0.400, 0.0]] * 2
+    # z=100/12, M=sqrt(1+.6275*z-.003375*z²). For r=depth/t,
+    # safe pressure = (62000/24)*(1-r)/(1-r/M)/1.39.
+    maximum = rstreng_2d_river_bottom(D, T, [0, 10], grid, SMYS, maop_psi=1000)
+    assert maximum.safe_pressure_psi == pytest.approx(552.09414)
+    assert maximum.result.acceptable is False
+    weighted = rstreng_2d_river_bottom(
+        D, T, [0, 10], grid, SMYS, projection=PROJECTION_AREA_WEIGHTED, maop_psi=1000,
+    )
+    assert weighted.raw_grid_applicability.ok
+    assert weighted.safe_pressure_psi == pytest.approx(1332.85710)
+    assert not weighted.screening_eligible
+    assert weighted.result.acceptable is None
+    assert weighted.result.details["acceptance_gated_by"] == "sensitivity_only"
+
+
+@pytest.mark.parametrize("field", ["D", "t", "smys_psi", "maop_psi", "safety_factor"])
+@pytest.mark.parametrize("kind", ["complex_nan", "missing_time"])
+def test_pressure_requires_real_scalars(field, kind):
+    # A hidden NaN or NaT cannot supply a physical dimension, pressure or factor.
+    args = dict(D=D, t=T, smys_psi=SMYS, maop_psi=500, safety_factor=1.39)
+    args[field] = (np.complex128(complex(args[field], np.nan)) if kind == "complex_nan"
+                   else np.timedelta64("NaT"))
+    with pytest.raises(ValueError, match=field):
+        rstreng_2d_river_bottom(axial_positions_in=[0, 10], depth_grid=[[0.1]] * 2, **args)
+
+
+def test_projection_cannot_discard_nan_in_wall():
+    with pytest.raises(ValueError, match="t "):
+        project_grid([[0.1], [0.1]], np.complex128(complex(T, np.nan)))

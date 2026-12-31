@@ -124,7 +124,7 @@ def _failing_stage(result):
 
 @pytest.mark.usefixtures("foam_install")
 class TestStagedExecution:
-    def _patch(self, monkeypatch, *, returncode=0, stdout="end\n", stderr: str = ""):
+    def _patch(self, monkeypatch, *, returncode=0, stdout="End\n", stderr: str = ""):
         monkeypatch.setattr(
             "digitalmodel.solvers.openfoam.runner.shutil.which",
             lambda name, **kwargs: f"/usr/bin/{name}",
@@ -253,7 +253,7 @@ class TestStagedExecution:
         self._patch(
             monkeypatch,
             returncode=0,
-            stdout="Time = 0.2\ndivergence detected in matrix solve\n",
+            stdout="Time = 0.2\ndivergence detected in matrix solve\nEnd\n",
         )
         result = OpenFOAMRunner().run(case)
         assert result.status is OpenFOAMRunStatus.FAILED
@@ -266,7 +266,7 @@ class TestStagedExecution:
         self._patch(
             monkeypatch,
             returncode=0,
-            stdout="Time = 0.1\nbounding alpha.water, min: -0.1 max: 1.1\n",
+            stdout="Time = 0.1\nbounding alpha.water, min: -0.1 max: 1.1\nEnd\n",
         )
         result = OpenFOAMRunner().run(case)
         assert result.status is OpenFOAMRunStatus.FAILED
@@ -279,7 +279,7 @@ class TestStagedExecution:
         self._patch(
             monkeypatch,
             returncode=0,
-            stdout="Maximum number of iterations exceeded\n",
+            stdout="Maximum number of iterations exceeded\nEnd\n",
         )
         result = OpenFOAMRunner().run(case)
         assert result.status is OpenFOAMRunStatus.FAILED

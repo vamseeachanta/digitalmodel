@@ -73,7 +73,7 @@ open. See [the legacy screening analysis](../../../../docs/domains/geotechnical-
 
 Rows below that describe `skin_friction_sand`, `end_bearing_sand`, `DEFAULT_NQ`, `k0` or the sand part of `axial_capacity` describe the code pin. The current code differs:
 
-- Sand friction is min(beta sigma_v', f limit) and end bearing is min(Nq sigma_v', q limit). The four values come from API RP 2GEO (2011) Sec. 8.1.4, Table 1, by density class, or from the caller with a source. Text read: API Spec 2GEO / ISO 19901-4, page proof 1, January 2011.
+- Sand friction is min(beta sigma_v', f limit) and end bearing is min(Nq sigma_v', q limit). The four values come from API RP 2GEO (2011) Sec. 8.1.4, Table 1, by density class, or from the caller with a source. Text read: page proof 1 (January 2011) of API RP 2GEO / ISO 19901-4, 1st edition, April 2011; the clause numbers are assumed, not checked against the published edition.
 - Very loose and loose soils and silt are refused, because the table gives no values for them.
 - With `wall_thickness_m` the plugged and unplugged end bearing are compared (Sec. 8.1.2).
 - Without it the caller states `tip_condition`: `closed`, `plugged` or `open_lower_bound` (#5201). There is no default, in `axial_capacity`, `alpha_method_capacity`, `alpha_method_capacity_multilayer` or the two pile workflows.
@@ -133,6 +133,8 @@ These are code-attributed methods, not independent confirmations of the named st
 UNVERIFIED: U1 — normative correctness, edition selection and clause/table attribution of the six named standards, and independent qualification of the published-method formulas, remain unconfirmed; code tags do not provide that evidence; issue pending (1). [src/digitalmodel/geotechnical/piles.py:L1-L25] [src/digitalmodel/geotechnical/anchors.py:L13-L31] [src/digitalmodel/geotechnical/scour.py:L10-L12] [src/digitalmodel/geotechnical/mudmat.py:L16-L17] [src/digitalmodel/geotechnical/liquefaction.py:L18-L19]
 
 The downstream atlas refresh metadata selects API RP 2GEO edition 2011, DNV-RP-E303 edition 2005 and DNV-RP-C212 edition 2021-09; those are consumer metadata, not editions established by the calculator docstrings; qualify the association under issue pending (1). [src/digitalmodel/parametric/refresh.py:L42-L50]
+
+The atlas refresh metadata now records DNV-RP-C212 as edition 2019-09 with amendment 2021-09 (assumed: DNV's public page lists only Edition 2026-09 and the edition history needs a DNV sign-in), also consumer metadata to be qualified under issue pending (1). [src/digitalmodel/parametric/refresh.py:L70-L72] (rev 519cb8e022)
 
 The calculator result schemas and summary writers carry string standard tags but no per-formula Citation objects or citation sidecar; reference qualification is part of issue pending (1). [src/digitalmodel/geotechnical/piles.py:L71-L104] [src/digitalmodel/geotechnical/anchors.py:L40-L58] [src/digitalmodel/geotechnical/mudmat.py:L27-L42] [src/digitalmodel/geotechnical/workflow.py:L93-L115] [src/digitalmodel/geotechnical/cfg_workflows.py:L311-L328]
 

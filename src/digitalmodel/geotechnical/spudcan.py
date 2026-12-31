@@ -23,7 +23,7 @@ execution path. Clause references do not qualify these research calculations.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from typing import Callable, overload
 
 
@@ -350,6 +350,7 @@ class Spudcan:
     @property
     def area_m2(self) -> float:
         """Full circular projected area used to convert pressure to leg reaction."""
+        finite('diameter', self.diameter_m, strict=True)
         return (math.pi / 4 * self.diameter_m) * self.diameter_m
 
 
@@ -490,6 +491,19 @@ def _required_parameter(name: str, value: float | None) -> float:
     return value
 
 
+def _merge_identical_clays(profile: LayeredProfile) -> LayeredProfile:
+    """A subdivision of uniform clay must not shorten the squeezing thickness."""
+    layers: list[SoilLayer] = []
+    for layer in profile.layers:
+        if (layers and layer.kind == layers[-1].kind == 'clay'
+                and layer.su_kpa == layers[-1].su_kpa
+                and layer.submerged_weight_kn_m3 == layers[-1].submerged_weight_kn_m3):
+            layers[-1] = replace(layers[-1], bottom_m=layer.bottom_m)
+        else:
+            layers.append(layer)
+    return replace(profile, layers=tuple(layers))
+
+
 class _LayeredResistance:
     """Evaluate the declared bottom-up envelope without duplicating references."""
 
@@ -621,7 +635,7 @@ class _LayeredResistance:
 
 
 def _support_depth(points: tuple[PenetrationPoint, ...], model: _LayeredResistance,
-                   target: float) -> float | None:
+                   target: float, bearings: list[float]) -> float | None:
     """First upward resistance crossing, excluding a peak followed by a loss.
 
     A surface capacity exceeding the load supports it at the first evaluated
@@ -644,19 +658,25 @@ def _support_depth(points: tuple[PenetrationPoint, ...], model: _LayeredResistan
                 continue
             if a.load_kn == target:
                 return a.depth_m
-            return _bisect_depth(lambda z: model.point(z).load_kn - target,
-                                 a.depth_m - offset, b.depth_m - offset) + offset
+            low, high = bearings[index:index + 2]
+            # The sand cap can end below the clay reaction at the interface.
+            sand = model.profile.layers[0]
+            if sand.kind == 'sand' and high == sand.bottom_m:
+                left = min(model.sand_general(high), model.sand_layered(high))
+                if target >= left * model.spudcan.area_m2:
+                    return b.depth_m
+            return _bisect_depth(lambda z: model.point(z).load_kn - target, low, high) + offset
     if len(points) == 1 and target == points[0].load_kn:
         return points[0].depth_m
     return None
 
 
 def _capacity_events(points: tuple[PenetrationPoint, ...], model: _LayeredResistance,
-                     preload_kn: float | None) -> tuple[CapacityDrop, ...]:
+                     preload_kn: float | None, bearings: list[float]) -> tuple[CapacityDrop, ...]:
     """Retain each descending branch; solve recovery on the actual envelope."""
     events = []
     def recovery(start: int, target: float) -> float | None:
-        return _support_depth(points[start:], model, target)
+        return _support_depth(points[start:], model, target, bearings[start:])
 
     index = 0
     while index < len(points) - 1:
@@ -735,17 +755,19 @@ def penetration_curve(profile: SandOverClay | UniformSand | LayeredProfile,
         finite('tip depth above bearing engagement', depth, minimum=spudcan.tip_to_bearing_m)
         if depth > profile.layers[-1].bottom_m:
             raise ValueError('tip depth extends below the investigated profile')
-    model = _LayeredResistance(profile, spudcan)
+    model = _LayeredResistance(_merge_identical_clays(profile), spudcan)
     offset = spudcan.tip_to_bearing_m
-    bearing_depths = {depth - offset for depth in depths}
-    low, high = min(bearing_depths), max(bearing_depths)
-    bearing_depths.update(z for z in model.anchors() if low <= z <= high)
-    points = tuple(model.point(z) for z in sorted(bearing_depths))
-    events = _capacity_events(points, model, preload_kn)
+    # Keep exact bearing coordinates at transitions, including tip grid endpoints.
+    low, high = min(depths), max(depths)
+    by_tip = {depth: depth - offset for depth in depths}
+    by_tip.update({z + offset: z for z in model.anchors() if low <= z + offset <= high})
+    bearings = sorted(set(by_tip.values()))
+    points = tuple(model.point(z) for z in bearings)
+    events = _capacity_events(points, model, preload_kn, bearings)
     maximum = max(points, key=lambda p: p.load_kn)
     peak = events[0].peak if events else maximum
     flag = None if preload_kn is None else any(event.preload_reaches_peak for event in events)
-    support = None if preload_kn is None else _support_depth(points, model, preload_kn)
+    support = None if preload_kn is None else _support_depth(points, model, preload_kn, bearings)
     return LayeredPenetrationCurve(points, peak, maximum,
                                    events[0].drop_kn if events else 0.0, events,
                                    preload_kn, flag, support,
