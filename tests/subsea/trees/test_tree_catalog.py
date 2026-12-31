@@ -164,3 +164,8 @@ def test_select_counts_a_limit_built_from_decimal_steps_as_met():
     assert registry.select("horizontal", np.int32(0) + 0.3, np.int64(300000)) == (entry,)
     # Just above the limit, beyond the 1e-9 relative tolerance, is not met.
     assert registry.select("horizontal", 0.3 * (1 + 1e-6), 0.3e6) == ()
+
+
+def test_catalogue_rejects_below_absolute_zero():
+    with pytest.raises(ValueError):
+        fixture_entry(temperature_range_c=(-999, 120))

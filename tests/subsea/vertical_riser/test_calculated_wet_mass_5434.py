@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.common import validate
+
 SOURCE = (Path(__file__).resolve().parents[3]
           / "src/digitalmodel/subsea/vertical_riser/vertical_riser_components.py")
 OD, WT, RHO = 21 * 0.0254, 0.875 * 0.0254, 1025.0
@@ -24,7 +26,7 @@ def riser_class():
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
     definition = next(n for n in tree.body
                       if isinstance(n, ast.ClassDef) and n.name == "VerticalRiser")
-    namespace = {"math": math}
+    namespace = {"math": math, "validate": validate}
     exec(compile(ast.Module(body=[definition], type_ignores=[]), str(SOURCE), "exec"),
          namespace)
     return namespace["VerticalRiser"]
