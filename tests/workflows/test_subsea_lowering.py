@@ -768,3 +768,63 @@ def test_incomplete_metrics_withhold_the_envelope(basis, missing):
     assert result["cases"][0]["checks"][0]["status"] == "NOT_EVALUATED"
     assert result["screening_status"] == "NOT_EVALUATED"
     assert result["screened_hs_limit_m"] is None
+
+
+@pytest.mark.parametrize(
+    "extra, withheld",
+    [
+        # Review round 2: 120 kN with no phase exceeds all three 100 kN limits.
+        ({"name": "hook_tension", "unit": "kN", "value": 120}, [0, 1, 2]),
+        ({"name": "hook_tension", "phase": None, "unit": "kN", "value": 120}, [0, 1, 2]),
+        ({"name": "hook_tension", "phase": "Splash", "unit": "kN", "value": 120}, [0, 1, 2]),
+        ({"phase": "landing", "unit": "kN", "value": 120}, [2]),
+        ({"name": "", "phase": "splash", "unit": "kN", "value": 120}, [0]),
+        ({"unit": "kN", "value": 120}, [0, 1, 2]),
+        ("hook_tension 120 kN", [0, 1, 2]),
+    ],
+)
+def test_unassigned_reading_withholds_passing_comparisons(basis, extra, withheld):
+    data = records(basis)
+    data[0]["metrics"].append(extra)
+    result = assess_sweep(basis, data)
+    checks = result["cases"][0]["checks"]
+    for index, check in enumerate(checks):
+        if index in withheld:
+            assert check["status"] == "NOT_EVALUATED" and check["value"] is None
+        else:
+            assert check["status"] == "PASS" and check["value"] == 80
+    assert result["cases"][0]["status"] == "NOT_EVALUATED"
+    assert result["levels"][0]["status"] == "NOT_EVALUATED"
+    assert result["screening_status"] == "NOT_EVALUATED"
+    assert result["screened_hs_limit_m"] is None
+
+
+def test_unrelated_named_reading_keeps_the_envelope(basis):
+    data = records(basis)
+    data[0]["metrics"].append({"name": "offlead_angle", "unit": "deg", "value": 3})
+    result = assess_sweep(basis, data)
+    assert result["screening_status"] == "PASS"
+    assert result["screened_hs_limit_m"] == 1
+
+
+@pytest.mark.parametrize("value", [np.int32(80), np.float32(80.0), np.int64(80)])
+def test_numpy_response_values_are_compared(basis, value):
+    data = records(basis)
+    data[0]["metrics"][0]["value"] = value
+    result = assess_sweep(basis, data)
+    assert result["cases"][0]["checks"][0] == {
+        **result["cases"][0]["checks"][0], "status": "PASS", "value": 80.0
+    }
+    assert result["screened_hs_limit_m"] == 1
+
+
+@pytest.mark.parametrize(
+    "value",
+    [True, np.bool_(True), np.timedelta64(80, "s"), np.datetime64("2026-12-31"),
+     80 + 0j, "80", float("inf"), np.float64("nan"), np.ma.masked],
+)
+def test_non_real_response_values_are_refused(basis, value):
+    data = records(basis)
+    data[0]["metrics"][0]["value"] = value
+    with pytest.raises(ValueError):
+        assess_sweep(basis, data)
