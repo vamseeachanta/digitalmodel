@@ -3,9 +3,11 @@
 
 """Guard the public evidence boundary required by issue #2539 (Acceptance).
 
-Expected identities and unevaluated checks come from issue #2539 and the
-diffraction knowledge pack, section 10, U5. These are documentation contract
-tests, not numerical validation or inspection of private benchmark evidence.
+Expected identities come from issue #2539 and the diffraction knowledge pack,
+section 10, U5. Expected check dispositions come from the private evidence
+inspection recorded in benchmark-evidence-readiness.md (revision 2026-12-31).
+These are documentation contract tests, not numerical validation; they do not
+read the private evidence.
 """
 
 import json
@@ -27,6 +29,19 @@ REQUIRED_CHECKS = {
     "sha256_digest_agreement",
     "independent_review",
     "intended_use_eligibility",
+}
+
+# Disposition vocabulary defined in benchmark-evidence-readiness.md.
+DISPOSITIONS = {"CONFIRMED", "MISMATCH", "OPEN", "NOT_EVALUATED"}
+
+# Outcome of the 2026-12-31 inspection of the private evidence.
+EXPECTED_CHECKS = {
+    "source_identity": "CONFIRMED",
+    "manifest_identity": "CONFIRMED",
+    "revision_identity": "CONFIRMED",
+    "sha256_digest_agreement": "MISMATCH",
+    "independent_review": "OPEN",
+    "intended_use_eligibility": "NOT_EVALUATED",
 }
 
 
@@ -51,10 +66,17 @@ def test_r2_is_unverified_without_private_acceptance_evidence(record):
     assert record["readiness_disposition"] == "UNVERIFIED"
 
 
-@pytest.mark.parametrize("check", sorted(REQUIRED_CHECKS))
-def test_missing_private_evidence_is_not_evaluated(record, check):
-    """Unknown evidence must not become a passing check or a measured failure."""
-    assert record["checks"][check] == "NOT_EVALUATED"
+def test_check_dispositions_record_the_private_inspection(record):
+    """Each check carries the inspected outcome, in the defined vocabulary."""
+    assert set(record["checks"].values()) <= DISPOSITIONS
+    assert record["checks"] == EXPECTED_CHECKS
+
+
+def test_readiness_is_not_promoted_while_any_check_is_unconfirmed(record):
+    """No automatic promotion: one unconfirmed check keeps r2 UNVERIFIED."""
+    unconfirmed = [k for k, v in record["checks"].items() if v != "CONFIRMED"]
+    assert unconfirmed, "All checks confirmed: readiness needs a custodian decision"
+    assert record["readiness_disposition"] == "UNVERIFIED"
 
 
 def test_acceptance_table_matches_public_check_dispositions(record):
@@ -79,5 +101,5 @@ def test_pack_routes_unverified_u5_to_the_acceptance_record():
     note = NOTE.read_text(encoding="utf-8")
     assert "(benchmark-evidence-readiness.json)" in note
     assert "private data repository" in note
-    assert "NOT_EVALUATED" in note
     assert "UNVERIFIED" in note
+    assert "MISMATCH" in u5

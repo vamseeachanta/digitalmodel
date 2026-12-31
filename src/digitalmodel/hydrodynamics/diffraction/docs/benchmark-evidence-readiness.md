@@ -1,16 +1,18 @@
 # Diffraction benchmark evidence readiness
 
 Dataset `diffraction-matched-benchmark`, revision `r2`, remains **UNVERIFIED**.
-The private evidence has not been inspected by this change. No digest agreement,
-independent results review or intended-use eligibility is established here.
-The [public disposition record](benchmark-evidence-readiness.json) records the
-identity and outstanding check dispositions without private evidence values.
+The private evidence was inspected on 2026-12-31. Its identities agree, but the
+SHA-256 digests do not all agree with the manifest, the independent review is
+not closed and no intended-use eligibility is recorded. The
+[public disposition record](benchmark-evidence-readiness.json) records the
+identity and check dispositions without private evidence values.
 
 ## Revision history
 
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | Initial | 2026-10-19 | Open an acceptance record because the historical issue closure does not establish evidence readiness. |
+| 2 | 2026-12-31 | Record the outcome of a read-only inspection of the private evidence; readiness stays UNVERIFIED. |
 
 ## Basis and evidence responsibility
 
@@ -24,22 +26,24 @@ Evidence is held in the private data repository, as referenced in
 issue #2140. Its maintainers are the evidence custodians at repository level;
 assignment of a responsible verifier remains to be confirmed privately. The pack
 requires a diffraction quality manager on a different provider from the producer.
-This record does not assert that such a review has occurred.
+A second-provider review of r2 exists; its closure is still open (see below).
 
 ## Acceptance record
 
-`NOT_EVALUATED` means the required private evidence was not inspected here. It is
-neither a passing result nor an observed mismatch. All checks below remain open;
-the referenced revision label alone does not establish the manifest revision.
+Dispositions: `CONFIRMED` means the private evidence was inspected and agrees.
+`MISMATCH` means it was inspected and does not agree. `OPEN` means the evidence
+exists but its disposition is incomplete. `NOT_EVALUATED` means the required
+evidence was not found, so nothing could be inspected; it is neither a pass nor
+an observed mismatch.
 
 | Check key | Disposition | Evidence required in the owning repository |
 | --- | --- | --- |
-| `source_identity` | NOT_EVALUATED | Resolve the authoritative source identity and existing dataset identifier without substituting a local copy or inventing an identity. |
-| `manifest_identity` | NOT_EVALUATED | Resolve the authoritative manifest and its pinned repository revision, with its relationship to the source recorded. |
-| `revision_identity` | NOT_EVALUATED | Confirm that the source, manifest and review all refer to dataset revision r2; a schema revision or earlier dataset revision is insufficient. |
-| `sha256_digest_agreement` | NOT_EVALUATED | Compare the actual evidence bytes with the SHA-256 digests in that pinned manifest; record scope, agreement or mismatch privately. A digest string or file presence alone is insufficient. |
-| `independent_review` | NOT_EVALUATED | Retain a reviewer disposition independent of the producer, bound to the same revision and evidence, including outstanding findings and their dispositions. |
-| `intended_use_eligibility` | NOT_EVALUATED | Record the proposed use, governing criteria, units and conventions, applicability, convergence limitations and the evidence custodian's eligibility disposition. Program agreement alone is insufficient. |
+| `source_identity` | CONFIRMED | Resolve the authoritative source identity and existing dataset identifier without substituting a local copy or inventing an identity. Found: the manifest names the dataset and pins a clean producing commit of this repository, which resolves on GitHub. |
+| `manifest_identity` | CONFIRMED | Resolve the authoritative manifest and its pinned repository revision, with its relationship to the source recorded. Found: one manifest in the dataset folder, recording the source repository, commit and branch. |
+| `revision_identity` | CONFIRMED | Confirm that the source, manifest and review all refer to dataset revision r2; a schema revision or earlier dataset revision is insufficient. Found: the manifest result version, the dataset README and the second review all name r2. |
+| `sha256_digest_agreement` | MISMATCH | Compare the actual evidence bytes with the SHA-256 digests in that pinned manifest; record scope, agreement or mismatch privately. A digest string or file presence alone is insufficient. Found: every listed file is present, but some files no longer match their digests, including the r2 report; the manifest must be reconciled privately. |
+| `independent_review` | OPEN | Retain a reviewer disposition independent of the producer, bound to the same revision and evidence, including outstanding findings and their dispositions. Found: a second-provider review of r2 returned MAJOR; the producer dispositioned every finding, but no reviewer acceptance of those dispositions is recorded. |
+| `intended_use_eligibility` | NOT_EVALUATED | Record the proposed use, governing criteria, units and conventions, applicability, convergence limitations and the evidence custodian's eligibility disposition. Program agreement alone is insufficient. Found: no proposed use or custodian eligibility disposition is recorded. |
 
 ## Readiness and publication boundary
 
@@ -59,13 +63,14 @@ reviewed intended use; it does not qualify other uses or later revisions.
 ## Checks and later slices
 
 `tests/docs/test_diffraction_benchmark_readiness.py` checks the public field
-allowlist, dataset/revision identity, the unresolved check dispositions, acceptance
-table consistency and the link from U5. Expected identities and required checks
-are taken from #2539 and U5. These tests do not execute a solver or validate the
-private results.
+allowlist, dataset/revision identity, the recorded check dispositions, that
+readiness stays UNVERIFIED while any check is not CONFIRMED, acceptance table
+consistency and the link from U5. These tests do not read the private evidence,
+execute a solver or validate the private results.
 
-The next slice is private evidence inspection and independent review against the
-acceptance record above, followed by an evidence custodian's intended-use
-disposition. Only then can a bounded public disposition update be considered,
-with the documentation tests updated in the same change. No private evidence was
-imported, and the missing checks remain NOT_EVALUATED.
+What remains, all in the owning repository: reconcile the manifest digests with
+the evidence bytes; obtain the reviewer's acceptance of the r2 finding
+dispositions; record the proposed use and the evidence custodian's eligibility
+disposition, and assign the custodian by name. Only then can a bounded public
+readiness disposition be considered, with these tests updated in the same
+change. No private evidence was imported.
