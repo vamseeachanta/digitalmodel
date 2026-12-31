@@ -229,17 +229,15 @@ def _collect_issues(report: GeometryQualityReport) -> list[str]:
 
 
 def _gdf_orientation_issues(mesh_path: Path) -> tuple[list[str], list[str]]:
-    """Return (blocking, warnings) from the panel winding of a GDF mesh.
+    """Return (blocking, warnings) for a Path to a GDF mesh.
 
-    The geometry quality checker tests only consistency of normals with their
-    mean, so a fully inverted mesh scores the same as an outward one (D2-09).
-    The divergence-theorem assessment in ``mesh_orientation`` is applied to
-    the symmetry-expanded mesh. Panels that the assessment identifies as
-    inverted on a single connected, manifold component block the gate.
-    When orientation is not established (several components, non-manifold
-    edges or disagreeing axis volumes) a warning is reported instead.
+    Consistent normals can all point inward (D2-09). Check the expanded mesh
+    for crossed panels and for inward winding on a single manifold component.
+    Both block packaging, even without a buoyancy criterion. Inconclusive
+    reports such as disagreeing axis volumes give warnings.
     """
     from digitalmodel.hydrodynamics.diffraction.mesh_orientation import (
+        UnreliableOrientation,
         orientation_report,
     )
     from digitalmodel.hydrodynamics.diffraction.mesh_preflight import (
@@ -261,6 +259,8 @@ def _gdf_orientation_issues(mesh_path: Path) -> tuple[list[str], list[str]]:
         validate_symmetry(mesh.symmetry_flags, declared, mesh.vertices,
                           mesh.panels)
         report = orientation_report(expand_sector(mesh))
+    except UnreliableOrientation as exc:
+        return [f"{mesh_path.name}: {exc}"], []
     except (ValueError, IndexError) as exc:
         return [], [
             f"{mesh_path.name}: panel orientation not established: {exc}"
