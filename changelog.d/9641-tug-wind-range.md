@@ -1,1 +1,0 @@
-- `tug_push_alongside` now includes calm conditions in the wind range when the current load exceeds tug capacity only within the passing tolerance (#9641).

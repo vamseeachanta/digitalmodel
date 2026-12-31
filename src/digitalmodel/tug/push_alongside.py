@@ -17,7 +17,12 @@ between the positions x_fwd and x_aft (from midships, forward positive):
 Push capacity per tug = push fraction x bollard pull. A push fraction within
 1e-9 relative of 1 counts as 1. Tugs needed is the fewest tugs whose
 utilisation passes, by the same 1e-9 relative rule as the verdict
-(``common.limits.within_limit``).
+(``common.limits.within_limit``). The capacity bound of the feasible wind
+range uses the same rule: a current load within it of capacity counts as at
+capacity (issue 9641). Where the feasible range is one wind speed, the bounds
+from the two positions can cross by rounding; each crossed bound is then
+tested, as a wind speed, at both positions with the verdict's rule, and a
+bound that passes is the range (issue 9680).
 
 The force and moment coefficients and the push fraction are inputs. The source
 of each value is not established here: ROM 3.1 coefficients, published tug
@@ -218,6 +223,22 @@ def tug_push_alongside(
                            status="sized")
         positions[name] = row
 
+    def fleet_passes(v: float) -> bool:
+        """Both positions pass at wind speed ``v`` by the verdict's rule.
+
+        Push 0 or more (a reaction within 4 ulp of zero is zero, ``share``)
+        and utilisation passing ``within_limit(util, 1.0)``, as the rows.
+        """
+        fwd, aft = share(fw_unit * v**2 + fc, mw_unit * v**2 + mc)
+        for req, n in ((fwd, n_fwd), (aft, n_aft)):
+            req_tf = req / TF_N
+            if req < 0:
+                return False
+            util = req_tf / (n * capacity_tf) if n else (math.inf if req_tf > 0 else 0.0)
+            if not within_limit(util, 1.0):
+                return False
+        return True
+
     minimum = limiting = None
     if n_fwd is not None and n_aft is not None:
         # Intersect 0 <= a V² + b <= cap at both positions with V² >= 0.
@@ -231,15 +252,27 @@ def tug_push_alongside(
                     high = -1.0
                     break
                 continue
-            # Clamp only the capacity bound. The zero-push bound uses the actual load.
+            # A current load within the verdict's 1e-9 tolerance of capacity
+            # counts as at capacity, so a passing fleet keeps V = 0 in its
+            # range (#9641, as in the website port, aceengineer-website #680).
+            # Only the capacity bound is clamped; the zero-push bound uses b.
             cap = cap_tf * TF_N
-            capacity_load = min(b, cap) if calm_fits else b
-            lower, upper = sorted((-b / a, (cap - capacity_load) / a))
+            b_cap = min(b, cap) if calm_fits else b
+            lower, upper = sorted((-b / a, (cap - b_cap) / a))
             low, high = max(low, lower), min(high, upper)
         if low <= high:
             minimum, limiting = math.sqrt(low), math.sqrt(high)
         else:
-            warnings.append("no feasible wind speed for push alone with this fleet")
+            # The bounds come from different positions and can cross by
+            # rounding where the feasible range is one wind speed (#9680).
+            # Test each bound, as a wind speed, at both positions with the
+            # verdict's rule; a bound that passes is the range.
+            speed = next((v for v in (math.sqrt(x) for x in (low, high) if 0.0 <= x < math.inf)
+                          if fleet_passes(v)), None)
+            if speed is not None:
+                minimum = limiting = speed
+            else:
+                warnings.append("no feasible wind speed for push alone with this fleet")
 
     needed_total = None
     if all(p["tugs_needed"] is not None for p in positions.values()):

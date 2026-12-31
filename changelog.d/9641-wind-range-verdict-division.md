@@ -1,0 +1,1 @@
+- `tug_push_alongside` follow-up to #9641: the wind range now tests the calm load with the verdict's own division (utilisation in tf), so at one float step from the 1e-9 tolerance edge a failing fleet gets no range and a passing fleet with no wind area keeps an unbounded upper wind speed.

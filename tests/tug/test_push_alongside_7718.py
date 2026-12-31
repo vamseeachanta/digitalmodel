@@ -174,6 +174,18 @@ def test_wind_range_tracks_adjacent_pulls_at_tolerance(area, upper):
     assert passed["limiting_wind_speed_m_s"] == upper
 
 
+def test_failing_fleet_at_tolerance_edge_gets_no_wind_range():
+    # 0.5 x 1025 x 0.5^2 x 1003 x 0.6 / 2 = 38552.8125 N per tug, utilisation
+    # 1.000000001 in tf: the verdict fails, so no wind range may be reported.
+    result = run(wind_speed_m_s=0, wind_yaw_moment_coefficient=0, current_lateral_area_m2=1003,
+                 push_fraction_of_bollard_pull=1, tugs_forward=1, tugs_aft=1,
+                 tug_bollard_pull_tf=3.9312927922835206)
+    assert all(p["status"] == "fail" for p in result["positions"].values())
+    assert result["minimum_wind_speed_m_s"] is None
+    assert result["limiting_wind_speed_m_s"] is None
+    assert result["warnings"]
+
+
 def test_relief_wind_is_optional_at_aft_capacity_within_tolerance():
     # Wind unloads the aft tug. Its passing calm load needs no relief.
     result = run(wind_speed_m_s=0, wind_yaw_moment_coefficient=0.36,
