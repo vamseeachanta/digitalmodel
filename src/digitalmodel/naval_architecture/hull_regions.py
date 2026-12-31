@@ -34,6 +34,7 @@ is a HULL step and is applied to the hull region only.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import (
@@ -46,8 +47,11 @@ from typing import (
     Tuple,
 )
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.kcs_geometry import (
     SurfaceCheck,
+    _storage_roundoff,
+    _triangle_area,
     check_surface,
     orient_consistently,
     write_stl,
@@ -115,6 +119,18 @@ def prepare_appendage(
     somewhere amidships. Only the hull's decision is used, which is why this
     takes the components rather than re-deriving them.
 
+    Accepted domain: a non-empty sequence (or array) of triangles, each
+    three vertices of three finite real coordinates, NumPy integer and float
+    types included; a positive finite ``scale_to_m``; a finite non-negative
+    ``weld_tolerance``; a finite three-component ``offset``. Booleans,
+    masked entries, NaN, infinities, None, complex, time values and text are
+    refused by ``digitalmodel.common.validate``. A closed body must also
+    enclose volume distinguishable from source rounding, arithmetic
+    roundoff and welding movement. Supply coordinates in their original
+    precision so that the rounding allowance can be scaled into metres.
+    Supply a nonblank single file stem without a colon as the region name,
+    a signed x or y axis and a boolean ``force`` flag.
+
     ``force`` mirrors the hull gate: an appendage that is not closed is
     refused, because snappyHexMesh's inside/outside test on an open surface
     silently keeps the interior.
@@ -123,16 +139,44 @@ def prepare_appendage(
     # so a top-level import would close the cycle.
     from digitalmodel.naval_architecture import hull_ingest  # noqa: PLC0415
 
-    tris = [tuple(tri) for tri in triangles]  # type: ignore[misc]
-    if not tris:
+    if (
+        not isinstance(name, str)
+        or not name.strip()
+        or ":" in name
+        or Path(name).name != name
+    ):
+        raise ValueError("appendage name must be a single file stem without a colon")
+    if not isinstance(forward, str):
+        raise TypeError("forward must be a signed x or y axis")
+    if not isinstance(force, bool):
+        raise TypeError("force must be a boolean")
+    if not hasattr(triangles, "shape"):  # keep an array, and any mask, whole
+        triangles = list(triangles)
+    if len(triangles) == 0:
         raise hull_ingest.HullIngestError(f"appendage {name!r} has no triangles")
-    if scale_to_m != 1.0:
-        tris = [
-            tuple(tuple(c * scale_to_m for c in p) for p in tri) for tri in tris
-        ]  # type: ignore[misc]
-    tris = hull_ingest.weld_vertices(tris, weld_tolerance)
-    tris = hull_ingest._rotate_to_ship_axes(tris, forward)
-    tris = [tri for tri in tris if _area(*tri) > 0.0]
+    coords = validate.finite_values(f"appendage {name!r} coordinates", triangles)
+    if coords.ndim != 3 or coords.shape[1:] != (3, 3):
+        raise ValueError(
+            f"appendage {name!r} coordinates: expected triangles of three "
+            f"(x, y, z) vertices, got shape {coords.shape}"
+        )
+    scale_to_m = validate.positive("scale_to_m", scale_to_m)
+    weld_tolerance = validate.non_negative("weld_tolerance", weld_tolerance)
+    shift = validate.finite_values("offset", offset)
+    if shift.shape != (3,):
+        raise ValueError(f"offset: expected (x, y, z), got shape {shift.shape}")
+    offset = (float(shift[0]), float(shift[1]), float(shift[2]))
+    tris = [tuple(map(tuple, face)) for face in (coords * scale_to_m).tolist()]
+    welded = hull_ingest.weld_vertices(tris, weld_tolerance)
+    # Keep movement aligned with surviving faces. Rotation preserves distances.
+    kept = []
+    movements = []
+    for source, original, face in zip(triangles, tris, welded):
+        if _triangle_area(*face) > 0.0:
+            kept.append(face)
+            weld = max(math.dist(p, q) for p, q in zip(original, face))
+            movements.append(_storage_roundoff(source) * scale_to_m + weld)
+    tris = hull_ingest._rotate_to_ship_axes(kept, forward)
     if not tris:
         raise hull_ingest.HullIngestError(
             f"every triangle of appendage {name!r} was degenerate after welding"
@@ -153,7 +197,9 @@ def prepare_appendage(
             "the body in CAD; or drop the layer from the ingest."
         )
     if check.closed:
-        tris = orient_consistently(tris)
+        tris = orient_consistently(
+            tris, require_volume=True, weld_displacements=movements
+        )
     tris = [
         tuple(
             (p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]) for p in tri
@@ -215,7 +261,9 @@ def ingest_appendages(
     Called from ``hull_ingest.ingest_triangles`` once the hull is placed, so
     the hull triangles handed in are already in their final frame and the
     hull's own occlusion by the appendages is measured on the same geometry
-    the STL carries.
+    the STL carries. Every appendage is prepared and measured before any STL
+    is written, and the caller writes the hull STL only after this returns,
+    so a refused appendage does not replace a previous export.
     """
     depth = (
         DEFAULT_SUBDIVISION_DEPTH if subdivision_depth is None
@@ -247,8 +295,18 @@ def ingest_appendages(
                 force=force,
             )
         )
-    placed = write_region_stls(prepared, out_dir)
-    return region_set(placed, waterline_z, subdivision_depth=depth).to_dict()
+    # Measure with the file names the STLs will carry, then write. A region
+    # that fails here leaves the destination as it was.
+    named = [
+        region if region.role == HULL else PreparedRegion(
+            name=region.name, role=region.role, triangles=region.triangles,
+            check=region.check, stl_file=f"{region.name}.stl",
+        )
+        for region in prepared
+    ]
+    block = region_set(named, waterline_z, subdivision_depth=depth).to_dict()
+    write_region_stls(prepared, out_dir)
+    return block
 
 
 def _bounds(tris: Sequence[Tri]) -> Tuple[Vec3, Vec3]:
@@ -256,10 +314,3 @@ def _bounds(tris: Sequence[Tri]) -> Tuple[Vec3, Vec3]:
     ys = [p[1] for t in tris for p in t]
     zs = [p[2] for t in tris for p in t]
     return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
-
-
-def _area(a: Vec3, b: Vec3, c: Vec3) -> float:
-    ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
-    vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
-    nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
-    return 0.5 * (nx * nx + ny * ny + nz * nz) ** 0.5
