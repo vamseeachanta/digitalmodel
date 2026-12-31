@@ -84,6 +84,11 @@
       "change": "The simplified catenary wrappers retain the angle datum and identify missing inputs. The five static solutions are unchanged. The run used Python 3.12.15.",
       "date": "2026-12-30",
       "revision": "R17"
+    },
+    {
+      "change": "The simplified catenary module checks its angle, weight and length inputs with the shared finite-value validator, and the forces wrapper refuses a missing weight, length or angle (#9166). The five static lines use the force route; their solutions and criteria are unchanged. The run used Python 3.12.16.",
+      "date": "2026-12-31",
+      "revision": "R18"
     }
   ]
 }
