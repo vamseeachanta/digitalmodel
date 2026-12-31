@@ -99,8 +99,8 @@ PADEYE_PORTED_FROM = [
 
 
 def test_every_padeye_tool_ported_function_has_a_row():
-    paths = {e["path"] for e in ENTRIES if e["tool"] == "padeye_check"}
-    assert sorted(set(PADEYE_PORTED_FROM) - paths) == []
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "padeye_check"]
+    assert sorted(paths) == sorted(PADEYE_PORTED_FROM), "one row per ported function, none beyond the tool's list"
 
 
 def test_padeye_rows_agree_with_the_hand_check():
