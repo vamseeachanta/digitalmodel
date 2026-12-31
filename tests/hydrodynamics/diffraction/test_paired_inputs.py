@@ -20,6 +20,7 @@ from digitalmodel.hydrodynamics.diffraction.paired_inputs import (
     DEFAULT_BUOYANCY_RELATIVE_TOLERANCE,
     BenchmarkInput,
     BuoyancyMismatchWarning,
+    buoyancy_check,
     write_pair,
 )
 
@@ -299,3 +300,61 @@ def test_buoyancy_not_evaluated_for_an_open_hull(unit_box, tmp_path):
     buoyancy = json.loads(paths["report"].read_text())["buoyancy"]
     assert buoyancy["status"] == "NOT_EVALUATED"
     assert "volume_m3" not in buoyancy
+
+
+@pytest.fixture
+def crossed_box(unit_box, tmp_path):
+    """Cross the y=0 side, keeping the adjoining sides attached at the top."""
+    mesh = tmp_path / unit_box["mesh_file"]
+    lines = mesh.read_text().splitlines()
+    for i in range(4, len(lines)):
+        x, y, z = map(float, lines[i].split())
+        if y == z == 0:
+            lines[i] = f"{0.75 * (1 - x)} 0 0"
+    mesh.write_text("\n".join(lines) + "\n")
+    # The invalid triangle fan gives 7/12 m³, a false match at this mass.
+    return dict(unit_box, mass_kg=round(1025 * 7 / 12, 6), water_density_kg_m3=1025,
+                periods_s=[5], headings_deg=[0], water_depth_m=50)
+
+
+def test_crossed_buoyancy_has_no_displacement(crossed_box, tmp_path):
+    row = BenchmarkInput.model_validate(crossed_box)
+    result = buoyancy_check(row, tmp_path / row.mesh_file)
+    assert result["status"] == "NOT_EVALUATED"
+    assert "crossed edges in wetted panel 1" in result["reason"]
+    assert "volume_m3" not in result and "displaced_mass_kg" not in result
+
+
+def test_crossed_pair_writes_only_the_report(crossed_box, tmp_path):
+    with pytest.warns(BuoyancyMismatchWarning, match="NOT_EVALUATED.*crossed"):
+        paths = generate(tmp_path, crossed_box)
+    assert paths == {"report": tmp_path / "out/consistency.json"}
+    assert list((tmp_path / "out").iterdir()) == [paths["report"]]
+    report = json.loads(paths["report"].read_text())
+    assert report["consistent"] is False
+    assert report["buoyancy"]["status"] == "NOT_EVALUATED"
+    assert "crossed edges" in report["buoyancy"]["reason"]
+
+
+def test_benchmark_rejects_lossy_numeric_coercion(with_lid, tmp_path):
+    with_lid.update(mass_kg=np.int32(1025), periods_s=np.array([5], dtype=np.int32))
+    row = BenchmarkInput.model_validate(with_lid)
+    assert buoyancy_check(row, tmp_path / row.mesh_file)["status"] == "PASS"
+    for bad in (np.bool_(True), True, np.timedelta64(5, "ns"), np.datetime64("NaT"),
+                np.ma.masked, np.nan, None, np.complex128(1 + 2j), "invalid"):
+        for field in ("mass_kg", "water_density_kg_m3", "water_depth_m",
+                      "buoyancy_relative_tolerance"):
+            with pytest.raises(ValueError, match=field):
+                BenchmarkInput.model_validate({**with_lid, field: bad})
+        for field in ("periods_s", "headings_deg", "centre_of_gravity_m",
+                      "radii_of_gyration_m"):
+            values = [bad, *with_lid[field][1:]]
+            with pytest.raises(ValueError, match=field):
+                BenchmarkInput.model_validate({**with_lid, field: values})
+        for field in ("damping_factor", "aqwa_gap_m"):
+            lid = {**with_lid["damping_lid"], field: bad}
+            with pytest.raises(ValueError, match=field):
+                BenchmarkInput.model_validate({**with_lid, "damping_lid": lid})
+    row.mass_kg = np.bool_(True)
+    with pytest.raises(ValueError, match="mass_kg"):
+        buoyancy_check(row, tmp_path / row.mesh_file)
