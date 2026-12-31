@@ -9,6 +9,7 @@ ValueError before any load is formed. Booleans are refused as depth or Hs.
 import math
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from digitalmodel.installation.jumper_installation import calculations as jc
@@ -83,6 +84,63 @@ def test_sweep_rigging():
     assert result["utilisation"] > 1
 
 
+def test_lowering_rejects_negative_rigging_before_wire_check(sweep_settings):
+    from digitalmodel.installation.jumper_installation.workflow import _workflow_config
+
+    sweep_settings["constants"]["rigging_mass_kg"] = 0
+    config = _workflow_config(sweep_settings)
+    ship = dict(SHIP, crane_main=dict(SHIP["crane_main"], main_wire_mbl_te=21))
+    out = jc.calc_phase_4_lowering(SPAN, PIPE, ship, 3000, 2, config=config)
+    # Pipe and wire alone give 700 * 40 + 50 * 3000 N, MBL factor 0.85.
+    assert out["static_tension_kn"] == 178
+    assert out["allowable_te"] == 17.85
+    assert out["max_tension_te"] == 18.48
+    assert out["status"] == "FAIL"
+    config.rigging_mass_kg = -1500
+    with pytest.raises(ValueError, match="rigging_mass_kg"):
+        jc.calc_phase_4_lowering(SPAN, PIPE, ship, 3000, 2, config=config)
+
+
+def test_rigging_accepts_numpy_integer_at_both_entry_points(sweep_settings):
+    from digitalmodel.installation.jumper_installation.workflow import _workflow_config
+
+    sweep_settings["constants"]["rigging_mass_kg"] = np.int32(0)
+    config = _workflow_config(sweep_settings)
+    assert config.rigging_mass_kg == 0
+    config.rigging_mass_kg = np.int32(0)
+    out = jc.calc_phase_4_lowering(SPAN, PIPE, SHIP, 3000, 2, config)
+    assert out["static_tension_kn"] == (700 * 40 + 50 * 3000) / 1000
+
+
+@pytest.mark.parametrize("mass", [
+    np.timedelta64(1, "ns"), np.datetime64("2026-01-01", "ns"), np.complex128(3 + 4j),
+    np.bool_(True), True, np.ma.masked, math.nan, None, "invalid",
+])
+def test_invalid_rigging_is_named_before_conversion(sweep_settings, mass):
+    from digitalmodel.installation.jumper_installation.workflow import _workflow_config
+
+    config = _workflow_config(sweep_settings)
+    sweep_settings["constants"]["rigging_mass_kg"] = config.rigging_mass_kg = mass
+    with pytest.raises(ValueError, match="rigging_mass_kg"):
+        _workflow_config(sweep_settings)
+    with pytest.raises(ValueError, match="rigging_mass_kg"):
+        jc.calc_phase_4_lowering(SPAN, PIPE, SHIP, 3000, 2, config)
+
+
+def test_sweep_refuses_fully_missing_wave_heights(sweep_settings):
+    from digitalmodel.installation.jumper_installation.workflow import _workflow_config
+
+    sweep_settings["sweep"]["hs_m"] = np.ma.masked_all(2)
+    with pytest.raises(ValueError, match="hs_m"):
+        _workflow_config(sweep_settings)
+
+
+def test_lowering_rejects_non_real_wire_strength():
+    ship = dict(SHIP, crane_main={"main_wire_mbl_te": np.bool_(True)})
+    with pytest.raises(ValueError, match="main_wire_mbl_te"):
+        jc.calc_phase_4_lowering(SPAN, PIPE, ship, 3000, 2)
+
+
 def test_sweep_duplicate_selection(sweep_settings):
     from digitalmodel.installation.jumper_installation.workflow import _workflow_config
 
@@ -103,6 +161,7 @@ def test_sweep_unrounded_summary(sweep_settings, tmp_path):
 
 
 @pytest.mark.parametrize("section,key,value", [
+    ("constants", "rigging_mass_kg", -1500),
     ("constants", "wire_allowable_factor", 1.5),
     ("constants", "daf_splash", 0),
     ("lift_span_model", "lift_span_m", True),
@@ -127,3 +186,30 @@ def test_sweep_invalid_capacity(sweep_settings, swl):
     results, _ = jc.run_parametric_sweep([vessel], PIPE, [SPAN], config)
     with pytest.raises(ValueError, match="SWL"):
         workflow._case_row(results[0])
+
+
+def test_splash_requires_physical_inputs_before_adding_rigging():
+    import numpy as np
+
+    # At rest only the 2 t jumper and the wave slamming term load the hook.
+    settings = dict(vars(CONFIG), v_lowering=np.int32(0))
+    result = jc.calc_phase_3_splash(JUMPER, COMMON, VESSEL, np.int32(1), SimpleNamespace(**settings))
+    slam = 0.5 * 1000 * 3 * 0.25 * 10 * (math.pi / 4)**2
+    assert result["utilisation"] == pytest.approx((2000 * 10 + slam) / (10 * 1000 * 100))
+
+    for bad in (True, np.bool_(True), np.ma.masked, math.nan, math.inf, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        for field in ("gravity_m_s2", "seawater_density_kg_m3", "cs_slamming",
+                      "cd_cylinder", "v_lowering", "daf_splash", "rigging_mass_kg",
+                      "splash_submerged_length_m", "tp_coefficient"):
+            config = SimpleNamespace(**{**settings, field: bad})
+            with pytest.raises((TypeError, ValueError), match=field):
+                jc.calc_phase_3_splash(JUMPER, COMMON, VESSEL, 1, config)
+        with pytest.raises((TypeError, ValueError), match="od_m"):
+            jc.calc_phase_3_splash(JUMPER, dict(COMMON, od_m=bad), VESSEL, 1, CONFIG)
+        with pytest.raises((TypeError, ValueError), match="length_m"):
+            jc.calc_phase_3_splash(dict(length_m=bad), COMMON, VESSEL, 1, CONFIG)
+    for mass in (0, -1, None, math.nan):
+        common = dict(COMMON, mass_per_meter={"total_air_kg_per_m": mass})
+        with pytest.raises((TypeError, ValueError), match="total_air_kg_per_m"):
+            jc.calc_phase_3_splash(JUMPER, common, VESSEL, 1, CONFIG)

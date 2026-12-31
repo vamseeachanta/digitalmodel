@@ -10,8 +10,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
-from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
 
 logger = logging.getLogger(__name__)
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -57,12 +59,16 @@ def lift_factor(
 
     ``config`` carries ``daf_liftoff`` or ``lift_location``; without either the
     calculation refuses. The static hook load is the jumper plus the rigging.
+    Length and linear mass must be finite and positive. Rigging mass may
+    be zero. A supplied dynamic factor must be finite and at least one.
     """
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
-    mass_total = common["mass_per_meter"]["total_air_kg_per_m"] * jumper["length_m"] + rigging_kg
+    rigging_kg = non_negative("rigging_mass_kg", _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG))
+    mass = positive("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    mass_total = mass * positive("length_m", jumper["length_m"]) + rigging_kg
+    daf = getattr(config, "daf_liftoff", None)
     factor, basis = lift_dynamic_factor(
         mass_total / 1000.0,
-        getattr(config, "daf_liftoff", None),
+        positive("daf_liftoff", daf) if daf is not None else None,
         getattr(config, "lift_location", None),
     )
     return factor, basis, mass_total
@@ -101,19 +107,17 @@ def load_jumper_data(
 
 def _checked_real(value: Any, name: str, *, positive: bool) -> float:
     """Refuse a boolean, non-finite, negative (or, if ``positive``, zero) input."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
-    value = float(value)
-    if not math.isfinite(value) or value < 0 or (positive and value == 0):
-        bound = "positive" if positive else "non-negative"
-        raise ValueError(f"{name} must be finite and {bound}, got {value!r}")
-    return value
+    check = _v.positive if positive else _v.non_negative
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def hs_to_tp(hs: float, config: Optional[Any] = None) -> float:
-    """Peak period Tp = coefficient * sqrt(Hs) [s], Hs in metres (finite, positive)."""
+    """Peak period [s] for finite positive wave height [m] and period coefficient."""
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
-    coeff = _cfg(config, "tp_coefficient", 4.0)
+    coeff = _checked_real(_cfg(config, "tp_coefficient", 4.0), "tp_coefficient", positive=True)
     return coeff * math.sqrt(hs)
 
 
@@ -182,23 +186,27 @@ def calc_phase_2_inair_bending(
     common: Dict[str, Any],
     config: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    w_air = common["weight_per_meter"]["air_n_per_m"]
-    od = common["od_m"]
-    i_steel = common["i_steel_m4"]
-    smys = common["smys_pa"]
+    """Screen bending with finite positive mass, gravity, geometry and strength.
+
+    Lift inputs follow lift_factor. A positive span override replaces the
+    fraction of the horizontal span when supplied.
+    """
+    mass = positive("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    gravity = positive("gravity_m_s2", _cfg(config, "gravity_m_s2", GRAVITY))
+    w_air = positive("air weight per metre", mass * gravity)
+    od = positive("od_m", common["od_m"])
+    i_steel = positive("i_steel_m4", common["i_steel_m4"])
+    smys = positive("smys_pa", common["smys_pa"])
 
     daf_lift, daf_basis, _ = lift_factor(jumper, common, config)
-    bending_allow = _cfg(config, "bending_allowable", BENDING_ALLOWABLE)
-    span_fraction = _cfg(config, "lift_span_fraction", LIFT_SPAN_FRACTION)
+    bending_allow = positive("bending_allowable", _cfg(config, "bending_allowable", BENDING_ALLOWABLE))
+    moment_coeff = positive("lift_moment_coeff", _cfg(config, "lift_moment_coeff", LIFT_MOMENT_COEFF))
     span_override = _cfg(config, "lift_span_m", LIFT_SPAN_M)
-    moment_coeff = _cfg(config, "lift_moment_coeff", LIFT_MOMENT_COEFF)
-
-    horizontal_span = jumper["configuration"]["horizontal_span_m"]
-    lift_span = (
-        float(span_override)
-        if span_override is not None and span_override > 0
-        else span_fraction * horizontal_span
-    )
+    if span_override is None:
+        fraction = positive("lift_span_fraction", _cfg(config, "lift_span_fraction", LIFT_SPAN_FRACTION))
+        lift_span = fraction * positive("horizontal_span_m", jumper["configuration"]["horizontal_span_m"])
+    else:
+        lift_span = positive("lift_span_m", span_override)
     w_eff = w_air * daf_lift
     m_max = w_eff * lift_span**2 / moment_coeff
     sigma = m_max * (od / 2.0) / i_steel
@@ -227,21 +235,28 @@ def calc_phase_3_splash(
     hs: float,
     config: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    g = _cfg(config, "gravity_m_s2", GRAVITY)
-    rho = _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY)
-    cs = _cfg(config, "cs_slamming", CS_PIPE)
-    cd = _cfg(config, "cd_cylinder", CD_CYLINDER)
-    v_low = _cfg(config, "v_lowering", V_LOWERING)
-    daf_splash = _checked_real(
-        _cfg(config, "daf_splash", DAF_SPLASH), "daf_splash", positive=True
+    """Screen splash loads using finite real inputs.
+
+    Gravity, density, length, diameter, mass per metre, wave height, period
+    coefficient, splash factor and crane capacity must be positive. Lowering
+    speed, rigging mass, submerged length and force coefficients may be zero.
+    """
+    g = positive("gravity_m_s2", _cfg(config, "gravity_m_s2", GRAVITY))
+    rho = positive("seawater_density_kg_m3", _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY))
+    cs = non_negative("cs_slamming", _cfg(config, "cs_slamming", CS_PIPE))
+    cd = non_negative("cd_cylinder", _cfg(config, "cd_cylinder", CD_CYLINDER))
+    v_low = non_negative("v_lowering", _cfg(config, "v_lowering", V_LOWERING))
+    daf_splash = positive("daf_splash", _cfg(config, "daf_splash", DAF_SPLASH))
+    rigging_kg = non_negative("rigging_mass_kg", _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG))
+    splash_sub = non_negative(
+        "splash_submerged_length_m", _cfg(config, "splash_submerged_length_m", SPLASH_SUBMERGED_LENGTH)
     )
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
-    splash_sub = _cfg(config, "splash_submerged_length_m", SPLASH_SUBMERGED_LENGTH)
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
 
-    od = common["od_m"]
-    length = jumper["length_m"]
-    mass_total = common["mass_per_meter"]["total_air_kg_per_m"] * length + rigging_kg
+    od = positive("od_m", common["od_m"])
+    length = positive("length_m", jumper["length_m"])
+    mass = positive("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    mass_total = mass * length + rigging_kg
     w_air = mass_total * g
     submerged_len = min(length, splash_sub)
     projected_area = od * submerged_len
@@ -276,32 +291,53 @@ def calc_phase_4_lowering(
     hs: float,
     config: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    g = _cfg(config, "gravity_m_s2", GRAVITY)
-    rho = _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY)
-    ca = _cfg(config, "ca_cylinder", CA_CYLINDER)
-    cable_w = _cfg(config, "cable_unit_weight_sub_n_per_m", CABLE_UNIT_WEIGHT_SUB)
+    """Screen lowering with finite real inputs and a wire factor in (0, 1].
+
+    Depth, rigging mass, added-mass coefficient, air mass and heave amplitude
+    must be nonnegative. Submerged weights are signed. Dimensions, gravity, density,
+    wire strength, Hs and the peak-period coefficient must be positive.
+    """
+    g = _v.positive("gravity_m_s2", _cfg(config, "gravity_m_s2", GRAVITY))
+    rho = _v.positive(
+        "seawater_density_kg_m3", _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY)
+    )
+    ca = _v.non_negative("ca_cylinder", _cfg(config, "ca_cylinder", CA_CYLINDER))
+    cable_w = _v.finite(
+        "cable_unit_weight_sub_n_per_m",
+        _cfg(config, "cable_unit_weight_sub_n_per_m", CABLE_UNIT_WEIGHT_SUB),
+    )
     wire_factor = _checked_real(
         _cfg(config, "wire_allowable_factor", WIRE_ALLOWABLE_FACTOR),
         "wire_allowable_factor", positive=True,
     )
     if wire_factor > 1:
         raise ValueError("wire_allowable_factor cannot exceed 1")
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
+    rigging_kg = _checked_real(
+        _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG), "rigging_mass_kg", positive=False,
+    )
     depth = _checked_real(depth, "water depth depth_m", positive=False)
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
 
-    od = common["od_m"]
-    length = jumper["length_m"]
-    static_tension = common["weight_per_meter"]["submerged_n_per_m"] * length
+    od = _v.positive("od_m", common["od_m"])
+    length = _v.positive("length_m", jumper["length_m"])
+    weight = _v.finite("submerged_n_per_m", common["weight_per_meter"]["submerged_n_per_m"])
+    air_mass = _v.non_negative("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    heave_rao = _v.non_negative(
+        "peak_amplitude_m_per_m",
+        vessel["motion_characteristics"]["heave_rao"]["peak_amplitude_m_per_m"],
+    )
+    wire_mbl_te = _checked_real(
+        vessel["crane_main"]["main_wire_mbl_te"], "main_wire_mbl_te", positive=True,
+    )
+
+    static_tension = weight * length
     static_tension += cable_w * depth
     static_tension += rigging_kg * g * (1 - rho / RIGGING_STEEL_DENSITY_KG_M3)
-    mass_total = common["mass_per_meter"]["total_air_kg_per_m"] * length + rigging_kg
+    mass_total = air_mass * length + rigging_kg
     added_mass = rho * math.pi / 4.0 * od**2 * length * ca
     omega = 2.0 * math.pi / hs_to_tp(hs, config=config)
-    heave_rao = vessel["motion_characteristics"]["heave_rao"]["peak_amplitude_m_per_m"]
     dynamic_load = (mass_total + added_mass) * omega**2 * heave_rao * (hs / 2.0)
     max_tension_te = (static_tension + dynamic_load) / (g * 1000.0)
-    wire_mbl_te = vessel["crane_main"]["main_wire_mbl_te"]
     allowable_te = wire_factor * wire_mbl_te
     utilisation = max_tension_te / allowable_te
 
