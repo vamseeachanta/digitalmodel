@@ -9,6 +9,7 @@ from __future__ import annotations
 import textwrap
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -16,6 +17,7 @@ from digitalmodel.solvers.orcaflex.yaml_validator import (
     OrcaFlexYAMLValidator,
     Severity,
     ValidationResult,
+    _source_unit_selectors,
     validate_orcaflex_yaml,
 )
 
@@ -53,12 +55,27 @@ def _exact_repeat(text):
     return text in _EXACT_REPEATS
 
 
+@pytest.mark.parametrize("raw", [
+    b"General: {UnitsSystem: SI}", True, np.bool_(True), np.int32(1),
+    np.ma.masked, float("nan"), None, np.timedelta64(1, "s"),
+    np.datetime64("2026-12-30"), 1j,
+])
+def test_unit_source_requires_yaml_text(raw):
+    with pytest.raises(TypeError, match="raw_text"):
+        _source_unit_selectors(raw)
+
+
 @pytest.mark.parametrize("strict", [False, True])
 class TestMixedCaseSections:
     @pytest.mark.parametrize("general", [
         "General: {UnitsSystem: SI}\ngeneral: {StageDuration: [10]}",
         "general: {UnitsSystem: SI}\nGeneral: {StageDuration: [10]}",
         "General: {UnitsSystem: US, unitsSystem: SI}",
+        # Only the inherited lowercase block is replaced. SI still applies.
+        "<<: {General: {UnitsSystem: SI}, general: {UnitsSystem: US}}\n"
+        "general: {StageDuration: [10]}",
+        # A merge list keeps distinct keys in source order.
+        "<<: [{General: {UnitsSystem: US}}, {general: {UnitsSystem: SI}}]",
         # A replaced key keeps its first dict position; the source order wins.
         "General: {<<: {UnitsSystem: US}, unitsSystem: US, UnitsSystem: SI}",
         "General: {UnitsSystem: SI, unitsSystem: US, UnitsSystem: SI}",
@@ -90,6 +107,22 @@ class TestMixedCaseSections:
           LineType, Length, NumberOfSegments:
           - [Chain, 100, 1]
     """)
+
+    @pytest.mark.parametrize("general", [
+        "<<: {General: {UnitsSystem: SI}}\nGeneral: {StageDuration: [10]}",
+        "General: {StageDuration: [10]}\n<<: {General: {UnitsSystem: SI}}",
+        "<<: {<<: {General: {UnitsSystem: SI}}, General: {StageDuration: [10]}}",
+        "<<: [{General: {StageDuration: [10]}}, {General: {UnitsSystem: SI}}]",
+        "Defaults: &d {General: {UnitsSystem: .nan}}\n<<: *d\nGeneral: {}",
+    ])
+    def test_replaced_general_supplies_no_units(self, tmp_yaml, strict, general):
+        # An exact 100 m match still needs an effective SI selector.
+        path = tmp_yaml(general + "\n" + self.LINE.replace("110", "100"))
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        checks = {f.check: f.status for f in result.starting_shapes}
+        assert result.valid and "units" not in checks
+        assert checks["arc_length"] == "NOT_EVALUATED"
+        assert checks["sections"] == "NOT_EVALUATED"
 
     @pytest.mark.parametrize("value", [
         "Metric", "S I", "'SI '", "~", "1", "true", ".nan", "[SI]", "{SI: 1}", "2026-12-30",

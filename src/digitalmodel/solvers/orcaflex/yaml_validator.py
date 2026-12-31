@@ -218,34 +218,58 @@ def _known_names(data, section, result, filename):
     return names
 
 
-def _source_unit_selectors(raw_text):
-    """General UnitsSystem values in YAML assignment order, or None.
+def _source_unit_selectors(raw_text: str) -> list | None:
+    """Read effective General UnitsSystem assignments from preflighted YAML text.
 
-    Reads the composed node graph, before dict construction moves a replaced
-    key back to its first position. Merge keys (``<<``) are expanded first,
-    so explicit assignments follow the values they override.
+    The caller has checked the alias graph and loaded the text with SafeLoader.
+    A non-mapping root has no selector list. Resolve merge conflicts by exact
+    YAML key before matching OrcaFlex names case-insensitively. Keep repeated
+    explicit assignments in order, which constructing a dict would lose.
     """
+    if not isinstance(raw_text, str):
+        raise TypeError("raw_text must be YAML text")
     loader = yaml.SafeLoader(raw_text)
     try:
         root = loader.get_single_node()
         if not isinstance(root, yaml.MappingNode):
             return None
 
-        def pairs(node):
-            loader.flatten_mapping(node)
-            for key_node, value_node in node.value:
-                key = loader.construct_object(key_node, deep=True)
-                yield key, value_node
+        def pairs(node: yaml.MappingNode):
+            """Yield inherited string keys that survive, then all local assignments."""
+            local = []
+            merges = []
+            for key, value in node.value:
+                if key.tag == "tag:yaml.org,2002:merge":
+                    merges.append(value.value if isinstance(value, yaml.SequenceNode) else [value])
+                elif key.tag == "tag:yaml.org,2002:str":
+                    local.append((key.value, value))
+
+            # Local keys win over every source. Earlier mappings win within
+            # a merge sequence (https://yaml.org/type/merge.html).
+            # For repeated << directives the last directive wins in SafeLoader.
+            claimed = {key for key, _ in local}
+            inherited = []
+            for sources in reversed(merges):
+                group = []
+                for source in sources:
+                    # Claim keys only after reading the entire source so its
+                    # own repeated explicit assignments stay in order.
+                    kept = [(k, v) for k, v in pairs(source) if k not in claimed]
+                    group.extend(kept)
+                    claimed.update(k for k, _ in kept)
+                inherited.append(group)
+            for group in reversed(inherited):
+                yield from group
+            yield from local
 
         selectors = []
         for section, general in pairs(root):
-            if not (isinstance(section, str) and section.casefold() == "general"
-                    and isinstance(general, yaml.MappingNode)):
+            if section.casefold() != "general" or not isinstance(general, yaml.MappingNode):
                 continue
             for key, value in pairs(general):
-                if isinstance(key, str) and key.casefold() == "unitssystem":
-                    selectors.append(loader.construct_object(value, deep=True))
-        return selectors
+                if key.casefold() == "unitssystem":
+                    selectors.append(value)
+        return [loader.construct_object(value, deep=True) for value in selectors]
     finally:
         loader.dispose()
 
