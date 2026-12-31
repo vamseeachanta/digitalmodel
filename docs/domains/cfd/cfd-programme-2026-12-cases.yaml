@@ -163,7 +163,9 @@ cases:
     benchmark: 'Qu and Mudawar 2002: 21 slots 231 x 713 micrometres in copper, 100 and 200 W/cm2, Re 139 to 1 672'
     pass_criterion: Pressure drop within 10 % and thermocouple temperature rise within 5 % of the measured values
       at three Reynolds numbers (hours are for one; add two at the medium grid); grid uncertainty at most 3 %
-    status: 'run; limits not met: temperature rise up to +14 %, pressure drop +23 to +29 %; grid uncertainty 0.7 % or less; see runs/ht-03-micro-channel'
+    status: 'run; limits not met: temperature rise up to +14 %, pressure drop +23 to +29 %; grid uncertainty 0.7 % or less;
+      one-change runs 31 Dec 2026 find no single set-up cause (channel width the only lever of the right size for the
+      pressure drop); both misses stay misses; see runs/ht-03-micro-channel'
     first_ten_order: 3
     note: Plenum contraction and expansion losses are added by the paper's formulas.
   - id: HT-04
@@ -205,7 +207,9 @@ cases:
     benchmark: Resistance network and Shah and London friction (draft PR 4745)
     pass_criterion: Grid uncertainty on junction-to-inlet resistance at most 2 %; pressure drop within 5 % of Shah
       and London with entrance loss (it is -17 % on the coarse grid); heat balance within 0.5 %
-    status: coarse grid run (PR 4745)
+    status: 'run 31 Dec 2026, three grids: not passed. Grid uncertainty on resistance 3.8 % (no observed order, limit 2 %);
+      pressure drop -4.2 % against Shah and London on the fine grid (the coarse -17 % is the grid: 4 cells across the channel);
+      heat balance 0.001 %; resistance 0.4 % below the hand network; see runs/ht-05-gpu-cold-plate'
     first_ten_order: 5
   - id: HT-06
     case_class: chip_cooling
@@ -224,7 +228,8 @@ cases:
     benchmark: Own resolved model, after HT-03 and HT-05 pass
     pass_criterion: Porous model within 5 % of the resolved model on resistance and pressure drop at three flows
       (hours are for one); manifold flow split reported
-    status: 'run 22 Dec 2026: porous within 0.72 % of resolved on resistance at 1.0, 1.5 and 2.0 L/min (pass); pressure drop within 4.2 % of the fine grid, but resolved grid uncertainty 9 to 18 %, so not established; resolved reference not yet validated (HT-03 and HT-05 not yet passed); runs/ht-06-production-cold-plate'
+    status: 'run 22 Dec 2026: porous within 0.72 % of resolved on resistance at 1.0, 1.5 and 2.0 L/min (pass); pressure drop within 4.2 % of the fine grid, but resolved grid uncertainty 9 to 18 %, so not established; resolved reference not yet validated (HT-03 and HT-05 not yet passed); resolved fin-block pressure drop is low by a known
+      -4.4 % on the fine grid (8 cells across a channel); runs/ht-06-production-cold-plate'
     first_ten_order: 6
     note: A vendor flow and resistance curve turns this into a validation; none is public in a usable form.
   - id: HT-07

@@ -12,6 +12,19 @@ Table 1. Fine grids, whole plate at 1000 W. Resistance is the mean heater temper
 
 This is a comparison of two models of one design, not a validation. The resolved reference is itself not yet validated: the programme runs HT-06 after HT-03 and HT-05 pass, and neither has passed yet. No measured curve for this design was available for the comparison.
 
+**What the resolved reference is worth (31 Dec 2026, after the HT-05 and HT-03 work).**
+
+| Quantity | Worth | Evidence |
+|---|---|---|
+| Resistance, resolved | Numerically converged. Its accuracy against hardware is not established better than the HT-03 band, where the method reads 1 to 14 % high | Resolved grid change 0.07 % or less (Section 2). HT-05: same solver and settings, fine grid 0.4 % from the hand network, but grid uncertainty 3.8 % against a 2 % limit, all of it in the convective part. HT-03: thermocouple rises 1 to 14 % above measurement, cause not identified, same miss as the paper's own model |
+| Resistance, porous against resolved | Holds: within 0.72 % | A model-to-model comparison, unaffected by the points above |
+| Pressure drop, resolved fin block | Low by a known amount in its channel part: −4.4 % on the fine grid (8 cells across a 0.3 mm channel) | The closed form of `scripts/cfd/heat_transfer/ht05_closed_form.py` on HT-06's cells (4, 6, 8 across; 10, 15, 20 up) gives −13.7, −7.2 and −4.4 % developed friction. That predicts refinement steps of +7.6 and +3.0 %; the fin block shows +4.7 to +5.7 and +3.5 to +4.0 %. HT-05 shows the same deficit and recovers Shah and London to 1.7 % by extrapolation |
+| Pressure drop, against hardware | Not established | HT-03 reads 23 to 29 % above measurement. One change at a time, only a channel width some 5 % above the drawing, with a sharp-edged inlet loss, brings it within 10 %; that is not documented in the source |
+
+Table 1a. The resolved reference, quantity by quantity.
+
+The pressure-drop criterion stays **not established**. The resolved values should be repeated on grids with about 8, 12 and 16 cells across a channel before the porous model is judged on pressure drop. That is the first condition of the [lookup-table proposal](../../cold-plate-lookup-proposal.md).
+
 ## 1. Case
 
 A skived-copper cold plate at the fin pitch now used for 1 kW accelerators, with an inlet and an outlet manifold. The dimensions are assumed round values of the published kind; no vendor drawing is used. Inputs are in [case.yaml](case.yaml); the case is built and run by [make_case.py](make_case.py) and reduced by [reduce.py](reduce.py).
@@ -87,3 +100,8 @@ py reduce.py --rejudge   # recompute the verdict of the committed results.json; 
 1. Shah, R. K. and London, A. L. (1978). Laminar Flow Forced Convection in Ducts. Academic Press. Rectangular-duct fRe and K(∞) fits, as used in HT-05.
 2. Stephan, K. (1959). Wärmeübergang und Druckabfall bei nicht ausgebildeter Laminarströmung in Rohren und in ebenen Spalten. Chemie Ingenieur Technik 31(12):773-778. Mean Nusselt number between parallel plates, simultaneously developing flow.
 3. Celik, I. B. et al. (2008). Procedure for estimation and reporting of uncertainty due to discretization in CFD applications. J. Fluids Eng. 130(7):078001.
+
+## Continual improvement
+
+- Judge porous pressure drop only against resolved grids whose cross-channel deficit is below 2 % by the stencil closed form (about 12 cells across or more).
+- Seek a published flow-resistance curve for a skived cold plate; until then, every HT-06 number is model against model.

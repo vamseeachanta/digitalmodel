@@ -105,6 +105,7 @@ entries:
       record: docs/domains/cfd/runs/ht-03-micro-channel/results/results.json
     evidence:
       - {record: docs/domains/cfd/runs/ht-03-micro-channel/results/results.json, select: 'runs[Re=890,grid=fine].dp_error_pct', min: 10.0}
+    note: One-change runs (results/sensitivity.json, 31 Dec 2026) find no single set-up item that explains either miss; channel width is the only lever of the right size for the pressure drop and makes the temperatures worse.
 
   - id: HT-04
     case_class: chip_cooling
@@ -140,9 +141,20 @@ entries:
     reference:
       - {quantity: pressure drop, value: Shah and London with entrance loss, uncertainty: not stated in the record}
     pass_criterion: Grid uncertainty on resistance at most 2 %; pressure drop within 5 %; heat balance within 0.5 %
-    status: not run
-    last_run: null
-    note: Coarse and medium grids finished; fine grid stopped at iteration 3 465 of 4 000 (runs/ht-05-gpu-cold-plate).
+    status: failed
+    last_run:
+      solver: chtMultiRegionSimpleFoam, laminar
+      version: v2606
+      mesh_cells: [240180, 809490, 2644065]
+      machine_class: C
+      recorded: '2026-12-31'
+      result: grid uncertainty on resistance 3.8 % (no observed order; limit 2 %); pressure drop -4.2 % against Shah and London; heat balance 0.001 %; resistance 0.4 % below the hand network
+      record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json
+    evidence:
+      - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [grid_study, r_junction_to_inlet, uncertainty_pct], min: 2.0}
+      - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [checks_on_fine_grid, pressure_drop], equals: true}
+      - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [checks_on_fine_grid, heat_balance], equals: true}
+    note: The convective part converges at order 0.2; the stencil closed form (closed_form.json) explains the trend. A fourth grid with about 13 cells across a channel is the next step.
 
   - id: HT-06
     case_class: chip_cooling

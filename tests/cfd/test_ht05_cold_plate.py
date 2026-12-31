@@ -1,10 +1,11 @@
-"""HT-05 cold plate: the case is written from its YAML. The grid study has no stored results yet.
+"""HT-05 cold plate: the case is written from its YAML; the stored three-grid record agrees with it.
 
 No solver runs here.
 """
 from __future__ import annotations
 
 import importlib
+import json
 import sys
 from pathlib import Path
 
@@ -83,3 +84,15 @@ def test_coarse_grid_deficit_is_the_stencil():
     assert 100 * (1 / cf.fv_ratio(0.6, 3.0, n["channel"], n["height"]) - 1) == pytest.approx(-12.92, abs=0.01)
     nu = cf.fv_nu_h1(0.6, 3.0, n["channel"], n["height"])
     assert 100 * (nu / cf.nu_h1_polynomial(0.2) - 1) == pytest.approx(6.48, abs=0.01)
+
+
+def test_stored_record_matches_meshes_and_verdict():
+    """results.json holds the three grids meshed here, and its verdict follows its own numbers."""
+    rec = json.loads((ht05.DOC / "results.json").read_text(encoding="utf-8"))
+    assert {g: r["manifest"]["cells"] for g, r in rec["grids"].items()} == MESHED
+    unc = rec["grid_study"]["r_junction_to_inlet"]["uncertainty_pct"]
+    fine = rec["grids"]["fine"]
+    assert rec["checks_on_fine_grid"] == {
+        "grid_uncertainty_resistance": unc <= CFG["pass"]["grid_uncertainty_resistance_pct"],
+        "pressure_drop": abs(fine["pressure_drop_error_pct"]) <= CFG["pass"]["pressure_drop_pct"],
+        "heat_balance": fine["heat_balance_pct"] <= CFG["pass"]["heat_balance_pct"]}
