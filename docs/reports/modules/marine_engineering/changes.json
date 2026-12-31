@@ -45,8 +45,13 @@
     "revision": "I"
   },
   {
-    "change": "Checks all four lines, the minimum safety factors, stiffness and the unrounded force balance. Corrects the grounded-line reference and H3 tolerance. Rounding once changes the last digits of the displayed L3 tension and stiffness. Binds the reviewed sources to the main commit fcba79c8 after the squash merge of #9266.",
+    "change": "Revision I named a branch commit that the squash merge of #9266 left off main. The reviewed revision is now main commit fcba79c8, which holds every bound source. The calculated results are unchanged.",
     "date": "2026-12-30",
     "revision": "J"
+  },
+  {
+    "change": "Checks all four lines, the minimum safety factors, stiffness and the unrounded force balance in a separate test file, so the bound report test keeps the bytes main commit fcba79c8 holds. Corrects the grounded-line reference and the stated H3 tolerance. Rounding once changes the last digits of the displayed L3 tension and stiffness.",
+    "date": "2026-12-31",
+    "revision": "K"
   }
 ]

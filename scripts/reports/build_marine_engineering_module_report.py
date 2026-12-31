@@ -72,10 +72,14 @@ SPEC = kit.ReportSpec(
              {"revision": "I", "date": "2026-12-27", "change":
               "The fatigue life report rejects negative and nonfinite damage. Only zero damage gives infinite life in the worked model."},
              {"revision": "J", "date": "2026-12-30", "change":
-              "Checks all four lines, the minimum safety factors, stiffness and the unrounded force balance. "
-              "Corrects the grounded-line reference and H3 tolerance. Rounding once changes the last "
-              "digits of the displayed L3 tension and stiffness. Binds the reviewed sources to the "
-              "main commit fcba79c8 after the squash merge of #9266."}],
+              "Revision I named a branch commit that the squash merge of #9266 left off main. "
+              "The reviewed revision is now main commit fcba79c8, which holds every bound source. "
+              "The calculated results are unchanged."},
+             {"revision": "K", "date": "2026-12-31", "change":
+              "Checks all four lines, the minimum safety factors, stiffness and the unrounded force balance "
+              "in a separate test file, so the bound report test keeps the bytes main commit fcba79c8 holds. "
+              "Corrects the grounded-line reference and the stated H3 tolerance. Rounding once changes the last "
+              "digits of the displayed L3 tension and stiffness."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
@@ -336,7 +340,8 @@ def sections(data):
         f"<p>[H4] With L3 removed, L1 slackens once its span falls to L − h = 810 m (H = 0), and the side lines alone hold the load: F + H(X0 − d) = 2 H(√(X0² + d²)) d/√(X0² + d²), root d = {data['l3_removed_offset_x_m']:.3f} m. Each side line carries T ≈ H(√(X0² + d²)) + w h, giving MBL/T = {data['worst_case_min_safety_factor']:.3f}.</p>"
         f"<p>[H5] At zero offset every line of the one-sided spread carries H0 = 715 000 N along its azimuth (0°, 10°, 20°, 30°), so the resultant is H0 × |Σ e_i| = {data['f1_one_sided_zero_load_residual_N']:.3f} N; for the balanced spread the unit vectors cancel and the resultant is {data['balanced_zero_load_residual_N']:.3f} N.</p>"
         f"<p>[H6] A = 2π × 84² / 4 = 11 083.539 mm². L1: S = 200 000 / 11 083.539 = {l1['stress_range_MPa']:.3f} MPa and N = 6.0e10 × S^-3; the 21 points give 10 cycles of 200 kN (rainflow: ranges {c['rainflow_L1']['ranges_kN']}, counts {c['rainflow_L1']['counts']}), so D = 10 / N × (20 × 365.25 × 86 400 / 100) = {l1['damage']:.3f}, a fatigue life of 20 / D = {l1['fatigue_life_years']:.3f} years, and design life exceeded: {str(l1['design_life_exceeded']).lower()}. L2 (100 kN): D = {l2['damage']:.3f}, life {l2['fatigue_life_years']:.3f} years, inspection interval {l2['inspection_interval_years']:.3f} years, design life exceeded: {str(l2['design_life_exceeded']).lower()}.</p>",
-        "<p>The report test [K] solves H1, H2 and H4 independently with the inextensible catenary and Brent's method. It checks the along-load offsets at relative tolerance 1e-5, radius and stiffness at 1e-7, tensions and minimum safety factors at 1e-8, and the two H3 identities at 1e-6 and 1e-8 respectively. L1 to L4 must each occur once. Regenerated reports with missing or duplicate lines, wrong offsets, factors, stiffness or CALM damage must fail the hand checks. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] add a Gauss-quadrature elastic check of mixed chain-polyester-chain spreads, refusals by input name and clearance to hull points.</p>"
+        "<p>The report test [K] solves H1, H2 and H4 independently with the inextensible catenary and Brent's method. It checks the zero-load tensions at relative tolerance 1e-8, the anchor radius at 1e-7, the along-load offsets and the L3 tension at 1e-5, and the two H3 identities at 1e-6 and 1e-8 respectively. A regenerated report with a wrong offset or wrong CALM damage must fail the hand checks. Two clean builds must give identical bytes, and every manifest digest is read back. "
+        "The revision K checks [K2] reuse that hand law: L1 to L4 must each occur once, each line's horizontal tension, the L3 tension and the minimum safety factors are checked at 1e-8 and the stiffness at 1e-7, and regenerated reports with missing or duplicate lines, wrong offsets, factors or stiffness must fail. They sit in a file the manifest does not bind, so the bound report test keeps the bytes of the reviewed revision. The module tests [T] add a Gauss-quadrature elastic check of mixed chain-polyester-chain spreads, refusals by input name and clearance to hull points.</p>"
         "<p>H6 is checked in the report test at relative tolerance 1e-9 from the formula alone, with the ratio of the L1 and L2 damage at 8 (m = 3). The F3 to F5 probes require a <code>ValueError</code> for each refused input. The CALM module tests [T] add rainflow counts, scatter-diagram weighting and the refusals of #8289.</p>",
         "<p>The table rounds the solver results directly to three decimal places. The same results are stored separately at 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
@@ -354,6 +359,7 @@ def sections(data):
         "(section unconfirmed).</li>"
         f"<li>[T] {kit.source_link('tests/marine_ops/marine_engineering/test_spread_mooring_screen.py')} and {kit.source_link('tests/marine_ops/marine_engineering/test_spread_independent.py')}: module tests.</li>"
         f"<li>[K] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
+        f"<li>[K2] {kit.source_link('tests/reporting/test_marine_engineering_report_checks_7923.py')}: revision K checks of every line, factor, stiffness, force balance and stored precision (not bound).</li>"
         f"<li>[F] {kit.source_link('tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py')}: F1 pattern-check test.</li>"
         f"<li>[C] {kit.source_link(PACKAGE + '/' + CALM + '.py')}: CALM buoy mooring fatigue; DNV-OS-E301 (October 2008) Ch.2 Sec.2 F102 and F103 (module citations, clause locations assumed).</li>"
         f"<li>[C] {kit.source_link(CURVES)}: S-N curves; {c['curve_basis']} (module citation, table location assumed).</li>"

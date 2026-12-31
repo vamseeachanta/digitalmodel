@@ -73,18 +73,24 @@ Sources opened for this implementation:
   permanently attached lifting interfaces, subject to documented rationale and
   approval by the designated authority. It supplies qualification context here,
   not ABS capacities or a universal exemption from testing.
-- [ABS public rules index](https://ww2.eagle.org/en/rules-and-resources/rules-and-guides.html).
-  The attempted lifting-appliance PDF address returned HTTP 404. No accessible
-  ABS equation or allowable evidence was obtained, and no edition, clause number
-  or coefficient was inferred. `abs_compliance` remains `NOT_EVALUATED`.
+- ABS, *Guide for Certification of Lifting Appliances* (July 2007, consolidated
+  August 2014; superseded 1 July 2016), 2-2/5.5 and 2-2/Table 1 with notes 3
+  and 4 ([ABS public rules index](https://ww2.eagle.org/en/rules-and-resources/rules-and-guides.html)).
+  `abs_lifting_appliance_allowables` returns the plate allowables of that text
+  (#2900); its docstring records how later editions change them. The guide
+  gives no weld allowable. `abs_compliance` remains `NOT_EVALUATED`: the current
+  edition's values and the applicability of crane allowables to a padeye
+  (2-3/9 for eye plates) are not established.
 
 ## Worked example
 
 The executable example is
 [padeye_assessment.py](../../../examples/workflows/lifting-lug-design/padeye_assessment.py).
 Every numeric input is synthetic and labelled
-“assumed, based on previous experience”. Its allowables illustrate the API;
-they are not rule values.
+“assumed, based on previous experience”. The plate allowables follow from
+illustrative strengths (Fy 355 MPa, Fu 490 MPa, no grade implied) and the
+shipboard and offshore crane class by the superseded 2014 ABS guide. The weld
+allowable is illustrative, because that guide gives none.
 
 ```bash
 PYTHONPATH=src uv run --no-project python examples/workflows/lifting-lug-design/padeye_assessment.py --output analysis.html
@@ -100,8 +106,11 @@ The independent hand calculation is:
 - t = 20.0, d = 40.0, D = 50.0, W = 150.0 and e = 75.0 mm.
 - Bearing area = 800.0 mm²; net area and two-plane shear area = 2000.0 mm².
 - Bearing demand = 225.0 MPa; tension and tear-out demands = 90.0 MPa.
-- Illustrative allowables are 300.0, 120.0 and 100.0 MPa respectively;
-  all three nominal plate comparisons pass.
+- Design Fy = min(355.0, 0.72 × 490.0 = 352.8) = 352.8 MPa (2-2/5.5).
+  The 2-2/Table 1 allowables are 0.68 × 352.8 = 239.904 MPa (bearing, note 3),
+  0.33 × 352.8 = 116.424 MPa (net tension, Sc for shipboard and offshore
+  cranes) and 0.23 × 490.0 = 112.7 MPa (tear-out, note 4). Utilizations are
+  0.938, 0.773 and 0.799; all three nominal plate comparisons pass.
 - L = 200.0 mm and a = 8.0 mm give weld demand = 112.5 MPa, above the
   illustrative 100.0 MPa allowable, so the weld comparison fails.
 - Required effective throat = 180000.0/(200.0 × 100.0) = 9.0 mm.
