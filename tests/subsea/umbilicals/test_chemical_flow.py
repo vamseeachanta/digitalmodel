@@ -181,3 +181,27 @@ def test_invalid_tube():
 def test_invalid_available_pressure():
     with pytest.raises(ValueError):
         check_delivery(Q_50LH, TUBE, FLUID, available_pressure=0.0)
+
+
+def test_transition_cannot_establish_delivery():
+    result = check_delivery(2.5132741228718343e-5, UmbilicalTube(0.008, 1000),
+                            ChemicalFluid(1000, 0.001), available_pressure=400e3)
+    assert result.reynolds == pytest.approx(4000)  # rho v D / mu, v=0.5 m/s
+    assert not result.is_feasible
+
+
+@pytest.mark.parametrize("drop", [-1100, 1100])
+def test_route_bounds_vertical_drop(drop):
+    with pytest.raises(ValueError, match="vertical_drop"):
+        check_delivery(1e-5, UmbilicalTube(0.01, 1000), ChemicalFluid(1000, 0.001),
+                       available_pressure=1e5, injection_pressure=1e7, vertical_drop=drop)
+
+
+@pytest.mark.parametrize("invalid", [
+    lambda: UmbilicalTube(True, 1000),
+    lambda: ChemicalFluid(1000, math.nan),
+    lambda: check_delivery(Q_50LH, TUBE, FLUID, available_pressure=math.inf),
+])
+def test_delivery_requires_finite_physical_inputs(invalid):
+    with pytest.raises((TypeError, ValueError)):
+        invalid()

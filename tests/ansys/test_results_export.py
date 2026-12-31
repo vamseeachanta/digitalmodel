@@ -350,7 +350,7 @@ def test_element_stress_writer_uses_the_element_table_and_selected_elements():
     assert lines[get + 1:get + 3] == ["*VWRITE,DMXI,DMXS", "(F10.0,',',E24.16)"]
     writes = {w for _, w in parse_deck(block).writes}
     assert "element_stress.csv" in writes
-    # The element table is written after the nodal tables, still in /POST1 at SET,LAST.
+    # The element table is written in /POST1 at SET,LAST.
     assert lines.index("SET,LAST") < lines.index("ETABLE,DMXSEQV,S,EQV") < len(lines) - 1
     assert lines[-1] == "FINISH"
 
@@ -419,19 +419,43 @@ def test_element_stress_and_buckling_snapshots():
     # Any change to these block texts is deliberate and updates the digests.
     static = rx.results_export_block("LC1", 2, "0" * 64, tables=rx.STATIC_TABLES + ("element_stress",))
     buckle = rx.buckling_export_block("LC1", 2, "0" * 64)
-    assert hashlib.sha256(static.encode()).hexdigest()[:16] == "77ed87d10ac2bfa5"
+    assert hashlib.sha256(static.encode()).hexdigest()[:16] == "4b4fc69f237ec594"
     assert hashlib.sha256(buckle.encode()).hexdigest()[:16] == "c1ce37a8036eafc8"
 
 
+def test_element_stress_preserves_existing_deck_component():
+    # DMXESEL holds element 1 while the deck requests stress for element 2.
+    deck = "ESEL,S,ELEM,,1\nCM,DMXESEL,ELEM\nESEL,S,ELEM,,2\n"
+    # Check emitted commands only. A licensed run would need to check the CSV
+    # and independently reselect DMXESEL to verify its membership.
+    for extra in ((), ("linearised_stress",), ("panel_stress",),
+                  ("linearised_stress", "panel_stress")):
+        full = rx.append_results_export(
+            deck, "LC1", 2, tables=rx.STATIC_TABLES + ("element_stress",) + extra,
+            paths=[(1, 2)] if "linearised_stress" in extra else None,
+            panels=[("P1", 0)] if "panel_stress" in extra else None,
+        )
+        assert full.startswith(deck)
+        block = full[len(deck):].splitlines()
+        assert not any(line.startswith(("CM,", "CMDELE,")) or "DMXESEL" in line for line in block)
+        panel_selections = ["CMSEL,S,P1"] if "panel_stress" in extra else []
+        assert [line for line in block if line.startswith("CMSEL,")] == panel_selections
+        close = block.index("*CFCLOS")
+        assert not any(line.startswith(("ESEL,", "ALLSEL,", "CMSEL,")) for line in block[:close])
+        guard = block.index("*IF,ESEL(DMXI),EQ,1,THEN")
+        read = block.index("*GET,DMXS,ELEM,DMXI,ETAB,DMXSEQV")
+        write = block.index("*VWRITE,DMXI,DMXS")
+        assert guard < read < write < block.index("*ENDIF") < close < block.index("ALLSEL,ALL")
+
+
 def test_element_stress_keeps_the_deck_element_selection():
-    # ALLSEL,ALL for the nodal tables must not widen the element table: the deck's
-    # element selection is saved first and restored before ETABLE (Codex review on #8914).
     block = rx.results_export_block("LC1", 0, "a" * 64,
                                     tables=rx.STATIC_TABLES + ("element_stress",))
     lines = block.splitlines()
-    save, allsel = lines.index("CM,DMXESEL,ELEM"), lines.index("ALLSEL,ALL")
-    restore, etable = lines.index("CMSEL,S,DMXESEL"), lines.index("ETABLE,DMXSEQV,S,EQV")
-    assert lines.index("SET,LAST") < save < allsel < restore == etable - 1
+    etable = lines.index("ETABLE,DMXSEQV,S,EQV")
+    assert lines.index("SET,LAST") < lines.index("NSEL,ALL") < etable
+    assert lines.index("*CFCLOS", etable) < lines.index("ALLSEL,ALL") < lines.index("*CFOPEN,reactions,csv")
+    assert not any(line.startswith(("ESEL,", "ALLSEL,", "CMSEL,")) for line in lines[:etable])
     # The default block neither saves nor restores a selection.
     default = rx.results_export_block("LC1", 0, "a" * 64).splitlines()
     assert not any(line.startswith(("CM,", "CMSEL")) for line in default)
@@ -476,8 +500,8 @@ def test_linearised_writer_stress_intensity_option_and_order_with_element_stress
     lines = block.splitlines()
     assert "('linearised_measure,INT')" in lines
     assert "*GET,DMXB2,SECTION,SUM,OUTSIDE,S,INT" in lines
-    # Paths are linearised while every element is selected, before the deck selection returns.
-    assert lines.index("ALLSEL,ALL") < lines.index("PRSECT") < lines.index("CMSEL,S,DMXESEL")
+    # Paths use every element after the selected element stresses have been written.
+    assert lines.index("ETABLE,DMXSEQV,S,EQV") < lines.index("ALLSEL,ALL") < lines.index("PRSECT")
 
 
 @pytest.mark.parametrize("kwargs", [
@@ -550,6 +574,21 @@ def test_linearised_block_snapshot_and_unchanged_defaults():
 PAN = rx.STATIC_TABLES + ("panel_stress",)
 
 
+def test_panel_midpoint_uses_both_layers_after_layer_one():
+    # Hand check for two equal-thickness SHELL181 layers with linear SX (MPa).
+    # With KEYOPT(8)=1, SHELL,MID averages the selected bottom and top faces.
+    bottom, interface, top = -20.0, -60.0, -100.0
+    assert (bottom + interface) / 2 == -40.0
+
+    deck = "/PREP7\nET,1,SHELL181\nKEYOPT,1,8,1\nFINISH\n/POST1\nLAYER,1\n"
+    lines = rx.append_results_export(deck, "LC1", 0, tables=PAN, panels=[("P", 0)]).splitlines()
+    mid = lines.index("SHELL,MID")
+    assert mid < lines.index("ETABLE,DMXPSX,S,X")
+    layer = next(line for line in reversed(lines[:mid]) if line.startswith("LAYER,"))
+    upper_face = {"LAYER,1": interface, "LAYER,0": top}[layer]
+    assert (bottom + upper_face) / 2 == -60.0
+
+
 def test_panel_writer_sums_volume_weighted_membrane_stress_per_component():
     block = rx.results_export_block("LC1", 0, "a" * 64, tables=PAN,
                                     panels=[("DECK_A", 11), ("bhd.2", 0)])
@@ -559,23 +598,24 @@ def test_panel_writer_sums_volume_weighted_membrane_stress_per_component():
     # Mid-surface (TOP/BOT average) and the deck's RSYS saved before, restored after.
     save, mid, sabs, open_ = (lines.index(x) for x in (
         "*GET,DMXPRSYS,ACTIVE,0,RSYS", "SHELL,MID", "SABS,0", "*CFOPEN,panel_stress,csv"))
-    assert save < mid < sabs < open_
+    assert save < lines.index("LAYER,0") < mid < sabs < open_
     for k, (name, kcn) in enumerate([("DECK_A", 11), ("bhd.2", 0)], start=1):
         start = lines.index(f"! panel {k}: component {name}, results system {kcn}")
         # RSYS before ETABLE: component results are rotated when ETABLE fills the table.
-        assert lines[start + 1:start + 12] == [
-            f"CMSEL,S,{name}", f"RSYS,{kcn}", "ETABLE,DMXPV,VOLU",
+        assert lines[start + 1:start + 15] == [
+            "ESEL,NONE", f"CMSEL,S,{name}", "*GET,DMXPN,ELEM,0,COUNT",
+            "*IF,DMXPN,GT,0,THEN", f"RSYS,{kcn}", "ETABLE,DMXPV,VOLU",
             "ETABLE,DMXPSX,S,X", "ETABLE,DMXPSY,S,Y", "ETABLE,DMXPSXY,S,XY",
             "SMULT,DMXPVX,DMXPSX,DMXPV", "SMULT,DMXPVY,DMXPSY,DMXPV",
             "SMULT,DMXPVXY,DMXPSXY,DMXPV", "SSUM", f"DMXPV0={rx.SENTINEL:.15E}"]
-        assert lines[start + 12] == "*GET,DMXPV0,SSUM,0,ITEM,DMXPV"
-        assert lines[start + 13:start + 19] == [
+        assert lines[start + 15] == "*GET,DMXPV0,SSUM,0,ITEM,DMXPV"
+        assert lines[start + 16:start + 22] == [
             f"DMXPX={rx.SENTINEL:.15E}", "*GET,DMXPX,SSUM,0,ITEM,DMXPVX",
             f"DMXPY={rx.SENTINEL:.15E}", "*GET,DMXPY,SSUM,0,ITEM,DMXPVY",
             f"DMXPXY={rx.SENTINEL:.15E}", "*GET,DMXPXY,SSUM,0,ITEM,DMXPVXY"]
-        assert lines[start + 19:start + 22] == [
+        assert lines[start + 22:start + 26] == [
             f"DMXK={k}", "*VWRITE,DMXK,DMXPV0,DMXPX,DMXPY,DMXPXY",
-            "(F10.0,',',E24.16,',',E24.16,',',E24.16,',',E24.16)"]
+            "(F10.0,',',E24.16,',',E24.16,',',E24.16,',',E24.16)", "*ENDIF"]
     assert lines[-3:] == ["*CFCLOS", "RSYS,DMXPRSYS", "FINISH"]
     assert not any("/" in line for line in lines if line.startswith(("DMX", "*GET")))  # no APDL division
     assert {w for _, w in parse_deck(block).writes} >= {"results_meta.csv", "panel_stress.csv"}
@@ -603,7 +643,7 @@ def test_panel_writer_runs_last_after_element_stress_and_linearised_stress():
     lines = rx.results_export_block(
         "LC1", 0, "a" * 64, tables=rx.STATIC_TABLES + rx._OPTIONAL, paths=[(1, 2)],
         panels=[("P1", 0)]).splitlines()
-    assert (lines.index("PRSECT") < lines.index("ETABLE,DMXSEQV,S,EQV")
+    assert (lines.index("ETABLE,DMXSEQV,S,EQV") < lines.index("PRSECT")
             < lines.index("SHELL,MID") < lines.index("CMSEL,S,P1"))
     # SHELL,MID must not reach the element_stress table, which keeps the deck's layer.
     assert lines.index("*CFCLOS", lines.index("ETABLE,DMXSEQV,S,EQV")) < lines.index("SHELL,MID")
@@ -651,6 +691,21 @@ def test_appended_panel_block_round_trips_and_gives_volume_weighted_means(tmp_pa
                     "sx_mpa": 120.0, "sy_mpa": -40.0, "sxy_mpa": 20.0}
 
 
+@pytest.mark.parametrize("rows", [
+    ((1, 2e6, 2.4e8, 0, 0), (1, 2e6, 2e7, 0, 0)),
+    ((1, rx.SENTINEL, 2.4e8, 0, 0),),
+    ((1, 2e6, 0, -rx.SENTINEL, 0),),
+    ((1.5, 2e6, 2.4e8, 0, 0),),
+    ((),),
+    ((1, 2e6, 0, 0),),
+])
+def test_direct_panel_rows_are_checked_before_averaging(rows):
+    out = rx.ResultsExport("LC1", 0, "a" * 64, rx.UNITS,
+                           {"panel_stress": rows}, panels=((1, "P", 0),))
+    with pytest.raises(rx.ResultsExportError, match="panel_stress"):
+        rx.panel_mean_stress(out)
+
+
 def test_panel_means_from_unequal_element_volumes():
     # Thickness 10 mm and 20 mm, equal area 1e4 mm2, SX 90 and 120 MPa:
     # (90 x 1e5 + 120 x 2e5) / 3e5 = 110 MPa (the plain average would be 105 MPa).
@@ -691,6 +746,6 @@ def test_panel_mean_stress_refuses_a_missing_table():
 
 def test_panel_block_snapshot_and_unchanged_earlier_blocks():
     pan = rx.results_export_block("LC1", 2, "0" * 64, tables=PAN, panels=[("DECK_A", 11)])
-    assert hashlib.sha256(pan.encode()).hexdigest()[:16] == "8774122d6b338335"  # SABS,0 added (#6787)
+    assert hashlib.sha256(pan.encode()).hexdigest()[:16] == "bc86a2322601ce98"  # layer and selection guards
     default = rx.results_export_block("LC1", 2, "0" * 64)
     assert "panel" not in default and "SHELL" not in default

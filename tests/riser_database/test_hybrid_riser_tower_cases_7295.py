@@ -143,7 +143,7 @@ def test_unresolved_citation_fails_closed(tmp_path):
 # elastic line from End A with the returned end tensions (dx/ds = H/T + H/EA,
 # dz/ds = V/T + V/EA, V = V_A + w s, 20,000 midpoint strips over the unstretched
 # length) must land on End B; the two end vertical tensions must sum to w L; a
-# level jumper must hang half its weight on each end. Jumper rows: data/flexible_jumpers (A03, three lines on
+# level jumper must hang half its weight on each end. Jumper rows: data/flexible_jumpers (A03, five lines on
 # 'Top Can').
 
 
@@ -194,19 +194,21 @@ def test_level_jumper_hangs_half_its_weight_on_the_can(jumpers):
         0.5 * load["submerged_weight_n_m"] * load["length_m"], rel=1e-9)
 
 
-def test_tower_balance_with_the_a03_jumpers(rows, jumpers):
+@pytest.mark.parametrize("count,load_n,ratio", [(3, 421308.244, 9.677), (5, 640498.763, 8.999)])
+def test_tower_balance_with_the_a03_jumpers(rows, jumpers, count, load_n, ratio):
     from digitalmodel.riser_database.hybrid_riser_tower_cases import (
         jumper_can_load,
         tower_balance_with_jumpers,
     )
 
+    jumpers = jumpers[:count]
     base = tower_balance(rows[0])
     with_jumpers = tower_balance_with_jumpers(rows[0], jumpers)
     share = sum(jumper_can_load(j)["vertical_load_on_can_n"] for j in jumpers)
-    assert len(with_jumpers["jumpers"]) == 3
+    assert len(with_jumpers["jumpers"]) == count
     # engine output pinned for the A03 rows (not a published value)
-    assert share == pytest.approx(421308.244, rel=1e-6)
-    assert with_jumpers["uplift_ratio"] == pytest.approx(9.677, abs=1e-3)
+    assert share == pytest.approx(load_n, rel=1e-6)
+    assert with_jumpers["uplift_ratio"] == pytest.approx(ratio, abs=1e-3)
     assert with_jumpers["jumper_vertical_load_n"] == pytest.approx(share, rel=1e-12)
     assert with_jumpers["suspended_weight_n"] == pytest.approx(base["suspended_weight_n"] + share,
                                                                rel=1e-12)

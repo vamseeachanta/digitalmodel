@@ -1,0 +1,1 @@
+- Berthing lookups preserve nonlinear energy, ship geometry and velocity curves between nodes. Berthing and catenary grids reject encoded byte sequences, and catenary inputs reject NumPy time intervals.

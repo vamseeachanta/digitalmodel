@@ -1,0 +1,1 @@
+- Structural screens recover beam deflection across closely spaced strip boundaries, preserve plate load cases and near-limit verdicts, and reject malformed beam models, buckling inputs and W-shape catalogue rows.

@@ -583,3 +583,22 @@ def test_router_runs_with_window_starting_at_rig_floor(tmp_path):
     assert result["riser_margin"]["conventional"]["emw_after_riser_loss_ppg"] == (
         pytest.approx(191572.535 / 17561.7, rel=1e-12)
     )
+
+
+@pytest.mark.parametrize("mode", ["conventional", "dual_gradient"])
+def test_profile_depth_inside_first_step_is_screened(mode):
+    # #7856 F3: the grid began one step below the mud line and kept only the supplied
+    # depths at or below that start, so a profile point 100 ft below the mud line was
+    # never screened. Conventional window there, by hand: (8.7 - 0.3) - (8.6 + 0.3) = -0.5 ppg.
+    # The first grid point (DML + 250) interpolates to pore 8.6667 / fracture 9.5667: +0.3 ppg.
+    window = DrillingWindow(
+        depths_ft=[_DML + 100, _DML + 325, _DML + 5000],
+        pore_emw_ppg=[8.6, 8.7, 10.0],
+        fracture_emw_ppg=[8.7, 10.0, 12.0],
+    )
+    s = _screen(window=window)
+    bounds = s.mud_weight_bounds(mode, _DML + 100)
+    assert s.min_available_window_ppg(mode) == pytest.approx(bounds[1] - bounds[0], rel=1e-12)
+    if mode == "conventional":
+        assert s.min_available_window_ppg(mode) == pytest.approx(-0.5, abs=1e-12)
+    assert s.casing_design(mode).window_violated is (bounds[1] < bounds[0])

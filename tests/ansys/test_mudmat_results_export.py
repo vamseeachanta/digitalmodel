@@ -82,6 +82,20 @@ def _export(tmp_path, deck, support):
     return rx.parse_results(tmp_path)
 
 
+def test_gate_can_pass_without_opposing_mudmat_pressures(tmp_path):
+    geom = MudmatGeometry(vertical_load_kn=900, moment_kNm=0)
+    loads = mudmat_distributed_loads(geom)
+    # 0.075 N/mm² over 4000 × 3000 mm² on each face.
+    assert loads["applied_field_pressure"][2] == -900000.0
+    assert loads["soil_reaction_pressure"][2] == 900000.0
+    export = _export(tmp_path / "balanced", generate_mudmat_apdl(geom), [(1, 0., 0., 0.)])
+    omitted = rx.equilibrium_gate(export)
+    included = rx.equilibrium_gate(export, distributed_loads=loads)
+    for axis in ("fx", "fy", "fz"):
+        assert omitted[axis]["residual_n"] == included[axis]["residual_n"] == 0.0
+    assert "can pass without verifying" in rx.equilibrium_gate.__doc__
+
+
 def test_gate_on_synthetic_mudmat_export(tmp_path):
     """Synthetic CSV only: the restraints carry no load when both pressures act as intended."""
     geom = MudmatGeometry()

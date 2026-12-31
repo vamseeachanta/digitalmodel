@@ -4,9 +4,15 @@
 # ABOUTME: Pydantic data models for dynacard analysis.
 # ABOUTME: Includes surface card, rod string, pump, and analysis result structures.
 
-from typing import List, Optional, Dict, Any, Literal
-from pydantic import BaseModel, Field
+from functools import partial
+from typing import Annotated, Any, ClassVar, Dict, List, Literal, Optional
+
 import numpy as np
+from pydantic import (
+    BaseModel, BeforeValidator, Field, SerializerFunctionWrapHandler, model_serializer,
+)
+
+from digitalmodel.common import validate
 from .constants import (
     STEEL_YOUNGS_MODULUS_PSI,
     STEEL_DENSITY_LB_PER_FT3,
@@ -90,11 +96,17 @@ def effective_density_lb_ft3(section: RodSection) -> float:
     return density
 
 
+# Validate before float conversion loses the distinction between booleans and numbers.
+_Finite = Annotated[float, BeforeValidator(partial(validate.finite, "measurement"))]
+_Rate = Annotated[float, BeforeValidator(partial(validate.non_negative, "rate"))]
+_Hours = Annotated[float, BeforeValidator(partial(validate.in_range, "runtime", low=0, high=24))]
+
+
 class PumpProperties(BaseModel):
     """Downhole pump specifications."""
-    diameter: float  # inches
+    diameter: _Finite  # inches
     depth: float  # feet (pump setting depth)
-    efficiency: float = DEFAULT_PUMP_EFFICIENCY
+    efficiency: _Finite = DEFAULT_PUMP_EFFICIENCY
 
 
 class SurfaceUnit(BaseModel):
@@ -117,13 +129,30 @@ class SurfaceUnit(BaseModel):
     max_stroke_length: float = 0.0  # inches
 
 
-class WellTestData(BaseModel):
+class _MeasurementRecord(BaseModel):
+    """Keep numeric defaults available in memory without reporting them as measurements."""
+
+    _measurements: ClassVar[frozenset[str]]
+
+    @model_serializer(mode="wrap")
+    def _serialize_measurements(self, handler: SerializerFunctionWrapHandler):
+        """Omit only unset measurements from the Pydantic dict or JSON payload."""
+        data = handler(self)
+        for name in self._measurements - self.model_fields_set:
+            data.pop(name, None)
+        return data
+
+
+class WellTestData(_MeasurementRecord):
     """Well test production data."""
-    oil_rate: float = 0.0  # BPD
-    water_rate: float = 0.0  # BPD
-    gas_rate: float = 0.0  # MCF/D
-    water_cut: float = 0.0  # percent
-    runtime: float = 24.0  # hours
+    _measurements = frozenset({"oil_rate", "water_rate", "gas_rate", "water_cut", "runtime"})
+    oil_rate: _Rate = 0.0  # BPD
+    water_rate: _Rate = 0.0  # BPD
+    gas_rate: _Rate = 0.0  # MCF/D
+    water_cut: Annotated[
+        float, BeforeValidator(partial(validate.in_range, "water_cut", low=0, high=100))
+    ] = 0.0  # percent
+    runtime: _Hours = 24.0  # hours
     test_date: Optional[str] = None
 
 
@@ -159,17 +188,20 @@ class CalculationParameters(BaseModel):
     density_of_steel: float = DENSITY_OF_STEEL_SI_KG_PER_M3  # kg/m^3 or 490 lbs/ft^3
     coulomb_friction_coefficient: float = 0.0
     num_finite_difference_nodes: int = DEFAULT_FD_NUM_NODES
+    # One cycle for the single undamped finite-difference rod only.
+    fd_sampling: Literal["endpoint_exclusive", "endpoint_inclusive"] = "endpoint_exclusive"
     remove_jump_value: bool = True
     use_si_units: bool = False  # False = oilfield units
     efficiency_prime_mover: float = DEFAULT_PRIME_MOVER_EFFICIENCY
     efficiency_pumping_unit: float = DEFAULT_PUMPING_UNIT_EFFICIENCY
 
 
-class InputParameters(BaseModel):
+class InputParameters(_MeasurementRecord):
     """Well operating parameters."""
-    strokes_per_minute: float
-    tubing_pressure: float = 0.0  # psi
-    runtime: float = 24.0  # hours
+    _measurements = frozenset({"tubing_pressure", "runtime"})
+    strokes_per_minute: _Finite
+    tubing_pressure: _Finite = 0.0  # psi
+    runtime: _Hours = 24.0  # hours
     load_max_sp: Optional[float] = None
     load_min_sp: Optional[float] = None
     fluid_density: Optional[float] = None  # lbs/ft^3
@@ -184,17 +216,18 @@ class InputParameters(BaseModel):
     assumed_pump_efficiency: float = DEFAULT_PUMP_EFFICIENCY  # for lift capacity calc
 
 
-class DynacardAnalysisContext(BaseModel):
+class DynacardAnalysisContext(_MeasurementRecord):
     """Complete context for a single well analysis."""
+    _measurements = frozenset({"fluid_density", "runtime"})
     api14: str
     surface_card: CardData
     rod_string: List[RodSection]
     pump: PumpProperties
     surface_unit: SurfaceUnit = Field(default_factory=SurfaceUnit)
     motor: MotorProperties = Field(default_factory=MotorProperties)
-    spm: float  # strokes per minute
-    fluid_density: float = DEFAULT_FLUID_DENSITY_LB_PER_FT3  # lbs/ft^3
-    runtime: float = 24.0  # hours per day
+    spm: _Finite  # strokes per minute
+    fluid_density: _Finite = DEFAULT_FLUID_DENSITY_LB_PER_FT3  # lbs/ft^3
+    runtime: _Hours = 24.0  # hours per day
     well_test: Optional[WellTestData] = None
     survey: Optional[SurveyData] = None
     input_params: Optional[InputParameters] = None
@@ -249,9 +282,9 @@ class CPIPAnalysis(BaseModel):
 
 class PumpFillageAnalysis(BaseModel):
     """Results from pump fillage analysis."""
-    gross_stroke: float = 0.0  # inches (max plunger travel)
+    gross_stroke: _Finite = 0.0  # inches (max plunger travel)
     net_stroke: float = 0.0  # inches (effective plunger travel)
-    fillage: float = 0.0  # percent
+    fillage: _Finite = 0.0  # percent
     corners: List[int] = []  # corner indices
 
 

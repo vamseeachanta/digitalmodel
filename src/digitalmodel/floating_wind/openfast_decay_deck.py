@@ -43,7 +43,8 @@ DECAY_DOFS: Dict[str, str] = {
 
 # In list-directed input a doubled delimiter belongs to the quoted value.
 _QUOTED = re.compile(r"""(?:"(?:[^"\n]|"")*"|'(?:[^'\n]|'')*')""")
-_VALUE_TOKEN = rf"""{_QUOTED.pattern}|[^\s'"]\S*"""
+_VALUE_TOKEN = rf"""{_QUOTED.pattern}|[^\s,'"][^\s,]*"""
+_SEPARATOR = r"(?:[ \t]*,[ \t]*|[ \t]+)"
 
 
 def _decode_value(token: str) -> str:
@@ -56,7 +57,7 @@ def _decode_value(token: str) -> str:
 
 def _value_line(key: str) -> "re.Pattern[str]":
     """Match a single value followed by the literal OpenFAST key."""
-    return re.compile(rf'^([ \t]*)({_VALUE_TOKEN})([ \t]+{re.escape(key)})(?=\s|$)', re.MULTILINE)
+    return re.compile(rf'^([ \t]*)({_VALUE_TOKEN})({_SEPARATOR}{re.escape(key)})(?=[\s,]|$)', re.MULTILINE)
 
 
 def read_value(text: str, key: str) -> str:
@@ -74,15 +75,15 @@ def set_value(text: str, key: str, value: str) -> str:
 
 
 _FILE_KEY_LINE = re.compile(
-    rf'^[ \t]*({_VALUE_TOKEN})[ \t]+(\w*(?:File|FileName|Root|Name)\w*(?:\(\d+\))?)(?=\s|$)',
+    rf'^[ \t]*({_VALUE_TOKEN}){_SEPARATOR}(\w*(?:File|FileName|Root|Name)\w*(?:\(\d+\))?)(?=[\s,]|$)',
     re.MULTILINE | re.IGNORECASE)
 _MAX_SCAN_BYTES = 5_000_000
 _MAX_SCAN_DEPTH = 3
 # HydroDyn 4.0.5, sections 4.10.2.3.1–2. A Fortran repeat count (r*value)
 # changes the number of bodies sharing a root, never the paths to protect.
-_POTFILE_KEY = re.compile(r"(?<![^\s,])PotFile(?=[\s!-]|$)", re.IGNORECASE)
+_POTFILE_KEY = re.compile(r"(?<![^\s,])PotFile(?=[\s,!-]|$)", re.IGNORECASE)
 _ROOT_TOKEN = re.compile(
-    rf"""(?:0*[1-9][0-9]*\*)?({_QUOTED.pattern}|[^\s,/'"*]+)(?:[ \t]*,[ \t]*|[ \t]+)""")
+    rf"""(?:0*[1-9][0-9]*\*)?({_QUOTED.pattern}|[^\s,/'"*]+){_SEPARATOR}""")
 _WAMIT_SUFFIXES = (
     ".hst", ".1", ".3", ".ss", ".ssexctn", ".7", ".8", ".9",
     ".10d", ".11d", ".12d", ".10s", ".11s", ".12s",

@@ -1,0 +1,1 @@
+- Reject durations as Level 1 wall or design inputs and Level 3 strength fractions. Escalate when a supplied screening verdict is missing or is an array.

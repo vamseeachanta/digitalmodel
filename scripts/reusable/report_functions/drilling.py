@@ -1,9 +1,13 @@
 """Reviewed scalar calls for static well screens, the F1 and F2 probes and the
 revision C casing-seat and kick-tolerance case, the revision D annular
 hydraulics case, the revision E pump output and bottoms-up case and the
-revision G swab and surge case with the F7 probe (#7856)."""
+revision G swab and surge case with the F7 probe, the revision I primary
+cementing case with the F8 probe and the revision L pore-pressure case with
+the F10 probe (#7856)."""
 
 from dataclasses import asdict
+
+import numpy as np
 
 from digitalmodel.well.drilling.casing_seats import (
     CasingPressureProfile,
@@ -11,9 +15,15 @@ from digitalmodel.well.drilling.casing_seats import (
     kick_tolerance,
     select_casing_seats,
 )
+from digitalmodel.well.drilling.cementing import PrimaryCementing
 from digitalmodel.well.drilling.dual_gradient import DrillingWindow, DualGradientScreen
 from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
 from digitalmodel.well.drilling.masp import bottom_hole_pressure, masp_screen, masp_shoe
+from digitalmodel.well.drilling.pore_pressure import (
+    bowers_pore_pressure,
+    combine_methods,
+    eaton_pore_pressure,
+)
 from digitalmodel.well.drilling.rig_calcs import (
     annular_capacity,
     circulation_times,
@@ -52,6 +62,24 @@ UNITS = {
     "K_c": "fraction",
     "a_w": "ft/s",
     "t_ramp": "s",
+    "D_fc": "ft",
+    "f_ex": "fraction",
+    "TOC": "ft",
+    "L_sp": "ft",
+    "rho_sp": "ppg",
+    "rho_sl": "ppg",
+    "Sv": "ppg",
+    "Pn": "ppg",
+    "R_obs": "ohm.m",
+    "R_n": "ohm.m",
+    "dt_obs": "us/ft",
+    "dt_n": "us/ft",
+    "TVD_pp": "ft",
+    "V_p": "ft/s",
+    "V_0": "ft/s",
+    "A_bw": "-",
+    "B_bw": "-",
+    "sigma_m": "ppg",
 }
 
 
@@ -237,6 +265,106 @@ def swab_surge_case(
     }
 
 
+def cementing_case(D_h, D_p, D_pi, TD, D_fc, f_ex, TOC, L_sp, MW, rho_sp, rho_sl, FG):
+    """Primary cementing of the D_p x D_pi body run as casing to TD in the D_h
+    hole: volume budget, cement top from the planned slurry, static pressures
+    once the top plug lands (mud above the spacer, displaced with mud MW) and
+    the F8 probe (a NumPy Boolean annular excess).
+
+    Vertical well, one gauge section; shoe depth is TD.
+    """
+    job = PrimaryCementing(
+        hole_diameter_in=D_h, casing_od_in=D_p, casing_id_in=D_pi,
+        shoe_depth_ft=TD, float_collar_depth_ft=D_fc, annular_excess_fraction=f_ex,
+    )
+    volumes = job.plan(target_top_of_cement_ft=TOC, spacer_length_ft=L_sp)
+    pressures = job.placement_pressures(
+        target_top_of_cement_ft=TOC, spacer_length_ft=L_sp, mud_ppg=MW,
+        spacer_ppg=rho_sp, slurry_ppg=rho_sl, displacement_ppg=MW,
+        fracture_gradient_ppg=FG,
+    )
+    try:
+        PrimaryCementing(
+            hole_diameter_in=D_h, casing_od_in=D_p, casing_id_in=D_pi,
+            shoe_depth_ft=TD, float_collar_depth_ft=D_fc,
+            annular_excess_fraction=np.True_,
+        )
+    except ValueError as exc:
+        refusal = f"ValueError: {exc}"
+    else:
+        raise ValueError("Expected refusal of a NumPy Boolean excess (F8)")
+    return {
+        **{f"cem_{k}": v for k, v in asdict(volumes).items()},
+        "cem_top_of_cement_ft": job.top_of_cement_ft(volumes.total_slurry_bbl),
+        **{f"cem_{k}": v for k, v in asdict(pressures).items()},
+        "f8_numpy_bool_refusal": refusal,
+    }
+
+
+def pore_pressure_case(Sv, Pn, R_obs, R_n, dt_obs, dt_n, TVD_pp, V_p, V_0, A_bw, B_bw, sigma_m):
+    """Pore pressure at one depth: Eaton (1975) from resistivity and sonic,
+    Bowers (1995) from velocity, their combined P50 and spread, the Bowers
+    case at the fluid velocity and the F10 probe (a velocity above the loading
+    curve's range, now refused). All inputs are assumed."""
+    eaton = {"overburden_emw_ppg": Sv, "normal_pressure_emw_ppg": Pn}
+    bowers = {"overburden_emw_ppg": Sv, "tvd_ft": TVD_pp, "v0_ft_s": V_0, "a": A_bw, "b": B_bw}
+    estimates = {
+        "eaton_resistivity": eaton_pore_pressure(**eaton, observed=R_obs, normal=R_n),
+        "eaton_sonic": eaton_pore_pressure(**eaton, observed=dt_obs, normal=dt_n, log_type="sonic"),
+        "bowers": bowers_pore_pressure(**bowers, velocity_ft_s=V_p),
+    }
+    spread = combine_methods(estimates, model_sigma_ppg=sigma_m)
+    try:
+        bowers_pore_pressure(**bowers, velocity_ft_s=20000.0)
+    except ValueError as exc:
+        fast = f"ValueError: {exc}"
+    else:
+        raise ValueError("Expected refusal of a negative Bowers pore pressure (F10)")
+    return {
+        "pp_eaton_resistivity_ppg": estimates["eaton_resistivity"],
+        "pp_eaton_sonic_ppg": estimates["eaton_sonic"],
+        "pp_bowers_sigma_e_psi": 0.052 * Sv * TVD_pp - 0.052 * estimates["bowers"] * TVD_pp,
+        "pp_bowers_ppg": estimates["bowers"],
+        "pp_p50_ppg": spread.p50,
+        "pp_between_sigma_ppg": spread.between_method_sigma,
+        "pp_sigma_ppg": spread.sigma,
+        "pp_bowers_below_v0_ppg": bowers_pore_pressure(**bowers, velocity_ft_s=0.8 * V_0),
+        "f10_bowers_fast_refusal": fast,
+    }
+
+
+PORE_UNITS = {
+    "pp_eaton_resistivity_ppg": "ppg",
+    "pp_eaton_sonic_ppg": "ppg",
+    "pp_bowers_sigma_e_psi": "psi",
+    "pp_bowers_ppg": "ppg",
+    "pp_p50_ppg": "ppg",
+    "pp_between_sigma_ppg": "ppg",
+    "pp_sigma_ppg": "ppg",
+    "pp_bowers_below_v0_ppg": "ppg",
+    "f10_bowers_fast_refusal": "exception",
+}
+
+
+CEMENTING_UNITS = {
+    "cem_nominal_annular_slurry_bbl": "bbl",
+    "cem_annular_excess_bbl": "bbl",
+    "cem_shoe_track_bbl": "bbl",
+    "cem_total_slurry_bbl": "bbl",
+    "cem_spacer_bbl": "bbl",
+    "cem_displacement_to_bump_bbl": "bbl",
+    "cem_top_of_cement_ft": "ft",
+    "cem_annulus_shoe_psi": "psi",
+    "cem_fracture_shoe_psi": "psi",
+    "cem_fracture_margin_psi": "psi",
+    "cem_annulus_collar_psi": "psi",
+    "cem_casing_collar_psi": "psi",
+    "cem_bump_differential_psi": "psi",
+    "cem_plug_underside_psi": "psi",
+    "f8_numpy_bool_refusal": "exception",
+}
+
+
 SWAB_SURGE_UNITS = {
     "ss_displacement_factor": "ratio",
     "ss_effective_velocity_ft_min": "ft/min",
@@ -312,6 +440,8 @@ RESULT_UNITS = {
     **HYDRAULICS_UNITS,
     **RIG_UNITS,
     **SWAB_SURGE_UNITS,
+    **CEMENTING_UNITS,
+    **PORE_UNITS,
 }
 
 FUNCTIONS = {
@@ -324,4 +454,6 @@ FUNCTIONS = {
     "hydraulics_case": hydraulics_case,
     "rig_calcs_case": rig_calcs_case,
     "swab_surge_case": swab_surge_case,
+    "cementing_case": cementing_case,
+    "pore_pressure_case": pore_pressure_case,
 }
