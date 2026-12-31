@@ -102,6 +102,25 @@ def test_foam_rebind_preserves_criteria_library_revision():
     assert "31423c7e" in entries["G"]
 
 
+def test_subsea_revision_h_covers_the_complete_package_tree():
+    """Check the squash tree independently of the manifest's list of files."""
+    git = kit()._git
+    revision = "e17630103bf23dc12e81f62584118a3962b8c7e9"
+    path = ROOT / "docs/reports/modules/subsea_trees_connectors/manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    assert manifest["reviewed_source_revision"] == revision
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+        pytest.skip("shallow checkout cannot prove ancestry")
+    assert git("merge-base", "--is-ancestor", revision, "HEAD").returncode == 0
+    tree = git("rev-parse", f"{revision}^{{tree}}")
+    assert tree.stdout.strip() == b"bdae0331794fcae47c99c42f520a7b62a64a5980"
+    listing = git("ls-tree", "-r", "-z", "--name-only", revision, "--",
+                  "src/digitalmodel/subsea/trees", "src/digitalmodel/subsea/connectors")
+    assert listing.returncode == 0, listing.stderr
+    modules = {p.decode() for p in listing.stdout.split(b"\0") if p.endswith(b".py")}
+    assert modules == package_sources(manifest).keys()
+
+
 @pytest.mark.parametrize("report", [
     "assessment", "hipps", "jacket_topside", "on_bottom_stability", "pipelay",
     "plate_capacity", "process_diagrams", "subsea_trees_connectors",
