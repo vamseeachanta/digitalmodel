@@ -11,6 +11,8 @@ import sys
 import numpy as np
 import pytest
 
+from digitalmodel.orcawave import hydro_coefficients as orcawave
+from digitalmodel.hydrodynamics.coefficient_database import CoefficientDatabase
 from digitalmodel.orcawave.hydro_coefficients import (
     ExcitationForceVector,
     HydroCoefficients,
@@ -259,3 +261,69 @@ sys.meta_path.insert(0, RejectLicensedSolver())
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "Interpolation audit passed."
+
+
+@pytest.mark.parametrize("writer,kind", [
+    (to_native_added_mass, "added_mass"), (to_native_damping, "radiation_damping"),
+])
+def test_native_matrix_preserves_stored_coupling_and_distinct_grids(tmp_path, writer, kind):
+    matrix = np.eye(6)
+    matrix[0, 4] = matrix[4, 0] = -0.123456789012
+    matrix[5, 5] = 1e-32
+    db = CoefficientDatabase()
+    db.store("body", 1, matrix, matrix)
+    db.store("body", 2, np.zeros((6, 6)))
+    db.save_to_file(tmp_path / "db.json")
+    db.load_from_file(tmp_path / "db.json")
+    with pytest.raises(ValueError, match="outside the stored range"):
+        db.get_matrix("body", 2, "damping")
+
+    stored = db.get_matrix("body", 1, "added_mass" if kind == "added_mass" else "damping")
+    records = [
+        HydroMatrix6x6(frequency_rad_s=1, values=stored),
+        HydroMatrix6x6(frequency_rad_s=1 + 1e-7, values=2 * matrix),
+        _make_matrix(2, 0),
+    ]
+    assert from_native_added_mass(writer(HydroCoefficients(**{kind: records}))) == records
+    with pytest.raises(ValueError, match="duplicate"):
+        writer(HydroCoefficients(**{kind: records * 2}))
+
+
+def test_native_excitation_round_trip_preserves_signed_phasors_and_sparse_grid():
+    loads = [ExcitationForceVector(
+        frequency_rad_s=f, heading_deg=np.int32(-45),
+        amplitudes=np.arange(1, 7, dtype=np.int32), phases_deg=[90, -90, 180, 0, 270, -180],
+    ) for f in (0, 1, 1 + 1e-7)]
+    coeffs = HydroCoefficients(frequencies_rad_s=[0, 1, 1 + 1e-7, 2], excitation_forces=loads)
+    text = orcawave.to_native_excitation(HydroCoefficients.model_validate_json(coeffs.model_dump_json()))
+    header, first, *_ = text.splitlines()
+    # Load RAOs are per unit wave amplitude (WAMIT 7.5 section 3.3; output_schemas N/m, N.m/m).
+    assert header == ("omega_rad_s heading_deg surge_N_per_m sway_N_per_m heave_N_per_m "
+                      "roll_Nm_per_m pitch_Nm_per_m yaw_Nm_per_m surge_deg sway_deg heave_deg roll_deg pitch_deg yaw_deg")
+    assert list(map(float, first.split())) == [0, -45, 1, 2, 3, 4, 5, 6, 90, -90, 180, 0, 270, -180]
+    parsed = orcawave.from_native_excitation(text)
+    assert parsed == loads
+    a, p = interpolate_excitation_at_frequency(parsed, -45, 1)
+    np.testing.assert_allclose(a * np.exp(1j * np.deg2rad(p)), [1j, -2j, -3, 4, -5j, -6], atol=1e-14)
+    assert orcawave.from_native_excitation(header) == []
+    for broken in (text.replace("surge_N_per_m", "surge_kN_per_m"), first,
+                   text.replace("_per_m", ""), text.rsplit(maxsplit=1)[0],
+                   text.replace("-45", "nan"), text.replace("-45", "bad")):
+        with pytest.raises(ValueError):
+            orcawave.from_native_excitation(broken)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("frequency_rad_s", True), ("heading_deg", np.bool_(False)),
+    ("amplitudes", [1] * 5), ("amplitudes", [-1] * 6),
+    ("phases_deg", [0] * 5 + [np.nan]), ("phases_deg", ["0"] * 6),
+])
+def test_excitation_refuses_invalid_components(field, bad):
+    fields = dict(frequency_rad_s=0, heading_deg=0, amplitudes=[1] * 6, phases_deg=[0] * 6)
+    with pytest.raises((TypeError, ValueError)):
+        ExcitationForceVector(**{**fields, field: bad})
+
+
+def test_matrix_refuses_boolean_before_conversion():
+    with pytest.raises(ValueError):
+        HydroMatrix6x6(frequency_rad_s=0, values=np.eye(6, dtype=bool))
