@@ -14,7 +14,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/capping_stack"
-REVIEWED_REVISION = "9c71029350cd7e82ca48319d1db86e3224f0f8c7"
+REVIEWED_REVISION = "e17630103bf23dc12e81f62584118a3962b8c7e9"
 CHANGES = [{
     "revision": "A", "date": "2026-10-28",
     "change": "Initial scalar module report added to expose the input, method and answer chain and its limits.",
