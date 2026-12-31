@@ -1,0 +1,1 @@
+- Correct riser stress, tensioner travel, launch velocity, tree pressure and umbilical checks. Reject invalid subsea inputs and preserve riser study exports on rendering errors.

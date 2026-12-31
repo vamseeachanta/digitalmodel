@@ -86,7 +86,7 @@ OPAQUE_STEPS = {
     "uv-cache-warm": "ebfce916f630a72c4df3",
     "repo-structure": "45b010c487b5fcf76039",
     # #2554: the install step pins pytest, pytest-asyncio and pyyaml; no test command changed.
-    "store-data-tests": "8546e02724881d7ca0e6",
+    "store-data-tests": "18add3a76182ce334157",
     # #8761: nightly and manual only; `make testmon-check` runs the whole tests/ tree under
     # testmon as an advisory shadow and uploads .testmondata. It selects no PR test.
     "testmon-shadow": "c0c996a49d2629be44b8",
@@ -205,6 +205,19 @@ def under_roots(files, roots):
 
 
 def selected_paths(command, files, ignored, root):
+    """Select candidate files for a literal pytest command under a Path root.
+
+    Files and collect_ignore entries are collections of relative POSIX path strings.
+    For overlapping operands, credit only the most specific paths in this command.
+    """
+    if not isinstance(command, str) or not isinstance(root, Path):
+        raise TypeError("expected a pytest command string and a Path root")
+    for paths in (files, ignored):
+        if not isinstance(paths, (set, frozenset, list, tuple)) or not all(
+            isinstance(path, str) and path and not path.startswith("/") and "\0" not in path
+            for path in paths
+        ):
+            raise TypeError("expected a collection of relative path strings")
     tokens = shlex.split(command, comments=True)
     if not tokens or "pytest" not in tokens:
         raise ValueError("expected pytest invocation")
@@ -216,8 +229,9 @@ def selected_paths(command, files, ignored, root):
         prefix = prefix[:-2]
     if prefix and prefix[:2] != ["uv", "run"] or any(t in {"&&", "||", ";", "|"} for t in prefix):
         raise ValueError("unresolved pytest launcher")
+    root = Path(os.path.abspath(root))
     args = iter(tokens[start:])
-    includes, excludes = [], []
+    includes, excludes = set(), set(ignored)
     for arg in args:
         if arg in {"-p", "-m", "-k"}:
             next(args)
@@ -225,21 +239,39 @@ def selected_paths(command, files, ignored, root):
             operand = next(args) if arg == "--ignore" else arg.partition("=")[2]
             if not re.fullmatch(r"[./\w-]+", operand):
                 raise ValueError(f"unresolved pytest exclusion {operand!r}")
-            excludes.append(Path(operand).as_posix())
+            # Match pytest's lexical absolute path, including parent segments.
+            excluded = Path(os.path.abspath(root / operand))
+            excludes.add(excluded.relative_to(root).as_posix())
         elif re.fullmatch(r"-(?:[qvx]+|r\w+)|--no-header|--(?:tb|basetemp|cov(?:-[\w-]+)?)=.+", arg):
             continue
         elif arg.startswith("-") or re.search(r"[$;&|`<>]", arg):
             raise ValueError(f"unresolved pytest argument {arg!r}")
         else:
             operand = arg.partition("::")[0]
+            # Path.glob recurses here even when the shell has globstar off.
+            if "**" in Path(operand).parts:
+                raise ValueError(f"unresolved recursive shell glob {operand!r}")
             matches = [root] if operand == "." else list(root.glob(operand))
             if not matches:
                 raise ValueError(f"missing pytest operand {operand!r}")
-            includes.extend(path.relative_to(root).as_posix() for path in matches)
+            includes.update(Path(os.path.abspath(path)).relative_to(root).as_posix() for path in matches)
+    # Pytest can visit a parent while resolving an explicit descendant and
+    # then skip collecting the parent again. Its siblings are not guaranteed.
+    ancestors = {parent.as_posix() for name in includes for parent in Path(name).parents}
+    includes -= ancestors
     selected = under_roots(files, includes or ["."])
-    # Explicit files override collect_ignore, but never the command's --ignore.
-    selected.difference_update(under_roots(selected, excludes))
-    return selected - (under_roots(selected, ignored) - set(includes))
+    # Pytest starts at each initial path. Only ignores encountered while
+    # descending from there can prune a file, including nested exclusions.
+    for name in under_roots(selected, excludes):
+        path = Path(name)
+        for entry in (path, *path.parents):
+            prefix = entry.as_posix()
+            if prefix in includes:
+                break
+            if prefix in excludes:
+                selected.remove(name)
+                break
+    return selected
 
 
 def domain_commands(root, text):
