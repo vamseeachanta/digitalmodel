@@ -2,9 +2,11 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """Sampled peak timing for an isolated acoustic receiver pulse."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from math import isfinite
 from numbers import Real
+
+import numpy as np
 
 
 def _finite_floats(values: Sequence[float]) -> list[float]:
@@ -12,7 +14,7 @@ def _finite_floats(values: Sequence[float]) -> list[float]:
     out = []
     for value in values:
         # bool is an int subclass; a truth value is not a time or a pressure.
-        if isinstance(value, bool) or not isinstance(value, Real):
+        if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
             raise TypeError(
                 f"timestamps and pressure must be real numbers, got {value!r}"
             )
@@ -55,6 +57,8 @@ def pulse_peak_time(time_s: Sequence[float], pressure: Sequence[float]) -> float
             beyond the float range included), unordered after conversion to
             float, identically zero, or have tied absolute maxima.
     """
+    if isinstance(time_s, Mapping) or isinstance(pressure, Mapping):
+        raise TypeError("time_s and pressure must be sample sequences")
     if len(time_s) != len(pressure):
         raise ValueError("time_s and pressure must have the same length")
     if not len(time_s):

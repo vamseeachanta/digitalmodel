@@ -274,9 +274,14 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        if not isinstance(sources, dict) or not isinstance(sources.get("citations"), dict):
+            raise ValueError(f"{relative}: sources.yml citations must be a mapping")
+        schema = read_json(root, str(Path(relative).with_name("schema.json")))
+        citation = Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/citation"})
         for row in records:
-            if row["citation_id"] not in sources["citations"]:
-                raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
+            key = row.get("citation_id")
+            if not isinstance(key, str) or not citation.is_valid(sources["citations"].get(key)):
+                raise ValueError(f"{relative}: {row['id']} citation_id {key!r} has no valid citation in sources.yml")
         provenance = "citation_id per row resolved in sources.yml"
     elif selector == "regions":
         records = array(read_json(root, relative)[selector], selector)
@@ -661,7 +666,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |",
              "| 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |",
              "| 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |",
-             "| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |", "",
+             "| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |",
+             "| 47 | 2026-12-26 | Recount the five flexible jumpers after adding A03 Product N In and Product S In (#7302). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

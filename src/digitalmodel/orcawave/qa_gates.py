@@ -10,7 +10,12 @@ from pathlib import Path
 
 import numpy as np
 
-from .panel_mesh import compute_mesh_summary, compute_panel_quality
+from digitalmodel.common import validate
+
+from .panel_mesh import (
+    _shells, compute_displaced_volume, compute_mesh_summary, compute_panel_quality,
+    compute_waterplane_area,
+)
 from .rao_processing import RAOTable
 
 
@@ -45,16 +50,10 @@ def implementation_map():
 
 
 def check_balance(mesh, mass_kg, rho=1025.0):
-    """Require rho*V and declared free-floating mass within 1 percent."""
-    volume = compute_mesh_summary(mesh).displaced_volume
-    if (
-        not np.isfinite(mass_kg)
-        or mass_kg <= 0
-        or volume <= 0
-        or not np.isfinite(rho)
-        or rho <= 0
-    ):
-        raise ValueError("Positive finite mass, density and outward volume required")
+    """Check outward GDF shells against positive finite mass (kg) and density (kg/m³)."""
+    mass_kg = validate.positive("mass_kg", mass_kg)
+    rho = validate.positive("rho", rho)
+    volume = compute_displaced_volume(mesh)
     relative_error = abs(rho * volume / mass_kg - 1)
     if relative_error > 0.01:
         raise ValueError("Buoyancy/mass balance exceeds 1 percent")
@@ -69,7 +68,7 @@ def compute_buoyancy_centroid(mesh):
     """
     if mesh.isx or mesh.isy:
         raise ValueError("Centroid requires a reconstructed full mesh")
-    volume = compute_mesh_summary(mesh).displaced_volume
+    volume = compute_displaced_volume(mesh)
     if volume <= 0:
         raise ValueError("Positive signed volume required")
     moments = np.zeros(3)
@@ -115,16 +114,12 @@ def check_mesh_resolution(mesh, shortest_wavelength_m, panel_limit):
 def check_waterline(mesh, design_draft_m):
     """Assert full-mesh waterline closure at 1 mm and draft within 1 cm.
 
-    Only waterlines represented by panel edges at z=0 are supported. Crossing
+    Require a positive finite design draft in metres and outward full GDF
+    shells with finite coordinates and panel edges at z=0. Crossing
     panels must be clipped upstream. Production native geometry stays NOT_RUN.
     """
-    if (
-        mesh.isx
-        or mesh.isy
-        or not mesh.panels
-        or not np.isfinite(design_draft_m)
-        or design_draft_m <= 0
-    ):
+    design_draft_m = validate.positive("design_draft_m", design_draft_m)
+    if mesh.isx or mesh.isy or not mesh.panels:
         raise ValueError("Require full mesh and positive finite design draft")
     ends = []
     for panel in mesh.panels:
@@ -150,7 +145,7 @@ def check_waterline(mesh, design_draft_m):
     return {
         "closure_gap_m": float(gap),
         "draft_m": float(draft),
-        "waterplane_area_m2": compute_mesh_summary(mesh).waterplane_area,
+        "waterplane_area_m2": compute_waterplane_area(mesh),
     }
 
 
@@ -165,15 +160,10 @@ def check_normals(mesh):
     summary = compute_mesh_summary(mesh)
     if not mesh.panels or summary.displaced_volume <= 0:
         raise ValueError("Normals gate requires positive signed volume")
-    edges = {}
-    for panel in mesh.panels:
-        if compute_panel_quality(panel).area <= 0:
-            raise ValueError("Zero-area panel")
-        vertices = [tuple(v) for v in panel.vertices]
-        for a, b in zip(vertices, vertices[1:] + vertices[:1]):
-            edges[(a, b)] = edges.get((a, b), 0) + 1
-    if any(n != 1 or edges.get((b, a), 0) != 1 for (a, b), n in edges.items()):
-        raise ValueError("Unclosed surface or inconsistent shared-edge normals")
+    if any(compute_panel_quality(p).area <= 0 for p in mesh.panels):
+        raise ValueError("Zero-area panel")
+    # The summary checks shell orientation. This gate also requires lids.
+    list(_shells(mesh, allow_boundary=False))
     return {"signed_volume_m3": summary.displaced_volume, "inconsistent_edges": 0}
 
 

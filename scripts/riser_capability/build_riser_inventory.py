@@ -101,10 +101,18 @@ def _issue(number: int) -> str:
 
 
 def record_count(path: Path) -> int | None:
-    """Count data records; None where this script has no counter for the format."""
+    """Count records in a UTF-8 CSV or JSON file given a pathlib.Path.
+
+    CSV has a header and counts each record with at least one nonblank field.
+    JSON requires a records array of nonempty mappings. Other suffixes return None.
+    """
+    if not isinstance(path, Path):
+        raise TypeError("path must be a pathlib.Path")
     if path.suffix == ".csv":
         with path.open(encoding="utf-8", newline="") as handle:
-            return sum(1 for _ in csv.DictReader(handle))
+            rows = csv.reader(handle, strict=True)
+            next(rows, None)  # header
+            return sum(1 for row in rows if any(field.strip() for field in row))
     if path.suffix == ".json":
         records = json.loads(path.read_text(encoding="utf-8"))["records"]
         if not isinstance(records, list) or any(not isinstance(r, dict) or not r for r in records):
