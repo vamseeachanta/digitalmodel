@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "7c708a4a78ce3b539e95dc6b366356009437c59c078629a81bd393b5cbb99f5c",
     "changes.json": "8bf55e21b81839c37777b3d7b9c7eaa0dce53a3573f87551baf88076f857b554",
-    "index.html": "3b9e3650c724061818133265ebd8a7a8b458dcefc42e7a1703a7d85b5cdf7f71",
+    "index.html": "dcd7ea53bee100f41a97823b04c1b35de203f1e9f108c5e329843e301065094b",
     "results.json": "a48c5a3bf9f143f673addb828cefb4a676cbba93bf765a85b666c14ea8e65c63"
   },
   "config_sha256": "b8b0d643aac44c4089b0b4a489b9b9230e0b92d045d10c7ac388168974def0a7",
@@ -29,7 +29,7 @@
     "src/digitalmodel/well/drilling/masp.py": "df39bf6cc1cccf7b87c286fc8f592d336e41c98ef379132e6de9fe2b3b79a00f",
     "src/digitalmodel/well/drilling/pore_pressure.py": "6209c88ca3531844af69dc2860575755c35160bf83bde7f63bccae5f076eb440",
     "src/digitalmodel/well/drilling/rig_calcs.py": "a4495dfc7f7efe171bffefb8d6b4b3ba5a09d29f1d21d2ca44221abacb01ad53",
-    "src/digitalmodel/well/drilling/swab_surge.py": "4ed4abccba836774242a1813a1debfef76175620aac9649c886823b5c82e80d0",
+    "src/digitalmodel/well/drilling/swab_surge.py": "013986e446f3cd171c338180234ad380b6604f4bbe74b086d43ce655d0fb8cf2",
     "tests/reporting/test_drilling_module_report.py": "bf4c8893ee6f0dafc2f9745307d5509839815565e83a00b1d1f5349219c5ac5e",
     "tests/well/drilling/test_annular_flow_length_7856.py": "1de443f4180bc1fcef458646f7c3ee47a51001f1982a55747efa028a5359021f",
     "tests/well/drilling/test_annular_friction_5434.py": "91a18586b342f4c81a6684a15e80db0377b8116c1d7fa899991850f178d29ae4",
