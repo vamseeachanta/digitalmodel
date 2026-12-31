@@ -374,6 +374,18 @@ CHANGES = [{
         "before); a missing set was already named in AF. Computed capacities are "
         "unchanged."
     ),
+}, {
+    "revision": "AH", "date": "2026-12-31",
+    "change": (
+        "One combined geotechnical change replaces #6087, #6171, #6690, #6704, "
+        "#6904, #7931, #8270, #8577, #9131, #9200, #9431 and #9652. "
+        "Liquefaction screening rejects durations, uses the original depth and "
+        "blow count to select each equation before rounding, and excludes clean "
+        "sand with corrected blow count at least 30 from triggering. The scour "
+        "comparison samples both sides of the rounding tolerance at current "
+        "ratios 0.4 and 0.7. The CPT pages and the seven sand flags are "
+        "corrected. Computed pile capacities of the report are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
@@ -396,6 +408,7 @@ SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/
     "tests/geotechnical/test_py_curves_axial_inputs_7103.py",
     "tests/geotechnical/test_py_family_inputs_7103.py",
     f"{PACKAGE}/liquefaction.py",
+    "src/digitalmodel/common/limits.py",
     "tests/geotechnical/test_liquefaction_inputs_7103.py",
     f"{PACKAGE}/gravity_anchor_sliding.py",
     "tests/geotechnical/test_gravity_anchor_sliding.py",
@@ -525,7 +538,7 @@ INVENTORY = {
     "cpt.correct_partial_drainage": ("Resistance [Pa]; DrainageAssessment.", "DrainageCorrection, always NOT_EVALUATED: the published fit is not held."),
     "cpt.Estimate": ("-", "Value, unit, status, reason and method of one correlation estimate."),
     "cpt.undrained_strength": ("CorrectedCPT; Nkt [-] from the caller; explicit undrained flag.", "Estimate of Su = qn / Nkt [Pa]; no default Nkt."),
-    "cpt.SandConditions": ("Booleans: clean, quartz, uncemented, unaged, rounded, drained.", "Caller assertions that the clean-sand correlations apply."),
+    "cpt.SandConditions": ("Booleans: clean, quartz, uncemented, unaged, rounded, drained, medium_compressibility.", "All seven must be true for the clean-sand correlations to apply."),
     "cpt.SandState": ("-", "Relative density and peak friction angle estimates."),
     "cpt.sand_state": ("NormalisedCPT; SandConditions.", "SandState: Dr = sqrt(Qtn / 350), phi' = 17.6 + 11 log10(Qtn); out-of-bound results unavailable, not clipped."),
     "cpt.ProfileProvenance": ("Row prefix; soil unit; site or region; Source; locator; licence and confidence codes.", "Provenance for a database export; makes no reuse decision."),
@@ -1181,9 +1194,9 @@ def pipeline_scour(i):
         "waves_only": case(d["waves_only"]),
         "branch_edges": {
             "m_0.4_lower": ps.wave_factor(kc, 0.4),
-            "m_0.4_upper": ps.wave_factor(kc, math.nextafter(0.4, 1.0)),
+            "m_0.4_upper": ps.wave_factor(kc, 0.4 + 4 * math.ulp(0.4)),
             "m_0.7": ps.wave_factor(kc, 0.7),
-            "m_0.7_above": ps.wave_factor(kc, math.nextafter(0.7, 1.0)),
+            "m_0.7_above": ps.wave_factor(kc, 0.7 + 4 * math.ulp(0.7)),
         },
         "refusals": {
             "waves without a period": _refusal(lambda: ps.pipeline_equilibrium_scour(
@@ -2356,7 +2369,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Reader</th><th>Depth [m]</th><th>q<sub>c</sub> [Pa]</th><th>f<sub>s</sub> [Pa]</th><th>u<sub>2</sub> [Pa]</th></tr></thead><tbody>{reader_rows}</tbody></table>
 <p class="caption">Table 4d. Soundings read by <code>cpt_from_gef_columns</code> and <code>cpt_from_ags4_tables</code>.</p>
 <h3>CPT corrections (revision E)</h3>
-<p>The module applies q<sub>t</sub> = q<sub>c</sub> + u<sub>2</sub> (1 - a), q<sub>n</sub> = q<sub>t</sub> - &sigma;<sub>v</sub>, R<sub>f</sub> = 100 f<sub>s</sub> / q<sub>t</sub> and B<sub>q</sub> = (u<sub>2</sub> - u<sub>0</sub>) / q<sub>n</sub>, citing the CPT guide (seventh edition, 2022), pp. 18 and 31-32 [S]. At 5 m: q<sub>t</sub> = 1,000 + 200 &times; 0.2 = 1,040 kPa; q<sub>n</sub> = 1,040 - 90 = 950 kPa; R<sub>f</sub> = 100 &times; 20 / 1,040 = 1.923077 %; B<sub>q</sub> = (200 - 50) / 950 = 0.157895. At 10 m: q<sub>t</sub> = 2,000 + 300 &times; 0.2 = 2,060 kPa; q<sub>n</sub> = 2,060 - 180 = 1,880 kPa; R<sub>f</sub> = 100 &times; 30 / 2,060 = 1.456311 %; B<sub>q</sub> = (300 - 100) / 1,880 = 0.106383 [H]. &sigma;<sub>v</sub> and u<sub>0</sub> are synthetic inputs; the module estimates neither.</p>
+<p>The module applies q<sub>t</sub> = q<sub>c</sub> + u<sub>2</sub> (1 - a), q<sub>n</sub> = q<sub>t</sub> - &sigma;<sub>v</sub>, R<sub>f</sub> = 100 f<sub>s</sub> / q<sub>t</sub> and B<sub>q</sub> = (u<sub>2</sub> - u<sub>0</sub>) / q<sub>n</sub>, citing the CPT guide (seventh edition, 2022), qt on p. 23, Rf on p. 27 and qn and Bq on p. 31 [S]. At 5 m: q<sub>t</sub> = 1,000 + 200 &times; 0.2 = 1,040 kPa; q<sub>n</sub> = 1,040 - 90 = 950 kPa; R<sub>f</sub> = 100 &times; 20 / 1,040 = 1.923077 %; B<sub>q</sub> = (200 - 50) / 950 = 0.157895. At 10 m: q<sub>t</sub> = 2,000 + 300 &times; 0.2 = 2,060 kPa; q<sub>n</sub> = 2,060 - 180 = 1,880 kPa; R<sub>f</sub> = 100 &times; 30 / 2,060 = 1.456311 %; B<sub>q</sub> = (300 - 100) / 1,880 = 0.106383 [H]. &sigma;<sub>v</sub> and u<sub>0</sub> are synthetic inputs; the module estimates neither.</p>
 <table><thead><tr><th>Depth [m]</th><th>q<sub>c</sub> [Pa]</th><th>u<sub>2</sub> [Pa]</th><th>q<sub>t</sub> [Pa]</th><th>q<sub>n</sub> [Pa]</th><th>R<sub>f</sub> [%]</th><th>B<sub>q</sub> [-]</th><th>Status</th></tr></thead><tbody>{cpt_rows}</tbody></table>
 <p class="caption">Table 4e. <code>correct_cpt</code> on the synthetic sounding (&sigma;<sub>v</sub> 90, 180 and 270 kPa; u<sub>0</sub> 50, 100 and 150 kPa).</p>
 <h3>CPT normalisation (revision F)</h3>
@@ -2441,7 +2454,8 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{pyf_refusal_rows}</tbody></table>
 <p class="caption">Table 4ac. Family assembly refusals (F34).</p>
 <h3>Liquefaction triggering (revision R)</h3>
-<p><code>liquefaction</code> holds the Seed-Idriss simplified procedure with Youd et al. (2001) named as its basis in the module docstring; that paper was not re-opened for this report. Its four public functions are <code>stress_reduction_factor</code> (r<sub>d</sub> = 1 &minus; 0.00765 z to 9.15 m, 1.174 &minus; 0.0267 z to 23 m, 0.744 &minus; 0.008 z to 30 m, 0.5 beyond), <code>cyclic_stress_ratio</code> (CSR = 0.65 a<sub>max</sub>/g &times; &sigma;<sub>v</sub>/&sigma;'<sub>v</sub> &times; r<sub>d</sub>), <code>cyclic_resistance_ratio_75</code> (CRR<sub>7.5</sub> = 1/(34 &minus; N) + N/135 + 50/(10 N + 45)<sup>2</sup> &minus; 1/200 for N = (N<sub>1</sub>)<sub>60cs</sub> below 30, else the cap 2.0) and <code>magnitude_scaling_factor</code> (MSF = 174 / M<sub>w</sub><sup>2.56</sup>); <code>assess_liquefaction</code> gives FS = CRR<sub>7.5</sub> / CSR &times; MSF &times; K<sub>&sigma;</sub> per layer and fails a layer with FS below the required factor [S]. By hand at a<sub>max</sub> 0.25 g, M<sub>w</sub> 7.0 and a required factor of 1.2: MSF = 174 / 7<sup>2.56</sup> = {lqd['msf']:.6f}. At 6 m r<sub>d</sub> = 0.9541, CSR = 0.1625 &times; 110/70 &times; 0.9541 = 0.243636 and CRR<sub>7.5</sub> = 1/19 + 1/9 + 50/38025 &minus; 0.005 = 0.160058, so FS = 0.784572 and the layer fails. At 12 m r<sub>d</sub> = 0.8536, CSR = 0.234740, CRR<sub>7.5</sub> = 0.291871 and FS = 1.484916. At 25 m (N 32) the cap applies and FS = 14.684467. The r<sub>d</sub> branches do not meet exactly: at 9.15 m the two forms give 0.9300025 and 0.929695, at 23 m 0.5599 and 0.5600, at 30 m 0.504 and 0.5; the module takes the lower-depth form at each edge ({', '.join(f"{lqd['rd_edges'][z]:.7f}" for z in ('9.15', '23.0', '30.0'))}) [S, H].</p>
+<p><code>liquefaction</code> holds the Seed-Idriss simplified procedure with Youd et al. (2001) named as its basis in the module docstring; that paper was not re-opened for this report. The module has five public functions. Its four scalar functions are <code>stress_reduction_factor</code> (r<sub>d</sub> = 1 &minus; 0.00765 z to 9.15 m, 1.174 &minus; 0.0267 z to 23 m, 0.744 &minus; 0.008 z to 30 m, 0.5 beyond), <code>cyclic_stress_ratio</code> (CSR = 0.65 a<sub>max</sub>/g &times; &sigma;<sub>v</sub>/&sigma;'<sub>v</sub> &times; r<sub>d</sub>), <code>cyclic_resistance_ratio_75</code> (CRR<sub>7.5</sub> = 1/(34 &minus; N) + N/135 + 50/(10 N + 45)<sup>2</sup> &minus; 1/200 for N = (N<sub>1</sub>)<sub>60cs</sub> below 30, else the cap 2.0) and <code>magnitude_scaling_factor</code> (MSF = 174 / M<sub>w</sub><sup>2.56</sup>). The fifth function, <code>assess_liquefaction</code>, gives FS = CRR<sub>7.5</sub> / CSR &times; MSF &times; K<sub>&sigma;</sub> per layer. Only a susceptible layer is compared: a layer passes when FS meets or exceeds the required factor. A shortfall within the 1e-9 relative tolerance in <code>common/limits.py</code> also counts as equality. This allowance covers rounding only [S].</p>
+<p>By hand at a<sub>max</sub> 0.25 g, M<sub>w</sub> 7.0 and a required factor of 1.2: MSF = 174 / 7<sup>2.56</sup> = {lqd['msf']:.6f}. At 6 m r<sub>d</sub> = 0.9541, CSR = 0.1625 &times; 110/70 &times; 0.9541 = 0.243636 and CRR<sub>7.5</sub> = 1/19 + 1/9 + 50/38025 &minus; 0.005 = 0.160058, so FS = 0.784572 and the layer fails. At 12 m r<sub>d</sub> = 0.8536, CSR = 0.234740, CRR<sub>7.5</sub> = 0.291871 and FS = 1.484916. At 25 m (N 32) the capped FS of 14.684467 is informational. Clean sand with N &ge; 30 is excluded from triggering. The r<sub>d</sub> branches do not meet exactly: at 9.15 m the two forms give 0.9300025 and 0.929695, at 23 m 0.5599 and 0.5600, at 30 m 0.504 and 0.5; the module takes the lower-depth form at each edge ({', '.join(f"{lqd['rd_edges'][z]:.7f}" for z in ('9.15', '23.0', '30.0'))}) [S, H].</p>
 <table><thead><tr><th>z [m]</th><th>r<sub>d</sub> [-]</th><th>CSR [-]</th><th>CRR<sub>7.5</sub> [-]</th><th>FS [-]</th><th>Fails the required factor 1.2</th></tr></thead><tbody>{lq_rows}</tbody></table>
 <p class="caption">Table 4ad. Liquefaction triggering on the synthetic three-layer profile; screening status {esc(lqd['screening_status'])}, governing layer at {lqd['governing_depth_m']:.1f} m.</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{lq_refusal_rows}</tbody></table>
@@ -2593,6 +2607,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Check both sides of each equation boundary at every supported precision. Test each report table with missing, duplicate and extra rows.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -2658,7 +2674,9 @@ reflection and zero layer values. Revision AF refuses Decimal and
 out-of-range pile layer values in `axial_capacity`, naming the layer, and caps alpha for a subnormal
 Su (#9586). Revision AG refuses an F3 layer given as a dict or set and
 names the F8 layer when `sand_parameters` is empty, incomplete or not a
-mapping (a missing set was already named in AF). Computed
+mapping (a missing set was already named in AF). Revision AH checks both
+sides of the scour boundaries and distinguishes classified dense sand from
+layers subject to the liquefaction triggering check. Computed pile
 capacities are unchanged. The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
