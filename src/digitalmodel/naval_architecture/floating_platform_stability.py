@@ -423,18 +423,21 @@ def check_intact_stability(
     IS Code, Part A 2.2: areas under GZ to 30 deg (0.055 m-rad), to 40 deg
     or the flooding angle (0.090 m-rad) and between 30 deg and 40 deg or the
     flooding angle (0.030 m-rad); GZ of 0.20 m at a heel of 30 deg or more;
-    maximum GZ at 25 deg or more; initial GM of 0.15 m. The steady wind heel
-    must be 16 deg or less.
+    maximum GZ at 25 deg or more; initial GM of 0.15 m. Even at zero wind,
+    the first nonnegative rising intersection of GZ with the wind arm must
+    meet the supplied heel limit, capped at 16 deg (Part A 2.3.1.2).
 
     Args:
         platform_type: one of 'fpso', 'semisubmersible', 'spar', 'tlp',
             'barge', or a PlatformType
-        gm_m: computed metacentric height
-        gz_curve: GZ curve as (heel_deg, gz_m) pairs with strictly
-            increasing heel angles
-        wind_result: wind heel analysis result
-        flooding_angle_deg: angle at which openings that cannot be closed
-            weathertight immerse. Below 40 deg it ends the 0-40 and 30-40
+        gm_m: finite signed metacentric height in metres
+        gz_curve: finite real (heel_deg, gz_m) pairs with strictly increasing
+            heels. An empty or incomplete curve cannot pass.
+        wind_result: WindHeelResult with finite signed heel, nonnegative
+            pressure and arms, positive limit and Boolean passing flag.
+            A missing wind_arm_m uses the legacy GM and heel estimate.
+        flooding_angle_deg: finite positive angle at which openings without
+            weathertight closures immerse. Below 40 deg it ends the 0-40 and 30-40
             areas, and the curve beyond it is not counted. None means
             40 deg is used: no opening is taken to flood before 40 deg.
 
@@ -455,22 +458,35 @@ def check_intact_stability(
         else str(platform_type).lower()
     )
     criteria = STABILITY_CRITERIA[pt]
-    finite(
-        gm_m=gm_m,
-        heel_angle_deg=wind_result.heel_angle_deg,
-        wind_pressure_kpa=wind_result.wind_pressure_kpa,
-        heeling_arm_m=wind_result.heeling_arm_m,
-    )
-    curve = [(float(heel), float(gz)) for heel, gz in gz_curve]
-    for heel, gz in curve:
-        finite(gz_curve_heel_deg=heel, gz_curve_gz_m=gz)
+    if not isinstance(wind_result, WindHeelResult):
+        raise ValueError("wind_result must be a WindHeelResult")
+    if not isinstance(wind_result.passing, (bool, np.bool_)):
+        raise ValueError("wind_result.passing must be boolean")
+    try:
+        gm_m = validate.finite("gm_m", gm_m)
+        heel_deg = abs(validate.finite("heel_angle_deg", wind_result.heel_angle_deg))
+        validate.non_negative("wind_pressure_kpa", wind_result.wind_pressure_kpa)
+        validate.non_negative("heeling_arm_m", wind_result.heeling_arm_m)
+        wind_limit = validate.positive("limit_deg", wind_result.limit_deg)
+        arm = wind_result.wind_arm_m
+        if arm is None:
+            arm = gm_m * math.sin(math.radians(heel_deg))
+        else:
+            arm = validate.non_negative("wind_arm_m", arm)
+        if flooding_angle_deg is not None:
+            flooding_angle_deg = validate.positive("flooding_angle_deg", flooding_angle_deg)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+    values = validate.finite_values("gz_curve", gz_curve)
+    if values.shape != (0,) and (values.ndim != 2 or values.shape[1] != 2):
+        raise ValueError("gz_curve must contain (heel, GZ) pairs")
+    curve = list(map(tuple, values.tolist()))
     if any(h1 <= h0 for (h0, _), (h1, _) in zip(curve, curve[1:])):
         raise ValueError("gz_curve heel angles must be strictly increasing")
 
     limit = 40.0
     if flooding_angle_deg is not None:
-        positive(flooding_angle_deg=flooding_angle_deg)
-        flooding_angle_deg = float(flooding_angle_deg)
         limit = min(limit, flooding_angle_deg)
         # IS Code 2.2.1: the curve beyond the flooding angle does not count.
         end_gz = _gz_at(curve, flooding_angle_deg)
@@ -509,26 +525,20 @@ def check_intact_stability(
     )
     max_gz_ok = within_limit(criteria.max_gz_m, max_gz)
     angle_max_ok = within_limit(criteria.min_angle_max_gz, heel_at_max)
-    if not isinstance(wind_result.passing, (bool, np.bool_)):
-        raise ValueError("wind_result.passing must be boolean")
-    wind_ok = bool(wind_result.passing) and within_limit(abs(wind_result.heel_angle_deg), 16.0)
+    # A listed hull can have nonzero equilibrium heel even in calm water.
     equilibrium = None
-    arm = wind_result.wind_arm_m
-    if arm is None:
-        # Legacy wind screens recorded the GM-based equilibrium only.
-        arm = gm_m * math.sin(math.radians(abs(wind_result.heel_angle_deg)))
-    if arm == 0:
-        equilibrium = 0.0
-    else:
-        for (a, g0), (b, g1) in zip(curve, curve[1:]):
-            if g0 <= arm < g1:
-                angle = a + (arm - g0) * (b - a) / (g1 - g0)
-                if angle >= 0:
-                    equilibrium = angle
-                    break
-        wind_ok = wind_ok and equilibrium is not None and within_limit(
-            equilibrium, min(16.0, wind_result.limit_deg)
-        )
+    for (a, g0), (b, g1) in zip(curve, curve[1:]):
+        if g0 <= arm < g1:
+            angle = a + (arm - g0) * (b - a) / (g1 - g0)
+            if angle >= 0:
+                equilibrium = angle
+                break
+    wind_ok = (
+        bool(wind_result.passing)
+        and within_limit(heel_deg, STEADY_WIND_HEEL_MAX_DEG)
+        and equilibrium is not None
+        and within_limit(equilibrium, min(STEADY_WIND_HEEL_MAX_DEG, wind_limit))
+    )
 
     intact = (
         covers_range and within_limit(criteria.min_gm_m, gm_m)

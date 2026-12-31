@@ -1,1 +1,1 @@
-- Naval architecture screens now account for off-centre flooding, wind equilibrium, between-station girder loads and overlapping hulls. Hull ingestion preserves earlier files on a failed rerun.
+- Naval architecture screens now account for off-centre flooding, wind equilibrium, between-station girder loads and overlapping hulls. The intact screen checks the first rising GZ intersection against the heel limit even in calm water. Hull ingestion preserves earlier files on a failed rerun.

@@ -8,7 +8,6 @@ import pytest
 
 from digitalmodel.naval_architecture.floating_platform_stability import (
     PlatformType,
-    StabilityCriteria,
     StabilityResult,
     WindHeelResult,
     STABILITY_CRITERIA,
@@ -251,6 +250,72 @@ class TestStabilityCriteria:
 
 
 WIND_CURVE = [(0, 0), (10, .16), (16, .20), (20, .22), (30, .31), (40, .29)]
+LISTED_CURVE = [(0, -.17), (5, -.085), (10, 0), (15, .10), (20, .20), (30, .55), (40, .50)]
+
+
+def test_zero_wind_uses_the_rising_zero_of_the_supplied_curve():
+    wind = compute_wind_heel(0, 2000, 10, 5000, 1, deck_edge_immersion_deg=11.25)
+    # IS Code Part A 2.3.1.2 gives min(16, 0.8 * 11.25) = 9 degrees.
+    assert wind.passing and wind.limit_deg == 9
+    upright = check_intact_stability("barge", np.int32(1), WIND_CURVE, wind)
+    assert upright.wind_equilibrium_deg == 0
+    assert upright.wind_criterion_ok and upright.intact
+
+    listed = check_intact_stability("barge", 1, LISTED_CURVE, wind)
+    assert listed.wind_equilibrium_deg == 10
+    assert not listed.wind_criterion_ok and not listed.intact
+
+
+def test_zero_wind_without_a_rising_zero_fails():
+    wind = compute_wind_heel(0, 2000, 10, 5000, 1)
+    result = check_intact_stability("barge", 1, [(0, .1), (30, .5), (40, .4)], wind)
+    assert result.wind_equilibrium_deg is None
+    assert not result.wind_criterion_ok and not result.intact
+
+
+def test_zero_wind_workflow_agrees_with_listed_equilibrium():
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+
+    angles = [heel for heel, _ in LISTED_CURVE]
+    kn = [gz + 6 * math.sin(math.radians(heel)) for heel, gz in LISTED_CURVE]
+    result = run_platform_stability(dict(
+        platform_type="barge",
+        vessel=dict(displacement_t=5000, kg_m=6, kb_m=4, waterplane_area_m2=1000,
+                    waterplane_inertia_m4=15000 / 1.025),
+        gz_curve=dict(heel_angles_deg=angles, kn_angles_deg=angles, kn_values=kn),
+        wind=dict(wind_pressure_kpa=0, projected_area_m2=2000, heeling_arm_m=10,
+                  deck_edge_immersion_deg=11.25),
+    ))
+    assert result["wind_equilibrium_deg"] == result["wind_heel_angle_deg"] == 10
+    assert not result["wind_criterion_ok"] and not result["intact"]
+
+
+@pytest.mark.parametrize("field", [
+    "gm_m", "flooding_angle_deg", "heel_angle_deg", "wind_pressure_kpa",
+    "heeling_arm_m", "wind_arm_m", "limit_deg", "heel", "gz",
+])
+def test_intact_validates_measurements_before_conversion(field):
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, np.timedelta64(1, "D"),
+                np.datetime64("2025-01-01"), 1j, "1", "bad", None):
+        if bad is None and field in ("wind_arm_m", "flooding_angle_deg"):
+            continue  # Optional fields use None to indicate absence.
+        wind = compute_wind_heel(0, 2000, 10, 5000, 1)
+        args = dict(gm_m=1, gz_curve=WIND_CURVE, wind_result=wind)
+        if field in ("heel", "gz"):
+            args["gz_curve"] = [(bad, 0) if field == "heel" else (0, bad), *WIND_CURVE[1:]]
+        elif field in ("gm_m", "flooding_angle_deg"):
+            args[field] = bad
+        else:
+            setattr(wind, field, bad)
+        with pytest.raises(ValueError):
+            check_intact_stability("barge", **args)
+
+
+def test_intact_refuses_a_fully_masked_gz_column():
+    curve = np.ma.array(WIND_CURVE)
+    curve[:, 1] = np.ma.masked
+    with pytest.raises(ValueError, match="gz_curve"):
+        check_intact_stability("barge", 1, curve, WindHeelResult(0, 0, 0, True))
 
 
 def test_wind_lever_includes_underwater_reaction():
