@@ -20,6 +20,7 @@ import warnings
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 import yaml  # type: ignore[import-untyped]
 from loguru import logger
@@ -571,8 +572,8 @@ def test_pipeline_temperature_band_follows_the_edition() -> None:
 def test_pipeline_f103_spacing_failure_reports_fail() -> None:
     cfg = _load("pipeline")
     # 100 km buried 3LPP line (f_cf ~ 0.0019, i_cm 0.020 A/m2) with 400 kg bracelets:
-    # both the mass and the final-current counts give 2 anodes, so the spacing is
-    # 50 km while Eq. 14 with WT 6 mm gives PL ~ 10.8 km (2 PL ~ 21.6 km).
+    # Combined voltage losses require 4 anodes. At 25 km the pitch still
+    # exceeds the separate spacing limit of about 21.6 km.
     cfg["inputs"]["pipeline"].update(
         length_m=100000.0,
         wall_thickness_m=0.006,
@@ -582,8 +583,8 @@ def test_pipeline_f103_spacing_failure_reports_fail() -> None:
     )
     cfg["inputs"]["anode"].update(individual_anode_mass_kg=400.0, length_m=1.0, thickness_m=0.1)
     results = run_cathodic_protection(cfg)["results"]
-    assert results["anode_requirements"]["anode_count"] == 2
-    assert results["anode_spacing_m"]["spacing_m"] == pytest.approx(50000.0)
+    assert results["anode_requirements"]["anode_count"] == 4
+    assert results["anode_spacing_m"]["spacing_m"] == pytest.approx(25000.0)
     assert results["anode_spacing_m"]["spacing_ok"] is False
     assert results["attenuation_analysis"]["protected_length_m"] == pytest.approx(10780.9, abs=0.5)
     assert results["attenuation_analysis"]["protection_adequate"] is False
@@ -871,3 +872,91 @@ def test_engine_dispatches_cathodic_protection_to_adapter(monkeypatch: pytest.Mo
     assert seen == [cfg]
     assert out["results"]["status"]["result"] == STATUS_PASS
     assert engine_adapter.run_cathodic_protection is not fake
+
+
+def test_f103_bare_joint_basis() -> None:
+    cfg = _f103_2019_field_joint_cfg("none", None)
+    coating = run_cathodic_protection(cfg)["results"]["coating_breakdown_factors"]
+    assert coating["field_joint_infill"] == "none"
+    assert coating["field_joint_a"] == coating["mean_factor_field_joint"] == 1
+    assert coating["field_joint_b_per_yr"] == 0
+
+
+def _f103_infill_only_cfg(fjc: str | None, edition: str = "2019") -> dict[str, Any]:
+    cfg = _f103_2019_field_joint_cfg(fjc, "4E(1)")
+    cfg["inputs"]["design_data"]["edition"] = edition
+    return cfg
+
+
+def test_f103_infill_without_coating_id_is_kept() -> None:
+    # Table A-2 (2019) row "none" with 4E(1) moulded PU: a = 0.30, b = 0.030.
+    implicit = run_cathodic_protection(_f103_infill_only_cfg(None))["results"]
+    explicit = run_cathodic_protection(_f103_infill_only_cfg("none"))["results"]
+    coating = implicit["coating_breakdown_factors"]
+    assert coating["field_joint_a"] == pytest.approx(0.30)
+    assert coating["field_joint_b_per_yr"] == pytest.approx(0.030)
+    assert coating == explicit["coating_breakdown_factors"]
+    assert implicit["anode_requirements"] == explicit["anode_requirements"]
+
+
+@pytest.mark.parametrize("fjc", [None, "none"])
+@pytest.mark.parametrize("infill", ["II (PU)", "III (Concrete)", "IV (PP)", "none"])
+def test_f103_2010_uncoated_joint(fjc: str | None, infill: str) -> None:
+    cfg = _load("pipeline")
+    inputs = cfg["inputs"]
+    inputs["design_data"].update(edition="2010", design_life=np.int32(25))
+    inputs["pipeline"].update(
+        length_m=10000, wall_thickness_m=0.0127, internal_fluid_temperature_C=20,
+        concrete_weight_coating=True, field_joint_area_fraction=0.02,
+        field_joint_infill=infill,
+    )
+    if fjc is not None:
+        inputs["pipeline"]["field_joint_coating"] = fjc
+    inputs["anode"].update(individual_anode_mass_kg=40, length_m=0.30)
+    results = run_cathodic_protection(cfg)["results"]
+    coating = results["coating_breakdown_factors"]
+    # 2010 Tables A.1 and A.2 in the CSV fixtures scale both columns by 100.
+    filled = infill != "none"
+    mean = (30 + 3 * 25 / 2) / 100 if filled else 1.0
+    fbe = (1 + 0.03 * 25 / 2) / 100
+    current = math.pi * 0.3239 * 10000 * 0.05 * (0.98 * fbe + 0.02 * mean)
+    mass = current * 25 * 8760 / (0.80 * 2000)
+    assert coating["field_joint_infill"] == infill
+    assert coating["mean_factor_field_joint"] == pytest.approx(mean)
+    assert coating["final_factor_field_joint"] == 1
+    assert ("dnv-rp-f103 2010 Table A.2" in results["citations"]) is filled
+    assert results["current_demand_A"]["mean_current_demand_A"] == round(current, 4)
+    assert results["anode_requirements"]["total_anode_mass_kg"] == round(mass, 3)
+    assert results["anode_requirements"]["anode_count"] == math.ceil(mass / 40)
+
+
+@pytest.mark.parametrize("infill", [
+    "4E(1)", "II (PP)", "", None, math.nan, True, np.bool_(False), np.int32(2),
+    np.ma.masked, np.timedelta64(2, "D"), np.datetime64("2020-01-01"), 2j,
+])
+def test_f103_2010_invalid_infill(infill: Any) -> None:
+    cfg = _f103_infill_only_cfg("3A", "2010")
+    cfg["inputs"]["pipeline"]["field_joint_infill"] = infill
+    with pytest.raises(ValueError, match="field_joint_infill"):
+        run_cathodic_protection(cfg)
+
+
+@pytest.mark.parametrize("fjc", [None, "none", "3A"])
+def test_f103_2010_incompatible_infill(fjc: str | None) -> None:
+    cfg = _f103_infill_only_cfg(fjc, "2010")
+    if fjc == "3A":
+        cfg["inputs"]["pipeline"]["field_joint_infill"] = "II (PU)"
+    with pytest.raises(ValueError, match="field_joint_infill"):
+        run_cathodic_protection(cfg)
+
+
+@pytest.mark.parametrize("value", [
+    None, True, np.bool_(False), np.ma.masked, math.nan, np.timedelta64(1, "D"),
+    np.datetime64("2020-01-01"), 1j, "0.02", "bad",
+])
+def test_f103_invalid_joint_fraction(value: Any) -> None:
+    cfg = _load("pipeline")
+    cfg["inputs"]["design_data"]["edition"] = "2010"
+    cfg["inputs"]["pipeline"]["field_joint_area_fraction"] = value
+    with pytest.raises((TypeError, ValueError), match="field_joint_area_fraction"):
+        run_cathodic_protection(cfg)
