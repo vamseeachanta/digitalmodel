@@ -1,6 +1,6 @@
 # Monopile lateral response after scour: p-y chain against a published FE case
 
-Issue #5832, steps 1 to 3. Reproduce with
+Issue #5832, steps 1 to 4. Reproduce with
 `PYTHONPATH=src python examples/geotechnical/monopile_scour_benchmark.py`.
 
 ## Result
@@ -77,6 +77,26 @@ Table 3. Pile rotation at the soil surface at the pile face: the scour base with
 
 Table 4. Head force at the nominal Sec. 3.3 travel. Published F is plotted against the Fig. 6 travel, so this table shows the size of the travel ambiguity and is not an agreement claim. The first three rows fall outside the −5 %/+10 % band used in Table 1. At 0.36 m the upper limit is 1.10 × 13.38 = 14.718 MN and the run gives 14.739 MN, 21 kN over. At the Fig. 6 travel all five rows are inside the band (Table 1).
 
+## PISA spread (step 4)
+
+openpile 1.0.3 `Dunkirk_sand` (General Dunkirk Sand Model, Burd et al. 2020, Geotechnique 70(11) 1048-1066, doi 10.1680/jgeot.18.P.277) runs the same pile through `crosscheck.openpile_dunkirk_scour_head`. It uses all four spring components: lateral, distributed moment, base shear and base moment. The solve is displacement-controlled at the head on an Euler-Bernoulli beam. The model covers general scour only: the soil starts 4.5 m below the original seabed. Shen et al. give no relative density or small-strain modulus. The runs therefore use assumed Dunkirk values: Burd Table 2 void ratios 0.741, 0.629 and 0.573 at DR 45, 75 and 90 %, and the eq. (7) G0 with γ' = 10.4 kN/m³ and K0 = 0.4 at each layer midpoint, over 20 layers. These are Dunkirk site values, not Shen's sand.
+
+| Head travel (m) | PISA DR 45 % F (MN) | PISA DR 75 % F (MN) | PISA DR 90 % F (MN) | API sand general F (MN) | Published local F (MN) |
+|---|---|---|---|---|---|
+| 0.107 | 3.75 | 4.64 | 5.07 | 5.51 | 5.77 |
+| 0.217 | 5.63 | 7.58 | 8.53 | 9.28 | 9.84 |
+| 0.324 | 6.83 | 9.67 | 11.07 | 11.89 | 13.38 |
+| 0.436 | 7.71 | 11.32 | 13.13 | 14.01 | 16.64 |
+| 0.538 | 8.31 | 12.51 | 14.62 | 15.57 | 19.41 |
+
+Table 5. Head force after 4.5 m general scour, PISA against API sand (Table 1), with the published local-scour values for reference. Local scour leaves more soil than general scour, so the published column is not a like-for-like target.
+
+At 0.538 m head travel, PISA at DR 75 % gives 12.51 MN, 20 % below API sand under the same general scour. The spread across DR 45 to 90 % is 8.31 to 14.62 MN. The PISA rotation at the scour base is 0.0310 rad, against 0.0325 rad for API sand and 0.0331 rad published. The PISA negative shear peak is −16.64 MN, against −27.5 MN for API sand and −16.1 MN published (Table 2). The base shear and base moment springs carry part of the toe reaction that the free-toe API model carries in the soil above the toe. This supports the first contributor named under Result, but does not establish it, because the soils differ.
+
+The in-process GDSM runner in `lateral_pile_cases` checks openpile on the DR 75 % case. Under the openpile head forces it gives 0.1063 m at 4.64 MN, 0.7 % below openpile's 0.107 m, and 0.511 m at 12.51 MN, 5 % below openpile's 0.538 m. openpile 1.0.3 warns in this run that some distributed-moment springs are negative or NaN. That is a possible contributor to the larger gap; the cause is not established.
+
+Burd et al. (2020) calibrate the model for 45 % ≤ DR ≤ 90 %, 5 m ≤ D ≤ 10 m and 2 ≤ L/D ≤ 6. The Shen pile has D = 3 m and, after scour, L/D = 19.5/3 = 6.5, so the springs are extrapolated in both diameter and slenderness. Without scour (L/D = 8), openpile's base springs go negative and the solve fails, so the table has no PISA no-scour column. Halving the openpile coarseness to 0.1 and using 40 layers moves the 0.538 m head force by less than 0.02 %.
+
 ## Limits
 
-These are static monotonic backbones. Cyclic loading, soil stress history after scour, pile-soil gapping, and base shear and moment at the toe are NOT_EVALUATED. The Boussinesq stress is an elastic half-space estimate. The head-stiffness lookup (step 5) is `head_stiffness_vs_scour` in `monopile_scour_lateral.py`. The PISA comparison (step 4, through openpile) remains open; it depends on #5773. The maximum bending moment is not compared: Shen et al. (2023) publish a moment profile only for the field-test validation pile without scour (Fig. 4b, 272.16 kN), and none for a scour case.
+These are static monotonic backbones. Cyclic loading, soil stress history after scour, pile-soil gapping, and base shear and moment at the toe are NOT_EVALUATED. The Boussinesq stress is an elastic half-space estimate. The head-stiffness lookup (step 5) is `head_stiffness_vs_scour` in `monopile_scour_lateral.py`. The PISA comparison (step 4) covers general scour only; a local hole would need the Boussinesq stress fed into the PISA normalisation, and that is not done. The maximum bending moment is not compared: Shen et al. (2023) publish a moment profile only for the field-test validation pile without scour (Fig. 4b, 272.16 kN), and none for a scour case.

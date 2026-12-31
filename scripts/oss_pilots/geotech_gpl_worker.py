@@ -29,6 +29,8 @@ Operations:
   springs (``mt_curves``, ``Hb_curves``, ``Mb_curves``; ``cowden_clay``, ``dunkirk_sand``).
 - ``openpile_sand_head``: Winkler model with ``API_sand`` p-y curves.
 - ``openpile_sand_springs``: the p-y spring points that model builds.
+- ``openpile_dunkirk_scour_head``: PISA ``Dunkirk_sand`` model (all four
+  spring components) under a head displacement, soil top below the pile head.
 """
 
 from __future__ import annotations
@@ -248,9 +250,44 @@ def openpile_sand_head(a: dict) -> dict:
     }
 
 
+def openpile_dunkirk_scour_head(a: dict) -> dict:
+    """Head shear, most negative shear and soil-top rotation at an imposed head displacement."""
+    from openpile.construct import CircularPileSection, Layer, Model, Pile, SoilProfile
+    from openpile.materials import PileMaterial
+    from openpile.soilmodels import Dunkirk_sand
+
+    d, wall, top, bottom, soil_top = a["diameter_m"], a["wall_m"], a["top_m"], a["bottom_m"], a["soil_top_m"]
+    inertia = math.pi * (d**4 - (d - 2 * wall) ** 4) / 64
+    material = PileMaterial.custom(unitweight=24.0, young_modulus=a["ei_kn_m2"] / inertia,
+                                   poisson_ratio=0.2, name="crosscheck")
+    pile = Pile(name="crosscheck", material=material,
+                sections=[CircularPileSection(top=top, bottom=bottom, diameter=d, thickness=wall)])
+    layers = [Layer(name=f"sand{i}", top=layer["top_m"], bottom=layer["bottom_m"],
+                    weight=a["total_unit_weight_kn_m3"],
+                    lateral_model=Dunkirk_sand(Dr=a["dr_percent"], G0=layer["g0_kpa"]))
+              for i, layer in enumerate(a["layers"])]
+    soil = SoilProfile(name="sand", top_elevation=soil_top, water_line=top, layers=layers)
+    model = Model(name="crosscheck", pile=pile, soil=soil, coarseness=a["coarseness"],
+                  element_type="EulerBernoulli")
+    model.set_support(elevation=bottom, Tz=True)
+    model.set_pointdisplacement(elevation=top, Ty=a["head_displacement_m"])
+    result = model.solve()
+    shear = [float(v) for v in result.forces["V [kN]"]]
+    disp = result.displacements
+    elevation = [float(v) for v in disp["Elevation [m]"]]
+    deflection = [float(v) for v in disp["Deflection [m]"]]
+    # Rotation at the soil top: slope of the deflection over the element pair around it.
+    i = min(range(len(elevation)), key=lambda j: abs(elevation[j] - soil_top))
+    above = next(j for j in range(i, -1, -1) if elevation[j] > elevation[i])
+    below = next(j for j in range(i, len(elevation)) if elevation[j] < elevation[i])
+    rotation = (deflection[above] - deflection[below]) / (elevation[above] - elevation[below])
+    return {"head_force_kn": shear[0], "min_shear_kn": min(shear), "soil_top_rotation_rad": rotation}
+
+
 OPERATIONS = {f.__name__: f for f in (probe, openpile_lateral_head, matlock_1970,
                                       groundhog_clay, groundhog_sand, api_sand_py, api_clay_py,
-                                      pisa_py, pisa_spring, openpile_sand_head, openpile_sand_springs)}
+                                      pisa_py, pisa_spring, openpile_sand_head, openpile_sand_springs,
+                                      openpile_dunkirk_scour_head)}
 
 
 def main() -> int:
