@@ -268,3 +268,50 @@ def test_effective_segment_length_respects_riser_section_limit():
     assert spec.riser.lines[0].sections[0].segment_length == 50.0
     with pytest.raises(ValueError, match="segment_length_m"):
         sc.to_modular_spec(_case(), bridge={**bridge, "line_length_m": 1000.0})
+
+
+@pytest.mark.parametrize("keep_raw_train", [True, False])
+def test_campaign_sweep_of_unset_jonswap_gamma(tmp_path, keep_raw_train):
+    # A campaign sweep finds dotted paths in the full dump, so an unset
+    # gamma must stay reachable there even though the saved dump omits it.
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.campaign import (
+        CampaignMatrix, CampaignSpec, ParameterSweep,
+    )
+    sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
+                                      water_depths_m=[1500])
+    spec = ProjectInputSpec.model_validate(
+        sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE))
+    if not keep_raw_train:
+        spec.environment.raw_properties = {}
+    spec = ProjectInputSpec.model_validate(spec.model_dump(mode="json", exclude_none=True))
+    assert "gamma" not in spec.environment.waves.trains[0].model_fields_set
+    campaign = CampaignSpec(
+        base=spec,
+        campaign=CampaignMatrix(sweeps=[ParameterSweep(
+            parameter="environment.waves.trains.0.gamma", values=[2.0, 5.0], alias="g")]),
+        output_naming="{base_name}_{g}",
+    )
+    runs = list(campaign.generate_run_specs())
+    assert [run.environment.waves.trains[0].gamma for _, run in runs] == [2.0, 5.0]
+    for (name, run), gamma in zip(runs, [2.0, 5.0]):
+        ModularModelGenerator.from_spec(run).generate(tmp_path / name)
+        path = tmp_path / name / "includes" / "03_environment.yml"
+        train, = yaml.safe_load(path.read_text(encoding="utf-8"))["Environment"]["WaveTrains"]
+        assert train["WaveGamma"] == gamma
+
+
+@pytest.mark.parametrize("gamma", [
+    np.timedelta64(3), "3", True, np.bool_(True), float("nan"), float("inf"),
+    None, 3 + 0j, np.ma.masked, 1.0, 7.0 + 1e-9,
+])
+def test_wave_train_refuses_non_real_gamma(gamma):
+    from pydantic import ValidationError
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import WaveTrain
+    with pytest.raises(ValidationError, match="gamma"):
+        WaveTrain(type="jonswap", height=13.1, tp=15.1, gamma=gamma)
+
+
+@pytest.mark.parametrize("gamma", [np.int32(3), np.float64(2.5), 7, 1 + 1e-9])
+def test_wave_train_accepts_real_gamma_in_range(gamma):
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import WaveTrain
+    assert WaveTrain(type="jonswap", height=13.1, tp=15.1, gamma=gamma).gamma == float(gamma)

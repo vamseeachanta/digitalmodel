@@ -8,6 +8,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    SerializationInfo,
     SerializerFunctionWrapHandler,
     field_validator,
     model_serializer,
@@ -179,6 +180,11 @@ class Seabed(BaseModel):
         return data
 
 
+# Serialization context that keeps an unset JONSWAP gamma in a dump; the
+# campaign override helper reads paths from this full shape.
+KEEP_UNSET_GAMMA_KEY = "keep_unset_wave_gamma"
+KEEP_UNSET_GAMMA = {KEEP_UNSET_GAMMA_KEY: True}
+
 # Spec and OrcaFlex spellings of the wave types the generator writes.
 WAVE_TYPE_MAP = {
     "dean_stream": "Dean stream",
@@ -269,11 +275,32 @@ class WaveTrain(BaseModel):
         default=3.3, gt=1, le=7, description="JONSWAP gamma (typically 1-7)"
     )
 
+    @field_validator("gamma", mode="before")
+    @classmethod
+    def _gamma_scalar(cls, value: Any) -> float:
+        """Accept a real gamma in (1, 7]; refuse text, bool, time and complex values."""
+        try:
+            return validate.in_range("gamma", value, 1, 7, low_inclusive=False)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
     @model_serializer(mode="wrap")
-    def _preserve_gamma_override(self, handler: SerializerFunctionWrapHandler) -> Any:
-        """Keep the default from overriding a raw JONSWAP gamma after reload."""
+    def _preserve_gamma_override(
+        self, handler: SerializerFunctionWrapHandler, info: SerializationInfo
+    ) -> Any:
+        """Keep the default from overriding a raw JONSWAP gamma after reload.
+
+        A dump with ``context=KEEP_UNSET_GAMMA`` keeps the unset gamma, so
+        dotted-path campaign overrides can still find ``trains.N.gamma``.
+        """
         data = handler(self)
-        if native_wave_type(self.type) == "JONSWAP" and "gamma" not in self.model_fields_set:
+        context = info.context if isinstance(info.context, dict) else {}
+        if (
+            isinstance(data, dict)
+            and not context.get(KEEP_UNSET_GAMMA_KEY)
+            and native_wave_type(self.type) == "JONSWAP"
+            and "gamma" not in self.model_fields_set
+        ):
             data.pop("gamma", None)
         return data
 
