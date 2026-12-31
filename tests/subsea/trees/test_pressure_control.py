@@ -492,3 +492,10 @@ def test_fitting_loss_survives_intermediate_overflow_and_underflow(
 def test_nonzero_k_must_not_convert_to_zero(func, index, k):
     with pytest.raises(ValueError, match="sum_k|inlet_k"):
         _fitting_call(func, index, k)
+
+
+def test_choke_at_rounded_critical_onset():
+    threshold = core().liquid_critical_drop(200, 10, 0.8, 0.9)
+    assert threshold == pytest.approx(122.24)  # 0.8² (200 - 0.9 x 10)
+    assert core().liquid_choke_flow(200, 77.76, 10, 1, threshold).regime == "critical"
+    assert core().liquid_choke_flow(200, 77.77, 10, 1, threshold).regime == "subcritical"

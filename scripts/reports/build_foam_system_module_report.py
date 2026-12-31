@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="500e789be6c7e7b3e87af312947fa8967c471b71",
+    reviewed_revision="490a90528f5e1ad65b1ad747a1e99f600d37ebcd",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -94,8 +94,8 @@ SPEC = kit.ReportSpec(
               "The router checks the lowest alternative flow including hoses against the "
               "proportioner minimum and requires nonblank hydraulic node identifiers. "
               "Numbered nodes are valid. An omitted pump node defaults to PUMP. "
-              "The worked example values are unchanged. The reviewed revision is the merge commit "
-              "of the pull request and will need rebinding after merge."}],
+              "The worked example values are unchanged. The reviewed revision now names "
+              "the squash commit on main."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"

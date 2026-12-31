@@ -257,6 +257,7 @@ class TestNorsokM506:
         assert r.co2_pressure_bar == 12.0
         assert r.co2_fugacity_bar is None
         assert r.fugacity_correction == 0.9
+        assert "pressure_adjustment" in r.model_used
 
     @pytest.mark.parametrize(
         "f_co2", [math.nan, math.inf, np.float64("nan"), -math.inf, 0.0, -1.0]
