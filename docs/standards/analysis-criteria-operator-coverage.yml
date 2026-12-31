@@ -500,12 +500,13 @@ rows:
       criterion (#8981)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/convergence_guard.py
-    line: 139
+    line: 174
     operator: >-
-      worst > DT_RATIO_TOL, worst = max _rel(r_h, r_dt) (local relative error, lines 120, 137;
-      the max Courant check at line 145 is one-sided)
-    class: gap
-    follow_up: 8982
+      DT_RATIO_CRITERION = Criterion(operator=relative_error, comparator=<=, limit 0.02,
+      unit 1).evaluate(r_dt, r_h) per refinement pair, reference the mesh ratio; the worst
+      record is returned as dt_ratio_criterion (dt_ratio_check, #8982). The max Courant
+      check (line 180) is a one-sided bound
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/heat_run_monitor.py
     line: 306
     operator: >-

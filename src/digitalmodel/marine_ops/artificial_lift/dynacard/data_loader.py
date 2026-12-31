@@ -121,13 +121,17 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
             real numbers. Legacy nulls for RunTime, optional setpoints,
             density, rod weight and unit geometry denote absent data.
             Omit unmeasured rates. An explicit zero is a measurement.
+            The optional calc_params dictionary accepts only the sampling
+            convention fd_sampling ("endpoint_exclusive" by default or
+            "endpoint_inclusive"). Other solver settings are ignored.
 
     Returns:
         DynacardAnalysisContext
     """
     if not isinstance(data, dict):
         raise ValueError("legacy well data must be a dictionary")
-    for section in ("CardDetails", "InputParameters", "cardData", "equipmentData", "WellTestData"):
+    for section in ("CardDetails", "InputParameters", "cardData", "equipmentData",
+                    "WellTestData", "calc_params"):
         if not isinstance(data.get(section, {}), dict):
             raise ValueError(f"{section} must be a dictionary")
     # Extract card details
@@ -273,9 +277,11 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
     # keeps its documented vertical fallback.
     survey = parse_survey(data.get('surveyData'))
 
-    # Create context
+    # Let CalculationParameters validate the convention and supply its default.
+    params = data.get("calc_params", {})
     context = DynacardAnalysisContext(
         api14=api14,
+        calc_params={"fd_sampling": params["fd_sampling"]} if "fd_sampling" in params else {},
         surface_card=surface_card,
         rod_string=rod_string,
         pump=pump,
