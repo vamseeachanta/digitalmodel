@@ -15,7 +15,7 @@ Sign convention: deflection along +Y; rotation and moment counterclockwise
 about +Z. A positive ``head_shear`` pushes the head to +Y. A positive
 ``head_moment`` turns the head counterclockwise, which moves it to -Y, so a
 moment that adds to a positive shear is negative. ``moment[0]`` equals
-``head_moment``. Nonlinear p-y springs are not in this chain yet.
+``head_moment``. Nonlinear p-y springs are in ``py_pile``.
 
 OpenSees solves the model in float64. Banded corrections use the residual
 from element deformations. The refined spring reactions must balance both
@@ -155,10 +155,15 @@ def _moments(z, spring, shear, moment, v):
     scale = np.max(np.abs(v)) * np.sum(spring * np.abs(arm))
     if force_error > REFINE_RTOL * np.sum(np.abs(reaction)) or moment_error > REFINE_RTOL * scale:
         raise RuntimeError("refined pile reactions do not balance the head loads")
+    return _bending(z, reaction, moment)
+
+
+def _bending(z, reaction, moment):
+    """Integrate node spring reactions from the free tip; ``moment`` is the head value."""
     # Section equilibrium avoids subtracting nearly equal rotations to
     # recover small moments. The boundary moments are prescribed exactly.
     shear_right = np.cumsum(reaction[:0:-1])
-    bending = np.zeros_like(v)
+    bending = np.zeros_like(reaction)
     bending[:-1] = np.cumsum(shear_right * np.diff(z)[::-1])[::-1]
     bending[0] = moment
     return bending
