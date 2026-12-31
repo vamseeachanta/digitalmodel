@@ -136,7 +136,7 @@ def equipment_stats_by_concept(
     Only projects with ``concept_type`` set are included, with labels merged
     as in :func:`layout_distribution`.  Within each concept, only projects
     with non-None equipment counts contribute to that metric; a metric with
-    no data has count 0 and zero min, max and mean.
+    no data has count 0 and min, max and mean None (F2, #7104).
 
     Returns
     -------

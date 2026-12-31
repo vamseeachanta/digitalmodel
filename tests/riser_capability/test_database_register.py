@@ -172,6 +172,51 @@ def test_array_layout_cannot_silently_become_a_mapping(builder, inputs, path, ke
         builder.build_register(inputs)
 
 
+@pytest.mark.parametrize("remaining", [6, 0])
+def test_blank_csv_line_cannot_replace_a_record(builder, inputs, remaining):
+    relative = "data/vessels/processed/metocean_criteria.csv"
+    path = inputs / relative
+    assert builder.main([], inputs) == 0
+    lines = path.read_text().splitlines()
+    path.write_text("\n".join(lines[:remaining + 1]) + "\n\n")
+    assert builder.main(["--check"], inputs) == 1
+    count, _, status = builder.count_input(inputs, relative, "")
+    assert count == remaining
+    assert status == ("populated" if remaining else "empty")
+
+
+def test_empty_fields_cannot_replace_the_seventh_csv_record(builder, inputs):
+    relative = "data/vessels/processed/metocean_criteria.csv"
+    path = inputs / relative
+    # The middle column is entirely empty. The quoted newline belongs to one record.
+    six = 'name,unit,note\na,,\nb,,\nc,,\nd,,\n,,0\n,,"two\nlines"\n'
+    path.write_text(six + "g,,\n", encoding="utf-8")
+    assert builder.main([], inputs) == 0
+    path.write_text(six + ",,\n", encoding="utf-8")
+    assert builder.main(["--check"], inputs) == 1
+    assert builder.count_input(inputs, relative, "") == (6, "none", "populated")
+
+
+@pytest.mark.parametrize("blank", [",,", '"","",""', "  ,\t, ", " \t", '" \n ",,'])
+def test_blank_fields_leave_csv_catalogue_empty(builder, tmp_path, blank):
+    path = tmp_path / "catalogue.csv"
+    path.write_text(f"name,unit,note\n{blank}\n", encoding="utf-8")
+    assert builder.count_input(tmp_path, path.name, "") == (0, "none", "empty")
+
+
+@pytest.mark.parametrize("link", ["symlink_to", "hardlink_to"])
+def test_register_output_cannot_overwrite_input(builder, inputs, link):
+    source = inputs / "data/riser_database/config_catalog.csv"
+    before = source.read_bytes()
+    output = inputs / OUTPUTS[1]
+    output.parent.mkdir(parents=True, exist_ok=True)
+    getattr(output, link)(source)
+    with pytest.raises(ValueError, match="link"):
+        builder.main([], inputs)
+    assert source.read_bytes() == before
+    assert not (inputs / OUTPUTS[0]).exists()
+
+
 def test_output_path_cannot_escape_repository(builder, inputs):
     folder = inputs / Path(OUTPUTS[0]).parent
     folder.parent.mkdir(parents=True, exist_ok=True)
@@ -648,6 +693,42 @@ def test_environmental_load_case_rules_are_registered_with_resolved_citations(bu
     assert row["unit"] == "load-case rule rows"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_rules_selector_resolves_one_citation_per_table(builder, tmp_path):
+    relative = "data/environmental_load_cases/data.json"
+    path = tmp_path / relative
+    path.parent.mkdir(parents=True)
+    for name in ("schema.json", "sources.yml"):
+        shutil.copyfile((ROOT / relative).with_name(name), path.with_name(name))
+    data = json.loads((ROOT / relative).read_text(encoding="utf-8"))
+    tables = [key for key in data if key.endswith("_rules")]
+    for key in tables:
+        data[key] = data[key][:1]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert builder.count_input(tmp_path, relative, "rules") == (
+        6, "citation_id per row resolved in sources.yml", "populated")
+
+    for key in tables:
+        del data[key][0]["citation_id"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="citation_id"):
+        builder.count_input(tmp_path, relative, "rules")
+
+
+@pytest.mark.parametrize("invalid", [None, {}, {"clause": "6.4.2.2.1"}, "scalar"])
+def test_environmental_load_case_invalid_citation(builder, inputs, invalid):
+    folder = inputs / "data/environmental_load_cases"
+    path = folder / "sources.yml"
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    key = "iso19901-7-dis-2004-6.4.2.2.1"
+    if invalid == "scalar":
+        sources["citations"] = " ".join(sources["citations"])
+    else:
+        sources["citations"][key] = invalid
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(ValueError, match="citation"):
+        builder.count_input(inputs, "data/environmental_load_cases/data.json", "rules")
 
 
 def test_environmental_load_case_unresolved_citation_stops_generation(builder, inputs):
@@ -1131,8 +1212,8 @@ def test_flexible_jumper_catalogue_is_registered_and_recounted(builder):
     assert {citations[r["citation_id"]]["source_class"] for r in records} == {"public_example_model"}
     row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
     assert row["category"] == "Flexible jumpers"
-    # A03 production, gas-injection and water-injection jumpers.
-    assert row["count"] == len(records) == 3
+    # Three production lines and one each for gas and water injection.
+    assert row["count"] == len(records) == 5
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 

@@ -90,3 +90,71 @@ def test_swell_and_wind_sea_conserve_total_at_reported_frequency():
 MATCH_WVHT = 17
 MATCH_SWH = 18
 MATCH_WWH = 14
+
+
+@pytest.mark.parametrize("sep, density, field", [
+    ("nan", "1", "separation"), ("0", "1", "separation"), ("-0.1", "1", "separation"),
+    ("0.1", "nan", "density"), ("0.1", "-2", "density"),
+])
+def test_invalid_realtime_measurements(tmp_path, sep, density, field):
+    path = tmp_path / "data_spec"
+    path.write_text(f"#YY MM DD hh mm Sep_Freq\n2023 01 01 00 10 {sep} {density} (.033)\n")
+    with pytest.raises(ValueError, match=field):
+        read_ndbc_data_spec(path, centres_hz=[0.0325])
+
+
+def _one_band():
+    # 4 sqrt(1 * 0.04) = 0.8 m, entirely wind sea.
+    return {"centres_hz": [0.1], "edges_hz": [0.08, 0.12],
+            "records": [{"time_utc": "2023-01-01T00:10:00Z",
+                         "separation_frequency_hz": 0.1, "density_m2_per_hz": [1]}]}
+
+
+def _summary(tmp_path, rows):
+    path = tmp_path / "spec"
+    path.write_text("#YY MM DD hh mm WVHT SwH WWH\n" + rows)
+    return path
+
+
+@pytest.mark.parametrize("lag", [True, -10, 1.5, None, "10", float("inf"), 2**31 - 1])
+def test_invalid_summary_lag(tmp_path, lag):
+    path = _summary(tmp_path, "2023 01 01 00 09 0.8 0 0.8\n2023 01 01 00 20 0.8 0 0.8\n")
+    with pytest.raises(ValueError, match="spec_lag_minutes"):
+        compare_reported_split(_one_band(), path, spec_lag_minutes=lag)
+
+
+def test_conflicting_summary_cannot_be_overwritten(tmp_path):
+    path = _summary(tmp_path, "2023 01 01 00 00 1.2 0 1.2\n2023 01 01 00 00 0.8 0 0.8\n")
+    with pytest.raises(ValueError, match="conflict"):
+        compare_reported_split(_one_band(), path, spec_lag_minutes=10)
+
+
+@pytest.mark.parametrize("heights", ["nan 0 0.8", "0.8 -1 0.8", "0.8 0"])
+def test_invalid_summary_heights(tmp_path, heights):
+    path = _summary(tmp_path, f"2023 01 01 00 00 {heights}\n")
+    with pytest.raises(ValueError, match="WVHT|SwH|WWH|fields"):
+        compare_reported_split(_one_band(), path, spec_lag_minutes=10)
+
+
+@pytest.mark.parametrize("kind", ["swden", "data_spec", "spec"])
+def test_empty_ndbc_file(tmp_path, kind):
+    path = tmp_path / kind
+    path.write_text("")
+    with pytest.raises(ValueError, match="header|empty"):
+        if kind == "swden":
+            read_ndbc_swden(path)
+        elif kind == "data_spec":
+            read_ndbc_data_spec(path, centres_hz=[0.0325])
+        else:
+            compare_reported_split(_one_band(), path, spec_lag_minutes=10)
+
+
+def test_half_up_at_quarter_metre(tmp_path):
+    # 4 sqrt(0.625 * 0.00625) = 0.25 m exactly, printed half-up as 0.3 m.
+    path = tmp_path / "data_spec"
+    path.write_text("#YY MM DD hh mm Sep_Freq\n2023 01 01 00 10 0.03 0.625 (.103)\n")
+    spectra = read_ndbc_data_spec(path, centres_hz=[0.103125], first_lower_edge_hz=0.1)
+    for height, expected in [(0.2, "not_reproduced"), (0.3, "reproduced")]:
+        summary = _summary(tmp_path, f"2023 01 01 00 00 {height} 0 {height}\n")
+        result = compare_reported_split(spectra, summary, spec_lag_minutes=10)
+        assert result["status"] == expected

@@ -453,6 +453,52 @@ def test_refuse_invalid_solver_controls(field, bad):
         solve(p, **{field: bad})
 
 
+@pytest.mark.parametrize("bad", [b"0", bytearray(b"0"), memoryview(b"0"), {0: 3}, {3}])
+def test_coordinates_require_ordered_numbers(bad):
+    # At x = 3 the excess over 2 is 1. Reading the key of {0: 3} hides it.
+    p = Problem(lambda x, ops: (x[0] - 3) ** 2, [1], bounds=[(0, 2)])
+    assert evaluate(p, [3]).max_violation == 1
+    with pytest.raises(TypeError, match="x0"):
+        Problem(p.objective, bad)
+    with pytest.raises(TypeError, match="x"):
+        evaluate(p, bad)
+
+
+@pytest.mark.parametrize("bad", [[b"02"], [{0: 4, 2: 5}], {(0, 2): (4, 5)}, [{2, 0}]])
+def test_bounds_require_ordered_pairs(bad):
+    # The closest point to 3 in [0, 2] is 2, giving (2 - 3)^2 = 1.
+    # Iterating b"02" instead gives [48, 50] and (48 - 3)^2 = 2025.
+    def f(x, ops):
+        return (x[0] - 3) ** 2
+
+    with pytest.raises(TypeError, match="bounds"):
+        Problem(f, [1], bounds=bad)
+    assert solve(Problem(f, [1], bounds=[(0, 2)])).objective == pytest.approx(1)
+
+
+def test_empty_text_cannot_silently_remove_constraints():
+    with pytest.raises(TypeError, match="constraints"):
+        Problem(lambda x, ops: (x[0] - 3) ** 2, [1], constraints="")
+
+
+@pytest.mark.parametrize(
+    "bad", [np.timedelta64(500, "ns"), np.timedelta64(1, "s"), 2**31, 2**63]
+)
+def test_slsqp_iteration_count_must_fit(bad):
+    # Minimise (x - 3)^2 on [0, 2] with x >= 0. The minimum is 1 at 2.
+    p = Problem(
+        lambda x, ops: (x[0] - 3) ** 2,
+        [1],
+        bounds=[(0, 2)],
+        constraints=[Constraint(lambda x, ops: x[0])],
+    )
+    with pytest.raises(ValueError, match="maxiter"):
+        solve(p, maxiter=bad)
+    r = solve(p, maxiter=np.int64(2**31 - 1))
+    assert r.success
+    assert r.objective == pytest.approx(1)
+
+
 def test_callback_cannot_hide_a_bound_violation():
     def objective(x, ops):
         x[0] = 0
