@@ -541,8 +541,9 @@ def test_equivalent_signed_headings_give_same_life(tmp_path, monkeypatch, source
     assert run_analysis(parse_arguments())
     rows = pd.read_csv("output/fatigue_analysis_results.csv")
     # ABS E in air at 100 MPa gives 1.04e12 / 100**3 cycles.
-    # One cycle per 0.3 s at 0.1% occurrence for each heading.
-    life = 1_040_000 * 0.3 / (31_557_600 * 0.001)
+    # One cycle in the 0.2 s between the first and last timestamps (0 to 0.2 s)
+    # at 0.1% occurrence for each heading.
+    life = 1_040_000 * 0.2 / (31_557_600 * 0.001)
     assert rows.max_stress_range.tolist() == pytest.approx([100, 100])
     assert rows.fatigue_life_years.tolist() == pytest.approx([life, life])
 
