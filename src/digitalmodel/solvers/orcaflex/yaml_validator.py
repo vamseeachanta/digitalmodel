@@ -223,7 +223,8 @@ def _source_unit_selectors(raw_text: str) -> list | None:
 
     The caller has checked the alias graph and loaded the text with SafeLoader.
     A non-mapping root has no selector list. Resolve merge conflicts by exact
-    YAML key before matching OrcaFlex names case-insensitively. Keep repeated
+    YAML key before matching OrcaFlex names case-insensitively; within one
+    merge list the earlier mapping wins for case variants too. Keep repeated
     explicit assignments in order, which constructing a dict would lose.
     """
     if not isinstance(raw_text, str):
@@ -247,6 +248,10 @@ def _source_unit_selectors(raw_text: str) -> list | None:
             # Local keys win over every source. Earlier mappings win within
             # a merge sequence (https://yaml.org/type/merge.html).
             # For repeated << directives the last directive wins in SafeLoader.
+            # The caller takes the last matching assignment, so a later
+            # source is yielded first; keys that differ only in letter case
+            # then also give way to the earlier mapping, as in SafeLoader's
+            # flatten_mapping, which reverses the merge sequence.
             claimed = {key for key, _ in local}
             inherited = []
             for sources in reversed(merges):
@@ -255,11 +260,12 @@ def _source_unit_selectors(raw_text: str) -> list | None:
                     # Claim keys only after reading the entire source so its
                     # own repeated explicit assignments stay in order.
                     kept = [(k, v) for k, v in pairs(source) if k not in claimed]
-                    group.extend(kept)
+                    group.append(kept)
                     claimed.update(k for k, _ in kept)
                 inherited.append(group)
             for group in reversed(inherited):
-                yield from group
+                for kept in reversed(group):
+                    yield from kept
             yield from local
 
         selectors = []

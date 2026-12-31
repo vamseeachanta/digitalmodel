@@ -48,6 +48,7 @@ _EXACT_REPEATS = {
     "General: {UnitsSystem: SI, unitsSystem: US, UnitsSystem: SI}",
     "General: {UnitsSystem: US}\ngeneral: {UnitsSystem: US}\nGeneral: {UnitsSystem: SI}",
     "General: {UnitsSystem: SI, UnitsSystem: User}",
+    "<<: {General: {UnitsSystem: US}}\n<<: {general: {UnitsSystem: SI}}",
 }
 
 
@@ -74,8 +75,15 @@ class TestMixedCaseSections:
         # Only the inherited lowercase block is replaced. SI still applies.
         "<<: {General: {UnitsSystem: SI}, general: {UnitsSystem: US}}\n"
         "general: {StageDuration: [10]}",
-        # A merge list keeps distinct keys in source order.
-        "<<: [{General: {UnitsSystem: US}}, {general: {UnitsSystem: SI}}]",
+        # Within a merge list the earlier mapping wins, also for keys that
+        # differ only in letter case (https://yaml.org/type/merge.html).
+        "<<: [{General: {UnitsSystem: SI}}, {general: {UnitsSystem: US}}]",
+        "<<: [{General: {UnitsSystem: SI}}, {General: {UnitsSystem: US}}]",
+        "General: {<<: [{UnitsSystem: SI}, {unitssystem: US}]}",
+        "General: {<<: [{UnitsSystem: SI}, {UnitsSystem: US}]}",
+        "a: &a {General: {UnitsSystem: SI}}\nb: &b {general: {UnitsSystem: US}}\n<<: [*a, *b]",
+        # A later << directive still wins over an earlier one.
+        "<<: {General: {UnitsSystem: US}}\n<<: {general: {UnitsSystem: SI}}",
         # A replaced key keeps its first dict position; the source order wins.
         "General: {<<: {UnitsSystem: US}, unitsSystem: US, UnitsSystem: SI}",
         "General: {UnitsSystem: SI, unitsSystem: US, UnitsSystem: SI}",
@@ -139,6 +147,9 @@ class TestMixedCaseSections:
         "General: {UnitsSystem: SI, unitsSystem: us}",
         "General: {UnitsSystem: SI, UnitsSystem: User}",
         "General: {StageDuration: [10]}",
+        # The earlier merge entry (US) wins over a case variant (SI).
+        "<<: [{General: {UnitsSystem: US}}, {general: {UnitsSystem: SI}}]",
+        "General: {<<: [{UnitsSystem: US}, {unitssystem: SI}]}",
     ])
     def test_non_si_units_not_evaluated(self, tmp_yaml, strict, general):
         path = tmp_yaml(general + "\n" + self.LINE)
