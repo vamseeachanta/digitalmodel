@@ -172,12 +172,25 @@ def test_replay_requires_source_text_and_repository_paths(tmp_path, monkeypatch)
         'shutil.copy2(output_dir / "index.html", ROOT / "summary.html")',
         'shutil.copy2(output_dir / "index.html", ROOT / "pyproject.toml")',
         '(ROOT / "pyproject.toml").rename(ROOT / "other.toml")',
+        'if (output_dir / "index.html").exists():\n'
+        '        shutil.copy2(output_dir / "index.html", output_dir / "previous.html")',
+        'if (output_dir / "index.html").exists():\n'
+        '        shutil.copy2(output_dir / "index.html", ROOT / "previous.html")',
     ],
-    ids=["module-output", "extra-file", "overwrite-input", "rename-input"],
+    ids=[
+        "module-output",
+        "extra-file",
+        "overwrite-input",
+        "rename-input",
+        "backup-existing",
+        "backup-existing-outside",
+    ],
 )
 def test_replay_refuses_other_changes_to_checkout(tmp_path, monkeypatch, operation):
     report = fixture_report(tmp_path, monkeypatch, "power")
-    marker = "    manifest = {"
+    # Backups run before any output is written, so only an existing report
+    # (the documented rebuild) triggers them.
+    marker = "    outputs = {" if "previous" in operation else "    manifest = {"
     assert report.code.count(marker) == 1
     code = report.code.replace(marker, f"    import shutil\n    {operation}\n{marker}")
     with pytest.raises(ValueError, match="unexpected report outputs"):
@@ -521,6 +534,13 @@ def test_ownership_refuses_output_mutation(tmp_path, monkeypatch, mutation):
             '    shutil.copy2(output_dir / "index.html", module / "summary.html")\n'
             "    manifest = {",
         ),
+        (
+            "    outputs = {",
+            "    import shutil\n"
+            '    if (output_dir / "index.html").exists():\n'
+            '        shutil.copy2(output_dir / "index.html", output_dir / "previous.html")\n'
+            "    outputs = {",
+        ),
     ],
     ids=[
         "alias",
@@ -532,6 +552,7 @@ def test_ownership_refuses_output_mutation(tmp_path, monkeypatch, mutation):
         "copy",
         "aliased-copy",
         "hardcoded-module-copy",
+        "backup-existing",
     ],
 )
 def test_ownership_requires_direct_output_loop(tmp_path, monkeypatch, old, new):

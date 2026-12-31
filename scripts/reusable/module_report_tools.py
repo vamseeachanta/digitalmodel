@@ -263,27 +263,32 @@ class Report:
             # Include the exact bytes edits() will publish, even on CRLF platforms.
             (root / self.builder).write_bytes(code.encode("utf-8"))
             inputs = snapshot()
-            args = [
-                sys.executable,
-                "-B",
-                os.fspath(self.builder),
-                "--output-dir",
-                posix(self.directory),
-            ]
-            if "--scratch" in code or "kit" in self.manifest:
-                args.extend(["--scratch", os.fspath(Path(tmp) / "scratch")])
-            env = dict(
-                os.environ, PYTHONPATH=os.fspath(root / "src"), PYTHONHASHSEED="0"
-            )
-            proc = subprocess.run(
-                args, cwd=root, env=env, timeout=50, capture_output=True
-            )
-            if proc.returncode:
-                raise ValueError(
-                    f"{self.builder} failed: {proc.stderr.decode(errors='replace')}"
-                )
-            rebuilt = snapshot()
             expected = {posix(self.directory / name) for name in kit.ARTIFACTS}
+
+            def run(scratch):
+                args = [
+                    sys.executable,
+                    "-B",
+                    os.fspath(self.builder),
+                    "--output-dir",
+                    posix(self.directory),
+                ]
+                if "--scratch" in code or "kit" in self.manifest:
+                    args.extend(["--scratch", os.fspath(Path(tmp) / scratch)])
+                env = dict(
+                    os.environ, PYTHONPATH=os.fspath(root / "src"), PYTHONHASHSEED="0"
+                )
+                proc = subprocess.run(
+                    args, cwd=root, env=env, timeout=50, capture_output=True
+                )
+                if proc.returncode:
+                    raise ValueError(
+                        f"{self.builder} failed: {proc.stderr.decode(errors='replace')}"
+                    )
+                return snapshot()
+
+            # Clean replay: the builder adds exactly the five artifacts.
+            rebuilt = run("scratch")
             added = rebuilt.keys() - inputs.keys()
             changed = {name for name, sha in inputs.items() if rebuilt.get(name) != sha}
             require(
@@ -291,6 +296,18 @@ class Report:
                 f"unexpected report outputs: {sorted((added ^ expected) | changed)}",
             )
             files = {n: (output / n).read_bytes() for n in kit.ARTIFACTS}
+            # Documented rebuild: run again over the committed artifacts. It
+            # must leave exactly the five artifacts, byte-identical to the
+            # clean replay, and change or add nothing else in the checkout.
+            for name, data in self.files.items():
+                (output / name).write_bytes(data)
+            again = run("scratch-existing")
+            added = again.keys() - rebuilt.keys()
+            changed = {name for name, sha in rebuilt.items() if again.get(name) != sha}
+            require(
+                not added and not changed,
+                f"unexpected report outputs: {sorted(added | changed)}",
+            )
             after = read(output / "manifest.json")
             self.check_artifacts(after, files)
             require(

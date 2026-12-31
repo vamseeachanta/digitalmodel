@@ -19,8 +19,12 @@ relative `--output-dir`. Replay compares file paths and SHA-256 digests
 across that checkout before and after the run. The copy must be free of
 symlinks. Every input, including the builder, must keep its original bytes
 and path. The only new files allowed are the five report artifacts in the
-module directory. Replay checks the manifest against those artifacts and
-the original input digests.
+module directory. Replay then runs the builder a second time with the
+committed five artifacts already in the module directory, as a documented
+rebuild does. Afterward the checkout must hold exactly the clean run's files
+with the same bytes: the five artifacts match the clean run, and no input
+changes and no file is added or removed anywhere. Replay checks the manifest
+against those artifacts and the original input digests.
 
 ## Append a revision
 
@@ -128,7 +132,8 @@ separately. Aliases, changes to the mapping, extra filenames, indirect
 writers and assignments to the filename inside the loop stop the command.
 An extra file anywhere in the replayed checkout stops registration. This
 includes a copy of `index.html` written through the builder's `ROOT` even
-when the direct loop writes only the declared files. Review other layouts
+when the direct loop writes only the declared files, and a backup such as
+`previous.html` made only when `index.html` already exists. Review other layouts
 manually.
 
 A successful check with no diff preserves an existing entry. The repository
