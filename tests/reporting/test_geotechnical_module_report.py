@@ -1171,6 +1171,18 @@ def test_report_explains_liquefaction_api_and_pass_rule():
     assert "common/limits.py" in section
 
 
+def test_liquefaction_boundary_revision_follows_main_ag():
+    """Main's AG (F3 and F8 refusals) stays; the liquefaction work is AH."""
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    letters = [row["revision"] for row in changes]
+    assert len(letters) == len(set(letters))
+    assert letters[letters.index("AF"):] == ["AF", "AG", "AH"]
+    ag, ah = changes[letters.index("AG")], changes[letters.index("AH")]
+    assert ag["change"].startswith("F3 now requires an ordered sequence")
+    assert ah["change"].startswith("Liquefaction screening rejects durations")
+    assert ag["date"] <= ah["date"]
+
+
 def test_rendered_liquefaction_edges_from_saved_json():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     page = builder().render(data)
@@ -1784,3 +1796,20 @@ def test_gross_circle_area_fails_gravity_base_oracle():
 def test_friction_ratio_equation_source():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "R09 Eq. 2 for F<sub>r</sub> and Eqs. 5-7" in page
+
+
+def test_f8_text_keeps_the_af_baseline_for_a_missing_sand_set():
+    """Revision AG numbers only empty, incomplete or non-mapping sand_parameters.
+
+    A sand layer with no parameter set was already numbered in revision AF
+    (#9616), so the page, README and changes.json must not call it unnumbered.
+    """
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    ag = next(row["change"] for row in changes if row["revision"] == "AG")
+    assert "without usable parameters gave an unnumbered message" not in page
+    assert "is named since revision AF" in page
+    assert "a missing set was already named in AF" in ag
+    assert "missing or incomplete" not in ag + readme
+    assert "pile layer values in `axial_capacity`" in readme
