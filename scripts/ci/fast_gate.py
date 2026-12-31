@@ -47,8 +47,8 @@ The required PR check uses ``select --pr`` followed by ``run --enforce``.
               sample of ``WORKFLOW_MAX`` runs, and the selection says so;
             * a changed file that a committed record pins by path (the
               implementation-map families, the production and NDE agent packs,
-              the riser input register; ``pinned_nodes``) adds the test nodes
-              that check that record (PRO-154);
+              the riser input register and report revisions; ``pinned_nodes``)
+              adds the test nodes that check that record (PRO-154);
             * the smoke set (``scripts/ci/smoke_tests.txt``) and the
               repository-wide contract tests
               (``scripts/ci/repo_contract_tests.txt``) are always added. The
@@ -207,6 +207,9 @@ FAMILY_NODE = FAMILY_TEST + "::test_supplement_has_current_evidence_and_bounded_
 IMPLEMENTATION_MAP = implementation_map.LEGACY
 PACK_TEST = "tests/docs/test_production_nde_agent_packs.py"
 PACK_NODE = PACK_TEST + "::test_pack_public_functions_and_locators[{}]"
+REPORT_REVISION_NODE = (
+    "tests/reporting/test_module_report_revisions_on_main.py::test_report_revisions_survive_squash"
+)
 REGISTER_BUILDER = "scripts/riser_capability/build_database_register.py"
 REGISTER_RECORD = "docs/domains/risers/riser-input-database-register.json"
 REGISTER_NODES = (
@@ -262,6 +265,9 @@ def pinned_nodes(changed: list[str], root: Path = ROOT) -> dict:
                 hits.setdefault(path, set()).add(node)
     packs = _literal_assignment(root / PACK_TEST, "PACKAGES") or ()
     for path in paths:
+        if (path.startswith("docs/reports/modules/") and path.endswith("/manifest.json")
+                or path.startswith("docs/audits/") and path.endswith(".json")):
+            hits.setdefault(path, set()).add(REPORT_REVISION_NODE)
         for package in packs:
             if path.startswith(f"src/digitalmodel/{package}/"):
                 hits.setdefault(path, set()).add(PACK_NODE.format(package))
@@ -525,12 +531,13 @@ def atlas_basis(root: Path = ROOT) -> set[str]:
 
 # Modules whose tests read blobs or commits older than the two-commit PR checkout.
 # check_reviewed_revision (scripts/reports/module_report_kit.py) reads the commit a
-# module report names as its reviewed revision (#5933). inventory_at_commit
-# (tests/solvers/orcaflex/test_duplicate_sets_doc_7600.py) scans the commit
-# DUPLICATE_SETS.md names (#7637).
+# module report names as its reviewed revision (#5933). check_report_revisions
+# needs the history of origin/main even if the PR checkout holds the pin.
+# inventory_at_commit (tests/solvers/orcaflex/test_duplicate_sets_doc_7600.py)
+# scans the commit DUPLICATE_SETS.md names (#7637).
 HISTORY_READERS = (
     "legacy_evidence", "historical_provenance", "check_reviewed_revision",
-    "inventory_at_commit",
+    "inventory_at_commit", "check_report_revisions",
 )
 
 
