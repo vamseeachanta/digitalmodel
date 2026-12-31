@@ -1,0 +1,1 @@
+- Fix `tug_push_alongside`: a fleet that passes at both positions where the feasible wind range is a single speed now gets that speed as its range instead of none; the wind bounds from the two positions could cross by rounding (#9680).
