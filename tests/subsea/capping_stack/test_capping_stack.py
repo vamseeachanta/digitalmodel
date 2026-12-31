@@ -147,11 +147,11 @@ def test_interface_bore_and_connector_mismatch():
 def test_deployment_hand_verified_feasible():
     """30 te stack, 600 kN crane, benign sea state.
 
-    Hand calc: V_disp = 30000/4000 = 7.5 m^3
+    Specified V_disp = 7.5 m^3
       W_sub = (30000 - 1025*7.5)*9.80665 = 218,805.9 N
       F_hook = 2.0 * W_sub = 437,611.8 N ; U = 0.7294 ; feasible.
     """
-    stack = CappingStack(mass_air=30_000.0)
+    stack = CappingStack(mass_air=30_000.0, displaced_volume=7.5)
     scenario = DeploymentScenario(
         crane_swl=600_000.0, water_depth=2000.0, hs=1.5, hs_limit=2.5
     )
@@ -204,3 +204,40 @@ def test_deployment_rejects_nonpositive_swl():
     )
     with pytest.raises(ValueError):
         feasibility(stack, scenario)
+
+
+@pytest.mark.parametrize("stack,well,tol", [(16.75, 18.75, math.nan), (math.nan, 18.75, 0),
+                                            (0, 0, 0), (18.75, 18.75, -1)])
+def test_invalid_bore_inputs(stack, well, tol):
+    args = PressureClass.PSI_15K, ConnectorClass.H4_18_75
+    with pytest.raises(ValueError):
+        check_compatibility(CappingStackSpec(stack, *args), WellheadSpec(well, *args), tol)
+
+
+@pytest.mark.parametrize("family", [None, ConnectorClass.OTHER])
+def test_unknown_connector_pair(family):
+    args = 18.75, PressureClass.PSI_15K, family
+    result = check_compatibility(CappingStackSpec(*args), WellheadSpec(*args))
+    assert not result.compatible and result.reasons
+
+
+@pytest.mark.parametrize("volume,swl,daf,load", [
+    (None, 1.6e6, 2, 1961330),  # no displaced-water credit
+    (12.5, 1.6e6, 2, 2 * (100000 - 1025 * 12.5) * 9.80665),
+    (12.5, 900000, 1, 980665),  # dry pickup
+])
+def test_governing_hook_load(volume, swl, daf, load):
+    result = feasibility(CappingStack(100000, volume), DeploymentScenario(swl, 1000, 1, 2, daf))
+    assert result.hook_load == pytest.approx(load)
+    assert not result.feasible
+
+
+@pytest.mark.parametrize("volume", [100000 / 1025, 100])
+def test_gravity_lowering_requires_positive_weight(volume):
+    with pytest.raises(ValueError, match="submerged"):
+        feasibility(CappingStack(100000, volume), DeploymentScenario(1.2e6, 1000, 1, 2))
+
+
+def test_false_reservoir_is_missing_pressure():
+    with pytest.raises(ValueError, match="reservoir_pressure"):
+        check_containment(70e6, False, 3000)

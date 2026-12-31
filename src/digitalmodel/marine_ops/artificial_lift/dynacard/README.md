@@ -13,7 +13,7 @@ on field wells is **NOT_EVALUATED**; classifier labels and confidence values
 are hypotheses, not field diagnoses.
 
 - Three surface-to-downhole solvers: Everitt-Jennings (default), Gibbs
-  (comparison only) and a legacy time-domain finite-difference solver
+  (comparison only) and a spatial finite-difference solver
   (unqualified; no parity record)
 - Calculators built on a generic `BaseCalculator[T]` pattern
 - Pydantic v2 data models
@@ -48,8 +48,9 @@ print(results.inferred_production)
 
 ```python
 workflow = DynacardWorkflow(ctx)
-comparison = workflow.compare_solvers()
-print(comparison["comparison"])  # stroke_diff_pct, load_rmse_pct
+report = workflow.compare_solvers(allow_divergence=True)
+print(report["within_threshold"])
+print(report["comparisons"])  # per-solver metrics or error
 ```
 
 ### Individual calculators
@@ -172,7 +173,7 @@ Surface Card --> [Physics Solver] --> Downhole Card
 | `models.py` | 30+ Pydantic v2 data classes (input, output, context) |
 | `everitt_jennings/` | Default space-marching finite-difference solver (SPE 18189) |
 | `physics.py` | Gibbs frequency-domain wave equation solver (comparison only) |
-| `finite_difference.py` | Legacy time-domain finite difference solver (unqualified) |
+| `finite_difference.py` | Spatial finite differences (comparison only) |
 | `calculations.py` | CPIP, pump fillage, fluid load, theoretical production |
 | `corners.py` | Corner detection for pump card analysis |
 | `diagnostics.py` | Card classifier trained on synthetic cards, and troubleshooting text; labels are hypotheses |
@@ -229,17 +230,74 @@ deviation or Coulomb-friction behaviour, or damping calibration.
 workflow = DynacardWorkflow(ctx, solver_method="gibbs")
 ```
 
-### Finite Difference (legacy, unqualified)
+### Finite Difference (comparison only)
 
-Time-domain explicit scheme on a spatial grid. No parity record against the
-stored reference cards or analytic cases is retained for this solver, so its
-results are not established; use `everitt_jennings` for reported values. The
-older claim that it gives more detailed results for complex rod configurations
-and transient analysis has no supporting evidence in the repository.
+For a single undamped rod, supply equal-length arrays of finite position
+(in) and load (lbf) at equal time intervals over one cycle. Include at
+least three distinct phases. Set `ctx.calc_params.fd_sampling` from the
+acquisition timing. Matching readings alone cannot identify a repeated phase.
+
+- `"endpoint_exclusive"` (default) keeps every pair, even when rounding
+  makes the first and last readings identical.
+- `"endpoint_inclusive"` applies when the last pair is taken one full period
+  after the first, as with `np.linspace(0, 2 * np.pi, 100)`. The solver
+  validates the final pair, omits it from the calculation and appends the
+  first downhole pair on output. Select this explicitly for existing cards
+  that include both ends, even if their readings match exactly.
+
+The solver subtracts submerged rod weight once. It fits the centered
+spatial differences and endpoint forces to each sampled harmonic so that
+each cell advances the phase by `k Δx`, where `k` is angular frequency
+divided by bar wave speed.
+
+The solver requires at least two nodes and `k Δx < 2` at the highest
+frequency bin. A coarser grid raises `PhysicsError`. In the comparison
+above, the report retains the reference and Gibbs evidence, records the
+finite-difference error and fails the gate. Without `allow_divergence=True`,
+a failed gate raises `PhysicsError`.
+
+The compression screen warns when any raw sample falls below −500 lbf,
+before optional smoothing. At 12 strokes/min the 48-sample, 3,000 ft
+fixture gives −547.86 lbf, 47.86 lbf below the limit. The 6,000 ft
+fixtures give −517.66 lbf at 100 nodes and −516.07 lbf at 12 nodes.
+The tests compare every load sample with a continuous bar calculation
+derived from [Applied Mechanics of Solids §4.3.3](https://solidmechanics.org/Text/Chapter4_3/Chapter4_3.php)
+in `test_fd_compression_at_eighth_harmonic`, `test_fd_long_rod_compression`
+and `test_fd_roundoff_closure`.
+
+With 96 rounded readings at distinct phases, the minimum is −537.05 lbf.
+The 100-reading endpoint-inclusive case with an eleventh harmonic gives
+−549.20 lbf. Both still warn after shifting the start by one sample.
+`test_fd_rounded_cycle_retains_equal_readings_at_distinct_phases` checks
+the rounded card by direct Fourier summation.
+
+Peaks between samples and aliased frequencies remain unresolved.
+Other rod configurations retain the legacy time stencil. Field accuracy
+is not established. Use `everitt_jennings` for reported values.
+
+For a card recorded from time zero through one full period, including
+both endpoints, declare the sampling before solving or comparing cards.
 
 ```python
+ctx.calc_params.fd_sampling = "endpoint_inclusive"
 workflow = DynacardWorkflow(ctx, solver_method="finite_difference")
+result = workflow.run_full_analysis()
 ```
+
+If you reuse the context for a card without a repeated phase, reset
+`ctx.calc_params.fd_sampling` to `"endpoint_exclusive"`.
+
+For `dynacard cycle.json --solver finite_difference`, put
+`"calc_params": {"fd_sampling": "endpoint_inclusive"}` alongside
+`"cardData"` in the legacy JSON file when the last pair repeats the
+first phase. Omit the setting or use `"endpoint_exclusive"` for distinct
+phases. The legacy loader reads only `fd_sampling` from `calc_params`.
+
+In `test_fd_cli_legacy_sampling`, the 7,000 ft rod at 14 strokes/min
+uses the legacy water density of 62.4 lb/ft³. The 48 distinct phases
+and the same cycle with a declared closing pair both give −528.62 lbf,
+28.62 lbf below the warning threshold. The CLI prints
+`Buckling Detected: True` for both files.
 
 ## Exception Hierarchy
 
@@ -275,6 +333,33 @@ from digitalmodel.marine_ops.artificial_lift.dynacard import (
 | `PumpProperties` | Pump diameter, depth, tubing properties |
 | `SurfaceUnit` | Pumping unit geometry (K, I, A, C, P dimensions) |
 | `AnalysisResults` | Aggregated output from full workflow |
+
+### Production inputs
+
+Field health accepts either `spm` or `input_params.strokes_per_minute`.
+Supply a positive finite speed. If both names appear on the same well,
+their values must agree. A well's speed overrides either field default.
+With neither speed supplied, field health uses 10 strokes/min.
+
+Production uses positive operating hours supplied with the card, then
+positive hours from the well test. With neither, the result reports
+`assumed_24h`. Supplying only speed or tubing pressure in `input_params`
+leaves the card runtime unset. A measured 24 hours retains its source.
+
+For a 1.75 in pump, a 100 in stroke, 80% fillage and 12 operating hours,
+6 strokes/min gives 85.680 barrels per day. The swept volume in cubic
+inches is `π × (1.75 / 2)² × 100 × 0.80 × 6 × 60 × 12`. Divide by
+9,702 cubic inches per barrel.
+
+In legacy `WellTestData`, omit unmeasured `OilRate` and `WaterRate` fields.
+With neither rate, `calculate_theoretical_production` uses the configured
+pump efficiency. With either rate, it sums the supplied nonnegative rates
+in barrels per day. Two measured zeros give 0% efficiency.
+
+Ordinary dictionary and JSON dumps omit unset liquid and gas rates, water
+cut, tubing pressure, context density and runtime. Reconstruction preserves
+supplied zeros. For example, missing tubing pressure uses the 100 psi
+assumption in the intake calculation. A measured 0 psi contributes zero.
 
 ## References
 
