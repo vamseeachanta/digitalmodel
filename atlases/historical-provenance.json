@@ -16704,7 +16704,7 @@
         "src/digitalmodel/parametric/generate.py": "f0c18cade9ba8ae7c764d5bb2220af0640cabfcea8c5fd01735adccb19130f2a",
         "examples/workflows/spectral-fatigue/input.yml": "21dc2b6fb560c05baa6809b93902a195e8d8664af2d7f34a8c9e1300637b8960",
         "src/digitalmodel/fatigue/spectral_fatigue.py": "8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11",
-        "src/digitalmodel/hydrodynamics/wave_spectra.py": "330a5dea6ca00ca6e3b1778d702fba484fc75c32e8a0ccc4363d51f428489bcc"
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "767d533f6dae69f3d870eb9b867d3cec42754197b438658999a837de47e19756"
       },
       "artifacts": {
         "atlases/spectral_fatigue/992a6b78332f/manifest.yaml": "5af7240fb52b3b44e987511f4b043119d31c7b72a1c28119be0ba5465750d7f6",
@@ -16780,7 +16780,7 @@
         "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py": "986cd4ddd7ffe256a254c44b55562c4b94cd9e87de2c1fe35964b736130d21ab",
         "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py": "bb946962afacca25e44475593c538e900a7d22616414a99baf79f2e63656b65b",
         "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py": "9286da8af3513f5c24078da41e5aea36d9071bcd360c782d41af0afd3730a037",
-        "src/digitalmodel/hydrodynamics/wave_spectra.py": "330a5dea6ca00ca6e3b1778d702fba484fc75c32e8a0ccc4363d51f428489bcc",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "767d533f6dae69f3d870eb9b867d3cec42754197b438658999a837de47e19756",
         "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py": "ae3833174d0a9e32f502c7c768463132fa07635a7ebc61cac6cc429b2f68ac16"
       },
       "artifacts": {
