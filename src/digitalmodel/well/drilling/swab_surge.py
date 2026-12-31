@@ -35,7 +35,8 @@ laminar loss and smooth-wall Fanning loss (Lubricants 14(11), 420, equations
 slot shear rate 8 V_e / D_eq. Roughness and eccentricity are excluded.
 Pressure is converted to an equivalent mud-weight swing ``dEMW = dp / (0.052 * TVD)``.
 
-Closed-form screening tool (API RP 13D class). The separate transient_pressure
+Closed-form screening tool (API RP 13D class; conformity with the licensed
+RP 13D, 7th edition (September 2017), is assumed and was not checked). The separate transient_pressure
 method adds a Joukowsky acoustic magnitude screen using an explicit wave speed
 and measured column length. It does not solve wave propagation or change the
 steady pressure, equivalent mud-weight or safe-trip-speed results.

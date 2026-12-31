@@ -18,7 +18,9 @@ A :class:`SuckerRod` ties into the dynacard rod-buckling workflow via
 the grade, which the generic ``RodSection`` default does not).
 
 Standards: API 11B (sucker rods), API 11BR (recommended practice), modified
-Goodman diagram.
+Goodman diagram. The grade tensile strengths and the Goodman form are assumed;
+they were not checked against the licensed API Spec 11B, 28th edition
+(December 2023), or API RP 11BR, 9th edition (August 2008).
 """
 from __future__ import annotations
 

@@ -87,6 +87,7 @@ class DysfunctionEvent:
     confidence: float = field(default=1.0)
 
     def __post_init__(self) -> None:
+        self.start_time = finite("start_time", self.start_time)
         if self.severity not in ("low", "medium", "high"):
             raise ValueError(f"severity must be 'low', 'medium', or 'high', got {self.severity!r}")
         if not 0.0 <= self.confidence <= 1.0:
@@ -103,6 +104,9 @@ _REQUIRED_COLS = [
 ]
 _WASHOUT_COLS = ["wob", "rpm", "rop", "time_s"]
 _BIT_BALLING_COLS = [*_WASHOUT_COLS, "torque"]
+_KICK_COLS = ["time_s", "flow_in", "flow_out", "pit_volume"]
+_INSTABILITY_COLS = ["time_s", "torque", "string_weight"]
+_SAMPLE_COLS = [*_BIT_BALLING_COLS, "flow_in", "flow_out", "pit_volume", "string_weight"]
 
 
 # ---------------------------------------------------------------------------
@@ -171,10 +175,14 @@ class DysfunctionDetector:
         df : DataFrame with columns as defined in _REQUIRED_COLS.
              Rows sorted by time_s in ascending order.
              May be empty — returns [] in that case.
-             Invalid WOB, RPM, ROP, time or torque samples raise a warning.
-             Washout and bit balling each need five complete baseline rows
-             within their original windows. A missing torque sample affects
-             bit balling but leaves washout, flow and pit checks intact.
+             Every column must hold finite real samples (int, float or NumPy
+             real scalars, any pandas numeric or nullable dtype). A NaN,
+             infinite, None, pd.NA, boolean, complex, timedelta, datetime or
+             text sample is invalid: it raises a warning and its row is left
+             out of each check that reads that column. Washout and bit
+             balling each need five complete baseline rows within their
+             original windows. A missing torque sample affects bit balling
+             and instability but leaves washout, flow and pit checks intact.
 
         Returns
         -------
@@ -191,7 +199,7 @@ class DysfunctionDetector:
         # Preserve the time window and all independent flow and pit readings.
         baseline_end = min(n // 2, 60)
         invalid = []
-        for column in _BIT_BALLING_COLS:
+        for column in _SAMPLE_COLS:
             values = []
             for sample in df[column]:
                 try:
@@ -204,6 +212,8 @@ class DysfunctionDetector:
 
         bit_end = self._mse_end(df)
         washout = bit_balling = df
+        kick = df.dropna(subset=_KICK_COLS).reset_index(drop=True)
+        instability = df.dropna(subset=_INSTABILITY_COLS).reset_index(drop=True)
         if invalid:
             washout = df.dropna(subset=_WASHOUT_COLS)
             baseline_end = int((washout.index < baseline_end).sum())
@@ -220,6 +230,11 @@ class DysfunctionDetector:
                     statuses.append(f"{name} not evaluated")
                 else:
                     statuses.append(f"{name} uses complete rows only")
+            for name, rows in (("wellbore instability", instability), ("kick", kick)):
+                if len(rows) < n:
+                    statuses.append(
+                        f"{name} uses complete rows only" if len(rows) else f"{name} not evaluated"
+                    )
             warnings.warn(
                 f"Invalid samples in {', '.join(invalid)}: {', '.join(statuses)}",
                 RuntimeWarning, stacklevel=2,
@@ -228,8 +243,10 @@ class DysfunctionDetector:
         events.extend(self._detect_stick_slip(df))
         events.extend(self._detect_washout(washout, baseline_end=baseline_end))
         events.extend(self._detect_bit_balling(bit_balling, baseline_end=bit_end))
-        events.extend(self._detect_wellbore_instability(df))
-        events.extend(self._detect_kick(df))
+        if len(instability):
+            events.extend(self._detect_wellbore_instability(instability))
+        if len(kick):
+            events.extend(self._detect_kick(kick))
 
         return events
 

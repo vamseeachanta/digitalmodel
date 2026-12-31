@@ -22,6 +22,8 @@ Validated against published API ratings (e.g. 7" 26# P110: collapse 6230 psi,
 burst 9960 psi, body yield 830,000 lbf).
 
 Standards: API 5CT (casing/tubing), API 5C3 / API TR 5C3 (performance).
+Conformity with API TR 5C3, 7th edition (June 2018), is assumed; the licensed
+text was not checked.
 """
 from __future__ import annotations
 

@@ -24,6 +24,10 @@ the axial-stress-equivalent yield ``Ypa`` instead of ``Yp``.
 Exception: :func:`fluid_column_pressure` is unit-neutral and returns Pa for
 SI input (kg/m3, m, m/s2); divide by 6894.757 for psi before comparing it
 with the collapse and burst pressures here, which are in psi.
+
+Conformity is assumed: the formulas, constants and formula numbers were not
+checked against the licensed Bulletin or its successor, API TR 5C3, 7th
+edition (June 2018).
 """
 from __future__ import annotations
 
