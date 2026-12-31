@@ -69,7 +69,11 @@ SPEC = kit.ReportSpec(
               "which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit "
               "that the squash merge left off main. No reported value changes. F2 stays open."},
              {"revision": "I", "date": "2026-12-27", "change":
-              "The fatigue life report rejects negative and nonfinite damage. Only zero damage gives infinite life in the worked model."}],
+              "The fatigue life report rejects negative and nonfinite damage. Only zero damage gives infinite life in the worked model."},
+             {"revision": "J", "date": "2026-12-30", "change":
+              "Revision I named a branch commit that the squash merge of #9266 left off main. "
+              "The reviewed revision is now main commit fcba79c8, which holds every bound source. "
+              "The calculated results are unchanged."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
