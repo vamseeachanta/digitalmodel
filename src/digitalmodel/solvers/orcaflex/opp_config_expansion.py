@@ -33,12 +33,110 @@ detailed strength inputs keep working exactly as before.
 # Standard library imports
 import copy
 import logging
+import os
+from pathlib import Path
 
 # AdditionalData names consumed by opp_range_graph.postProcessRange when building
 # the per-variable RangeGraph DataFrame. "Max" is the canonical strength stat.
 DEFAULT_RANGE_GRAPH_ADDITIONAL_DATA = ["Max"]
 DEFAULT_SIMULATION_PERIOD = "WholeSimulation"
 DEFAULT_STATISTIC_TYPE = "Max"
+
+
+def check_labels(items, reserved=()):
+    """Require unique, nonblank text labels outside the reserved names."""
+    seen = set(reserved)
+    for item in items:
+        label = item["Label"]
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError(f"expected a nonblank text label, got {label!r}")
+        if label in seen:
+            raise ValueError(f"duplicate or reserved label {label!r}")
+        seen.add(label)
+
+
+def _destination_key(path):
+    return os.path.normcase(os.path.abspath(path)).casefold()
+
+
+def recorded_exports(cfg):
+    """Return the text CSV paths recorded under the workflow basename, by type."""
+    block = cfg.get(cfg["meta"]["basename"]) or {}
+    found = []
+    for kind in ("summary", "linked_statistics"):
+        found += [(kind, group) for group in (block.get(kind) or {}).get("groups", [])]
+    for record in block.get("time_series") or []:
+        found += [("time_series", group) for group in record["time_series"]["groups"]]
+    # Only file records carry a path under "data".
+    return [(kind, group["data"]) for kind, group in found
+            if isinstance(group, dict) and isinstance(group.get("data"), str)]
+
+
+def record_exports(cfg, kind, groups):
+    """Add ``groups`` to ``cfg[basename][kind]["groups"]``, keeping earlier records.
+
+    An earlier record of the same kind is replaced only when the new save rewrote
+    its file, so a group absent from this save keeps its destination and later
+    saves of any type still refuse that path.
+    """
+    block = cfg.setdefault(cfg["meta"]["basename"], {})
+    rewritten = {_destination_key(group["data"]) for group in groups}
+    kept = [
+        group for group in (block.get(kind) or {}).get("groups", [])
+        if not (isinstance(group, dict) and isinstance(group.get("data"), str)
+                and _destination_key(group["data"]) in rewritten)
+    ]
+    block[kind] = {"groups": kept + list(groups)}
+
+
+def check_export_paths(cfg, exports):
+    """Check proposed (kind, CSV path) pairs against each other and the workflow.
+
+    Paths are case-folded. Only an earlier summary or linked-statistics file
+    can be refreshed by the same kind of export. Histories always need a new path.
+    """
+    seen = {}
+    for kind, path in exports:
+        key = _destination_key(path)
+        if key in seen:
+            raise ValueError(
+                f"output collision: {kind} and {seen[key]} exports both write {path}"
+            )
+        seen[key] = kind
+    for kind, path in recorded_exports(cfg):
+        proposed = seen.get(_destination_key(path))
+        if proposed and (proposed != kind or kind == "time_series"):
+            raise ValueError(f"output collision: {proposed} would overwrite recorded {kind} at {path}")
+
+
+def time_series_paths(cfg, file_name):
+    """Use a simulation path with a nonblank stem and unique nonblank group labels."""
+    groups = cfg["time_series_settings"]["groups"]
+    check_labels(groups)
+    path = Path(file_name)
+    if not path.stem.strip() or "\x00" in str(path):
+        raise ValueError("file_name must be a valid simulation path with a nonblank stem")
+    folder = cfg["Analysis"]["result_folder"]
+    return [os.path.join(folder, f"{path.stem}_{group['Label']}.csv") for group in groups]
+
+
+def planned_exports(cfg):
+    """List the CSVs for the enabled groups and simulation paths in the workflow."""
+    post = cfg["orcaflex"]["postprocess"]
+    folder = cfg["Analysis"]["result_folder"]
+    exports = []
+    if post.get("summary", {}).get("flag"):
+        for group in cfg.get("summary_settings", {}).get("groups", []):
+            name = f"{cfg['Analysis']['file_name']}_{group['Label']}.csv"
+            exports.append(("summary", os.path.join(folder, name)))
+    if post.get("linked_statistics", {}).get("flag"):
+        for group in cfg.get("linked_statistics_settings", {}).get("groups", []):
+            name = f"{cfg['Analysis']['file_name_for_overwrite']}_linked_{group['Label']}.csv"
+            exports.append(("linked_statistics", os.path.join(folder, name)))
+    if post.get("time_series", {}).get("flag") and cfg.get("time_series_settings", {}).get("data"):
+        for sim in cfg["file_management"]["input_files"]["sim"]:
+            exports.extend(("time_series", path) for path in time_series_paths(cfg, sim))
+    return exports
 
 
 def _high_level_flag(cfg, name):

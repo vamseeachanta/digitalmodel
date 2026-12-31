@@ -110,15 +110,15 @@ def test_range_graph_needs_a_statistic(range_graph):
         range_graph.postProcessRange({"Riser": line}, {"RangeGraph": [_entry(AdditionalData=[])]})
 
 
-def test_api_2rd_square_root_applies_to_extremes_only(range_graph):
+def test_api_2rd_preserves_extremes(range_graph):
     variable = "API STD 2RD Method 1"
     line = _Line({"X": [0.0, 1.0], "Max": [0.81, 0.25], "Min": [0.04, 0.09], "Mean": [0.5, 0.5]})
     (frame,) = range_graph.postProcessRange(
         {"Riser": line},
         {"RangeGraph": [_entry(Variable=variable, AdditionalData=["Max", "Min"])]},
     )
-    assert frame[f"{variable} Max"].tolist() == pytest.approx([0.9, 0.5])
-    assert frame[f"{variable} Min"].tolist() == pytest.approx([0.2, 0.3])
+    assert frame[f"{variable} Max"].tolist() == pytest.approx([0.81, 0.25])
+    assert frame[f"{variable} Min"].tolist() == pytest.approx([0.04, 0.09])
 
     with pytest.raises(ValueError, match="not established"):
         range_graph.postProcessRange(

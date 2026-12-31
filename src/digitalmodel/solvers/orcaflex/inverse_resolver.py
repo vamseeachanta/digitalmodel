@@ -31,13 +31,15 @@ import math
 from enum import Enum
 from typing import Any, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from digitalmodel.common.assumption_ledger import (
     AssumptionLedger,
     AssumptionSource,
     Confidence,
 )
+from digitalmodel.common import validate
+from digitalmodel.common.validate import positive
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 
 
@@ -169,7 +171,10 @@ class MooringResolverInputs(BaseModel):
 
 
 class RiserResolverInputs(BaseModel):
-    """Sparse inputs accepted by the riser inverse resolver."""
+    """Omit unknown measurements. Supplied dimensions in metres must be
+    positive finite reals and positions must be three finite real coordinates.
+    The hang-off is vessel-local and the touchdown is global.
+    """
 
     name: Optional[str] = None
     water_depth: Optional[float] = Field(default=None, gt=0)
@@ -186,6 +191,18 @@ class RiserResolverInputs(BaseModel):
     )
     # Escape hatch: a fully/partly specified ProjectInputSpec dict to merge.
     partial_spec: Optional[dict[str, Any]] = None
+
+    @field_validator("water_depth", "outer_diameter", "wall_thickness", "length", mode="before")
+    @classmethod
+    def positive_dimension(cls, value: Any, info: ValidationInfo) -> float:
+        """Check positive metres before Pydantic can coerce booleans or text."""
+        return positive(info.field_name, value)
+
+    @field_validator("top_position", "bottom_position", mode="before")
+    @classmethod
+    def finite_position(cls, value: Any, info: ValidationInfo) -> list[float]:
+        """Check finite coordinates before list conversion can discard masks."""
+        return validate.finite_values(info.field_name, value).tolist()
 
 
 class PipelineResolverInputs(BaseModel):
@@ -251,6 +268,14 @@ def resolve(
 
     _resolve_metadata(data, resolver_inputs, outcome, family, ledger)
     _resolve_environment(data, resolver_inputs, ledger)
+    operation = (data.get("metadata") or {}).get("operation")
+    if Outcome.PIPELINE_ONBOTTOM in (outcome, operation):
+        # Either selects the on-bottom geometry, which needs elastic support.
+        seabed = data["environment"]["seabed"]
+        stiffness = _as_mapping(seabed["stiffness"])
+        positive("seabed.stiffness.normal", stiffness.get("normal", 0))
+        if operation != outcome.value:
+            raise ValueError("pipeline_onbottom requires a matching metadata.operation")
     if family == "mooring":
         _resolve_mooring(data, resolver_inputs, ledger)
     elif family == "riser":
@@ -327,16 +352,15 @@ def _resolve_environment(
                 reference="default",
                 impact=4,
             )
-    # Seabed is required; an unspecified stiffness defaults to rigid (0 -> rigid
-    # in OrcaFlex), which is the conservative screening default.
+    # Elastic reaction is proportional to stiffness and penetration.
     seabed = _nested(env, "seabed")
     if "stiffness" not in seabed:
         seabed["stiffness"] = {}
         ledger.record(
             "environment.seabed.stiffness",
-            {},
+            {"normal": 0, "shear": 0},
             AssumptionSource.ASSUMED_DEFAULT,
-            "Default seabed stiffness (rigid)",
+            "Zero elastic stiffness provides no seabed support",
             Confidence.LOW,
             reference="default",
             impact=2,
@@ -413,19 +437,6 @@ def _resolve_mooring(
             impact=4,
         )
 
-    straight = math.hypot(anchor_radius - fairlead_radius, water_depth)
-    line_length = inputs.line_length or LINE_LENGTH_SLACK_FACTOR * straight
-    if inputs.line_length is None:
-        ledger.record(
-            "mooring.line_length",
-            round(line_length, 2),
-            AssumptionSource.ESTIMATED_FROM_DATA,
-            f"{LINE_LENGTH_SLACK_FACTOR}x straight anchor-fairlead distance",
-            Confidence.MEDIUM,
-            reference="line_length=slack*straight",
-            impact=4,
-        )
-
     vessel = inputs.vessel_name or DEFAULT_VESSEL_NAME
     if inputs.vessel_name is None:
         ledger.record(
@@ -438,7 +449,11 @@ def _resolve_mooring(
             impact=2,
         )
 
-    host_position, host_heading = _host_pose(data, vessel)
+    # The host pose is needed only to estimate lengths or place the free end.
+    needs_pose = inputs.line_length is None or inputs.pretension is not None
+    host_position, host_heading = (
+        _host_pose(data, vessel) if needs_pose else ([0.0, 0.0, 0.0], 0.0)
+    )
     lines = []
     for i in range(num_lines):
         azimuth = math.radians(i * 360.0 / num_lines)
@@ -446,7 +461,6 @@ def _resolve_mooring(
         segment: dict[str, Any] = {
             "type": "chain",
             "diameter": diameter,
-            "length": round(line_length, 3),
             "grade": grade,
         }
         line: dict[str, Any] = {
@@ -470,18 +484,27 @@ def _resolve_mooring(
                 "vessel": vessel,
             },
         }
+        fairlead = _to_global(line["fairlead"]["position"], host_position, host_heading)
+        anchor = line["anchor"]["position"]
+        length = inputs.line_length
+        if length is None:
+            length = round(LINE_LENGTH_SLACK_FACTOR * math.dist(fairlead, anchor), 3)
+            ledger.record(
+                f"mooring.lines[{i}].segments[0].length", length,
+                AssumptionSource.ESTIMATED_FROM_DATA,
+                f"{LINE_LENGTH_SLACK_FACTOR}x global anchor-fairlead distance",
+                Confidence.MEDIUM, reference="line_length=slack*straight", impact=4,
+            )
+        segment["length"] = round(length, 3)
         if inputs.pretension is not None:
             line["pretension"] = inputs.pretension
-            # Fairleads are host-local; anchors and free End B are global.
-            fairlead = _to_global(line["fairlead"]["position"], host_position, host_heading)
-            anchor = line["anchor"]["position"]
             line["line_end_position"] = [f + 0.01 * (a - f) for f, a in zip(fairlead, anchor)]
             ledger.record(
                 f"mooring.lines[{i}].line_end_position", line["line_end_position"],
                 AssumptionSource.ASSUMED_DEFAULT,
                 "Initial free end 1% along the global fairlead-to-anchor chord, using the "
                 "generic host's initial position and heading (origin and zero heading if "
-                "absent); trim and heel are not applied. Confirm against wire geometry.",
+                "absent); tilted or Anchored hosts are refused. Confirm against wire geometry.",
                 Confidence.LOW,
             )
         lines.append(line)
@@ -496,31 +519,92 @@ def _as_mapping(value: Any) -> dict[str, Any]:
     return value or {}
 
 
+# Connections that leave an object's initial position in the global frame.
+_GLOBAL_CONNECTIONS = frozenset({"", "none", "free", "fixed"})
+
+
 def _host_pose(data: dict[str, Any], name: str) -> tuple[list[float], float]:
-    """Initial [x, y, z] and heading (deg) of a named generic host in partial_spec.
+    """Global initial [x, y, z] and heading (deg) of a named generic host in partial_spec.
 
     Position uses ``properties.InitialPosition`` only when ``initial_position`` is omitted.
     A null position resolves to the origin.
     Heading: vessel ``InitialHeading``; 6D buoy ``InitialAttitude[2]``; 3D buoy none.
+    Only rotation about z is supported: a nonzero vessel ``InitialHeel`` or
+    ``InitialTrim``, or a nonzero 6D buoy roll or pitch (``InitialAttitude[0:2]``),
+    is refused with ``ValueError``, because the chord would ignore it.
+    A host whose ``connection`` (or ``properties.Connection``) names a generic vessel or
+    6D buoy has its position and heading in that parent's frame; the chain is resolved
+    to the global frame, composing headings about z. Missing, ``None``, ``Free`` and
+    ``Fixed`` connections are global. ``Anchored`` (z measured up from the seabed), an
+    unknown parent, a 3D buoy parent, any other connection and a cyclic chain are
+    refused with ``ValueError``.
+
+    Accepted domain: each position component, the heading, heel, trim, roll and pitch
+    are finite real scalars (``validate.finite``), which refuses booleans, NaN, complex,
+    text and ``np.timedelta64``; a position or attitude must have exactly 3 entries.
+    A missing or null heading, heel, trim or attitude means zero. A host name not in
+    partial_spec resolves to the origin and zero heading.
     """
     generic = _as_mapping(data.get("generic"))
+    hosts: dict[str, tuple[str, dict[str, Any]]] = {}
     for section in ("vessels", "buoys_6d", "buoys_3d"):
         for host in generic.get(section) or []:
             host = _as_mapping(host)
-            if str(host.get("name", "")).casefold() != name.casefold():
-                continue
-            props = host.get("properties") or {}
-            position = (
-                host.get("initial_position", props.get("InitialPosition")) or [0.0, 0.0, 0.0]
+            hosts.setdefault(str(host.get("name", "")).casefold(), (section, host))
+
+    def pose(key: str, chain: tuple[str, ...]) -> tuple[list[float], float]:
+        section, host = hosts[key]
+        props = host.get("properties") or {}
+        raw = host.get("initial_position", props.get("InitialPosition")) or [0.0, 0.0, 0.0]
+        if isinstance(raw, (str, bytes)) or len(raw) != 3:
+            raise ValueError(f"{host.get('name')!r} initial position must be [x, y, z]")
+        position = [validate.finite(f"{host.get('name')} initial position", v) for v in raw]
+        label = host.get("name")
+        if section == "vessels":
+            angles = {k: props.get(k) for k in ("InitialHeel", "InitialTrim", "InitialHeading")}
+        elif section == "buoys_6d":
+            attitude = props.get("InitialAttitude")
+            attitude = [0.0, 0.0, 0.0] if attitude is None else attitude
+            if isinstance(attitude, (str, bytes)) or len(attitude) != 3:
+                raise ValueError(f"{label!r} InitialAttitude must be [roll, pitch, yaw]")
+            angles = dict(zip(("roll", "pitch", "heading"), attitude))
+        else:
+            angles = {}
+        angles = {k: validate.finite(f"{label} {k}", 0.0 if v is None else v)
+                  for k, v in angles.items()}
+        heading = angles.pop("InitialHeading", angles.pop("heading", 0.0))
+        tilted = [k for k, v in angles.items() if v != 0.0]
+        if tilted:
+            raise ValueError(
+                f"{label!r} has nonzero {', '.join(tilted)}. Length and free-end "
+                "estimates support only rotation about z."
             )
-            heading = 0.0
-            if section == "vessels":
-                heading = props.get("InitialHeading") or 0.0
-            elif section == "buoys_6d":
-                attitude = props.get("InitialAttitude") or [0.0, 0.0, 0.0]
-                heading = attitude[2] if len(attitude) > 2 else 0.0
-            return [float(v) for v in position], float(heading)
-    return [0.0, 0.0, 0.0], 0.0
+        connection = host.get("connection", props.get("Connection"))
+        parent = "" if connection is None else str(connection).strip().casefold()
+        if parent == "anchored":
+            raise ValueError(
+                f"{label!r} is Anchored; its z is measured from the seabed, which is "
+                "not resolved here."
+            )
+        if parent in _GLOBAL_CONNECTIONS:
+            return position, heading
+        if parent in chain:
+            raise ValueError(f"cyclic connection chain at {connection!r}")
+        if parent not in hosts or hosts[parent][0] == "buoys_3d":
+            raise ValueError(
+                f"{host.get('name')!r} is connected to {connection!r}; only a generic "
+                "vessel or 6D buoy parent can be resolved to global coordinates"
+            )
+        parent_position, parent_heading = pose(parent, chain + (parent,))
+        return (
+            _to_global(position, parent_position, parent_heading),
+            parent_heading + heading,
+        )
+
+    key = name.casefold()
+    if key not in hosts:
+        return [0.0, 0.0, 0.0], 0.0
+    return pose(key, (key,))
 
 
 def _to_global(local: list[float], position: list[float], heading: float) -> list[float]:
@@ -535,10 +619,16 @@ def _resolve_riser(
     inputs: RiserResolverInputs,
     ledger: AssumptionLedger,
 ) -> None:
+    """Build a riser from validated dimensions and endpoints, or keep a supplied riser.
+
+    Depth is positive in metres. Only a length estimate needs a level host.
+    """
     if "riser" in data and data["riser"]:
         return  # fully user-specified riser -> leave as is (not ledgered)
 
-    water_depth = _nested(data, "environment", "water")["depth"]
+    water_depth = positive(
+        "environment.water.depth", _nested(data, "environment", "water")["depth"]
+    )
 
     outer_diameter = inputs.outer_diameter or DEFAULT_RISER_OUTER_DIAMETER
     if inputs.outer_diameter is None:
@@ -617,7 +707,7 @@ def _resolve_riser(
         )
 
     if inputs.top_position is not None:
-        top_position = [float(v) for v in inputs.top_position]
+        top_position = inputs.top_position
     else:
         top_position = [DEFAULT_RISER_HANGOFF_RADIUS, 0.0, DEFAULT_RISER_HANGOFF_Z]
         ledger.record(
@@ -631,7 +721,7 @@ def _resolve_riser(
         )
 
     if inputs.bottom_position is not None:
-        bottom_position = [float(v) for v in inputs.bottom_position]
+        bottom_position = inputs.bottom_position
     else:
         layback = top_position[0] + RISER_LAYBACK_DEPTH_FACTOR * water_depth
         bottom_position = [round(layback, 3), 0.0, -water_depth]
@@ -645,13 +735,10 @@ def _resolve_riser(
             impact=4,
         )
 
-    straight = math.hypot(
-        bottom_position[0] - top_position[0],
-        bottom_position[2] - top_position[2],
-    )
-    length = inputs.length or RISER_LENGTH_SLACK_FACTOR * straight
-    if inputs.length is None:
-        length = round(length, 3)
+    length = inputs.length
+    if length is None:
+        global_top = _to_global(top_position, *_host_pose(data, vessel))
+        length = round(RISER_LENGTH_SLACK_FACTOR * math.dist(global_top, bottom_position), 3)
         ledger.record(
             "riser.length",
             length,

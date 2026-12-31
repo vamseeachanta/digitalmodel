@@ -17,6 +17,7 @@ from assetutilities.common.file_management import FileManagement
 from assetutilities.common.utilities import is_file_valid_func
 from loguru import logger
 
+from digitalmodel.common.validate import finite_values, positive
 from digitalmodel.solvers.orcaflex.all_vars import AllVars
 from digitalmodel.solvers.orcaflex.mooring_analysis.natural_periods import (
     KN_TO_N,
@@ -69,13 +70,14 @@ class Mooring:
         # utilize winch commands to add pretensions
 
         sim_files = cfg["file_management"]["input_files"]["sim"]
-        yml_files = cfg["file_management"]["input_files"]["yml"]
+        stems = [pathlib.Path(path).stem.casefold() for path in sim_files]
+        if len(set(stems)) != len(stems):
+            raise ValueError("mooring output collision: duplicate simulation stems")
 
         def process_single_file(fileIndex):
             """Process a single file for mooring analysis"""
             file_name = sim_files[fileIndex]
-            filename_wo_ext = file_name.with_suffix("")
-            yml_file = filename_wo_ext.with_suffix(".yml")
+            yml_file = pathlib.Path(file_name).with_suffix(".yml")
             file_meta_data = {"sim": file_name, "yml": yml_file}
 
             logger.info(f"Mooring analysis started for {file_name}")
@@ -298,6 +300,13 @@ class Mooring:
 
         return output_dict
 
+    @staticmethod
+    def _compliance(lengths, stiffnesses):
+        if not lengths or len(lengths) != len(stiffnesses):
+            raise ValueError("one EA is required per line section")
+        return math.fsum(positive("section length", length) / positive("section EA", ea)
+                         for length, ea in zip(lengths, stiffnesses))
+
     def evaluate_line_length_next_iteration(
         self, row, effective_tension, arc_length, line_length
     ):
@@ -318,15 +327,8 @@ class Mooring:
         target_tension = row["target_tension"]
         new_line_length = line_length.copy()
 
-        # Calculate delta lengths
-        delta_length = []
-        for i, length in enumerate(line_length):
-            delta_length_per_unit_force = length / line_ea[i]
-            tension_diff = effective_tension - target_tension
-            delta_length_section = delta_length_per_unit_force * tension_diff
-            delta_length.append(delta_length_section)
-
-        new_arc_length = arc_length + sum(delta_length)
+        compliance = self._compliance(line_length, line_ea)
+        new_arc_length = arc_length + compliance * (effective_tension - target_tension)
         # restrict divergence of new arc length to stay within range
         calculated_length = row["calculated_length"]
         tolerance = row["tolerance"]
@@ -353,8 +355,8 @@ class Mooring:
         other_length = (
             sum(new_line_length) - new_line_length[section_idx_to_be_modified]
         )
-        length_section = new_arc_length - other_length
-        new_line_length[section_idx_to_be_modified] = round(float(length_section), 4)
+        length_section = round(float(new_arc_length - other_length), 4)
+        new_line_length[section_idx_to_be_modified] = positive("adjusted section length", length_section)
         new_line_length = self.convert_numpy_types(new_line_length)
 
         return new_line_length, tolerance_reached
@@ -366,10 +368,11 @@ class Mooring:
         Returns:
             list: Updated line_length with calculated missing values
         """
-        for i, length in enumerate(line_length):
-            if length is None:
-                other_line_length = sum(filter(None, line_length))
-                line_length[i] = arc_length - other_line_length
+        if line_length.count(None) > 1:
+            raise ValueError("cannot infer multiple missing section lengths")
+        if None in line_length:
+            known = sum(positive("section length", x) for x in line_length if x is not None)
+            line_length[line_length.index(None)] = positive("remaining section length", arc_length - known)
 
         return line_length
 
@@ -419,8 +422,14 @@ class Mooring:
 
         return output_dict
 
+    @staticmethod
+    def _check_fenders(frame):
+        if "ObjectName" in frame and frame["ObjectName"].str.casefold().duplicated().any():
+            raise ValueError("duplicate fender ObjectName")
+
     def evaluate_compression_current(self, cfg, group, var_data_dict):
         fender_force_df = self.get_target_fender_force(cfg, group)
+        self._check_fenders(fender_force_df)
         columns = [
             "ObjectName",
             "Displacement",
@@ -468,19 +477,22 @@ class Mooring:
             delta_compression = c_i - (c_i + d) = -d, m. The vessel Y for the
             next iteration is Y - delta_compression.
         """
-        target = float(group["target_fender_force"]["resultant_force"])
+        self._check_fenders(fender_force_df)
+        target = self._finite_float(group["target_fender_force"]["resultant_force"], "target fender resultant")
         curves = []
         for _, row in fender_force_df.iterrows():
-            curve = pd.DataFrame(row["fender_properties"], columns=["compression", "force"])
-            curve = curve.sort_values("compression")
-            compression = curve["compression"].to_numpy(dtype=float)
-            force = curve["force"].to_numpy(dtype=float)
+            curve = finite_values("fender curve", row["fender_properties"])
+            if curve.ndim != 2 or curve.shape[1] != 2 or not len(curve):
+                raise ValueError("fender curve requires compression and force pairs")
+            compression, force = curve[curve[:, 0].argsort()].T
+            if np.any(np.diff(compression) == 0):
+                raise ValueError("duplicate fender compression")
             if np.any(np.diff(force) < 0):
                 raise ValueError(
                     f"fender {row['ObjectName']}: force-compression curve must be "
                     "non-decreasing in compression"
                 )
-            curves.append((compression, force, float(row["compression"])))
+            curves.append((compression, force, self._finite_float(row["compression"], "compression")))
 
         def resultant(shift):
             return sum(
@@ -523,6 +535,8 @@ class Mooring:
     @staticmethod
     def _finite_float(value, name):
         """Float of ``value``; ValueError when it is missing or not finite (#4966)."""
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{name} must be numeric")
         try:
             number = float(value)
         except (TypeError, ValueError):
@@ -579,6 +593,7 @@ class Mooring:
         if tolerance < 0:
             raise ValueError(f"fender force tolerance must be >= 0 %, got {tolerance}")
         fender_force_df = output_dict["fender_force_df"]
+        self._check_fenders(fender_force_df)
         if len(fender_force_df) == 0:
             raise ValueError("no fenders to check against the target resultant")
         forces = [
@@ -840,22 +855,13 @@ class Mooring:
             line_ea = df.at[idx, 'line_EA']
             line_length = df.at[idx, 'line_length']
             
-            # Handle two-segment lines: 1/k_total = 1/k1 + 1/k2
-            if isinstance(line_ea, list) and isinstance(line_length, list):
-                k_segments = []
-                for ea, length in zip(line_ea, line_length):
-                    if length and length > 0:  # Skip None or zero lengths
-                        k_segments.append(ea / length)
-                
-                if k_segments:
-                    # Combined stiffness for series springs
-                    k_axial = 1 / sum(1/k for k in k_segments if k > 0)
-                    df.at[idx, 'k_axial'] = k_axial
-            else:
-                # Single segment line
-                if line_length and line_length > 0:
-                    df.at[idx, 'k_axial'] = line_ea / line_length
-        
+            if isinstance(line_ea, list) or isinstance(line_length, list):
+                if not isinstance(line_ea, list) or not isinstance(line_length, list):
+                    raise ValueError("section lengths and EA must both be lists")
+                df.at[idx, 'k_axial'] = 1 / self._compliance(line_length, line_ea)
+            elif line_length and line_length > 0:
+                df.at[idx, 'k_axial'] = positive("line EA", line_ea) / positive("length", line_length)
+
         # Get force components and tension
         df['Fx'] = df['end_Gx_force']
         df['Fy'] = df['end_Gy_force'] 
@@ -875,6 +881,8 @@ class Mooring:
             # Preserve storage metadata while making object and nullable numeric
             # columns use floating arithmetic, including missing tension.
             df[column] = pd.to_numeric(df[column]).to_numpy(dtype=np.float64, na_value=np.nan)
+        if not np.isfinite(df[["Fx", "Fy"]].to_numpy()).all():
+            raise ValueError("finite horizontal force components are required")
         horizontal_squared = df['Fx']**2 + df['Fy']**2
         # With Fz absent, the horizontal norm is a lower bound on |F|.
         force_norm = (horizontal_squared + df['Fz'].infer_objects().fillna(0.0)**2) ** 0.5
@@ -985,7 +993,7 @@ class Mooring:
         
         # Preserve existing sums for other inputs, but never drop a line whose
         # measured direction failed the force balance.
-        skip_missing = not inconsistent.any()
+        skip_missing = not inconsistent.any() and df["k_axial"].notna().all()
         K_xx_positive = df['k_x_positive'].sum(skipna=skip_missing)
         K_xx_negative = df['k_x_negative'].sum(skipna=skip_missing)
         K_xx_total = df['k_x'].sum(skipna=skip_missing)

@@ -7,6 +7,7 @@ ProjectInputSpec + AssumptionLedger, generatable by ModularModelGenerator.
 from __future__ import annotations
 
 import math
+import numpy as np
 from pathlib import Path
 
 import pytest
@@ -415,8 +416,11 @@ def test_generates_riser_model_yaml(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_barebones_pipeline_resolves_to_valid_spec() -> None:
-    spec, ledger = resolve(Outcome.PIPELINE_ONBOTTOM)
+SUPPORT = {"environment": {"seabed": {"stiffness": {"normal": 100}}}}
+
+
+def test_supported_pipeline_resolves_to_valid_spec() -> None:
+    spec, ledger = resolve(Outcome.PIPELINE_ONBOTTOM, {"partial_spec": SUPPORT})
     assert isinstance(spec, ProjectInputSpec)
     assert spec.pipeline is not None
     assert spec.mooring is None and spec.riser is None and spec.generic is None
@@ -455,7 +459,7 @@ def test_pipeline_supplied_inputs_honored_and_not_ledgered() -> None:
 
 
 def test_pipeline_outcome_drives_simulation_stages() -> None:
-    onbottom, _ = resolve(Outcome.PIPELINE_ONBOTTOM)
+    onbottom, _ = resolve(Outcome.PIPELINE_ONBOTTOM, {"partial_spec": SUPPORT})
     lay, _ = resolve(Outcome.PIPELINE_LAY)
     assert onbottom.simulation.stages == [10]
     assert lay.simulation.stages == [8, 16]
@@ -472,14 +476,14 @@ def test_partial_spec_pipeline_is_used_verbatim() -> None:
         }
     }
     spec, ledger = resolve(
-        Outcome.PIPELINE_ONBOTTOM, PipelineResolverInputs(partial_spec=partial)
+        Outcome.PIPELINE_ONBOTTOM, PipelineResolverInputs(partial_spec={**SUPPORT, **partial})
     )
     assert spec.pipeline.name == "Trunkline"
     assert not any(r.field.startswith("pipeline.") for r in ledger.rows())
 
 
 def test_generates_pipeline_model_yaml(tmp_path: Path) -> None:
-    spec, _ = resolve(Outcome.PIPELINE_ONBOTTOM)
+    spec, _ = resolve(Outcome.PIPELINE_ONBOTTOM, {"partial_spec": SUPPORT})
     out = tmp_path / "pipeline_model"
     ModularModelGenerator.from_spec(spec).generate(out)
     assert (out / "master.yml").exists()
@@ -492,3 +496,256 @@ def test_ledger_comes_from_shared_common_module() -> None:
 
     _, ledger = resolve(Outcome.MOORING_STRENGTH)
     assert isinstance(ledger, AssumptionLedger)
+
+
+@pytest.mark.parametrize("normal", [None, 0, float("inf")])
+def test_onbottom_requires_support(normal):
+    seabed = {} if normal is None else {"stiffness": {"normal": normal}}
+    with pytest.raises(ValueError, match="normal"):
+        resolve("pipeline_onbottom", {"partial_spec": {"environment": {"seabed": seabed}}})
+
+
+def test_onbottom_connections_at_coated_radius(tmp_path):
+    import yaml
+
+    seabed = {"stiffness": {"normal": 100}}
+    spec, _ = resolve("pipeline_onbottom", {"partial_spec": {"environment": {"seabed": seabed}}})
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    line = yaml.safe_load(next(tmp_path.rglob("07_lines.yml")).read_text())["Lines"][0]
+    ends = next(value for key, value in line.items() if key.startswith("Connection,"))
+    # Level bed, 100 m depth plus 0.508/2 + 0.003 m to the centreline.
+    assert [end[0] for end in ends] == ["Fixed", "Fixed"]
+    assert [end[3] for end in ends] == pytest.approx([-99.743, -99.743])
+    assert ends[1][1] - ends[0][1] == 2000
+
+
+def test_riser_transverse_span():
+    spec, _ = resolve("riser_static", {"bottom_position": [25, 150, -100]})
+    assert spec.riser.lines[0].get_total_length() == pytest.approx(1.2 * math.hypot(150, 90), abs=0.0005)
+
+
+def test_trimmed_vessel_needs_explicit_riser_length(tmp_path):
+    import yaml
+
+    connections = "Connection, ConnectionX, ConnectionY, ConnectionZ"
+    sections = "LineType, Length, TargetSegmentLength"
+    top, bottom = [25, 0, -10], [175, 0, -100]
+    generic = {
+        "vessels": [{"name": "Ship", "initial_position": [0, 0, 0],
+                     "properties": {"InitialTrim": 2, "VesselType": "Hull"}}],
+        "vessel_types": [{"name": "Hull"}],
+        "line_types": [{"name": "riser_pipe", "properties": {"Category": "General"}}],
+        "lines": [{"name": "riser_1", "properties": {
+            connections: [["Ship", *top], ["Fixed", *bottom]],
+            sections: [["riser_pipe", 220, 5]],
+        }}],
+    }
+    inputs = dict(water_depth=np.int32(100), vessel_name="Ship", top_position=top,
+                  bottom_position=bottom, partial_spec={"generic": generic})
+    spec, ledger = resolve("riser_static", dict(inputs, length=np.int32(220)))
+    assert spec.riser.lines[0].get_total_length() == 220
+    assert "riser.length" not in {row.field for row in ledger.rows()}
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    model = yaml.safe_load((tmp_path / "includes" / "20_generic_objects.yml").read_text())
+    assert model["Vessels"][0]["InitialTrim"] == 2
+    (section,) = model["Lines"][0][sections]
+    assert section[:2] == ["riser_pipe", 220]
+    assert model["Lines"][0][connections] == [["Ship", *top], ["Fixed", *bottom]]
+
+    with pytest.raises(ValueError, match="InitialTrim") as error:
+        resolve("riser_static", inputs)
+    assert "line_length" not in str(error.value)
+
+
+@pytest.mark.parametrize("field", [
+    "length", "water_depth", "outer_diameter", "wall_thickness", "top_position", "bottom_position",
+])
+def test_supplied_riser_measurements_refuse_invalid_values(field):
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, np.inf, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1 + 0j, "bad", "1"):
+        value = [25, bad, -10] if field.endswith("_position") else bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            RiserResolverInputs(**{field: value})
+
+
+def test_offset_vessel_chords():
+    vessel = {"name": "vessel_1", "initial_position": [-150, 0, 0]}
+    spec, _ = resolve("mooring_strength", {"num_lines": 4, "partial_spec": {"generic": {"vessels": [vessel]}}})
+    for i, span in [(0, 910), (2, 610)]:
+        assert spec.mooring.lines[i].segments[0].length == pytest.approx(1.15 * math.hypot(span, 100), abs=0.0005)
+
+
+def _onbottom_spec(**environment):
+    seabed = {"stiffness": {"normal": 100}}
+    spec, _ = resolve("pipeline_onbottom", {"partial_spec": {"environment": {"seabed": seabed, **environment}}})
+    return spec
+
+
+def test_onbottom_pipe_has_no_default_ramps(tmp_path):
+    # Review round 2, point 2: at 8 m depth the pipe start (0, 0, -7.743) sat
+    # inside the default "Ramp inclined" block (block-local 126.359, 25, 2.264).
+    import yaml
+
+    spec = _onbottom_spec(water={"depth": 8})
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    shapes = tmp_path.rglob("09_shapes.yml")
+    names = [s["Name"] for f in shapes for s in (yaml.safe_load(f.read_text()) or {}).get("Shapes") or []]
+    assert names == []
+
+
+def test_onbottom_refuses_buoyancy_modules(tmp_path):
+    # Review round 2, point 3: attachments named BM without a BM buoy.
+    data = _onbottom_spec().model_dump()
+    data["equipment"]["buoyancy_modules"] = {"spacing": 100, "properties": {"volume": 0.5}}
+    spec = ProjectInputSpec(**data)
+    with pytest.raises(ValueError, match="buoyancy"):
+        ModularModelGenerator.from_spec(spec).generate(tmp_path)
+
+
+@pytest.mark.parametrize("stiffness", [{}, {"normal": 0}])
+def test_onbottom_generation_requires_support(tmp_path, stiffness):
+    # Review round 2, point 4: the builder must not rely on the resolver check.
+    data = _onbottom_spec().model_dump()
+    data["environment"]["seabed"]["stiffness"] = stiffness
+    spec = ProjectInputSpec(**data)
+    with pytest.raises(ValueError, match="normal"):
+        ModularModelGenerator.from_spec(spec).generate(tmp_path)
+
+
+def test_onbottom_operation_under_lay_outcome_requires_support():
+    with pytest.raises(ValueError, match="normal"):
+        resolve("pipeline_lay", {"partial_spec": {"metadata": {"operation": "pipeline_onbottom"}}})
+
+
+@pytest.mark.parametrize("normal", [True, "100", float("nan"), float("inf"), -5])
+def test_onbottom_support_refuses_malformed_stiffness(tmp_path, normal):
+    data = _onbottom_spec().model_dump()
+    data["environment"]["seabed"]["stiffness"] = {"normal": normal}
+    with pytest.raises(ValueError):
+        ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+
+
+def test_onbottom_support_accepts_numpy_integer(tmp_path):
+    import numpy as np
+
+    data = _onbottom_spec().model_dump()
+    data["environment"]["seabed"]["stiffness"] = {"normal": np.int32(100)}
+    ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+    assert (tmp_path / "master.yml").exists()
+
+
+def _turret_generic(**turret_fields):
+    ship = {"name": "Ship", "initial_position": [-100, 0, 0],
+            "properties": {"InitialHeading": 0}}
+    turret = {"name": "Turret", "connection": "Ship", "initial_position": [100, 0, 0],
+              "properties": {"InitialAttitude": [0, 0, 0]}, **turret_fields}
+    return {"vessels": [ship], "buoys_6d": [turret]}
+
+
+def test_vessel_mounted_turret_chord_uses_global_position():
+    # Ship at x = -100 m, turret 100 m forward of it -> global x = 0 m. Fairlead 1 at
+    # x = 40 m, anchor at (800, 0, -100) m: 1.15 * hypot(760, 100) = 881.533 m.
+    spec, _ = resolve("mooring_strength", {
+        "num_lines": 4, "vessel_name": "Turret",
+        "partial_spec": {"generic": _turret_generic()},
+    })
+    line = spec.mooring.lines[0]
+    assert line.fairlead.position[0] == pytest.approx(40.0)
+    assert line.anchor.position == pytest.approx([800.0, 0.0, -100.0])
+    assert line.segments[0].length == pytest.approx(881.533, abs=0.0005)
+
+
+def test_turret_on_rotated_ship_composes_heading():
+    # Ship heading 90 deg at origin; turret 100 m forward -> global (0, 100). Turret yaw
+    # -90 deg cancels the ship heading, so fairlead 1 (local x = 40) is at (40, 100).
+    generic = _turret_generic()
+    generic["vessels"][0].update(initial_position=[0, 0, 0], properties={"InitialHeading": 90})
+    generic["buoys_6d"][0]["properties"] = {"InitialAttitude": [0, 0, -90]}
+    spec, _ = resolve("mooring_strength", {
+        "num_lines": 4, "vessel_name": "Turret", "partial_spec": {"generic": generic},
+    })
+    expected = 1.15 * math.dist([40, 100, 0], [800, 0, -100])
+    assert spec.mooring.lines[0].segments[0].length == pytest.approx(expected, abs=0.0005)
+
+
+@pytest.mark.parametrize("connection", ["Nowhere", "Turret", "Float3D"])
+def test_unresolvable_connection_is_refused(connection):
+    generic = _turret_generic(connection=connection)
+    generic["buoys_3d"] = [{"name": "Float3D"}]
+    with pytest.raises(ValueError):
+        resolve("mooring_strength", {
+            "num_lines": 4, "vessel_name": "Turret", "partial_spec": {"generic": generic},
+        })
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, np.bool_(True), "10",
+                                 complex(1, 0), np.timedelta64(1, "s")])
+def test_host_pose_refuses_non_finite_or_non_real(bad):
+    vessel = {"name": "vessel_1", "initial_position": [bad, 0, 0]}
+    with pytest.raises((TypeError, ValueError)):
+        resolve("mooring_strength", {"partial_spec": {"generic": {"vessels": [vessel]}}})
+
+
+def test_host_pose_accepts_numpy_int32():
+    vessel = {"name": "vessel_1", "initial_position": [np.int32(-150), 0, 0],
+              "properties": {"InitialHeading": np.int32(0)}}
+    spec, _ = resolve("mooring_strength", {
+        "num_lines": 4, "partial_spec": {"generic": {"vessels": [vessel]}},
+    })
+    assert spec.mooring.lines[0].segments[0].length == pytest.approx(
+        1.15 * math.hypot(910, 100), abs=0.0005)
+
+
+def _float_inputs(buoy, **extra):
+    return {"num_lines": 4, "water_depth": 100.0, "vessel_name": "Float",
+            "partial_spec": {"generic": {"buoys_6d": [{"name": "Float", **buoy}]}}, **extra}
+
+
+def test_anchored_host_is_refused_for_estimated_lengths():
+    # Review round 4, point 1: Anchored z = 90 m is height above the seabed (global
+    # z = -10 m); treating it as global gave 317.242 m instead of 252.215 m.
+    buoy = {"connection": "Anchored", "initial_position": [0, 0, 90]}
+    with pytest.raises(ValueError, match="Anchored"):
+        resolve("mooring_strength", _float_inputs(buoy, anchor_radius=240.0))
+
+
+@pytest.mark.parametrize("attitude", [[0, -10, 0], [5, 0, 0], [0, np.int32(3), 0]])
+def test_tilted_6d_host_is_refused_for_estimated_lengths(attitude):
+    # Review round 4, point 2: pitch -10 deg gave 157.046 m; the rotated chord is
+    # 1.15 * hypot(100.6077, 99.9459) = 163.086 m.
+    buoy = {"connection": "Free", "initial_position": [0, 0, -7],
+            "properties": {"InitialAttitude": attitude}}
+    with pytest.raises(ValueError, match="rotation about z"):
+        resolve("mooring_strength", _float_inputs(buoy, anchor_radius=140.0))
+
+
+@pytest.mark.parametrize("field", ["InitialHeel", "InitialTrim"])
+def test_heeled_or_trimmed_vessel_is_refused(field):
+    vessel = {"name": "vessel_1", "properties": {field: 2.0}}
+    with pytest.raises(ValueError, match="rotation about z"):
+        resolve("mooring_strength", {"partial_spec": {"generic": {"vessels": [vessel]}}})
+
+
+@pytest.mark.parametrize("bad", [float("nan"), True, np.bool_(True), "0", complex(0, 0),
+                                 np.timedelta64(0, "s"), [0, 0], "abc"])
+def test_host_attitude_refuses_invalid_values(bad):
+    attitude = bad if isinstance(bad, (list, str)) else [bad, 0, 0]
+    buoy = {"initial_position": [0, 0, 0], "properties": {"InitialAttitude": attitude}}
+    with pytest.raises((TypeError, ValueError)):
+        resolve("mooring_strength", _float_inputs(buoy))
+
+
+def test_tilted_or_anchored_host_accepts_explicit_length():
+    buoy = {"connection": "Anchored", "initial_position": [0, 0, 90],
+            "properties": {"InitialAttitude": [0, -10, 0]}}
+    spec, _ = resolve("mooring_strength", _float_inputs(buoy, line_length=250.0))
+    assert [line.segments[0].length for line in spec.mooring.lines] == [250.0] * 4
+
+
+def test_level_6d_host_with_zero_roll_pitch_keeps_chord():
+    # Level Free buoy at z = -7 m: fairlead 1 at (40, 0, -7), anchor (140, 0, -100):
+    # 1.15 * hypot(100, 93) = 157.046 m.
+    buoy = {"connection": "Free", "initial_position": [0, 0, -7],
+            "properties": {"InitialAttitude": [np.int32(0), 0.0, 0]}}
+    spec, _ = resolve("mooring_strength", _float_inputs(buoy, anchor_radius=140.0))
+    assert spec.mooring.lines[0].segments[0].length == pytest.approx(157.046, abs=0.0005)

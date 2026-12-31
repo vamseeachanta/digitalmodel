@@ -1,7 +1,5 @@
 import pandas as pd
-import numpy as np
 
-from digitalmodel.codes import API_STD_2RD
 from digitalmodel.common.validate import finite_values, non_negative_values
 
 # #3838: routed through the facade instead of `import OrcFxAPI`, so the binding
@@ -13,18 +11,8 @@ if OrcFxAPI is None:
     print("OrcaFlex license not available. Run on different computer")
 
 
-# #2519: the square root kept for this OrcaFlex result is labelled with its
-# standard. The edition is the one the repo cites elsewhere (codes.API_STD_2RD);
-# neither it nor a clause was checked against an official copy.
+# Orcina version history, 10.2a: the solver returns utilisation directly.
 API_2RD_METHOD_1 = "API STD 2RD Method 1"
-API_2RD_TRANSFORM = {
-    "operation": "square root of the OrcaFlex result",
-    "standard": API_STD_2RD.standard,
-    "edition": API_STD_2RD.edition,
-    "title": "Dynamic Risers for Floating Production Systems",
-    "clause": "unconfirmed: no clause number or title was checked",
-    "status": "UNVERIFIED",
-}
 
 
 def _text(name, value):
@@ -93,9 +81,9 @@ class OPPRangeGraph:
         reports through ``varDetails(rtRangeGraph)``: ``X`` takes those of
         ``"Arc length"``. A variable without reported units, a non-finite
         channel value, or a non-text ``Variable`` or statistic raises
-        ``ValueError`` (#2519). For ``"API STD 2RD Method 1"`` the square-root
-        columns are listed in ``attrs["transforms"]`` with API STD 2RD (2013);
-        edition and clause are UNVERIFIED, and a negative value is refused.
+        ``ValueError`` (#2519). For Method 1 the solver utilisation is
+        retained (OrcaFlex 10.2a onwards). The first-statistic alias is
+        omitted for global position X to preserve the arc coordinate.
 
         ``FileObjectName`` is unused and kept for call compatibility. Every
         entry must name its ``ObjectName``; a missing or unknown object raises
@@ -141,31 +129,26 @@ class OPPRangeGraph:
             # #2519: every column records the units OrcaFlex reports for it.
             units = _range_graph_units(OrcFXAPIObject, ["Arc length", VariableName])
             column_units = {"X": units["Arc length"]}
-            transforms = {}
 
             RangeDF = pd.DataFrame({"X": finite_values("RangeGraph X", output.X)})
+            if RangeDF.empty:
+                raise ValueError("RangeGraph returned no arc lengths")
             for statistic in statistics:
                 column = f"{VariableName} {statistic}"
                 values = finite_values(column, getattr(output, statistic))
                 if VariableName == API_2RD_METHOD_1:
-                    # The existing square-root transform is kept for Max and
-                    # Min only: it is monotone, so it commutes with an extreme
-                    # but not with a mean (sqrt(mean(x)) != mean(sqrt(x))).
                     if statistic not in ("Max", "Min"):
                         raise ValueError(
                             f"{statistic!r} of {VariableName!r} is not "
                             "established; only Max and Min are supported"
                         )
-                    values = np.sqrt(non_negative_values(column, values))
-                    transforms[column] = dict(API_2RD_TRANSFORM)
+                    values = non_negative_values(column, values)
                 RangeDF[column] = values
                 column_units[column] = units[VariableName]
-            RangeDF[VariableName] = RangeDF[f"{VariableName} {statistics[0]}"]
-            column_units[VariableName] = units[VariableName]
+            if VariableName != "X":
+                RangeDF[VariableName] = RangeDF[f"{VariableName} {statistics[0]}"]
+                column_units[VariableName] = units[VariableName]
             RangeDF.attrs["units"] = column_units
-            if transforms:
-                transforms[VariableName] = transforms[f"{VariableName} {statistics[0]}"]
-                RangeDF.attrs["transforms"] = transforms
             RangeFile.append(RangeDF)
 
         return RangeFile

@@ -485,3 +485,28 @@ class TestFileNotFound:
                 str(csv_file),
                 "unknown_category"
             )
+
+
+def _cylinder(mass, diameter, height):
+    return csv_row_to_buoy_type(dict(Mass_kg=mass, Diameter_m=diameter, Height_m=height,
+                                     Cd_Normal=1, Cd_Axial=1, Ca_Normal=1, Ca_Axial=0.5))
+
+
+def test_axial_projection():
+    import math
+
+    area = _cylinder(5000, 2, 3)["Cylinders"][0]["CylinderAxialDragArea"]
+    assert area == pytest.approx(math.pi)  # circular end, radius 1 m
+
+
+def test_small_solid_cylinder():
+    # m(3r²+h²)/12 transversely, mr²/2 axially, m = 0.004 te.
+    assert _cylinder(4, 0.2, 0.3)["MomentsOfInertia"] == pytest.approx([4e-5, 4e-5, 2e-5])
+
+
+def test_catalogue_filename_collision_precedes_writes(tmp_path):
+    source = tmp_path / "lines.csv"
+    source.write_text("Name,OD,Mass,EA\nChain-84,0.084,140,100000\nChain_84,0.084,155,100000\n")
+    with pytest.raises(ValueError, match="chain_84"):
+        LibraryGenerator(library_path=tmp_path).generate_from_csv(str(source), "line_types")
+    assert not list(tmp_path.rglob("*.yml"))

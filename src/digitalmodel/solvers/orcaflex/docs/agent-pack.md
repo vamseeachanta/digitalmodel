@@ -11,7 +11,12 @@
 | Quality manager role | Riser and mooring quality manager                    |
 | Status               | DRAFT                                                |
 
-Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above. Update, 2026-12-24: the citation marked `commit 0dfc66414` (#6730, WaterDepth domain) was checked against that commit. Update, 2026-12-26: citations of `opp_range_graph.py` marked `(#2519)` give lines after that change, not at the code pin.
+Unmarked citations use the code revision above. The markers `main 205ab782a`
+and `commit 0dfc66414` (#6730, WaterDepth domain) identify the revisions
+checked on 2026-12-18 and 2026-12-24 respectively. The `opp_range_graph.py`
+citations marked `(#2519)` give line numbers after that change (2026-12-26).
+Citations marked `(#9016)` give line numbers at `36e59859ab`, after the
+export and Method 1 changes.
 
 ## 1. Purpose and scope
 
@@ -135,11 +140,16 @@ qualified here (open item U1).
    permits indeterminate/unrecognized states. A returned value alone is not a
    complete run-evidence record.
    [src/digitalmodel/solvers/orcaflex/run_state.py:L101-L158]
-8. **Post-processing — licence required for native results.** OPP loads model
-   metadata and dispatches range graphs, summary, linked statistics and time
-   series; high-level expansion is a separate pure configuration operation.
-   [src/digitalmodel/solvers/orcaflex/opp.py:L59-L112]
-   [src/digitalmodel/solvers/orcaflex/opp_config_expansion.py:L61-L106]
+8. **Post-processing — licence required for native results.** OPP expands
+   high-level settings before checking all proposed CSV paths against each
+   other and the files recorded in the same configuration. A summary or
+   linked group can refresh its own file. Each time series needs a distinct
+   path, so separate groups can use the same simulation. A failed history
+   with no CSV leaves its path available for a retry. The check covers
+   recorded exports only. It does not scan the result folder.
+   [src/digitalmodel/solvers/orcaflex/opp.py:L401-L408] (#9016)
+   [src/digitalmodel/solvers/orcaflex/opp_config_expansion.py:L92-L139] (#9016)
+   [src/digitalmodel/solvers/orcaflex/opp_time_series.py:L42-L117] (#9016)
 9. **Retention — offline file policy; production sweep is not executed.**
    Eligibility requires recorded input digest and DLL version, verifies result-file
    and simulation digests, and requires channel keys; marking adds a window, and sweep rechecks
@@ -148,15 +158,15 @@ qualified here (open item U1).
    [src/digitalmodel/solvers/orcaflex/sim_retention.py:L87-L107]
    [src/digitalmodel/solvers/orcaflex/sim_retention.py:L130-L169]
 
-The OPP range-graph implementation applies a square root when the variable is
-labelled "API STD 2RD Method 1". Since #2519 each such column is listed in
-`DataFrame.attrs["transforms"]` as API STD 2RD (2013), *Dynamic Risers for
-Floating Production Systems*; UNVERIFIED: the edition and the clause number and
-title were not checked against an official copy, and no Citation sidecar is
-emitted (U1). Negative or non-finite values are refused before the root. No
-standard-derived threshold is reproduced.
-[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L15-L26] (#2519)
-[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L149-L168] (#2519)
+For Method 1, OPP range graphs and summaries derived from range graphs
+support only `Max` and `Min`. Both reject negative or non-finite utilisations
+and preserve the values reported by OrcaFlex 10.2a and later. The solver
+already takes the square root. These checks do not cover static or
+time-history summaries. Earlier solver outputs are outside this interpretation.
+The channel name does not establish the standard edition or clause.
+[Orcina version history, 10.2a](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Whatwasnewinpreviousversions.htm)
+[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L127-L149] (#9016)
+[src/digitalmodel/solvers/orcaflex/opp_summary.py:L302-L321] (#9016)
 
 Legacy installation generation emits elevation variants and orientation
 overrides and declares replacement by `CampaignSpec`; the two umbilical

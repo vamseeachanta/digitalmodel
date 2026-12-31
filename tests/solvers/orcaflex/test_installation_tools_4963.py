@@ -218,3 +218,34 @@ def test_density_in_other_units_is_refused(density):
 def test_buoyant_mass_must_be_positive():
     with pytest.raises(ValueError, match="mass in air"):
         OrcaflexLineTypes.displaced_outer_diameter({**LINE, "mass": {"air": 60.0, "water": 60.0}})
+
+
+@pytest.mark.parametrize("mbl,intact,damaged", [(1000, 2, np.nan), (-1000, 2, 1.25), (1000, 0, 1.25)])
+def test_invalid_criteria_cannot_pass(analyzer, mbl, intact, damaged):
+    loads = pd.DataFrame({"heading": [0], "max_tension": [400], "max_tension_damaged": [900]})
+    valid = analyzer.generate_critical_headings_report(loads, 1000, 2, sf_damaged=1.25)
+    assert valid.utilization_ratio[0] == 1.125 and "FAIL" in valid.status[0]
+    with pytest.raises(ValueError):
+        analyzer.generate_critical_headings_report(loads, mbl, intact, sf_damaged=damaged)
+
+
+@pytest.mark.parametrize("load,upper", [(900, 990), (600, 880)])
+def test_envelope_includes_damaged_load_and_limit(analyzer, monkeypatch, load, upper):
+    import plotly.graph_objects as go
+
+    captured = []
+    monkeypatch.setattr(go.Figure, "write_html", lambda fig, *a, **kw: captured.append(fig))
+    frame = pd.DataFrame({"heading": [0], "max_tension": [400], "max_tension_damaged": [load]})
+    analyzer.generate_operability_envelope(frame, 1000, 2, 1.25)
+    assert captured[0].layout.polar.radialaxis.range[1] == pytest.approx(upper)
+
+
+def test_boolean_tension(analyzer):
+    with pytest.raises(ValueError):
+        analyzer.generate_critical_headings_report(INTACT.assign(max_tension_damaged=True), **LIMITS, sf_damaged=1.25)
+
+
+@pytest.mark.parametrize("weights,limit", [([True, False], 1), ([1, 2], -1)])
+def test_invalid_availability(analyzer, weights, limit):
+    with pytest.raises(ValueError):
+        analyzer.calculate_weather_downtime(pd.DataFrame({"Hs": [0.5, 2], "occurrence_pct": weights}), limit)

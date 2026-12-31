@@ -220,7 +220,7 @@ def csv_row_to_buoy_type(row: Dict[str, Any]) -> Dict[str, Any]:
         "Connection": "Free",
         "DampingRelativeTo": "Earth",
         "Mass": mass,
-        "MomentsOfInertia": [round(ixx, 4), round(iyy, 4), round(izz, 4)],
+        "MomentsOfInertia": [ixx, iyy, izz],
         "CentreOfMass": [0, 0, 0],
         "StackBaseCentre": [0, 0, -height/2],
         "BulkModulus": "Infinity",
@@ -238,7 +238,7 @@ def csv_row_to_buoy_type(row: Dict[str, Any]) -> Dict[str, Any]:
             "CylinderOuterDiameter": diameter,
             "CylinderInnerDiameter": 0,
             "CylinderLength": height,
-            "CylinderAxialDragArea": 0,
+            "CylinderAxialDragArea": math.pi * radius**2,
             "DragForceCoefficient": [cd_normal, cd_axial],
             "AddedMassForceCoefficient": [ca_normal, ca_axial],
         }]
@@ -315,6 +315,10 @@ class LibraryGenerator:
             "vessel_types": csv_row_to_vessel_type,
         }
 
+    @staticmethod
+    def _filename(name):
+        return name.lower().replace(" ", "_").replace("-", "_") + ".yml"
+
     def generate_component(
         self,
         name: str,
@@ -339,7 +343,7 @@ class LibraryGenerator:
         category_dir.mkdir(parents=True, exist_ok=True)
 
         # Generate filename (lowercase, underscores)
-        filename = name.lower().replace(" ", "_").replace("-", "_") + ".yml"
+        filename = self._filename(name)
         file_path = category_dir / filename
 
         # Build file content
@@ -391,7 +395,7 @@ class LibraryGenerator:
         if not converter:
             raise ValueError(f"Unknown category: {category}")
 
-        generated = []
+        pending = {}
 
         with open(csv_file, 'r', encoding='utf-8') as f:
             reader = csv.DictReader(f)
@@ -414,7 +418,7 @@ class LibraryGenerator:
                             name = row[col]
                             break
                     else:
-                        name = f"Component_{len(generated)+1}"
+                        name = f"Component_{len(pending)+1}"
 
                 # Get description if available
                 description = row.get("Description", "")
@@ -422,16 +426,13 @@ class LibraryGenerator:
                 # Convert row to properties
                 props = converter(row)
 
-                # Generate component file
-                file_path = self.generate_component(
-                    name=name,
-                    props=props,
-                    category=category,
-                    description=description
-                )
-                generated.append(file_path)
+                filename = self._filename(name)
+                if filename in pending:
+                    raise ValueError(f"duplicate catalogue filename {filename}")
+                pending[filename] = (name, props, description)
 
-        return generated
+        return [self.generate_component(name, props, category, description)
+                for name, props, description in pending.values()]
 
     def generate_index(self) -> Dict[str, List[Dict]]:
         """

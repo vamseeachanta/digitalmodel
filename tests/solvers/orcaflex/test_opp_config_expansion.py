@@ -178,3 +178,13 @@ def test_no_line_names_offline_leaves_cfg_unchanged():
 
     assert "summary_settings" not in cfg
     assert "RangeGraph" not in cfg
+
+
+def test_explicit_summary_does_not_block_range_graph():
+    cfg = _strength_post_cfg()
+    cfg["parameters"]["VarNames"]["Line"] = ["Bend radius"]
+    cfg["summary_settings"] = {"groups": [{"Label": "custom", "Columns": []}]}
+    cfg["RangeGraph"] = []
+    OrcaFlexPostProcess().get_cfg_with_expanded_postprocess(cfg, object_names=["L"])
+    assert [(r["ObjectName"], r["Variable"]) for r in cfg["RangeGraph"]] == [("L", "Bend radius")]
+    assert cfg["summary_settings"]["groups"][0]["Label"] == "custom"

@@ -5,6 +5,11 @@ from typing import Any, Dict
 
 # Third party imports
 import pandas as pd
+from digitalmodel.solvers.orcaflex.opp_config_expansion import (
+    check_export_paths,
+    check_labels,
+    record_exports,
+)
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.orcaflex_utilities import OrcaflexUtilities
 
@@ -21,6 +26,7 @@ class OPPLinkedStatistics:
     ) -> Dict[str, Any]:
         ls_groups = cfg["linked_statistics_settings"]["groups"]
 
+        check_labels(ls_groups)
         linked_statistics_for_file = {}
         df_columns_basic = ["fe_filename", "Label", "run_status", "statistic"]
         for ls_group in ls_groups:
@@ -114,6 +120,7 @@ class OPPLinkedStatistics:
         return linked_statistics
 
     def save_linked_statistics(self, linked_statistics, cfg):
+        """Save a mapping of text group labels to result frames in the configured folder."""
         if not linked_statistics:
             return
 
@@ -123,12 +130,17 @@ class OPPLinkedStatistics:
                 "csv_decimal"
             ]
 
+        paths = {
+            key: os.path.join(
+                cfg["Analysis"]["result_folder"],
+                cfg["Analysis"]["file_name_for_overwrite"] + "_linked_" + key + ".csv",
+            )
+            for key in linked_statistics
+        }
+        check_export_paths(cfg, [("linked_statistics", path) for path in paths.values()])
         linked_statistics_array = []
         for key in linked_statistics.keys():
-            file_name = cfg["Analysis"]["file_name_for_overwrite"] + "_" + key + ".csv"
-            file_name_with_path = os.path.join(
-                cfg["Analysis"]["result_folder"], file_name
-            )
+            file_name_with_path = paths[key]
             df = linked_statistics[key]
 
             df = ou.add_basic_statistics_to_df(df)
@@ -139,6 +151,4 @@ class OPPLinkedStatistics:
         # #4951: added to the block, which also holds the other records.
         # #4966: the block is named by meta.basename, as for the summary; a
         # top-level "basename" is not in the module configuration.
-        cfg.setdefault(cfg["meta"]["basename"], {})["linked_statistics"] = {
-            "groups": linked_statistics_array
-        }
+        record_exports(cfg, "linked_statistics", linked_statistics_array)

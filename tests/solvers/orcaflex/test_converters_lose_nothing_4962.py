@@ -186,3 +186,20 @@ def test_inertia_coefficient_is_one_plus_added_mass(columns):
 def test_impossible_or_conflicting_coefficients_are_refused(columns, message):
     with pytest.raises(ValueError, match=message):
         csv_row_to_buoy_type({**BUOY, **columns})
+
+
+def test_vessel_mapping_preserves_other_properties_and_objects():
+    base = {"Vessels": [{"Name": "Ship", "Type": "A", "InitialPosition": [1, 2, 3]}, {"Name": "Tug"}]}
+    result = merge_variation(base, {"Vessels": {"ship": {"InitialPosition": [0, 0, 0]}}})
+    assert result["Vessels"] == [{"Name": "Ship", "Type": "A", "InitialPosition": [0, 0, 0]}, {"Name": "Tug"}]
+
+
+def test_zero_coordinates_are_data():
+    assert merge_named_objects([0, 0, 0], [0, 0, 0]) == [0, 0, 0]
+
+
+def test_case_insensitive_object_names():
+    change = {"Name": "ship", "InitialPosition": [2, 1, 2]}
+    assert merge_named_objects([{"Name": "Ship"}], [change]) == [change]
+    with pytest.raises(ValueError, match="twice"):
+        merge_named_objects([], [{"Name": "Ship"}, change])

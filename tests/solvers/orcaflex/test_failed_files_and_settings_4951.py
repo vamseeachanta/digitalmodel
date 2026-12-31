@@ -7,7 +7,9 @@ are scripted test values.
 import sys
 from concurrent.futures import Future
 from types import SimpleNamespace
+from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -482,3 +484,367 @@ def test_vessel_import_refuses_what_it_cannot_do(tmp_path):
         load_vessel.LoadVessel().router(_vessel_cfg(tmp_path, input_program="wamit"))
     with pytest.raises(ValueError, match="no groups"):
         load_vessel.LoadVessel().router(_vessel_cfg(tmp_path, groups=[]))
+
+
+def test_quoted_false_cannot_enable_overwrite():
+    with pytest.raises(ValueError, match="overwrite_data"):
+        iterate_settings(_places({}, {"flag": True, "rerun": True, "overwrite_data": "false"}))
+
+
+def test_linked_and_summary_paths_are_distinct(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, [], [_column()], linked=True)
+    monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+    opp.opp_summary.save_summary({"T": pd.DataFrame({"max": [900]})}, cfg)
+    opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"max": [400]})}, cfg)
+    for block, expected in [("summary", 900), ("linked_statistics", 400)]:
+        path = cfg["orcaflex_post_process"][block]["groups"][0]["data"]
+        assert pd.read_csv(path)["max"][0] == expected
+
+
+def test_duplicate_linked_groups():
+    group = {"Label": "T", "Columns": []}
+    with pytest.raises(ValueError, match="duplicate"):
+        opp.opp_ls.get_linked_statistics({"linked_statistics_settings": {"groups": [group, group]}}, {}, "a.sim")
+
+
+def test_expanded_summary_without_statistics(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, ["a.sim"])
+    cfg.orcaflex["postprocess"]["summary"] = {"flag": True}
+    cfg["parameters"] = {"VarNames": {"Line": ["Bend radius"]}}
+    monkeypatch.setattr(_Results, "_read", lambda self, variable: pd.Series([10, 20]))
+    opp.OrcaFlexPostProcess().get_cfg_with_expanded_postprocess(cfg, ["Riser"])
+    _run(monkeypatch, cfg, False)
+    assert pd.read_csv(tmp_path / "case_Bend radius.csv")["Riser"][0] == 20
+
+
+@pytest.mark.parametrize("parallel", [True, False])
+def test_repeated_simulation_stems_refused_before_writes(tmp_path, monkeypatch, parallel):
+    cfg = _cfg(tmp_path, ["east/run.sim", "west/run.sim"], series=[_period_column()])
+    with pytest.raises(ValueError, match="collision"):
+        _run(monkeypatch, cfg, parallel)
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("labels", [["T", "T"], ["time"]])
+def test_history_labels(tmp_path, labels):
+    cfg = _cfg(tmp_path, [], series=[_column(label) for label in labels])
+    cfg["orcaflex_post_process"] = {}
+    with pytest.raises(ValueError, match="label"):
+        opp.opp_ts.get_time_series_data(cfg, MODEL, "a.sim")
+
+
+@pytest.mark.parametrize("labels", [["T", "T"], ["start_time"]])
+def test_summary_labels(tmp_path, labels):
+    cfg = _cfg(tmp_path, [], summary=[_column(label) for label in labels])
+    with pytest.raises(ValueError, match="label"):
+        opp.opp_summary.get_summary_for_file(cfg, MODEL, "a.sim")
+
+
+@pytest.mark.parametrize("period", [0, [0], np.int32(0)])
+def test_single_time_history(tmp_path, monkeypatch, period):
+    cfg = _cfg(tmp_path, ["a.sim"], series=[_column(SimulationPeriod=period)])
+    monkeypatch.setattr(_Model, "SampleTimes", lambda self, p: [p[0]])
+    monkeypatch.setattr(_Results, "_read", lambda self, var: [100])
+    _run(monkeypatch, cfg, False)
+    assert pd.read_csv(tmp_path / "a_ts.csv").values.tolist() == [[0, 100]]
+
+
+@pytest.mark.parametrize("values,times", [([200, 210], [10, 11]), ([100, float("nan")], [0, 1]), ([], [])])
+def test_history_failure_record(tmp_path, monkeypatch, values, times):
+    cfg = _cfg(tmp_path, [], series=[_column("A"), _column("B")])
+    cfg["orcaflex_post_process"] = {}
+    reads = iter([([100, 110], [0, 1]), (values, times)])
+    monkeypatch.setattr(opp.opp_ts, "get_time_series_from_orcaflex_run", lambda *_: next(reads))
+    result = opp.opp_ts.get_time_series_data(cfg, MODEL, "a.sim")
+    assert result["not_evaluated"][0]["column"] == "B"
+    saved = pd.read_csv(tmp_path / "a_ts.csv")
+    assert saved["time"].tolist() == [0, 1] and saved["B"].isna().all()
+
+
+def test_empty_history_cannot_replace_results(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, [], series=[_column()])
+    cfg["orcaflex_post_process"] = {}
+    monkeypatch.setattr(opp.opp_ts, "get_time_series_from_orcaflex_run", lambda *_: ([], []))
+    record = opp.opp_ts.get_time_series_data(cfg, MODEL, "a.sim")
+    assert record["not_evaluated"][0]["column"] == "tension"
+    assert not list(tmp_path.glob("*.csv"))
+
+
+def test_summary_and_linked_cannot_share_a_file(tmp_path, monkeypatch):
+    # Review round 2, point 1: summary "linked_T" and linked "T" both mapped to
+    # case_linked_T.csv, and the 400 kN linked result replaced the 900 kN summary.
+    cfg = _cfg(tmp_path, [], linked=True)
+    monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+    opp.opp_summary.save_summary({"linked_T": pd.DataFrame({"max": [900]})}, cfg)
+    with pytest.raises(ValueError, match="collision"):
+        opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"max": [400]})}, cfg)
+    assert pd.read_csv(tmp_path / "case_linked_T.csv")["max"][0] == 900
+    assert "linked_statistics" not in cfg["orcaflex_post_process"]
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_export_collisions_across_types_refused_before_writes(tmp_path, monkeypatch, parallel):
+    cfg = _cfg(tmp_path, ["case.sim"], [_column()], [_period_column()], linked=True)
+    cfg["summary_settings"]["groups"][0]["Label"] = "linked_T"
+    cfg["linked_statistics_settings"] = {"groups": [{"Label": "T", "Columns": []}]}
+    with pytest.raises(ValueError, match="collision"):
+        _run(monkeypatch, cfg, parallel)
+    assert not list(tmp_path.glob("*.csv"))
+    # A time-series group can also land on a summary file: case.sim + "s".
+    cfg = _cfg(tmp_path, ["case.sim"], [_column()], [_period_column()])
+    cfg["time_series_settings"]["groups"][0]["Label"] = "S"
+    with pytest.raises(ValueError, match="collision"):
+        _run(monkeypatch, cfg, parallel)
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("first, label", [("linked", "linked_T"), ("summary", "s")])
+def test_direct_time_series_save_cannot_replace_recorded_exports(tmp_path, monkeypatch, first, label):
+    # Review round 3, point 2: linked "T" (900 kN) wrote case_linked_T.csv; a direct
+    # time-series save of case.sim with group "linked_T" (400, 410 kN) replaced it.
+    cfg = _cfg(tmp_path, [], series=[_period_column()], linked=True)
+    monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+    target = tmp_path / ("case_linked_T.csv" if first == "linked" else "case_s.csv")
+    if first == "linked":
+        opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"max": [900]})}, cfg)
+    else:
+        opp.opp_summary.save_summary({"s": pd.DataFrame({"max": [900]})}, cfg)
+    cfg["time_series_settings"]["groups"][0]["Label"] = label
+    monkeypatch.setattr(
+        opp.opp_ts, "get_time_series_from_orcaflex_run", lambda *_: ([400.0, 410.0], [0.0, 1.0])
+    )
+    with pytest.raises(ValueError, match="collision"):
+        opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    assert pd.read_csv(target)["max"].tolist() == [900]
+    assert "time_series" not in cfg["orcaflex_post_process"]
+
+
+@pytest.mark.parametrize("second", ["linked", "summary"])
+def test_separate_saves_keep_earlier_destinations(tmp_path, monkeypatch, second):
+    # Review round 4, point 3: linked "T" (900 kN), then linked "U" (500 kN), replaced
+    # the record of case_linked_T.csv, and summary "linked_T" (400 kN) overwrote it.
+    cfg = _cfg(tmp_path, [], linked=True)
+    monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+    opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"max": [900]})}, cfg)
+    opp.opp_ls.save_linked_statistics({"U": pd.DataFrame({"max": [500]})}, cfg)
+    if second == "linked":
+        with pytest.raises(ValueError, match="collision"):
+            opp.opp_summary.save_summary({"linked_T": pd.DataFrame({"max": [400]})}, cfg)
+    else:
+        # The same holds for two summary saves followed by a linked save.
+        opp.opp_summary.save_summary({"linked_V": pd.DataFrame({"max": [300]})}, cfg)
+        opp.opp_summary.save_summary({"W": pd.DataFrame({"max": [200]})}, cfg)
+        with pytest.raises(ValueError, match="collision"):
+            opp.opp_ls.save_linked_statistics({"V": pd.DataFrame({"max": [100]})}, cfg)
+        assert pd.read_csv(tmp_path / "case_linked_V.csv")["max"].tolist() == [300]
+    assert pd.read_csv(tmp_path / "case_linked_T.csv")["max"].tolist() == [900]
+    assert pd.read_csv(tmp_path / "case_linked_U.csv")["max"].tolist() == [500]
+    linked = cfg["orcaflex_post_process"]["linked_statistics"]["groups"]
+    assert sorted(Path(g["data"]).name for g in linked) == ["case_linked_T.csv", "case_linked_U.csv"]
+
+
+def test_rewriting_a_group_keeps_one_record(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, [], linked=True)
+    monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+    for value in (900, 950):
+        opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"max": [value]})}, cfg)
+    assert len(cfg["orcaflex_post_process"]["linked_statistics"]["groups"]) == 1
+    assert pd.read_csv(tmp_path / "case_linked_T.csv")["max"].tolist() == [950]
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_batch_checks_recorded_paths_before_any_write(tmp_path, monkeypatch, parallel):
+    cfg = _cfg(tmp_path, ["other.sim", "case.sim"], series=[_column()])
+    monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+    opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"max": [900]})}, cfg)
+    target = tmp_path / "case_linked_T.csv"
+    before = target.read_bytes()
+    cfg["time_series_settings"]["groups"][0]["Label"] = "linked_T"
+    monkeypatch.setattr(_Results, "_read", lambda *_: [400, 410])
+
+    with pytest.raises(ValueError, match="collision"):
+        _run(monkeypatch, cfg, parallel)
+
+    assert target.read_bytes() == before
+    assert pd.read_csv(target)["max"].tolist() == [900]
+    assert not (tmp_path / "other_linked_T.csv").exists()
+    assert cfg["orcaflex_post_process"] == {
+        "linked_statistics": {"groups": [{"data": str(target)}]}
+    }
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_late_reserved_column_prevents_all_history_writes(tmp_path, monkeypatch, parallel):
+    cfg = _cfg(tmp_path, ["case.sim"], series=[_column("load")])
+    groups = cfg["time_series_settings"]["groups"]
+    groups[0]["Label"] = "linked_T"
+    groups.append({"Label": "B", "Columns": [_column("time")]})
+    monkeypatch.setattr(_Results, "_read", lambda *_: [900, 910])
+
+    with pytest.raises(opp.PostProcessFilesFailed, match="reserved label 'time'"):
+        _run(monkeypatch, cfg, parallel)
+
+    assert not list(tmp_path.glob("*.csv"))
+    opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"load": [400]})}, cfg)
+    assert pd.read_csv(tmp_path / "case_linked_T.csv")["load"].iloc[0] == 400
+
+
+@pytest.mark.parametrize("invalid", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "bad", -1, 0.5,
+])
+def test_invalid_worker_index_cannot_write_history(tmp_path, monkeypatch, invalid):
+    cfg = _cfg(tmp_path, ["case.sim"], series=[_column("load")])
+    monkeypatch.setattr(opp.ou, "get_model_and_metadata", lambda file_name: MODEL)
+    with pytest.raises((TypeError, ValueError), match="file_index"):
+        opp.process_single_file(("case.sim", invalid, cfg))
+    assert not list(tmp_path.glob("*.csv"))
+    result = opp.process_single_file(("case.sim", np.int32(0), cfg))
+    assert result["error"] is None
+    assert result["time_series"]["file_name"] == "case.sim"
+
+
+@pytest.mark.parametrize("invalid", [
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "bad",
+])
+def test_open_history_end_requires_finite_stop_time(tmp_path, monkeypatch, invalid):
+    cfg = _cfg(tmp_path, [], series=[_period_column()])
+    monkeypatch.setattr(opp.opp_ts, "get_time_series_from_orcaflex_run",
+                        lambda *_: ([900, 910], [0, 1]))
+    with pytest.raises((TypeError, ValueError), match="stop_time"):
+        opp.opp_ts.get_time_series_data(cfg, dict(MODEL, stop_time=invalid), "case.sim")
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("invalid", [np.bool_(True), np.timedelta64(1, "ns"), "1"])
+def test_history_period_refuses_coercible_non_numbers(tmp_path, invalid):
+    cfg = _cfg(tmp_path, [], series=[_column(SimulationPeriod=[0, invalid])])
+    result = opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    assert result["not_evaluated"][0]["column"] == "tension"
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("file_name", ["", "  ", "case\x00.sim"])
+def test_malformed_simulation_path_cannot_write_history(tmp_path, file_name):
+    cfg = _cfg(tmp_path, [], series=[_column()])
+    with pytest.raises(ValueError, match="file_name"):
+        opp.opp_ts.get_time_series_data(cfg, MODEL, file_name)
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("route", ["direct", "sequential", "parallel"])
+def test_late_write_failure_protects_completed_history(tmp_path, monkeypatch, route):
+    cfg = _cfg(tmp_path, ["case.sim"], series=[_column("load")])
+    groups = cfg["time_series_settings"]["groups"]
+    groups[0]["Label"] = "linked_T"
+    groups.append({"Label": "B", "Columns": [_column("load")]})
+    monkeypatch.setattr(_Results, "_read", lambda *_: np.array([900, 910], dtype=np.int32))
+    target = tmp_path / "case_linked_T.csv"
+    (tmp_path / "case_B.csv").mkdir()  # The second CSV cannot be opened for writing.
+
+    if route == "direct":
+        with pytest.raises(OSError, match="case_B.csv"):
+            opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    else:
+        with pytest.raises(opp.PostProcessFilesFailed, match="case_B.csv"):
+            _run(monkeypatch, cfg, route == "parallel")
+
+    assert pd.read_csv(target)["load"].tolist() == [900, 910]
+    before = target.read_bytes()
+    with pytest.raises(ValueError, match="collision"):
+        opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"load": [400]})}, cfg)
+    assert target.read_bytes() == before
+    (record,) = cfg["orcaflex_post_process"]["time_series"]
+    assert record["time_series"]["groups"] == [{"label": "linked_T", "data": str(target)}]
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_batch_keeps_earlier_exports_once(tmp_path, monkeypatch, parallel):
+    cfg = _cfg(tmp_path, ["case.sim"], series=[_column()])
+    opp.opp_summary.save_summary({"s": pd.DataFrame({"max": [900]})}, cfg)
+    group = cfg["time_series_settings"]["groups"][0]
+    group["Label"] = "A"
+    opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    group["Label"] = "B"
+    _run(monkeypatch, cfg, parallel)
+
+    block = cfg["orcaflex_post_process"]
+    assert [r["time_series"]["groups"][0]["label"] for r in block["time_series"]] == ["A", "B"]
+    assert block["summary"]["groups"][0]["data"] == str(tmp_path / "case_s.csv")
+    for label in ("a", "b", "S"):
+        group["Label"] = label
+        with pytest.raises(ValueError, match="collision"):
+            _run(monkeypatch, cfg, parallel)
+
+
+@pytest.mark.parametrize("kind", ["summary", "linked_statistics"])
+def test_batch_can_refresh_its_own_aggregate(tmp_path, monkeypatch, kind):
+    cfg = _cfg(tmp_path, ["case.sim"], summary=[_column()] if kind == "summary" else None,
+               linked=kind == "linked_statistics")
+    if kind == "linked_statistics":
+        cfg["linked_statistics_settings"] = {"groups": [{"Label": "s", "Columns": [_column()]}]}
+        monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+        monkeypatch.setattr(opp.opp_ls, "get_linked_statistics_from_orcaflex_run",
+                            lambda *_: {"variables": ["tension"], "values": [3]})
+    for _ in range(2):
+        _run(monkeypatch, cfg, False)
+    (group,) = cfg["orcaflex_post_process"][kind]["groups"]
+    assert pd.read_csv(group["data"])["tension"].tolist() == [3]
+
+
+def test_separate_history_groups_use_actual_paths(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, [], series=[_column()])
+    cfg["orcaflex"]["postprocess"]["time_series"]["csv_decimal"] = np.int32(2)
+    cfg["orcaflex_post_process"] = {}
+    group = cfg["time_series_settings"]["groups"][0]
+    for label, values in (("A", [100, 110]), ("B", [200, 210])):
+        group["Label"] = label
+        monkeypatch.setattr(_Results, "_read", lambda *_, v=values: np.array(v, dtype=np.int32))
+        opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+
+    with pytest.raises(ValueError, match="collision"):
+        opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    assert pd.read_csv(tmp_path / "case_A.csv")["tension"].tolist() == [100, 110]
+    assert pd.read_csv(tmp_path / "case_B.csv")["tension"].tolist() == [200, 210]
+
+
+@pytest.mark.parametrize("field", ["group", "column", "csv_decimal"])
+@pytest.mark.parametrize("invalid", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "  ",
+])
+def test_history_refuses_invalid_export_settings(tmp_path, field, invalid):
+    cfg = _cfg(tmp_path, [], series=[_column()])
+    cfg["orcaflex_post_process"] = {}
+    group = cfg["time_series_settings"]["groups"][0]
+    if field == "csv_decimal":
+        cfg.orcaflex["postprocess"]["time_series"][field] = invalid
+    else:
+        item = group if field == "group" else group["Columns"][0]
+        item["Label"] = invalid
+    with pytest.raises((ValueError, TypeError), match="label|csv_decimal"):
+        opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("invalid", [
+    [np.nan, np.nan], [None, None], [True, False], [np.bool_(False), 1],
+    np.ma.masked_all(2), [np.timedelta64(1, "s"), 2], [np.datetime64("2026-01-01")] * 2,
+    [1 + 0j, 2], ["bad", "data"],
+])
+@pytest.mark.parametrize("bad_times", [False, True])
+def test_unwritten_history_does_not_reserve_a_path(tmp_path, monkeypatch, invalid, bad_times):
+    cfg = _cfg(tmp_path, [], series=[_column()])
+    cfg["orcaflex_post_process"] = {}
+    times = np.array([0, 1], dtype=np.int32)
+    values = np.array([100, 110], dtype=np.int32)
+    reads = iter([(values, invalid) if bad_times else (invalid, times), (values, times)])
+    monkeypatch.setattr(opp.opp_ts, "get_time_series_from_orcaflex_run", lambda *_: next(reads))
+    failed = opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    assert failed["not_evaluated"][0]["column"] == "tension"
+    assert failed["time_series"]["groups"] == []
+    assert not (tmp_path / "case_ts.csv").exists()
+
+    opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    assert pd.read_csv(tmp_path / "case_ts.csv").values.tolist() == [[0, 100], [1, 110]]

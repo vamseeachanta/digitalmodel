@@ -131,7 +131,7 @@ def test_bad_grids_are_rejected(directions, offsets, message):
 
 # --------------------------------------------------------- OrcaFlex solver
 class _Type(IntEnum):
-    Vessel, Line, Winch, Link = range(4)
+    Vessel, Line, Winch, Link, StiffenerType = range(5)
 
 
 class _Status(IntEnum):
@@ -162,6 +162,8 @@ class _Line:
         if name in "XYZ":
             return {"X": 1.0, "Y": 2.0, "Z": 3.0}[name]
         sign = 1 if end == "A" else -1
+        if name == "End GZ moment":
+            return sign * getattr(self, "moment", 0.0)
         return sign * self._on_vessel[{"End GX force": 0, "End GY force": 1,
                                        "End GZ force": 2}[name]]
 
@@ -172,6 +174,7 @@ class _Line:
 
 class _Model:
     def __init__(self, *objects, error=None):
+        self.general = SimpleNamespace(UnitsSystem="SI")
         self.vessel = SimpleNamespace(Name="Ship", type=_Type.Vessel, InitialX=5.0,
                                       InitialY=6.0, InitialZ=0.5,
                                       IncludedInStatics="6 DOF")
@@ -329,3 +332,43 @@ def test_command_line_reports_failures(tmp_path, capsys):
     assert (tmp_path / "load_offset_000deg.csv").is_file()
     assert main([*run, "--offsets", "0", "400"]) == 1
     assert "FAILED 0 deg, 400 m" in capsys.readouterr().out
+
+
+def test_us_offset_refused_before_moving_ship():
+    model = _Model(_Line("L", "Ship", "Fixed", "A", (-100, 0, 0)))
+    model.general.UnitsSystem = "US"
+    with pytest.raises(ValueError, match="SI"):
+        OrcaFlexStatics(model, "Ship", API)
+
+
+@pytest.mark.parametrize("end", ["A", "B"])
+def test_global_end_couple(end):
+    a, b = ("Ship", "Fixed") if end == "A" else ("Fixed", "Ship")
+    line = _Line("L", a, b, end, (-100, 0, 0))
+    line.moment = 50
+    model = _Model(line)
+    model.vessel.InitialY = 0
+    row = run_load_offset(OrcaFlexStatics(model, "Ship", API), OffsetGrid((0,), (0,)), "Ship").rows[0]
+    assert row.yaw_moment_knm == 250  # -2(-100) + 50 kN m
+
+
+def test_attached_stiffener_refused():
+    line = _Line("L", "Ship", "Fixed", "A", (-100, 0, 0))
+    line.AttachmentType = ["sleeve"]
+    model = _Model(line, SimpleNamespace(Name="Sleeve", type=_Type.StiffenerType))
+    with pytest.raises(ValueError, match="stiffener"):
+        OrcaFlexStatics(model, "Ship", API)
+
+
+def test_invalid_profile_fails_row():
+    line = _Line("L", "Ship", "Fixed", "A", (-100, 0, 0))
+    line.RangeGraph = lambda name: SimpleNamespace(Mean=[100, math.nan, 110])
+    solver = OrcaFlexStatics(_Model(line), "Ship", API)
+    row = run_load_offset(solver, OffsetGrid((0,), (0,)), "Ship").rows[0]
+    assert row.status == "failed" and row.worst_tension_kn is None
+
+
+@pytest.mark.parametrize("directions,offsets", [("90", (0, 10)), ((True,), (0,)), ((0,), (0, True))])
+def test_malformed_grid(directions, offsets):
+    with pytest.raises(ValueError):
+        OffsetGrid(directions, offsets)

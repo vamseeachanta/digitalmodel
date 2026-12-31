@@ -37,7 +37,7 @@ class BuoysBuilder(BaseBuilder):
     )
 
     def should_generate(self) -> bool:
-        if not self.spec.is_pipeline():
+        if not self.spec.is_pipeline() or self.spec.metadata.operation == "pipeline_onbottom":
             return False
         if not self.spec.is_s_lay():
             return True

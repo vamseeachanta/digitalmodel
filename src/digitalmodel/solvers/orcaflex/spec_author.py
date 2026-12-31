@@ -162,6 +162,10 @@ class OrcaFlexIntent(BaseModel):
     pipeline_material: Optional[str] = Field(
         default=None, description="[pipeline] Line-pipe steel grade (e.g. X65)."
     )
+    pipeline_normal_stiffness: Optional[float] = Field(
+        default=None, gt=0, allow_inf_nan=False, strict=True,
+        description="[pipeline] Seabed normal stiffness (kN/m³), required for on-bottom contact."
+    )
     pipeline_segment_length: Optional[float] = Field(
         default=None, description="[pipeline] FE mesh segment length (m)."
     )
@@ -204,7 +208,7 @@ riser_wall_thickness, riser_length, riser_configuration, riser_top_position, \
 riser_bottom_position (plus name, water_depth, vessel_name).
 - `pipeline_*` -> use the pipeline fields: pipeline_outer_diameter, \
 pipeline_wall_thickness, pipeline_length, pipeline_material, \
-pipeline_segment_length (plus name, water_depth).
+pipeline_segment_length, pipeline_normal_stiffness (plus name, water_depth).
 Leave the fields of the other families null.
 
 Your job is fact extraction, not engineering invention:
@@ -345,22 +349,18 @@ def intent_to_resolver_inputs(
 
     Dispatches on the outcome's model family and builds the matching
     resolver-inputs object (mooring / riser / pipeline), copying only the
-    fields that family accepts.
+    fields that family accepts. In a riser intent, None denotes an unknown
+    measurement. Pass only stated positive dimensions and finite xyz positions
+    (metres) to RiserResolverInputs for validation.
     """
     outcome = intent.outcome
     inputs: ResolverInputs
     if outcome in RISER_OUTCOMES:
-        inputs = RiserResolverInputs(
-            name=intent.name,
-            water_depth=intent.water_depth,
-            outer_diameter=intent.riser_outer_diameter,
-            wall_thickness=intent.riser_wall_thickness,
-            length=intent.riser_length,
-            configuration=intent.riser_configuration,
-            vessel_name=intent.vessel_name,
-            top_position=intent.riser_top_position,
-            bottom_position=intent.riser_bottom_position,
-        )
+        inputs = RiserResolverInputs.model_validate({
+            key.removeprefix("riser_"): value
+            for key, value in intent.model_dump(exclude_none=True).items()
+            if key.startswith("riser_") or key in {"name", "water_depth", "vessel_name"}
+        })
     elif outcome in PIPELINE_OUTCOMES:
         inputs = PipelineResolverInputs(
             name=intent.name,
@@ -370,6 +370,9 @@ def intent_to_resolver_inputs(
             length=intent.pipeline_length,
             material=intent.pipeline_material,
             segment_length=intent.pipeline_segment_length,
+            partial_spec={"environment": {"seabed": {"stiffness": {
+                "normal": intent.pipeline_normal_stiffness
+            }}}} if intent.pipeline_normal_stiffness is not None else None,
         )
     else:  # mooring family (default)
         inputs = MooringResolverInputs(

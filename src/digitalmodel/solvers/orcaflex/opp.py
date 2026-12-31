@@ -5,6 +5,7 @@ import traceback
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from typing import Dict, List, Tuple
+from digitalmodel.common.validate import non_negative
 from digitalmodel.solvers.orcaflex.output_control import OutputController
 
 # Optional import - PathResolver may not be available in all environments
@@ -23,7 +24,9 @@ from digitalmodel.solvers.orcaflex.opp_linkedstatistics import OPPLinkedStatisti
 from digitalmodel.solvers.orcaflex.opp_range_graph import OPPRangeGraph
 from digitalmodel.solvers.orcaflex.opp_summary import OPPSummary
 from digitalmodel.solvers.orcaflex.opp_config_expansion import (
+    check_export_paths,
     expand_high_level_postprocess,
+    planned_exports,
     get_object_names_from_model,
 )
 from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
@@ -55,8 +58,13 @@ def _not_evaluated_text(step: str, columns: List[Dict]) -> str:
 
 
 def process_single_file(args: Tuple[str, int, dict]) -> Dict:
-    """Process a single simulation file and return results."""
+    """Process a simulation path, nonnegative integral index and workflow mapping.
+
+    Return the file's history record to the parent even on a partial save.
+    """
     file_name, file_index, cfg = args
+    if not non_negative("file_index", file_index).is_integer():
+        raise ValueError("file_index must be an integer")
     
     # Add filter to suppress "Error code: 19" messages in this worker
     import logging as std_logging
@@ -132,9 +140,16 @@ def process_single_file(args: Tuple[str, int, dict]) -> Dict:
         # Process time series
         if cfg["orcaflex"]["postprocess"].get("time_series", {}).get("flag", False):
             if "time_series_settings" in cfg and cfg["time_series_settings"].get("data"):
-                record = opp_ts.get_time_series_data(cfg, model_dict, file_name)
-                # #4951: returned to the parent, because a worker process
-                # changes only its own copy of the configuration.
+                # Workers have private copies. Only return this call's record,
+                # never an earlier export when validation fails before a write.
+                block = cfg.setdefault(cfg["meta"]["basename"], {})
+                start = len(block.get("time_series", []))
+                try:
+                    opp_ts.get_time_series_data(cfg, model_dict, file_name)
+                except Exception as exc:
+                    _add_error(result, f"time series: {exc}")
+                records = block.get("time_series", [])
+                record = records[start] if len(records) > start else None
                 result['time_series'] = record
                 if record and record.get("not_evaluated"):
                     _add_error(
@@ -236,6 +251,7 @@ class OrcaFlexPostProcess:
         pass
 
     def post_process_router(self, cfg):
+        """Route a workflow configuration, retaining exports under its text basename."""
 
         # #1631 D5a: this used to print and return cfg unchanged, which the
         # engine and the licensed lane both read as a successful run that
@@ -269,7 +285,7 @@ class OrcaFlexPostProcess:
 
         app_basename = cfg["meta"]["basename"]
         if post_process_data_flag:
-            cfg.update({app_basename: {}})
+            cfg.setdefault(app_basename, {})
             self.post_process(cfg)
 
         if post_process_visualization_flag:
@@ -304,17 +320,12 @@ class OrcaFlexPostProcess:
         offline. The actual expansion logic is pure (see
         ``opp_config_expansion.expand_high_level_postprocess``).
         """
-        needs_expansion = (
-            cfg.get("orcaflex", {}).get("postprocess", {}).get("summary", {}).get("flag", False)
-            or cfg.get("orcaflex", {}).get("postprocess", {}).get("RangeGraph", {}).get("flag", False)
-        )
-        if not needs_expansion:
-            return cfg
-
-        already_expanded = bool(cfg.get("summary_settings", {}).get("groups")) or bool(
-            isinstance(cfg.get("RangeGraph"), list) and cfg.get("RangeGraph")
-        )
-        if already_expanded:
+        post = cfg.get("orcaflex", {}).get("postprocess", {})
+        need_summary = (post.get("summary", {}).get("flag")
+                        and not cfg.get("summary_settings", {}).get("groups"))
+        need_range = (post.get("RangeGraph", {}).get("flag")
+                      and not (isinstance(cfg.get("RangeGraph"), list) and cfg["RangeGraph"]))
+        if not (need_summary or need_range):
             return cfg
 
         if object_names is None:
@@ -367,12 +378,6 @@ class OrcaFlexPostProcess:
         opp_summary.save_summary(aggregated['summary'], cfg)
         opp_ls.save_linked_statistics(aggregated['linked_statistics'], cfg)
 
-        if aggregated['time_series']:
-            # #4951: set, not appended, so parallel and sequential runs leave
-            # the same record.
-            basename = cfg["meta"]["basename"]
-            cfg.setdefault(basename, {})["time_series"] = aggregated['time_series']
-
         # Store for later use
         self.RangeAllFiles = aggregated['RangeAllFiles']
         self.HistogramAllFiles = aggregated['histogram_all_files']
@@ -407,8 +412,12 @@ class OrcaFlexPostProcess:
                 logging.error(f"Failed to write error report: {str(e)}")
 
     def post_process(self, cfg):
-        """Process multiple simulation files with smart parallel processing."""
-        
+        """Process the configured simulation paths and labelled export groups.
+
+        Check the entire batch against the recorded CSV paths before any worker
+        can write, even if the collision is with the last simulation.
+        """
+        check_export_paths(cfg, planned_exports(cfg))
         # Initialize output controller
         output_controller = OutputController.from_config(cfg)
         start_time = time.time()
@@ -525,7 +534,12 @@ class OrcaFlexPostProcess:
                 
         # Aggregate results
         aggregated = aggregate_results(results, cfg)
-        
+        # Sequential saves already append to cfg. Workers append to private
+        # copies, so only the parallel path needs to collect their records.
+        if aggregated["time_series"]:
+            block = cfg.setdefault(cfg["meta"]["basename"], {})
+            block.setdefault("time_series", []).extend(aggregated["time_series"])
+
         self._save_aggregated(aggregated, load_matrix, cfg)
         
         # Finish output control

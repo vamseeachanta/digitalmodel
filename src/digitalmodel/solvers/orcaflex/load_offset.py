@@ -32,6 +32,8 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any, Protocol
 
+from digitalmodel.common.validate import finite_values
+
 __all__ = [
     "CaseRow", "CatenaryStatics", "LineLoad", "LoadOffsetResult", "OffsetGrid",
     "OrcaFlexStatics", "StaticsFailed", "run_load_offset", "write_case_models",
@@ -59,6 +61,7 @@ class LineLoad:
     point: Vector
     force: Vector
     max_tension: float
+    moment_z: float = 0.0  # Global end couple on the vessel (kN m)
 
 
 class StaticsSolver(Protocol):
@@ -79,10 +82,13 @@ class OffsetGrid:
 
     def __post_init__(self) -> None:
         for name in ("directions", "offsets"):
-            values = tuple(float(v) for v in getattr(self, name))
-            if not values or not all(math.isfinite(v) for v in values):
-                raise ValueError(f"{name} must be finite and not empty")
-            object.__setattr__(self, name, values)
+            raw = getattr(self, name)
+            if isinstance(raw, (str, bytes)) or not isinstance(raw, Iterable):
+                raise ValueError(f"{name} requires a sequence of numbers")
+            values = finite_values(name, tuple(raw))
+            if values.ndim != 1 or not values.size:
+                raise ValueError(f"{name} must be one-dimensional and not empty")
+            object.__setattr__(self, name, tuple(values.tolist()))
         if len({d % 360.0 for d in self.directions}) != len(self.directions):
             raise ValueError("directions must not repeat")
         if self.offsets[0] != 0.0 or list(self.offsets) != sorted(set(self.offsets)):
@@ -202,7 +208,7 @@ def _checked(loads: Sequence[LineLoad]) -> Sequence[LineLoad]:
     if not loads:
         raise ValueError("no line is connected to the vessel")
     for load in loads:
-        if not all(map(math.isfinite, (*load.point, *load.force, load.max_tension))):
+        if not all(map(math.isfinite, (*load.point, *load.force, load.max_tension, load.moment_z))):
             raise StaticsFailed(f"line {load.line!r} has a result that is not a number")
     return loads
 
@@ -213,6 +219,7 @@ def _summarise(
     fx, fy, fz = (math.fsum(load.force[i] for load in loads) for i in range(3))
     yaw = math.fsum(
         (load.point[0] - x) * load.force[1] - (load.point[1] - y) * load.force[0]
+        + load.moment_z
         for load in loads
     )
     cosine, sine = math.cos(math.radians(direction)), math.sin(math.radians(direction))
@@ -286,6 +293,8 @@ class OrcaFlexStatics:
     """
 
     def __init__(self, model: Any, vessel: str, api: Any, hosts: Iterable[str] | None = None):
+        if model.general.UnitsSystem != "SI":
+            raise ValueError("load offsets require SI model units (m, kN)")
         self._model, self._api = model, api
         self._vessel = model[vessel]
         hosts = {name.casefold() for name in (hosts or (vessel,))}
@@ -300,6 +309,12 @@ class OrcaFlexStatics:
                 f"no line is connected to {sorted(hosts)}; name the turret or buoy "
                 "that holds the lines in hosts"
             )
+        # Protected-line results alone omit the stiffener reaction.
+        stiffeners = {obj.Name.casefold() for obj in objects
+                      if obj.type == api.ObjectType.StiffenerType}
+        if stiffeners and any(name.casefold() in stiffeners
+                              for line, _ in self._ends for name in line.AttachmentType):
+            raise ValueError("attached stiffeners require combined end loads")
         others = [
             obj.Name for obj in objects if obj.type in (api.ObjectType.Winch, api.ObjectType.Link)
             and any(str(c).casefold() in hosts for c in obj.Connection)
@@ -327,6 +342,9 @@ class OrcaFlexStatics:
         for line, end in self._ends:
             at, sign = (
                 (self._api.oeEndA, 1.0) if end == "A" else (self._api.oeEndB, -1.0))
+            profile = line.RangeGraph("Effective tension").Mean
+            if not len(profile) or not all(map(math.isfinite, profile)):
+                raise StaticsFailed(f"line {line.Name!r} has invalid effective tension")
             loads.append(LineLoad(
                 line=line.Name,
                 point=tuple(float(line.StaticResult(n, at)) for n in ("X", "Y", "Z")),
@@ -334,7 +352,8 @@ class OrcaFlexStatics:
                     sign * float(line.StaticResult(f"End G{axis} force", at))
                     for axis in "XYZ"
                 ),
-                max_tension=float(max(line.RangeGraph("Effective tension").Mean)),
+                moment_z=sign * float(line.StaticResult("End GZ moment", at)),
+                max_tension=float(max(profile)),
             ))
         return loads
 

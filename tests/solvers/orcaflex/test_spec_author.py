@@ -326,7 +326,9 @@ def test_author_spec_produces_riser_spec() -> None:
 
 
 def test_riser_static_outcome_drives_single_stage() -> None:
-    intent = OrcaFlexIntent(outcome=Outcome.RISER_STATIC)
+    intent = OrcaFlexIntent(outcome=Outcome.RISER_STATIC, riser_length=None)
+    _, inputs = intent_to_resolver_inputs(intent)
+    assert "length" not in inputs.model_fields_set
     result = author_spec(ProjectBundle(), "riser config", author=StubAuthor(intent))
     assert result.spec.riser is not None
     assert result.spec.simulation.stages == [10]
@@ -385,7 +387,7 @@ def test_author_spec_produces_pipeline_spec() -> None:
 
 
 def test_pipeline_onbottom_outcome_drives_single_stage() -> None:
-    intent = OrcaFlexIntent(outcome=Outcome.PIPELINE_ONBOTTOM)
+    intent = OrcaFlexIntent(outcome=Outcome.PIPELINE_ONBOTTOM, pipeline_normal_stiffness=100)
     result = author_spec(ProjectBundle(), "stability", author=StubAuthor(intent))
     assert result.spec.pipeline is not None
     assert result.spec.simulation.stages == [10]
