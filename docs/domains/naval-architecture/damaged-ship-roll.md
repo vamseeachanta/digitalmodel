@@ -3,8 +3,8 @@
 **Supply the damaged GZ curve if floodwater can offset the restoring arm
 outside the verified GM range.** A compatible curve gives a steady peak of
 **5.301°** about a 5° mean heel, exceeding a 5.2° limit by **0.101°**.
-The earlier GM-only screen returned 0.325°. The revised screen refuses
-that case. With GZ it reports the 0.301° peak reached from rest and warns
+The first published screen (revision 1, GM only) returned 0.301° and called
+it linear-valid. The revised screen refuses that case. With GZ it reports the 0.301° peak reached from rest and warns
 that a larger response may coexist.
 
 With a GZ table the screen uses the integrated peak for every forced case.
