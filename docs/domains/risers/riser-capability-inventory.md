@@ -45,7 +45,7 @@ Table 1. Capability status by riser type.
 - Example inputs: `examples/workflows/riser-worked-configurations/landing-string-2000m.yml`
 - Public solver examples: none
 - Input databases: riser_stackup, rig_riser_interface
-- Not established: Riser frame J0, not computed: bending_moment_nm (axial string screen; bending is not modelled); von_mises_utilisation (factor api-std-2rd.design-case-factor.extreme not supplied; no citation getter holds it); combined_utilisation (no strength check computed: factor api-std-2rd.design-case-factor.extreme not supplied; no citation getter holds it); angle_deg (axial string screen; no lateral model); clearance_m (no clearance model for the landing string); wave_fatigue_damage (wave fatigue: no landing-string or open-water riser wave fatigue module); viv_fatigue_damage (VIV fatigue: no landing-string VIV module).
+- Not established: Riser frame J0, not computed: bending_moment_nm (axial string screen; bending is not modelled); von_mises_utilisation (factor api-std-2rd.design-case-factor.operating not supplied; no citation getter holds it); combined_utilisation (no strength check computed: factor api-std-2rd.design-case-factor.operating not supplied; no citation getter holds it); angle_deg (axial string screen; no lateral model); clearance_m (no clearance model for the landing string); wave_fatigue_damage (wave fatigue: no landing-string or open-water riser wave fatigue module); viv_fatigue_damage (VIV fatigue: no landing-string VIV module).
 
 ### Top-tensioned riser
 
@@ -54,7 +54,7 @@ Table 1. Capability status by riser type.
 - Example inputs: `examples/workflows/riser-worked-configurations/ttr-1500m.yml`<br>`examples/workflows/riser-screening/input.yml`<br>`examples/workflows/api-rp-2rd-riser/input.yml`<br>`examples/riser_input/riser_ttr.yml`
 - Public solver examples: none
 - Input databases: config_catalog, material_sn_scf_dff
-- Not established: Riser frame J0, not computed: von_mises_utilisation (factor api-std-2rd.design-case-factor.extreme not supplied; no citation getter holds it); clearance_m (keel-joint and well-bay clearance are not modelled); wave_fatigue_damage (wave fatigue: no TTR wave fatigue module); viv_fatigue_damage (VIV fatigue: digitalmodel.viv_screening exists; adapter not wired at the J0 static tier).
+- Not established: Riser frame J0, not computed: von_mises_utilisation (factor api-std-2rd.design-case-factor.operating not supplied; no citation getter holds it); clearance_m (keel-joint and well-bay clearance are not modelled); wave_fatigue_damage (wave fatigue: no TTR wave fatigue module); viv_fatigue_damage (VIV fatigue: digitalmodel.viv_screening exists; adapter not wired at the J0 static tier).
 
 ### Steel catenary riser
 
@@ -63,7 +63,7 @@ Table 1. Capability status by riser type.
 - Example inputs: `examples/workflows/riser-worked-configurations/scr-1500m-10in.yml`<br>`examples/workflows/riser-configuration-screen/scr.yml`<br>`examples/workflows/catenary/input.yml`<br>`examples/workflows/riser-fatigue/input.yml`<br>`examples/riser_input/riser_scr.yml`
 - Public solver examples: `docs/domains/orcaflex/examples/modular/A05/A05 Catenary with semisub/master.yml`<br>`docs/domains/orcaflex/examples/modular/A05/A05 Catenary with spar/master.yml`
 - Input databases: config_catalog, material_sn_scf_dff, line_pipe, soil_stiffness
-- Not established: Dynamic response, touchdown soil interaction and compliance with a named code edition are not established by the static screen. Riser frame J0, not computed: von_mises_utilisation (factor api-std-2rd.design-case-factor.extreme not supplied; no citation getter holds it); clearance_m (a simple catenary has no hog bend); wave_fatigue_damage (wave fatigue: digitalmodel.riser_fatigue.touchdown exists; adapter not wired at the J0 static tier); viv_fatigue_damage (VIV fatigue: digitalmodel.viv_screening exists; adapter not wired at the J0 static tier).
+- Not established: Dynamic response, touchdown soil interaction and compliance with a named code edition are not established by the static screen. Riser frame J0, not computed: von_mises_utilisation (factor api-std-2rd.design-case-factor.operating not supplied; no citation getter holds it); clearance_m (a simple catenary has no hog bend); wave_fatigue_damage (wave fatigue: digitalmodel.riser_fatigue.touchdown exists; adapter not wired at the J0 static tier); viv_fatigue_damage (VIV fatigue: digitalmodel.viv_screening exists; adapter not wired at the J0 static tier).
 
 ### Steel lazy-wave riser
 
@@ -72,7 +72,7 @@ Table 1. Capability status by riser type.
 - Example inputs: `examples/workflows/riser-worked-configurations/slwr-2000m-10in.yml`<br>`examples/workflows/riser-configuration-screen/slwr.yml`<br>`examples/riser_input/riser_slwr.yml`
 - Public solver examples: `docs/domains/orcaflex/examples/modular/A05/A05 Lazy wave with FPSO/master.yml`
 - Input databases: config_catalog, material_sn_scf_dff, line_pipe
-- Not established: Dynamic response, buoyancy-module catalogue selection and touchdown fatigue are not established by the static screen. Riser frame J0, not computed: von_mises_utilisation (factor api-std-2rd.design-case-factor.extreme not supplied; no citation getter holds it); wave_fatigue_damage (wave fatigue: digitalmodel.riser_fatigue.touchdown exists; adapter not wired at the J0 static tier); viv_fatigue_damage (VIV fatigue: digitalmodel.viv_screening exists; adapter not wired at the J0 static tier).
+- Not established: Dynamic response, buoyancy-module catalogue selection and touchdown fatigue are not established by the static screen. Riser frame J0, not computed: von_mises_utilisation (factor api-std-2rd.design-case-factor.operating not supplied; no citation getter holds it); wave_fatigue_damage (wave fatigue: digitalmodel.riser_fatigue.touchdown exists; adapter not wired at the J0 static tier); viv_fatigue_damage (VIV fatigue: digitalmodel.viv_screening exists; adapter not wired at the J0 static tier).
 
 ### Flexible riser
 

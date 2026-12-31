@@ -28,7 +28,7 @@ HEADER = """\
 # Riser capability inventory. GENERATED: do not edit by hand.
 #
 # Rebuild with `PYTHONPATH=src python -m digitalmodel.riser_frame.inventory --write`;
-# tests/riser_frame/test_inventory_drift.py fails when this file or
+# tests/riser_frame/test_riser_frame.py (the drift tests) fails when this file or
 # docs/domains/risers/riser-capability-inventory.md drifts from the code.
 # Riser types, status, modules, tests, example inputs and the frame block come from
 # src/digitalmodel/riser_frame/runner.py and a run of the frame. Status vocabulary:
@@ -70,7 +70,10 @@ def generate(current: dict | None = None) -> dict:
         gaps = {}
         for f in FIELDS:
             if f not in computed:
-                ran = [r for r in own if r.station != "all" and f in r.reasons] or [r for r in own if f in r.reasons]
+                # Prefer the operating rows' reason: it is the type's own gap, not one of a load case.
+                ran = ([r for r in operating if r.station != "all" and f in r.reasons]
+                       or [r for r in own if r.station != "all" and f in r.reasons]
+                       or [r for r in own if f in r.reasons])
                 gaps[f] = sorted({r.reasons[f] for r in ran})[0]
         generated_gap = MARK + " " + "; ".join(f"{f} ({why})" for f, why in gaps.items()) + "."
         kept = before and RANK.get(before.get("status"), -1) >= RANK[status]

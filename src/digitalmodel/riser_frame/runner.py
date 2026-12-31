@@ -7,6 +7,9 @@
 An adapter that raises ``NotImplementedError`` (an event its solver does not
 model) or ``ValueError`` (the solver refused the input) gives one row in which
 every field is not computed with that reason; the run never stops on one type.
+A case that names a current (extreme, survival) also gives that gap row when no
+station of the adapter applied it: the frame never copies an operating result
+into a case whose loads the solver did not take. No adapter applies waves.
 """
 from __future__ import annotations
 
@@ -15,6 +18,8 @@ import sys
 from dataclasses import dataclass
 from typing import Callable, Iterable, Mapping
 
+from digitalmodel.common import validate
+from digitalmodel.drilling_riser.riser_response import SMALL_ANGLE_LIMIT_DEG
 from digitalmodel.riser_frame import adapters
 from digitalmodel.riser_frame.load_cases import ROOT, catalogue, check_factors, sea_state
 from digitalmodel.riser_frame.result_table import ADAPTER_FIELDS, FIELDS, NOT_COMPUTED, ResultRow, make_row
@@ -78,6 +83,13 @@ def _gap_row(kind: RiserType, ctx, reason: str) -> ResultRow:
                     reasons={name: reason for name in ADAPTER_FIELDS}, adapter=kind.adapter.__name__)
 
 
+def environment_not_applied(kind: RiserType, ctx) -> str:
+    """Reason of the gap row of a case whose current the adapter's solver does not take."""
+    speed = validate.non_negative("load-case current", ctx.current_m_s)
+    return (f"{kind.adapter.__name__} does not apply the {ctx.load_case} environment (current {speed:g} m/s); "
+            "no result is given for loads that were not applied")
+
+
 def run(types: Iterable[str] | None = None, load_cases: Iterable[str] | None = None,
         site: str | None = None, factors: Mapping[str, float] | None = None) -> list[ResultRow]:
     """Return the result rows for the selected types and load cases (default: all)."""
@@ -100,6 +112,9 @@ def run(types: Iterable[str] | None = None, load_cases: Iterable[str] | None = N
                 continue
             except ValueError as exc:
                 rows.append(_gap_row(kind, ctx, f"solver refused the input: {exc}"))
+                continue
+            if ctx.current_m_s is not None and not any(s["environment_applied"] for s in stations):
+                rows.append(_gap_row(kind, ctx, environment_not_applied(kind, ctx)))
                 continue
             for s in stations:
                 rows.append(make_row(riser_type=kind.id, load_case=ctx.load_case, site=ctx.site,
@@ -152,6 +167,12 @@ def render(rows: list[ResultRow]) -> str:
              "or in none (no). A field that is not computed carries its reason in the row; it is never zero "
              "and never a pass. No factor values are supplied for this page, so every von Mises utilisation "
              "is not computed (no citation getter holds the API STD 2RD design case factors).", "",
+             "No adapter applies waves: the Hs and Tp of each load case are computed but no static solver "
+             "takes them. Only the drilling riser and the hybrid tower take the load-case current; every other "
+             "type gives one not-computed row for the extreme and survival cases, never a copy of its "
+             f"operating row. A drilling row beyond the {SMALL_ANGLE_LIMIT_DEG:g} deg small-angle limit of its "
+             "linear beam-column "
+             "gives tension only.", "",
              "| Riser type | " + " | ".join(SHORT[f] for f in FIELDS) + " | Static status | Status |",
              "| --- |" + " --- |" * (len(FIELDS) + 2)]
     for kind, cells in grid.items():
@@ -172,7 +193,7 @@ def render(rows: list[ResultRow]) -> str:
                      f"{_fmt(v.get('combined_utilisation'))} | {r.static_status} |")
     lines += ["", "Table 2. Operating rows; '-' is not computed (reasons in the row). Ratios use the limits "
               "held in each worked configuration, which are assumed values, not code values.", "",
-              "## Rows not computed by event", ""]
+              "## Rows not computed (event not modelled or environment not applied)", ""]
     for r in (r for r in rows if r.station == "all"):
         lines.append(f"- {names[r.riser_type]}, {r.load_case}: {r.reasons['tension_n']}")
     lines += ["", "## Reproduce", "", "```bash", "PYTHONPATH=src python -m digitalmodel.riser_frame.runner --check",

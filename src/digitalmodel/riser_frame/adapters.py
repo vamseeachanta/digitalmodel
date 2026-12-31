@@ -20,6 +20,7 @@ from dataclasses import replace
 import numpy as np
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.riser import api_2rd_pipe_checks as rd
 from digitalmodel.riser_frame.load_cases import ROOT, SeaState, design_case_factor_id
 
@@ -130,10 +131,19 @@ def drilling(ctx: SeaState, factors: dict, name: str = "drilling-1524m.yml") -> 
     offset = max(v["offset_fractions"]) * v["water_depth_m"]
     r = solve_static_response(length_m=length, top_offset_m=offset, tension_n=top_n, ei_nm2=section["ei_nm2"],
                               current_load_n_per_m=load, bottom_tension_n=bottom_n)
-    notes = (f"offset {offset:g} m ({max(v['offset_fractions']):g} of depth); current {speed:g} m/s uniform",)
+    notes = (f"offset {offset:g} m ({max(v['offset_fractions']):g} of depth); current {speed:g} m/s uniform",
+             *r.notes)
+    invalid = (f"linear beam-column beyond its small-angle limit {r.small_angle_limit_deg:g} deg "
+               "(drilling_riser.riser_response); the lateral response is not valid") if r.small_angle_exceeded else ""
 
     def at(z, tension, moment, angle):
-        values, reasons = {"tension_n": tension, "bending_moment_nm": moment}, {}
+        values, reasons = {"tension_n": tension}, {}
+        if invalid:
+            reasons.update(bending_moment_nm=invalid, von_mises_pa=invalid, von_mises_utilisation=invalid,
+                           angle_deg=invalid)
+            reasons["clearance_m"] = "no clearance model in the drilling static tier"
+            return values, _fatigue("drilling", reasons)
+        values["bending_moment_nm"] = moment
         depth = v["water_depth_m"] - z
         vm = steel_von_mises(od, wall, tension, moment, v["mud_density_kg_m3"] * g * depth,
                              v["seawater_density_kg_m3"] * g * depth)
@@ -154,7 +164,7 @@ def drilling(ctx: SeaState, factors: dict, name: str = "drilling-1524m.yml") -> 
     for label, z, tension, moment, angle in rows:
         values, reasons = at(z, tension, moment, angle)
         checks = {}
-        if angle is not None:
+        if angle is not None and not invalid:
             checks["flex_joint_mean_angle"] = angle / v["flexjoint_mean_limit_deg"]
         out.append(_station(label, values, reasons, checks, ("von_mises",), applied, notes))
     return out
@@ -242,18 +252,17 @@ def _configuration_screen(kind: str, ctx: SeaState, factors: dict, name: str) ->
     _event_not_modelled(kind.upper(), ctx)
     settings = config(name)["riser_configuration_screen"]
     selected = screen(settings)["ranked_candidates"][0]
-    rows = selected["offset_results"]
-    if ctx.category == "operating":
-        rows = [row for row in rows if row["offset_m"] == 0]
-        basis = "zero offset"
-    else:
-        basis = "envelope of the declared offsets"
+    # The screen takes no current; the runner gives the extreme and survival cases a gap row, so
+    # only the zero-offset (operating) rows are read here.
+    rows = [row for row in selected["offset_results"] if row["offset_m"] == 0]
+    basis = "zero offset"
     pipe, limits = settings["pipe"], settings["constraints"]
     ei = pipe["youngs_modulus_pa"] * math.pi / 64 * (pipe["outer_diameter_m"]**4
                                                      - (pipe["outer_diameter_m"] - 2 * pipe["wall_thickness_m"])**4)
     top = max(rows, key=lambda row: row["top_tension_n"])
     touch = max(rows, key=lambda row: row["touchdown_curvature_per_m"])
-    worst = max(rows, key=lambda row: row["static_von_mises_utilisation"])
+    configuration = {**settings, **selected["configuration"]}
+    worst_vm = max(_line_von_mises(pipe, configuration, row) for row in rows)
     notes = (f"{basis}; the screen applies one hang-off pressure pair to the whole line",)
     gap = "the screen reports von Mises only as the line maximum (station 'line maximum')"
     hang = _station("hang-off", {"tension_n": top["top_tension_n"], "angle_deg": top["top_angle_deg"]},
@@ -272,14 +281,48 @@ def _configuration_screen(kind: str, ctx: SeaState, factors: dict, name: str) ->
     values, reasons = {}, {"tension_n": "line-maximum station carries stress only",
                            "bending_moment_nm": "line-maximum station carries stress only",
                            "angle_deg": "line-maximum station carries stress only"}
-    von_mises_utilisation(worst["static_von_mises_utilisation"] * pipe["yield_strength_pa"],
-                          pipe["yield_strength_pa"], ctx, factors, values, reasons)
-    if worst["hog_clearance_m"] is None:
+    von_mises_utilisation(worst_vm, pipe["yield_strength_pa"], ctx, factors, values, reasons)
+    if all(row["hog_clearance_m"] is None for row in rows):
         reasons["clearance_m"] = "a simple catenary has no hog bend"
     else:
-        values["clearance_m"] = min(row["hog_clearance_m"] for row in rows)
-    line = _station("line maximum", values, _fatigue(kind, reasons), {}, ("von_mises",), False, notes)
+        values["clearance_m"] = min(row["hog_clearance_m"] for row in rows if row["hog_clearance_m"] is not None)
+    line = _station("line maximum", values, _fatigue(kind, reasons), {}, ("von_mises",), False,
+                    notes + ("von Mises: API RP 2RD three-term stress (steel_von_mises) at each sampled point of "
+                             "the screen shape, from its tension and curvature w H / T^2",))
     return [hang, tdp, line]
+
+
+def _line_von_mises(pipe: dict, configuration: dict, row: dict) -> float:
+    """Largest API RP 2RD von Mises stress (Pa) over the sampled points of one screen shape.
+
+    Tension and curvature at each point follow
+    ``riser_configuration_screen.workflow._utilisation``: vertical force
+    ``V - w s`` (plus buoyancy over the buoyed length), effective tension
+    ``hypot(H, V(s))``, curvature ``|w_local| H / T^2``. Stress uses
+    :func:`steel_von_mises` (radial, hoop and mid-wall axial with the true wall
+    tension) at the hang-off pressure pair the screen applies to the whole line.
+    """
+    od = validate.positive("pipe outer_diameter_m", pipe["outer_diameter_m"])
+    t = validate.in_range("pipe wall_thickness_m", pipe["wall_thickness_m"], 0.0, od / 2,
+                          low_inclusive=False, high_inclusive=False)
+    p_i = validate.non_negative("pipe internal_pressure_pa", pipe["internal_pressure_pa"])
+    p_o = validate.non_negative("pipe external_pressure_pa", pipe["external_pressure_pa"])
+    ei = validate.positive("pipe youngs_modulus_pa", pipe["youngs_modulus_pa"]) * math.pi / 64 * (
+        od**4 - (od - 2 * t)**4)
+    horizontal = validate.positive("horizontal_tension_n", row["horizontal_tension_n"])
+    top = validate.positive("top_tension_n", row["top_tension_n"])
+    weight = validate.finite("submerged_weight_n_m", configuration["submerged_weight_n_m"])
+    vertical = math.sqrt(max(0.0, top**2 - horizontal**2))
+    start, length = row["buoyed_start_m"], row["buoyed_length_m"]
+    factor = validate.finite("buoyancy_factor", configuration["buoyancy_factor"]) if start is not None else 0.0
+    worst = 0.0
+    for arc, _, _ in row["shape"]:
+        arc = validate.non_negative("shape arc length", arc)
+        buoyed = 0.0 if start is None else min(length, max(0.0, arc - start))
+        tension = math.hypot(horizontal, vertical - weight * arc + weight * factor * buoyed)
+        local = weight * (1 - factor) if start is not None and start < arc < start + length else weight
+        worst = max(worst, steel_von_mises(od, t, tension, ei * abs(local) * horizontal / tension**2, p_i, p_o))
+    return worst
 
 
 def scr(ctx: SeaState, factors: dict) -> list[dict]:

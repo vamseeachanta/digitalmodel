@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.riser_frame import inventory, load_cases, runner
@@ -144,7 +145,8 @@ def test_catenary_screens_match_committed_results(rows, kind, case_id):
     assert one(rows, kind, "operating", "touchdown").values["tension_n"] == pytest.approx(
         ref["touchdown_effective_tension_n"], rel=1e-5)
     line = one(rows, kind, "operating", "line maximum")
-    assert line.values["von_mises_pa"] / 448e6 == pytest.approx(ref["static_von_mises_utilisation"], rel=1e-5)
+    # The frame uses the API RP 2RD three-term stress, about 3 % above the screen's thin-wall two-term value.
+    assert line.values["von_mises_pa"] > 448e6 * ref["static_von_mises_utilisation"] * 1.03
 
 
 def test_tower_buoy_and_jumper_match_committed_results(rows):
@@ -168,6 +170,129 @@ def test_tower_buoy_and_jumper_match_committed_results(rows):
             ref["scr_n"], rel=1e-5)
 
 
+# --- review round 2: no result for loads not applied; solver validity; API stress basis --------------
+FACTORS = {f"api-std-2rd.design-case-factor.{c}": f for c, f in
+           (("operating", 1.0), ("extreme", 1.2), ("survival", 1.5), ("accidental", 1.5))}  # test inputs only
+
+
+@pytest.fixture(scope="module")
+def factored():
+    return runner.run(factors=FACTORS)
+
+
+@pytest.mark.parametrize("kind", ["completion_workover", "ttr", "scr", "slwr", "flexible", "buoyancy_supported",
+                                  "umbilical_cable", "jumper"])
+@pytest.mark.parametrize("case", ["extreme", "survival"])
+def test_a_case_whose_current_is_not_applied_gives_a_gap_row(factored, kind, case):
+    (row,) = [r for r in factored if r.riser_type == kind and r.load_case == case]
+    assert row.station == "all" and row.static_status == NOT_COMPUTED
+    assert "von_mises_utilisation" not in row.values and "tension_n" not in row.values
+    assert f"does not apply the {case} environment" in row.reasons["von_mises_utilisation"]
+
+
+def test_only_solvers_that_take_the_current_give_extreme_and_survival_results(factored):
+    for r in factored:
+        if r.load_case in ("extreme", "survival") and r.station != "all":
+            assert r.riser_type in ("drilling", "hybrid_tower_slor") and r.environment_applied
+
+
+def test_unapplied_environment_reason_refuses_a_bad_current():
+    kind = runner.TYPES[runner.TYPE_IDS.index("ttr")]
+    base = load_cases.sea_state("extreme", "gom-west-central-deepwater")
+    from dataclasses import replace
+
+    assert "1.91 m/s" in runner.environment_not_applied(kind, base)
+    for bad in (float("nan"), -1.0, True):
+        with pytest.raises((ValueError, TypeError)):
+            runner.environment_not_applied(kind, replace(base, current_m_s=bad))
+
+
+@pytest.mark.parametrize("case", ["extreme", "survival"])
+def test_drilling_beyond_the_small_angle_limit_gives_tension_only(factored, case):
+    from digitalmodel.drilling_riser.riser_response import SMALL_ANGLE_LIMIT_DEG
+
+    for r in (r for r in factored if r.riser_type == "drilling" and r.load_case == case):
+        assert set(r.values) == {"tension_n"}, r.station
+        for name in ("angle_deg", "bending_moment_nm", "von_mises_pa"):
+            assert f"small-angle limit {SMALL_ANGLE_LIMIT_DEG:g} deg" in r.reasons[name]
+        assert any("the linear model is not valid there" in n for n in r.notes)
+        assert r.static_status == NOT_COMPUTED
+
+
+def test_drilling_operating_inside_the_limit_keeps_its_angles(factored):
+    lower = one(factored, "drilling", "operating", "lower flex joint")
+    assert lower.values["angle_deg"] < 10 and lower.static_status == "fail"
+    assert not any("small-angle" in n for n in lower.notes)
+
+
+def _three_term(od, t, te, moment, p_i, p_o):
+    di = od - 2 * t
+    a_i, a_o = math.pi / 4 * di**2, math.pi / 4 * od**2
+    area, inertia = a_o - a_i, math.pi / 64 * (od**4 - di**4)
+    s_a = (te + p_i * a_i - p_o * a_o) / area + abs(moment) * (od - t) / (2 * inertia)
+    s_h = (p_i - p_o) * od / (2 * t) - p_i
+    s_r = -(p_o * od + p_i * di) / (od + di)
+    return math.sqrt(((s_a - s_h) ** 2 + (s_h - s_r) ** 2 + (s_r - s_a) ** 2) / 2)
+
+
+@pytest.mark.parametrize("kind, name, mpa", [("scr", "scr-1500m-10in.yml", 178.20),
+                                             ("slwr", "slwr-2000m-10in.yml", 176.58)])
+def test_catenary_line_maximum_is_the_api_three_term_stress_at_the_hang_off(factored, kind, name, mpa):
+    """Hang-off governs: T and H of the screen, curvature w H / T^2, 20 MPa inside, 0 outside."""
+    from digitalmodel.riser_configuration_screen.workflow import screen
+    from digitalmodel.riser_frame import adapters
+
+    settings = adapters.config(name)["riser_configuration_screen"]
+    selected = screen(settings)["ranked_candidates"][0]
+    assert selected["feasible"]
+    row = next(r for r in selected["offset_results"] if r["offset_m"] == 0)
+    pipe, w = settings["pipe"], {**settings, **selected["configuration"]}["submerged_weight_n_m"]
+    od, t, top, h = pipe["outer_diameter_m"], pipe["wall_thickness_m"], row["top_tension_n"], row["horizontal_tension_n"]
+    ei = pipe["youngs_modulus_pa"] * math.pi / 64 * (od**4 - (od - 2 * t) ** 4)
+    hand = _three_term(od, t, top, ei * w * h / top**2, pipe["internal_pressure_pa"], pipe["external_pressure_pa"])
+    line = one(factored, kind, "operating", "line maximum")
+    assert line.values["von_mises_pa"] == pytest.approx(hand, rel=1e-9)
+    assert line.values["von_mises_pa"] / 1e6 == pytest.approx(mpa, abs=0.005)
+    assert line.values["von_mises_utilisation"] == pytest.approx(hand / (2 / 3 * pipe["yield_strength_pa"]), rel=1e-9)
+
+
+@pytest.mark.parametrize("field, bad", [("wall_thickness_m", float("nan")), ("wall_thickness_m", True),
+                                        ("internal_pressure_pa", None), ("internal_pressure_pa", -1.0),
+                                        ("outer_diameter_m", np.timedelta64(1, "s")),
+                                        ("youngs_modulus_pa", complex(2e11, 0)), ("wall_thickness_m", "0.02"),
+                                        ("wall_thickness_m", 0.2)])
+def test_line_von_mises_refuses_bad_pipe_inputs(field, bad):
+    from digitalmodel.riser_frame import adapters
+
+    settings, row, conf = _scr_row()
+    with pytest.raises((ValueError, TypeError)):
+        adapters._line_von_mises({**settings["pipe"], field: bad}, conf, row)
+
+
+def test_line_von_mises_takes_numpy_scalars_and_refuses_a_missing_field():
+    from digitalmodel.riser_frame import adapters
+
+    settings, row, conf = _scr_row()
+    pipe = settings["pipe"]
+    base = adapters._line_von_mises(pipe, conf, row)
+    as_numpy = {**pipe, "internal_pressure_pa": np.int32(20_000_000), "wall_thickness_m": np.float64(0.021438)}
+    assert adapters._line_von_mises(as_numpy, conf, row) == pytest.approx(base, rel=1e-12)
+    with pytest.raises(KeyError):
+        adapters._line_von_mises({k: v for k, v in pipe.items() if k != "external_pressure_pa"}, conf, row)
+    with pytest.raises(ValueError):
+        adapters._line_von_mises(pipe, conf, {**row, "top_tension_n": float("nan")})
+
+
+def _scr_row():
+    from digitalmodel.riser_configuration_screen.workflow import screen
+    from digitalmodel.riser_frame import adapters
+
+    settings = adapters.config("scr-1500m-10in.yml")["riser_configuration_screen"]
+    selected = screen(settings)["ranked_candidates"][0]
+    row = next(r for r in selected["offset_results"] if r["offset_m"] == 0)
+    return settings, row, {**settings, **selected["configuration"]}
+
+
 # --- metocean -------------------------------------------------------------------------------------
 def test_sea_states_come_from_the_held_rows():
     region = next(r for r in json.loads((ROOT / "data/regional_metocean/data.json").read_text())["regions"]
@@ -183,11 +308,12 @@ def test_sea_states_come_from_the_held_rows():
     assert load_cases.hs_at_non_exceedance(record, 0.9) == pytest.approx((1 + 5 / 6, 7.0))
 
 
-def test_current_changes_the_drilling_row(rows):
-    operating = one(rows, "drilling", "operating", "lower flex joint")
-    extreme = one(rows, "drilling", "extreme", "lower flex joint")
+def test_current_changes_the_hybrid_tower_row(rows):
+    operating = one(rows, "hybrid_tower_slor", "operating", "gooseneck")
+    extreme = one(rows, "hybrid_tower_slor", "extreme", "gooseneck")
     assert extreme.environment_applied and not operating.environment_applied
     assert extreme.values["angle_deg"] > operating.values["angle_deg"]
+    assert one(rows, "drilling", "extreme", "lower flex joint").environment_applied
 
 
 # --- refusal of bad inputs ------------------------------------------------------------------------
