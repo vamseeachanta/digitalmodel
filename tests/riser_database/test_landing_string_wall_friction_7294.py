@@ -10,8 +10,10 @@ the code under test is not used to build them. Friction factor, inclination
 and loads are assumed example inputs.
 """
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.riser_database import landing_string_joints as lsj
@@ -153,3 +155,76 @@ def test_wall_contact_inputs_are_refused_when_incomplete_or_out_of_range(contact
     a, _ = _ids()
     with pytest.raises(ValueError):
         lsj.tension_screen([(a, 10)], wall_contact=contact, **INPUTS)
+
+
+# #7930 after-merge read. At 30 deg (sin = 1/2) and mu = 0.25 the sheet numbers
+# give, in exact decimal arithmetic, 0.25 x 616.38490059822933... N/m x 1/2 x
+# 100 x 31.89 ft x 0.10795 m = 8084.518012253848655345625 N m for 100 x
+# DP-6.625-04, and 0.25 x 630.42783057915633... N/m x 1/2 x 2 x 32 ft x
+# 0.104775 m = 161.06382039387360567 N m for 2 x DP-6.625-05. Their sum,
+# 8245.581832647722261015625 N m, is above the float 8245.581832647722
+# (= 8245.581832647721967... exactly), so that torque is used up.
+CUTOFF = 8245.581832647722
+STEEP = {"inclination_deg": 30.0, "friction_factor": 0.25}
+
+
+def _stacks():
+    a, b = _ids()
+    return {"04 then 05": [(a, 100), (b, 2)], "05 then 04": [(b, 2), (a, 100)],
+            "04 split": [(a, 50), (a, 50), (b, 2)],
+            "one joint each": [(a, 1)] * 100 + [(b, 1)] * 2}
+
+
+@pytest.mark.parametrize("name", ["04 then 05", "05 then 04", "04 split", "one joint each"])
+@pytest.mark.parametrize("sign", [1.0, -1.0])
+@pytest.mark.parametrize("excess", [-1e-8, 0.0, 1e-8])
+def test_cumulative_loss_decides_whether_torque_reaches_bottom(name, sign, excess):
+    res = lsj.tension_screen(_stacks()[name], **INPUTS, wall_contact=dict(STEEP),
+                             surface_torque_n_m=sign * (CUTOFF + excess))
+    assert res["wall_contact"]["torque_reaches_bottom"] is (excess > 0)
+    # 1e-11 N m covers rounding of CUTOFF + 1e-8 (ulp 1.8e-12) and of the losses.
+    assert res["torque_at_bottom_n_m"] == pytest.approx(sign * max(excess, 0.0), abs=1e-11)
+
+
+def test_torque_left_sums_the_losses_exactly_in_any_order():
+    # 0.1 + 0.2 + 0.3 sums to 0.6000000000000001 left to right in floats.
+    assert lsj._torque_left(0.6000000000000001, [0.1, 0.2, 0.3]) == 0.0
+    assert lsj._torque_left(0.6000000000000001, [0.3, 0.2, 0.1]) == 0.0
+    assert lsj._torque_left(1.0, [0.25, np.float64(0.25)]) == 0.5
+    assert lsj._torque_left(np.int64(3), [np.int64(1)]) == 2.0
+    assert lsj._torque_left(5.0, [0.0, 0.0]) == 5.0
+    assert lsj._torque_left(0.0, [1.0]) == 0.0
+
+
+@pytest.mark.parametrize("bad", [
+    math.nan, math.inf, -1.0, None, True, np.bool_(True), np.timedelta64(5),
+    np.datetime64("2026-12-24"), datetime.timedelta(days=1), datetime.date(2026, 12, 24),
+    1 + 0j, "1", np.ma.masked,
+])
+def test_torque_left_refuses_what_is_not_a_finite_non_negative_real(bad):
+    with pytest.raises(ValueError):
+        lsj._torque_left(bad, [1.0])
+    with pytest.raises(ValueError):
+        lsj._torque_left(10.0, [1.0, bad])
+
+
+@pytest.mark.parametrize("losses", [[], [[1.0, 2.0]], np.ma.array([1.0, 2.0], mask=[0, 1])])
+def test_torque_left_refuses_a_missing_or_malformed_loss_column(losses):
+    with pytest.raises(ValueError):
+        lsj._torque_left(10.0, losses)
+
+
+@pytest.mark.parametrize("torque", [math.nan, None, True, np.timedelta64(5), 1 + 0j, "8245"])
+def test_screen_refuses_a_malformed_surface_torque_with_wall_contact(torque):
+    a, b = _ids()
+    with pytest.raises(ValueError):
+        lsj.tension_screen([(a, 100), (b, 2)], **INPUTS, wall_contact=dict(STEEP),
+                           surface_torque_n_m=torque)
+
+
+def test_numpy_integer_torque_and_counts_follow_the_cumulative_rule():
+    a, b = _ids()
+    res = lsj.tension_screen([(a, np.int64(100)), (b, np.int32(2))], **INPUTS,
+                             wall_contact=dict(STEEP), surface_torque_n_m=np.int64(8245))
+    assert res["torque_at_bottom_n_m"] == 0.0
+    assert res["wall_contact"]["torque_reaches_bottom"] is False
