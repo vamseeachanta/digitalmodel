@@ -128,6 +128,14 @@ def horizontal_torsion_sliding(
             high = middle
     y0 = scale * low / (1.0 - low)
     h_c, t_c = (su * value for value in _resultants(a, b, y0))
-    utilisation = torsion / t_c if y0 < scale else horizontal / h_c
+    # Keep the returned pair on the load ray (T_c / H_c = T / H). Near pure
+    # translation the bisection cannot resolve T_c, near pure torsion it
+    # cannot resolve H_c; derive the unresolved one from the resolved one.
+    if y0 < scale:
+        utilisation = torsion / t_c
+        h_c = t_c / ratio
+    else:
+        utilisation = horizontal / h_c
+        t_c = ratio * h_c
     return {**out, "horizontal_capacity_kn": h_c, "torsion_path_capacity_knm": t_c,
             "rotation_centre_m": y0, "utilisation": utilisation}

@@ -173,3 +173,24 @@ def test_zero_strength_has_no_torsional_resistance():
     result = evaluate_case(case)
     assert result["status"] == "fail"
     assert result["torsion_sliding_utilisation"] == math.inf
+
+
+@pytest.mark.parametrize("torsion", [3 * 55.2 - 165.6, np.float64(1e-6), 50.0, 828.0, 955.0])
+def test_returned_capacities_lie_on_the_load_ray(torsion):
+    # Second-reader round 2, point 1: T_c / H_c = T / H on the radial path.
+    # 3 x 55.2 - 165.6 = 2.842e-14 kNm; H_c = 500 kN, so T_c = 2.842e-14 x 1.25.
+    result = _run(width_b_m=5, length_l_m=5, su_kpa=20, horizontal_load_kn=400,
+                  torsion_knm=torsion)
+    t_c, h_c = result["torsion_path_capacity_knm"], result["horizontal_capacity_kn"]
+    assert t_c * 400 == pytest.approx(torsion * h_c, rel=1e-12, abs=0)
+    assert result["utilisation"] == pytest.approx(400 / h_c, rel=1e-12, abs=0)
+    assert result["utilisation"] == pytest.approx(torsion / t_c, rel=1e-12, abs=0)
+
+
+def test_cancelled_torque_capacity_follows_the_sliding_capacity():
+    torsion = 3 * 55.2 - 165.6
+    result = _run(width_b_m=5, length_l_m=5, su_kpa=20, horizontal_load_kn=400,
+                  torsion_knm=torsion)
+    assert result["utilisation"] == pytest.approx(0.8, rel=1e-12, abs=0)
+    assert result["torsion_path_capacity_knm"] == pytest.approx(torsion * 1.25, rel=1e-9, abs=0)
+    assert result["torsion_path_capacity_knm"] == pytest.approx(3.5527136788e-14, rel=1e-9, abs=0)
