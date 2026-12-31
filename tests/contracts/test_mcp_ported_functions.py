@@ -589,6 +589,28 @@ def _line_pressure_drop(fn):
     return result
 
 
+def _ballast_list_trim(fn):
+    # Issue #7720 tool example (aceengineer-website#808): made-up box barge, one full 200 m3 seawater tank.
+    result = fn(
+        hydrostatics={
+            "displacement_t": 10250.0, "kg_m": 6.0, "tcg_m": 0.0, "km_t_m": 9.166666666666668,
+            "lcf_m": 50.0, "mct_t_m_per_m": 16724.583333333332,
+            "tonnes_per_m_immersion": 2050.0, "lbp_m": 100.0,
+        },
+        tanks=[{"name": "fwd stbd", "capacity_m3": 200.0, "density_t_m3": 1.025,
+                "x_m": 80.0, "y_m": 5.0, "z_m": 2.0}],
+        fill_fractions=[1.0],
+    )
+    (step,) = result["steps"]
+    assert math.isclose(step["sinkage_m"], 205.0 / 2050.0, rel_tol=REL_TOL)
+    assert math.isclose(step["kg_m"], (10250.0 * 6.0 + 205.0 * 2.0) / 10455.0, rel_tol=REL_TOL)
+    assert math.isclose(step["tcg_m"], 205.0 * 5.0 / 10455.0, rel_tol=REL_TOL)
+    assert math.isclose(step["gm_t_m"], 9.166666666666668 - 61910.0 / 10455.0, rel_tol=REL_TOL)
+    assert step["free_surface_correction_m"] == 0.0
+    assert math.isclose(step["trim_change_m"], -205.0 * 30.0 / 16724.583333333332, rel_tol=REL_TOL)
+    return step
+
+
 def _plane_stress_state(fn):
     # Issue aceengineer-website#649 check case 2: 80, 20 and 40 MPa give sigma_1 = 50 + sqrt(30^2 + 40^2) = 100 MPa.
     return fn(80.0, 20.0, 40.0)

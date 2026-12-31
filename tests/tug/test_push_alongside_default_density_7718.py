@@ -99,6 +99,13 @@ def test_assumptions_name_the_toolkit_air_density():
     assert "1.222" in text and "DNV-OS-C301" in text
 
 
+def test_assumptions_give_edition_clause_and_page_of_the_air_density():
+    # DNV-OS-C301 (April 2011) p. 12, Ch.2 Sec.1 B101: "P = the air mass
+    # density (1.222 kg/m3)". The output carries edition, clause and page.
+    text = pa.tug_push_alongside(**BASE)["assumptions"][2]
+    assert "DNV-OS-C301 April 2011, Ch. 2 Sec. 1 B101, p. 12" in text
+
+
 def test_density_overrides_preserve_the_fleet_verdict_on_replay():
     case = {**BASE, "wind_speed_m_s": 19.554069691769477, "tugs_forward": 1, "tugs_aft": 1}
     assert pa.tug_push_alongside(**case)["positions"]["forward"]["status"] == "pass"
