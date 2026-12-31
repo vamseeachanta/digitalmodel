@@ -260,3 +260,20 @@ def test_kilonewton_spelling(server, monkeypatch, header):
 def test_unsupported_force_unit_fails_scan(server, monkeypatch, header):
     csv = f"{header},Fy_kN\n900,100"
     assert _peak(server, monkeypatch, **{"A_strut.csv": csv}).status_code == 422
+
+
+@pytest.mark.parametrize("filename, csv, peak, column", [
+    ("A_strut.csv", "strut_force_N_max,strut_force_kN_max\n900,0.1", 900, "strut_force_N_max"),
+    ("dm_strut_dyn.csv", "Strut1_Fx_N_Max,Strut2_Fx_N_Max\n900,100", 900, "Strut1_Fx_N_Max"),
+    ("A_strut.csv", "tension_N_max,tension_N_min\n900,-100", 900, "tension_N_max"),
+])
+def test_newton_token_before_statistic(server, monkeypatch, filename, csv, peak, column):
+    # 0.1 kN = 100 N, below 900 N.
+    result = _peak(server, monkeypatch, **{filename: csv}).get_json()
+    assert (result["max_force"], result["force_column"]) == (peak, column)
+
+
+@pytest.mark.parametrize("header", ["Fx_n_max", "Fx_N_kip", "Fx_N_bogus_max"])
+def test_newton_token_needs_statistic_tail(server, monkeypatch, header):
+    csv = f"{header},Fy_kN\n900,100"
+    assert _peak(server, monkeypatch, **{"A_strut.csv": csv}).status_code == 422

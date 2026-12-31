@@ -3,6 +3,7 @@ and ``download_all_examples --test`` runs from the package (issue #4962)."""
 
 from __future__ import annotations
 
+import json
 import sys
 import types
 from datetime import date
@@ -414,3 +415,29 @@ def test_legacy_comparison_requires_whole_counts(tmp_path):
     sample["components"]["lines"]["count"] = np.int32(1)
     saved = integrator.integrate_examples([sample])
     assert saved["patterns"]["component_combinations"] == {"vessel_line_1_1": 1}
+
+
+def test_unparsed_legacy_record_is_set_aside(tmp_path):
+    """Main's analyzer saved a file it failed to parse under "null" with no size."""
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer, KnowledgeIntegrator
+
+    folder = tmp_path / "A01"
+    folder.mkdir()
+    (folder / "model.yml").write_text("Vessels: [{}]\nLines: [{}]", encoding="utf-8")
+    good = FeatureAnalyzer().analyze_file(folder / "model.yml")
+    broken = {"metadata": {"name": None, "category": None, "file_size": None},
+              "components": {"vessels": {"count": 0}, "lines": {"count": 0},
+                             "buoys": {"3d_buoys": 0, "6d_buoys": 0}}}
+    stored = {"features": broken, "added": "2026-12-01"}
+    integrator = KnowledgeIntegrator(tmp_path)
+    integrator.knowledge_file.write_text(json.dumps({"examples": {"null": stored, "bare": {}}}))
+    assert list(integrator.integrate_examples([])["unresolved_legacy"]) == ["null", "bare"]
+    integrator.save_knowledge(integrator.integrate_examples([good]))
+    saved = integrator.load_existing_knowledge()
+    assert list(saved["examples"]) == ["A01/model"]
+    assert saved["unresolved_legacy"]["null"] == stored
+    assert saved["patterns"]["component_combinations"] == {"vessel_line_1_1": 1}
+    # New analyses are still checked strictly.
+    bad = {**broken, "metadata": {"name": "x", "category": "A01", "file_size": None}}
+    with pytest.raises(ValueError):
+        integrator.integrate_examples([bad])

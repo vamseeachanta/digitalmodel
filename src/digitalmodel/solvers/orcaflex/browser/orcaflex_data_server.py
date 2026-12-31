@@ -643,7 +643,8 @@ def process_single_strut_file(file_path):
     """Read a strut CSV path and return the largest force magnitude in N.
 
     Each force channel needs finite real observations in N, kN (also KN)
-    or MN. Bare component and statistic labels default to N. Unknown unit
+    or MN. Bare component and statistic labels default to N, as does a
+    separate N token followed only by statistic tokens. Unknown unit
     suffixes and missing observations invalidate the entire scan.
     """
     try:
@@ -659,7 +660,10 @@ def process_single_strut_file(file_path):
         max_col = None
         fe_filename = None
         named = r"force|tension|f[xyz]" + (r"|strut" if is_summary else "")
-        bare_label = rf"(?:{named})[a-z0-9]*(?:[\s_]+(?:min|max|global|local|[xyz]|\d+))*$"
+        # A separate upper-case N token may sit among the statistic tokens
+        # (strut_force_N_max); extract_unit reads N only as the last token.
+        bare_label = (rf"(?i:{named})[a-zA-Z0-9]*"
+                      r"(?:[\s_]+(?:(?i:min|max|global|local|[xyz])|\d+|N))*$")
         for col in df:
             label = col.lower()
             # Component names can carry descriptors on either side (GlobalFx, FxLocal).
@@ -670,7 +674,7 @@ def process_single_strut_file(file_path):
             if is_summary and not re.search(r"min|max", label):
                 continue
             symbol = extract_unit(col)
-            if symbol is None and re.search(bare_label, label.strip()):
+            if symbol is None and re.search(bare_label, col.strip()):
                 symbol = "N"
             # Preserve the distinction between MN and mN before looking up the factor.
             if symbol not in {"N", "kN", "KN", "MN"}:

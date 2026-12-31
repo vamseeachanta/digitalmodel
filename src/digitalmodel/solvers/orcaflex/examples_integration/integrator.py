@@ -15,6 +15,23 @@ from digitalmodel.common import validate
 logger = logging.getLogger(__name__)
 
 
+def _identity(name: str, features: Dict):
+    """Return (size, vessels, lines) and (3D, 6D buoys) of a FeatureAnalyzer record.
+
+    Accepted domain: each value is a finite, nonnegative whole number
+    (Python or NumPy integers, or whole floats). Booleans, NaN, None,
+    complex, masked, date and time values, text and missing keys are refused.
+    """
+    parts = features['components']
+    values = validate.non_negative_values(name, [
+        features['metadata']['file_size'], parts['vessels']['count'],
+        parts['lines']['count'], parts['buoys']['3d_buoys'], parts['buoys']['6d_buoys'],
+    ])
+    if (values % 1).any():
+        raise ValueError(f"{name} needs integer file size and component counts")
+    return values[:3], values[3:]
+
+
 class KnowledgeIntegrator:
     """Integrates extracted knowledge into the OrcaFlex module agent."""
     
@@ -65,11 +82,16 @@ class KnowledgeIntegrator:
         knowledge['last_updated'] = datetime.now().isoformat()
         
         examples = knowledge['examples']
+        # New analyses must carry whole, finite, nonnegative size and counts.
+        added = {}
         for analysis in analyses:
             example_name = analysis['metadata']['name']
             category = analysis['metadata'].get('category')
             if category:
                 example_name = f"{category}/{example_name}"
+            _identity(example_name, analysis)
+            added[example_name] = analysis
+        for example_name, analysis in added.items():
             examples[example_name] = {
                 'features': analysis,
                 'added': datetime.now().isoformat()
@@ -78,17 +100,15 @@ class KnowledgeIntegrator:
         # The original analyzer stored no category or digest. Compare only what it measured.
         # It counted Buoys but omitted 3DBuoys and 6DBuoys, so its buoy
         # counts are lower bounds. Agreement cannot prove file identity.
+        # A stored record without measurable identity (for example a file the
+        # original analyzer failed to parse, saved under "null") cannot be
+        # compared or counted, so it is kept aside in unresolved_legacy.
         counts = {}
-        for name, record in examples.items():
-            features = record['features']
-            parts = features['components']
-            values = validate.non_negative_values(name, [
-                features['metadata']['file_size'], parts['vessels']['count'],
-                parts['lines']['count'], parts['buoys']['3d_buoys'], parts['buoys']['6d_buoys'],
-            ])
-            if (values % 1).any():
-                raise ValueError(f"{name} needs integer file size and component counts")
-            counts[name] = values[:3], values[3:]
+        for name, record in list(examples.items()):
+            try:
+                counts[name] = _identity(name, record['features'])
+            except (KeyError, TypeError, ValueError):
+                knowledge.setdefault('unresolved_legacy', {})[name] = examples.pop(name)
         for name, (identity, buoys) in counts.items():
             _, _, stem = name.partition("/")
             if not stem or stem not in examples:
