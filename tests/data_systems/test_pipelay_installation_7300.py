@@ -13,9 +13,11 @@ steel mass 138.1044 kg/m).
 """
 
 import json
+import math
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -343,6 +345,65 @@ def test_rejects_unresolved_citation_and_bad_units(tmp_path):
 def test_unknown_row_is_refused():
     with pytest.raises(ValueError, match="no pipelay row"):
         pipelay_cases.pipelay_row("j-lay-example", DIRECTORY)
+
+
+def test_matrix_recomputes_section_after_variation():
+    # E01 steel and modulus, synthetic 260 mm OD and fresh water.
+    (case,) = pipelay_cases.expand_matrix("e01-simple-stinger", {
+        "line_types.0.outer_diameter_m": [0.26], "environment.seawater_density_kg_per_m3": [1000]})
+    pipe = case["line_types"][0]
+    area = math.pi * (0.26**2 - 0.22**2) / 4
+    assert pipe["wall_thickness_m"] == pytest.approx(0.020)
+    assert pipe["steel_mass_kg_per_m"] == pytest.approx(7850 * area)
+    assert pipe["axial_stiffness_n"] == pytest.approx(212e9 * area)
+    assert pipe["bending_stiffness_n_m2"] == pytest.approx(212e9 * math.pi * (0.26**4 - 0.22**4) / 64)
+    assert pipe["displaced_mass_kg_per_m"] == pytest.approx(1000 * math.pi * 0.26**2 / 4)
+
+
+@pytest.mark.parametrize("bore", [-0.22, 0.25, 0.26])
+def test_invalid_pipe_bore(bore):
+    row = pipelay_cases.pipelay_row("e01-simple-stinger")
+    row["pipe"]["inner_diameter_m"] = bore
+    with pytest.raises(ValueError):
+        pipelay_cases.line_type(row)
+
+
+def test_unmodelled_coating_cannot_omit_displacement():
+    row = pipelay_cases.pipelay_row("e01-simple-stinger")
+    row["pipe"]["coating_thickness_m"] = 0.01
+    # The 270 mm coated diameter displaces 58.687 kg/m, but coating mass is unknown.
+    with pytest.raises(ValueError, match="coating"):
+        pipelay_cases.line_type(row)
+
+
+@pytest.mark.parametrize("path,value", [("water_depth_m", -10), ("water_depth_m", 0),
+                                        ("wave.hs_m", -3), ("wave.tz_s", -4), ("wave.tz_s", 0)])
+def test_impossible_environment_axis(path, value):
+    with pytest.raises(ValueError):
+        pipelay_cases.expand_matrix("e01-simple-stinger", {"environment." + path: [value]})
+
+
+def test_matrix_cannot_override_derived_thickness():
+    with pytest.raises(ValueError, match="derived"):
+        pipelay_cases.expand_matrix("e01-simple-stinger", {"line_types.0.wall_thickness_m": [0.1]})
+
+
+def test_density_cases_own_their_lines_and_refuse_derived_axes():
+    row_id = "e01-simple-stinger"
+    line = pipelay_cases.line_type(pipelay_cases.pipelay_row(row_id))
+    line["smys_pa"] = 355e6
+    line.pop("smys_note")
+    density = "environment.seawater_density_kg_per_m3"
+    axes = {density: [np.int32(1025), np.int32(1000)]}
+    with pytest.raises(ValueError, match="derived"):
+        pipelay_cases.expand_matrix(row_id, {"line_types.0": [line], **axes})
+
+    sea, fresh = pipelay_cases.expand_matrix(row_id, axes)
+    first, second = sea["line_types"][0], fresh["line_types"][0]
+    assert first is not second
+    area = math.pi * 0.25**2 / 4  # E01 outside diameter in metres
+    assert first["displaced_mass_kg_per_m"] == pytest.approx(1025 * area)
+    assert second["displaced_mass_kg_per_m"] == pytest.approx(1000 * area)
 
 
 def test_e04_matrix_switch_to_uniform_removes_flooding_note():

@@ -388,34 +388,46 @@ PISA_NOT_ESTABLISHED = (
     "monopile analysis"
 )
 _PISA_ALL_COMMON = (
-    "no comparison with a published field test or 3D finite element benchmark "
-    "is made; the beam is Euler-Bernoulli (the PISA 1D model uses Timoshenko "
-    "elements), and the calibration range is not enforced")
+    "Agreement with field tests is not established. The default solver uses an "
+    "Euler-Bernoulli beam and the PISA 1D model uses Timoshenko elements. "
+    "The calibration range is not enforced.")
 # Scope of a four-component run, by method: where its calibration was read and
 # which published response it has been compared with.
 PISA_ALL_NOT_ESTABLISHED = {
     "pisa_cowden_clay_py": (
-        "the four PISA components are solved together with the calibration read "
-        "first-hand from Byrne et al. (2020) Table 4; no published pile response "
-        "is compared; " + _PISA_ALL_COMMON),
+        "All four components use the calibration from Byrne et al. (2020) Table 4. "
+        "No published pile response is compared. " + _PISA_ALL_COMMON),
     "pisa_bothkennar_clay_py": (
-        "the four PISA components are solved together, but the calibration is read "
-        "through OpenPile 1.0.3 and not first-hand from Burd et al. (2020); "
-        + _PISA_ALL_COMMON),
+        "All four components use the Bothkennar calibration in Burd et al. (2020) Table 12 "
+        "(layered soils), matching OpenPile 1.0.3. No published pile response "
+        "is compared. " + _PISA_ALL_COMMON),
     "pisa_dunkirk_sand_py": (
-        "the four PISA components are solved together with the calibration read "
-        "first-hand from Burd et al. (2020) Table 6; the response matches the "
-        "published 1D model of Burd et al. (2020) Table 7 (piles C1 and C4, "
-        "DR 75 %) within 1.7 %; " + _PISA_ALL_COMMON),
+        "All four components use the calibration from Burd et al. (2020) Table 6 "
+        "(marine sand). The default beam matches the 1D loads in Table 7 (piles C1 and C4, "
+        "DR 75 %) within 1.7 %. For C1 in homogeneous sand at DR 45% and 90%, "
+        "the 81-node benchmark gives lower H_sd and higher H_ult than the 3D finite element "
+        "loads in Burd et al. (2020) Table 2 (layered soils), both within 10%. "
+        + _PISA_ALL_COMMON),
 }
 
 
 def _layer_at(ordered: Sequence[Mapping[str, Any]], depth: float, method: str) -> Mapping[str, Any]:
-    layer = next((item for item in ordered
-                  if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
-    if layer is None:
-        raise ValueError(f"{method} layers do not cover depth {depth:g} m")
-    return layer
+    """Locate a finite nonnegative depth in a profile checked by _ordered_layers.
+
+    The method name selects the interface rule. Only PISA solver nodes and
+    midpoints allow two floating-point steps of roundoff at a layer bottom.
+    """
+    if not isinstance(method, str) or not method.strip():
+        raise ValueError("method must be a nonempty name")
+    depth = validate.non_negative("depth", depth)
+    for item in ordered:
+        top = validate.non_negative("top_m", item["top_m"])
+        bottom = validate.positive("bottom_m", item["bottom_m"])
+        if method in _PISA_INPUTS:
+            bottom += 2 * math.ulp(bottom)
+        if top <= depth <= bottom:
+            return item
+    raise ValueError(f"{method} layers do not cover depth {depth:g} m")
 
 
 def _effective_stress_kpa(ordered: Sequence[Mapping[str, Any]], depth: float) -> float:
@@ -563,10 +575,8 @@ def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple
 
     curves = []
     for depth in depths:
-        layer = next((item for item in ordered
-                      if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
-        if layer is None:
-            raise ValueError(f"{method} layers do not cover depth {depth:g} m")
+        layer = _layer_at(ordered, depth, method)
+        depth = min(depth, float(layer["bottom_m"]))
         if method in _PISA_CLAY:
             curves.append(_PISA_CLAY[method][0](depth_m=depth, su_kpa=float(layer["su_kpa"]),
                                               g0_kpa=float(layer["g0_kpa"]),
@@ -942,6 +952,11 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     and bending-moment profiles at the solver nodes (``depths_m``,
     ``displacement_profile_m``, ``moment_profile_kn_m``).
 
+    Positive finite ``geometry.shear_rigidity_kn`` (kappa*G*A) selects Timoshenko.
+    Then ``element_rotation_rad`` gives independent midpoint section rotations,
+    head rotation extrapolates them and moments use EI times their gradient.
+    Otherwise the following Euler-Bernoulli conventions apply.
+
     Sign convention: z is downward from the mudline and y is positive in the
     direction of positive head shear. The profile moment is EI y'' (central
     difference at interior nodes).
@@ -989,6 +1004,9 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
             extra = {"moment_springs": moments,
                      "moment_scales_with_reaction": method == "pisa_dunkirk_sand_py",
                      "base_shear_spring": base_shear, "base_moment_spring": base_moment}
+    if "shear_rigidity_kn" in geometry:
+        extra["shear_rigidity_kn"] = validate.positive(
+            "geometry.shear_rigidity_kn", geometry["shear_rigidity_kn"])
     result = solve_lateral_pile(
         depths_m=depths, ei_kn_m2=ei, curves=curves,
         head_shear_kn=shear,
@@ -1005,10 +1023,14 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     moments = ([0.0 - head_moment]
                + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2 for i in range(1, nodes - 1)]
                + [0.0 - result.base_moment_kn_m])
-    peak = max(range(nodes), key=lambda i: abs(moments[i]))
     # Second-order one-sided difference at the head (positive y in the load
     # direction, z downward): rotation dy/dz in rad.
     head_rotation = (-3.0 * y[0] + 4.0 * y[1] - y[2]) / (2.0 * h)
+    rotations = list(result.element_rotation_rad)
+    if rotations:
+        moments[1:-1] = [ei * (b - a) / h for a, b in zip(rotations, rotations[1:])]
+        head_rotation = (3 * rotations[0] - rotations[1]) / 2
+    peak = max(range(nodes), key=lambda i: abs(moments[i]))
     output: dict[str, Any] = {
         "case_id": spec.get("case_id", "lp-base"),
         "method": spec["soil"]["method"],
@@ -1025,8 +1047,10 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
         "moment_profile_kn_m": moments,
         "numerics": numerics,
     }
+    if rotations:
+        output["element_rotation_rad"] = rotations
     if pisa:
-        rotations = [(b - a) / h for a, b in zip(y, y[1:])]
+        rotations = rotations or [(b - a) / h for a, b in zip(y, y[1:])]
         output |= {
             "pisa_components": components,
             "toe_displacement_m": y[-1],

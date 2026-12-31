@@ -75,3 +75,22 @@ def test_temporary_phase_cannot_be_replaced(side: str, cases: dict[str, Any]) ->
 
 def test_unrelated_case_is_outside_mode_contract() -> None:
     _validate("S01", {})
+
+
+@pytest.mark.parametrize("change", [
+    {"ratio": None, "output_available": True},
+    {"ratio": None, "result": "PASS"},
+    {"ratio": None, "output_A": 1.0},
+    {"ratio": float("nan")},
+    {"ratio": True},
+])
+def test_spent_final_ratio_needs_unavailable_fail(change: dict[str, Any],
+                                                  cases: dict[str, Any]) -> None:
+    """Null ratio is the spent-family record only; anything else is refused."""
+    cfg = copy.deepcopy(cases["S09"])
+    check = cfg["results"]["riser_base_assessment"]["phases"][1]["families"]["sea"][
+        "output_checks"]["final_output"]
+    assert (check["ratio"], check["output_available"]) == (None, False)
+    check.update(change)
+    with pytest.raises(ValueError, match="coverage"):
+        _validate("S09", cfg)

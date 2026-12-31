@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
+from digitalmodel.power.datacenter import cooling_plant_annual
 from digitalmodel.power.datacenter.cooling_plant_annual import (
     PLANTS,
     bin_hourly_weather,
@@ -242,6 +244,70 @@ def test_zero_hour_bins_do_not_set_the_peak():
     assert r["peak"] == run("air_cooled", HOT)["peak"]
 
 
+def test_hourly_weather_accepts_integer_arrays_and_rejects_hidden_values():
+    dry = np.array([20, 20], dtype=np.int32)
+    wet = np.array([8, 10], dtype=np.int32)
+    assert bin_hourly_weather(dry, wet, np.int32(1)) == [
+        {"hours": 2, "dry_bulb_c": 20, "wet_bulb_c": 9}
+    ]
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1),
+                np.datetime64("2025"), 1 + 0j, "invalid"):
+        with pytest.raises(ValueError, match="dry_bulb_c"):
+            bin_hourly_weather([20, bad], wet, 1)
+        with pytest.raises(ValueError, match="wet_bulb_c"):
+            bin_hourly_weather(dry, [bad, 10], 1)
+        with pytest.raises(ValueError, match="bin_width_k"):
+            bin_hourly_weather(dry, wet, bad)
+        with pytest.raises(ValueError, match="tower_approach_k"):
+            run("water_cooled", HOT, tower_approach_k=bad)
+    with pytest.raises(ValueError, match="wet_bulb_c"):
+        bin_hourly_weather(dry, np.ma.masked_all(2), 1)
+
+
+def test_decimal_bin_edges_keep_water_economizer_loads_separate():
+    bins = bin_hourly_weather([18.1, 18.2], [8, 18], 0.1)
+    r = run("water_cooled_economizer", bins)
+    # Wet bulbs give 100% and 10% free cooling. The remaining 900 kW
+    # uses COP = 141.575 / 19 with 3% extra heat rejection power.
+    expected_kwh = 2 * 50 + 1.03 * 900 * 19 / 141.575
+    assert 1000 * r["annual_cooling_energy_mwh"] == pytest.approx(expected_kwh)
+    assert [b["hours"] for b in bins] == [1, 1]
+
+
+@pytest.mark.parametrize("dry, approach, full", [(13.3, 1.8, 100), (22.7, 2.4, 0)])
+def test_economizer_decimal_cutoffs(dry, approach, full):
+    bins = [{"hours": 100, "dry_bulb_c": dry, "wet_bulb_c": 10}]
+    r = run(
+        "air_cooled_economizer",
+        bins,
+        chw_supply_c=15.1,
+        chw_return_c=25.1,
+        economizer_approach_k=approach,
+    )
+    assert r["partial_free_cooling_hours"] == 0
+    assert r["full_free_cooling_hours"] == full
+    assert r["peak"]["economizer_fraction"] == full / 100
+
+
+@pytest.mark.parametrize("dry, approach, full", [(13.3, 1.7, 3), (22.9, 2.1, 0)])
+def test_mean_temperature_at_economizer_cutoffs(dry, approach, full):
+    # Only the 20 C hour lies between supply and return after approach.
+    bins = bin_hourly_weather([20] + [dry] * 3, [10] * 4, 2)
+    r = run("air_cooled_economizer", bins, economizer_approach_k=approach)
+    assert r["partial_free_cooling_hours"] == 1
+    assert r["full_free_cooling_hours"] == full
+
+
+def test_tower_evaporation_assumes_zero_sensible_heat():
+    r = run("water_cooled", [{"hours": 1, "dry_bulb_c": 40, "wet_bulb_c": 20}])
+    # Hot air can add sensible heat to the 24-29 C tower water.
+    rate = r["evaporation_m3"] * 1000 / 3600
+    assert rate == pytest.approx(1148.33 / 2450, rel=1e-5)
+    for text in (cooling_plant_annual.__doc__, " ".join(r["warnings"])):
+        assert "zero sensible heat transfer" in text
+        assert "upper bound" not in text
+
+
 # Assumed plant inputs except for the reference capacities in the two public
 # EnergyPlus v24.2.0 StandardRatings.unit.cc cases. All temperatures in degC.
 EIR_INPUTS = {
@@ -371,6 +437,39 @@ def test_refuse_non_numeric_or_unrepresentable_inputs(bad):
 def test_eir_refuses_outside_domain(changes, field):
     with pytest.raises(ValueError, match=field):
         eir(**changes)
+
+
+def test_direct_chiller_curves_require_fitted_temperatures():
+    from digitalmodel.power.datacenter._chiller_eir import AIR, WATER
+
+    # EnergyPlus v24.2.0 StandardRatings.unit.cc, both ChillerIPLVTest cases.
+    for curve, inlet, supply in [(AIR, 35, 7), (WATER, 20, 8)]:
+        for bad in (True, None, "", [], math.nan, 0, -1, 15):
+            with pytest.raises(ValueError, match="chw_supply_c"):
+                curve.available_kw(bad, inlet, 216)
+            with pytest.raises(ValueError, match="chw_supply_c"):
+                curve.power_kw(bad, inlet, 216, 100)
+        for bad in (None, "", []):
+            with pytest.raises(ValueError, match=curve.inlet_field.split()[0]):
+                curve.available_kw(supply, bad, 216)
+            with pytest.raises(ValueError, match=curve.inlet_field.split()[0]):
+                curve.power_kw(supply, bad, 216, 100)
+
+
+def test_direct_chiller_loads_are_positive_finite_kw():
+    from digitalmodel.power.datacenter._chiller_eir import AIR
+
+    # Same air-cooled example as the hot-bin hand check above.
+    available = AIR.available_kw(7, 35, 216)
+    assert available == pytest.approx(218.022849936)
+    assert AIR.power_kw(7, 35, available, 100) == pytest.approx(35.0047436131)
+    for bad in (True, None, "", [], math.nan, math.inf, 0, -1):
+        with pytest.raises(ValueError, match="reference_kw"):
+            AIR.available_kw(7, 35, bad)
+        with pytest.raises(ValueError, match="available"):
+            AIR.power_kw(7, 35, bad, 100)
+        with pytest.raises(ValueError, match="demand_kw"):
+            AIR.power_kw(7, 35, available, bad)
 
 
 def test_energyplus_air_cooled_published_iplv():

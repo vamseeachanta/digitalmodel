@@ -183,6 +183,28 @@ def test_committed_splash_results_match_hand_calculation():
     assert_splash_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
+def test_splash_rules_are_register_assumptions_for_this_example():
+    for row in builder().calculate_splash()["codes"]:
+        assert row["basis"].startswith("Assumed for this example from corrosion_basis_register.yml")
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "assumed splash-zone rules from <code>corrosion_basis_register.yml</code>" in page
+    for clause in ("4.3.4 splash allowance", "Sec. 11 B200 splash-zone rate"):
+        assert "assumed" in page.split(clause)[1].split("</tr>")[0]
+
+
+def test_splash_changelog_distinguishes_missing_minimum_from_no_requirement():
+    from digitalmodel.corrosion_allowance.sources import load_register
+
+    minimum = load_register()["norsok.splash.min_thick_coating"]
+    assert minimum.value is None and minimum.clause_status == "to verify"
+    assert splash_hand(20, "thick")[NORSOK] == 4.0
+    fragment = ROOT / "changelog.d/7108-splash-allowance-report.md"
+    history = fragment if fragment.exists() else ROOT / "CHANGELOG.md"
+    entry = next(line for line in history.read_text(encoding="utf-8").splitlines()
+                 if "splash_allowance" in line and "(#7108)" in line)
+    assert "implementation applies no minimum" in entry and "register lacks" in entry
+
+
 def test_api_replay_matches_splash_hand_calculation():
     assert_splash_oracle(builder().calculate())
 
@@ -255,6 +277,37 @@ def assert_tubular_oracle(data):
 
 def test_committed_tubular_results_match_hand_calculation():
     assert_tubular_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_table_2_caps_short_column_resistance():
+    # EN 1993-1-1 (2005) 6.3.1.2(1), Eq. 6.49. Without the cap this gives 0.99277.
+    from digitalmodel.code_sensitivity.tubular_column import en_1993_1_1
+
+    hand = tubular_hand(1.5, force_kn=9900)
+    assert hand["chi"] == 1.0
+    assert hand[EC3] == pytest.approx(1.01557, abs=5e-6)
+    result = en_1993_1_1({**builder().TUBULAR["inputs"], "effective_length_m": 1.5, "axial_force_kn": 9900})
+    close(result.value, hand[EC3])
+    assert result.verdict is False
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    table = page.split('id="s3"')[1].split("</table>")[0]
+    assert "chi = min(1.0, 1 / (Phi + (Phi^2 - lambda^2)^0.5))" in table
+
+
+def test_class_4_tube_refers_to_shell_verification():
+    thin = builder().calculate_tubular()["class4"]
+    assert thin["wall_thickness_mm"] == 8.0
+    assert "76.25" in thin["reason"]
+    assert "shell verification under EN 1993-1-6" in thin["reason"]
+    assert thin["reason"] in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_tubular_basis_locates_each_eurocode_equation():
+    rows = builder().calculate_tubular()["codes"]
+    basis = next(row["basis"] for row in rows if row["code"] == EC3)
+    assert "6.3.1.1(3), eq. 6.47" in basis
+    assert "6.3.1.2(1), eq. 6.49" in basis
+    assert "6.3.1.3(1), eq. 6.50" in basis
 
 
 def test_tubular_inventory_documents_grade_and_curve_selection():

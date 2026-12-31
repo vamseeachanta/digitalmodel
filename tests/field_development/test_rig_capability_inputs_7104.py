@@ -18,6 +18,7 @@ from digitalmodel.field_development.rig_capability import (
     assess,
     derive_required_capability,
     resolve_rig,
+    score_rig,
 )
 
 
@@ -55,6 +56,16 @@ def test_scoring_weight_outside_finite_non_negative_is_refused(weight):
                 "candidate_rigs": [_flexrig()]})
 
 
+@pytest.mark.parametrize("weights", [
+    {"capability_margin": -0.5, "pad_mobility": 1.0},
+    {"pad_mobility": math.nan},
+    {"pad_mobility": math.inf},
+])
+def test_direct_score_rejects_invalid_weights(weights):
+    with pytest.raises(ValueError, match="scoring_weights"):
+        score_rig(RIG_CLASS_DEFAULTS["hp_flexrig"], derive_required_capability({}), weights)
+
+
 def test_hand_fit_score_of_default_flexrig_is_unchanged():
     # Default H&P FlexRig class at the super-spec gates: margins 0, walk 100 ft/hr -> 1,
     # automation 1, power 0.6 + 0.4 = 1, HT 0.5; weights 0.25/0.20/0.20/0.15/0.20.
@@ -69,6 +80,14 @@ def test_unknown_class_key_in_source_is_refused():
         assess({"candidate_rigs": [{"id": "r", "source": "hp_flexrg"}]})
     for key in RIG_CLASS_DEFAULTS:
         assert key in str(err.value)
+
+
+@pytest.mark.parametrize("source", ["", None, 0, False, ["hp_flexrig"], {"name": "hp_flexrig"}])
+def test_invalid_explicit_source_cannot_qualify_through_overrides(source):
+    candidate = {"id": "r", "overrides": RIG_CLASS_DEFAULTS["hp_flexrig"]}
+    assert assess({"candidate_rigs": [candidate]})["ranked_rigs"][0]["qualified"]
+    with pytest.raises(ValueError, match="unknown rig class source"):
+        assess({"candidate_rigs": [{**candidate, "source": source}]})
 
 
 def test_a_rig_without_source_is_still_built_from_its_overrides():

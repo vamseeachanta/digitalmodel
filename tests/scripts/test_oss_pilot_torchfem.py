@@ -12,10 +12,13 @@ du/db = 0.01378 x (-2b/(b^2 - a^2)) + (1 + nu) A/E x 2b/a
 
 import importlib.util
 import sys
+import tomllib
 from pathlib import Path
 
 import numpy as np
 import pytest
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 _PILOT = (
     Path(__file__).resolve().parents[2]
@@ -27,6 +30,36 @@ _spec = importlib.util.spec_from_file_location("torchfem_thick_cylinder", _PILOT
 pilot = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = pilot  # dataclasses resolve the module by name
 _spec.loader.exec_module(pilot)
+
+
+def test_torchfem_stays_script_only(monkeypatch, capsys):
+    project_file = _PILOT.parents[2] / "pyproject.toml"
+    project = tomllib.loads(project_file.read_text(encoding="utf-8"))["project"]
+    extras = project["optional-dependencies"]
+    assert "torchfem" not in extras
+    for group in (project["dependencies"], *extras.values()):
+        names = {canonicalize_name(Requirement(req).name) for req in group}
+        assert "torch-fem" not in names
+
+    monkeypatch.setitem(sys.modules, "torchfem", None)
+    assert pilot.main() == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert f"torch-fem=={pilot.TORCHFEM_VERSION_TESTED}" in captured.err
+    assert "separate environment" in captured.err
+
+
+def test_torchfem_reports_broken_install(monkeypatch, tmp_path, capsys):
+    monkeypatch.delitem(sys.modules, "torchfem", raising=False)
+    (tmp_path / "torchfem.py").write_text(
+        "import missing_pilot_dependency\n", encoding="utf-8"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    assert pilot.main() == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "missing_pilot_dependency" in captured.err
+    assert "torch-fem is not installed" not in captured.err
 
 
 def test_lame_bore_values_match_hand_calculation():
