@@ -1,0 +1,1 @@
+- The on-bottom stability writer preserves calculated JONSWAP gamma across a spec reload and rejects zero shear stiffness and effective segments over 50 m. The code sensitivity report clarifies that B31G retains failures above d/t 0.80.
