@@ -21,7 +21,11 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator,
+)
+
+from digitalmodel.common import validate
 
 from .aqwa_backend import AQWABackend
 from .input_schemas import (
@@ -37,7 +41,7 @@ from .input_schemas import (
 )
 from .equilibrium_checks import check_mass_displacement
 from .input_consistency import compare_models
-from .mesh_orientation import orientation_report
+from .mesh_orientation import UnreliableOrientation, orientation_report
 from .mesh_preflight import FLAGS, expand_sector, read_gdf_mesh, validate_symmetry
 from .orcawave_backend import OrcaWaveBackend
 from .spec_converter import SpecConverter
@@ -59,10 +63,19 @@ class BuoyancyMismatchWarning(UserWarning):
 class BenchmarkLid(BaseModel):
     """Full free-surface mesh in metres, shared dimensionless setting and AQWA gap."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", revalidate_instances="always")
     mesh_file: Gdf
     damping_factor: Annotated[Positive, Field(le=1)]
     aqwa_gap_m: Positive
+
+    @field_validator("damping_factor", "aqwa_gap_m", mode="before")
+    @classmethod
+    def validate_lid(cls, value: Any, info: ValidationInfo) -> float:
+        """Require positive real inputs before coercion, with damping at most one."""
+        try:
+            return validate.positive(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
 
 class BenchmarkInput(BaseModel):
@@ -72,7 +85,7 @@ class BenchmarkInput(BaseModel):
     grid includes the backend's reflected headings, zero and both endpoints.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", revalidate_instances="always")
     name: str = Field(default="benchmark", pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,49}$")
     mesh_file: Gdf
     mass_kg: Positive
@@ -86,6 +99,28 @@ class BenchmarkInput(BaseModel):
     buoyancy_relative_tolerance: Annotated[Scalar, Field(ge=0, lt=1)] = (
         DEFAULT_BUOYANCY_RELATIVE_TOLERANCE
     )
+
+    @field_validator("mass_kg", "water_depth_m", "water_density_kg_m3",
+                     "buoyancy_relative_tolerance", mode="before")
+    @classmethod
+    def validate_scalars(cls, value: Any, info: ValidationInfo) -> float:
+        """Require positive finite reals and a relative tolerance in [0, 1)."""
+        try:
+            if info.field_name == "buoyancy_relative_tolerance":
+                return validate.in_range(info.field_name, value, 0, 1, high_inclusive=False)
+            return validate.positive(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @field_validator("centre_of_gravity_m", "radii_of_gyration_m", "headings_deg",
+                     "periods_s", mode="before")
+    @classmethod
+    def validate_vectors(cls, value: Any, info: ValidationInfo) -> list[float]:
+        """Require finite real vectors, with positive radii and periods."""
+        numbers = validate.finite_values(info.field_name, value)
+        if numbers.ndim != 1:
+            raise ValueError(f"{info.field_name} must be a vector")
+        return numbers.tolist()
 
     @model_validator(mode="after")
     def validate_grid(self) -> BenchmarkInput:
@@ -134,8 +169,10 @@ def buoyancy_check(row: BenchmarkInput, mesh_path: Path) -> dict[str, Any]:
     cannot relax its own limit. Status is PASS or WARN, or NOT_EVALUATED when
     the mesh is not a closed, outward, single-body wetted surface (the volume
     integral is then not the displacement). Declared GDF symmetry sectors
-    are expanded to the full body first.
+    are expanded to the full body first. Requires a BenchmarkInput and a
+    readable GDF path. Crossed panels also block both deck writers.
     """
+    row = BenchmarkInput.model_validate(row)
     tolerance = row.buoyancy_relative_tolerance
     result: dict[str, Any] = {
         "check": "mass_displacement",
@@ -143,12 +180,16 @@ def buoyancy_check(row: BenchmarkInput, mesh_path: Path) -> dict[str, Any]:
         "water_density_kg_m3": row.water_density_kg_m3,
         "relative_tolerance": tolerance,
     }
-    mesh = read_gdf_mesh(mesh_path)
+    mesh = read_gdf_mesh(Path(mesh_path))
     declared = next(
         name for name, flags in FLAGS.items() if flags == mesh.symmetry_flags
     )
     validate_symmetry(mesh.symmetry_flags, declared, mesh.vertices, mesh.panels)
-    orientation = orientation_report(expand_sector(mesh))
+    try:
+        orientation = orientation_report(expand_sector(mesh))
+    except UnreliableOrientation as exc:
+        result.update(status="NOT_EVALUATED", reason=str(exc), blocks_generation=True)
+        return result
     if not orientation.ok:
         result.update(
             status="NOT_EVALUATED",
@@ -176,36 +217,39 @@ def buoyancy_check(row: BenchmarkInput, mesh_path: Path) -> dict[str, Any]:
 def write_pair(source: Path, output_dir: Path) -> dict[str, Path]:
     """Generate both packages beside a JSON comparison of their on-disk settings.
 
-    Warns with ``BuoyancyMismatchWarning`` when the mass/displacement screen
-    does not pass; the result is in the report under ``buoyancy``.
+    Read a BenchmarkInput YAML file and write to a directory path. Warn with
+    ``BuoyancyMismatchWarning`` when the screen does not pass. For crossed
+    panels, write and return only the report, with ``consistent`` false.
     """
     source, output_dir = Path(source), Path(output_dir)
     row = BenchmarkInput.model_validate(
         yaml.safe_load(source.read_text(encoding="utf-8"))
     )
-    converter = SpecConverter(source, spec=row.to_spec())
-    converter.backends["aqwa"] = AQWABackend(high_precision=True)
-    converter.backends["orcawave"] = OrcaWaveBackend(high_precision=True)
-    paths = converter.convert_all(output_dir=output_dir)
-    report = compare_models(paths["aqwa"], paths["orcawave"])
+    buoyancy = buoyancy_check(row, source.parent / row.mesh_file)
+    if buoyancy.get("blocks_generation"):
+        output_dir.mkdir(parents=True, exist_ok=True)
+        paths = {}
+        report = {"consistent": False, "differences": [], "mesh_warnings": [buoyancy["reason"]]}
+    else:
+        converter = SpecConverter(source, spec=row.to_spec())
+        converter.backends["aqwa"] = AQWABackend(high_precision=True)
+        converter.backends["orcawave"] = OrcaWaveBackend(high_precision=True)
+        paths = converter.convert_all(output_dir=output_dir)
+        report = compare_models(paths["aqwa"], paths["orcawave"])
+        report["mesh_warnings"] = converter.quality_warnings
     report["requested_periods_s"] = row.periods_s
     report["requested_headings_deg"] = row.headings_deg
-    report["mesh_warnings"] = converter.quality_warnings
-    mesh_path = Path(row.mesh_file)
-    if not mesh_path.is_absolute():
-        mesh_path = source.parent / mesh_path
-    report["buoyancy"] = buoyancy_check(row, mesh_path)
-    if report["buoyancy"]["status"] != "PASS":
-        warnings.warn(
-            f"{row.name}: mass/displacement {report['buoyancy']['status']}: "
-            f"{report['buoyancy']['reason']}",
-            BuoyancyMismatchWarning,
-            stacklevel=2,
-        )
+    report["buoyancy"] = buoyancy
     paths["report"] = output_dir / "consistency.json"
     paths["report"].write_text(
         json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )
+    if buoyancy["status"] != "PASS":
+        warnings.warn(
+            f"{row.name}: mass/displacement {buoyancy['status']}: {buoyancy['reason']}",
+            BuoyancyMismatchWarning,
+            stacklevel=2,
+        )
     return paths
 
 
