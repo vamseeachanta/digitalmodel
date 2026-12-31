@@ -81,3 +81,9 @@ def test_cfdverify_uncertainty_depends_on_the_unit_of_h(pilot, with_cfdverify):
 def test_cfdverify_weighted_sigma_is_understated(pilot, with_cfdverify):
     h, f = pilot["cases"]()["JBC CF"]
     assert pilot["weighted_sigma"](h, f)["ratio"] > 4
+
+
+def test_reusable_entry_point_runs_the_pilot(capsys):
+    wrapper = runpy.run_path(str(ROOT / "scripts/reusable/cfdverify_eh_crosscheck.py"), run_name="w")
+    assert wrapper["main"]([]) == 0
+    assert "JBC CF" in capsys.readouterr().out
