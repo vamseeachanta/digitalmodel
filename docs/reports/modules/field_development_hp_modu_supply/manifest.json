@@ -1,0 +1,18 @@
+{
+  "artifacts": {
+    "README.md": "40b9a75e08c7146853228105474ba9f3d1dd930bd1dbfd4f94cad78b15a60702",
+    "changes.json": "39a4d263df32dd4f450eb58847ab9b58333cb999703f47791d82b8356eb496a5",
+    "index.html": "39d4242530a4acc28db0986dc77e856be7123f22aa7465e5626235736bd31f41",
+    "results.json": "f6b153b232e68b37cbb5b481292678ae59e0e2fd008e34d945d08f503084a933"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_field_development_hp_modu_supply_module_report.py": "b9bd617bee4f3441a9e941162a2c4fb4ecc83cceb3718c1b97174c23aa790f2a",
+    "src/digitalmodel/field_development/hp_modu_supply.py": "c1b6673d75535f44c11f71c3ba11a37d0a0974f2a73c6604529b37a016c5526c",
+    "tests/field_development/test_hp_modu_supply.py": "bfd01f233c39c8901295e9a1a49c5e018574c20112e40d948de32927a02f6570",
+    "tests/reporting/test_field_development_hp_modu_supply_module_report.py": "d79eeb4040414f78f03648ec95e88c9796696af39bb81bfb50615c7c249aefaa"
+  }
+}

@@ -119,7 +119,7 @@ def reconstruct_motion(
         Finite positive time step (s) for the default grid. Unused when
         ``t_grid`` is supplied.
     t_grid:
-        Nonempty finite one-dimensional sequence of explicit times (s).
+        Nonempty 1-D sequence of strictly increasing finite real times (s).
         Single-time evaluation and nonuniform sampling are supported.
         **Fail-closed**: any time outside
         ``[origin_time, origin_time + horizon]`` raises — no extrapolation
@@ -127,63 +127,73 @@ def reconstruct_motion(
 
     Notes
     -----
+    Locations are finite real pairs. Frequency is finite and nonnegative.
+    Wave amplitudes, phases and headings are finite real scalars. Depth is
+    positive, with None or positive infinity denoting deep water.
     Component headings and the RAO's heading axis must share the *going-to*
     convention (deg from +x). Convert a source RAO's headings at ingest with
     :func:`.conventions.heading_going_to_deg` if it reports "coming-from".
     """
+    from digitalmodel.common.validate import finite, finite_values, non_negative, positive, real
+
     if not forecast.components:
         raise ValueError("forecast has no wave components")
-    t0 = forecast.origin_time
-    if not np.isfinite(t0):
-        raise ValueError("origin_time must be finite for the predictable zone")
-    if not np.isfinite(forecast.horizon) or forecast.horizon <= 0:
-        raise ValueError("horizon must be finite and positive for the predictable zone")
-    t1 = t0 + forecast.horizon
-    if not np.isfinite(t1):
-        raise ValueError("origin_time + horizon must be finite for the predictable zone")
+    t0 = finite("origin_time", forecast.origin_time)
+    horizon = positive("horizon", forecast.horizon)
+    t1 = finite("origin_time + horizon", t0 + horizon)
     if t_grid is None:
-        if not np.isfinite(dt) or dt <= 0:
-            raise ValueError("dt must be finite and positive for the default grid")
-        n = max(2, int(round(forecast.horizon / dt)) + 1)
+        dt = positive("dt", dt)
+        n = max(2, int(round(horizon / dt)) + 1)
         t = np.linspace(t0, t1, n)
     else:
-        try:
-            t = np.asarray(t_grid, dtype=float)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("t_grid must be a finite one-dimensional time sequence") from exc
+        t = finite_values("t_grid", t_grid)
         if t.ndim != 1 or t.size == 0:
             raise ValueError("t_grid must be a nonempty one-dimensional time sequence")
-        if not np.all(np.isfinite(t)):
-            raise ValueError("t_grid must contain only finite times")
         eps = 1e-9
         if t.min() < t0 - eps or t.max() > t1 + eps:
             raise ValueError(
                 f"t_grid [{t.min():.3f}, {t.max():.3f}] exceeds predictable "
                 f"zone [{t0:.3f}, {t1:.3f}] (fail-closed; no extrapolation)"
             )
+    if np.any(t[1:] <= t[:-1]):
+        raise ValueError("t_grid must be strictly increasing")
 
-    xr, yr = forecast.phase_reference_location
-    xa, ya = asset_location
+    ref = finite_values("phase_reference_location", forecast.phase_reference_location)
+    loc = finite_values("asset_location", asset_location)
+    if ref.shape != (2,) or loc.shape != (2,):
+        raise ValueError("phase_reference_location and asset_location must each be (x, y)")
+    xr, yr = ref
+    xa, ya = loc
     dx, dy = xa - xr, ya - yr
+    depth = forecast.water_depth
+    if depth is not None:
+        depth = real("water_depth", depth)
 
+    dofs = _distinct(dofs)
     out: Dict[str, np.ndarray] = {d: np.zeros_like(t) for d in dofs}
-
+    velocity = {d: np.zeros_like(t) for d in dofs}
     for comp in forecast.components:
-        k = wavenumber(comp.omega, forecast.water_depth)
-        brad = np.deg2rad(comp.heading)
+        omega = non_negative("omega", comp.omega)
+        amplitude = finite("amplitude", comp.amplitude)
+        phase0 = finite("phase", comp.phase)
+        heading = finite("heading", comp.heading)
+        k = wavenumber(omega, depth)
+        brad = np.deg2rad(heading)
         # projection of the reference->asset offset onto the propagation dir
         proj = np.cos(brad) * dx + np.sin(brad) * dy
         spatial_phase = -k * proj
-        wave_phase = comp.omega * t + comp.phase + spatial_phase
+        wave_phase = omega * t + phase0 + spatial_phase
         for d in dofs:
-            H = rao.H(d, comp.omega, comp.heading)
+            H = rao.H(d, omega, heading)
             mag = abs(H)
             if mag == 0.0:
                 continue
-            out[d] += comp.amplitude * mag * np.cos(wave_phase + np.angle(H))
+            phase = wave_phase + np.angle(H)
+            out[d] += amplitude * mag * np.cos(phase)
+            velocity[d] -= omega * amplitude * mag * np.sin(phase)
 
     return MotionForecast(
-        t=t, dof=out, origin_time=t0, horizon=forecast.horizon,
+        t=t, dof=out, velocity=velocity, origin_time=t0, horizon=horizon,
         metadata={
             "asset_location": (xa, ya),
             "phase_reference_location": (xr, yr),
@@ -205,10 +215,15 @@ def vertical_motion_at(
     Used for structure-interface points (crane tip, gangway tip, deployment
     point). ``rz`` is accepted for API symmetry (no vertical lever term).
     """
+    return _vertical_component(motion.dof, offset)
+
+
+def _vertical_component(dof, offset):
+    """Project translations and rotations (or their rates) onto the vertical."""
     rx, ry, _rz = offset
-    heave = motion.dof["heave"]
-    pitch = np.deg2rad(motion.dof["pitch"])
-    roll = np.deg2rad(motion.dof["roll"])
+    heave = dof["heave"]
+    pitch = np.deg2rad(dof["pitch"])
+    roll = np.deg2rad(dof["roll"])
     return heave - rx * pitch + ry * roll
 
 
@@ -227,3 +242,14 @@ def time_derivative(t: np.ndarray, x: np.ndarray) -> np.ndarray:
     if t.size == 2:
         return np.gradient(x, t)
     return np.gradient(x, t, edge_order=2)
+
+
+def _distinct(dofs: Sequence[str]) -> Tuple[str, ...]:
+    """DOF names as a tuple; a repeated name is refused (#7107 F25).
+
+    A repeated DOF summed into one output key gave twice the motion.
+    """
+    names = tuple(dofs)
+    if len(set(names)) != len(names):
+        raise ValueError(f"dofs must be distinct, got {names}")
+    return names

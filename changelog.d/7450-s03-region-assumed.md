@@ -1,0 +1,1 @@
+- Geotechnical database (#7315, after the read of #7450): rows P30-P33 now give the region as "Gulf of Mexico (generic; assumed)", since S03 Fig. 3 names no region; the regional, mudmat, pipe-soil and pile-axial soil profile descriptions say the same. Row P05 cites S01 Sec 2.4 and Sec 4.4, where the value is printed, in place of Sec 3. No value changes.

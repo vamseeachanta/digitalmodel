@@ -43,7 +43,7 @@ from typing import Dict, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import non_negative, non_negative_values
 
 from digitalmodel.mooring_fatigue.curves import (
     CHAIN,
@@ -403,20 +403,17 @@ class MinersRuleDamage:
 
 def _paired_cycles(ranges, counts) -> Tuple[np.ndarray, np.ndarray]:
     """Return ranges and counts as 1-D float arrays of one length, each finite and >= 0."""
-    ranges = np.asarray(ranges, dtype=float).reshape(-1)
-    counts = np.asarray(counts, dtype=float).reshape(-1)
+    ranges = non_negative_values("ranges", ranges).reshape(-1)
+    counts = non_negative_values("counts", counts).reshape(-1)
     if ranges.shape != counts.shape:
         raise ValueError(
             f"ranges and counts must have the same length, got {ranges.size} and {counts.size}"
         )
-    if ranges.size:
-        non_negative_values("ranges", ranges)
-        non_negative_values("counts", counts)
     return ranges, counts
 
 
 def _positive(value: float, name: str) -> float:
-    if isinstance(value, bool):
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a positive finite number")
     value = float(value)
     if not math.isfinite(value) or value <= 0.0:
@@ -651,7 +648,8 @@ class FatigueLifeReport:
         """
         results: Dict[str, MooringLineResult] = {}
         for line_name, damage in damages.items():
-            if damage <= 0.0:
+            damage = non_negative(f"damage for {line_name}", damage)
+            if damage == 0.0:
                 fatigue_life = math.inf
                 inspection_interval = math.inf
             else:

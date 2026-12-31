@@ -4,9 +4,10 @@
 
 Comparator: the E01 simple-geometry support path (origin, sections, supports) is
 re-read here from the public Orcina E01 model held in this repository
-(``06_vessels.yml``, Vessel1). The E02 tension is the winch ``Pipe Tensioner1``
-specified tension in its final stage (240 kN, ``12_winches.yml``), already
-checked by ``test_pipelay_installation_7300.py``.
+(``06_vessels.yml``, Vessel1). The E02 tension is the sum of the final-stage
+specified tensions of the two winches on the pipe, ``Pipe Tensioner1`` and
+``Pipe Tensioner2`` (2 x 240 = 480 kN, ``12_winches.yml``), already checked by
+``test_pipelay_installation_7300.py``.
 """
 
 import json
@@ -95,7 +96,7 @@ def test_e01_generated_supports_hold_every_source_station_plus_the_path_origin()
 def test_e02_tensioner_block_is_the_set_tension_without_a_capacity():
     block = pipelay_cases.slay_tensioner("e02-hinged-stinger-piggyback")
     tensioner = Tensioner.model_validate(block["tensioner"])
-    assert tensioner.tension_value == pytest.approx(240.0)
+    assert tensioner.tension_value == pytest.approx(480.0)
     assert tensioner.capacity_kn is None
     assert tensioner.capacity_check()["status"] == "NOT_EVALUATED"
     assert any("not established" in note for note in block["notes"])

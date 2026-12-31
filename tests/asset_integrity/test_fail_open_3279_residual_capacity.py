@@ -48,7 +48,7 @@ def _vm(stress_of, p_i=1000.0, ratio=0.5, smys=52000.0, t=0.5):
     vm = object.__new__(VonMises_Pipe)
     vm.cfg = {PIPE: {"Geometry": {"Design_WT": t}}}
     vm.pipe_flag = PIPE
-    vm.t, vm.P_i, vm.P_o = t, p_i, 0.0
+    vm.D_o, vm.t, vm.P_i, vm.P_o = 12.0, t, p_i, 0.0
     vm.loads = {"allowable_stress_to_yield_ratio": ratio,
                 "InternalPressure": {PIPE: p_i}, "ExternalPressure": {PIPE: 0.0}}
     vm.section_properties = {"SMYS": smys}
@@ -241,6 +241,9 @@ def test_a72_save_result_tables_writes_not_assessed_rows(tmp_path):
     histograms = _histograms([0, 0, 4])
     growth.get_approximate_flaw_growth_due_to_histograms(histograms, 1.0)
     growth.get_flaw_growth_due_to_histograms(histograms, 1.0)
+
+    # Supply the selected initial row as well as the full growth history.
+    growth.initial_allowable_flaw_df = growth.flaw_growth_df.head(1)
 
     components = object.__new__(FractureMechanicsComponents)
     components.cfg = AttributeDict(

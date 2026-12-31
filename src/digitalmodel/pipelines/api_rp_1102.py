@@ -61,11 +61,12 @@ Stress combinations and ratios use a wider exponent range internally so
 intermediate products need not fit in a float.
 """
 
+import math
 from dataclasses import dataclass
 from decimal import Context, Decimal, localcontext
 
 from digitalmodel.common import validate
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 
 
 def _scalar(name, value, *, signed=False) -> Decimal:
@@ -136,11 +137,37 @@ class CrossingStressResult:
     def __post_init__(self) -> None:
         for name, value in vars(self).items():
             if name in ("allowable_stress", "hoop_allowable_stress"):
-                validate.positive(name, value)
+                number = validate.positive(name, value)
             elif name in ("s2", "s3"):
-                validate.finite(name, value)
+                number = validate.finite(name, value)
             else:
-                validate.non_negative(name, value)
+                number = validate.non_negative(name, value)
+            # A frozen result must not retain a mutable zero-dimensional array.
+            object.__setattr__(self, name, number)
+
+        if self.s3 > 0:
+            raise ValueError("s3 must equal -pressure and be nonpositive")
+        # Check reconstructed records. Halve before differencing so opposite
+        # principal stresses near the float limit do not overflow.
+        a, b, c = self.s1 / 2, self.s2 / 2, self.s3 / 2
+        effective = math.sqrt(2) * math.hypot(a - b, b - c, c - a)
+        tiny = math.ulp(0.0)
+        if not math.isclose(self.effective_stress, effective, rel_tol=LIMIT_REL_TOL,
+                            abs_tol=4 * tiny):
+            raise ValueError("effective_stress disagrees with the principal stresses")
+        if not math.isclose(self.barlow_hoop_stress, self.hoop_pressure_stress - c,
+                            rel_tol=LIMIT_REL_TOL, abs_tol=2 * tiny):
+            raise ValueError("barlow_hoop_stress disagrees with hoop_pressure_stress and s3")
+        for name, demand, limit in (
+            ("effective_utilisation", self.effective_stress, self.allowable_stress),
+            ("hoop_utilisation", self.barlow_hoop_stress, self.hoop_allowable_stress),
+        ):
+            ratio = getattr(self, name)
+            # Ratios precede float conversion. Allow one subnormal step in
+            # each stored operand as well as the ratio itself.
+            if not math.isclose(ratio, demand / limit, rel_tol=LIMIT_REL_TOL,
+                                abs_tol=tiny + tiny * (1 + ratio) / limit):
+                raise ValueError(f"{name} disagrees with stress and allowable")
 
     @property
     def stress_checks_pass(self) -> bool:
@@ -223,9 +250,10 @@ class WeldFatigueResult:
     def __post_init__(self) -> None:
         for name, value in vars(self).items():
             if name.endswith("allowable_stress"):
-                validate.positive(name, value)
+                number = validate.positive(name, value)
             else:
-                validate.non_negative(name, value)
+                number = validate.non_negative(name, value)
+            object.__setattr__(self, name, number)
 
     @property
     def fatigue_checks_pass(self) -> bool:
@@ -316,7 +344,7 @@ class CyclicStresses:
 
     def __post_init__(self) -> None:
         for name, value in vars(self).items():
-            validate.non_negative(name, value)
+            object.__setattr__(self, name, validate.non_negative(name, value))
 
 
 def _cyclic(hoop, longitudinal, common) -> CyclicStresses:

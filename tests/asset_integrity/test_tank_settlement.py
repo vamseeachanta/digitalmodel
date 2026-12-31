@@ -76,6 +76,13 @@ def test_irregular_angles():
     assert result["residuals_mm"] == pytest.approx([0]*5, abs=1e-12)
 
 
+def test_flat_decimal_survey_has_undefined_r_squared():
+    # All six deviations from the mean are zero, so R² = 1 - 0/0 is undefined.
+    result = reduce_shell_survey(10, list(range(0, 360, 60)), [0.1] * 6)
+    assert result["diametral_tilt_mm"] == 0
+    assert result["r_squared"] is None
+
+
 def test_uniform_survey():
     """Equal elevations carry no variation; R2 and high-point azimuth are undefined."""
     result = reduce_shell_survey(10, [0, 90, 180, 270], [25]*4)
@@ -310,3 +317,42 @@ def test_report_retains_small_geometry(block, tmp_path):
     assert "Shell tilt: 0.04 mm/m." in report
     assert "<td>tilt_angle_deg</td><td>0.00229</td>" in report
     assert "<td>maximum_absolute_residual_mm</td><td>0.02</td>" in report
+
+
+@pytest.mark.parametrize("start_m,end_m", [
+    (0.1, 12.3),  # 12.2 m by hand, one float step higher in binary
+    (100.1, 112.305),  # 12.205 m by hand, exactly at the rounding limit
+])
+def test_full_diameter_bottom_with_shifted_origin(block, start_m, end_m):
+    block["tank"]["diameter_m"] = 12.2
+    block["bottom_profile"]["distances_m"] = [start_m, start_m + 1, start_m + 3, end_m]
+    bottom = assess(block)["geometry"]["bottom"]
+    assert bottom["profile_span_m"] == end_m - start_m
+
+
+@pytest.mark.parametrize("diameter_m,reading_m", [
+    (36.576, 36.58),  # 120 ft x 0.3048 m/ft, read to the nearest centimetre
+    (20.005, 20.01),  # half a centimetre over the diameter
+])
+def test_full_diameter_surveys_retain_tape_reading(block, diameter_m, reading_m):
+    block["tank"]["diameter_m"] = diameter_m
+    block["edge"]["radial_extent_m"] = reading_m
+    block["bottom_profile"]["distances_m"] = [0, 1, 3, reading_m]
+    geometry = assess(block)["geometry"]
+    assert geometry["bottom"]["profile_span_m"] == reading_m
+    assert geometry["edge"]["radial_extent_m"] == reading_m
+    # The 10 mm drop uses the measured length, even when rounded up.
+    assert geometry["edge"]["slope"] == pytest.approx(0.010 / reading_m)
+
+
+@pytest.mark.parametrize("section,key,value", [
+    ("edge", "radial_extent_m", 10.006),
+    ("bottom_profile", "distances_m", [0, 1, 3, 10.006]),
+    ("edge", "radial_extent_m", 11),
+    ("bottom_profile", "distances_m", [0, 1, 3, 11]),
+])
+def test_survey_cannot_span_more_than_the_diameter_plus_rounding(block, section, key, value):
+    """A 10 m chord plus half a centimetre excludes a 6 mm overrun."""
+    block[section][key] = value
+    with pytest.raises(ValueError, match="diameter_m"):
+        assess(block)

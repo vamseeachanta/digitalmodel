@@ -24,7 +24,19 @@ CHANGES = [{
         "NaN or infinite weight and now refuses it, and it counts a cell at the "
         "limit with the same 1e-9 relative tie rule as the single-sea-state check."
     ),
-}]
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": (
+        "Scatter and single checks multiply the same converted inputs. "
+        "Figure 1 shows only the evaluated points because operability changes "
+        "in steps as each sea state qualifies."
+    ),
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": "Compare each validated scatter height at the same precision as the single sea state.",
+},
+    {"revision": "D", "date": "2026-12-27",
+     "change": "Integrate harmonic velocity over the full forecast and require finite velocity limits. Preserve task iterators and reject boolean ratings."}]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "interface_checks.py", "intervention_sequence.py",
     "seastate_limits.py", "tool_library.py",
@@ -188,12 +200,11 @@ def render(data):
 
     def xy(a, pct):
         return 70 + 500 * (a - 0.6) / 0.4, 180 - 1.5 * pct
-    poly = " ".join(f"{xy(a, q)[0]:.1f},{xy(a, q)[1]:.1f}" for a, q in pts)
     dots = "".join(f'<circle cx="{xy(a, q)[0]:.1f}" cy="{xy(a, q)[1]:.1f}" r="4" fill="currentColor"/>' for a, q in pts)
     figure = (f'<svg viewBox="0 0 640 215" role="img" aria-label="Scatter operability against alpha">'
               f'<line x1="70" y1="180" x2="570" y2="180" stroke="currentColor"/>'
               f'<line x1="70" y1="30" x2="70" y2="180" stroke="currentColor"/>'
-              f'<polyline points="{poly}" fill="none" stroke="currentColor" stroke-width="2"/>{dots}'
+              f'{dots}'
               f'<text x="60" y="184" text-anchor="end">0 %</text><text x="60" y="34" text-anchor="end">100 %</text>'
               f'<text x="70" y="200">alpha = 0.6</text><text x="520" y="200">1.0</text></svg>')
     page = f'''<!DOCTYPE html>
@@ -257,13 +268,13 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F1, fixed.</b> <code>seastate_operability(1.0, inf)</code> returned operable with utilisation 0 and margin inf; NaN inputs returned NaN results. Non-finite Hs, limit and alpha now raise ValueError. <code>plan_intervention</code> already refused them [S, T].</li>
 <li><b>F2, fixed.</b> <code>scatter_operability</code> checked a weight only for sign; NaN or inf gave operability_pct = nan. It now raises ValueError [S, T].</li>
 <li><b>F3, fixed.</b> The scatter compared Hs ≤ limit exactly while the single check used <code>within_limit</code>; Hs = 2.000000000001 m against 2 m was operable alone and not counted in the scatter. Both now use <code>within_limit</code> [S, T].</li>
-<li><b>F4, open.</b> <code>rao_based_operability</code> is public in its module but not exported in <code>__all__</code>, and accepts an infinite or NaN velocity limit, the pattern F1 fixed; it is not covered by this report [S].</li>
+<li><b>F4, export open.</b> The module function <code>rao_based_operability</code> requires a finite positive velocity limit and integrates the variance of the summed harmonic velocities over the full forecast. Depth must be positive and finite in metres, or <code>None</code> or <code>+inf</code> for deep water. The function remains outside <code>__all__</code> [S].</li>
 <li><b>F5, open.</b> <code>find_tools</code> calls <code>name.strip()</code> without a type check; a non-string name raises AttributeError rather than ValueError [S].</li>
-<li><b>F6, open.</b> The module docstrings name API 17H, IMCA R 004 / R 015 and DNV-ST-N001 as the framework; their editions and clauses are marked unverified in the source, and no clause value is implemented [S].</li>
+<li><b>F6, open.</b> The module docstrings name API 17H, IMCA R 004 and DNV-ST-N001 as the framework; their editions and clauses are marked unverified in the source, and no clause value is implemented [S].</li>
 <li>NOT_EVALUATED: LARS dynamics and snatch loads, splash-zone vessel motion, wave period and current limits, tether management, manipulator kinematics and collisions, tool ratings, forecast alpha qualification and any standard compliance.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F4 is recommended as an export decision plus the F1 input checks on the velocity path. F5 is a small input-validation change. Rated Hs limits, alpha factors and tool ratings belong in a caller's qualified source; this package should keep taking them as inputs.</p>
+<p>F4 remains an export decision. F5 is a small input-validation change. Rated Hs limits, alpha factors and tool ratings belong in a caller's qualified source; this package should keep taking them as inputs.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>

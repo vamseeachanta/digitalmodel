@@ -432,3 +432,25 @@ def test_bow_tie_plate_does_not_double_count_overlapping_triangles():
     text = text.replace("PLATE P001  201 202 203    PL1", "PLATE P001  201 202 203 204PL1")
     with pytest.raises(SacsInputError, match="plate"):
         parse_sacinp(text)
+
+
+@pytest.mark.parametrize("source", [None, False, 0, "", "  "])
+def test_missing_deck_is_an_input_error(source):
+    with pytest.raises(SacsInputError, match="source"):
+        parse_sacinp(source)
+
+
+def test_unif_final_intensity_cannot_spill_into_column_45():
+    # A shifted exponent changes -100 to -1 kN/m if the last digit is lost.
+    card = unif("0", "-0.5", "4", "-1.0E02")
+    assert parse_sacinp(add_case([card])).load_resultant("9")[0][2] == pytest.approx(-201)
+    with pytest.raises(SacsInputError, match="45"):
+        parse_sacinp(add_case([put(card, 38, 45, "-1.00E02")]))
+
+
+def test_zero_resultant_has_no_centroid():
+    model = parse_sacinp(add_case([unif("0", "-10", "4", "10")]))
+    span = model.unif_span(model.loads[-1])
+    assert span.first_moment_kn == pytest.approx(4**2 * 10 / 6)
+    with pytest.raises(SacsInputError, match="centroid"):
+        _ = span.centroid_m

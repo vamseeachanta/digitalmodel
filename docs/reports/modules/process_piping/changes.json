@@ -120,8 +120,38 @@
     "revision": "X"
   },
   {
-    "change": "H18 distinguishes the fixed-anchor displacement from developed-length growth and corrects the temperature rise, force units and leg calculation. The screen outputs are unchanged. Rebinds the reviewed source revision to main commit 5d4c5dcd, since branch commit 670b9868 of FIX 029 was dropped by the squash merge.",
-    "date": "2026-12-26",
+    "change": "Adds floater_screen.py (#7720) as a bound source. Its line_pressure_drop runs one synthetic seawater line (200 m3/h, 0.2 m bore, 50 m, K = 3.5, 4 m rise), checked against hand calculation H20: Colebrook-White by bisection and Swamee-Jain in closed form. ballast_time, ballast_list_trim, ring_main_network, ring_main_mesh and fire_water_demand stay outside the report. Rebinds the reviewed source revision to main commit 5ade34a4. No earlier reported value changes.",
+    "date": "2026-12-27",
     "revision": "Y"
+  },
+  {
+    "change": "Adds ballast_time of floater_screen.py: 1200 m3 with two pumps at 200 m3/h, with the suction check on the revision Y line, and the same volume in a 4 h target time, checked against hand calculation H21. ballast_list_trim, ring_main_network, ring_main_mesh and fire_water_demand stay outside the report. floater_screen.py is unchanged since 5ade34a4. No earlier reported value changes.",
+    "date": "2026-12-27",
+    "revision": "Z"
+  },
+  {
+    "change": "Adds fire_water_demand of floater_screen.py: two synthetic deluge zones and two hydrants on a symmetric two-path ring main, with the pump discharge pressure and head for a 700 kPa remote requirement, checked against hand calculation H22. The pump redundancy check, ballast_list_trim, ring_main_network and ring_main_mesh stay outside the report. floater_screen.py is unchanged since 5ade34a4. No earlier reported value changes.",
+    "date": "2026-12-27",
+    "revision": "AA"
+  },
+  {
+    "change": "H19 now requires formal analysis because the displacement factor is assumed. The screen caps displacement allowables, checks inverse pressure limits, preserves contraction and withholds the exemption for a straight run.",
+    "date": "2026-12-27",
+    "revision": "AB"
+  },
+  {
+    "change": "Rebinds floater_screen.py after #7720 adds service_line_pressure_drop, fitting K and service velocity checks. The ballast suction line and both fire-water paths now report K, its basis, velocity checks and warnings. Each velocity check returns 'not established' because neither duty supplies a limit. No earlier reported value changes.",
+    "date": "2026-12-28",
+    "revision": "AC"
+  },
+  {
+    "change": "H18 uses the 24 m straight distance for resultant movement. The criterion falls from 218.790 to 175.032 mm²/m². The 3 m leg still fails under the full 30 m run growth. The screen rejects legs that consume the developed length or leave too little pipe to reach the specified anchor separation. B31.3-2024 clause references and applicability are assumed. No floater_screen.py reported value changes.",
+    "date": "2026-12-28",
+    "revision": "AD"
+  },
+  {
+    "change": "H18 gives 3 E D δ in N rather than N/m, groups the required-leg quotient as √[4.725864 × 10⁹ / (205 × 10⁶)] and labels the growth row with its temperature rise ΔT = 130 °C. No reported value changes.",
+    "date": "2026-12-31",
+    "revision": "AE"
   }
 ]

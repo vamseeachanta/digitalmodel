@@ -1,0 +1,1 @@
+- `power.protection.relay_coordination` refuses a negative or non-finite required grading margin, which passed a pair whose upstream relay trips first, and refuses NaN, infinite or negative differential settings and a non-positive instantaneous pickup. The power module report adds revision M with a very-inverse grading case worked by hand (#7106).

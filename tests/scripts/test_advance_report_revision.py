@@ -1,0 +1,276 @@
+"""Exercise the CLI on a disposable module report built with the repository kit."""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts.reusable import advance_report_revision as tool
+
+SCRIPT = Path("scripts/reusable/advance_report_revision.py")
+BUILDER = Path("scripts/reports/build_example_module_report.py")
+BUNDLE = Path("docs/reports/modules/example")
+CALC = Path("src/calc.py")
+REQUEST = (
+    "slug: example\ndate: 2026-12-26\nchange: 'Check \"layers\" <limit> & load.'\n"
+)
+
+# A synthetic report uses the real builder interface and manifest writer.
+SOURCE = """\
+import sys
+from pathlib import Path
+
+import module_report_kit as kit
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+import calc
+
+CHANGES = [{"revision": "A", "date": "2026-12-25", "change": "Initial α."},]
+SPEC = kit.ReportSpec(
+    slug="example", title="Example", subtitle="", package="", reviewed_revision="",
+    builder="scripts/reports/build_example_module_report.py",
+    report_test="test_example.py", sources=["src/calc.py"], changes=CHANGES, readme_intro="",
+)
+
+def build(scratch, output_dir):
+    kit.check_scratch(scratch)
+    kit.build(SPEC, calc.results(), [""] * 10, output_dir)
+
+kit.main(build, __doc__)
+"""
+
+CAPACITY = "def results():\n    return {{'capacity': {}}}\n"
+
+
+def run(root, *args):
+    return subprocess.run(
+        [sys.executable, "-B", SCRIPT, "revision.yaml", *args],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def report(tmp_path, request):
+    for name in (
+        SCRIPT,
+        "scripts/reports/module_report_kit.py",
+        "docs/api/_assets/brand.css",
+        "docs/api/cfd/turbulent-flat-plate-verification.html",
+    ):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(tool.ROOT / name, target)
+    (tmp_path / "test_example.py").touch()
+    (tmp_path / CALC).parent.mkdir()
+    (tmp_path / CALC).write_text(CAPACITY.format(100), encoding="utf-8")
+    source = SOURCE
+    if getattr(request, "param", None) == "inline":
+        rows = [
+            {"revision": letter, "date": "2026-12-25", "change": f"Entry {letter}"}
+            for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        ]
+        source = source.replace(
+            next(line for line in SOURCE.splitlines() if line.startswith("CHANGES =")),
+            "",
+        )
+        source = source.replace("changes=CHANGES", f"changes={rows!r}")
+    (tmp_path / BUILDER).write_text(source, encoding="utf-8")
+    (tmp_path / "revision.yaml").write_text(REQUEST, encoding="utf-8")
+    subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            BUILDER,
+            "--scratch",
+            tmp_path.parent / "scratch",
+            "--output-dir",
+            BUNDLE,
+        ],
+        cwd=tmp_path,
+        check=True,
+    )
+    return tmp_path
+
+
+def snapshot(root):
+    return {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def test_preview_advance_and_repeat(report):
+    before = snapshot(report)
+    preview = run(report, "--dry")
+    assert preview.returncode == 0, preview.stderr
+    assert json.loads(preview.stdout)["status"] == "planned"
+    assert snapshot(report) == before
+
+    result = run(report)
+    assert result.returncode == 0, result.stderr
+    check = json.loads(result.stdout)
+    assert check["status"] == "advanced"
+    assert check["revision"] == check["checked_revision"] == "B"
+    assert check["earlier_rows_preserved"] == 1
+    history = report / BUNDLE / "changes.json"
+    assert json.loads(history.read_bytes()) == [
+        *json.loads(before[history]),
+        {
+            "revision": "B",
+            "date": "2026-12-26",
+            "change": 'Check "layers" <limit> & load.',
+        },
+    ]
+    after = snapshot(report)
+    again = run(report)
+    assert again.returncode == 0, again.stderr
+    assert json.loads(again.stdout)["status"] == "unchanged"
+    assert snapshot(report) == after
+
+
+@pytest.mark.parametrize("old,new", [("Z", "AA"), ("AZ", "BA"), ("ZZ", "AAA")])
+def test_carry(old, new):
+    assert tool.successor(old) == new
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        REQUEST.replace("example", "../escape"),
+        REQUEST.replace("12-26", "02-30"),
+        REQUEST.replace("12-26", "12-24"),
+        REQUEST + "slug: duplicate\n",
+        REQUEST.split("change:")[0],
+        REQUEST.split("change:")[0] + "change: null\n",
+    ],
+)
+def test_bad_input_leaves_files_alone(report, text):
+    (report / "revision.yaml").write_text(text, encoding="utf-8")
+    before = snapshot(report)
+    result = run(report)
+    assert result.returncode and "error:" in result.stderr
+    assert snapshot(report) == before
+
+
+@pytest.mark.parametrize(
+    "fault, message",
+    [
+        ("raise ValueError('failed build')", "failed build"),
+        ("SPEC.changes.pop(0)", "changes.json"),
+        ("kit.render = lambda *args: ''", "HTML revision table"),
+    ],
+)
+def test_reject_failed_or_inconsistent_build(report, fault, message):
+    builder = report / BUILDER
+    builder.write_text(
+        SOURCE.replace("    kit.build", f"    {fault}\n    kit.build"), encoding="utf-8"
+    )
+    before = snapshot(report)
+    result = run(report)
+    assert result.returncode and message in result.stderr
+    assert snapshot(report) == before
+
+
+def test_refuse_stale_history(report):
+    (report / BUNDLE / "changes.json").write_text("[]", encoding="utf-8")
+    before = snapshot(report)
+    result = run(report)
+    assert result.returncode and "changes.json" in result.stderr
+    assert snapshot(report) == before
+
+
+@pytest.mark.parametrize("report", ["inline"], indirect=True)
+def test_inline_report_spec_z_to_aa(report):
+    history = report / BUNDLE / "changes.json"
+    earlier = json.loads(history.read_bytes())
+    result = run(report)
+    assert result.returncode == 0, result.stderr
+    rows = json.loads(history.read_bytes())
+    assert rows[:-1] == earlier
+    assert rows[-1]["revision"] == "AA"
+    assert json.loads(result.stdout)["earlier_rows_preserved"] == 26
+
+
+def test_repeat_checks_digests(report):
+    assert run(report).returncode == 0
+    (report / BUNDLE / "results.json").write_text('{"capacity": 99}', encoding="utf-8")
+    result = run(report)
+    assert result.returncode and "manifest" in result.stderr
+
+
+def test_repeat_refuses_stale_calculation(report):
+    # Revision B binds capacity 100; the calculation now returns 80.
+    assert run(report).returncode == 0
+    (report / CALC).write_text(CAPACITY.format(80), encoding="utf-8")
+    before = snapshot(report)
+    result = run(report)
+    assert result.returncode and "stale delivery: src/calc.py" in result.stderr
+    assert snapshot(report) == before
+    assert json.loads((report / BUNDLE / "results.json").read_bytes()) == {
+        "capacity": 100
+    }
+
+
+@pytest.mark.parametrize("value", ["None", "{}", "[]"])
+def test_refuse_missing_results_before_publication(report, value):
+    (report / CALC).write_text(
+        CAPACITY.format(100).replace("{'capacity': 100}", value), encoding="utf-8"
+    )
+    before = snapshot(report)
+    result = run(report)
+    assert result.returncode and "no computed results" in result.stderr
+    assert snapshot(report) == before
+
+
+@pytest.mark.parametrize(
+    "text", ["null", "{}", "[]", '{"capacity": NaN}', '{"a": [1, -Infinity]}']
+)
+def test_repeat_refuses_missing_or_non_finite_results(report, text):
+    assert run(report).returncode == 0
+    bundle = report / BUNDLE
+    results = bundle / "results.json"
+    results.write_text(text, encoding="utf-8")
+    manifest = json.loads((bundle / "manifest.json").read_bytes())
+    manifest["artifacts"]["results.json"] = tool.digest(results)
+    (bundle / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    result = run(report)
+    assert result.returncode and "results.json holds" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "value", [True, 1, 2.5, None, "text", {"n": None}, [1, {"b": False}]]
+)
+def test_results_domain_accepts_finite_values_and_null_leaves(value):
+    assert tool.check_results(json.dumps({"v": value}).encode()) == {"v": value}
+
+
+def test_rollback_keeps_an_edit_saved_during_the_build(report):
+    builder = report / BUILDER
+    saved = "\n# edit saved by another process\n"
+    fault = f"open(__file__, 'a').write({saved!r}); raise ValueError('failed build')"
+    builder.write_text(
+        SOURCE.replace("    kit.build", f"    {fault}\n    kit.build"), encoding="utf-8"
+    )
+    bundle = {p: b for p, b in snapshot(report).items() if BUNDLE.parts[-1] in p.parts}
+    result = run(report)
+    assert result.returncode and "changed during the advance; kept it" in result.stderr
+    assert "failed build" in result.stderr
+    assert builder.read_text(encoding="utf-8").endswith(saved)
+    assert {p: p.read_bytes() for p in bundle} == bundle
+
+
+def test_publication_keeps_a_report_file_edited_during_the_build(report):
+    readme = report / BUNDLE / "README.md"
+    fault = f"open({str(readme)!r}, 'a').write('saved note')"
+    original = SOURCE.replace("    kit.build", f"    {fault}\n    kit.build")
+    (report / BUILDER).write_text(original, encoding="utf-8")
+    before = (report / BUNDLE / "changes.json").read_bytes()
+    result = run(report)
+    assert result.returncode and "README.md changed" in result.stderr
+    assert readme.read_text(encoding="utf-8").endswith("saved note")
+    assert (report / BUNDLE / "changes.json").read_bytes() == before
+    assert (report / BUILDER).read_text(encoding="utf-8") == original

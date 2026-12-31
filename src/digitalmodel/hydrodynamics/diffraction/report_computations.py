@@ -120,7 +120,11 @@ def compute_natural_periods(
     on the linearly interpolated A_ii(omega). When no root is bracketed
     inside the solved frequency range, or inputs are non-finite, the period
     is None (D2-07): a resonance outside the grid is not clamped to the grid
-    endpoint.
+    endpoint. Each period has the "solver" basis of
+    `naval_architecture.seakeeping.resonance_margin` (#9109). A_ii is
+    interpolated in frequency; `capytaine.screening.natural_period` (the
+    "added_inertia" basis) interpolates in period, so the two agree for a
+    constant added mass and can differ slightly between grid points.
     """
     C = hydrostatics.restoring_matrix
     I = hydrostatics.inertia_matrix

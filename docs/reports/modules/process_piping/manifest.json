@@ -1,16 +1,16 @@
 {
   "artifacts": {
-    "README.md": "59dc6f74d842c31092a7ade3f848eeb16ea2bb1f03792aee819f252851a1a7f0",
-    "changes.json": "c9f1376f72faee6ec0f9ee24dac3b6feca14772255bd74f9d2dc55e288ba156c",
-    "index.html": "eb546fd1a1319feec9a2d1a59116d8c8f9318d7fdfc14af91577f4e36c359bbf",
-    "results.json": "c68b25660f966aca71e898f8292527e56f34ba26390822884a0f085605a330a8"
+    "README.md": "d3ce617a2e025e2c129da3d9ef601d0879a746168286b674aaa4687de810106e",
+    "changes.json": "f2e75d1ff4700c00df0059a1dece224d23c2e3a64693e3714f559454fbe9adec",
+    "index.html": "270c6a24a1c53a3ef8c0c5cdf040d1419648f4ae4a06fd5aa6650a16e0256d01",
+    "results.json": "2079b8259745985d5e115081c9c2047318ed3945018b3df5ce713c01d6bc5bc8"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_process_piping_module_report.py",
-  "generator_sha256": "664e5421aed5ded96d4ae17f9c7dab56db25a87836a1d1a83e50690c9022feb3",
+  "generator_sha256": "62d4d6d36ab905cc44e6722f8f4cbe02068119fa5fa1e1d2ff5889f5359034c7",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "5d4c5dcde83b5b9288ebda6591f88ad5c2b3381c",
+  "reviewed_source_revision": "57a051936feb79f0002e276e265b0e1eae996193",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -20,13 +20,14 @@
     "src/digitalmodel/process_piping/b31_wall_thickness.py": "a6cbe8d4ec563dbea14eb53cabef3ac60d0b64d773c5686f0b5796dae16723d4",
     "src/digitalmodel/process_piping/bolting.py": "5642430bd64462862bc0bcd81ca552361795a9357a45af0a2ec4aabb68ce8dcb",
     "src/digitalmodel/process_piping/flange_rating.py": "e5aaabd4e4f9a70ac9b32d6e5f4c3a94eb7e08fa34f9681a3abd4a04d04dccf1",
-    "src/digitalmodel/process_piping/flexibility_screen.py": "0eec9c8c6f99511f333d4a9b15a47a035e385715f3c37c82e420ef224b8f4cca",
+    "src/digitalmodel/process_piping/flexibility_screen.py": "892cf7681a5c9994bd778169bc529f5f254accf76859abb703c8b932aa4de46c",
+    "src/digitalmodel/process_piping/floater_screen.py": "db59aaaa970fadb2fa75076fae876a5693817f307892602d0639251a4d580579",
     "src/digitalmodel/process_piping/hydraulics.py": "d072044786921aba065343a953d07771911f8a7b3134f8dcd09df73cf47de80b",
     "src/digitalmodel/process_piping/line_sizing.py": "04edc67b195baf8ee950430380d2393937c4f54df24e4fb3c64398ed32007dcb",
     "src/digitalmodel/process_piping/npsh.py": "7bd8f7258c922a0a3bca45ef515050b3e158708d88184a12fc6daf304b74af4d",
-    "src/digitalmodel/process_piping/pipe_flexibility.py": "114414c4c3724e9aafdf41b07299c931d4a1c964b77f5bdbd24343937db924f8",
+    "src/digitalmodel/process_piping/pipe_flexibility.py": "6228b07e022e70b01d6576ea5e051b06f41e8d1bf3043ea28718dc9e6e6f7546",
     "src/digitalmodel/process_piping/pressure.py": "d3faf39dc7c0f281b021b0716ce97c79090b199eb35b7e41c14a66a9cb6f2c43",
     "src/digitalmodel/process_piping/reverse_osmosis.py": "c5e06ee2cdace71578da5bc782105fdda74ea5d2aa69d1ad6d97fa8dea71bb40",
-    "tests/reporting/test_process_piping_module_report.py": "ad6a70dfd2ed846c4dcdaba5f5aa99f15aafe61845ede47ca3126a41f2530a9a"
+    "tests/reporting/test_process_piping_module_report.py": "e01ce38b5152f2ae47796106ab611dafe8cb756af64d8d444b9dd7a1972d966d"
   }
 }

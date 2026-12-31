@@ -1,0 +1,1 @@
+- The floating wind report qualifies the barge hydrostatic assumptions. The production report gives the 10 psi separator pressure for the historical 100-point example. The motion report explains why correlation is undefined for constant series. The Gulf catalogue and splash-zone example identify the assumptions that still need independent verification.

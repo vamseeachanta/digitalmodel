@@ -87,3 +87,46 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_empty_output_preserves_project(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("README.md").write_text("project notes", encoding="utf-8")
+    monkeypatch.setattr("sys.argv", [str(SCRIPT), "--output-dir", ""])
+    with pytest.raises(SystemExit) as error:
+        builder().main()
+    assert error.value.code == 2
+    assert Path("README.md").read_text(encoding="utf-8") == "project notes"
+    assert list(tmp_path.iterdir()) == [tmp_path / "README.md"]
+
+
+@pytest.mark.parametrize("previous_build", [False, True])
+def test_output_conflict_precedes_any_write(tmp_path, previous_build):
+    module = builder()
+    if previous_build:
+        module.build(tmp_path)
+        module.build(tmp_path)
+        (tmp_path / "index.html").unlink()
+    (tmp_path / "README.md").write_text("project notes", encoding="utf-8")
+    with pytest.raises(ValueError):
+        module.build(tmp_path)
+    assert (tmp_path / "README.md").read_text(encoding="utf-8") == "project notes"
+    assert not (tmp_path / "index.html").exists()
+
+
+@pytest.mark.parametrize("edit", ["review_notes", "schema_version", "sources"])
+def test_edited_manifest_stops_rebuild_before_writes(tmp_path, monkeypatch, edit):
+    module = builder()
+    module.build(tmp_path)
+    path = tmp_path / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    if edit == "sources":
+        manifest[edit][module.CORE] = "0" * 64
+    else:
+        manifest[edit] = "pending engineer verification"
+    path.write_text(module.json_text(manifest), encoding="utf-8")
+    before = {file: file.read_bytes() for file in tmp_path.iterdir()}
+    monkeypatch.setattr(module, "README", "replacement")
+    with pytest.raises(ValueError, match="manifest"):
+        module.build(tmp_path)
+    assert {file: file.read_bytes() for file in tmp_path.iterdir()} == before

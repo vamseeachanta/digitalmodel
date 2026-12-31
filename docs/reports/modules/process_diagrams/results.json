@@ -222,7 +222,6 @@
       "tag LIC-101 is used 2 times",
       "tag PZHH-102 is used 2 times"
     ],
-    "loop_text_with_suffix_F5": true,
     "loops": {
       "101": [
         "LIC-101",
@@ -234,6 +233,7 @@
         "PZHH-102"
       ]
     },
+    "suffix_drawn_on_loop_line_F5": false,
     "svg_starts_with_svg": true
   },
   "tags": {
@@ -241,9 +241,9 @@
       "describe": "flow, integrate or totalise, indicate",
       "function_modifier": null,
       "functions": "I",
+      "hh_ll": false,
       "loop": "416",
       "safety": false,
-      "trip": false,
       "variable": "F",
       "variable_modifier": "Q"
     },
@@ -251,9 +251,9 @@
       "describe": "level, switch, high-high",
       "function_modifier": "HH",
       "functions": "S",
+      "hh_ll": true,
       "loop": "102",
       "safety": false,
-      "trip": true,
       "variable": "L",
       "variable_modifier": null
     },
@@ -261,9 +261,9 @@
       "describe": "pressure, differential, indicate, control",
       "function_modifier": null,
       "functions": "IC",
+      "hh_ll": false,
       "loop": "1204",
       "safety": false,
-      "trip": false,
       "variable": "P",
       "variable_modifier": "D"
     },
@@ -271,9 +271,9 @@
       "describe": "pressure, safety, valve, damper or louver",
       "function_modifier": null,
       "functions": "V",
+      "hh_ll": false,
       "loop": "101",
       "safety": false,
-      "trip": false,
       "variable": "P",
       "variable_modifier": "S"
     },
@@ -281,9 +281,9 @@
       "describe": "pressure, safety instrumented system, high-high",
       "function_modifier": "HH",
       "functions": "",
+      "hh_ll": true,
       "loop": "401",
       "safety": true,
-      "trip": true,
       "variable": "P",
       "variable_modifier": "Z"
     }

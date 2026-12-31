@@ -138,3 +138,10 @@ def test_passed_only_filter(econ):
 def test_zero_reference_rejected(econ):
     with pytest.raises(ValueError):
         variant_lcoe(_variant("x", 4000.0), econ, reference_steel_mass_t=0.0)
+
+
+@pytest.mark.parametrize("mass,reference", [(0, 3000), (-3000, 3000), (float("nan"), 3000),
+                                            (3000, True)])
+def test_cost_scaling_requires_two_positive_masses(econ, mass, reference):
+    with pytest.raises((ValueError, TypeError)):
+        variant_lcoe(_variant("case", mass), econ, reference_steel_mass_t=reference)

@@ -15,6 +15,8 @@ from math import hypot, isfinite, log10, sqrt
 from numbers import Real
 from typing import Iterable, Sequence
 
+from digitalmodel.common.validate import non_negative
+
 from .database_schema import GRADES, LICENCES, ParameterRow, Source
 
 
@@ -255,7 +257,7 @@ def _normalise_row(
         return unavailable(
             "normalisation requires positive qn, fs and effective stress"
         )
-    # R09 eqs. 5-7: base-10 logs; Fr is percent; n starts at the clay value 1.
+    # R09 eqs. 2 and 5-7: base-10 logs; Fr is percent; n starts at the clay value 1.
     # Log-space arithmetic prevents intermediate stress-ratio underflow.
     try:
         log_fr = log10(row.fs_pa) - log10(row.qn_pa) + 2  # percent: log10(100)=2
@@ -290,7 +292,7 @@ def normalise_cpt(
     iteration_tolerance: float = 1e-10,
     max_iterations: int = 200,
 ) -> tuple[NormalisedCPT, ...]:
-    """Compute Qtn, Fr and Ic using R09 equations 5-7, or fixed n=1 (1990).
+    """Compute Qtn, Fr and Ic using R09 equations 2 and 5-7, or fixed n=1 (1990).
 
     Reference pressure 100 kPa is printed in G22 fig. 22 p. 29. The iteration
     tolerance and iteration budget are software controls, not engineering limits.
@@ -458,21 +460,35 @@ def assess_drainage(
 class DrainageCorrection:
     """Measured resistance retained separately from an unavailable corrected value."""
 
-    measured_resistance_pa: float
+    measured_resistance_pa: float | None
     corrected_resistance_pa: float | None
     status: str
     reason: str
 
 
 def correct_partial_drainage(
-    resistance_pa: float, assessment: DrainageAssessment
+    resistance_pa: float | None, assessment: DrainageAssessment
 ) -> DrainageCorrection:
     """Expose the unresolved backbone correction without fabricating a fit.
 
     The 2012 partial-consolidation paper was located but its fit was not readable.
     A regime flag alone cannot identify a correction, even at a limiting velocity.
+
+    ``resistance_pa`` is None (a row without qn, reported NOT_EVALUATED with no
+    measured value) or a finite real scalar >= 0 Pa; booleans, NaN, infinity,
+    complex values, text and masked entries are refused. A nonzero resistance
+    must remain nonzero as a float. ``assessment`` must be a ``DrainageAssessment``.
     """
-    measured = _number("resistance_pa", resistance_pa, minimum=0)
+    if not isinstance(assessment, DrainageAssessment):
+        raise TypeError("assessment must be a DrainageAssessment")
+    if resistance_pa is None:
+        reason = "qn is unavailable"
+        if assessment.status != EVALUATED:
+            reason += "; " + assessment.reason
+        return DrainageCorrection(None, None, NOT_EVALUATED, reason)
+    measured = non_negative("resistance_pa", resistance_pa)
+    if measured == 0 and resistance_pa != 0:
+        raise ValueError("resistance_pa underflows to zero as a float")
     reason = "published backbone fit and its calibration are unavailable"
     if assessment.status != EVALUATED:
         reason += "; " + assessment.reason
@@ -725,7 +741,7 @@ def to_database_rows(
         correction = f"qt=qc+u2(1-a); qn=qt-sigma_v; Rf=100fs/qt; Bq=(u2-u0)/qn; {GUIDE_SOURCE}, pp. 18,31-32"
         normalisation = (
             f"Interpretation of cone penetration tests — a unified approach (2009), "
-            f"eqs. 5-7; method={point.method}; pa={point.atmospheric_pressure_pa:g} Pa; "
+            f"eqs. 2 and 5-7; method={point.method}; pa={point.atmospheric_pressure_pa:g} Pa; "
             f"iterations={point.iterations}"
         )
         drainage_method = (

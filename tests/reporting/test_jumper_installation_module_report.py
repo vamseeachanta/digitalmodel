@@ -41,7 +41,7 @@ def hand(depth, hs):
     slam = 0.5 * RHO * 3.0 * area * v_rel**2
     drag = 0.5 * RHO * 1.2 * area * 0.5**2
     splash = (mass * G + slam + drag) * 1.3 / (G * 1000.0) / 100.0
-    static = 500.0 * 20.0 + 50.0 * depth
+    static = 500.0 * 20.0 + 50.0 * depth + 1000 * G * (1 - RHO / 7850)
     added = RHO * math.pi / 4.0 * 0.25**2 * 20.0 * 1.0
     dynamic = (mass + added) * (2.0 * math.pi / tp) ** 2 * 0.5 * (hs / 2.0)
     lowering = (static + dynamic) / (G * 1000.0) / (0.85 * 200.0)
@@ -57,8 +57,7 @@ def hand(depth, hs):
 def assert_case(result, depth, hs):
     utils, parts = hand(depth, hs)
     for phase, value in utils.items():
-        # The module rounds utilisations to four decimals.
-        assert result["phase_utilisations"][phase] == pytest.approx(value, abs=5.0001e-5), phase
+        assert result["phase_utilisations"][phase] == pytest.approx(value, rel=1e-12), phase
     phases = result["phases"]
     assert phases["splash_zone"]["slamming_force_kn"] == pytest.approx(parts["slam_kn"], abs=5.0001e-3)
     assert phases["lowering"]["static_tension_kn"] == pytest.approx(parts["static_kn"], abs=5.0001e-3)
@@ -74,7 +73,7 @@ def assert_oracle(data):
     case = data["inputs"]["case"]
     assert (case["depth_m"], case["hs_m"]) == (1000.0, 2.0)
     assert_case(data["worked"], 1000.0, 2.0)
-    assert data["worked"]["phases"]["lowering"]["static_tension_kn"] == pytest.approx(60.0, abs=1e-9)
+    assert data["worked"]["phases"]["lowering"]["static_tension_kn"] == pytest.approx(68.53, abs=1e-9)
     for hs, row in zip(data["inputs"]["sweep_hs_m"], data["hs_sweep"], strict=True):
         assert_case(row, 1000.0, hs)
     for depth, row in zip(data["inputs"]["sweep_depth_m"], data["depth_sweep"], strict=True):
@@ -121,3 +120,72 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_figure_scale_recovers_both_series():
+    import re
+
+    module = builder()
+    data = module.calculate()
+    svg = module.render(data).split("<svg")[1].split("</svg>")[0]
+    top = float(re.search(r'y="34">([0-9.]+)</text>', svg)[1])
+    assert top == pytest.approx(max(hand(1000, hs)[0]["splash_zone"]
+                                    for hs in data["inputs"]["sweep_hs_m"]) * 1.1, abs=5e-6)
+    lines = re.findall(r'<polyline points="([^"]+)"', svg)
+    for phase, line in zip(("lowering", "splash_zone"), lines, strict=True):
+        for row, point in zip(data["hs_sweep"], line.split(), strict=True):
+            y = float(point.split(",")[1])
+            # Axis label to five decimals and ordinate to one decimal.
+            assert top * (170 - y) / 140 == pytest.approx(
+                row["phase_utilisations"][phase], abs=5e-6 + top * .05 / 140)
+
+
+def test_bending_uses_the_same_air_mass_as_lift_off():
+    from types import SimpleNamespace
+    from digitalmodel.installation.jumper_installation.calculations import calc_phase_2_inair_bending
+
+    b = builder()
+    jumper = {"length_m": 60, "configuration": {"horizontal_span_m": 56}}
+    common = {**b.COMMON, "weight_per_meter": {"air_n_per_m": 100}}
+    result = calc_phase_2_inair_bending(jumper, common, SimpleNamespace(**b.SETTINGS))
+    # Report H, simply supported span with mass per metre times standard gravity.
+    ratio = 100 * 9.80665 * 1.2 * 28**2 / 8 * 0.125 / (5e-5 * 270e6)
+    assert result["utilisation"] == pytest.approx(ratio, abs=5e-5)
+    assert result["status"] == "FAIL"
+
+
+def test_negative_lowering_speed_cannot_cancel_wave_velocity():
+    from types import SimpleNamespace
+    from digitalmodel.installation.jumper_installation.calculations import calc_phase_3_splash
+
+    b = builder()
+    config = SimpleNamespace(**{**b.SETTINGS, "v_lowering": -0.5})
+    with pytest.raises(ValueError, match="v_lowering"):
+        calc_phase_3_splash(b.JUMPER, b.COMMON, b.VESSEL, 2, config)
+
+
+def test_bending_rejects_invalid_demand_even_with_rigging():
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from digitalmodel.installation.jumper_installation.calculations import (
+        calc_phase_2_inair_bending, run_single_case,
+    )
+
+    b = builder()
+    jumper = {**b.JUMPER, "length_m": 60, "configuration": {"horizontal_span_m": 56}}
+    config = SimpleNamespace(**b.SETTINGS)
+    common = {**b.COMMON, "mass_per_meter": {"total_air_kg_per_m": np.int32(100)}}
+    assert run_single_case(b.VESSEL, jumper, common, 1000, 2, config)["overall_status"] == "NO_GO"
+    for bad in (0, -1, math.nan, math.inf, None, True, np.bool_(True), np.ma.masked,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError), match="total_air_kg_per_m"):
+            run_single_case(b.VESSEL, jumper, {**common, "mass_per_meter": {
+                "total_air_kg_per_m": bad}}, 1000, 2, config)
+        with pytest.raises((TypeError, ValueError), match="gravity_m_s2"):
+            calc_phase_2_inair_bending(
+                jumper, common, SimpleNamespace(**{**b.SETTINGS, "gravity_m_s2": bad})
+            )
+    with pytest.raises((KeyError, ValueError), match="total_air_kg_per_m"):
+        calc_phase_2_inair_bending(jumper, {**common, "mass_per_meter": {}}, config)

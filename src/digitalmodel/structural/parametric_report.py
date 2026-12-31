@@ -14,8 +14,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pandas as pd
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative
 from digitalmodel.reporting.display import NOT_EVALUATED, format_result_table
 
 if TYPE_CHECKING:
@@ -45,14 +48,40 @@ _WT_DISPLAY_COLUMNS = [
 # Public builders
 # ---------------------------------------------------------------------------
 
+def _utilisation(value):
+    try:
+        return non_negative("max_utilisation", value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _wall_verdict(ratio, flag):
+    """A PASS needs both a valid utilisation and an explicit affirmative verdict."""
+    if isinstance(flag, (bool, np.bool_)) and not flag:
+        return False
+    if ratio is None:
+        return None
+    if not within_limit(ratio, 1.0):
+        return False
+    return True if isinstance(flag, (bool, np.bool_)) else None
+
+
 def build_wt_html(df: pd.DataFrame, title: str) -> str:
     """Return a self-contained HTML page for wall-thickness sweep results."""
     table_html = ""
     if not df.empty:
         cols = [c for c in _WT_DISPLAY_COLUMNS if c in df.columns]
+        shown = df[cols].copy()
+        ratios = [_utilisation(v) for v in shown.get("max_utilisation", [None] * len(df))]
+        if "max_utilisation" in shown:
+            shown["max_utilisation"] = ratios
+        if "is_safe" in shown:
+            shown["is_safe"] = [
+                _wall_verdict(ratio, flag) for ratio, flag in zip(ratios, shown["is_safe"])
+            ]
         # Utilisation keeps the digits that separate it from the limit beside a
         # FAIL; the verdict reads PASS/FAIL; missing reads "not evaluated" (#5438).
-        table_html = format_result_table(df[cols], digits=4).to_html(
+        table_html = format_result_table(shown, digits=4).to_html(
             index=False, float_format="{:.4f}".format, classes="result-table",
             na_rep=NOT_EVALUATED,
         )

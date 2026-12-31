@@ -23,6 +23,7 @@ The mass is held constant: added mass and riser mass changes are not modelled.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
 from digitalmodel.common.validate import finite, non_negative, positive
 
@@ -84,13 +85,21 @@ def deck_air_gap(
     the deck; ``crest`` is the wave crest elevation above still water. A
     negative ``air_gap`` means wave impact on the deck. Lengths in one unit.
 
-    Returns ``{"heave_up", "air_gap", "impact"}``.
+    All inputs are finite real scalars converted to floats. Only
+    ``deck_elevation`` may be negative. The response is dimensionless.
+    The returned ``impact`` flag uses the exact gap of those floats before
+    ``heave_up`` and ``air_gap`` are rounded separately.
     """
     deck = finite("deck_elevation", deck_elevation)
     d = non_negative("draft", draft)
     h = non_negative("H_max", H_max)
     c = non_negative("crest", crest)
     rao = non_negative("heave_rao", heave_rao)
-    heave_up = rao * h / 2.0
-    gap = math.fsum((deck, -d, heave_up, -c))
-    return {"heave_up": heave_up, "air_gap": gap, "impact": gap < 0.0}
+    # Near contact, rounding the product first can erase the entire gap.
+    heave_up = Fraction(rao) * Fraction(h) / 2
+    gap = Fraction(deck) - Fraction(d) + heave_up - Fraction(c)
+    return {
+        "heave_up": finite("heave_up", heave_up),
+        "air_gap": finite("air_gap", gap),
+        "impact": gap < 0,
+    }

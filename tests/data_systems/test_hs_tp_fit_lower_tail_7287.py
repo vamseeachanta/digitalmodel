@@ -2,8 +2,8 @@
 
 Below the join probability p the model Hs is
 ``Hs(u) = eta exp(s (Phi^-1(u) - Phi^-1(p)))``, with eta the fitted Weibull
-quantile at p, so the distribution function is continuous at eta (the density
-is not). The comparators are the record's own empirical Hs quantiles and a
+quantile at p, so the distribution function is continuous at eta. Density
+continuity is not guaranteed. Comparators are the empirical Hs quantiles and a
 ``math``-only recomputation of the tail; no published lower-tail coefficient
 set for these buoys and years is held. Without the tail the 1 % model quantile
 misfits by 25.5 % (44008) and 47.0 % (42002).
@@ -92,7 +92,7 @@ def test_distribution_function_is_continuous_at_the_join(fits):
     assert above == pytest.approx(eta, rel=1e-6)
 
 
-def test_diagnostics_name_the_tail_and_the_density_jump(fits):
+def test_diagnostics_name_the_tail_and_the_density_at_the_join(fits):
     diag = fits["ndbc-44008-2019-2023"]["diagnostics"]
     assert diag["lower_tail_join_probability"] == 0.5
     assert any("density" in item and "join" in item for item in diag["not_established"])

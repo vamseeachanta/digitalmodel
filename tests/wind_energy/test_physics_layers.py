@@ -437,3 +437,73 @@ def test_speeds_without_thrust_pass_the_farm_unchanged(iea):
     u = turbine_speeds(grid_layout(1, 3, 5 * 240.0, 0.0), iea, 270.0, speeds, "gaussian")
     assert (u[0] == 1.0).all() and (u[2] == 30.0).all()
     assert u[1, 0] == 10.0 and u[1, 2] < 10.0
+
+
+def test_monopile_annular_bending_limit():
+    inp = _iea_inputs(cases={"gust": (7600.0, 9.686, 16.654)})
+    result = size_monopile(inp, diameters=[9.2])
+    # Elastic section modulus I/(D/2) for a hollow circular section.
+    moment = result["load"]["moment_design_knm"] * 1e3
+    assert moment == pytest.approx(2_129_763_770, rel=1e-8)
+    limit = inp.fy_mpa * 1e6 / inp.gamma_m
+    assert result["wall_mm"] == 103
+    for wall, passes in [(0.102, False), (0.103, True)]:
+        z = math.pi * (9.2**4 - (9.2 - 2 * wall)**4) / (32 * 9.2)
+        assert (moment / z <= limit) == passes
+
+
+def test_monopile_rejects_missing_gust_after_valid_case():
+    inp = _iea_inputs(cases={"turbulence": (3450, 11.307, 18.505),
+                             "gust": (math.nan, 9.686, 16.654)})
+    with pytest.raises(ValueError, match="thrust"):
+        size_monopile(inp, diameters=[9.2])
+
+
+@pytest.mark.parametrize("field,value", [
+    ("gamma_f", 0), ("fy_mpa", -355), ("gamma_m", 0), ("embedment_over_d", 0),
+])
+def test_monopile_rejects_invalid_design_inputs(field, value):
+    inp = _iea_inputs()
+    setattr(inp, field, value)
+    with pytest.raises(ValueError, match=field):
+        size_monopile(inp, diameters=[9.2])
+
+
+def test_crane_waits_for_valid_wind():
+    op = Operation("lift", 1, [2], 2, "crane", wind_limit_ms=10)
+    result = simulate_operation([1] * 24, op, wind=[-9999] * 2 + [8] * 22)
+    assert result["waiting_hours"] == 2
+    assert result["workability_pct"] == pytest.approx(100 * 22 / 24)
+
+
+@pytest.mark.parametrize("wind", [None, [8], [8] * 23])
+def test_crane_requires_aligned_wind(wind):
+    op = Operation("lift", 1, [2], 2, "crane", wind_limit_ms=10)
+    with pytest.raises(ValueError, match="wind"):
+        simulate_operation([1] * 24, op, wind=wind)
+
+
+@pytest.mark.parametrize("k, scale", [(2, -8), (0, 8), (-1, 8), (2, 0), (np.inf, 8), (2, np.nan)])
+def test_weibull_domain(k, scale):
+    # NIST Engineering Statistics Handbook 1.3.6.6.8, two-parameter Weibull.
+    with pytest.raises(ValueError):
+        resource.Weibull(k, scale)
+
+
+@pytest.mark.parametrize("outside", [1, 18])
+def test_joint_frequency_requires_covered_speeds(outside):
+    # Four equally weighted observations, final edge included.
+    edges = [2, 5, 10, 15]
+    table = resource.joint_frequency([2, 5, 15, 7], [0, 90, 90, 180], edges, 4)
+    assert table[1].tolist() == [0, 0.25, 0.25]
+    with pytest.raises(ValueError, match="speed"):
+        resource.joint_frequency([3, 7, outside, 7], [0, 90, 90, 180], edges, 4)
+
+
+def test_weibull_energy_with_singular_density_at_zero():
+    # Integrate the report's four linear power segments against the NIST
+    # Weibull density (k=0.8, A=8 m/s). Independent quadrature gives 577.664126 kW.
+    curve = PowerCurve([3, 5, 10, 15, 25], [0, 200, 1500, 2000, 2000], [0.8] * 5, 80, 80)
+    with np.errstate(divide="raise", invalid="raise"):
+        energy = curve.aep_mwh_from_weibull(resource.Weibull(0.8, 8))
+    assert energy == pytest.approx(577.664126 * 8.76, rel=1e-5)

@@ -10,10 +10,12 @@ and a finite-difference density of the model's own quantile function. No
 published lower-tail coefficient set for these buoys and years is held.
 """
 import math
+from pathlib import Path
 from statistics import NormalDist
 
 import pytest
 
+from digitalmodel.parametrics import hs_tp_fit
 from digitalmodel.parametrics.case_spec import CaseSpecError, hs_tp_conditional_quantile
 from digitalmodel.parametrics.hs_tp_fit import fit_wave_scatter_row
 
@@ -98,3 +100,26 @@ def test_density_slope_states_that_the_tail_is_not_fitted_to_the_record():
 def test_bad_slope_basis_is_refused(basis):
     with pytest.raises(CaseSpecError, match="lower_tail_slope"):
         _fit("ndbc-44008-2019-2023", lower_tail_slope=basis)
+
+
+def test_density_tail_relative_error_at_one_percent():
+    fit = _fit(ROWS[0], lower_tail_slope="density")
+    q = next(q for q in fit["diagnostics"]["hs_quantiles"] if q["probability"] == 0.01)
+    assert q["record_m"] == pytest.approx(0.51)
+    assert q["model_m"] == pytest.approx(0.345065, abs=1e-6)
+    error = 100 * (q["model_m"] / q["record_m"] - 1)
+    root = Path(__file__).resolve().parents[2]
+    fragment = root / "changelog.d/7287-hs-tail-density.md"
+    release = fragment if fragment.exists() else root / "CHANGELOG.md"
+    assert f"{-error:.1f} % below" in release.read_text(encoding="utf-8")
+
+
+def test_density_derivatives_can_agree_at_the_join():
+    weibull = {"shape": 1.0, "scale": 1.0, "location": 1 - math.log(2)}
+    tail = hs_tp_fit._lower_tail([], weibull, 0.5, "density")
+    assert tail["join_hs_m"] == pytest.approx(1)
+    # At the log-normal median f' = -f / h. The unit exponential has f' = -f.
+    assert -ND.pdf(0) / tail["sigma_ln"] == pytest.approx(-0.5)
+    assert "not guaranteed" in hs_tp_fit._tail_gaps(tail)[0]
+    assert "not guaranteed" in hs_tp_fit._tail_gaps(
+        {"slope_basis": "record", "density_ratio_at_join": 1.0})[0]

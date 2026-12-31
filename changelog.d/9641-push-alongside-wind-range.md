@@ -1,0 +1,1 @@
+- Fix `tug_push_alongside`: a fleet whose current load is within the 1e-9 relative tolerance of tug capacity now gets a feasible wind range starting at 0 m/s instead of no range while passing (#9641).
