@@ -57,7 +57,8 @@ def _digest(path: Path) -> bytes:
 
 
 # Text data files may pull in other files through IncludeFile and BaseFile,
-# at any depth and in block or flow style (Orcina, "Text data files").
+# at any depth and in block or flow style (Orcina webhelp, "Text data files" and
+# "Examples of setting data": included files may themselves use IncludeFile).
 _DEPENDENCY = re.compile(r"""\b(?:IncludeFile|BaseFile)\s*:[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^,}\]#\n]+))""")
 _TEXT_SUFFIXES = {".yml", ".yaml"}
 
@@ -67,7 +68,9 @@ def _model_digest(path: Path) -> Optional[bytes]:
 
     Domain: ``path`` is an existing file. Text data files (.yml, .yaml) are
     read as UTF-8 and their IncludeFile and BaseFile references followed
-    transitively, relative to the referring file. Binary inputs (.dat, .sim)
+    transitively, relative to the referring file (Orcina's example states this
+    for a main file; nested and BaseFile paths are assumed to follow it. A wrong
+    guess usually finds no file, which disables reuse). Binary inputs (.dat, .sim)
     are digested alone: they are assumed self-contained. A missing,
     unreadable or undecodable dependency gives None, so the cache is not used.
     """
