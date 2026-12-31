@@ -1,1 +1,1 @@
-- Free-span long-term VIV fatigue damage over a joint or independent current and wave-scatter table (part of #3839).
+- Free-span long-term VIV fatigue damage over a joint or independent current and wave-scatter table, pinned to a DNV-RP-C203 curve F hand calculation (part of #3839).
