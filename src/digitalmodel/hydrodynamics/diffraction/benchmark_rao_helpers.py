@@ -25,33 +25,49 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
 
 
 def report_component(result, dof_name: str) -> RAOComponent:
-    """Copy finite degree columns on a positive frequency/period grid.
+    """Copy finite degree columns on a positive rad/s frequency/period grid.
 
-    A missing heading has no display coordinate. A bad magnitude (negative
-    or nonfinite) or nonfinite phase leaves a gap only in that channel.
-    Validate original samples before any unit or sign conversion.
+    Accepted axes: positive finite periods (s) and, when present, one positive
+    finite frequency per period in rad/s or Hz (Hz is converted, 2*pi*f). Any
+    other axis withholds every coordinate of this component: it is displayed
+    with no headings, so callers never repeat the failed validation.
+    A missing or repeated heading has no display coordinate. A bad magnitude
+    (negative or nonfinite) or nonfinite phase leaves a gap only in that
+    channel. Validate original samples before any unit or sign conversion.
     """
     component = copy(getattr(result.raos, dof_name))
     component.headings = copy(component.headings)
     component.frequencies = copy(component.frequencies)
-    periods = finite_values("period", component.frequencies.periods)
-    if periods.ndim != 1 or not periods.size or np.any(periods <= 0):
-        raise ValueError("Expected a positive period vector")
+    try:
+        periods = finite_values("period", component.frequencies.periods)
+        if periods.ndim != 1 or not periods.size or np.any(periods <= 0):
+            raise ValueError("Expected a positive period vector")
+        if hasattr(component.frequencies, "values"):
+            scale = {"rad/s": 1.0, "Hz": 2 * np.pi}[
+                getattr(component.frequencies, "unit", "rad/s")]
+            grid = finite_values("frequency", component.frequencies.values)
+            if grid.shape != periods.shape or np.any(grid <= 0):
+                raise ValueError("Expected one positive frequency per period")
+            component.frequencies.values = scale * grid
+            component.frequencies.unit = "rad/s"
+    except (TypeError, ValueError, KeyError):
+        periods = np.empty(0)
+        component.frequencies.values = periods
+        component.frequencies.unit = "rad/s"
     component.frequencies.periods = periods
-    if hasattr(component.frequencies, "values"):
-        grid = finite_values("frequency", component.frequencies.values)
-        if grid.shape != periods.shape or np.any(grid <= 0):
-            raise ValueError("Expected one positive frequency per period")
-        component.frequencies.values = grid
 
     angles = []
     indices = []
-    for i, value in enumerate(component.headings.values):
-        try:
-            angles.append(finite("heading", value))
-        except (TypeError, ValueError):
-            continue
-        indices.append(i)
+    if periods.size:
+        for i, value in enumerate(component.headings.values):
+            try:
+                angles.append(finite("heading", value))
+            except (TypeError, ValueError):
+                continue
+            indices.append(i)
+    repeated = [np.isclose(angles, a, atol=1e-6, rtol=0).sum() > 1 for a in angles]
+    angles = [a for a, r in zip(angles, repeated) if not r]
+    indices = [i for i, r in zip(indices, repeated) if not r]
     component.headings.values = np.asarray(angles)
     component.headings.count = len(angles)
     for name, check in (("magnitude", non_negative_values), ("phase", finite_values)):
@@ -83,6 +99,14 @@ def heading_column(component, heading):
     if len(indices) != 1:
         raise ValueError(f"Expected one response at heading {heading} degrees")
     return int(indices[0])
+
+
+def _optional_column(component, heading):
+    """Column of a displayed heading, or None when the solver withholds it."""
+    try:
+        return heading_column(component, heading)
+    except ValueError:
+        return None
 
 
 def aligned_heading(first, second, heading):
@@ -193,7 +217,9 @@ def get_significant_heading_indices(
     for solver in solver_names:
         comp = report_component(solver_results[solver], dof_name)
         for hi in candidate_indices:
-            column = heading_column(comp, first_comp.headings.values[hi])
+            column = _optional_column(comp, first_comp.headings.values[hi])
+            if column is None:
+                continue
             peak = float(np.max(np.abs(comp.magnitude[:, column])))
             if peak > overall_peak:
                 overall_peak = peak
@@ -206,8 +232,8 @@ def get_significant_heading_indices(
     for hi in candidate_indices:
         for solver in solver_names:
             comp = report_component(solver_results[solver], dof_name)
-            column = heading_column(comp, first_comp.headings.values[hi])
-            if float(np.max(np.abs(comp.magnitude[:, column]))) > cutoff:
+            column = _optional_column(comp, first_comp.headings.values[hi])
+            if column is not None and float(np.max(np.abs(comp.magnitude[:, column]))) > cutoff:
                 significant.append(hi)
                 break
 

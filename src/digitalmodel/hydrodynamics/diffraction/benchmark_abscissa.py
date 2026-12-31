@@ -6,6 +6,8 @@ from numbers import Integral, Real
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from digitalmodel.common import validate
+
 
 DAMPING_RATIO = 0.10
 """Lowest damping ratio the sampling bound must remain valid for.
@@ -145,11 +147,15 @@ AlignmentResult = AlignedResponses | InsufficientSampling
 
 
 def numeric_samples(values: ArrayLike) -> NDArray[np.float64]:
-    """Check before coercion since mixed lists promote booleans to numbers."""
-    if not isinstance(values, np.ndarray) or values.dtype.kind in "bO":
-        if any(isinstance(v, (bool, np.bool_)) for v in np.asarray(values, dtype=object).flat):
-            raise AbscissaOrderError("Boolean samples are not measurements")
-    return np.asarray(values, dtype=float)
+    """Refuse masked, boolean, time, text and complex samples before coercion.
+
+    The check is ``validate.real_values``; NaN is kept for the callers' own
+    finiteness rules. A refusal is an ``AbscissaOrderError`` (a ValueError).
+    """
+    try:
+        return validate.real_values("samples", values)
+    except ValueError as exc:
+        raise AbscissaOrderError(str(exc)) from exc
 
 
 def _response_samples(magnitude, phase_degrees, count):

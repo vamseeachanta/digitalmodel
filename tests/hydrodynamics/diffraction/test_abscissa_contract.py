@@ -540,3 +540,23 @@ def test_matrix_frequency_units(two_identical_results):
     second.frequencies.unit = "Hz"
     with pytest.raises(ValueError, match="rad/s"):
         align_matrix_sets(first, second)
+
+
+def test_masked_samples_are_refused_not_read():
+    """A masked middle sample would otherwise be read as 3 at 0.9 rad/s."""
+    from digitalmodel.hydrodynamics.diffraction.benchmark_abscissa import (
+        AbscissaOrderError, interpolate_complex_response,
+    )
+    from digitalmodel.hydrodynamics.diffraction.benchmark_evidence import matrix_diagnostic
+
+    grid = [0.8, 0.85, 0.9, 0.95, 1.0]
+    masked = np.ma.array([1.0, 2.0, 3.0, 4.0, 5.0], mask=[0, 0, 1, 0, 0])
+    with pytest.raises(AbscissaOrderError):
+        interpolate_complex_response(grid, masked, np.zeros(5), [0.8, 0.9, 1.0])
+    first = np.array([i * np.eye(6) for i in range(1, 6)])
+    second = np.ma.array(first.copy())
+    second[:, 0, 0] = np.ma.masked
+    assert matrix_diagnostic(first, second, grid, grid)["comparison_status"] == "REFUSED"
+    # int32 samples and axes are real numbers and stay accepted.
+    report = matrix_diagnostic(first.astype(np.int32), first, np.array(grid), grid)
+    assert report["comparison_status"] == "DIAGNOSTIC" and report["correlation"][0][0] == 1.0

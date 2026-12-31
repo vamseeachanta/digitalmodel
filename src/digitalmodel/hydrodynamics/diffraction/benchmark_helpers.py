@@ -279,12 +279,13 @@ def generate_dof_observations(
     if consensus == "FULL":
         lines.append(
             f"<p>Solvers show <strong>full agreement</strong> on "
-            f"{dof_name} response.</p>"
+            f"{dof_name} magnitude; the consensus rule does not test phase.</p>"
         )
     elif consensus == "MAJORITY":
         lines.append(
             f"<p>Solvers show <strong>majority agreement</strong> on "
-            f"{dof_name}; minor outlier detected.</p>"
+            f"{dof_name} magnitude; minor outlier detected. The consensus "
+            "rule does not test phase.</p>"
         )
     elif consensus == "REFUSED":
         reason = (
@@ -299,7 +300,7 @@ def generate_dof_observations(
     else:
         lines.append(
             f"<p>Solvers show <strong>no consensus</strong> on "
-            f"{dof_name} response -- review recommended.</p>"
+            f"{dof_name} magnitude -- review recommended.</p>"
         )
 
     if mag_corr > 0.99:

@@ -421,13 +421,16 @@ def test_filtered_phase_report():
     assert "good phase agreement" not in html
 
 
-def test_difference_rejects_hz_on_equal_grid(tmp_path):
-    from digitalmodel.hydrodynamics.diffraction.benchmark_rao_plots import plot_difference
+def test_difference_converts_hz_before_alignment(tmp_path, monkeypatch):
+    from digitalmodel.hydrodynamics.diffraction import benchmark_rao_plots as plots
 
     results = _grid_results()
     results["B"].raos.surge.frequencies.unit = "Hz"
-    with pytest.raises(ValueError, match="rad/s"):
-        plot_difference("A", results, list(results), tmp_path, "period", False)
+    monkeypatch.setattr(plots, "save_figure", lambda fig, *args: fig)
+    fig = plots.plot_difference("A", results, list(results), tmp_path, "period", False)
+    # 0.8..1 Hz is 5.03..6.28 rad/s, outside A's 0.8..1 rad/s: no surge difference.
+    assert {t.name for t in fig.data if t.yaxis == "y"} == set()
+    assert {t.name for t in fig.data if t.yaxis == "y2"} == {"B H0", "B H90"}
 
 
 @pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, np.nan,
@@ -702,3 +705,75 @@ def test_refuse_invalid_heading_axis(bad):
     roll.headings.values = np.array([np.int32(0), bad], dtype=object)
     with pytest.raises((ValueError, TypeError)):
         get_heading_indices(roll, None)
+
+
+def test_magnitude_consensus_is_not_a_phase_verdict():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import ComparisonPolicy, MultiSolverComparator
+
+    results = _grid_results()
+    for name, result in results.items():
+        result.phase_convention = "orcina_lag" if name == "A" else "iso_lead"
+        result.raos.roll.phase = np.array([10., 20, 30, 40, 50])[:, None] * np.ones((1, 2))
+    report = MultiSolverComparator(results, policy=ComparisonPolicy(0.02, 0.0001, 0.95, "test")).generate_report()
+    roll = _dof_html(build_dof_report_sections(report, results, list(results), "period", False), "roll")
+    # Normalized lag phases 10..50 against -10..-50: largest difference 2 x 50 = 100 deg.
+    assert "0.4411" in roll and "100.0 deg" in roll
+    assert "Magnitude consensus: FULL" in roll
+    assert "on Roll magnitude; the consensus rule does not test phase" in roll
+    assert "Roll response" not in roll
+
+
+def _set_axis(results, solver, frequencies, periods=None, unit="rad/s"):
+    for dof in DOF:
+        comp = getattr(results[solver].raos, dof.name.lower())
+        comp.frequencies.values = np.asarray(frequencies, dtype=float)
+        comp.frequencies.periods = (2 * np.pi / comp.frequencies.values if periods is None
+                                    else np.asarray(periods, dtype=float))
+        comp.frequencies.unit = unit
+        n = len(frequencies)
+        comp.frequencies.count = n
+        comp.magnitude = comp.magnitude[:n]
+        comp.phase = comp.phase[:n]
+
+
+@pytest.mark.parametrize("case", ["overlap", "sampling", "nan_frequency", "repeated_heading"])
+def test_runner_completes_with_refused_comparison(tmp_path, case):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_runner import BenchmarkConfig, BenchmarkRunner
+
+    results = _grid_results()
+    if case == "overlap":
+        _set_axis(results, "B", np.linspace(0.81, 1.01, 5))
+    elif case == "sampling":
+        _set_axis(results, "A", [0.8, 0.85, 0.9])
+        _set_axis(results, "B", [0.81, 0.86, 0.91])
+    elif case == "nan_frequency":
+        periods = 2 * np.pi / np.array([0.8, 0.85, 0.9, 0.95, 1])
+        _set_axis(results, "B", [0.8, 0.85, np.nan, 0.95, 1], periods=periods)
+    else:
+        for dof in DOF:
+            getattr(results["B"].raos, dof.name.lower()).headings.values = np.array([0., 0.])
+    run = BenchmarkRunner(BenchmarkConfig(output_dir=tmp_path, reference_solver="A")).run_from_results(results)
+    assert run.success
+    report = run.report_html_path.read_text()
+    assert "REFUSED" in report and "Magnitude consensus" not in report
+    diff = (tmp_path / "benchmark_difference.html").read_text()
+    assert "B H0" not in diff and "B H90" not in diff
+    if case in ("nan_frequency", "repeated_heading"):
+        # The unusable axis or ambiguous heading has no displayed coordinate.
+        assert "B H0" not in _dof_html(report, "surge")
+
+
+def test_hz_overlay_is_plotted_in_rad_s(tmp_path, monkeypatch):
+    from digitalmodel.hydrodynamics.diffraction import benchmark_rao_plots as plots
+
+    results = _grid_results()
+    f = np.array([0.8, 0.85, 0.9, 0.95, 1])
+    _set_axis(results, "B", f, periods=1 / f, unit="Hz")
+    monkeypatch.setattr(plots, "render_html_with_table", lambda fig, *args: fig)
+    fig = plots.plot_amplitude_overlay(results, list(results), tmp_path, "frequency", False)
+    trace = next(t for t in fig.data if t.name == "B H0")
+    # 2 * pi * 0.8 = 5.026548 rad/s.
+    assert trace.x[0] == pytest.approx(5.026548, abs=1e-6)
+    assert fig.layout.xaxis6.title.text == "Frequency (rad/s)"
+    assert results["B"].raos.surge.frequencies.unit == "Hz"

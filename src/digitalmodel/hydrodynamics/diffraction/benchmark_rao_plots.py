@@ -215,9 +215,14 @@ def plot_difference(
                 ):
                     continue
                 heading_label = f"{heading:.0f}"
-                grid, reference, current, _, _ = aligned_heading(
-                    ref_comp, comp, ref_comp.headings.values[hi],
-                )
+                try:
+                    grid, reference, current, _, _ = aligned_heading(
+                        ref_comp, comp, ref_comp.headings.values[hi],
+                    )
+                except ValueError:
+                    # A refused alignment (overlap, gap or sampling) has no
+                    # difference trace; the report keeps the refusal.
+                    continue
                 x_vals = grid if x_axis == "frequency" else 2 * np.pi / grid
                 diff = current - reference
                 trace_name = f"{solver} H{heading_label}"

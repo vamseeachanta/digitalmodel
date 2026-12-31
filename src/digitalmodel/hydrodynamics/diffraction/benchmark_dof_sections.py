@@ -284,9 +284,10 @@ def build_dof_report_sections(
         if refused:
             consensus_level = "REFUSED"
         elif any(
-            original.magnitude_stats.correlation != shown.magnitude_stats.correlation
-            or original.magnitude_stats.rms_error != shown.magnitude_stats.rms_error
+            getattr(original, stats).correlation != getattr(shown, stats).correlation
+            or getattr(original, stats).rms_error != getattr(shown, stats).rms_error
             for original, shown in zip(comparisons, displayed)
+            for stats in ("magnitude_stats", "phase_stats")
         ):
             # A positional verdict cannot certify different, aligned evidence.
             consensus_level = "REFUSED"
@@ -463,7 +464,7 @@ def build_dof_report_sections(
   <div class="dof-grid">
     <div class="dof-text">
       <div class="consensus-badge" style="background:{consensus_color};">
-        {consensus_level}
+        {"" if consensus_level == "REFUSED" else "Magnitude consensus: "}{consensus_level}
       </div>
       <table class="stats-table">
         {scope}
