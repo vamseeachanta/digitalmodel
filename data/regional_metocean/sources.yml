@@ -231,7 +231,10 @@ sources:
     locators:
       norwegian_sea_heidrun_011025: "file data/regional_metocean/isd_011025_heidrun_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_011025_hourly.py; completeness table in sources.yml"
     retrieved: "2026-12-26"
-    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    licence: >-
+      Unrestricted public use under the ISD distribution terms
+      (https://registry.opendata.aws/noaa-isd/ and
+      https://www.noaa.gov/big-data-project-frequently-asked-questions).
     note: >-
       Position 65.333 N 7.317 E and elevation 80 m (isd-history.csv and every record).
       Every record of the 2013 to 2025 files is report type FM-15 (METAR), about two
@@ -244,8 +247,9 @@ sources:
       (file ends in August). Years 2013 to 2024 hold at least 70 % of their hours and
       are used: 103,915 hours. The largest hourly speed, 39.6 m/s at 2024-02-01 00:00 UTC,
       lies in a run of hours above 25 m/s from 31 Jan to 1 Feb 2024 and is kept.
-      Speeds are held to 0.1 m/s; METAR reports speed in knots, so the values fall on
-      knot steps.
+      Most reports specify knots. Five retained METAR reports lack a wind-unit
+      suffix, including 21 Dec 2019 at 10:50 UTC (ISD speed 24.0 m/s).
+      Their original units are not established. ISD speeds are retained at 0.1 m/s.
   isd_868905_albacora_p25:
     publisher: NOAA National Centers for Environmental Information (NCEI)
     title: Integrated Surface Database (ISD), station 868905-99999 "ALBACORA P25 OIL PLATFORM" (Brazil; METAR identifier SBLB in the record remarks), hourly wind

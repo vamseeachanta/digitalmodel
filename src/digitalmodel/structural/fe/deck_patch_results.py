@@ -81,6 +81,8 @@ def read_frd_stress(path) -> tuple[np.ndarray, np.ndarray]:
 
 def solve_calculix(patch: DeckPatch, per_bay: int, work_dir, job: str = "deck") -> tuple:
     """Write the deck, run ``ccx`` and return ``read_frd_stress`` of its FRD."""
+    if patch.buckling_modes:
+        raise ValueError("static stress comparison cannot use a deck with buckling modes")
     ccx = shutil.which("ccx")
     if ccx is None:
         raise RuntimeError("CalculiX (ccx) not found in PATH")
@@ -122,8 +124,9 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     averaged (the face values scale with radius, so the mean is mid-surface).
     Relative differences: axial |a - P/A| / |P/A|; bending |(b, c) - beam| /
     |beam| (None when that beam term is zero: pure bending or pure axial); peak |max|sigma| FE - beam| / beam, all over the fitted terms.
-    Node values: inner and outer nodes on one normal are paired by the nearest
-    angle (within 1 deg; expanded normals are not exactly radial) and averaged
+    A zero beam peak leaves all peak-normalised measures undefined (None).
+    Each node requires exactly one opposite-face match within 1 degree.
+    The complete ring has four matching quadrants. Face pairs are averaged
     at their mean angle; ``node_peak_rel_diff`` compares their largest
     magnitude with the beam peak and ``max_node_dev_rel`` is the largest
     |node - beam(theta)| over the beam peak. The fit hides higher harmonics;
@@ -139,12 +142,20 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     beam = beam_section_stress(patch, z)
     xyz, stress = np.asarray(xyz, float), np.asarray(stress, float)
     rho = np.hypot(xyz[:, 0] - cx, xyz[:, 1] - cy)
-    level = np.abs(xyz[:, 2] - z) < _TOL
+    # FRD rounds each coordinate to six significant digits. Bound radial
+    # error by the norm of the two half-unit rounding errors.
+    rounding = 0.5 * 10.0 ** (np.floor(np.log10(np.maximum(abs(xyz), 1.0))) - 5)
+    radial_tol = _TOL + np.hypot(rounding[:, 0], rounding[:, 1])
+    level = np.abs(xyz[:, 2] - z) < _TOL + rounding[:, 2]
+    if np.any(level & (radial_tol >= t / 2)):
+        raise ValueError("ambiguous pedestal face coverage at FRD precision")
     coefs, residual, count, faces = [], 0.0, 0, []
     for face in (r - t / 2, r + t / 2):
-        sel = level & (np.abs(rho - face) < _TOL)
+        sel = level & (np.abs(rho - face) < radial_tol)
         if sel.sum() < 3:
             raise ValueError(f"no pedestal nodes at z = {z} on radius {face}")
+        if not np.isfinite(stress[sel, 2]).all():
+            raise ValueError("pedestal axial stresses must be finite")
         th = np.arctan2(xyz[sel, 1] - cy, xyz[sel, 0] - cx)
         basis = np.c_[np.ones_like(th), np.cos(th), np.sin(th)]
         c, *_ = np.linalg.lstsq(basis, stress[sel, 2], rcond=None)
@@ -154,12 +165,19 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
         faces.append((th, stress[sel, 2]))
     (th_in, s_in), (th_out, s_out) = faces
     gap = np.abs(np.angle(np.exp(1j * (th_in[:, None] - th_out[None, :]))))
-    pair = np.argmin(gap, axis=1)
-    ok = gap[np.arange(len(th_in)), pair] < math.radians(1.0)
-    if not ok.any():
-        raise ValueError(f"no inner and outer node pairs at z = {z}")
-    th_m = np.angle(np.exp(1j * th_in[ok]) + np.exp(1j * th_out[pair[ok]]))
-    s_m = (s_in[ok] + s_out[pair[ok]]) / 2
+    matches = gap < math.radians(1.0)
+    if not (np.all(matches.sum(axis=0) == 1) and np.all(matches.sum(axis=1) == 1)):
+        raise ValueError(f"incomplete or ambiguous pedestal face coverage at z = {z}")
+    pair = matches.argmax(axis=1)
+    th_m = np.angle(np.exp(1j * th_in) + np.exp(1j * th_out[pair]))
+    s_m = (s_in + s_out[pair]) / 2
+    # build_mesh projects a square grid onto the ring. A missing pair
+    # breaks the quarter-turn symmetry even if both faces lost the node.
+    angles = np.sort(th_m)
+    quarter = np.roll(angles, -len(angles) // 4) - angles
+    if len(angles) % 4 or np.any(np.abs(np.angle(np.exp(1j * (quarter - math.pi / 2))))
+                                 >= math.radians(1.0)):
+        raise ValueError(f"incomplete pedestal ring coverage at z = {z}")
     beam_m = beam["axial_mpa"] + beam["cos_mpa"] * np.cos(th_m) + beam["sin_mpa"] * np.sin(th_m)
     harmonics, harm_residual = _deviation_harmonics(th_m, s_m - beam_m)
     a, b, c = np.mean(coefs, axis=0)
@@ -172,15 +190,15 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
             "axial_rel_diff": _rel(a - beam["axial_mpa"], beam["axial_mpa"]),
             "bending_rel_diff": _rel(math.hypot(b - beam["cos_mpa"], c - beam["sin_mpa"]), bend_beam),
             "fe_peak_mpa": peak_fe, "beam_peak_mpa": peak_beam,
-            "peak_rel_diff": abs(peak_fe - peak_beam) / peak_beam,
-            "max_fit_residual_mpa": residual, "n_node_pairs": int(ok.sum()),
+            "peak_rel_diff": _rel(peak_fe - peak_beam, peak_beam),
+            "max_fit_residual_mpa": residual, "n_node_pairs": len(pair),
             "fe_node_peak_mpa": float(np.max(np.abs(s_m))),
-            "node_peak_rel_diff": abs(float(np.max(np.abs(s_m))) - peak_beam) / peak_beam,
-            "max_node_dev_rel": float(np.max(np.abs(s_m - beam_m))) / peak_beam,
-            "node_dev_harmonics_rel": None if harmonics is None
+            "node_peak_rel_diff": _rel(float(np.max(np.abs(s_m))) - peak_beam, peak_beam),
+            "max_node_dev_rel": _rel(float(np.max(np.abs(s_m - beam_m))), peak_beam),
+            "node_dev_harmonics_rel": None if harmonics is None or peak_beam == 0
             else tuple(v / peak_beam for v in harmonics),
             "node_dev_residual_rel": None if harm_residual is None
-            else harm_residual / peak_beam}
+            else _rel(harm_residual, peak_beam)}
 
 
 _N_HARMONICS = 4

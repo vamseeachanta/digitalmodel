@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.data_systems.regional_metocean import (
     NOT_ESTABLISHED,
@@ -96,7 +97,7 @@ def test_stored_statistics_equal_a_recomputation(catalogue, wind):
     assert check_wind_resources(catalogue) == []
 
 
-def test_script_reads_fm15_reports_only():
+def test_script_reads_fm15_reports_only(tmp_path):
     spec = importlib.util.spec_from_file_location(
         "wind_isd_011025", ROOT / "scripts" / "data" / "wind_isd_011025_hourly.py")
     mod = importlib.util.module_from_spec(spec)
@@ -115,6 +116,32 @@ def test_script_reads_fm15_reports_only():
     assert builder.parse_line(line("202101010150", "FM-15", "9991V00261"))[1:] == (2.6, None)
     assert builder.parse_line(line("202101010220", "FM-15", "2401N99999")) is None  # missing
     assert builder.parse_line(line("202101010250", "FM-15", "2401N00511", lat="+65500")) is None
+
+    # The previous year fails completeness but supplies the nearer midnight record.
+    for stamp, speed in [("201512312350", "0201"), ("201601010020", "0185")]:
+        with gzip.open(tmp_path / f"{builder.STATION}-{stamp[:4]}.gz", "wt") as out:
+            out.write(line(stamp, "FM-15", f"2401N{speed}1") + "\n")
+    builder.MIN_COMPLETENESS = 1 / 8784
+    rows, summary = builder.build(tmp_path)
+    assert [s[1] for s in summary] == [0, 1]
+    assert rows == [("2016-01-01T00:00:00Z", "20.1", "240", "", "")]
+
+
+def test_metar_unit_exceptions_are_disclosed(wind):
+    source = yaml.safe_load((SERIES.parent / "sources.yml").read_text(encoding="utf-8"))
+    for note in (source["sources"]["isd_011025_heidrun"]["note"], wind["not_established"]):
+        assert "Five retained METAR reports lack a wind-unit" in note
+        assert "original units are not established" in note
+
+
+def test_isd_distribution_terms():
+    source = yaml.safe_load((SERIES.parent / "sources.yml").read_text(encoding="utf-8"))
+    licence = source["sources"]["isd_011025_heidrun"]["licence"]
+    builder = (ROOT / "scripts/data/wind_isd_011025_hourly.py").read_text(encoding="utf-8")
+    for text in (licence, builder):
+        assert "https://registry.opendata.aws/noaa-isd/" in text
+        assert "https://www.noaa.gov/big-data-project-frequently-asked-questions" in text
+        assert "Government work" not in text
 
 
 def test_region_holds_no_extremes_scatter_or_height_and_says_why(catalogue, wind):

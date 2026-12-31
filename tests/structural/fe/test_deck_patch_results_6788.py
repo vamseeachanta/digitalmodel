@@ -145,3 +145,62 @@ def test_pure_axial_load_gives_no_bending_ratio(tmp_path):
     ff = pedestal_far_field(patch, *read_frd_stress(tmp_path / "a.frd"), z=600.0)
     assert ff["bending_rel_diff"] is None
     assert ff["axial_rel_diff"] < 1e-5 and ff["peak_rel_diff"] < 1e-5
+
+
+def _section(patch):
+    cx, cy, r, _, t = patch.pedestal
+    beam = beam_section_stress(patch, z=600.0)
+    # Project the four sides of the per_bay=8 square grid onto the ring.
+    rows = []
+    for face in (r - t / 2, r + t / 2):
+        for i in range(32):
+            th = math.atan((i % 8 - 4) / 4) + i // 8 * math.pi / 2
+            x, y = math.cos(th), math.sin(th)
+            s = beam["axial_mpa"] + face / r * (beam["cos_mpa"] * x + beam["sin_mpa"] * y)
+            rows.append((len(rows) + 1, (cx + face * x, cy + face * y, 600.0),
+                         (0, 0, s - (16 if i == 23 else 0), 0, 0, 0)))
+    return rows
+
+
+def test_frd_rounding_preserves_peak_and_requires_complete_pairs(tmp_path):
+    patch = _patch(length=11000.03, pedestal=(10250.03, 250, 120, 960, 15), pedestal_load=_LOAD)
+    rows = _section(patch)
+    path = tmp_path / "ring.frd"
+    path.write_text(_frd(rows))
+    xyz, stress = read_frd_stress(path)
+    ff = pedestal_far_field(patch, xyz, stress, 600)
+    assert ff["n_node_pairs"] == 32
+    assert ff["fe_node_peak_mpa"] == pytest.approx(138.620, abs=0.001)
+    assert ff["node_peak_rel_diff"] == pytest.approx(0.1301, abs=0.0001)
+    for missing in ([51], [19, 51]):
+        with pytest.raises(ValueError, match="coverage"):
+            pedestal_far_field(patch, np.delete(xyz, missing, 0), np.delete(stress, missing, 0), 600)
+    xyz[51] = xyz[52]
+    with pytest.raises(ValueError, match="coverage"):
+        pedestal_far_field(patch, xyz, stress, 600)
+
+
+def test_static_solver_refuses_buckling_steps(tmp_path):
+    with pytest.raises(ValueError, match="buckling"):
+        solve_calculix(_patch(buckling_modes=1), 8, tmp_path)
+
+
+def test_pure_torsion_has_no_relative_axial_stress_measures():
+    patch = _patch(pedestal=(250, 250, 120, 960, 15), pedestal_load=(0, 0, 0, 0, 0, 15e6))
+    _, xyz, stress = zip(*_section(patch))
+    result = pedestal_far_field(patch, xyz, stress, 600)
+    assert result["beam_peak_mpa"] == 0
+    assert result["fe_node_peak_mpa"] == 16
+    for key in ("peak_rel_diff", "node_peak_rel_diff", "max_node_dev_rel",
+                "node_dev_harmonics_rel", "node_dev_residual_rel"):
+        assert result[key] is None
+
+
+@pytest.mark.parametrize("bad", [None, math.nan, math.inf])
+def test_pedestal_refuses_missing_axial_stress(bad):
+    patch = _tall()
+    _, xyz, stress = zip(*_section(patch))
+    stress = np.array(stress, dtype=float)
+    stress[:, 2] = bad
+    with pytest.raises(ValueError, match="finite"):
+        pedestal_far_field(patch, xyz, stress, 600)
