@@ -2,13 +2,12 @@
   "artifacts": {
     "README.md": "777b19430193f362e47293f145818d3816338db2781a96d812bd6677a4cd7efe",
     "changes.json": "eaf3402a11f3c7253d9f6654bf2167913061f963dc5e2a3622f60cb978f285e9",
-    "index.html": "77be7fb197d7b898264b597b43dec4dfe6eaaf37068041fd3b07eafad6451bb7",
+    "index.html": "3a867c4afeeb9a55f04998aa612c8a5f16529255830ba30dc93bad8ca87b46da",
     "results.json": "89f2b024f3dab83a3535102bdc808bab5fde9d72a9ef4a58e44f4dbafa1480e0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_subsea_pipeline_module_report.py",
-  "generator_sha256": "ea9cb19470372361d8d72b2606c72009bf71cc83f35dccc6c18aa183e58bdc65",
-  "reviewed_source_revision": "02fcb5dc830b8806bed11e791a4a58c7fdcce414",
+  "generator_sha256": "d15c93f228fc5c4c01d2d39a1ec8670a0915aa6f04b654aacf80c2c34f3d7e61",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",

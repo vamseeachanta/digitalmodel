@@ -17,7 +17,6 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/pipeline"
-REVIEWED_REVISION = "02fcb5dc830b8806bed11e791a4a58c7fdcce414"
 REVIEWED = {
     "simplified_checks": f"{PACKAGE}/simplified_checks.py",
     "span_natural_frequency": f"{PACKAGE}/free_span/span_natural_frequency.py",
@@ -227,7 +226,7 @@ def render(data):
 <p>The public functions in scope reproduce independent hand values for every number in this report [H1 to H6]. For the synthetic 323.9 mm × 15.9 mm pipe the simplified containment utilisation is {pr["containment_utilisation"]:.3f} and the simplified local-buckling interaction is {pr["local_buckling_utilisation"]:.3f}; both are screening numbers against 1.0, not DNV-OS-F101 (2013) or DNV-ST-F101 checks, because the package states that its expressions and default factors are not the standard's (section 8). A 30 m pinned-pinned span under 100 kN of effective compression has an in-line natural frequency of {sp["fn_inline_Hz"]:.3f} Hz and a cross-flow natural frequency of {sp["fn_crossflow_Hz"]:.3f} Hz. Revision B corrects the vertical sag contribution (section 8). Standard compliance is NOT_EVALUATED.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>Reviewed source revision: <code>{REVIEWED_REVISION}</code>. The manifest binds the exact source bytes. <code>subsea/pipeline</code> holds about thirty modules; this report covers the three public entry points named in the issue title for pressure, buckling and span checks that run without a configuration file: the simplified pressure-containment and local-buckling screen [C], the DNV-RP-F105 free-span natural frequency [F] and free thermal growth [X]. The DNV pressure workflow, lateral and upheaval buckling, Hobbs lateral buckling, the rest of the free-span chain (onset, response, fatigue, allowable length) and the legacy configuration classes are outside this revision; each carries its own tests. No licensed solver is run.</p>
+<p>The manifest identifies each reviewed source by the SHA-256 digest of its exact bytes. <code>subsea/pipeline</code> holds about thirty modules; this report covers the three public entry points named in the issue title for pressure, buckling and span checks that run without a configuration file: the simplified pressure-containment and local-buckling screen [C], the DNV-RP-F105 free-span natural frequency [F] and free thermal growth [X]. The DNV pressure workflow, lateral and upheaval buckling, Hobbs lateral buckling, the rest of the free-span chain (onset, response, fatigue, allowable length) and the legacy configuration classes are outside this revision; each carries its own tests. No licensed solver is run.</p>
 <table><thead><tr><th>Source</th><th>Public functions and classes (parameter names)</th><th>Input → output and units</th></tr></thead><tbody>{inventory()}</tbody></table>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic SI values: a 323.9 mm × 15.9 mm line pipe with 450 MPa yield and 535 MPa tensile strength. The partial factors are the package defaults (γ_m = 1.15, γ_SCPC = 1.05, γ_SC = 1.138, α_U = 0.96, α_fab = 0.85), which the package itself marks as not checked against the standard. The span uses the <code>PipeSpanInput</code> defaults for steel (207 GPa, 7850 kg/m³) and sea water (1025 kg/m³).</p>
@@ -316,7 +315,6 @@ def build(scratch, output_dir):
     manifest = {
         "schema_version": 1,
         "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
-        "reviewed_source_revision": REVIEWED_REVISION,
         "generator": Path(__file__).resolve().relative_to(ROOT).as_posix(),
         "generator_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
