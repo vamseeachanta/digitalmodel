@@ -14,12 +14,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/structural/fatigue"
+REVIEWED_REVISION = "13233f892e8880f3adc4f145e8d87bb240929c11"
 SPEC = kit.ReportSpec(
     slug="fatigue",
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="6a3b62e635e6a234e45dab690394ddc52cde23b5",
+    reviewed_revision=REVIEWED_REVISION,
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -99,7 +100,21 @@ SPEC = kit.ReportSpec(
               "the spectral checks from audit 035. Static spectra give zero "
               "cyclic range. Each mode needs a damping ratio and any supplied "
               "participation factors must be finite and real. "
-              "The worked results are unchanged."}],
+              "The worked results are unchanged."},
+             {"revision": "P", "date": "2026-12-28", "change":
+              "Record main commit 108c064c81 for revision O after the squash merge of #8738. "
+              "The bound package and worked results are unchanged."},
+             {"revision": "Q", "date": "2026-12-29", "change":
+              "Branch commit 00f7863b5f includes audit 036. It was merged at "
+              f"https://github.com/vamseeachanta/digitalmodel/commit/{REVIEWED_REVISION}. Rainflow "
+              "rejects masked samples and warns when omitting floating NaN or "
+              "infinity, including in object histories. Histograms retain single "
+              "ranges and clear prior counts. Mean stress extraction applies the "
+              "gate. Batch totals preserve distinct ranges. The worked results "
+              "are unchanged."},
+             {"revision": "R", "date": "2026-12-30", "change":
+              "Record main commit 13233f892e for revision Q after the squash merge of #8731. "
+              "The bound sources and worked results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"
@@ -108,6 +123,7 @@ SPEC = kit.ReportSpec(
                   "S-N stress range checks, numeric sequences and large integer coefficients.\n"
                   "Revision N covers slope and mean stress checks. Revision O checks spectral\n"
                   "bins and modal inputs and gives zero cyclic range for static spectra.\n"
+                  "Revision Q covers rainflow gaps, masks, gates and range counts.\n"
                   "The worked example gives the same results."),
 )
 # Synthetic inputs, chosen so every hand value is a short closed form.

@@ -200,10 +200,27 @@ def _missing_hang_off(doc: dict) -> list[str]:
 
 def missing_channels(doc: dict, *, foundation: bool) -> list[str]:
     """Required W5 keys absent from an extraction document (empty list = complete)."""
+    from ..postprocess.channels import MissingChannel, range_series
+
     if doc.get("riser_kind") == "open_water":
-        return _missing_open_water(doc, foundation=foundation)
-    if doc.get("riser_kind") == "hang_off":
-        return _missing_hang_off(doc)
+        miss = _missing_open_water(doc, foundation=foundation)
+    elif doc.get("riser_kind") == "hang_off":
+        miss = _missing_hang_off(doc)
+    else:
+        miss = _missing_drilling(doc, foundation=foundation)
+    for line, graph in doc.get("range_graphs", {}).items():
+        for var, kind in (("vm", "max"), ("m", "max"), ("tw", "max"), ("te", "min"),
+                          ("zz_range", "max"), ("zz_range", "sig")):
+            key = f"{var}_{kind}" if doc.get("analysis") == "dynamics" else var
+            if key in graph:
+                try:
+                    range_series(doc, line, var, kind)
+                except MissingChannel:
+                    miss.append(f"range_graphs.{line}.{key}")
+    return miss
+
+
+def _missing_drilling(doc: dict, *, foundation: bool) -> list[str]:
     miss = []
     pts = doc.get("points", {})
     for p in REQUIRED_POINTS:
@@ -228,6 +245,21 @@ def missing_channels(doc: dict, *, foundation: bool) -> list[str]:
     for k in ("stroke", "ring", "tensioners"):
         if k not in doc:
             miss.append(k)
+    if doc.get("representation") == "vertical_force" or "TopTensioner" in (doc.get("tensioners") or {}):
+        try:
+            result = doc["tensioners"]["TopTensioner"]
+            if dyn:
+                summary = result["stats"]
+                n = summary["n"]
+                samples = doc["time"]["samples"]
+                if type(n) is not int or type(samples) is not int or n <= 0 or n != samples:
+                    raise ValueError("incomplete tension history")
+                for field in ("min", "mean", "max", "std"):
+                    _v.finite(field, summary[field])
+            else:
+                _v.finite("static", result["static"])
+        except (KeyError, TypeError, ValueError):
+            miss.append("tensioners.TopTensioner")
     return miss
 
 
@@ -371,6 +403,17 @@ def extract(model, spec, analysis: str, ofx) -> dict[str, Any]:
                              for o in model.objects if o.typeName == "Winch" and o.name.startswith("Tensioner")}
         v = model[spec.vessel_name]
         doc["vessel"] = {"stats": {"x": stats(v.TimeHistory("X", period)), "y": stats(v.TimeHistory("Y", period))}}
+    if spec.tensioners.representation == "vertical_force":
+        doc["representation"] = "vertical_force"
+        winch = model["TopTensioner"]
+        if static:
+            tension = _v.finite(winch.name, winch.StaticResult("Tension"))
+            doc["tensioners"][winch.name] = {"static": tension}
+        else:
+            history = _v.finite_values(winch.name, winch.TimeHistory("Tension", period))
+            if not history.size or history.shape != (len(t),):
+                raise ValueError("TopTensioner needs one tension per sample time")
+            doc["tensioners"][winch.name] = {"stats": stats(history.tolist())}
     doc["contents"] = {"density_kg_m3": spec.contents.density_kg_m3, "pressure_ref_z_m": spec.contents.pressure_ref_z_m}
     if not static and (spec.vessel_trajectory is not None or spec.recoil is not None):
         doc["event_series"] = event_series(model, spec, ofx)

@@ -20,6 +20,8 @@ import yaml
 from digitalmodel.floating_wind.fowt_static_checks import (
     equilibrium,
     model_from_spec,
+    mooring_loads,
+    mooring_stiffness,
     natural_periods,
 )
 from digitalmodel.floating_wind.oc4_orcaflex_spec import FOLDER, build_oc4_spec, load_sources
@@ -49,6 +51,7 @@ def checks(spec, sources):
     model = model_from_spec(spec)
     still = equilibrium(model)
     return {"model": model, "still": still,
+            "undisplaced_stiffness": mooring_stiffness(model, np.zeros(6)),
             "natural": natural_periods(model, data, still["position"])}
 
 
@@ -69,6 +72,14 @@ def test_every_value_sourced(sources):
         assert leaf.get("unit"), path
         assert "NREL/TP-5000-60601" in leaf["source"] or COMMIT in leaf["source"] \
             or "aggregation" in leaf["source"] or "NREL/CP-5000-61154" in leaf["source"], path
+
+
+def test_oc4_published_source_locations(sources):
+    published = sources[0]["published"]
+    assert "printed pages 12, 25" in published["hydrostatic_stiffness"]["source"]
+    spectra = published["natural_frequencies_text"]["source"]
+    assert "cases 2.6 and 3.7" in spectra
+    assert "banded white noise" in spectra
 
 
 def test_components_sum_to_system(sources):
@@ -109,12 +120,28 @@ MOORING = [((0, 0), 7.08e4, 0.03), ((2, 2), 1.91e4, 0.03), ((4, 4), 8.73e7, 0.03
 
 @pytest.mark.parametrize("index,published,tolerance", MOORING)
 def test_mooring_stiffness_against_report_eq_5_15(checks, index, published, tolerance):
-    k = checks["natural"]["mooring_stiffness"]
-    assert k[index] == pytest.approx(published, rel=tolerance)
+    assert checks["undisplaced_stiffness"][index] == pytest.approx(published, rel=tolerance)
 
 
 def test_mooring_vertical_preload_against_report_eq_5_14(checks):
-    assert checks["still"]["mooring_load"][2] == pytest.approx(-1.839e6, rel=0.03)
+    load, _ = mooring_loads(checks["model"], np.zeros(6))
+    assert load[2] == pytest.approx(-1.839e6, rel=0.03)
+
+
+def test_oc4_comparisons_use_undisplaced_platform(tmp_path, monkeypatch, checks):
+    # Robertson et al., 60601 p. 28, Eqs. (5-14) and (5-15).
+    from scripts.fowt import run_oc4_checks
+
+    monkeypatch.setattr(run_oc4_checks, "FOLDER", tmp_path)
+    run_oc4_checks.main()
+    load, _ = mooring_loads(checks["model"], np.zeros(6))
+    k = checks["undisplaced_stiffness"]
+    for folder in (tmp_path, EXAMPLE):
+        results = json.loads((folder / "results.json").read_text(encoding="utf-8"))
+        rows = [c["computed"] for c in results["comparisons"] if c["quantity"].startswith("Mooring")]
+        assert rows == pytest.approx([load[2], *(k[i] for i, _, _ in MOORING)])
+        assert results["mooring_stiffness"][0][4] == pytest.approx(-103184, abs=1)
+        assert results["natural_periods"] == pytest.approx(checks["natural"]["periods"])
 
 
 @pytest.mark.parametrize("mode,tolerance", [("surge", 0.10), ("heave", 0.05),
@@ -211,6 +238,30 @@ def test_mooring_comparators_cite_printed_page_28():
              if "(5-14)" in c["comparator_source"]]
     assert len(cited) == 6
     assert all(source.endswith("printed page 28") for source in cited)
+
+
+@pytest.mark.parametrize("existing", ["user", "edited", "symlink"])
+def test_oc4_protects_index_before_case_writes(tmp_path, written_packages, existing, monkeypatch):
+    module = _package_writer("oc4_index")
+    out = tmp_path / "out"
+    index = out / "index.json"
+    notes = b'{"user_run_notes":"keep"}'
+    if existing == "user":
+        out.mkdir()
+        index.write_bytes(notes)
+    else:
+        shutil.copytree(written_packages, out)
+        if existing == "edited":
+            index.write_bytes(notes)
+        else:
+            target = tmp_path / "target"
+            index.rename(target)
+            index.symlink_to(target)
+    original = index.read_bytes()
+    monkeypatch.setattr(module, "prepare_case_folder", lambda _: pytest.fail("case write"))
+    with pytest.raises(FileExistsError, match="index.json"):
+        module.main(["x", str(out)])
+    assert index.read_bytes() == original
 
 
 def test_run_package_rerun_keeps_saved_results(tmp_path, written_packages):

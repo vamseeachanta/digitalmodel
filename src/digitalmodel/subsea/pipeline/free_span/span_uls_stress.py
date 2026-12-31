@@ -22,7 +22,8 @@ functional and environmental moment, axial force and pressure. The static
 bending moment and that check are not established in this module.
 
 Module rules (not F105 text): ``fv dT`` must exceed 1 so that kp is real, and
-sigma_s must not be below sigma_s,I (drag cannot lower the response std).
+this module assumes sigma_s >= sigma_s,I. Relative-velocity drag can add
+damping and reduce the response near resonance. Such cases are outside scope.
 
 Units: SI (Pa, m, Hz, N m). Every input is a caller input; nothing is defaulted.
 """
@@ -55,7 +56,7 @@ def direct_wave_max_stress(*, vibration_frequency_hz: float, stress_std_pa: floa
     if n <= 1.0:
         raise ValueError(f"fv * dT must exceed 1 for a real peak factor, got {n!r}")
     if s < s_i:
-        raise ValueError("stress_std_pa must not be below stress_std_no_drag_pa")
+        raise ValueError("this method assumes stress_std_pa >= stress_std_no_drag_pa")
     kp = math.sqrt(2.0 * math.log(n))
     km = 1.0 + 0.5 * (s / s_i - 1.0)
     return {"peak_factor": kp, "drag_factor": km, "sigma_fm_max_pa": kp * km * s,

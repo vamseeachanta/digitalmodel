@@ -416,3 +416,23 @@ def test_barge_roll_damping_breakdown_sums_and_has_no_lift_at_rest():
 def test_invalid_inputs_raise(call):
     with pytest.raises(RollDampingComponentError):
         call()
+
+
+@pytest.mark.parametrize("model", [friction_damping_laminar, friction_damping_turbulent])
+def test_friction_refuses_degrees_as_radians(model):
+    with pytest.raises(RollDampingComponentError):
+        model(1025, 1e-6, 3000, 8, 5, .6)
+
+
+@pytest.mark.parametrize("beam,exclude", [(math.inf, False), (10, "false"), (10, math.nan)])
+def test_strip_cannot_hide_invalid_station_or_switch(beam, exclude):
+    from digitalmodel.hydrodynamics.roll_damping_components import eddy_damping_strip
+
+    sections = [HullSection(0, beam, 5, .76), HullSection(50, 15, 5, .97)]
+    with pytest.raises(RollDampingComponentError, match="beam|exclude_non_positive"):
+        eddy_damping_strip(sections, 1025, -1, .1, .6, h0_cap=2, exclude_non_positive=exclude)
+
+
+def test_boolean_frequency_is_not_one_radian_per_second():
+    with pytest.raises(RollDampingComponentError, match="omega"):
+        barge_eddy_damping(1025, 100, 20, 5, 0, .1, True)

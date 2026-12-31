@@ -67,7 +67,7 @@ def render_report(result: PadeyeAssessment) -> str:
         "length and a sourced allowable."
         if throat is None else
         f"The direct-shear calculation requires an effective throat of at least "
-        f"{_number(displayed_throat)} mm using the supplied illustrative allowable "
+        f"{_number(displayed_throat)} mm using the supplied weld allowable "
         "and total effective length. This minimum is rounded upward for display. "
         "Reassess a candidate at or above this value, then establish the applicable "
         "weld limits, load path and rule requirements before selecting a weld."
@@ -92,7 +92,7 @@ code{{overflow-wrap:anywhere}}small{{color:#526572}}
 </style>
 </head>
 <body><main>
-<header><small>Technical analysis · Revision 0 · Synthetic single-plate illustration</small>
+<header><small>Technical analysis · Revision 1 · Synthetic single-plate illustration</small>
 <h1>Padeye and lift point analysis</h1></header>
 <nav aria-label="Report sections"><a href="#summary">Summary</a>
 <a href="#inputs">Inputs</a><a href="#method">Method</a>
@@ -107,10 +107,13 @@ these assumed demands do not exceed those allowables. {sizing}</p></section>
 <section id="revision"><h2>Revision history</h2>
 <table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead>
 <tbody><tr><td>0</td><td>2026-10-22</td><td>Initial calculation format with explicit
-inputs and qualification gaps, to make the screening basis reviewable.</td></tr></tbody></table></section>
+inputs and qualification gaps, to make the screening basis reviewable.</td></tr>
+<tr><td>1</td><td>2026-12-31</td><td>Plate allowables taken from the superseded
+August 2014 ABS lifting-appliance guide instead of illustrative values (#2900).
+The weld allowable stays illustrative because that guide gives none.</td></tr></tbody></table></section>
 <section id="inputs"><h2>Inputs and data basis</h2>
 <p>Load and resistance basis: {escape(load.basis)}.
-The worked example uses synthetic dimensions and illustrative allowables;
+Each allowable carries its own basis in the traceability list below;
 no grade properties or rule coefficients are inferred.</p>
 <table><thead><tr><th>Parameter</th><th>Value</th></tr></thead>
 <tbody>{input_rows}</tbody>
@@ -140,7 +143,8 @@ A centred, in-plane axial load and a concentric direct-shear weld group are requ
 Missing criteria are reported as not available, never as zero resistance or a pass.</caption></table>
 <p>{sizing}</p><h3>Equation and allowable traceability</h3><ul>{evidence}</ul></section>
 <section id="limits"><h2>Limits and way forward</h2><ul>{gaps}</ul>
-<p>Establish the applicable ABS edition, equation clauses, resistance limits and
+<p>Establish the applicable ABS edition and its resistance limits, a sourced
+weld allowable, whether crane allowables apply to the padeye, and
 lifting-standard applicability. Review actual weld orientation and load transfer;
 where moments or normal throat stresses occur, use a full weld-group analysis.
 Then check pin bending and shear, contact and hoop stresses, interaction,
@@ -156,8 +160,12 @@ Stress-Strain Curves (2001)</a>, equation (1).</li>
 Shear and Torsion (2000)</a>, page 2, direct shear.</li>
 <li><a href="https://standards.nasa.gov/standard/NASA/NASA-STD-87199">NASA-STD-8719.9C,
 Lifting Standard (2024)</a>, section 13.3.2.4; qualification context only.</li>
-<li><a href="https://ww2.eagle.org/en/rules-and-resources/rules-and-guides.html">ABS,
-public rules index</a>; equation evidence unavailable. No ABS coefficient is applied.</li></ul>
+<li>ABS, <cite>Guide for Certification of Lifting Appliances</cite> (July 2007,
+consolidated August 2014; superseded 1 July 2016), 2-2/5.5 and 2-2/Table 1 with
+notes 3 and 4, where an allowable basis names it. Later editions change these
+factors; see <code>lifting_lug.abs_lifting_allowables</code>. Index:
+<a href="https://ww2.eagle.org/en/rules-and-resources/rules-and-guides.html">ABS
+public rules</a>.</li></ul>
 <p>The executable synthetic example and independent test hand calculations accompany
 the lifting-lug package. The example regenerates this page without a licensed solver.</p>
 </section></main></body></html>

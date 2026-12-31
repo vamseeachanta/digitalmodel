@@ -101,6 +101,20 @@
       "relative_difference_percent": -0.009125094873
     }
   ],
+  "f5_side_sign": {
+    "heeling_moment_nm": -75961.78321,
+    "inputs": {
+      "air_density_kg_m3": 1.225,
+      "area_m2": 100.0,
+      "awa_deg": 60.0,
+      "aws_mps": 10.0,
+      "cd": 0.1,
+      "centre_of_effort_m": 30.0,
+      "cl": -1.0
+    },
+    "side_force_n": -2532.05944,
+    "thrust_n": -5610.655598
+  },
   "fuel_chain": {
     "consumed": {
       "bog_exceeds_consumption": false,
@@ -604,5 +618,25 @@
       12.5,
       -10.0
     ]
+  },
+  "workflow": {
+    "direct_gross_tank_volume_m3": 22.28351633,
+    "direct_required_fuel_mass_kg": 1452.484161,
+    "f14_nan_text_price": "ValueError: economics.fuel_price_per_kg must be numeric, got 'nan'",
+    "f14_negative_price": "ValueError: alt_fuel_ship_sizing economics.fuel_price_per_kg must be non-negative",
+    "f15_list_economics": "ValueError: alt_fuel_ship_sizing economics must be a mapping",
+    "inputs": {
+      "distance_nm": 200.0,
+      "fuel_price_per_kg": 6.0,
+      "service_speed_kn": 10.0
+    },
+    "summary": {
+      "bog_lost_kg": 0.0,
+      "endurance_hours": 20.0,
+      "fuel_cost": 8714.904968,
+      "gross_tank_volume_m3": 22.28351633,
+      "required_fuel_mass_kg": 1452.484161,
+      "voyage_fuel_kg": 1452.484161
+    }
   }
 }

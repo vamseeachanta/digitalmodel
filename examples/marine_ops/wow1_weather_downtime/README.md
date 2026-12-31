@@ -68,3 +68,26 @@ The leading activity receives the wait before it can start. The source survey sh
 | hook up, Hs limit | 0.042 | 0.000 | -0.025 | -0.042 |
 
 Each entry is the change from the pooled baseline P80 of 6.208 days. Each continuous activity’s window equals its productive duration. A duration perturbation changes both, and downtime subtracts the revised work duration. The required window is rounded up to the next whole hour. Small decreases therefore leave these windows unchanged. Hook up has no continuous window. The JSON includes effective limits or durations, completion counts and monthly P80 changes. A flat pooled percentile can conceal a change in a particular month.
+
+## With dominant period and wind limits
+
+A second replay ([#9479](https://github.com/vamseeachanta/digitalmodel/issues/9479) slice 4) keeps every Hs limit above and adds the ASSUMED `met_limits` of [the campaign YAML](campaign.yaml): lift and set down need dominant wave period (DPD) below 10 s and wind speed (WSPD) below 10 m/s; transit and hook up need WSPD below 15 m/s. These are round illustrative values, not vessel, lift-plan or standard limits. The same files supply DPD and WSPD, reduced to the maximum valid report in each UTC clock hour as for WVHT. NDBC defines DPD as the period with the maximum wave energy and WSPD as a speed averaged over the reporting period at the anemometer height ([measurement descriptions](https://www.ndbc.noaa.gov/faq/measdes.shtml)). WSPD is not corrected to 10 m, and the anemometer height of 42055 is not established here. The Hs-only results above are unchanged by this replay.
+
+The answer depends on the gap policy more than on the added limits. With a missing DPD or WSPD hour blocking the activities that limit it (the baseline rule), the pooled P80 wait rises from 6.208 to 8.167 days and the mean from 5.382 to 10.898 days. Missing readings account for 1 133 751 of the 1 527 171 attributed waiting hours; WSPD has 7 322, 6 526, 7 121 and 5 552 valid hours in 2019, 2020, 2023 and 2024, against at least 8 604 in the other years from 2011. Counting those gaps as within limit gives a pooled P80 of 6.292 days and a mean of 5.422 days: the limits themselves add 0.083 days to the pooled P80. Wind blocks 25 639 and period 10 815 attributed hours in that bracket, against 348 350 for Hs.
+
+| Start month | P80 Hs only (d) | P80 met, gaps blocked (d) | P80 met, gaps workable (d) | P90 met, gaps blocked (d) |
+|---|---:|---:|---:|---:|
+| January | 11.083 | 22.208 | 11.208 | 116.167 |
+| February | 11.150 | 40.300 | 11.367 | 86.567 |
+| March | 14.042 | 22.375 | 14.042 | 56.167 |
+| April | 11.750 | 12.483 | 11.750 | 25.767 |
+| May | 7.875 | 8.125 | 7.917 | 12.688 |
+| June | 4.892 | 5.008 | 4.892 | 7.713 |
+| July | 1.625 | 1.625 | 1.625 | 2.729 |
+| August | 1.625 | 1.792 | 1.667 | 3.146 |
+| September | 2.125 | 2.233 | 2.233 | 4.050 |
+| October | 4.875 | 5.083 | 5.042 | 7.771 |
+| November | 5.500 | 9.258 | 5.500 | 137.475 |
+| December | 5.417 | 19.000 | 5.875 | 107.375 |
+
+July has the lowest P80 in all three replays; February has the highest once the gaps block work. The two met columns bracket the result: a buoy outage is not weather, and a gap-free WSPD record or a hindcast is needed before the winter figures can be used. The JSON holds the monthly distributions, valid hours by year for each quantity, waiting by activity and by limit, and the gap-workable bracket under `with_period_and_wind`. A hindcast or buoy record describes past weather; it is not a forecast.

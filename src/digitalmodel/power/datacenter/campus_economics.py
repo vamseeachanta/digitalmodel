@@ -41,6 +41,7 @@ import csv
 import json
 import math
 from dataclasses import dataclass, fields, replace
+from decimal import Decimal
 from pathlib import Path
 
 HOURS_PER_YEAR = 8760.0
@@ -164,19 +165,29 @@ def cash_flows(c: CampusEconomics) -> CashFlows:
 
 def npv(flows: list[float], rate: float) -> float:
     """Present value at the decision date, each flow at mid-year."""
-    if rate <= -1:
-        raise ValueError("rate must be greater than -1")
+    if not math.isfinite(rate) or rate <= -1:
+        raise ValueError("rate must be finite and greater than -1")
     return sum(x / (1 + rate) ** (i + 0.5) for i, x in enumerate(flows))
 
 
 def _bisect(fn, low: float, high: float) -> float | None:
     """Root of ``fn`` on [low, high], or None when the sign does not change."""
-    f_low = fn(low)
-    if f_low * fn(high) > 0:
+    def evaluate(x):
+        value = fn(x)
+        if not math.isfinite(value):
+            raise ValueError("root search requires finite function values")
+        return value
+
+    f_low, f_high = evaluate(low), evaluate(high)
+    if f_low == 0:
+        return low
+    if f_high == 0:
+        return high
+    if f_low * f_high > 0:
         return None
     for _ in range(200):
         mid = 0.5 * (low + high)
-        if f_low * fn(mid) > 0:
+        if f_low * evaluate(mid) > 0:
             low = mid
         else:
             high = mid
@@ -189,14 +200,20 @@ def irr(flows: list[float], low: float = -0.5, high: float = 5.0) -> float | Non
     Replacement IT equipment can turn a later year negative, so the root is
     only reported when the NPV changes sign once on a one-point grid.
     """
-    steps = [low + 0.01 * k for k in range(int(round((high - low) / 0.01)) + 1)]
-    signs = [npv(flows, r) > 0 for r in steps]
-    changes = [k for k in range(1, len(signs)) if signs[k] != signs[k - 1]]
-    if not changes:
-        return None
-    if len(changes) > 1:
+    if not math.isfinite(low) or not math.isfinite(high) or low >= high:
+        raise ValueError("IRR requires finite bounds with low < high")
+    steps = [low + .01 * k for k in range(math.ceil((high - low) / .01))]
+    if steps[-1] >= high:
+        steps.pop()
+    steps.append(high)
+    values = [npv(flows, rate) for rate in steps]
+    roots = [rate for rate, value in zip(steps, values) if value == 0]
+    for k in range(1, len(steps)):
+        if values[k - 1] * values[k] < 0:
+            roots.append(_bisect(lambda r: npv(flows, r), steps[k - 1], steps[k]))
+    if len(roots) > 1:
         raise ValueError("more than one internal rate of return")
-    return _bisect(lambda r: npv(flows, r), steps[changes[0] - 1], steps[changes[0]])
+    return roots[0] if roots else None
 
 
 def breakeven_revenue(c: CampusEconomics, rate: float) -> float:
@@ -239,7 +256,7 @@ def sensitivity(c: CampusEconomics) -> dict[str, tuple[CampusEconomics, ...]]:
             )
             for f in (up, down)
         ),
-        "Later contracts, 20 % lower": (replace(c, later_revenue_factor=down),),
+        "Later contracts, 20 % lower": (replace(c, later_revenue_factor=c.later_revenue_factor * down),),
         "Power price, 50 % higher or lower": tuple(
             replace(c, power_usd_per_mwh=c.power_usd_per_mwh * f) for f in (1.5, 0.5)
         ),
@@ -267,21 +284,32 @@ def load_inputs(path: Path | str) -> dict[str, float | tuple[float, ...]]:
     return out
 
 
+def _whole(name: str, value: float) -> int:
+    if isinstance(value, bool) or not math.isfinite(value) or not float(value).is_integer():
+        raise ValueError(f"{name} must be a whole number")
+    return int(value)
+
+
+def _rate_key(rate: float) -> str:
+    # Scale the round-trip decimal so adjacent input rates stay distinct.
+    return format((Decimal(str(rate)) * 100).normalize(), "f") + "%"
+
+
 def base_case(x: dict) -> CampusEconomics:
     """The central case of the cited input table."""
     whole = {"it_life_years", "it_generations", "amortisation_years"}
     names = [f.name for f in fields(CampusEconomics)][:16]
-    values = {n: int(x[n]) if n in whole else x[n] for n in names}
-    values["block_start_years"] = tuple(int(v) for v in x["block_start_years"])
+    values = {n: _whole(n, x[n]) if n in whole else x[n] for n in names}
+    values["block_start_years"] = tuple(_whole("block_start_years", v) for v in x["block_start_years"])
     return CampusEconomics(**values)
 
 
 def _result(c: CampusEconomics, rates: tuple[float, ...]) -> dict:
     flows = cash_flows(c)
     return {
-        "npv_usd_bn": {f"{r:.0%}": npv(flows.net, r) / 1e3 for r in rates},
+        "npv_usd_bn": {_rate_key(r): npv(flows.net, r) / 1e3 for r in rates},
         "irr": irr(flows.net),
-        "npv_pre_tax_usd_bn": {f"{r:.0%}": npv(flows.pre_tax, r) / 1e3 for r in rates},
+        "npv_pre_tax_usd_bn": {_rate_key(r): npv(flows.pre_tax, r) / 1e3 for r in rates},
         "irr_pre_tax": irr(flows.pre_tax),
         "payback_years_from_decision": payback_year(flows.net),
     }
@@ -317,7 +345,7 @@ def run(x: dict) -> dict:
         facility_phasing=base.facility_phasing,
         block_shares=(1.0,),
         block_start_years=(len(base.facility_phasing),),
-        it_life_years=int(x["lng_contract_years"]),
+        it_life_years=_whole("lng_contract_years", x["lng_contract_years"]),
         it_generations=1,
         tax_rate=base.tax_rate,
         expensed_fraction=base.expensed_fraction,
@@ -327,7 +355,7 @@ def run(x: dict) -> dict:
     return {
         "base": _result(base, rates),
         "cash_flow_usd_bn": {k: [v / 1e3 for v in getattr(flows, k)] for k in columns},
-        "breakeven_revenue_mm_per_mw_year": {f"{r:.0%}": breakeven_revenue(base, r) for r in rates},
+        "breakeven_revenue_mm_per_mw_year": {_rate_key(r): breakeven_revenue(base, r) for r in rates},
         "sensitivity": {
             name: [_result(case, rates) for case in cases]
             for name, cases in sensitivity(base).items()
@@ -335,7 +363,7 @@ def run(x: dict) -> dict:
         "irr_by_revenue": {f"{r:g}": irr(cash_flows(replace(base, revenue_mm_per_mw_year=r)).net) for r in scan},
         "late_2026_prices": {
             **_result(newer, rates),
-            "breakeven_revenue_mm_per_mw_year": {f"{r:.0%}": breakeven_revenue(newer, r) for r in rates},
+            "breakeven_revenue_mm_per_mw_year": {_rate_key(r): breakeven_revenue(newer, r) for r in rates},
         },
         "landlord": _result(landlord, rates),
         "lng_terminal": _result(lng, rates),
