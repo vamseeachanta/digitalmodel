@@ -378,6 +378,17 @@ def test_every_pull_request_runs_the_smoke_set_and_the_contracts(select_for):
     assert result["selected"] == sorted(expected)
 
 
+@pytest.mark.parametrize("path", [
+    "docs/reports/modules/new_report/manifest.json",
+    "docs/audits/analytical-riser-regression.json",
+])
+def test_report_pin_selects_the_squash_check_with_main_history(select_for, path):
+    node = "tests/reporting/test_module_report_revisions_on_main.py::test_report_revisions_survive_squash"
+    selection = select_for([path])
+    assert node in selection["selected"]
+    assert fast_gate.needs_history([node])
+
+
 @pytest.mark.parametrize("changed, test", [
     ("src/digitalmodel/lifting_lug/code_checks.py", "tests/docs/test_screening_agent_packs.py"),
     ("src/digitalmodel/orcaflex/viv_screening.py", "tests/docs/test_hydrodynamics_coverage_audit.py"),
