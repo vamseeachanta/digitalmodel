@@ -67,6 +67,8 @@ def _mark(token: str, data: dict[str, Any], source: str, digest: str, series: st
                  span_offset_m=data["load_case"]["offset"]["x_m"],
                  direction_deg=data["load_case"]["wave"]["direction_deg"],
                  **_provenance(data, source, digest))
+    if token.startswith("FIG-STR-TDR-"):
+        datum["segment"] = 0
     return datum
 
 
@@ -94,8 +96,10 @@ def _load_batch(results: Path) -> tuple[list[tuple[dict[str, Any], str, str]], l
         if case not in {path.parent.name, path.parent.parent.name}:
             raise ValueError("case directory mismatch")
         load, screen = data["load_case"], data["screening"]
+        direction = load["wave"].get("direction_deg")
         if (load["offset"]["y_m"] != 0 or load["offset"]["x_m"] not in {-90, 0, 90}
-                or load["wave"].get("direction_deg") not in {0, 180}):
+                or isinstance(direction, bool) or not isinstance(direction, (int, float))
+                or direction not in (0, 180)):
             raise ValueError("explicit span offset and screened wave direction required")
         if (screen["u1"]["smys_MPa"] != 450 or screen["excursion_limit_deg"] != EXCURSION_SCREEN_DEG):
             raise ValueError("screening material or excursion basis differs from study inputs")
@@ -200,6 +204,7 @@ def build_strength(results: Path, output: Path, *, reference_pair: str,
         token = f"FIG-STR-TDR-{size}"
         figures[token].append(_mark(token, data, source, digest, prefix+("dynamic" if dynamic else "static"),
             offset, data["touchdown"]["stress_range_MPa"], "m", "MPa", panel=f"Direction {direction:.1f} deg"))
+    segments = defaultdict(int)
     # Paired ratios use the same wall, offset, direction, condition and analysis type.
     lookup = {(d["case_id"], _key(d)): (d, s, h) for d, s, h in records}
     for data, source, digest in records:
@@ -207,16 +212,19 @@ def build_strength(results: Path, output: Path, *, reference_pair: str,
             continue
         scr, scr_source, scr_digest = lookup[(data["case_id"].replace("SLWR", "SCR"), _key(data))]
         denominator = scr["touchdown"]["stress_range_MPa"]
+        condition, dynamic, offset, direction = _key(data)
+        curve = (data["case_id"], condition, dynamic, direction)
         if denominator == 0:
+            segments[curve] += 1
             unresolved.append({"case_id": data["case_id"], "load_case_id": data["load_case"]["id"],
                                "reason": "zero SCR stress range; ratio not established"})
             continue
-        condition, dynamic, offset, direction = _key(data)
         token = f"FIG-STR-TDR-{data['case_id'][1:3]}"
         figures[token].append(_mark(token, data, source+";"+scr_source, digest+";"+scr_digest,
             condition+":"+("dynamic" if dynamic else "static")+":SLWR/SCR", offset,
             data["touchdown"]["stress_range_MPa"]/denominator, "m", "-",
             panel=f"Direction {direction:.1f} deg", axis="right"))
+        figures[token][-1]["segment"] = segments[curve]
         figures[token][-1]["input_sha256"] += ";"+scr["run"]["input_sha256"]
     summaries: dict[str, dict[str, Any]] = {}
     summary_token = "FIG-STR-SUM-01"
