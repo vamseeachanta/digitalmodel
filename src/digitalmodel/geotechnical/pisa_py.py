@@ -21,9 +21,10 @@ held value matches (``CALIBRATION_SOURCES``). The General Dunkirk Sand Model
 (p, m, H_B and M_B) was re-read first-hand from Burd et al. (2020),
 Geotechnique 70(11), 1048-1066, doi:10.1680/jgeot.18.P.277, Table 6, p. 1060:
 every held value matches. Table 6 is calibrated for 2 <= L/D <= 6,
-5 <= h/D <= 15 and 45% <= DR <= 90%; inputs outside that range are not
-refused here. The Bothkennar coefficients match Burd et al. (2020),
-doi:10.1680/jgeot.20.PISA.009, Table 12, p. 1081. No OpenPile code is copied.
+5 <= h/D <= 15 and 45% <= DR <= 90%. The springs check L/D and DR. Load
+height h is not an input and requires a separate check. The Bothkennar
+coefficients match Burd et al. (2020), doi:10.1680/jgeot.20.PISA.009,
+Table 12, p. 1081. No OpenPile code is copied.
 
 Scope: the four PISA components as springs at one station: distributed lateral
 load (p-y), distributed moment (m-theta), base shear (H_b-v) and base moment
@@ -40,6 +41,7 @@ from __future__ import annotations
 import math
 from bisect import bisect_right
 from dataclasses import dataclass
+from enum import Enum
 from typing import Sequence
 
 import numpy as np
@@ -154,6 +156,12 @@ DEFAULT_NORMALIZED_DISPLACEMENTS: tuple[float, ...] = (
 )
 
 
+class ClayGrid(Enum):
+    """Refine the default clay grid only when no explicit fractions were supplied."""
+
+    ADAPTIVE = "adaptive"
+
+
 def _positive(value: float, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise ValueError(f"{name} must be a finite number")
@@ -165,30 +173,34 @@ def _positive(value: float, name: str) -> float:
 def pisa_conic(x: float, *, x_u: float, n: float, k: float, y_u: float) -> float:
     """Normalised PISA conic resistance at normalised displacement ``x >= 0``.
 
-    Requires 0 <= n < 1 and k >= y_u / x_u (initial stiffness at or above the
-    secant to the ultimate point); outside that range the conic is not defined
-    and the call is refused rather than replaced by another shape.
+    All inputs are finite real scalars. Require positive x_u and y_u,
+    0 <= n < 1 and positive k at or above the secant y_u / x_u
+    within a relative rounding tolerance of 1e-12.
     """
-    x_u = _positive(x_u, "x_u")
-    y_u = _positive(y_u, "y_u")
-    if not math.isfinite(x) or x < 0:
-        raise ValueError("x must be a finite number >= 0")
-    if not (0.0 <= n < 1.0):
-        raise ValueError(f"not established: conic curvature n={n} is outside [0, 1)")
+    x = validate.non_negative("x", x)
+    x_u = validate.positive("x_u", x_u)
+    y_u = validate.positive("y_u", y_u)
+    n = validate.in_range("n", n, 0, 1, high_inclusive=False)
+    k = validate.positive("k", k)
     # k equal to the secant (within rounding) is the linear-to-ultimate limit.
-    if not (math.isfinite(k) and k >= (y_u / x_u) * (1.0 - 1e-12)):
+    if k < (y_u / x_u) * (1.0 - 1e-12):
         raise ValueError(
-            f"not established: conic needs initial stiffness k={k} > y_u/x_u={y_u / x_u}"
+            f"not established: conic needs initial stiffness k={k} >= y_u/x_u={y_u / x_u}"
         )
     if x >= x_u:
         return y_u
     if math.isclose(k, y_u / x_u, rel_tol=1e-12):
         return y_u * (x / x_u)
+    if n == 0.0:
+        return min(k * x, y_u)
     a = 1.0 - 2.0 * n
     b = 2.0 * n * x / x_u - (1.0 - n) * (1.0 + x * k / y_u)
     c = x * (k / y_u) * (1.0 - n) - n * (x / x_u) ** 2
-    # Smaller root in the form that stays finite at n = 0.5 (a = 0).
-    return y_u * 2.0 * c / (-b + math.sqrt(b * b - 4.0 * a * c))
+    # Choose the form without cancellation. At a = 0, b is nonpositive.
+    root = math.sqrt(b * b - 4.0 * a * c)
+    if b > 0:
+        return y_u * (-b - root) / (2.0 * a)
+    return y_u * 2.0 * c / (-b + root)
 
 
 def _check_fractions(fractions: Sequence[float]) -> tuple[float, ...]:
@@ -211,22 +223,49 @@ def _check_fractions(fractions: Sequence[float]) -> tuple[float, ...]:
 
 
 def _curve(v_u: float, n: float, k: float, p_u: float, displacement_scale: float,
-           resistance_scale: float, fractions: Sequence[float]) -> Curve:
-    fractions = _check_fractions(fractions)
+           resistance_scale: float, fractions: Sequence[float] | ClayGrid) -> Curve:
+    """Build a fixed or adaptive spring from positive finite scales and conic parameters.
+
+    Curvature is in [0, 1), fractions increase in (0, 1] and the initial
+    stiffness must reach the secant stiffness. Only the default grid can
+    be refined. Dunkirk keeps the fixed grid used by its four-component model.
+    """
+    v_u = validate.positive("v_u", v_u)
+    n = validate.in_range("n", n, 0, 1, high_inclusive=False)
+    k = validate.positive("k", k)
+    p_u = validate.positive("p_u", p_u)
+    displacement_scale = validate.positive("displacement_scale", displacement_scale)
+    resistance_scale = validate.positive("resistance_scale", resistance_scale)
+    adaptive = fractions is ClayGrid.ADAPTIVE
+    fractions = _check_fractions(DEFAULT_NORMALIZED_DISPLACEMENTS if adaptive else fractions)
     xs = [0.0] + [f * v_u for f in fractions]
     ys = [0.0] + [pisa_conic(x, x_u=v_u, n=n, k=k, y_u=p_u) for x in xs[1:]]
+    if adaptive:
+        # Bisect high-curvature intervals until midpoint resistance agrees
+        # within 0.1%. A custom grid retains the caller's exact knots.
+        i = 1
+        while i < len(xs):
+            mid = (xs[i - 1] + xs[i]) / 2
+            actual = pisa_conic(mid, x_u=v_u, n=n, k=k, y_u=p_u)
+            if (xs[i] - xs[i - 1] > 1e-12 * v_u
+                    and abs(actual - (ys[i - 1] + ys[i]) / 2) > .001 * actual):
+                xs.insert(i, mid)
+                ys.insert(i, actual)
+            else:
+                i += 1
     return Curve(tuple(x * displacement_scale for x in xs),
                  tuple(y * resistance_scale for y in ys), "kN/m", True)
 
 
 def _clay_py(c: dict[str, float], name: str, depth_m: float, su_kpa: float, g0_kpa: float,
-             diameter_m: float, fractions: Sequence[float]) -> Curve:
-    z = depth_m
-    if isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or z < 0:
-        raise ValueError("depth_m must be a finite number >= 0")
-    su = _positive(su_kpa, "su_kpa")
-    g0 = _positive(g0_kpa, "g0_kpa")
-    d = _positive(diameter_m, "diameter_m")
+             diameter_m: float, fractions: Sequence[float] | ClayGrid) -> Curve:
+    """Use a clay calibration at finite nonnegative depth with positive
+    strength, stiffness and diameter and increasing fractions in (0, 1].
+    """
+    z = validate.non_negative("depth_m", depth_m)
+    su = validate.positive("su_kpa", su_kpa)
+    g0 = validate.positive("g0_kpa", g0_kpa)
+    d = validate.positive("diameter_m", diameter_m)
     zd = z / d
     k = c["k_p1"] + c["k_p2"] * zd
     n = c["n_p1"] + c["n_p2"] * zd
@@ -237,24 +276,28 @@ def _clay_py(c: dict[str, float], name: str, depth_m: float, su_kpa: float, g0_k
 
 
 def pisa_cowden_clay_py(*, depth_m: float, su_kpa: float, g0_kpa: float, diameter_m: float,
-                        normalized_displacements: Sequence[float] = DEFAULT_NORMALIZED_DISPLACEMENTS,
+                        normalized_displacements: Sequence[float] | ClayGrid = ClayGrid.ADAPTIVE,
                         ) -> Curve:
     """Cowden-calibrated PISA clay p-y spring at one depth.
 
     Normalisation: v_bar = v G0 / (su D), p_bar = p / (su D). Points are taken
     at the given fractions of the ultimate normalised displacement v_pu.
+    Depth must be finite and nonnegative. Strength, modulus and diameter
+    must be finite and positive. Explicit fractions must be finite and
+    increase strictly in (0, 1]. Only an omitted grid adds knots where
+    midpoint resistance differs from linear interpolation by more than 0.1%.
     """
     return _clay_py(COWDEN_CLAY, "Cowden", depth_m, su_kpa, g0_kpa, diameter_m,
                     normalized_displacements)
 
 
 def pisa_bothkennar_clay_py(*, depth_m: float, su_kpa: float, g0_kpa: float, diameter_m: float,
-                            normalized_displacements: Sequence[float] = DEFAULT_NORMALIZED_DISPLACEMENTS,
+                            normalized_displacements: Sequence[float] | ClayGrid = ClayGrid.ADAPTIVE,
                             ) -> Curve:
     """Bothkennar-calibrated PISA clay p-y spring at one depth (soft clay).
 
-    Same normalisation as :func:`pisa_cowden_clay_py`; the constants are
-    ``BOTHKENNAR_CLAY``.
+    The input domain, normalisation and grid rules are those of
+    :func:`pisa_cowden_clay_py`. The constants are ``BOTHKENNAR_CLAY``.
     """
     return _clay_py(BOTHKENNAR_CLAY, "Bothkennar", depth_m, su_kpa, g0_kpa, diameter_m,
                     normalized_displacements)
@@ -266,7 +309,7 @@ def pisa_dunkirk_sand_py(*, depth_m: float, sigma_v_kpa: float, relative_density
                          ) -> Curve:
     """General Dunkirk Sand Model PISA p-y spring at one depth.
 
-    ``relative_density`` is a fraction in [0, 1] (not a percentage).
+    Calibration requires relative_density in [0.45, 0.90] and L/D in [2, 6].
     Normalisation: v_bar = v G0 / (sigma'_v D), p_bar = p / (sigma'_v D).
     """
     z = depth_m
@@ -277,9 +320,7 @@ def pisa_dunkirk_sand_py(*, depth_m: float, sigma_v_kpa: float, relative_density
     d = _positive(diameter_m, "diameter_m")
     length = _positive(embedded_length_m, "embedded_length_m")
     z = _depth(z, length)
-    dr = relative_density
-    if isinstance(dr, bool) or not isinstance(dr, (int, float)) or not (0.0 <= dr <= 1.0):
-        raise ValueError("relative_density must be a fraction in [0, 1]")
+    dr = _dunkirk_density(relative_density, length / d)
     s = DUNKIRK_SAND
     v_u = s["v_pu_0"] + s["v_pu_dr"] * dr
     k = s["k_p1_0"] + s["k_p1_dr"] * dr + s["k_p2"] * z / d
@@ -352,9 +393,17 @@ def _depth(depth_m: float, length_m: float | None = None) -> float:
     return float(z)
 
 
-def _fraction(dr: float) -> float:
-    if isinstance(dr, bool) or not isinstance(dr, (int, float)) or not (0.0 <= dr <= 1.0):
-        raise ValueError("relative_density must be a fraction in [0, 1]")
+def _dunkirk_density(dr: float, ld: float) -> float:
+    # One input check for the module (digitalmodel.common.validate): NumPy
+    # integers and floats are accepted, booleans, NaN and text refused.
+    try:
+        dr = validate.in_range("relative_density", dr, 0.0, 1.0)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("relative_density must be a fraction in [0, 1]") from exc
+    if not 0.45 <= dr <= 0.90:
+        raise ValueError("not established: Dunkirk relative_density outside [0.45, 0.90]")
+    if not 2.0 <= ld <= 6.0:
+        raise ValueError("not established: Dunkirk embedded_length_m / diameter_m outside [2, 6]")
     return float(dr)
 
 
@@ -463,7 +512,7 @@ def pisa_dunkirk_sand_mt(*, depth_m: float, sigma_v_kpa: float, relative_density
     sig, g0, d = _positive(sigma_v_kpa, "sigma_v_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
     length = _positive(embedded_length_m, "embedded_length_m")
     z = _depth(depth_m, length)
-    dr = _fraction(relative_density)
+    dr = _dunkirk_density(relative_density, length / d)
     if isinstance(p_kn_per_m, bool) or not isinstance(p_kn_per_m, (int, float)):
         raise ValueError("p_kn_per_m must be a finite number")
     p = abs(validate.finite("p_kn_per_m", p_kn_per_m))
@@ -486,7 +535,7 @@ def pisa_dunkirk_sand_hb(*, sigma_v_kpa: float, relative_density: float, g0_kpa:
     """
     sig, g0, d = _positive(sigma_v_kpa, "sigma_v_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
     ld = _positive(embedded_length_m, "embedded_length_m") / d
-    dr = _fraction(relative_density)
+    dr = _dunkirk_density(relative_density, ld)
     c = DUNKIRK_SAND_HB
 
     def term(name: str) -> float:
@@ -506,7 +555,7 @@ def pisa_dunkirk_sand_mb(*, sigma_v_kpa: float, relative_density: float, g0_kpa:
     """
     sig, g0, d = _positive(sigma_v_kpa, "sigma_v_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
     ld = _positive(embedded_length_m, "embedded_length_m") / d
-    dr = _fraction(relative_density)
+    dr = _dunkirk_density(relative_density, ld)
     c = DUNKIRK_SAND_MB
     m_u = (c["m_u1_0"] + c["m_u1_dr"] * dr) + (c["m_u2_0"] + c["m_u2_dr"] * dr) * ld
     return _spring("base_moment", c["psi_u"], c["n_m_0"] + c["n_m_dr"] * dr,

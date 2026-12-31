@@ -270,7 +270,7 @@ provisions:
     file: src/digitalmodel/geotechnical/py_curves.py
     provision: "Matlock (1970) soft clay p-y: Np = 3 + gamma' z/su + J z/D <= 9, J 0.5, y50 = 2.5 eps50 D, p/pu = 0.5 (y/y50)^(1/3) to 8 y50, cyclic 0.72 pu with 3 and 15 y50; also lateral_soil_response.py; API RP 2GEO conformance NOT_EVALUATED"
     verdict: assumed
-    finding: "Meyer and Reese (1979) give Matlock's 3, J = 0.5, the limit 9, p/pu = 0.5 (y/y50)^(1/3), cyclic 0.72 pu and the 3 and 15 y50 knots (Fig. 2.1), and the transition depth for uniform strength (Eq. 2.3) with no floor in diameters; Kornkasem et al. (2001, Eq. 2.7) give the static curve to 8 y50; the 2.5 factor in y50 is in figures not read. The code cites OpenPile, which is not counted as independent and is not listed; RSPile was seen in search results only. The citation record's 2.5 D floor on the cyclic transition is not in Matlock's x_r; open PR #6087 (#5993) already removes it from py_curves.py."
+    finding: "Meyer and Reese (1979) give Matlock's 3, J = 0.5, the limit 9, p/pu = 0.5 (y/y50)^(1/3), cyclic 0.72 pu and the 3 and 15 y50 knots (Fig. 2.1), and the transition depth for uniform strength (Eq. 2.3) with no floor in diameters; Kornkasem et al. (2001, Eq. 2.7) give the static curve to 8 y50; the 2.5 factor in y50 is in figures not read. The code cites OpenPile, which is not counted as independent and is not listed; RSPile was seen in search results only. The citation record's 2.5 D floor on the cyclic transition is not in Matlock's x_r; #6087 (#5993) keeps it by default in py_curves.py, as API RP 2A-WSD 6.8.2 recommends, and adds api_xr_minimum=False to drop it."
     sources:
       - *ctr_244_1
       - *uiuc_0305

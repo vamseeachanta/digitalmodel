@@ -34,8 +34,6 @@ _HANSEN_DEPTH = ("#5989: undrained Hansen sc x dc product (cross term) and k hel
 KNOWN_GAPS: dict[str, str] = {
     "mudmat-undrained-embedded-DB0p5": _HANSEN_DEPTH,
     "mudmat-undrained-deep-DB2": _HANSEN_DEPTH,
-    "py-matlock-transition-below-2p5D":
-        "#5993: soft_clay_py floors XR at 2.5 D (5 m, not 3.2432 m)",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
