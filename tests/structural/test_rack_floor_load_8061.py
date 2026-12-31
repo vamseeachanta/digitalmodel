@@ -24,13 +24,50 @@ def test_three_racks_overload_span_despite_individual_checks_passing():
     assert r["reasons"] == ["rack row moment above allowance moment"]
 
 
-def test_even_row_peak_can_be_off_centre():
-    # Two 10 kN racks at 0.75 and 1.75 m on a 2.5 m span. Each rack
-    # fits fully and the left reaction is 10 kN at this centred placement.
-    r = rack_floor_load_screen(10, (1, 1), 2, 2.5, 5, 0.15)
-    # Moving both 0.25 m right gives 8 kN at the left and 8 kN m at x=1.
-    assert r["row_utilisation"] == pytest.approx(8 / 7.8125)
+@pytest.mark.parametrize("span", [2.399999, 2.39, 2.3])
+def test_rack_centres_still_on_shortened_span(span):
+    r = rack_floor_load_screen(10, (1.2, 0.8), 2.4, span, 5.4, 0.15)
+    # Three centred 10 kN loads give 15 kN per reaction. The left load
+    # acts 0.8 m from the middle one even where the footprint overhangs.
+    moment = 15 * span / 2 - 10 * 0.8
+    allowance = 5.4 * 2.4 * span**2 / 8
+    assert r["row_utilisation"] == pytest.approx(moment / allowance, rel=1e-12)
+    assert r["uniform_utilisation"] < 1 and r["concentrated_utilisation"] < 1
     assert r["detailed_analysis_required"] is True
+    assert r["reasons"] == ["rack row moment above allowance moment"]
+
+
+def test_even_row_peak_can_be_off_centre():
+    # Centres at 0.75 and 1.75 m on a 2 m span give a left reaction
+    # of 7.5 kN. M = 7.5 * 0.75 = 5.625 kN m versus 5 kN m uniform.
+    r = rack_floor_load_screen(np.int32(10), np.array([1, 1], dtype=np.uint16),
+                               np.int64(2), np.uint32(2), np.int16(5), np.int8(1))
+    assert r["row_utilisation"] == pytest.approx(1.125 * r["uniform_utilisation"])
+    assert r["reasons"] == ["rack row moment above allowance moment"]
+
+
+def test_three_centres_govern_over_two_shifted_racks():
+    r = rack_floor_load_screen(10, (1, 1), 2, 2.5, 5, 0.15)
+    # Centres at 0.25, 1.25 and 2.25 m give 15 * 1.25 - 10 * 1 = 8.75
+    # kN m, above the peak of 8 kN m for just two racks.
+    assert r["row_utilisation"] == pytest.approx(8.75 / 7.8125)
+    assert r["detailed_analysis_required"] is True
+
+
+def test_row_matches_direct_moments_at_every_rack():
+    # Unit weight and spacing. The 0.05 m phase grid includes midspan
+    # and both quarter-width offsets for each 0.1 m span increment.
+    for length in range(10, 121, 2):
+        span = length / 20
+        peak = 0.0
+        for phase in range(1, 21):
+            centres = [i / 20 for i in range(phase, length, 20)]
+            reaction = sum((span - x) / span for x in centres)
+            for x in centres:
+                moment = reaction * x - sum(x - y for y in centres if y < x)
+                peak = max(peak, moment)
+        r = rack_floor_load_screen(1, (1, 1), 1, span, 1, 1)
+        assert r["row_utilisation"] == pytest.approx(peak / (span**2 / 8), rel=1e-12), span
 
 
 def test_hand_checked_case():
@@ -67,16 +104,27 @@ def test_flags_overload_thin_slab_and_missing_thickness():
     assert r["uniform_utilisation"] > 1.0 and r["concentrated_utilisation"] > 1.0
     assert r["deflection"]["passes"] is False
     assert len(r["reasons"]) == 3
-    r = rack_floor_load_screen(**{**BASE, "slab_thickness_m": None})
+    without_thickness = BASE.copy()
+    without_thickness.pop("slab_thickness_m")
+    r = rack_floor_load_screen(**without_thickness)
     assert r["deflection"]["passes"] is None
     assert r["reasons"] == ["deflection not established"]
+    with pytest.raises((TypeError, ValueError), match="slab_thickness_m"):
+        rack_floor_load_screen(**{**BASE, "slab_thickness_m": None})
 
 
 def test_edges_built_from_decimals_count_as_on_the_limit():
     # q_eq = 1.8 * 7.2 / (0.6 * 3.0) == 7.2 up to rounding: utilisation 1 passes
     r = rack_floor_load_screen(**{**BASE, "rack_weight_kn": 1.8 * 7.2})
     assert math.isclose(r["uniform_utilisation"], 1.0, rel_tol=1e-9)
-    assert r["detailed_analysis_required"] is False
+    # Ten racks shifted 0.15 m give R = 61.56 kN at the left support.
+    # M = 61.56 * 2.85 - 12.96 * 0.6 * (1+2+3+4) = 97.686 kN m.
+    assert r["row_utilisation"] == pytest.approx(97.686 / 97.2)
+    assert r["reasons"] == ["rack row moment above allowance moment"]
+    on_limit = rack_floor_load_screen(**{**BASE, "rack_weight_kn": 1.8 * 7.2,
+                                         "live_load_allowance_kpa": 7.2 * 1.005})
+    assert on_limit["row_utilisation"] == pytest.approx(1.0)
+    assert on_limit["detailed_analysis_required"] is False
     # depth 0.1 * 3 equals a pitch of 0.3
     rack_floor_load_screen(**{**BASE, "footprint_m": (0.1 * 3, 0.6), "aisle_pitch_m": 0.3})
     # thickness 15 * 0.02 on l / 20 for l = 6
@@ -93,8 +141,9 @@ def test_numpy_inputs_accepted():
     assert r["uniform_utilisation"] == pytest.approx(0.925925925925926, rel=1e-12)
 
 
-BAD = [float("nan"), float("inf"), None, True, np.bool_(True), 1 + 0j, "12",
-       datetime.timedelta(1), datetime.datetime(2026, 1, 1), np.ma.masked, 0.0, -1.0]
+BAD = [float("nan"), float("inf"), None, True, np.bool_(True), 1 + 0j, "12", "1x",
+       datetime.timedelta(1), datetime.datetime(2026, 1, 1), np.ma.masked, 0.0, -1.0,
+       np.timedelta64(1, "D"), np.datetime64("2026-01-01")]
 
 
 @pytest.mark.parametrize("key", ["rack_weight_kn", "aisle_pitch_m", "slab_span_m",
@@ -102,8 +151,6 @@ BAD = [float("nan"), float("inf"), None, True, np.bool_(True), 1 + 0j, "12",
                                  "depth", "width"])
 @pytest.mark.parametrize("bad", BAD, ids=repr)
 def test_refuses_bad_numbers(key, bad):
-    if bad is None and key in ("slab_thickness_m", "fy_mpa"):
-        return  # None is the documented "not given"
     kw = dict(BASE)
     if key in ("depth", "width"):
         kw["footprint_m"] = (bad, 0.6) if key == "depth" else (1.2, bad)
@@ -113,7 +160,10 @@ def test_refuses_bad_numbers(key, bad):
         rack_floor_load_screen(**kw)
 
 
-@pytest.mark.parametrize("fp", ["1.2,0.6", (1.2,), (1.2, 0.6, 1.0), 1.2])
+@pytest.mark.parametrize("fp", ["1.2,0.6", (1.2,), (1.2, 0.6, 1.0), 1.2, None,
+                               np.full(2, np.nan), np.ma.masked_all(2),
+                               np.ma.array([1, 1], mask=[False, True]),
+                               bytearray(b"\x01\x01")])
 def test_refuses_malformed_footprint(fp):
     with pytest.raises((TypeError, ValueError)):
         rack_floor_load_screen(**{**BASE, "footprint_m": fp})
@@ -123,10 +173,3 @@ def test_refuses_malformed_footprint(fp):
 def test_refuses_unknown_support(support):
     with pytest.raises(ValueError):
         rack_floor_load_screen(**{**BASE, "support": support})
-
-
-def test_row_requires_space_for_one_complete_rack():
-    # floor(1.0 / 1.2) = 0 racks. At exact fit, 2P/(q b L) = 2/10.
-    with pytest.raises(ValueError, match="width"):
-        rack_floor_load_screen(1, (1, 1.2), 2, 1, 5, 0.15)
-    assert rack_floor_load_screen(1, (1, 1), 2, 1, 5, 0.15)["row_utilisation"] == 0.2

@@ -199,3 +199,14 @@ def test_invalid_pressure_inputs(changes):
     values.update(changes)
     with pytest.raises(ValueError):
         check_pressure((element(),), **values)
+
+
+def test_unsigned_depth_does_not_wrap_hydrostatic_pressure():
+    import numpy as np
+
+    tube = element(collapse_limit=QualifiedLimit(5e5, "Synthetic hand worksheet"))
+    result = check_pressure((tube,), {"service": 0}, water_depth=np.uint16(100),
+                            water_density=np.uint16(1000), gravity=np.uint16(10))
+    assert result.external_pressure == 1e6  # rho g h
+    assert result.elements[0].collapse.utilisation == 2
+    assert result.elements[0].collapse.status == "FAIL"

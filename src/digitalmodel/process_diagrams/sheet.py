@@ -13,6 +13,11 @@ not been through a hazard review and a relief study should say so on its face.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from numbers import Integral
+
+from digitalmodel.common.validate import in_range, non_negative, positive
+
+from digitalmodel.common.validate import finite
 
 from .geometry import _n, escape
 from .tags import Tag, TagError, parse_tag
@@ -68,13 +73,24 @@ class Sheet:
         Raises :class:`~digitalmodel.process_diagrams.tags.TagError` on a
         malformed tag, which catches typos at build time rather than at
         drawing review.
+
+        Accepted input: ``cx`` and ``cy`` are finite real scalars (Python or
+        NumPy; booleans, NaN, infinity, None, text and complex values raise
+        ``TypeError`` or ``ValueError``); ``tag`` is text (anything else raises
+        ``TagError``). Nothing is recorded when an input is refused.
+
+        The bubble is drawn from the parsed tag: the letter block on the top
+        line and the loop number alone on the bottom line, both upper case.
+        A ``(SIS)`` suffix is kept on the recorded tag but not drawn; the
+        ``sis`` bubble kind is what shows the function on the sheet.
         """
         from .symbols import bubble
 
+        cx = finite("cx", cx)
+        cy = finite("cy", cy)
         parsed = parse_tag(tag)
         self._tags.append(parsed)
-        letters, loop = parsed.raw.split("-", 1)
-        return self.add(bubble(cx, cy, letters, loop, **kwargs))
+        return self.add(bubble(cx, cy, parsed.letters, parsed.loop, **kwargs))
 
     def add_control_valve(self, cx: float, cy: float, tag: str,
                           fail: str | None = "FC", **kwargs) -> "Sheet":
@@ -126,7 +142,18 @@ class Sheet:
 
     # ----------------------------------------------------------------- render
     def render(self, marker_id: str = "arrow") -> str:
-        """Render the sheet as an inline ``<svg>`` fragment (no ``xmlns``)."""
+        """Render an inline SVG with a nonempty marker ID free of whitespace.
+
+        Width and height must be positive finite reals. Zone counts must be
+        nonnegative Python or NumPy integers, with at most eight lettered rows.
+        """
+        positive("width", self.width)
+        positive("height", self.height)
+        in_range("zone_rows", self.zone_rows, 0, len(ZONE_LETTERS))
+        non_negative("zone_columns", self.zone_columns)
+        for name, count in (("zone_rows", self.zone_rows), ("zone_columns", self.zone_columns)):
+            if not isinstance(count, Integral):
+                raise ValueError(f"{name} must be an integer")
         if not isinstance(marker_id, str) or not marker_id or any(c.isspace() for c in marker_id):
             raise ValueError("marker_id must be a nonempty string without whitespace")
         marker_id = escape(marker_id)
@@ -160,7 +187,7 @@ class Sheet:
                     f'stroke="none" fill="currentColor" opacity=".5">{label}</text>'
                     f'<text x="{_n(x)}" y="{_n(h - 13)}" font-size="9" text-anchor="middle" '
                     f'stroke="none" fill="currentColor" opacity=".5">{label}</text>')
-        letters = ZONE_LETTERS[-self.zone_rows:]
+        letters = ZONE_LETTERS[-int(self.zone_rows):]
         for j in range(self.zone_rows):
             y = 26 + (h - 52) * (j + 0.5) / self.zone_rows
             out += (f'<text x="18" y="{_n(y + 3)}" font-size="9" text-anchor="middle" '

@@ -193,3 +193,56 @@ def test_missing_load_case(tiny_cfg):
     tiny_cfg.load_cases = [None]
     with pytest.raises(ValueError, match="load_cases"):
         run_sweep(tiny_cfg)
+
+
+def test_mapping_keys_are_not_load_components():
+    # The values would give 150 * 1.15 / 116.365528 = 1.4824, not a PASS.
+    load = {0: 150, 1: 0, 2: 0}
+    cfg = BucklingSweepConfig([10], [800], [2400], [load], ["AH36"])
+    with pytest.raises(ValueError, match="load_cases"):
+        run_sweep(cfg)
+    with pytest.raises(ValueError, match="ref_load"):
+        utility_curves(cfg, ref_load=load)
+    cfg.load_cases = [(150, 0, 0)]
+    assert run_sweep(cfg)[0]["utilization"] == pytest.approx(1.4824)
+    cfg.widths = {800: 400}
+    with pytest.raises(ValueError, match="widths"):
+        run_sweep(cfg)
+
+
+def test_workflow_refuses_misplaced_sweep_inputs():
+    from digitalmodel.structural.buckling_workflow import _build_sweep
+
+    cfg = BucklingSweepConfig([10], [800], [2400], [(100, 0, 0)], ["AH36"], 1.3)
+    sweep = vars(cfg).copy()
+    factor = sweep.pop("gamma_m")
+    for malformed in (vars(cfg), {"sweep": sweep, "gamma_m": factor}):
+        with pytest.raises(ValueError, match="sweep"):
+            _build_sweep(malformed)
+    # 100 * 1.30 / 116.365528 = 1.1172, versus 0.9883 for the default factor.
+    row = run_sweep(_build_sweep({"sweep": vars(cfg)}))[0]
+    assert row["utilization"] == pytest.approx(1.1172)
+    assert row["status"] == "FAIL"
+
+
+def test_half_precision_plate_cannot_flip_verdict():
+    import numpy as np
+
+    # 4 pi^2 * 206000 * (8/800)^2 / (12 * (1 - 0.3^2)) = 74.47394 MPa.
+    t, b, a = map(np.float16, (8, 800, 2400))
+    load = (64.78, 0, 0)
+    cfg = BucklingSweepConfig([t], [b], [a], [load], ["AH36"])
+    row = run_sweep(cfg)[0]
+    assert row["status"] == "FAIL"
+    assert row["utilization"] == pytest.approx(1.0003)
+    assert utility_curves(cfg, b, a, load)["grades"]["AH36"]["utilization"] == [1.0003]
+
+
+@pytest.mark.parametrize("field, values", [
+    ("thicknesses", {10: 8}), ("thicknesses", None), ("thicknesses", []),
+    ("grades", [""]), ("grades", [None]), ("grades", []),
+])
+def test_curve_inputs_must_define_points(tiny_cfg, field, values):
+    setattr(tiny_cfg, field, values)
+    with pytest.raises(ValueError, match="thicknesses|grade"):
+        utility_curves(tiny_cfg)

@@ -13,9 +13,11 @@ References:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Optional
 
+from digitalmodel.common.validate import in_range
 from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
 from digitalmodel.marine_ops._checks import positive
 from digitalmodel.marine_ops.vessel_db.confidence import (
@@ -70,26 +72,56 @@ class SuitabilityResult:
     source: str = ""
 
 
-def _dp_int(dp_class) -> Optional[int]:
-    """Parse a DP class like 'DP3' / 'Lloyd's ... Class 3' -> 3."""
-    if dp_class is None:
-        return None
-    import re
+def _dp_int(dp_class: object) -> Optional[int]:
+    """Return a single integral DP class in [0, 3], or None for a gap.
 
-    m = re.search(r"(?:DP[^0-9]*|class[^0-9]*|\b)([0-3])\b", str(dp_class), re.I)
-    return int(m.group(1)) if m else None
+    Accept real scalars, standalone digits with optional zero decimals,
+    or matching DP/Class designations in text. Ignore unrelated counts.
+    """
+    if isinstance(dp_class, str):
+        text = dp_class.strip()
+        tokens = re.findall(r"\b(?:DP(?:[ -]*class)?|class)[ -]*([0-9][\w./-]*)", text, re.I)
+        classes = set()
+        for token in tokens or [text]:
+            match = re.fullmatch(r"([0-3])(?:\.0+)?", token)
+            if not match:
+                return None
+            classes.add(int(match[1]))
+        if len(classes) != 1:
+            return None
+        dp_class = classes.pop()
+    try:
+        level = in_range("dp_class", dp_class, 0, 3)
+    except (TypeError, ValueError):
+        return None
+    return int(level) if level.is_integer() else None
+
+
+def crane_rating(info: dict, radius_m: float) -> tuple[float | None, bool]:
+    """Best individual rating in tonnes and whether only a headline is available."""
+    curves = [info["crane_curve"]]
+    if "aux_crane_curve" in info:
+        curves.append(info["aux_crane_curve"])
+    if all(len(c.radii_m) == 1 and c.radii_m[0] == 0 for c in curves):
+        return curves[0].capacity_at_radius(radius_m), True
+    supported = (
+        curve.capacity_at_radius(radius_m) for curve in curves
+        if len(curve.radii_m) and min(curve.radii_m) <= radius_m <= max(curve.radii_m)
+    )
+    return max(supported, default=None), False
 
 
 def assess_vessel(name: str, info: dict, req: LiftRequirement) -> SuitabilityResult:
     """Score one installation-vessel entry (from installation_vessels) for a lift."""
-    curve = info["crane_curve"]
-    swl = curve.capacity_at_radius(req.radius_m)
+    rating, headline_only = crane_rating(info, req.radius_m)
+    swl = rating if rating is not None else 0.0
     static_margin = swl / req.weight_te if req.weight_te > 0 else 0.0
     dyn_margin = swl / (req.weight_te * req.daf) if req.weight_te > 0 else 0.0
 
     base_tier = _SOURCE_TIER.get(info.get("source", ""), ConfidenceTier.GENERIC)
     # Headline-only SWL (no published radius curve) is weaker evidence.
-    headline_only = len(curve.radii_m) <= 1 or float(curve.radii_m.max()) == 0.0
+    if rating is None:
+        base_tier = ConfidenceTier.GAP
     crane_tier = (
         ConfidenceTier.ESTIMATED
         if headline_only and base_tier.score > ConfidenceTier.ESTIMATED.score

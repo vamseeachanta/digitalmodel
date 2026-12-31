@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from enum import Enum
+from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -87,8 +88,9 @@ class Bus:
     q_max_pu: float | None = None
 
     def __post_init__(self) -> None:
+        self.bus_type = BusType(self.bus_type)
         for name in ("voltage_pu", "angle_rad", "p_gen_pu", "q_gen_pu",
-                     "p_load_pu", "q_load_pu", "v_min_pu", "v_max_pu"):
+                     "p_load_pu", "q_load_pu"):
             if not math.isfinite(getattr(self, name)):
                 raise ValueError(
                     f"bus {self.bus_id}: {name} must be finite, got {getattr(self, name)}"
@@ -105,6 +107,13 @@ class Bus:
                 f"bus {self.bus_id}: q_min_pu must be <= q_max_pu, got "
                 f"{self.q_min_pu} > {self.q_max_pu}"
             )
+        self._validate_voltage_limits()
+
+    def _validate_voltage_limits(self) -> None:
+        for name in ("v_min_pu", "v_max_pu"):
+            value = getattr(self, name)
+            if value is None or not math.isfinite(value):
+                raise ValueError(f"bus {self.bus_id}: {name} must be finite, got {value}")
         if self.v_min_pu <= 0:
             raise ValueError(
                 f"v_min_pu must be positive, got {self.v_min_pu}"
@@ -305,6 +314,8 @@ def solve_power_flow(
     """
     n = len(network.buses)
     bus_id_to_idx = {b.bus_id: i for i, b in enumerate(network.buses)}
+    if isinstance(tol, bool) or not isinstance(tol, Real) or not math.isfinite(tol) or tol <= 0:
+        raise ValueError("tol must be a positive finite real number")
     ybus = build_ybus(network)
     g = ybus.real
     b = ybus.imag
@@ -327,6 +338,17 @@ def solve_power_flow(
         i for i, bus in enumerate(network.buses)
         if bus.bus_type == BusType.SLACK
     ]
+    # A zero mismatch on a disconnected island cannot determine its angle.
+    pending = slack_idx.copy()
+    reached = set(pending)
+    while pending:
+        for neighbour in np.flatnonzero(ybus[pending.pop()]):
+            if neighbour not in reached:
+                reached.add(neighbour)
+                pending.append(neighbour)
+    if len(reached) != n:
+        raise ValueError("all buses must be connected to the SLACK bus")
+
     pv_idx = [
         i for i, bus in enumerate(network.buses)
         if bus.bus_type == BusType.PV
@@ -517,6 +539,7 @@ def _results(network, bus_id_to_idx, v, theta, p_calc, q_calc, q_limit,
     bus_results: list[dict[str, Any]] = []
     voltage_violations: list[int] = []
     for i, bus in enumerate(network.buses):
+        bus._validate_voltage_limits()
         v_pu = float(v[i])
         if v_pu < bus.v_min_pu:
             v_status = "low"

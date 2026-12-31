@@ -95,11 +95,12 @@ import gzip
 import itertools
 import json
 import math
+import re
 import sys
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Iterator, Mapping
 
 import numpy as np
 import yaml
@@ -238,6 +239,8 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
             raise RegionalMetoceanError(
                 f"{rid}: region holds no extremes, scatter, wind statistics or current profile")
         _check_citation(known, rid, region["citation_id"], region["locator"])
+        if region["citation_id"] == "hywind_buchan_deep_mdb_rev2":
+            region.setdefault("basis_status", "assumed: headers unconfirmed")
         scatter_ids = set()
         for ref in region["scatter_diagrams"]:
             if ref["record_id"] in scatter_ids:
@@ -312,10 +315,20 @@ def _check_wind_resource(rid: str, wind: Mapping[str, Any]) -> None:
                 raise RegionalMetoceanError(f"{rid}: month {month} sector frequencies sum to {sum(row):.4f}, not 1")
 
 
+def _joint_edges(values: Iterable[float], label: str) -> list[float]:
+    edges = [float(e) for e in values]
+    if (len(edges) < 2 or not all(map(math.isfinite, edges))
+            or any(b <= a for a, b in zip(edges, edges[1:]))):
+        raise RegionalMetoceanError(f"{label} edges need at least two finite, increasing values")
+    return edges
+
+
 def _check_joint_wind_wave(known: Mapping[str, Any], rid: str, joint: Mapping[str, Any]) -> None:
     for key in ("wind_citation_id", "wave_citation_id"):
         if joint[key] not in known:
             raise RegionalMetoceanError(f"{rid}: citation {joint[key]} not in sources.yml")
+    _joint_edges(joint["wspd_edges_m_s"], "wind speed")
+    _joint_edges(joint["hs_edges_m"], "Hs")
     counts = joint["counts"]
     rows, columns = len(joint["wspd_edges_m_s"]) - 1, len(joint["hs_edges_m"]) - 1
     if len(counts) != rows or any(len(row) != columns for row in counts):
@@ -325,7 +338,67 @@ def _check_joint_wind_wave(known: Mapping[str, Any], rid: str, joint: Mapping[st
                                     f"not joint_hours {joint['joint_hours']}")
 
 
+_UTC_DATE_TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+
+
+def _utc_date_time(rid: str, key: str, value: Any) -> datetime:
+    """An ISO 8601 UTC date-time ``YYYY-MM-DDThh:mm:ssZ`` (ASCII digits, a real calendar time)."""
+    if not isinstance(value, str) or not _UTC_DATE_TIME.fullmatch(value):
+        raise RegionalMetoceanError(
+            f"{rid}: {key} must be an ISO 8601 UTC date-time YYYY-MM-DDThh:mm:ssZ, got {value!r}")
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        raise RegionalMetoceanError(f"{rid}: {key} {value!r} is not a calendar date-time") from None
+
+
 def _check_current_profile(rid: str, profile: Mapping[str, Any]) -> None:
+    """Check one stored current profile beyond the schema.
+
+    Domain: ``profile`` is a schema-valid ``current_profile`` mapping.
+    ``record_start`` and ``record_end`` are ISO 8601 UTC date-times
+    (``YYYY-MM-DDThh:mm:ssZ``) with the end after the start, and
+    ``sample_hours`` (optional, default 1) is a positive integer: the hours
+    each stored sample represents (1 for hourly means, 24 for daily means
+    stamped 12:00Z). ``record_hours`` is a whole number of ``sample_hours``
+    and at most the whole hours from start to end plus one ``sample_hours``.
+    ``site_water_depth_m`` and every ``site_depths_at_deployment_m`` entry are
+    finite positive reals (``validate.positive``); when the deployment depths
+    are listed, the site depth lies within their range and a
+    ``site_water_depth_basis`` states where the site depth comes from.
+    """
+    start = _utc_date_time(rid, "record_start", profile["record_start"])
+    end = _utc_date_time(rid, "record_end", profile["record_end"])
+    if end <= start:
+        raise RegionalMetoceanError(
+            f"{rid}: record_end {profile['record_end']} must be after record_start "
+            f"{profile['record_start']}")
+    sample_hours = profile.get("sample_hours", 1)
+    _data_positive(rid, "sample_hours", sample_hours)
+    if profile["record_hours"] % sample_hours:
+        raise RegionalMetoceanError(
+            f"{rid}: record_hours {profile['record_hours']} is not a whole number of "
+            f"sample_hours {sample_hours}")
+    # Each sample is stamped at the middle of the sample_hours it represents, so the
+    # record covers the whole hours from the first to the last stamp plus one sample.
+    span_hours = int((end - start).total_seconds() // 3600) + sample_hours
+    if profile["record_hours"] > span_hours:
+        raise RegionalMetoceanError(
+            f"{rid}: record_hours {profile['record_hours']} exceeds the {span_hours} hours "
+            f"from record_start to record_end ({sample_hours} h per sample)")
+    site_depth = profile["site_water_depth_m"]
+    _data_positive(rid, "site_water_depth_m", site_depth)
+    deployed = profile.get("site_depths_at_deployment_m")
+    if deployed is not None:
+        for value in deployed:
+            _data_positive(rid, "site_depths_at_deployment_m", value)
+        if not min(deployed) <= site_depth <= max(deployed):
+            raise RegionalMetoceanError(
+                f"{rid}: site_water_depth_m {site_depth:g} is outside the deployment depths "
+                f"{min(deployed):g} to {max(deployed):g} m")
+        if not profile.get("site_water_depth_basis"):
+            raise RegionalMetoceanError(
+                f"{rid}: site_water_depth_basis is required when deployment depths are listed")
     depths = [b["depth_m"] for b in profile["bins"]]
     if depths != sorted(depths) or len(set(depths)) != len(depths):
         raise RegionalMetoceanError(
@@ -358,12 +431,21 @@ def summarise_current_profile(
     near-surface bins (side-lobe rejection) carry no statistic.
 
     Args:
-        time_days: Sample times (days); used only to count distinct hours.
+        time_days: Sample times in days used only to count distinct hours.
+            Times up to 5 s before an hour count toward that hour. A float32
+            day indistinguishable from an exact hour counts toward that hour.
         depth_m: Sample depth below the surface (m).
         u_m_s: East velocity (m/s); NaN or masked means no data.
         v_m_s: North velocity (m/s); NaN or masked means no data.
         bin_edges_m: Increasing depth bin edges (m); bins are [lower, upper).
         min_coverage: Fraction of the fullest bin's sample count, in (0, 1].
+
+    Accepted inputs: the four arrays are 1-D-able sequences, arrays or
+    one-shot iterables of equal length whose entries are finite reals, NaN or
+    masked (no data); ``bin_edges_m`` is two or more finite, strictly
+    increasing reals (a one-shot iterable is read once); ``min_coverage`` a
+    real in (0, 1]. Booleans, None, infinities, time values, complex values
+    and text are refused (``digitalmodel.common.validate``).
 
     Returns:
         ``(bins, record_hours)``: one dict per kept bin with ``depth_m``
@@ -372,19 +454,56 @@ def summarise_current_profile(
     """
     import numpy as np
 
-    edges = [float(e) for e in bin_edges_m]
-    if len(edges) < 2 or edges != sorted(edges) or len(set(edges)) != len(edges):
+    # A one-shot iterable (a generator, iter(list)) is read once into a list.
+    if isinstance(bin_edges_m, Iterator):
+        bin_edges_m = list(bin_edges_m)
+    try:
+        edges = validate.finite_values("bin_edges_m", bin_edges_m)
+    except (TypeError, ValueError) as exc:
+        raise RegionalMetoceanError(str(exc)) from exc
+    if edges.ndim != 1 or edges.size < 2 or np.any(edges[1:] <= edges[:-1]):
         raise RegionalMetoceanError("bin_edges_m must be at least two increasing values")
-    if not 0 < min_coverage <= 1:
-        raise RegionalMetoceanError("min_coverage must be in (0, 1]")
-    arrays = [np.ma.filled(np.ma.asarray(a, dtype=float), np.nan).ravel()
-              for a in (time_days, depth_m, u_m_s, v_m_s)]
+    try:
+        min_coverage = validate.in_range("min_coverage", min_coverage, 0.0, 1.0,
+                                         low_inclusive=False)
+    except (TypeError, ValueError) as exc:
+        raise RegionalMetoceanError(f"min_coverage must be in (0, 1]: {exc}") from exc
+    arrays = []
+    for name, values in (("time_days", time_days), ("depth_m", depth_m),
+                         ("u_m_s", u_m_s), ("v_m_s", v_m_s)):
+        if isinstance(values, Iterator):
+            values = list(values)
+        raw = np.ma.asarray(values).ravel()
+        if hasattr(values, "dtype"):
+            present = raw.compressed()
+            if present.dtype.kind == "f":
+                present = present[~np.isnan(present)]
+        else:
+            # A plain list casts True to 1.0, so read its cells as objects.
+            present = [x for x in np.ravel(np.array(values, dtype=object))
+                       if not (isinstance(x, (float, np.floating)) and np.isnan(x))]
+        # Masked and NaN entries mean no data; every other entry must be a
+        # finite real number (booleans, None, time, complex and text refused).
+        try:
+            validate.finite_values(name, present)
+        except (TypeError, ValueError) as exc:
+            raise RegionalMetoceanError(str(exc)) from exc
+        samples = np.ma.filled(raw.astype(float), np.nan)
+        if name == "time_days" and raw.dtype.type is np.float32:
+            # At day 20000 a float32 step is 168.75 s. Snap only if the
+            # exact hour rounds back to the stored value at source precision.
+            hourly = np.rint(samples * 24) / 24
+            samples = np.where(hourly.astype(np.float32) == samples, hourly, samples)
+        arrays.append(samples)
     if len({a.size for a in arrays}) != 1:
         raise RegionalMetoceanError("time, depth, u and v must have the same length")
     time, depth, u, v = arrays
     speed = np.hypot(u, v)
     valid = np.isfinite(speed) & np.isfinite(depth) & np.isfinite(time)
-    record_hours = int(np.unique(np.round(time[valid] * 24.0)).size)
+    # Rounding days to four decimals can shift an hour by 0.00005 d = 4.32 s.
+    # Allow 5 s before flooring, plus one float step at the inclusive limit.
+    seconds = np.nextafter(time[valid] * 86400.0 + 5.0, np.inf)
+    record_hours = int(np.unique(np.floor_divide(seconds, 3600.0)).size)
     groups = []
     for lower, upper in zip(edges[:-1], edges[1:]):
         groups.append(((lower + upper) / 2.0, speed[valid & (depth >= lower) & (depth < upper)]))
@@ -403,6 +522,16 @@ def summarise_current_profile(
     return bins, record_hours
 
 
+def _text_free_list(name: str, values: Any) -> list:
+    """A list from a non-text iterable; text, ``None`` and non-iterables are refused."""
+    if isinstance(values, (str, bytes)) or values is None:
+        raise RegionalMetoceanError(f"{name} must be a list, not {values!r}")
+    try:
+        return list(values)
+    except TypeError:
+        raise RegionalMetoceanError(f"{name} must be a list, not {values!r}") from None
+
+
 def current_profile_cases(
     region_id: str,
     *,
@@ -415,33 +544,61 @@ def current_profile_cases(
     The speeds are the stored measured statistics by depth bin, not
     return-period extremes. Direction is a caller input in degrees (the
     direction the current flows towards, 0 to 360): the profile holds speed
-    only.
+    only. The case water depth is the stored ``site_water_depth_m``; its
+    ``water_depth_source`` carries the profile's ``site_water_depth_basis``
+    when one is stored (for PIL200: assumed from the site code, deployments
+    200-208 m).
+
+    Domain: ``region_id`` is a region id string. ``statistics`` is a
+    non-empty, non-text iterable of unique names from
+    :data:`CURRENT_STATISTICS`. ``directions_deg`` is a non-empty, non-text
+    iterable of unique real scalars in [0, 360) degrees, checked with
+    :func:`digitalmodel.common.validate.in_range`: Python and NumPy integers
+    and floats (and zero-dimensional numeric arrays) are accepted; booleans
+    (also ``numpy.bool_``), NaN, infinity, ``None``, masked entries, text,
+    complex values, ``timedelta``/``datetime`` and ``numpy.timedelta64``/
+    ``numpy.datetime64`` are refused. ``catalogue`` is ``None`` (load the
+    stored dataset) or a :class:`RegionalMetocean`. The ``case_id`` writes the
+    direction with up to 15 significant figures and ``-0.0`` as ``0``.
     """
+    if not isinstance(region_id, str):
+        raise RegionalMetoceanError(f"region_id must be a region id string, got {region_id!r}")
+    if catalogue is not None and not isinstance(catalogue, RegionalMetocean):
+        raise RegionalMetoceanError("catalogue must be a RegionalMetocean or None")
+    stats = _text_free_list("statistics", statistics)
+    if not stats or any(not isinstance(s, str) or s not in CURRENT_STATISTICS for s in stats):
+        raise RegionalMetoceanError(f"statistic must be one of {', '.join(CURRENT_STATISTICS)}")
+    if len(set(stats)) != len(stats):
+        raise RegionalMetoceanError("statistics holds a duplicate statistic")
+    directions = []
+    for d in _text_free_list("directions_deg", directions_deg):
+        try:
+            directions.append(validate.in_range("direction_deg", d, 0, 360,
+                                                high_inclusive=False) + 0.0)
+        except (TypeError, ValueError):
+            raise RegionalMetoceanError(
+                f"direction must be a real number in [0, 360) degrees, got {d!r}") from None
+    if not directions:
+        raise RegionalMetoceanError("directions_deg must not be empty")
+    if len(set(directions)) != len(directions):
+        raise RegionalMetoceanError("directions_deg holds a duplicate direction")
     catalogue = catalogue if catalogue is not None else load_regional_metocean()
     region = _region(catalogue, region_id)
     profiles = region["current_profiles"]
     if not profiles:
         raise RegionalMetoceanError(
             f"{region_id}: no current profile ({NOT_ESTABLISHED}: {region['not_established']})")
-    stats = list(statistics)
-    if not stats or any(s not in CURRENT_STATISTICS for s in stats):
-        raise RegionalMetoceanError(f"statistic must be one of {', '.join(CURRENT_STATISTICS)}")
-    directions = []
-    for d in directions_deg:
-        if (isinstance(d, bool) or not isinstance(d, (int, float)) or not math.isfinite(d)
-                or not 0 <= d < 360):
-            raise RegionalMetoceanError("direction must be a number in [0, 360) degrees")
-        directions.append(float(d))
-    if not directions:
-        raise RegionalMetoceanError("directions_deg must not be empty")
     cases = []
     for profile, stat, direction in itertools.product(profiles, stats, directions):
         source = catalogue.sources[profile["citation_id"]]
         cases.append({
-            "case_id": f"{region_id}-{profile['id']}-{stat.removesuffix('_m_s')}-dir{direction:g}",
+            "case_id": (f"{region_id}-{profile['id']}-{stat.removesuffix('_m_s')}"
+                        f"-dir{direction:.15g}"),
             "environment": {
                 "water_depth_m": profile["site_water_depth_m"],
-                "water_depth_source": f"{profile['citation_id']}: site nominal depth",
+                "water_depth_source": (f"{profile['citation_id']}: "
+                                       + profile.get("site_water_depth_basis",
+                                                     "site nominal depth")),
                 "current": {
                     "statistic": stat,
                     "profile": [{"depth_m": b["depth_m"], "speed_m_s": b[stat]}
@@ -498,16 +655,23 @@ def summarise_daily_current_file(
         means used (each daily mean is stamped 12:00 UTC, so one per day).
     """
     times, depths, us, vs = [], [], [], []
+    seen = set()
     with Path(path).open("r", encoding="utf-8", newline="") as handle:
         rows = csv.DictReader(handle)
-        next(rows, None)  # units line
+        units = next(rows, {})
+        if (units.get("time") != "UTC" or units.get("depth") != "m"
+                or any(units.get(key) != "cm s-1" for key in ("U_320", "V_321"))):
+            raise RegionalMetoceanError("expected ERDDAP current units UTC, m and cm s-1")
         for row in rows:
             if not 1.0 <= float(row["QCS_5300"]) <= 3.0:
                 continue
             depth = float(row["depth"])
             if abs(depth - depth_m) >= bin_half_width_m:
                 continue
-            stamp = datetime.fromisoformat(row["time"].replace("Z", "+00:00"))
+            stamp = _utc_stamp(row["time"], "daily current")
+            if stamp in seen:
+                raise RegionalMetoceanError("duplicate daily current timestamp")
+            seen.add(stamp)
             times.append(stamp.timestamp() / 86400.0)
             depths.append(depth)
             us.append(float(row["U_320"]) / 100.0)
@@ -518,6 +682,60 @@ def summarise_daily_current_file(
     return summarise_current_profile(times, depths, us, vs, bin_edges_m=edges, min_coverage=1.0)
 
 
+_FULL_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}")
+
+
+def _utc_stamp(text: str, what: str) -> datetime:
+    """A complete ISO date and time as an aware UTC datetime.
+
+    Accepted: ``YYYY-MM-DDTHH:MM[:SS[.f]]`` with ``Z``, a UTC offset or no
+    zone (read as UTC). A date without a time, or malformed text, is refused,
+    so ``2020-01-01`` cannot stand in for midnight; a naive and a ``Z`` stamp
+    of the same instant compare equal after normalisation.
+    """
+    if not isinstance(text, str) or not _FULL_TIMESTAMP.match(text.strip()):
+        raise RegionalMetoceanError(f"{what} timestamp must hold a date and a time, got {text!r}")
+    try:
+        stamp = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise RegionalMetoceanError(f"invalid {what} timestamp {text!r}") from exc
+    if stamp.tzinfo is None:
+        return stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(timezone.utc)
+
+
+def _hourly_wind(path: str | Path) -> Iterable[tuple[datetime, float, float | None]]:
+    seen = set()
+    with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            if row["wspd_ms"] == "":
+                continue
+            try:
+                stamp = _utc_stamp(row["time_utc"], "hourly wind")
+                speed = float(row["wspd_ms"])
+                bearing = float(row["wdir_deg"]) if row["wdir_deg"] != "" else None
+            except ValueError as exc:
+                raise RegionalMetoceanError("invalid hourly wind timestamp or value") from exc
+            if stamp in seen:
+                raise RegionalMetoceanError("duplicate hourly wind timestamp")
+            seen.add(stamp)
+            if not math.isfinite(speed) or speed < 0:
+                raise RegionalMetoceanError("wind speeds must be finite and non-negative")
+            if bearing is not None and not 0 <= bearing <= 360:
+                raise RegionalMetoceanError("directions must contain bearings from 0 to 360 degrees")
+            yield stamp, speed, bearing
+
+
+def _sector_shares(directions: list[float], n_sectors: int) -> list[float]:
+    from digitalmodel.wind_energy.resource import sector_frequencies
+
+    shares = sector_frequencies(directions, n_sectors)
+    # Four-place rounding can accumulate more than the catalogue's 0.001 tolerance.
+    if n_sectors > 20:
+        return shares.tolist()
+    return [round(float(f), 4) for f in shares]
+
+
 def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> dict[str, Any]:
     """Long-term statistics of an hourly wind series (``time_utc, wspd_ms, wdir_deg`` columns).
 
@@ -525,18 +743,15 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
     standard deviation and the method-of-moments Weibull. The maximum
     likelihood Weibull is fitted to the non-calm hours only (it cannot take a
     zero speed); the calm share is reported beside it. Direction sectors are
-    centred on north and count the hours that carry a direction. The four-decimal
-    frequencies support 1 to 10,000 sectors.
+    centred on north and count the hours that carry a direction. Frequencies retain full
+    precision above 20 sectors.
     """
     speeds, directions, years = [], [], set()
-    with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            if row["wspd_ms"] == "":
-                continue
-            speeds.append(float(row["wspd_ms"]))
-            years.add(datetime.fromisoformat(row["time_utc"]).year)
-            if row["wdir_deg"] != "":
-                directions.append(float(row["wdir_deg"]))
+    for stamp, speed, bearing in _hourly_wind(path):
+        speeds.append(speed)
+        years.add(stamp.year)
+        if bearing is not None:
+            directions.append(bearing)
     return _wind_statistics(speeds, directions, years, n_sectors, hours_per_sample=1)
 
 
@@ -545,6 +760,28 @@ def _joint_bin(value: float, edges: list[float], label: str) -> int:
         raise RegionalMetoceanError(
             f"{label} {value} lies outside the bin edges [{edges[0]}, {edges[-1]})")
     return max(i for i, edge in enumerate(edges[:-1]) if value >= edge)
+
+
+def _joint_series(handle: Iterable[str], column: str) -> dict[datetime, float]:
+    values = {}
+    seen = set()
+    for row in csv.DictReader(handle):
+        stamp = _utc_stamp(row["time_utc"], column)
+        if stamp.minute or stamp.second or stamp.microsecond:
+            raise RegionalMetoceanError(f"{column} timestamp must be on a UTC hour")
+        if stamp in seen:
+            raise RegionalMetoceanError(f"duplicate {column} timestamp {stamp}")
+        seen.add(stamp)
+        if row[column] == "":
+            continue
+        try:
+            value = float(row[column])
+        except (TypeError, ValueError) as exc:
+            raise RegionalMetoceanError(f"invalid {column} at {stamp}") from exc
+        if not math.isfinite(value):
+            raise RegionalMetoceanError(f"{column} must be finite at {stamp}")
+        values[stamp] = value
+    return values
 
 
 def compute_joint_wind_wave(
@@ -558,19 +795,17 @@ def compute_joint_wind_wave(
     ``wind_path`` is an hourly gzip CSV with ``time_utc, wspd_ms`` (the
     ``isd_hourly_csv_gz`` layout); ``wave_path`` a plain CSV with
     ``time_utc, hs_m`` (the ``data/wave_scatter/series`` layout). An hour counts
-    when both values are present. Bins are ``[edge_i, edge_i+1)``; a value
+    when both values are present. Each timestamp must identify a unique UTC
+    hour in its file. Nonblank measurements must be finite. Bins are ``[edge_i, edge_i+1)``; a value
     outside the outer edges is refused, not dropped. ``pearson_r`` is the
     linear correlation of the paired values, to four decimals.
     """
-    wspd_edges = [float(e) for e in wspd_edges_m_s]
-    hs_edges = [float(e) for e in hs_edges_m]
-    for label, edges in (("wind speed", wspd_edges), ("Hs", hs_edges)):
-        if len(edges) < 2 or any(b <= a for a, b in zip(edges, edges[1:])):
-            raise RegionalMetoceanError(f"{label} edges must be at least two increasing values")
+    wspd_edges = _joint_edges(wspd_edges_m_s, "wind speed")
+    hs_edges = _joint_edges(hs_edges_m, "Hs")
     with gzip.open(Path(wind_path), "rt", encoding="utf-8", newline="") as handle:
-        wind = {r["time_utc"]: float(r["wspd_ms"]) for r in csv.DictReader(handle) if r["wspd_ms"]}
+        wind = _joint_series(handle, "wspd_ms")
     with open(Path(wave_path), encoding="utf-8", newline="") as handle:
-        wave = {r["time_utc"]: float(r["hs_m"]) for r in csv.DictReader(handle) if r["hs_m"]}
+        wave = _joint_series(handle, "hs_m")
     keys = sorted(set(wind) & set(wave))
     counts = [[0] * (len(hs_edges) - 1) for _ in range(len(wspd_edges) - 1)]
     for key in keys:
@@ -580,13 +815,13 @@ def compute_joint_wind_wave(
         raise RegionalMetoceanError("a joint table needs at least two paired hours")
     u = [wind[k] for k in keys]
     v = [wave[k] for k in keys]
+    if min(u) == max(u) or min(v) == max(v):
+        raise RegionalMetoceanError(
+            "pearson_r is undefined: the paired wind speeds or Hs values do not vary")
     mu, mv = sum(u) / len(u), sum(v) / len(v)
     suv = sum((a - mu) * (b - mv) for a, b in zip(u, v))
     suu = sum((a - mu) ** 2 for a in u)
     svv = sum((b - mv) ** 2 for b in v)
-    if suu == 0.0 or svv == 0.0:
-        raise RegionalMetoceanError(
-            "pearson_r is undefined: the paired wind speeds or Hs values do not vary")
     return {
         "wspd_edges_m_s": wspd_edges,
         "hs_edges_m": hs_edges,
@@ -664,7 +899,6 @@ def _wind_statistics(
     from digitalmodel.wind_energy.resource import (
         fit_weibull_mle,
         fit_weibull_moments,
-        sector_frequencies,
     )
 
     if type(hours_per_sample) is not int or hours_per_sample not in (1, 24):
@@ -709,8 +943,7 @@ def _wind_statistics(
         "weibull_moments_all": {"k": round(float(moments.k), 4),
                                 "scale_m_s": round(float(moments.A), 3)},
         "direction_sector_count": n_sectors,
-        "sector_frequencies": [round(float(f), 4)
-                               for f in sector_frequencies(directions, n_sectors)],
+        "sector_frequencies": _sector_shares(directions, n_sectors),
     }
 
 
@@ -726,21 +959,15 @@ def compute_monthly_wind(path: str | Path, n_sectors: int = 12) -> dict[str, lis
     A month with no hours, or no direction, is refused: its values are not
     established.
     """
-    from digitalmodel.wind_energy.resource import sector_frequencies
-
     hours, sums, peaks = [0] * 12, [0.0] * 12, [0.0] * 12
     directions: list[list[float]] = [[] for _ in range(12)]
-    with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            if row["wspd_ms"] == "":
-                continue
-            month = int(row["time_utc"][5:7]) - 1
-            speed = float(row["wspd_ms"])
-            hours[month] += 1
-            sums[month] += speed
-            peaks[month] = max(peaks[month], speed)
-            if row["wdir_deg"] != "":
-                directions[month].append(float(row["wdir_deg"]))
+    for stamp, speed, bearing in _hourly_wind(path):
+        month = stamp.month - 1
+        hours[month] += 1
+        sums[month] += speed
+        peaks[month] = max(peaks[month], speed)
+        if bearing is not None:
+            directions[month].append(bearing)
     empty = [i + 1 for i, h in enumerate(hours) if h == 0]
     if empty:
         raise RegionalMetoceanError(f"no hours in month(s) {empty} of {Path(path).name}")
@@ -752,8 +979,7 @@ def compute_monthly_wind(path: str | Path, n_sectors: int = 12) -> dict[str, lis
         "mean_m_s": [round(total / h, 3) for total, h in zip(sums, hours)],
         "max_m_s": [round(peak, 3) for peak in peaks],
         "direction_hours": [len(d) for d in directions],
-        "sector_frequencies": [[round(float(f), 4) for f in sector_frequencies(d, n_sectors)]
-                               for d in directions],
+        "sector_frequencies": [_sector_shares(d, n_sectors) for d in directions],
     }
 
 
@@ -789,7 +1015,7 @@ def _return_period(value: Any, name: str = "return_period_years") -> int:
     except (TypeError, ValueError):
         raise RegionalMetoceanError(
             f"{name} must be a finite positive whole number of years, got {value!r}") from None
-    if not number.is_integer():
+    if not number.is_integer() or value != int(number):
         raise RegionalMetoceanError(
             f"{name} must be a whole number of years, got {value!r}")
     return int(number)
