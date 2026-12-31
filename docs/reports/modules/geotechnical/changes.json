@@ -163,5 +163,10 @@
     "change": "F3 now requires an ordered sequence or a 1-D array of thickness, Su and effective vertical stress. This prevents a dict's keys or a set's iteration order from supplying soil values. F8 now names the 1-based layer when sand_parameters is empty, incomplete or not a mapping (a bare TypeError before); a missing set was already named in AF. Computed capacities are unchanged.",
     "date": "2026-12-30",
     "revision": "AG"
+  },
+  {
+    "change": "F36 fixed (#9689): magnitude_scaling_factor uses 10^2.24 = 173.780 from Youd et al. (2001) Eq. 24, as given in the Caltrans Geotechnical Manual, Liquefaction Evaluation (January 2020), Appendix B, in place of 174. MSF at Mw 7.0 falls from 1.194258 to 1.192749 and the three worked factors of safety fall by 0.126 % (0.784572 to 0.783580, 1.484916 to 1.483039, 14.684467 to 14.665907); the screening statuses are unchanged. A magnitude whose MSF leaves the float range, and a NumPy timedelta64, now raise ValueError.",
+    "date": "2026-12-31",
+    "revision": "AH"
   }
 ]
