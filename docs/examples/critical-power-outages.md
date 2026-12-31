@@ -54,7 +54,9 @@ patterns with integer weights, relative tolerance 1e−13. Only the two
 rounded values above come from the published discussion.
 
 The method follows Billinton and Allan, *Reliability Evaluation of Power
-Systems*, 2nd ed. (1996), chapter 2. A paginated textbook table and
+Systems*, 1996, chapter 2, "Generating capacity — basic probability
+methods", pp. 18–82 (doi:10.1007/978-1-4899-1860-4_2, by its Crossref
+record); the 2nd edition is assumed. A paginated textbook table and
 IEEE Std 493-2007 equipment failure-rate ranges and data clause are
 **not established** here. Site unavailability is assumed unless separately
 supported. Failures per year alone cannot establish the probability of
