@@ -6,7 +6,8 @@ mode. Slice 1 covers rigid-pipeline pressure containment and external-pressure
 collapse through :mod:`digitalmodel.code_checks.dnv_os_f101`. A packet with
 code ``API-RP-2A-WSD`` goes to :mod:`.plan_appraisal_members` (tubular member
 checks) and ``DNVGL-ST-N001`` to :mod:`.plan_appraisal_lifting` (padeye
-lift points). Other codes are rejected (fail closed) until their slices land.
+lift points), ``AISC-360`` to :mod:`.plan_appraisal_aisc` (Chapter H1
+interaction). Other codes are rejected (fail closed) until their slices land.
 
 Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
 
@@ -371,6 +372,10 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         from digitalmodel.code_checks.plan_appraisal_members import run_member_appraisal
 
         return run_member_appraisal(packet)
+    if code == "AISC-360":  # Chapter H1 interaction, plan_appraisal_aisc (#5825)
+        from digitalmodel.code_checks.plan_appraisal_aisc import run_aisc_appraisal
+
+        return run_aisc_appraisal(packet)
     if code == "DNVGL-ST-N001":  # padeye lift points, plan_appraisal_lifting (#5825)
         from digitalmodel.code_checks.plan_appraisal_lifting import (
             run_lifting_appraisal,

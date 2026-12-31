@@ -1,0 +1,1 @@
+- Add AISC 360 Chapter H1 combined axial and flexure checks (Eq. H1-1a and H1-1b) to the plan-appraisal runner, recomputed from submitted available strengths and compared with submitted ratios.
