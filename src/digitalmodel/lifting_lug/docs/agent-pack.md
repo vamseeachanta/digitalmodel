@@ -54,15 +54,15 @@ rows show getter signatures; access those members as attributes.
 
 | Public symbol | Fields or call signature | Output contract | Evidence |
 | --- | --- | --- | --- |
-| `PlateGeometry` | `thickness_mm: float; pin_diameter_mm: float; hole_diameter_mm: float; width_mm: float; centre_to_loaded_edge_mm: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L39-L57] |
-| `PlateGeometry.demands` | `PlateGeometry.demands(self, load_kn: float)` | PlateDemands | [src/digitalmodel/lifting_lug/assessment.py:L52-L57] |
-| `SlingLoad` | `static_load_kn: float; dynamic_amplification: float; skew_factor: float; basis: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L61-L79] |
-| `StressLimit` | `allowable_mpa: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L83-L96] |
-| `PadeyeAllowables` | `pin_bearing: StressLimit \| None = None; net_tension: StressLimit \| None = None; shear_tearout: StressLimit \| None = None; weld_direct_shear: StressLimit \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L100-L106] |
-| `DirectWeld` | `effective_length_mm: float; effective_throat_mm: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L110-L125] |
-| `CheckResult` | `name: str; demand_mpa: float \| None; allowable_mpa: float \| None; utilization: float \| None; status: Status; method_source: str; allowable_source: str; reason: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L129-L139] |
-| `PadeyeAssessment` | `plate: PlateGeometry; load: SlingLoad; allowables: PadeyeAllowables; weld: DirectWeld \| None; design_load_kn: float; checks: tuple[CheckResult, ...]; qualification_checks: tuple[CheckResult, ...]; required_weld_throat_mm: float \| None; screening_status: Status; status: Status` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L143-L155] |
-| `assess_padeye` | `assess_padeye(plate: PlateGeometry, load: SlingLoad, allowables: PadeyeAllowables, weld: DirectWeld \| None=None)` | PadeyeAssessment | [src/digitalmodel/lifting_lug/assessment.py:L186-L248] |
+| `PlateGeometry` | `thickness_mm: float; pin_diameter_mm: float; hole_diameter_mm: float; width_mm: float; centre_to_loaded_edge_mm: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L47-L65] |
+| `PlateGeometry.demands` | `PlateGeometry.demands(self, load_kn: float)` | PlateDemands | [src/digitalmodel/lifting_lug/assessment.py:L60-L65] |
+| `SlingLoad` | `static_load_kn: float; dynamic_amplification: float; skew_factor: float; basis: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L69-L87] |
+| `StressLimit` | `allowable_mpa: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L91-L104] |
+| `PadeyeAllowables` | `pin_bearing: StressLimit \| None = None; net_tension: StressLimit \| None = None; shear_tearout: StressLimit \| None = None; weld_direct_shear: StressLimit \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L108-L114] |
+| `DirectWeld` | `effective_length_mm: float; effective_throat_mm: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L118-L133] |
+| `CheckResult` | `name: str; demand_mpa: float \| None; allowable_mpa: float \| None; utilization: float \| None; status: Status; method_source: str; allowable_source: str; reason: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L137-L147] |
+| `PadeyeAssessment` | `plate: PlateGeometry; load: SlingLoad; allowables: PadeyeAllowables; weld: DirectWeld \| None; design_load_kn: float; checks: tuple[CheckResult, ...]; qualification_checks: tuple[CheckResult, ...]; required_weld_throat_mm: float \| None; screening_status: Status; status: Status` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L151-L163] |
+| `assess_padeye` | `assess_padeye(plate: PlateGeometry, load: SlingLoad, allowables: PadeyeAllowables, weld: DirectWeld \| None=None)` | PadeyeAssessment | [src/digitalmodel/lifting_lug/assessment.py:L194-L255] |
 | `abs_lifting_appliance_allowables` | `abs_lifting_appliance_allowables(yield_mpa: float, tensile_mpa: float, crane_class: str)` | PadeyeAllowables: ABS Guide for Certification of Lifting Appliances (2007, Aug 2014; superseded 1 July 2016) 2-2/5.5 and 2-2/Table 1 plate allowables; weld left None. | [src/digitalmodel/lifting_lug/abs_lifting_allowables.py:L60-L106] |
 | `PlateDemands` | `pin_bearing: float; net_tension: float; shear_tearout: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/mechanics.py:L22-L27] |
 | `plate_demands_mpa` | `plate_demands_mpa(load_kn: float, thickness_mm: float, pin_diameter_mm: float, hole_diameter_mm: float, width_mm: float, centre_to_loaded_edge_mm: float)` | PlateDemands | [src/digitalmodel/lifting_lug/mechanics.py:L30-L75] |
@@ -141,7 +141,7 @@ typed load requires explicit factor basis; limits require positive finite MPa
 and nonempty source text. Missing limits or effective weld geometry produce
 NOT_EVALUATED checks. Source text is retained without authentication.
 [src/digitalmodel/lifting_lug/mechanics.py:L30-L73]
-[src/digitalmodel/lifting_lug/assessment.py:L28-L125]
+[src/digitalmodel/lifting_lug/assessment.py:L36-L133]
 
 The circular workflow uses kN, mm and MPa, requires positive load/factors and
 compares to internal yield-based limits. Its router mutates cfg and writes JSON;
@@ -191,7 +191,7 @@ implicit doubling or leg conversion. Required throat rearranges the same
 nominal demand equation using the supplied allowable. Screening compares demand
 to allowable; overall status also includes unresolved qualification checks.
 Thus passing nominal stresses does not make overall qualification PASS.
-[src/digitalmodel/lifting_lug/assessment.py:L158-L248]
+[src/digitalmodel/lifting_lug/assessment.py:L166-L255]
 
 The circular workflow maps outline radius to plate width and edge distance and
 combines main/cheek thickness. It uses internal yield multipliers and imported
@@ -283,13 +283,13 @@ cover runtime behavior; none independently certifies engineering applicability.
 - Do not mix SI mechanics with the inch/kip welded study. SlingLoad assumes
   tension already includes angle; study Load derives each equal vertical
   reaction from unfactored gross weight and applies its factor once.
-  [src/digitalmodel/lifting_lug/assessment.py:L61-L80]
+  [src/digitalmodel/lifting_lug/assessment.py:L69-L88]
   [src/digitalmodel/lifting_lug/welded_study.py:L98-L120]
 - The typed direct weld assumes concentric direct shear only. Its screening
   status is distinct from qualification. Missing limits are unevaluated, and
   overall status remains unevaluated unless a failed check makes it FAIL.
-  [src/digitalmodel/lifting_lug/assessment.py:L110-L125]
-  [src/digitalmodel/lifting_lug/assessment.py:L178-L248]
+  [src/digitalmodel/lifting_lug/assessment.py:L118-L133]
+  [src/digitalmodel/lifting_lug/assessment.py:L186-L255]
 - Circular thickness aggregation and internal allowables do not resolve cheek
   load transfer or interaction. The workflow also fails a below-minimum entered
   skew factor even when its design calculation uses the governing minimum.

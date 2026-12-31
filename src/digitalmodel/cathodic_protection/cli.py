@@ -56,8 +56,11 @@ def main(argv: list[str] | None = None) -> int:
             run = checked_design_zones_from_yaml if multi_zone else checked_design_from_yaml
             result = run(args.config)
             if args.ledger_out is not None:
+                target = Path(args.ledger_out)
+                if target.exists() and target.samefile(args.config):
+                    raise ValueError("ledger output would overwrite the design input")
                 ledger = json.dumps(result["assumption_ledger"], indent=2, sort_keys=True)
-                Path(args.ledger_out).write_text(ledger + "\n", encoding="utf-8")
+                target.write_text(ledger + "\n", encoding="utf-8")
         else:
             run = design_zones_from_yaml if multi_zone else design_from_yaml
             result = run(args.config)

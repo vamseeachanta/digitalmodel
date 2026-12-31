@@ -297,15 +297,18 @@ class ParallelFatigueProcessor:
         Returns:
             Dictionary of performance metrics
         """
-        if not self.processing_times:
+        if not self.results and not self.failed_tasks:
             return {}
-        
-        times = list(self.processing_times.values())
-        
         metrics = {
             'total_tasks': len(self.results) + len(self.failed_tasks),
             'successful_tasks': len(self.results),
             'failed_tasks': len(self.failed_tasks),
+        }
+        if not self.processing_times:
+            return metrics
+
+        times = list(self.processing_times.values())
+        metrics.update({
             'total_time': sum(times),
             'average_time': np.mean(times),
             'median_time': np.median(times),
@@ -314,7 +317,7 @@ class ParallelFatigueProcessor:
             'std_time': np.std(times),
             'num_workers': self.num_workers,
             'parallelization_efficiency': self._calculate_efficiency(times)
-        }
+        })
         
         return metrics
     
