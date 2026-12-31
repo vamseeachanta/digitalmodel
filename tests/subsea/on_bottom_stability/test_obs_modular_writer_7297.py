@@ -232,3 +232,56 @@ def test_cited_set_names_no_missing_waves():
                                       water_depths_m=[1500])
     gaps = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)["metadata"]["gaps"]
     assert not [g for g in gaps if "no waves are written" in g]
+
+
+@pytest.mark.parametrize("key", ["hs_m", "tp_s"])
+@pytest.mark.parametrize("component", [
+    None, float("nan"), {"value": None, "reason": None}, {"value": None, "reason": "  "},
+])
+def test_missing_wave_component_without_reason(key, component):
+    sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
+                                      water_depths_m=[1500])
+    sets[0][key] = component
+    data = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)
+    assert "waves" not in data["environment"]
+    assert data["metadata"]["status"] == "incomplete"
+    gaps = [g for g in data["metadata"]["gaps"] if "no waves are written" in g]
+    assert len(gaps) == 1 and "no number given" in gaps[0]
+
+
+@pytest.mark.parametrize(("depth", "missing", "label"), [
+    (1500, None, None),
+    (1500, "hs_m", "Hs"),
+    (1500, "tp_s", "Tp"),
+    (200, None, "Hs and Tp"),
+])
+def test_gulf_catalogue_waves_in_generated_environment(tmp_path, depth, missing, label):
+    sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
+                                      water_depths_m=[depth])
+    if missing:
+        sets[0][missing] = None
+    data = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)
+    gaps = [g for g in data["metadata"]["gaps"] if "no waves are written" in g]
+
+    ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+    path = tmp_path / "includes" / "03_environment.yml"
+    env = yaml.safe_load(path.read_text(encoding="utf-8"))["Environment"]
+    assert env["SeabedOriginDepth"] == depth
+    (train,) = env["WaveTrains"]
+    if label:
+        assert data["metadata"]["status"] == "incomplete"
+        assert len(gaps) == 1
+        assert gaps[0].startswith(f"{sc.NOT_ESTABLISHED}: {label} of set {sets[0]['set_id']}")
+        assert "waves" not in data["environment"]
+        # The generator represents absent waves with a zero-height Airy train.
+        assert train["WaveType"] == "Airy"
+        assert train["WaveHeight"] == 0
+        assert "WaveHs" not in train and "WaveTp" not in train
+    else:
+        assert not gaps
+        assert train["WaveType"] == "JONSWAP"
+        assert train["WaveHs"] == 13.1
+        assert train["WaveTp"] == 15.1
+        assert train["WaveDirection"] == 90.0
+        assert train["WaveGamma"] == pytest.approx(
+            math.exp(5.75 - 1.15 * 15.1 / math.sqrt(13.1)), rel=1e-12)

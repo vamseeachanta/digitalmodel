@@ -27,10 +27,16 @@ The normal force is written as a vector sum rather than the paper's
 component formula, so the sign of the tension term follows the geometry: the
 tension pulls the string toward the centre of curvature and the lateral
 weight pulls it toward the low side; in a build these oppose and in a drop
-they add. For a planar or azimuth-only path the vector sum reduces to
-``N = sqrt((F da sin(theta))^2 + (F dtheta - W sin(theta))^2)`` with
-``dtheta`` the inclination increase down the element. Agreement of this sign
-with the element convention printed in the paper is not checked here.
+they add. For inclination and azimuth increments dtheta and da in radians,
+the small-angle approximation is
+``N = sqrt((F da sin(theta))^2 + (F dtheta - W sin(theta))^2)``.
+For finite station changes the exact dogleg D satisfies
+``cos(D) = cos(theta1) cos(theta2) + sin(theta1) sin(theta2) cos(da)``; it is
+evaluated as ``D = 2 atan2(|t2 - t1|, |t2 + t1|)`` from the unit tangents,
+which stays accurate for nearly parallel tangents (identical tangents give
+D = 0 exactly, so a straight element keeps its full lateral weight).
+A weightless element under constant tension has N = F D. Agreement of the
+sign with the element convention printed in the paper is not checked here.
 
 Numerics
 --------
@@ -40,8 +46,17 @@ spherical interpolations of the station tangents. Each interval is split at
 section boundaries and the casing shoe, then into elements no longer than
 ``max_element_length_m``. The axial weight of an element is ``w x dTVD`` on
 the arc, so the rotating hook load equals the buoyed weight times the TVD
-projection exactly. The tension term uses the element-mean tension, solved
-by fixed-point iteration (trapezoidal rule, second order in element length).
+projection exactly. When pulling out or running in, the tension term uses
+the element-mean tension, solved by fixed-point iteration (trapezoidal
+rule, second order in element length).
+In rotation the contact force of each arc element is integrated along the
+arc itself. The integral captures contact reversals (the string changing
+sides) for either sign of buoyed weight. The in-plane load is
+``A + 2 W (n_z cos(phi) - t_z sin(phi))``, with ``A = F_top D - W n_z``,
+phi the angle turned from the element top, D the element dogleg, W the
+element's buoyed weight and t, n the top tangent and inward normal. It is
+split at its zeros and integrated exactly; a constant out-of-plane weight
+is added by adaptive Gauss-Legendre quadrature.
 
 Buoyancy is the buoyancy-factor form ``w_b = w_air (1 - rho_mud / rho_steel)``
 with the same mud inside and outside the string.
@@ -60,9 +75,10 @@ Limits
 * A survey interval whose dogleg exceeds ``MAX_INTERVAL_DOGLEG_DEG`` (179 deg)
   is rejected: the plane of the minimum-curvature arc is set only by the
   station tangents' departure from antiparallel, so it is undetermined at
-  180 deg and ill-conditioned near it (with a 1 deg departure, a 1 deg change
-  in one station tangent turns the arc plane by about 45 deg). Add
-  intermediate survey stations. The 179 deg limit is a conditioning choice
+  180 deg and ill-conditioned near it. At a 179 deg dogleg, moving one
+  tangent by 1 deg perpendicular to the arc plane rotates the plane by
+  about 45 deg. An in-plane change to 178 deg leaves the plane unchanged.
+  Add intermediate survey stations. The 179 deg limit is a conditioning choice
   of this module, not a value from a standard.
 
 Units: SI. Depth in m, linear weight in N/m, diameters in m, density in
@@ -72,10 +88,19 @@ kg/m3; forces returned in kN, torques in kN.m.
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
-from digitalmodel.common.validate import finite, positive
+import numpy as _np
+
+from digitalmodel.common.validate import (
+    finite,
+    finite_values,
+    in_range,
+    non_negative,
+    positive,
+)
 
 __all__ = [
     "StringSection",
@@ -250,7 +275,15 @@ def _dot(u, v) -> float:
 
 
 def _angle(u, v) -> float:
-    return math.acos(max(-1.0, min(1.0, _dot(u, v))))
+    """Angle between unit vectors, ``2 atan2(|v - u|, |v + u|)``.
+
+    Unlike ``acos(u . v)`` this is accurate for nearly parallel vectors:
+    identical tangents give exactly 0, where a rounded dot product of
+    0.9999999999999999 would give a spurious 1.49e-8 rad.
+    """
+    d = math.sqrt(sum((v[i] - u[i]) ** 2 for i in range(3)))
+    s = math.sqrt(sum((v[i] + u[i]) ** 2 for i in range(3)))
+    return 2.0 * math.atan2(d, s)
 
 
 def _slerp(t1, t2, beta: float, s: float) -> tuple[float, float, float]:
@@ -281,7 +314,7 @@ class _Path:
                     f"{self.md[k]:g} to {self.md[k + 1]:g} m) has a dogleg of "
                     f"{math.degrees(beta):.3f} deg, over the "
                     f"{MAX_INTERVAL_DOGLEG_DEG:g} deg limit: the "
-                    "minimum-curvature arc is undetermined near 180 deg; "
+                    "arc plane is ill-conditioned near 180 deg and undetermined at 180 deg, so "
                     "add intermediate survey stations"
                 )
 
@@ -366,6 +399,108 @@ def _elements(path, sections, bf, shoe_md, mu_cased, mu_open, max_len):
     return elements
 
 
+def _rotating_normal(ta, tb, delta, weight, f_top, midpoint):
+    """Contact force on one rotating arc element, integrated along the arc.
+
+    The path supplies two finite three-component tangents and a dogleg
+    in [0, pi) radians. Buoyed weight and top tension are signed finite
+    forces in N. The midpoint contact magnitude is finite and non-negative.
+
+    In rotation there is no axial friction, so the tension along the arc is
+    the top tension less the buoyed weight times the TVD gained. With phi
+    the angle turned from the top tangent ta and n0 the inward normal at the
+    top, the in-plane load (force, per unit angle times delta) is
+    ``Q(phi) = A + 2 W (n0_z cos(phi) - ta_z sin(phi))`` with
+    ``A = f_top delta - W n0_z``; the out-of-plane load is the constant
+    ``S = W |b_z|``. The element normal force is
+    ``(1/delta) * integral_0^delta sqrt(Q^2 + S^2) dphi``. Q is split at
+    its zeros (contact reversals), so each piece is smooth: exactly by its
+    primitive when S = 0, otherwise by adaptive Gauss-Legendre quadrature.
+    A straight or weightless element keeps the element-mean ``midpoint``,
+    which is exact there.
+    """
+    ta = finite_values("ta", ta)
+    tb = finite_values("tb", tb)
+    if ta.shape != (3,) or tb.shape != (3,):
+        raise ValueError("ta and tb must each have three components")
+    ta, tb = ta.tolist(), tb.tolist()
+    delta = in_range("delta", delta, 0.0, math.pi, high_inclusive=False)
+    weight = finite("weight", weight)
+    f_top = finite("f_top", f_top)
+    midpoint = non_negative("midpoint", midpoint)
+    if delta < 1.0e-9 or not weight:
+        return midpoint
+    sd = math.sin(delta)
+    c = math.cos(delta)
+    n0 = tuple((tb[i] - c * ta[i]) / sd for i in range(3))
+    a = f_top * delta - weight * n0[2]
+    amp = 2.0 * weight * math.hypot(n0[2], ta[2])
+    psi = math.atan2(ta[2], n0[2])  # n0_z cos(phi) - ta_z sin(phi) = rho cos(phi + psi)
+    side = abs(weight * (ta[0] * n0[1] - ta[1] * n0[0]))
+
+    cuts = [0.0, delta]
+    # Buoyant strings have negative amplitude. Keep its sign in the root.
+    if amp != 0.0 and abs(a) <= abs(amp):
+        root = math.acos(-a / amp)
+        for k in range(-2, 3):
+            for phi in (root - psi + 2.0 * math.pi * k, -root - psi + 2.0 * math.pi * k):
+                if 0.0 < phi < delta:
+                    cuts.append(phi)
+    cuts.sort()
+
+    def load(phi):
+        return a + amp * math.cos(phi + psi)
+
+    def primitive(phi):
+        return a * phi + amp * math.sin(phi + psi)
+
+    total = 0.0
+    for lo, hi in zip(cuts, cuts[1:]):
+        if hi <= lo:
+            continue
+        if side == 0.0:
+            total += abs(primitive(hi) - primitive(lo))
+        else:
+            # Q is a difference of terms up to |a| + |amp|, so the integrand
+            # carries an absolute rounding error of about eps * scale; a
+            # purely relative stopping test cannot be met below that floor.
+            floor = 64.0 * _EPS * (abs(a) + abs(amp) + side) * (hi - lo)
+            total += _adaptive(lambda p: math.hypot(load(p), side), lo, hi, floor)
+    return total / delta
+
+
+# Gauss-Legendre nodes and weights on [-1, 1] (10 and 20 points).
+_GL = {n: tuple(zip(*(arr.tolist() for arr in _np.polynomial.legendre.leggauss(n)))) for n in (10, 20)}
+
+
+def _gauss(fn, lo, hi, n):
+    h = 0.5 * (hi - lo)
+    m = 0.5 * (hi + lo)
+    return h * sum(w * fn(m + h * x) for x, w in _GL[n])
+
+
+_EPS = sys.float_info.epsilon
+
+
+def _adaptive(fn, lo, hi, floor=0.0, depth=0):
+    """Integrate a smooth function to about 1e-13 relative accuracy.
+
+    ``floor`` is the absolute rounding floor of the integral over [lo, hi];
+    it is halved with the interval, so the total absolute tolerance stays
+    at ``floor`` and the recursion ends once the estimates agree to within
+    the integrand's own rounding error.
+    """
+    coarse = _gauss(fn, lo, hi, 10)
+    fine = _gauss(fn, lo, hi, 20)
+    tol = max(1.0e-13 * abs(fine), floor, 1.0e-300)
+    if depth >= 30 or abs(fine - coarse) <= tol:
+        return fine
+    mid = 0.5 * (lo + hi)
+    return _adaptive(fn, lo, mid, 0.5 * floor, depth + 1) + _adaptive(
+        fn, mid, hi, 0.5 * floor, depth + 1
+    )
+
+
 def _balance(path, elements, mode, bit_force_n, bit_torque_nm):
     f = bit_force_n
     m = bit_torque_nm
@@ -409,10 +544,8 @@ def _balance(path, elements, mode, bit_force_n, bit_torque_nm):
             raise RuntimeError(
                 "element balance did not converge; reduce max_element_length_m"
             )
-        fm = 0.5 * (f + f_top)
-        lat = (fm * d[0] + w_lat[0], fm * d[1] + w_lat[1], fm * d[2] + w_lat[2])
-        normal = math.sqrt(_dot(lat, lat))
         if mode == "rotate":
+            normal = _rotating_normal(ta, tb, delta, weight, f_top, normal)
             m = m + el.mu * normal * el.radius
         f = f_top
         md.append(el.top_md)

@@ -910,8 +910,12 @@ def _soft_string_torque_drag(fn):
     # Engine values from the website parity case (digitalmodel d433f5e4).
     assert math.isclose(result["hook_load_pull_out_kn"], 695.1976170306398, rel_tol=REL_TOL)
     assert math.isclose(result["hook_load_run_in_kn"], 412.40034811057023, rel_tol=REL_TOL)
-    assert math.isclose(result["surface_torque_off_bottom_knm"], 11.789638952889327, rel_tol=REL_TOL)
-    assert math.isclose(result["surface_torque_on_bottom_knm"], 15.467813843892069, rel_tol=REL_TOL)
+    # Rotating torques integrate the contact force along each arc (digitalmodel#9505);
+    # an independent 400,000-step trapezoid integration split at the shoe and the
+    # section joint gives 11.789630307224 and 15.467805198227 kN m. The parity
+    # case's midpoint values were 11.789638952889 and 15.467813843892 kN m.
+    assert math.isclose(result["surface_torque_off_bottom_knm"], 11.789630307200872, rel_tol=REL_TOL)
+    assert math.isclose(result["surface_torque_on_bottom_knm"], 15.4678051982036, rel_tol=REL_TOL)
     assert result["element_count"] == 250
     return result
 
