@@ -7007,7 +7007,7 @@ families:
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 5c0dbb67f7b8c0264f85418bd5119d7eaa4cadb46c3b045e4bd7631b13ca072e
+    file_sha256: 2e3c29b8024387d6e5a47dd07a0ee62d7633656217cf65710fc025f29eae5887
     body_sha256: 7470afb8f1d681c937429523e025f11907b9f7bac351797a1bb3bda4359e2971
   - path: *af8102aa2fc
     symbol: get_data
@@ -7017,7 +7017,7 @@ families:
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 5c0dbb67f7b8c0264f85418bd5119d7eaa4cadb46c3b045e4bd7631b13ca072e
+    file_sha256: 2e3c29b8024387d6e5a47dd07a0ee62d7633656217cf65710fc025f29eae5887
     body_sha256: 0e23e90ce865b1236597d34fb73e72cb7086a96ab9f10b9b9fbe212e1d32ea19
   - path: &abdb32932f3 src/digitalmodel/solvers/orcaflex/core/configuration.py
     symbol: OrcaFlexConfig.to_yaml
@@ -7071,23 +7071,23 @@ families:
     body_sha256: 6f18b37bba6d8c6342fef1f248ad5c65543e427fc3db942889e1d37a1b40404d
   - path: &aa26f2a00bb src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py
     symbol: KnowledgeIntegrator._extract_patterns
-    line: 115
+    line: 135
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 938669f85398585eb8c25229481a0da689263128f50a12d140de1f7fc73fe6b2
+    file_sha256: 4d703a2e28006ffb67855cc34c2f5f73227e8a7846d68a2ca26e02dd9ad62b00
     body_sha256: e886bdd0862f9a70519ed9ca90f4903a65934ca2da6c55cc86a4f9039d41ad68
   - path: *aa26f2a00bb
     symbol: KnowledgeIntegrator.build_searchable_index
-    line: 251
+    line: 271
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 938669f85398585eb8c25229481a0da689263128f50a12d140de1f7fc73fe6b2
+    file_sha256: 4d703a2e28006ffb67855cc34c2f5f73227e8a7846d68a2ca26e02dd9ad62b00
     body_sha256: 64724aafc4d1e5d08b1c4b3acd89e0f195b409899aed475e30a0a7a399755467
   - path: src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py
     symbol: detect_format
@@ -16659,13 +16659,13 @@ families:
     body_sha256: f548547c8dc3b067e95846b79386ded63913686de6481fd12793b4b708dcc213
   - path: *aa26f2a00bb
     symbol: KnowledgeIntegrator._extract_configurations
-    line: 136
+    line: 156
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 938669f85398585eb8c25229481a0da689263128f50a12d140de1f7fc73fe6b2
+    file_sha256: 4d703a2e28006ffb67855cc34c2f5f73227e8a7846d68a2ca26e02dd9ad62b00
     body_sha256: c0ca0016d6848e94255ffba89351b6c1afac85b51d184ebdee61f670563fadb6
   - path: *ad661d9ce6f
     symbol: EnvironmentBuilder.build
@@ -60812,7 +60812,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py
   symbol: get_max_strut_force_config
-  line: 790
+  line: 794
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
