@@ -128,7 +128,8 @@ def prepare_appendage(
     enclose volume distinguishable from source rounding, arithmetic
     roundoff and welding movement. Supply coordinates in their original
     precision so that the rounding allowance can be scaled into metres.
-    Supply a single file stem as the region name and a signed x or y axis.
+    Supply a nonblank single file stem without a colon as the region name,
+    a signed x or y axis and a boolean ``force`` flag.
 
     ``force`` mirrors the hull gate: an appendage that is not closed is
     refused, because snappyHexMesh's inside/outside test on an open surface
@@ -138,8 +139,13 @@ def prepare_appendage(
     # so a top-level import would close the cycle.
     from digitalmodel.naval_architecture import hull_ingest  # noqa: PLC0415
 
-    if not isinstance(name, str) or not name.strip() or Path(name).name != name:
-        raise ValueError("appendage name must be a single file stem")
+    if (
+        not isinstance(name, str)
+        or not name.strip()
+        or ":" in name
+        or Path(name).name != name
+    ):
+        raise ValueError("appendage name must be a single file stem without a colon")
     if not isinstance(forward, str):
         raise TypeError("forward must be a signed x or y axis")
     if not isinstance(force, bool):

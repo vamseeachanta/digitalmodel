@@ -425,6 +425,36 @@ def test_output_names_cannot_escape_the_staging_directory(tmp_path: Path) -> Non
     assert not (tmp_path / "fin.stl").exists()
 
 
+@pytest.mark.parametrize("region", ["hull", "appendage"])
+@pytest.mark.parametrize("existing", [False, True], ids=["fresh", "replacement"])
+def test_colon_in_region_name_is_refused_before_staging(
+    tmp_path: Path, region: str, existing: bool
+) -> None:
+    out = tmp_path / "export"
+    if existing:
+        ingest(out, appendages={"fin": FIN})
+        before = {p.name: p.read_bytes() for p in out.iterdir()}
+
+    larger = closed_box((-2, 1), (-0.5, 0.5), (1, 3))
+    hull = "Hull:Port" if region == "hull" else "hull"
+    fin = "Rudder:Port" if region == "appendage" else "fin"
+    with pytest.raises(ValueError, match="colon"):
+        ingest(out, stl_name=hull, appendages={fin: larger if existing else FIN})
+
+    if existing:
+        assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+    else:
+        assert not out.exists()
+
+
+def test_prepare_appendage_refuses_colon_in_name() -> None:
+    from digitalmodel.naval_architecture.hull_regions import prepare_appendage
+
+    with pytest.raises(ValueError, match="colon"):
+        prepare_appendage("Rudder:Port", FIN, scale_to_m=1, forward="+x",
+                          offset=(0, 0, 0), weld_tolerance=0)
+
+
 def test_a_refused_appendage_keeps_the_previous_export(tmp_path: Path) -> None:
     ingest(tmp_path, appendages={"fin": FIN})
     names = ("hull.stl", "fin.stl", "hull_manifest.json")

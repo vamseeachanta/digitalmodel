@@ -1283,16 +1283,23 @@ def ingest_triangles(
     Supplied draft and weld tolerance are finite and non-negative in metres.
     Forward is a signed x or y axis. Force and capping options are booleans.
     Subdivision depth is a non-negative integer. Omitted options use the
-    defaults above. Output names are single file stems. Publication writes
+    defaults above. Hull and appendage names must be nonblank single file
+    stems without colons. Names are checked before staging. Publication writes
     the staged STLs first and the manifest last. If rollback is incomplete,
     the error identifies the affected files and their retained backups.
     """
-    if (
-        not isinstance(stl_name, str)
-        or not stl_name.strip()
-        or Path(stl_name).name != stl_name
-    ):
-        raise ValueError("hull name must be a single file stem")
+    # A Windows named stream would be invisible to the staged STL glob.
+    for name in (stl_name, *(appendages or ())):
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or ":" in name
+            or Path(name).name != name
+        ):
+            raise ValueError(
+                "hull or appendage name must be a single file stem without "
+                f"a colon, got {name!r}"
+            )
     if forward is not None:
         _forward_vector(forward)
     for flag in (force, force_units, cap_open_boundaries, cap_below_waterline):
