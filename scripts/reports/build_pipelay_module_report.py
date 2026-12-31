@@ -17,7 +17,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/installation/pipelay"
-REVIEWED_REVISION = "f9c91371aaf463b2d85d14b0747552e79b043dd2"
+REVIEWED_REVISION = "fe4bb075bdc4083a4575e97f42841e3a53be3b15"
 REVIEWED_MODULES = ["stress", "integrity"]
 STRESS_TEST = "tests/installation/test_pipelay_stress_finite_inputs.py"
 INTEGRITY_TEST = "tests/installation/test_pipelay_integrity.py"

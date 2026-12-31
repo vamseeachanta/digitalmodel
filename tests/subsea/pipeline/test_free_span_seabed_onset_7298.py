@@ -1,8 +1,12 @@
 """VIV onset screen with the Leff frequencies of a single span on seabed (#7298).
 
-DNV-RP-F105 (2006): onset reduced velocities of Sec. 4.3.5 (in-line) and
-Sec. 4.4.6 (cross-flow), Ur = (Uc + Uw) / (fn D), with fn from
-``seabed_span_frequency_for_case`` (Sec. 6.7.2, Table 6-1 single span on
+DNV-RP-F105 (February 2006, https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2006-02/RP-F105.pdf):
+in-line onset of Sec. 4.3.5 (p. 24), 1.0, 0.6 + Ksd or 2.2 over gamma_on,IL for
+Ksd < 0.4, 0.4 to 1.6 and > 1.6; cross-flow onset of Sec. 4.4.4 (p. 26),
+3 psi_proxi psi_trench / gamma_on,CF, with psi_proxi of Sec. 4.4.6,
+(4 + 1.25 e/D) / 5 for e/D < 0.8 and 1 otherwise; psi_trench = 1 is assumed
+(flat seabed, Sec. 4.4.7). Ur = (Uc + Uw) / (fn D) of Sec. 4.1.5 (p. 23), with fn
+from ``seabed_span_frequency_for_case`` (Sec. 6.7.2, Table 6-1 single span on
 seabed, Leff of Sec. 6.7.9).
 
 Hand case (test_free_span_seabed_frequency_7298.py): bare pipe OD 0.3239 m,
@@ -78,6 +82,20 @@ def test_uses_the_seabed_frequencies_not_the_caller_boundary_condition():
 def test_wave_velocity_adds_to_current():
     out = seabed_span_onset_for_case(_case(0.5, environment={"wave_velocity_ms": 0.2}))
     assert out["Ur_IL"] == pytest.approx(0.927031, rel=1e-5)
+    assert out["Ur_CF"] == pytest.approx(0.884520, rel=1e-5)
+    assert "Sec. 4.3.5 (in-line onset, p. 24)" in out["source"]
+    assert "Sec. 4.4.4 with the Sec. 4.4.6 proximity factor" in out["source"]
+    assert "Uc + Uw" in out["source"] and "psi_trench = 1 assumed" in out["source"]
+
+
+# Sec. 4.4.6 proximity factor, D 0.3239 m, gamma_on,CF 1.2:
+#   gap 0.0 m: e/D 0, psi = 4 / 5 = 0.8, Vr_onset_CF = 3 x 0.8 / 1.2 = 2.0
+#   gap 0.1 m: e/D 0.308737, psi = (4 + 0.385922) / 5 = 0.877184, Vr = 2.192961
+#   gap 0.25912 m: e/D 0.8, psi = 1, Vr = 2.5
+@pytest.mark.parametrize("gap, vr_cf", [(0.0, 2.0), (0.1, 2.192961), (0.25912, 2.5)])
+def test_cross_flow_onset_follows_sec_4_4_6_proximity(gap, vr_cf):
+    out = seabed_span_onset_for_case(_case(geometry={"seabed_gap_m": gap}))
+    assert out["Ur_onset_CF"] == pytest.approx(vr_cf, rel=1e-6)
 
 
 def test_gaps_keep_allowable_and_fatigue_open():
