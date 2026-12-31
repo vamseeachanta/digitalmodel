@@ -138,3 +138,54 @@ def test_figure_scale_recovers_both_series():
             # Axis label to five decimals and ordinate to one decimal.
             assert top * (170 - y) / 140 == pytest.approx(
                 row["phase_utilisations"][phase], abs=5e-6 + top * .05 / 140)
+
+
+def test_bending_uses_the_same_air_mass_as_lift_off():
+    from types import SimpleNamespace
+    from digitalmodel.installation.jumper_installation.calculations import calc_phase_2_inair_bending
+
+    b = builder()
+    jumper = {"length_m": 60, "configuration": {"horizontal_span_m": 56}}
+    common = {**b.COMMON, "weight_per_meter": {"air_n_per_m": 100}}
+    result = calc_phase_2_inair_bending(jumper, common, SimpleNamespace(**b.SETTINGS))
+    # Report H, simply supported span with mass per metre times standard gravity.
+    ratio = 100 * 9.80665 * 1.2 * 28**2 / 8 * 0.125 / (5e-5 * 270e6)
+    assert result["utilisation"] == pytest.approx(ratio, abs=5e-5)
+    assert result["status"] == "FAIL"
+
+
+def test_negative_lowering_speed_cannot_cancel_wave_velocity():
+    from types import SimpleNamespace
+    from digitalmodel.installation.jumper_installation.calculations import calc_phase_3_splash
+
+    b = builder()
+    config = SimpleNamespace(**{**b.SETTINGS, "v_lowering": -0.5})
+    with pytest.raises(ValueError, match="v_lowering"):
+        calc_phase_3_splash(b.JUMPER, b.COMMON, b.VESSEL, 2, config)
+
+
+def test_bending_rejects_invalid_demand_even_with_rigging():
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from digitalmodel.installation.jumper_installation.calculations import (
+        calc_phase_2_inair_bending, run_single_case,
+    )
+
+    b = builder()
+    jumper = {**b.JUMPER, "length_m": 60, "configuration": {"horizontal_span_m": 56}}
+    config = SimpleNamespace(**b.SETTINGS)
+    common = {**b.COMMON, "mass_per_meter": {"total_air_kg_per_m": np.int32(100)}}
+    assert run_single_case(b.VESSEL, jumper, common, 1000, 2, config)["overall_status"] == "NO_GO"
+    for bad in (0, -1, math.nan, math.inf, None, True, np.bool_(True), np.ma.masked,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError), match="total_air_kg_per_m"):
+            run_single_case(b.VESSEL, jumper, {**common, "mass_per_meter": {
+                "total_air_kg_per_m": bad}}, 1000, 2, config)
+        with pytest.raises((TypeError, ValueError), match="gravity_m_s2"):
+            calc_phase_2_inair_bending(
+                jumper, common, SimpleNamespace(**{**b.SETTINGS, "gravity_m_s2": bad})
+            )
+    with pytest.raises((KeyError, ValueError), match="total_air_kg_per_m"):
+        calc_phase_2_inair_bending(jumper, {**common, "mass_per_meter": {}}, config)

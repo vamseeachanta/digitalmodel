@@ -81,7 +81,7 @@
       "revision": "R16"
     },
     {
-      "change": "The simplified catenary solver validates angles before converting their datum. The five static lines use the force route and their solutions and criteria are unchanged. The run used Python 3.12.15.",
+      "change": "The simplified catenary wrappers retain the angle datum and identify missing inputs. The five static solutions are unchanged. The run used Python 3.12.15.",
       "date": "2026-12-30",
       "revision": "R17"
     }

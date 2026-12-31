@@ -382,3 +382,37 @@ def test_legacy_construction_without_raw_qualification_is_not_evaluated():
     assert legacy.raw_grid_applicability.ok is False
     assert legacy.screening_eligible is False
     assert "RSTRENG_2D_RAW_DEPTH_NOT_EVALUATED" in legacy.applicability.flags
+
+
+def test_sensitivity_only_cannot_pass_even_with_raw_depth_in_range():
+    """Synthetic rectangle. See docs/domains/rstreng-2d-validation-2026-06-29.md."""
+    grid = [[0.400, 0.0]] * 2
+    # z=100/12, M=sqrt(1+.6275*z-.003375*z²). For r=depth/t,
+    # safe pressure = (62000/24)*(1-r)/(1-r/M)/1.39.
+    maximum = rstreng_2d_river_bottom(D, T, [0, 10], grid, SMYS, maop_psi=1000)
+    assert maximum.safe_pressure_psi == pytest.approx(552.09414)
+    assert maximum.result.acceptable is False
+    weighted = rstreng_2d_river_bottom(
+        D, T, [0, 10], grid, SMYS, projection=PROJECTION_AREA_WEIGHTED, maop_psi=1000,
+    )
+    assert weighted.raw_grid_applicability.ok
+    assert weighted.safe_pressure_psi == pytest.approx(1332.85710)
+    assert not weighted.screening_eligible
+    assert weighted.result.acceptable is None
+    assert weighted.result.details["acceptance_gated_by"] == "sensitivity_only"
+
+
+@pytest.mark.parametrize("field", ["D", "t", "smys_psi", "maop_psi", "safety_factor"])
+@pytest.mark.parametrize("kind", ["complex_nan", "missing_time"])
+def test_pressure_requires_real_scalars(field, kind):
+    # A hidden NaN or NaT cannot supply a physical dimension, pressure or factor.
+    args = dict(D=D, t=T, smys_psi=SMYS, maop_psi=500, safety_factor=1.39)
+    args[field] = (np.complex128(complex(args[field], np.nan)) if kind == "complex_nan"
+                   else np.timedelta64("NaT"))
+    with pytest.raises(ValueError, match=field):
+        rstreng_2d_river_bottom(axial_positions_in=[0, 10], depth_grid=[[0.1]] * 2, **args)
+
+
+def test_projection_cannot_discard_nan_in_wall():
+    with pytest.raises(ValueError, match="t "):
+        project_grid([[0.1], [0.1]], np.complex128(complex(T, np.nan)))

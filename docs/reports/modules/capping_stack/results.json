@@ -5,7 +5,7 @@
       "direct_siwhp": 3000000.0,
       "hydrostatic_head": 0.0,
       "is_contained": true,
-      "rated_working_pressure": 4000000,
+      "rated_working_pressure": 4000000.0,
       "siwhp": 3000000.0,
       "utilisation": 0.75
     },
@@ -14,7 +14,7 @@
       "direct_siwhp": 4000000.0,
       "hydrostatic_head": 0.0,
       "is_contained": true,
-      "rated_working_pressure": 4000000,
+      "rated_working_pressure": 4000000.0,
       "siwhp": 4000000.0,
       "utilisation": 1.0
     },
@@ -23,7 +23,7 @@
       "direct_siwhp": 5000000.0,
       "hydrostatic_head": 0.0,
       "is_contained": false,
-      "rated_working_pressure": 4000000,
+      "rated_working_pressure": 4000000.0,
       "siwhp": 5000000.0,
       "utilisation": 1.25
     }
@@ -57,15 +57,15 @@
       {
         "feasible": true,
         "governing_constraint": "none",
-        "hook_load": 9806.65,
-        "lift_utilisation": 0.5,
+        "hook_load": 19613.3,
+        "lift_utilisation": 1.0,
         "submerged_weight": 9806.65
       },
       {
         "feasible": false,
         "governing_constraint": "sea_state",
-        "hook_load": 9806.65,
-        "lift_utilisation": 0.5,
+        "hook_load": 19613.3,
+        "lift_utilisation": 1.0,
         "submerged_weight": 9806.65
       }
     ],
