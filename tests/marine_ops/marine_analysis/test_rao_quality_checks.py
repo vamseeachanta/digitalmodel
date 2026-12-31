@@ -522,7 +522,7 @@ def test_oblique_ship_yaw(angle, lag):
 
 @pytest.mark.parametrize("missing", [None, np.nan, np.inf])
 def test_missing_resonance_sample_invalidates_quality(missing):
-    report = _ship_quality(dict(Period=[5, 25, 16], Amplitude=[.2, 1, missing], Phase=[0]*3))
+    report = _ship_quality(dict(Direction=0, Period=[5, 25, 16], Amplitude=[.2, 1, missing], Phase=[0]*3))
     assert not report.validation.is_valid
     assert report.overall_status != "PASS"
     assert not report.peak_checks
@@ -532,7 +532,7 @@ def test_missing_resonance_sample_invalidates_quality(missing):
 def test_frequency_peak_in_seconds(axis, scale):
     # T = 1/f = 2 pi / omega. Keep the heave observation paired with its coordinate.
     report = _ship_quality(
-        dict(Period=[scale*f for f in [.04, .10, .20]], Amplitude=[1, 1.6, .2], Phase=[0]*3),
+        dict(Direction=0, Period=[scale*f for f in [.04, .10, .20]], Amplitude=[1, 1.6, .2], Phase=[0]*3),
         WavesReferredToBy=axis,
     )
     assert report.peak_checks[0].peak_period == pytest.approx(10)
@@ -541,7 +541,7 @@ def test_frequency_peak_in_seconds(axis, scale):
 
 def test_radian_phase_in_degrees():
     row = [25] + [0, 0]*2 + [1, np.pi/2] + [0, 0]*3
-    report = _ship_quality({"RAOPeriodOrFrequency, RAOSurgeAmp": [row]},
+    report = _ship_quality({"RAODirection": 0, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]},
                            RAOPhaseUnitsConvention="radians")
     heave = next(c for c in report.phase_checks if c.dof == "heave")
     assert heave.actual_phase == pytest.approx(90)
@@ -671,7 +671,7 @@ def test_us_rotations_use_slope_per_foot(angle_unit, pitch, yaw):
                                     np.ma.masked, np.timedelta64(1), np.datetime64("2026-01-01"), 1j])
 def test_unsupported_length_units_are_refused(system):
     row = [60, 1, 90, 0, 0, 1, 0, 0, 0, 0.0640706593, -90, 0, 0]
-    entry = {"RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
+    entry = {"RAODirection": 0, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
     vessel = dict(RAOWaveUnit="amplitude", Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
     report = RAODataValidators().validate_displacement_rao_quality(
         {"General": {"UnitsSystem": system}, "VesselTypes": [vessel]}, vessel_type=VesselType.SHIP)
@@ -892,3 +892,74 @@ def test_invalid_displacement_origin_is_refused(key, origin):
     vessel = {"Draughts": [{"DisplacementRAOs": disp}]}
     with pytest.raises(ValueError, match=key):
         RAODataValidators()._extract_orcaflex_raos({"VesselTypes": [vessel]})
+
+
+# The second reader's round 7 row: ship, SI, per unit amplitude, 0 deg heading.
+# At 60 s the slope is (2 pi / 60)^2 / 9.80665 rad/m = 0.064070659269 deg/m, so
+# pitch 0.06407065926875728 deg/m is 1 per unit slope; surge +90, pitch -90 are lags.
+_R7_ROW = [60, 1, 90, 0, 0, 1, 0, 0, 0, 0.06407065926875728, -90, 0, 0]
+
+
+def _r7_quality(entry_keys, **units):
+    entry = dict(entry_keys, **{"RAOPeriodOrFrequency, RAOSurgeAmp": [list(_R7_ROW)]})
+    return _ship_quality(entry, RAOWaveUnit="amplitude", **units)
+
+
+@pytest.mark.parametrize("sense", [None, "unknown", "", " ", True, np.bool_(True), 1, np.int32(1),
+                                   np.nan, 1j, np.timedelta64(1, "s"),
+                                   np.datetime64("2026-01-01"), ["lags"]])
+def test_invalid_phase_sense_is_refused(sense):
+    # Orcina, Vessel types: Conventions. The phase sense decides lead or lag;
+    # an explicit unreadable declaration is not the documented lags default.
+    report = _r7_quality({"RAODirection": 0}, RAOPhaseConvention=sense)
+    assert report.overall_status == "UNKNOWN"
+    assert not report.validation.is_valid and not report.phase_checks
+    assert "RAOPhaseConvention" in report.validation.errors[0]
+
+
+@pytest.mark.parametrize("sense, status", [(None, "PASS"), ("lags", "PASS"), (" Lagging ", "PASS"),
+                                           ("leads", "FAIL")])
+def test_absent_or_valid_phase_sense(sense, status):
+    units = {} if sense is None else dict(RAOPhaseConvention=sense)
+    assert _r7_quality({"RAODirection": 0}, **units).overall_status == status
+
+
+def test_missing_direction_is_refused():
+    # Orcina, Vessel theory: RAO quality checks. Long-wave limits depend on the
+    # wave direction, so a table without one cannot be checked.
+    report = _r7_quality({}, RAOPhaseConvention="lags")
+    assert report.overall_status == "UNKNOWN"
+    assert not report.validation.is_valid and not report.phase_checks
+    assert "direction" in report.validation.errors[0].lower()
+    nested = dict(Period=[5, 10, 25], Amplitude=[.2, 1.6, 1], Phase=[0] * 3)
+    assert not _ship_quality(nested).validation.is_valid
+
+
+@pytest.mark.parametrize("heading, status", [(0, "PASS"), (90, "FAIL"), (180, "FAIL")])
+def test_direction_decides_r7_row(heading, status):
+    report = _r7_quality({"RAODirection": heading}, RAOPhaseConvention="lags")
+    assert report.overall_status == status
+    assert _r7_quality({"Direction": heading}).overall_status == status
+
+
+def test_cli_fails_round7_invalid_files(tmp_path):
+    import subprocess
+    import sys
+
+    script = Path(__file__).resolve().parents[3] / "scripts" / "rao_quality_check.py"
+    files = []
+    for name, entry, sense in [("null", {"RAODirection": 0}, None),
+                               ("unknown", {"RAODirection": 0}, "unknown"),
+                               ("nodir", {}, "lags")]:
+        entry = dict(entry, **{"RAOPeriodOrFrequency, RAOSurgeAmp": [list(_R7_ROW)]})
+        vessel = dict(RAOWaveUnit="amplitude", RAOPhaseConvention=sense,
+                      Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
+        path = tmp_path / f"{name}.yml"
+        path.write_text(yaml.safe_dump({"VesselTypes": [vessel]}))
+        files.append(str(path))
+    result = subprocess.run(
+        [sys.executable, str(script), *files, "--vessel-type", "ship",
+         "--fail-on-warning", "--no-report"],
+        capture_output=True, text=True, cwd=tmp_path, timeout=120)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "0/3 files passed" in result.stdout

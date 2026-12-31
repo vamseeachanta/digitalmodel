@@ -27,6 +27,8 @@ from digitalmodel.common.units import length_in_metres
 # Standard gravity, m/s2 (NIST SP 811, Appendix B).
 _G_N = 9.80665
 _METRES_PER_UNIT = {"SI": 1.0, "US": length_in_metres(1.0, "ft")}
+# Marks an absent RAOPhaseConvention key, distinct from an explicit null.
+_ABSENT = object()
 
 
 @dataclass
@@ -652,13 +654,14 @@ class RAODataValidators:
             timestamp=datetime.now()
         )
 
-        # Auto-detect phase convention from data or source file if not specified
-        if phase_convention is None:
-            phase_convention = self._detect_phase_convention(source_file, rao_data)
-        report.phase_convention = phase_convention
-
         # Extract RAO data from OrcaFlex structure
         try:
+            # Auto-detect phase convention from data or source file if not
+            # specified. An explicit but unreadable declaration is refused.
+            if phase_convention is None:
+                phase_convention = self._detect_phase_convention(source_file, rao_data)
+            report.phase_convention = phase_convention
+
             extracted = self._extract_orcaflex_raos(rao_data)
             if extracted is None:
                 report.validation.add_error("Could not extract RAO data from input structure")
@@ -715,7 +718,10 @@ class RAODataValidators:
         """Auto-detect phase convention from RAO data or source file.
 
         Priority:
-        1. Explicit RAOPhaseConvention field in data (if present)
+        1. Explicit RAOPhaseConvention field in data (if present). It must be
+           a string naming leads or lags (lead, leading, lag, lagging; case
+           and surrounding spaces ignored). Any other value, including null,
+           raises ValueError rather than falling back to a default.
         2. File extension heuristics
         3. Default to Orcina
 
@@ -728,13 +734,17 @@ class RAODataValidators:
         """
         # Priority 1: Check for explicit RAOPhaseConvention in data
         if rao_data:
-            convention_str = self._find_phase_convention_in_data(rao_data)
-            if convention_str:
-                convention_lower = convention_str.lower().strip()
-                if convention_lower in ('leads', 'lead', 'leading'):
+            declared = self._find_phase_convention_in_data(rao_data)
+            if declared is not _ABSENT:
+                # Orcina, Vessel types: Conventions. The phase sense reverses
+                # the reading, so an unreadable declaration is not a default.
+                sense = declared.lower().strip() if isinstance(declared, str) else None
+                if sense in ('leads', 'lead', 'leading'):
                     return PhaseConvention.ISO_6954
-                elif convention_lower in ('lags', 'lag', 'lagging'):
+                if sense in ('lags', 'lag', 'lagging'):
                     return PhaseConvention.ORCINA
+                raise ValueError(
+                    f"RAOPhaseConvention={declared!r} is not converted; expected leads or lags")
 
         # Priority 2: File extension heuristics
         if not source_file:
@@ -766,42 +776,39 @@ class RAODataValidators:
         # Default to Orcina for unknown sources
         return PhaseConvention.ORCINA
 
-    def _find_phase_convention_in_data(self, data: Dict[str, Any]) -> Optional[str]:
+    def _find_phase_convention_in_data(self, data: Dict[str, Any]) -> Any:
         """Recursively search for RAOPhaseConvention field in data.
 
         Args:
             data: Dictionary to search.
 
         Returns:
-            Convention string if found, None otherwise.
+            The raw declared value (possibly None or another invalid value)
+            if the key is present, otherwise the module sentinel _ABSENT.
         """
         if not isinstance(data, dict):
-            return None
+            return _ABSENT
 
         # Check direct keys
         if 'RAOPhaseConvention' in data:
-            return str(data['RAOPhaseConvention'])
+            return data['RAOPhaseConvention']
 
         # Check VesselTypes
         if 'VesselTypes' in data and isinstance(data['VesselTypes'], list):
             for vessel_type in data['VesselTypes']:
                 if isinstance(vessel_type, dict) and 'RAOPhaseConvention' in vessel_type:
-                    return str(vessel_type['RAOPhaseConvention'])
+                    return vessel_type['RAOPhaseConvention']
 
         # Recurse into nested dictionaries
         for key, value in data.items():
-            if isinstance(value, dict):
-                result = self._find_phase_convention_in_data(value)
-                if result:
-                    return result
-            elif isinstance(value, list):
-                for item in value:
-                    if isinstance(item, dict):
-                        result = self._find_phase_convention_in_data(item)
-                        if result:
-                            return result
+            items = [value] if isinstance(value, dict) else value if isinstance(value, list) else []
+            for item in items:
+                if isinstance(item, dict):
+                    result = self._find_phase_convention_in_data(item)
+                    if result is not _ABSENT:
+                        return result
 
-        return None
+        return _ABSENT
 
     def _extract_orcaflex_raos(
         self,
@@ -814,7 +821,8 @@ class RAODataValidators:
            where data rows are: [period, surge_amp, surge_phase, sway_amp, ...]
         2. Alternative format: Direction, Period, Amplitude (nested), Phase (nested)
 
-        Accept finite real headings in degrees, unique modulo 360, and
+        Each table must give RAODirection or Direction. Accept finite real
+        headings in degrees, unique modulo 360, and
         matching grids of unique positive periods (s) or nonnegative
         frequencies (Hz or rad/s). Zero frequency means infinite period.
         Require finite nonnegative amplitudes and finite phases for all six
@@ -912,7 +920,14 @@ class RAODataValidators:
             periods = None
             headings = set()
             for entry in raos_list:
-                direction = entry.get("RAODirection", entry.get("Direction", 0))
+                # Orcina, RAO quality checks: the long-wave limits depend on
+                # the wave direction, so a table without one is not checked.
+                if "RAODirection" in entry:
+                    direction = entry["RAODirection"]
+                elif "Direction" in entry:
+                    direction = entry["Direction"]
+                else:
+                    raise ValueError("Each displacement RAO table needs RAODirection or Direction")
                 degrees = validate.finite("RAODirection", direction)
                 # Reduce the decimal input before rounding the remainder to float.
                 # Binary 360.1 % 360 would otherwise differ from 0.1.
