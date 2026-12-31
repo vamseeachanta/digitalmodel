@@ -6,6 +6,8 @@
    (cell-centred, wall gradient taken over half a cell) on each grid's cells across
    the channel. The ratio of its flow to the exact flow at the same pressure gradient
    is the pressure-drop error that the grid alone gives in the developed length.
+3. When results.json exists: each grid's computed pressure drop split into that developed part
+   and the rest, which is the entrance increment the grid resolves (Shah and London: K(inf) term).
 
 usage: ht05_closed_form.py   (prints JSON)
 """
@@ -76,6 +78,14 @@ def main() -> None:
                               "fv_flow_over_exact": ratio, "developed_dp_error_pct": 100 * (1 / ratio - 1),
                               "expected_dp_pa": dp,
                               "expected_error_against_shah_london_pct": 100 * (dp / ref["dp_with_entrance_pa"] - 1)}
+    record = h.DOC / "results.json"
+    if record.is_file():  # split each computed pressure drop into developed flow on its grid and entrance
+        for name, run in json.loads(record.read_text(encoding="utf-8"))["grids"].items():
+            developed = ref["dp_developed_pa"] / out["grids"][name]["fv_flow_over_exact"]
+            entrance = run["pressure_drop_pa"] - developed
+            out["grids"][name] |= {"cfd_dp_pa": run["pressure_drop_pa"], "developed_on_this_grid_pa": developed,
+                                   "entrance_part_pa": entrance,
+                                   "entrance_part_over_k_inf_term": entrance / (ref["k_inf"] * head)}
     print(json.dumps(out, indent=1))
 
 
