@@ -27,59 +27,99 @@ def _object_name(value: Any) -> str:
     return value
 
 
-def _apply_objects(objects: list | dict, edits: tuple) -> None:
-    """Apply ordered (name, value) actions: named edits, New and Deleted.
+def _properties(row: Any) -> dict:
+    """Read a property mapping, preserving the spelling of object names."""
+    if not isinstance(row, dict):
+        raise ValueError("Expected an object property mapping")
+    result = {}
+    for key, value in row.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("Expected a property name")
+        key = key.removesuffix("*")
+        result[{"name": "Name", "type": "Type"}.get(key.casefold(), key)] = value
+    if "Name" in result:
+        _object_name(result["Name"])
+    return result
 
-    A mapping collection gains unknown names; a sequence refuses them.
-    """
-    if not isinstance(objects, (dict, list)):
-        raise ValueError("Expected named object edits")
-    if isinstance(objects, list):
-        named = {obj["Name"]: obj for obj in objects if "Name" in obj}
-    else:
-        named = objects
-    for name, properties in edits:
-        if name == "New":
-            name = _object_name(properties)
-            if name in named:
+
+class _Objects:
+    """Keep one live index for named rows across the three counted sections."""
+
+    def __init__(self):
+        self.rows: dict[str, list] = {}
+        # Keep a vacant slot so a legacy edit of a removed name is refused.
+        self.named: dict[str, tuple[str, dict] | None] = {}
+
+    def add(self, section: str, row: dict):
+        """Append a validated row, allowing unnamed rows in replacement lists."""
+        if "Name" in row:
+            name = row["Name"]
+            if self.named.get(name):
                 raise ValueError(f"Object already exists: {name}")
-            named[name] = {"Name": name} if isinstance(objects, list) else {}
-            if isinstance(objects, list):
-                objects.append(named[name])
-            continue
-        if name in ("Deleted", "Delete"):
-            _delete(objects, named, _object_name(properties))
-            continue
-        if name not in named and isinstance(objects, list):
+            self.named[name] = (section, row)
+        self.rows.setdefault(section, []).append(row)
+
+    def edit(self, name: str, properties: dict):
+        """Apply properties to an existing name and move its index on rename."""
+        current = self.named.get(name)
+        if not current:
             raise ValueError(f"Unknown object: {name}")
-        current = named.setdefault(name, {})
-        if not isinstance(properties, dict) or not isinstance(current, dict):
-            raise ValueError(f"Expected properties for {name}")
-        current.update(properties)
+        _, row = current
+        new = properties.get("Name", name)
+        if new != name:
+            if self.named.get(new):
+                raise ValueError(f"Object already exists: {new}")
+            self.named[name] = None
+            self.named[new] = current
+        row.update(properties)
 
+    def delete(self, name: str):
+        """Remove one existing object by its non-empty text name."""
+        current = self.named.get(name)
+        if not current:
+            raise ValueError(f"Unresolved Delete: {name}")
+        self.named[name] = None
+        section, row = current
+        self.rows[section].remove(row)
 
-def _delete(objects: list | dict, named: dict, name: str) -> None:
-    if name not in named:
-        raise ValueError(f"Unknown object: {name}")
-    removed = named.pop(name)
-    if isinstance(objects, list):
-        objects.remove(removed)
+    def apply(self, section: str, value: list | tuple):
+        """Replace with a row list or apply ordered (action, value) pairs."""
+        if isinstance(value, list):
+            for row in self.rows.get(section, []):
+                if "Name" in row:
+                    self.named[row["Name"]] = None
+            self.rows[section] = []
+            for row in value:
+                self.add(section, _properties(row))
+            return
+        if not isinstance(value, tuple):
+            raise ValueError(f"{section} requires object rows or named edits")
 
-
-def _delete_anywhere(data: dict, name: str) -> None:
-    """Apply a legacy top-level Delete to the one counted object of that name."""
-    for section in _COUNTED:
-        objects = data.get(section)
-        if isinstance(objects, list):
-            named = {obj["Name"]: obj for obj in objects if "Name" in obj}
-        elif isinstance(objects, dict):
-            named = objects
-        else:
-            continue
-        if name in named:
-            return _delete(objects, named, name)
-    # Other object types are not read, so the deletion cannot be resolved.
-    raise ValueError(f"Unresolved Delete: {name}")
+        # A plain initial mapping can define rows. After that, only New creates.
+        initial = section not in self.rows
+        self.rows.setdefault(section, [])
+        for key, item in value:
+            key = _object_name(key)
+            # A mapping edits the exact object name, even if it spells "New".
+            action = key.removesuffix("*").casefold()
+            if isinstance(item, dict) and self.named.get(key):
+                action = ""
+            if action in ("new", "delete", "deleted"):
+                initial = False
+            if action == "new":
+                self.add(section, {"Name": _object_name(item)})
+                continue
+            delete = action in ("deleted", "delete")
+            name = _object_name(item) if delete else key
+            if initial and name not in self.named:
+                self.add(section, {"Name": name})
+            current = self.named.get(name)
+            if not current or current[0] != section:
+                raise ValueError(f"Unknown {section} object: {name}")
+            if delete:
+                self.delete(name)
+            else:
+                self.edit(name, _properties(item))
 
 
 def load_example(path: Path) -> Dict:
@@ -89,35 +129,33 @@ def load_example(path: Path) -> Dict:
     table needs an explicit duration for every new row still present at EOF.
     DynamicsEnabled is a yes/no switch. DynamicsSolutionMethod selects implicit
     or explicit time domain (also written Implicit or Explicit), or frequency
-    domain. Vessels, Lines and Buoys rows are mappings; New and Deleted take
-    one object name and apply in order. A text BaseFile clears the model and
-    loads the parent; a binary one is refused. A top-level Delete removes the
-    counted object of that name and is refused when none matches.
+    domain. Text base and restart parents load before child edits. Counted
+    sections accept row lists or ordered mappings with non-empty text names.
+    Sequences replace, named edits preserve siblings and only explicit creation
+    can reuse a deleted name. Simplified Buoys.Type is 3DOF or 6DOF (default).
     """
     data = {}
+    objects = _Objects()
     # Keep only assigned rows. A large count alone must not allocate a table.
     rows: dict[int, float] = {}
     count = 0
     for section, value in model_entries(path):
         if section == "BaseFile":
-            # Orcina: a base file clears the model, then its contents load.
-            if value.suffix.lower() not in (".yml", ".yaml"):
-                raise ValueError("A binary BaseFile cannot be read as text")
-            data, rows, count = {}, {}, 0
-            continue
-        if section in ("Delete", "Deleted"):
-            _delete_anywhere(data, _object_name(value))
+            data, objects, rows, count = {}, _Objects(), {}, 0
             continue
         if section != "General":
-            # A sequence replaces the entire collection. Only named edits merge.
-            if section not in _COUNTED:
-                data[section] = value
-            elif isinstance(value, tuple):
-                _apply_objects(data.setdefault(section, {}), value)
-            elif isinstance(value, list) and all(isinstance(row, dict) for row in value):
-                data[section] = value
+            if section in _COUNTED:
+                objects.apply(section, value)
+            elif section in ("Delete", "Deleted"):
+                objects.delete(_object_name(value))
+            elif section + "s" in _COUNTED:
+                row = _properties(value)
+                _object_name(row.get("Name"))
+                objects.add(section + "s", row)
+            elif section in objects.named:
+                objects.edit(section, _properties(value))
             else:
-                raise ValueError(f"{section} rows must be object mappings")
+                data[section] = value
             continue
         general = data.setdefault("General", {})
         for name, setting in value:
@@ -173,6 +211,11 @@ def load_example(path: Path) -> Dict:
             general["StageCount"] = count
         general["StageDuration"] = [rows[i] for i in range(1, count + 1)]
         validate.finite("General.StageDuration total", sum(general["StageDuration"]))
+    for buoy in objects.rows.get("Buoys", []):
+        kind = buoy.get("Type", "6DOF")
+        if not isinstance(kind, str) or kind.casefold() not in ("3dof", "6dof"):
+            raise ValueError("Buoys.Type requires 3DOF or 6DOF")
+    data.update(objects.rows)
     return data
 
 
@@ -270,11 +313,9 @@ class FeatureAnalyzer:
             for section in ("Vessels", "Lines"):
                 features["components"][section.lower()]["count"] = len(data.get(section, []))
 
-            buoys = data.get("Buoys", [])
-            for buoy in buoys.values() if isinstance(buoys, dict) else buoys:
-                if isinstance(buoy, dict):
-                    kind = "6d_buoys" if "6" in str(buoy.get("Type", "6DOF")) else "3d_buoys"
-                    features["components"]["buoys"][kind] += 1
+            for buoy in data.get("Buoys", []):
+                kind = "6d_buoys" if buoy.get("Type", "6DOF").casefold() == "6dof" else "3d_buoys"
+                features["components"]["buoys"][kind] += 1
 
             # Look for environment
             if 'Environment' in data:

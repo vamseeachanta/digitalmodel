@@ -438,3 +438,43 @@ def test_restart_after_a_general_include_list_is_checked(api, tmp_path, route):
     ok, error = _run(route, path, tmp_path)
     assert not ok and "restart" in error
     assert api.made[-1].general.StageDuration == [10, 100]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_no_tracking_base_still_checks_restart(api, tmp_path, route):
+    path = tmp_path / "case.yml"
+    path.write_text("BaseFileNoTracking: base.yml\n")
+    (tmp_path / "base.yml").write_text(
+        "RestartingFrom: earlier.yml\nGeneral: {StageDuration: [10, 100], "
+        "StartTime: 900, RampStartTime: 900, RampFinishTime: 1000}\n"
+    )
+    ok, error = _run(route, path, tmp_path)
+    assert not ok and "restart" in error
+    assert api.made[-1].general.StageDuration == [10, 100]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_zip_include_checks_contents_before_overriding(api, tmp_path, route):
+    from zipfile import ZipFile
+
+    path = tmp_path / "case.yml"
+    path.write_text("General: {StageDuration: [10, 100]}\nIncludeFile: env.zip\n")
+    archive = tmp_path / "env.zip"
+    timing = "General: {StartTime: 900, RampStartTime: 900, RampFinishTime: 910}\n"
+    (tmp_path / "parent.yml").write_text(timing)
+    for content, allowed in [
+        ("Environment: {WaterDepth: 100}", True),
+        ("RestartingFrom: parent.yml\n", False),
+        ("RestartingFrom: parent.yml\n" + timing, True),
+        ("RestartingFrom: parent.yml\n" + timing.replace("910", "1000"), False),
+        ("IncludeFile: env.zip", False),
+    ]:
+        with ZipFile(archive, "w") as bundle:
+            bundle.writestr("env.yml", content)
+        ok, error = _run(route, path, tmp_path)
+        assert ok is allowed and (allowed or "restart" in error)
+        assert api.made[-1].general.StageDuration == [10, 50 if allowed else 100]
+
+    with ZipFile(archive, "a") as bundle:
+        bundle.writestr("extra.yaml", timing)
+    assert not _run(route, path, tmp_path)[0]

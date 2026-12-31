@@ -606,7 +606,7 @@ def test_base_file_objects_are_inherited(tmp_path, parent, child, lines, vessels
 
     (tmp_path / "parent.yml").write_text(parent)
     path = tmp_path / "child.yml"
-    prior = "Lines: [{Name: X}, {Name: Y}]\n---\n"
+    prior = "Lines: [{Name: X}, {Name: 'Y'}]\n---\n"
     path.write_text(prior + "BaseFile: parent.yml\n" + child)
     assert YamlConverter(use_mock=True).validate_yaml(path)
     components = FeatureAnalyzer().analyze_file(path)["components"]
@@ -694,4 +694,104 @@ def test_malformed_general_include_list_is_refused(tmp_path, general):
     path = tmp_path / "model.yml"
     path.write_text(general)
     (tmp_path / "time.yml").write_text("StageDuration: [10, 100]\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+
+
+@pytest.mark.parametrize("directive", ["BaseFileNoTracking", "RestartingFrom"])
+def test_example_inherits_objects_and_stage_rows(tmp_path, directive):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    (tmp_path / "parent.yml").write_text(
+        "General: {StageDuration: [10, 100]}\nLines: [{Name: A}]\n"
+    )
+    path = tmp_path / "child.yml"
+    child = f"{directive}: parent.yml\nLines: {{New: B, B: {{IncludeTorsion: Yes}}}}\n"
+    path.write_text(child)
+    analyzer = FeatureAnalyzer()
+    assert analyzer.analyze_file(path)["components"]["lines"]["count"] == 2
+    path.write_text(child + "General:\n  StageDuration[2]: 50\n")
+    assert analyzer.analyze_file(path)["analysis"]["time_domain_duration"] == 60
+
+
+@pytest.mark.parametrize("parent", ["absent.yml", "child.yml", "binary.dat", "null"])
+def test_example_requires_readable_restart_parent(tmp_path, parent):
+    path = tmp_path / "child.yml"
+    path.write_text(f"RestartingFrom: {parent}\nLines: {{New: B}}\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+
+
+def test_legacy_variation_creates_and_edits_lines(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+    from digitalmodel.solvers.orcaflex.examples_integration.analyzer import load_example
+
+    (tmp_path / "parent.yml").write_text("Vessels: [{Name: FPSO}]\nLines: [{Name: Riser}]\n")
+    path = tmp_path / "child.yml"
+    path.write_text(
+        "BaseFile: parent.yml\nDelete: FPSO\nLine:\n  Name: MooringChain\n"
+        "Riser:\n  Length[1]: 180\n"
+    )
+    components = FeatureAnalyzer().analyze_file(path)["components"]
+    assert (components["lines"]["count"], components["vessels"]["count"]) == (2, 0)
+    assert load_example(path)["Lines"][0]["Length[1]"] == 180
+
+
+@pytest.mark.parametrize("text", [
+    "Buoys: [{Name: Test, type: 3DOF}]",
+    "Buoys: {New: NeW, NeW: {type: 3DOF}}",
+    "Buoys: [{Name: Test, Type*: 3DOF}]",
+    "Buoys: {MiXeD: {Type: 6DOF}}\n---\nBuoys: {MiXeD: {tYpE*: 3DOF}}",
+    "Lines: [{name: A}]\nDelete: A\nBuoys: [{Type: 3DOF}]",
+])
+def test_object_data_names_preserve_user_names(tmp_path, text):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "case.yml"
+    path.write_text(text)
+    components = FeatureAnalyzer().analyze_file(path)["components"]
+    assert components["lines"]["count"] == 0
+    counts = components["buoys"]
+    assert (counts["3d_buoys"], counts["6d_buoys"]) == (1, 0)
+
+
+@pytest.mark.parametrize("text", [
+    "Lines: [{Name: A}]\n---\nLines: {A: {Name: B}, New: B}",
+    "Lines: {New: A, Deleted: A, A: {IncludeTorsion: Yes}}",
+    "Lines: {A: {}}\nDelete: A\n---\nLines: {A: {}}",
+    "Lines: {A: {}, B: {}}\n---\nLines: {A: {Name*: B}}",
+    "Lines: [{Name: A}, {name: A}]",
+    "Lines: [{Name: A}]\nVessels: {New: A}",
+    "Lines: {New: A, A: {name: B}, A: {}}",
+    "Lines: {A: {Name: B}, A: {}}",
+    "Lines: [{Name: A}]\nDelete: A\nA: {Length: 5}",
+])
+def test_invalid_ordered_object_edits_are_refused(tmp_path, text):
+    path = tmp_path / "case.yml"
+    path.write_text(text)
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+
+
+def test_rename_allows_reusing_old_name_and_editing_new_one(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "case.yml"
+    path.write_text("Lines: [{Name: A}]\n---\nLines: {A: {Name: B}, New: A, B: {Length: 5}}")
+    assert FeatureAnalyzer().analyze_file(path)["components"]["lines"]["count"] == 2
+
+
+@pytest.mark.parametrize("name", ["[A]", "{}", "null", ".nan", "true", "5", "''", "2026-01-01"])
+def test_bad_object_name_skips_only_that_file(tmp_path, name):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    (tmp_path / "good.yml").write_text("Lines: [{Name: A}]")
+    bad = tmp_path / "bad.yml"
+    bad.write_text(f"Lines: [{{Name: {name}}}]\nDelete: A")
+    assert len(FeatureAnalyzer().analyze_directory(tmp_path)) == 1
+    bad.write_text(f"Lines: [{{Name: {name}}}]")
+    assert not YamlConverter(use_mock=True).validate_yaml(bad)
+
+
+@pytest.mark.parametrize("kind", ["null", ".nan", "false", "[6]", "unknown", "2026-01-01"])
+def test_invalid_buoy_type_is_not_a_dimension(tmp_path, kind):
+    path = tmp_path / "bad.yml"
+    path.write_text(f"Buoys: [{{Name: A, type*: {kind}}}]")
     assert not YamlConverter(use_mock=True).validate_yaml(path)

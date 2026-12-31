@@ -12,8 +12,12 @@ with a build-up stage and one main stage. Anything else is refused.
 from __future__ import annotations
 
 import math
+from contextlib import contextmanager
+from io import TextIOWrapper
 from pathlib import Path
 from typing import Any, Iterator, List
+from zipfile import BadZipFile, ZipFile
+from zlib import error as ZlibError
 
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
@@ -27,7 +31,8 @@ from digitalmodel.common import validate
 _DATA_NAMES = {
     name.casefold(): name
     for name in (
-        "General", "RestartingFrom", "IncludeFile", "BaseFile", "Delete", "Deleted", "StartTime", "RampStartTime",
+        "General", "RestartingFrom", "IncludeFile", "BaseFile", "BaseFileNoTracking",
+        "Delete", "Deleted", "StartTime", "RampStartTime", "Line", "Vessel", "Buoy",
         "RampFinishTime", "StageDuration", "StageCount", "DynamicsEnabled",
         "DynamicsSolutionMethod", "Vessels", "Lines", "Buoys", "Environment",
     )
@@ -73,21 +78,35 @@ _OBJECT_SECTIONS = {"Vessels", "Lines", "Buoys"}
 _YAML_SUFFIXES = (".yml", ".yaml")
 
 
+@contextmanager
+def _model_stream(source: Path):
+    """Open a UTF-8 text path or stream the only YAML member of a ZIP in place."""
+    if source.suffix.lower() != ".zip":
+        with source.open(encoding="utf-8-sig") as stream:
+            yield stream
+        return
+    try:
+        with ZipFile(source) as archive:
+            files = [entry for entry in archive.infolist() if not entry.is_dir()]
+            if len(files) != 1 or not files[0].filename.lower().endswith(_YAML_SUFFIXES):
+                raise ValueError("Expected a ZIP containing one YAML file")
+            with archive.open(files[0]) as member, TextIOWrapper(member, "utf-8-sig") as stream:
+                yield stream
+    except (BadZipFile, RuntimeError, EOFError, ZlibError) as exc:
+        raise ValueError("Unreadable OrcaFlex ZIP") from exc
+
+
 def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[str, Any]]:
     """Read a local YAML path in order, retaining repeated assignments.
 
-    A trailing '*' (a setting marked as changed) is dropped from the name.
-    IncludeFile and BaseFile paths resolve from the file that names them, as
-    Orcina's relative-path rules state; absolute and parent-directory paths are
-    accepted and cycles are refused. ``BaseFile`` is yielded with its resolved
-    path before the parent's entries (none for a binary parent), because a base
-    file clears the model first. A General include supplies properties, an
-    object-section include supplies that section's entries, and a top-level
-    include supplies model sections. General yields a list of (name, value)
-    pairs; a Vessels, Lines or Buoys mapping yields a tuple of ordered
-    (name, value) actions, so repeated New keys survive; a sequence of rows
-    stays a list. The restart guard need not construct object tables.
+    Includes accept YAML or a single YAML file in a ZIP. Paths resolve from
+    the containing file. Both base directives reset the model. Example analysis
+    also expands text restart parents. The runner reads only the restart
+    directive and explicit settings, never the restart parent's timing.
+    General and object actions retain order, including repeated New keys.
     """
+    if not isinstance(path, Path) or not isinstance(restart_only, bool):
+        raise ValueError("Expected a model Path and a boolean restart_only flag")
 
     def documents(source: Path, parents: tuple[Path, ...], context: str):
         if source in parents:
@@ -97,7 +116,7 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
         def target_path(node) -> Path:
             target = reader.constructor.construct_object(node, deep=True)
             if not isinstance(target, str) or not target.strip():
-                raise ValueError("IncludeFile requires a YAML path")
+                raise ValueError("Expected a non-empty model path")
             return (source.parent / Path(target.replace("\\", "/"))).resolve()
 
         def section(node, context: str):
@@ -123,20 +142,29 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
                 base, bracket, index = raw.removesuffix("*").partition("[")
                 base = base.removesuffix("*")
                 name = _DATA_NAMES.get(base.casefold(), base) + bracket + index
-                if name == "IncludeFile" or (name == "BaseFile" and context == "top"):
+                if name == "IncludeFile":
                     child = target_path(node)
-                    binary = child.suffix.lower() not in _YAML_SUFFIXES
-                    if name == "BaseFile":
-                        yield name, child
-                    elif binary:
-                        raise ValueError("IncludeFile requires a YAML path")
-                    if not binary:
-                        yield from documents(child, (*parents, source), context)
+                    if child.suffix.lower() not in (*_YAML_SUFFIXES, ".zip"):
+                        raise ValueError("IncludeFile requires YAML or a ZIP")
+                    yield from documents(child, (*parents, source), context)
                 elif sequence:
                     raise ValueError("Expected an IncludeFile sequence")
+                elif context == "top" and name in ("BaseFile", "BaseFileNoTracking", "RestartingFrom"):
+                    child = target_path(node)
+                    if restart_only and name == "RestartingFrom":
+                        yield name, child
+                        continue
+                    yield "BaseFile", child
+                    if child.suffix.lower() in (*_YAML_SUFFIXES, ".zip"):
+                        yield from documents(child, (*parents, source), context)
+                    elif not restart_only:
+                        raise ValueError("Example analysis requires a text parent")
                 elif context == "objects":
                     # Object names are user text: keep them as written.
-                    yield raw, reader.constructor.construct_object(node, deep=True)
+                    yield (
+                        reader.constructor.construct_object(key),
+                        reader.constructor.construct_object(node, deep=True),
+                    )
                 elif context == "top" and name == "General":
                     yield name, list(section(node, "General"))
                 elif context == "top" and name in _OBJECT_SECTIONS and not restart_only:
@@ -144,10 +172,12 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
                         yield name, tuple(section(node, "objects"))
                     else:
                         yield name, reader.constructor.construct_object(node, deep=True)
-                elif context != "top" or not restart_only or name == "RestartingFrom":
+                elif context != "top" or not restart_only:
+                    if context == "top" and base.casefold() not in _DATA_NAMES:
+                        name = raw
                     yield name, reader.constructor.construct_object(node, deep=True)
 
-        with source.open(encoding="utf-8-sig") as stream:
+        with _model_stream(source) as stream:
             found = False
             for document in reader.compose_all(stream):
                 found = True
@@ -165,9 +195,14 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
 
 
 def _check_restart(path: Path | None, first_stage: float) -> None:
-    """For a YAML path require finite restart times and positive first-stage seconds."""
+    """Check a text model Path and positive finite first-stage seconds.
+
+    None and binary model paths carry no readable restart directives.
+    """
     first_stage = validate.positive("first stage", first_stage)
-    if path is None or path.suffix.lower() not in {".yml", ".yaml"}:
+    if path is not None and not isinstance(path, Path):
+        raise ValueError("Expected a model Path")
+    if path is None or path.suffix.lower() not in (*_YAML_SUFFIXES, ".zip"):
         return
     restart = False
     general = {}
@@ -177,7 +212,7 @@ def _check_restart(path: Path | None, first_stage: float) -> None:
                 # A base file clears the model before its contents load.
                 restart, general = False, {}
             elif section == "RestartingFrom":
-                restart = True
+                restart, general = True, {}
             elif section == "General":
                 general.update(value)
         # A binary base is not read, as a binary model path is not checked.
