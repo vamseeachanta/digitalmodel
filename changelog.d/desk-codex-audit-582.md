@@ -1,0 +1,1 @@
+- Asset integrity calculations preserve DNV depth ratios, pipe envelope coordinates and re-rated pressure limits. The DNV checks reject overlapping axial intervals and temperatures below absolute zero. Repeated engine calls no longer inherit the previous input file.

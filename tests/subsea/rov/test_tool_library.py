@@ -60,3 +60,8 @@ def test_invalid_tool_approach_is_rejected(bad):
                                                    required_approach_m=bad))
     with pytest.raises(ValueError):
         find_tools([candidate], TaskDuty(ToolKind.TORQUE))
+
+
+def test_boolean_rating_cannot_supply_a_turn():
+    with pytest.raises(ValueError):
+        find_tools([replace(tool(), turns=True)], TaskDuty(ToolKind.TORQUE, turns=1))

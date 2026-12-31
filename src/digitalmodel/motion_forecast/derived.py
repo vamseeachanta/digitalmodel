@@ -10,13 +10,17 @@ velocity swing cannot slip past a below-limit check.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Callable, Dict, Tuple
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
+
+from .measured import MeasuredMotion
 from .models import MotionForecast
-from .reconstruct import time_derivative, vertical_motion_at
+from .reconstruct import _vertical_component, time_derivative, vertical_motion_at
 
 Offset = Tuple[float, float, float]
 
@@ -33,10 +37,33 @@ class GoverningSeries:
 
 # ----- individual quantities -------------------------------------------------
 
-def vertical_velocity_magnitude(motion: MotionForecast, offset: Offset) -> np.ndarray:
-    """|d/dt| of vertical motion at a rigid-body point (m/s)."""
-    z = vertical_motion_at(motion, offset)
-    return np.abs(time_derivative(motion.t, z))
+def vertical_velocity_magnitude(motion: MotionForecast | MeasuredMotion, offset: Offset) -> np.ndarray:
+    """Vertical speed at a finite (x, y, z) offset in metres.
+
+    Forecasts map heave, pitch and roll to one finite value per increasing time.
+    One sample suffices only for analytic velocity. Measured dropouts
+    propagate through differences for the NO-GO check in measured_status.
+    """
+    offset = finite_values("offset", offset)
+    if offset.shape != (3,):
+        raise ValueError("offset must contain three coordinates")
+    t = finite_values("time", motion.t)
+    if t.ndim != 1 or not t.size or np.any(t[1:] <= t[:-1]):
+        raise ValueError("time must be a nonempty strictly increasing vector")
+    if isinstance(motion, MeasuredMotion):
+        return np.abs(time_derivative(t, vertical_motion_at(motion, offset)))
+    velocity = getattr(motion, "velocity", None)
+    source = motion.dof if velocity is None else velocity
+    if not isinstance(source, Mapping):
+        raise ValueError("velocity or displacement history must map component names to series")
+    components = {}
+    for name in ("heave", "pitch", "roll"):
+        values = finite_values(name, source.get(name))
+        if values.shape != t.shape:
+            raise ValueError(f"{name} must have one value per time sample")
+        components[name] = values
+    vertical = _vertical_component(components, offset)
+    return np.abs(time_derivative(t, vertical) if velocity is None else vertical)
 
 
 def vertical_excursion_magnitude(motion: MotionForecast, offset: Offset) -> np.ndarray:
@@ -44,9 +71,25 @@ def vertical_excursion_magnitude(motion: MotionForecast, offset: Offset) -> np.n
     return np.abs(vertical_motion_at(motion, offset))
 
 
-def heave_velocity_magnitude(motion: MotionForecast) -> np.ndarray:
-    """|d/dt heave| at the motion origin (m/s)."""
-    return np.abs(time_derivative(motion.t, motion.dof["heave"]))
+def heave_velocity_magnitude(motion: MotionForecast | MeasuredMotion) -> np.ndarray:
+    """Forecasts map heave to one finite value per strictly increasing time.
+
+    Analytic velocity permits one sample. Displacement needs at least two.
+    Measured dropouts propagate through differences for measured_status.
+    """
+    t = finite_values("time", motion.t)
+    if t.ndim != 1 or not t.size or np.any(t[1:] <= t[:-1]):
+        raise ValueError("time must be a nonempty strictly increasing vector")
+    if isinstance(motion, MeasuredMotion):
+        return np.abs(time_derivative(t, motion.dof["heave"]))
+    velocity = getattr(motion, "velocity", None)
+    source = motion.dof if velocity is None else velocity
+    if not isinstance(source, Mapping):
+        raise ValueError("velocity or displacement history must map component names to series")
+    heave = finite_values("heave", source.get("heave"))
+    if heave.shape != t.shape:
+        raise ValueError("heave must have one value per time sample")
+    return np.abs(time_derivative(t, heave) if velocity is None else heave)
 
 
 def inclination_deg(motion: MotionForecast) -> np.ndarray:

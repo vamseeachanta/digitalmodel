@@ -422,8 +422,24 @@ def decide(
         raise TypeError("screening_pass must be boolean or None")
     m = _dimensionless(margin, "margin")
     m_a = _dimensionless(margin_allowable, "margin_allowable")
+    # Pressure Level 2 uses fractions. Capacity/demand adapters can exceed unity.
+    if policy.name == "pressure":
+        if math.isfinite(m) and not 0 <= m <= 1:
+            raise ValueError("pressure margin (rsf) must be between 0 and 1")
+        if math.isfinite(m_a) and m_a > 1:
+            raise ValueError("pressure margin_allowable (rsf_a) cannot exceed 1")
     life = float("nan") if remaining_life_yr is None else _years(remaining_life_yr)
     lbl = policy.margin_label
+    measured = math.isfinite(m) and m > 0.0 and math.isfinite(m_a) and m_a > 0.0
+    if app.ok or measured:
+        _validate_criteria(m_a, b, life)
+    # Keep a rounded margin on the same side of each decision boundary.
+    shown = f"{m:.3f}" if math.isfinite(m) else "Not evaluated"
+    if measured and any(
+        within_limit(limit, m) != within_limit(limit, round(m, 3))
+        for limit in (b.derate_floor, m_a, m_a + b.monitor_band)
+    ):
+        shown = str(m)
 
     derating = derate(m, m_a) if derate is not None else None
     note = derating.note if derating is not None else policy.no_derate_note
@@ -452,20 +468,16 @@ def decide(
     if not app.ok:
         flags = ", ".join(app.flags)
         notes = "; ".join(app.notes)
-        measured = (math.isfinite(m) and m > 0.0 and math.isfinite(m_a) and m_a > 0.0)
-        if measured:
-            _validate_criteria(m_a, b, life)
         if measured and m < b.derate_floor:
             return _make(
                 Verdict.REPLACE,
-                f"{lbl}={m:.3f} is below the de-rating floor "
-                f"{lbl}_floor={b.derate_floor:.2f}; the rejection is retained. "
+                f"{lbl}={shown} is below the de-rating floor "
+                f"{lbl}_floor={_allowable_text(b.derate_floor)}; the rejection is retained. "
                 f"Applicability flag(s) [{flags}] mark other checks as not "
                 f"evaluated: {notes}.",
             )
-        failing = (f" The strength screen fails ({lbl}={m:.3f} < {lbl}a={_allowable_text(m_a)}); "
+        failing = (f" The strength screen fails ({lbl}={shown} < {lbl}a={_allowable_text(m_a)}); "
                    "no rating is established." if measured and not within_limit(m_a, m) else "")
-        shown = f"{m:.3f}" if math.isfinite(m) else "Not evaluated"
         return _make(
             Verdict.ESCALATE,
             f"Applicability flag(s) raised [{flags}]: {notes}.  Margin "
@@ -473,7 +485,6 @@ def decide(
             "engineering review is required before a fitness verdict." + failing,
         )
 
-    _validate_criteria(m_a, b, life)
     if not math.isfinite(m):
         return _make(
             Verdict.ESCALATE,
@@ -494,39 +505,40 @@ def decide(
         if m < m_a + b.monitor_band:
             return _make(
                 Verdict.MONITOR,
-                f"Screening ACCEPT; {lbl}={m:.3f} is within {b.monitor_band:.2f} of "
+                f"Screening ACCEPT; {lbl}={shown} is within {_allowable_text(b.monitor_band)} of "
                 f"{lbl}a={_allowable_text(m_a)} — increased inspection frequency recommended.",
             )
         return _make(
             Verdict.ACCEPT,
-            f"Screening ACCEPT ({lbl}={m:.3f} >= {lbl}a={_allowable_text(m_a)}).",
+            f"Screening ACCEPT ({lbl}={shown} >= {lbl}a={_allowable_text(m_a)}).",
         )
 
     if m < b.derate_floor:
         return _make(
             Verdict.REPLACE,
-            f"{lbl}={m:.3f} is below the de-rating floor "
-            f"{lbl}_floor={b.derate_floor:.2f}.  Component must be replaced.",
+            f"{lbl}={shown} is below the de-rating floor "
+            f"{lbl}_floor={_allowable_text(b.derate_floor)}.  Component must be replaced.",
         )
     if not within_limit(m_a, m):
         return _make(
             Verdict.DERATE,
-            f"Screening FAIL; {lbl}={m:.3f} in de-rating band "
-            f"[{b.derate_floor:.2f}, {_allowable_text(m_a)}).  {note}",
+            f"Screening FAIL; {lbl}={shown} in de-rating band "
+            f"[{_allowable_text(b.derate_floor)}, {_allowable_text(m_a)}).  {note}",
         )
     if math.isnan(life) or life == -math.inf:
         return _make(
             Verdict.ESCALATE,
-            f"Screening FAIL; {lbl}={m:.3f} >= allowable={_allowable_text(m_a)}, but "
+            f"Screening FAIL; {lbl}={shown} >= allowable={_allowable_text(m_a)}, but "
             "remaining life is not evaluated. Repair or de-rating cannot be "
             "selected from missing life evidence; engineering review required.",
         )
     # Margin acceptable but screening failed (e.g. thickness already below
     # t_min): repair if remaining life is short, otherwise operate de-rated.
     if life < b.repair_life_yr:
+        life_text = f"{life:.1f}" if round(life, 1) == life else f"{life:.12g}"
         return _make(
             Verdict.REPAIR,
-            f"Screening FAIL; {lbl} acceptable but remaining life {life:.1f} yr "
+            f"Screening FAIL; {lbl} acceptable but remaining life {life_text} yr "
             "is short.  Repair recommended.",
         )
     return _make(Verdict.DERATE, f"Screening FAIL; {lbl} acceptable.  {note}")
@@ -643,20 +655,15 @@ class FFSDecision:
                 rsf_a / margin_allowable (float): Echoed input RSFa.
                 rerated_mawp_psi (float | None): MAWP_r when
                     design_pressure_psi was supplied, else None; also None
-                    whenever the decision is ESCALATE.
+                    whenever the decision is ESCALATE or the wall is breached.
                 applicability (dict): ``{ok, flags, notes}`` echo of the
                     validity record (all-clear when none was supplied).
         """
         for level, verdict in ((1, level1_verdict), (2, level2_verdict)):
             if verdict not in ("ACCEPT", f"FAIL_LEVEL_{level}", "REJECT", "NOT_EVALUATED"):
                 raise ValueError(f"Invalid level{level}_verdict: {verdict!r}")
-        # Level 2 reports fractions. Other asset classes can use ratios above one.
         rsf = _dimensionless(rsf, "rsf")
         rsf_a = _dimensionless(rsf_a, "rsf_a")
-        if math.isfinite(rsf) and rsf > 1:
-            raise ValueError("rsf cannot exceed 1")
-        if math.isfinite(rsf_a) and rsf_a > 1:
-            raise ValueError("rsf_a cannot exceed 1")
         t_mm_in = validate.real("t_mm_in", t_mm_in)
         t_min_in = validate.real("t_min_in", t_min_in)
         if math.isfinite(t_mm_in) and t_mm_in < 0:
@@ -716,9 +723,12 @@ class FFSDecision:
             ))
         if invalid_inputs:
             applicability = merge(applicability, *invalid_inputs)
+        # A zero reading is through-wall (GridParser). An area-average RSF
+        # cannot establish containment, even at a reduced pressure.
+        breached = t_mm_in == 0.0
         derate = (
             reduced_mawp(Q_(design_pressure_psi, "psi"))
-            if design_pressure_psi is not None else None
+            if design_pressure_psi is not None and not breached else None
         )
         d = decide(
             rsf, rsf_a, life, "pressure", derate=derate,
@@ -727,6 +737,9 @@ class FFSDecision:
         )
         out = d.to_dict()
         out["verdict"] = d.action
+        if breached and d.verdict == Verdict.DERATE:
+            out["verdict"] = out["action"] = "REPAIR"
+            out["governing_criterion"] = "Through-wall defect. Repair required before pressure service."
         out["corrosion_rate_in_per_yr"] = corrosion_rate_in_per_yr
         out["level1_verdict"] = level1_verdict
         out["level2_verdict"] = level2_verdict

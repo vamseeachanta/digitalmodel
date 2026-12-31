@@ -10,7 +10,26 @@ from pathlib import Path
 from typing import Dict, List, Any
 from datetime import datetime
 
+from digitalmodel.common import validate
+
 logger = logging.getLogger(__name__)
+
+
+def _identity(name: str, features: Dict):
+    """Return (size, vessels, lines) and (3D, 6D buoys) of a FeatureAnalyzer record.
+
+    Accepted domain: each value is a finite, nonnegative whole number
+    (Python or NumPy integers, or whole floats). Booleans, NaN, None,
+    complex, masked, date and time values, text and missing keys are refused.
+    """
+    parts = features['components']
+    values = validate.non_negative_values(name, [
+        features['metadata']['file_size'], parts['vessels']['count'],
+        parts['lines']['count'], parts['buoys']['3d_buoys'], parts['buoys']['6d_buoys'],
+    ])
+    if (values % 1).any():
+        raise ValueError(f"{name} needs integer file size and component counts")
+    return values[:3], values[3:]
 
 
 class KnowledgeIntegrator:
@@ -49,7 +68,10 @@ class KnowledgeIntegrator:
         Integrate analyzed examples into knowledge base.
         
         Args:
-            analyses: List of analysis dictionaries from FeatureAnalyzer
+            analyses: FeatureAnalyzer records with a stem, optional category,
+                and nonnegative integer byte sizes and component counts.
+                Retain ambiguous stem-only records in unresolved_legacy,
+                outside the examples used for totals, patterns and searches.
             
         Returns:
             Updated knowledge base
@@ -59,16 +81,46 @@ class KnowledgeIntegrator:
         # Update timestamp
         knowledge['last_updated'] = datetime.now().isoformat()
         
-        # Process each analysis
+        examples = knowledge['examples']
+        # New analyses must carry whole, finite, nonnegative size and counts.
+        added = {}
         for analysis in analyses:
             example_name = analysis['metadata']['name']
-            
-            # Store example data
-            knowledge['examples'][example_name] = {
+            category = analysis['metadata'].get('category')
+            if category:
+                example_name = f"{category}/{example_name}"
+            _identity(example_name, analysis)
+            added[example_name] = analysis
+        for example_name, analysis in added.items():
+            examples[example_name] = {
                 'features': analysis,
                 'added': datetime.now().isoformat()
             }
-            
+
+        # The original analyzer stored no category or digest. Compare only what it measured.
+        # It counted Buoys but omitted 3DBuoys and 6DBuoys, so its buoy
+        # counts are lower bounds. Agreement cannot prove file identity.
+        # A stored record without measurable identity (for example a file the
+        # original analyzer failed to parse, saved under "null") cannot be
+        # compared or counted, so it is kept aside in unresolved_legacy.
+        counts = {}
+        for name, record in list(examples.items()):
+            try:
+                counts[name] = _identity(name, record['features'])
+            except (KeyError, TypeError, ValueError):
+                knowledge.setdefault('unresolved_legacy', {})[name] = examples.pop(name)
+        for name, (identity, buoys) in counts.items():
+            _, _, stem = name.partition("/")
+            if not stem or stem not in examples:
+                continue
+            old_identity, old_buoys = counts[stem]
+            if (old_identity == identity).all() and (old_buoys <= buoys).all():
+                knowledge.setdefault('unresolved_legacy', {})[stem] = examples.pop(stem)
+
+        knowledge['patterns'] = {}
+        knowledge['common_configurations'] = {}
+        for saved in examples.values():
+            analysis = saved['features']
             # Extract patterns
             self._extract_patterns(analysis, knowledge['patterns'])
             
@@ -94,7 +146,7 @@ class KnowledgeIntegrator:
         
         # Track analysis combinations
         analysis_types = analysis['analysis']
-        active_analyses = [k for k, v in analysis_types.items() if v]
+        active_analyses = [k for k, v in analysis_types.items() if v is True]
         if active_analyses:
             pattern_key = '_'.join(sorted(active_analyses))
             patterns.setdefault('analysis_combinations', {})
@@ -155,14 +207,10 @@ class KnowledgeIntegrator:
         return practices
     
     def save_knowledge(self, knowledge: Dict):
-        """
-        Save knowledge base to file.
-        
-        Args:
-            knowledge: Knowledge dictionary to save
-        """
-        with open(self.knowledge_file, 'w') as f:
-            json.dump(knowledge, f, indent=2)
+        """Save a JSON-compatible knowledge dictionary with finite numbers."""
+        # Finish serialization before opening the previous database for writing.
+        payload = json.dumps(knowledge, indent=2, allow_nan=False)
+        self.knowledge_file.write_text(payload, encoding="utf-8")
         
         logger.info(f"Knowledge base saved to {self.knowledge_file}")
     
