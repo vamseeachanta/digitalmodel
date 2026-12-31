@@ -173,6 +173,12 @@ def test_reviewed_baseline_survives_squash(report):
     assert git("merge-base", "--is-ancestor", revision, MAIN).returncode == 0, revision
     sources = {**package_sources(manifest), **manifest.get("dependencies", {})}
     # Prove both the reviewed baseline and the exact bytes used for the build.
+    if report == "subsea_trees_connectors":
+        reviewed = manifest["reviewed_sources"]
+        assert reviewed.keys() == package_sources(manifest).keys()
+        for path, digest in reviewed.items():
+            assert sources[path] == hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), path
+            sources[path] = digest
     if report in {"plate_capacity", "process_diagrams"}:
         changed = "src/digitalmodel/common/validate.py"
     elif report == "on_bottom_stability":
