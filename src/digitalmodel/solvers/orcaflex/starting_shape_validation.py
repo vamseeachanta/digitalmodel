@@ -24,12 +24,14 @@ units and coordinate frames remain explicitly NOT_EVALUATED.
 
 from __future__ import annotations
 
+import re
+from collections import defaultdict
 from dataclasses import dataclass
 from math import dist, fsum, isfinite, ulp
 from numbers import Integral
 from typing import Any, Literal
 
-from digitalmodel.common.validate import finite, positive
+from digitalmodel.common.validate import finite, in_range, positive
 
 # AQG r0 section 4 G0.6, C06 in solvers/orcaflex/docs/agent-pack.md:
 ARC_LENGTH_RELATIVE_LIMIT = 0.001  # 0.1 percent expressed as a fraction.
@@ -42,8 +44,15 @@ _OPTIONAL = {
     _SECTIONS: ("NumberOfSegments", "TargetSegmentLength"),
     _CONNECTIONS: ("ConnectionzRelativeTo",),
 }
+_END_COLUMNS = (*_CONNECTIONS, *_OPTIONAL[_CONNECTIONS])
+_END_PROPERTIES = {
+    f"End{end}{suffix}".casefold(): (column, row)
+    for row, end in enumerate("AB", start=1)
+    for suffix, column in zip(("Connection", "X", "Y", "Z", "zRelativeTo"), _END_COLUMNS)
+}
 _GEOMETRY_KEYS = {key.casefold(): key for key in (
-    "StaticsStep1", "LengthAndEndOrientations", *_SHAPE, *_SECTIONS, *_CONNECTIONS,
+    "StaticsStep1", "LengthAndEndOrientations", "NumberOfSections",
+    *_SHAPE, *_SECTIONS, *_CONNECTIONS,
     *_OPTIONAL[_SECTIONS], *_OPTIONAL[_CONNECTIONS],
 )}
 
@@ -131,8 +140,9 @@ def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
 
     Lines are mappings with parallel arrays or combined table headers.
     XYZ values must be finite reals, lengths positive and explicit counts
-    positive integers. Indexed edits and conflicting columns defer only
-    dependent checks. A decoded mapping cannot recover assignment order.
+    positive integers. Missing XYZ tables fail even with indexed edits.
+    Overlapping headers, end properties and table resizing defer dependent
+    comparisons. A decoded mapping cannot recover every assignment.
     PASS applies only to the named check. NOT_EVALUATED is never geometric
     acceptance. A complete acceptance also requires independent shape provenance
     and native statics, neither of which this offline screen establishes.
@@ -205,40 +215,59 @@ def _length_status(length, length_roundoff, expected, expected_roundoff):
 
 
 def _validate_line(source, si, add):
-    """Read a user-specified line with finite XYZ rows and an SI evidence flag."""
-    # A decoded mapping loses repeated keys and their ordering. Track edits
-    # by column so a segmentation update cannot suppress the arc comparison.
+    """Screen a decoded line mapping, boolean SI flag and finding callback.
+
+    Coordinates are finite reals. Section lengths and active targets are
+    positive reals, counts and one-based row indices are positive integers.
+    An edit identifies dependencies, never a replacement table.
+    """
     line = {}
-    ambiguous = set()
-    seen = {}
-    segments = {key: [] for key in _OPTIONAL[_SECTIONS]}
+    assignments = defaultdict(list)
+    edits = defaultdict(list)
     for key, rows in source.items():
         if not isinstance(key, str):
+            continue
+        if end := _END_PROPERTIES.get(key.strip().casefold()):
+            column, row = end
+            edits[column].append((row, rows))
             continue
         names = key.split(",")
         columns = []
         for i, part in enumerate(names):
-            raw, bracket, _ = part.partition("[")
+            raw, bracket, suffix = part.strip().partition("[")
             raw = raw.strip()
             column = _GEOMETRY_KEYS.get(raw.casefold(), raw)
             columns.append(column)
+            if raw.casefold() not in _GEOMETRY_KEYS:
+                continue
             if bracket:
-                ambiguous.add(column)
-            elif column in segments:
-                values = rows
-                if len(names) > 1 and isinstance(rows, list):
-                    values = [row[i] if isinstance(row, list) and i < len(row) else None
-                              for row in rows]
-                segments[column].append(values)
-            elif seen.setdefault(column, raw) != raw:
-                ambiguous.add(column)
-        if len(columns) > 1 or columns[0] not in segments:
+                # Orcina, Text data files, Examples of setting data: [i]
+                # changes one row. Keep it out of the complete table.
+                try:
+                    row = int(suffix[:-1]) if re.fullmatch(r"[0-9]+\]", suffix) else 0
+                except ValueError:
+                    row = 0
+                edits[column].append((row, rows))
+                continue
+            values = rows
+            if len(names) > 1 and isinstance(rows, list):
+                values = [row[i] if isinstance(row, list) and i < len(row) else None
+                          for row in rows]
+            assignments[column].append(values)
+        if "[" not in key and (len(columns) > 1 or columns[0] not in _OPTIONAL[_SECTIONS]):
             line[", ".join(columns)] = rows
 
-    blocked = ambiguous.intersection((*_SHAPE, "StaticsStep1"))
-    if blocked:
-        add("table", "NOT_EVALUATED", f"Ambiguous assignments for {', '.join(sorted(blocked))}")
-        return
+    # A partial header can repeat a column without repeating the YAML key.
+    # Check every competing cell, but never infer which assignment wins.
+    # Segmentation has its own precedence and agreement checks below.
+    ambiguous = {c for c, values in assignments.items()
+                 if len(values) > 1 and c not in _OPTIONAL[_SECTIONS]}
+    for column in ambiguous.intersection((*_SHAPE, *_END_COLUMNS, "Length")):
+        for values in assignments[column]:
+            if not isinstance(values, list) or not values:
+                values = [None]
+            edits[column].extend(enumerate(values, start=1))
+
     try:
         rows = _table(line, _SHAPE)
         if rows is None:
@@ -253,15 +282,51 @@ def _validate_line(source, si, add):
         if len(rows) < 2:
             raise ValueError("At least two finite XYZ node positions are required")
         points = [tuple(finite(c, row[c]) for c in _SHAPE) for row in rows]
+        edited_nodes = set()
+        for column in _SHAPE:
+            for row, value in edits.get(column, ()):
+                in_range("Starting-shape row", row, 1, len(points))
+                finite(column, value)
+                edited_nodes.add(row)
     except (TypeError, ValueError) as exc:
         add("table", "FAIL", f"Malformed starting-shape table: {exc}")
         return
-    add("table", "PASS", "Finite XYZ node positions supplied")
+    blocked = ambiguous.intersection((*_SHAPE, "StaticsStep1"))
+    edited = blocked.union(edits.keys() & _SHAPE)
+    if edited:
+        add("table", "NOT_EVALUATED", f"Ambiguous assignments for {', '.join(sorted(edited))}")
+    else:
+        add("table", "PASS", "Finite XYZ node positions supplied")
     add("dimensions", "NOT_EVALUATED",
         "XYZ rows carry no source section-count or diameter provenance")
     if not si:
         for check in ("arc_length", "sections", "end_a", "end_b"):
             add(check, "NOT_EVALUATED", "Explicit SI units are required by this screen")
+        return
+    # An interior node affects the polyline but neither end. A whole
+    # column edit can affect every row, regardless of its capitalization.
+    if blocked or ambiguous.intersection(_END_COLUMNS):
+        edited_nodes.update((1, len(points)))
+    _validate_endpoints(line, points, edited_nodes, edits, add)
+
+    if edited or ambiguous.intersection(("LengthAndEndOrientations", "NumberOfSections")):
+        for check in ("arc_length", "sections"):
+            add(check, "NOT_EVALUATED", "Ambiguous shape or section lengths")
+        return
+    segments = {c: assignments[c] for c in _OPTIONAL[_SECTIONS]}
+    _validate_lengths(line, points, segments, edits, add)
+
+
+def _validate_lengths(line, points, segments, edits, add):
+    """Compare finite SI nodes with positive section lengths in a line mapping.
+
+    Section count and active segment counts are positive integers. Segment
+    columns match the section rows. Targets are positive reals or the literal
+    default marker. Unknown segmentation only prevents the section check.
+    """
+    if line.get("LengthAndEndOrientations", "Explicit") != "Explicit":
+        for check in ("arc_length", "sections"):
+            add(check, "NOT_EVALUATED", "Calculated section lengths are not resolved")
         return
     try:
         chords = [dist(a, b) for a, b in zip(points, points[1:])]
@@ -273,35 +338,22 @@ def _validate_line(source, si, add):
         return
     chord_roundoff = [_distance_roundoff(a, b, chord)
                       for a, b, chord in zip(points, points[1:], chords)]
-    if ambiguous.intersection((*_SECTIONS, "LengthAndEndOrientations")):
-        for check in ("arc_length", "sections"):
-            add(check, "NOT_EVALUATED", "Ambiguous section assignments")
-    else:
-        if ambiguous.intersection(segments):
-            segments = None
-        _validate_lengths(line, chords, chord_roundoff, shape_length, segments, add)
-    if ambiguous.intersection((*_CONNECTIONS, *_OPTIONAL[_CONNECTIONS])):
-        for check in ("end_a", "end_b"):
-            add(check, "NOT_EVALUATED", "Ambiguous connection assignments")
-    else:
-        _validate_endpoints(line, points, add)
-
-
-def _validate_lengths(line, chords, chord_roundoff, shape_length, segments, add):
-    """Compare finite SI chords with positive section lengths.
-
-    Segmentation columns must match the section rows. Active counts are
-    positive integers, targets positive reals or the literal default marker.
-    Indexed segment edits leave the active columns unknown.
-    """
-    if line.get("LengthAndEndOrientations", "Explicit") != "Explicit":
-        for check in ("arc_length", "sections"):
-            add(check, "NOT_EVALUATED", "Calculated section lengths are not resolved")
-        return
     try:
+        if "NumberOfSections" in line:
+            count = line["NumberOfSections"]
+            positive("NumberOfSections", count)
+            if not isinstance(count, Integral):
+                raise ValueError("Section count must be a positive integer")
+        if "Length" in edits:
+            for row, value in edits["Length"]:
+                positive("Section row", row)
+                positive("Length", value)
+            raise LookupError("Edited section lengths are not resolved")
         sections = _table(line, _SECTIONS)
         if sections is None:
             raise LookupError("Explicit section lengths and line types are required")
+        if line.get("NumberOfSections", len(sections)) != len(sections):
+            raise LookupError("Resized section table is not resolved")
         if not sections or any(not isinstance(s["LineType"], str) or not s["LineType"].strip()
                                for s in sections):
             raise ValueError("Sections require line type names")
@@ -328,13 +380,15 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, segments, add)
 
     # Orcina Structure: target length takes precedence over NumberOfSegments.
     # Rounding and automatic segmentation are deliberately deferred.
-    if segments is None:
-        add("sections", "NOT_EVALUATED", "Indexed segmentation is not resolved")
-        return
     try:
         if any(not isinstance(values, list) or len(values) != len(sections)
                for columns in segments.values() for values in columns):
             raise ValueError("Segmentation columns must match the section count")
+        # Validate indexed cells with the same rules as complete columns.
+        for column in edits.keys() & segments.keys():
+            for row, value in edits[column]:
+                in_range("Section row", row, 1, len(sections))
+                segments[column].append([value])
         targets = [positive("TargetSegmentLength", value)
                    for values in segments["TargetSegmentLength"] for value in values
                    if not (isinstance(value, str) and value == "~")]
@@ -350,6 +404,9 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, segments, add)
             assignments.add(tuple(int(n) for n in values))
     except (TypeError, ValueError) as exc:
         add("sections", "FAIL", f"Malformed segmentation: {exc}")
+        return
+    if edits.keys() & segments.keys():
+        add("sections", "NOT_EVALUATED", "Indexed segmentation is not resolved")
         return
     if len(assignments) != 1:
         add("sections", "NOT_EVALUATED", "Missing or conflicting segment counts")
@@ -388,9 +445,18 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, segments, add)
         add("sections", "PASS", "Node count and each section polyline length agree")
 
 
-def _validate_endpoints(line, points, add):
-    """Compare finite SI nodes with two fixed, global, finite XYZ targets."""
+def _validate_endpoints(line, points, edited_nodes, edits, add):
+    """Compare finite SI XYZ nodes and fixed targets in a decoded line.
+
+    Node and connection edits use one-based row numbers. Individual end
+    coordinates must be finite even when their precedence is unresolved.
+    """
     try:
+        end_edits = {1: [], 2: []}
+        for column in _END_COLUMNS:
+            for row, value in edits.get(column, ()):
+                in_range("Connection row", row, 1, 2)
+                end_edits[row].append((column, value))
         connections = _table(line, _CONNECTIONS)
         if connections is not None and len(connections) != 2:
             raise ValueError("Exactly two connection rows are required")
@@ -398,7 +464,17 @@ def _validate_endpoints(line, points, add):
         for check in ("end_a", "end_b"):
             add(check, "FAIL", f"Malformed connection table: {exc}")
         return
-    for check, index in (("end_a", 0), ("end_b", -1)):
+    for row, check, index, node in ((1, "end_a", 0, 1), (2, "end_b", -1, len(points))):
+        try:
+            for column, value in end_edits[row]:
+                if column in _CONNECTIONS[1:]:
+                    finite(column, value)
+        except (TypeError, ValueError):
+            add(check, "FAIL", "Connection edit requires a finite coordinate")
+            continue
+        if end_edits[row] or node in edited_nodes:
+            add(check, "NOT_EVALUATED", "Node or connection edit at this end")
+            continue
         if connections is None or connections[index]["Connection"] != "Fixed":
             # Orcina Object connections: anchored z is seabed-relative; child
             # coordinates are parent-relative. Free ends impose no restraint.

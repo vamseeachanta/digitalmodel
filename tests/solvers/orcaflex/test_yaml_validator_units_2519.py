@@ -498,3 +498,83 @@ def test_competing_lengths_cannot_hide_missing_table(tmp_path, strict_profile):
     finding, = result.starting_shapes
     assert finding.check == "table" and finding.status == "FAIL"
     assert "Missing" in finding.message
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize(("edit", "deferred"), [
+    ("Length, TargetSegmentLength: [[110, 25]]", {"arc_length", "sections"}),
+    ("Length, NumberOfSegments: [[110, 1]]", {"arc_length", "sections"}),
+    ("StartingShapeX, StartingShapeY: [[0, 0], [110, 0]]",
+     {"table", "arc_length", "sections", "end_a", "end_b"}),
+    ("ConnectionX, ConnectionY: [[0, 0], [110, 0]]", {"end_a", "end_b"}),
+    ("EndBX: 110", {"end_b"}),
+    ("endaY: 10", {"end_a"}),
+    ("NumberOfSections: 1", {"arc_length", "sections"}),
+])
+def test_generated_line_edits_never_certify_stale_rows(tmp_path, strict_profile, edit, deferred):
+    import yaml
+
+    from digitalmodel.solvers.orcaflex.modular_generator.builders.context import BuilderContext
+    from digitalmodel.solvers.orcaflex.modular_generator.builders.generic_builder import GenericModelBuilder
+    from digitalmodel.solvers.orcaflex.modular_generator.schema import GenericModel, ProjectInputSpec
+
+    model = yaml.safe_load(_COMBINED)
+    line = model["Lines"][0]
+    if edit.startswith("NumberOfSections"):
+        # Removing the second 50 m section leaves 100 m of shape and one segment.
+        line["StartingShapeX, StartingShapeY, StartingShapeZ"].insert(1, [50, 0, 0])
+        line["LineType, Length, NumberOfSegments"] = [["Chain", 50, 1], ["Chain", 50, 1]]
+    line.update(yaml.safe_load(edit))
+    spec = ProjectInputSpec(
+        metadata={"name": "fixture", "description": "fixture", "structure": "generic",
+                  "operation": "generic", "project": "fixture"},
+        environment={"water": {"depth": 100, "density": 1.025},
+                     "seabed": {"stiffness": {"normal": 100, "shear": 100}}},
+        generic=GenericModel(general_properties=model["General"], line_types=[{"name": "Chain"}],
+                             lines=[{"name": line.pop("Name"), "properties": line}]),
+    )
+    output = GenericModelBuilder(spec, BuilderContext()).build()
+    result, _ = _run(tmp_path, yaml.safe_dump(output, sort_keys=False), strict_profile)
+    checks = {f.check: f for f in result.starting_shapes}
+    for key in ("table", "arc_length", "sections", "end_a", "end_b"):
+        assert checks[key].status == ("NOT_EVALUATED" if key in deferred else "PASS")
+        if key in deferred:
+            assert checks[key].actual is None
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize(("edit", "changed", "other"), [
+    ("ConnectionX[1]: 0", "end_a", "end_b"),
+    ("StartingShapeX[1]: 0", "end_a", "end_b"),
+    ("connectionZ[2]: 0", "end_b", "end_a"),
+    ("startingShapeY[2]: 0", "end_b", "end_a"),
+])
+def test_indexed_row_keeps_opposite_failure(tmp_path, strict_profile, edit, changed, other):
+    text = (_COMBINED.replace("Fixed, 100", "Fixed, 110") if other == "end_b"
+            else _COMBINED.replace("Fixed, 0,", "Fixed, 10,"))
+    result, _ = _run(tmp_path, text + f"  {edit}\n", strict_profile)
+    checks = {f.check: f for f in result.starting_shapes}
+    assert not result.valid
+    assert checks[changed].status == "NOT_EVALUATED"
+    assert checks[other].status == "FAIL"
+    assert checks[other].actual == 110 - 100
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+def test_indexed_type_keeps_arc_failure(tmp_path, strict_profile):
+    text = _COMBINED.replace("Chain, 100", "Chain, 110")
+    result, _ = _run(tmp_path, text + "  LineType[1]: Chain\n", strict_profile)
+    assert not result.valid
+    checks = {f.check: f for f in result.starting_shapes}
+    assert checks["arc_length"].status == "FAIL"
+    assert checks["arc_length"].actual == (110 - 100) / 110
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+def test_indexed_shape_cell_cannot_supply_missing_table(tmp_path, strict_profile):
+    text = _COMBINED.split("  StartingShapeX,")[0] + "  StartingShapeX[1]: 0\n"
+    result, _ = _run(tmp_path, text, strict_profile)
+    assert not result.valid
+    finding, = result.starting_shapes
+    assert finding.check == "table" and finding.status == "FAIL"
+    assert "Missing" in finding.message

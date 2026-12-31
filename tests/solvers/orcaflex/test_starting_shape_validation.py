@@ -569,3 +569,50 @@ def test_indexed_connection_keeps_length_failure(model):
     assert result["end_a"].status == "NOT_EVALUATED"
     assert result["arc_length"].status == "FAIL"
     assert result["sections"].status == "FAIL"
+
+
+def test_interior_shape_edit_preserves_both_endpoints(model):
+    line = model["Lines"][0]
+    line["StartingShapeY[2]"] = 4
+    result = findings(model)
+    assert result["end_a"].status == result["end_b"].status == "PASS"
+    assert result["arc_length"].status == result["sections"].status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize(("key", "value", "check"), [
+    ("EndBX", 6, "end_b"), ("ConnectionX[1]", 0, "end_a"),
+    ("StartingShapeX[2]", 3, "table"), ("NumberOfSections", 1, "sections"),
+])
+def test_numeric_edit_domain(model, key, value, check):
+    import numpy as np
+
+    line = model["Lines"][0]
+    line[key] = np.int32(value)
+    assert findings(model)[check].status == "NOT_EVALUATED"
+    for invalid in (True, np.bool_(True), np.ma.masked, np.nan, None, 1j,
+                    np.datetime64("2026-01-01"), np.timedelta64(1, "D"), "bad"):
+        line[key] = invalid
+        assert findings(model)[check].status == "FAIL", (key, invalid)
+
+
+@pytest.mark.parametrize("key", ["Length[1]", "NumberOfSegments[1]", "TargetSegmentLength[1]"])
+def test_invalid_indexed_section_cells_fail(model, key):
+    import numpy as np
+
+    line = model["Lines"][0]
+    for invalid in (True, np.bool_(True), np.ma.masked, np.nan, None, 1j, 0, -1,
+                    np.datetime64("2026-01-01"), np.timedelta64(1, "D"), "bad"):
+        line[key] = invalid
+        result = findings(model)
+        assert result["sections"].status == "FAIL", (key, invalid)
+        assert result["end_a"].status == result["end_b"].status == "PASS"
+
+
+@pytest.mark.parametrize(("header", "rows", "check"), [
+    ("Length, NumberOfSegments", [[None, 1], [None, 1]], "sections"),
+    ("StartingShapeX, StartingShapeY", [[0, None], [3, None], [6, None]], "table"),
+    ("ConnectionX, ConnectionY", [[None, 0], [None, 8]], "end_a"),
+])
+def test_partial_header_missing_whole_column_fails(model, header, rows, check):
+    model["Lines"][0][header] = rows
+    assert findings(model)[check].status == "FAIL"
