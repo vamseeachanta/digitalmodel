@@ -365,7 +365,7 @@ rows:
     line: 756
     operator: >-
       Criterion(operator=relative_error, comparator=<=).evaluate(F, F_mf) in N for the force
-      gate, Criterion(operator=absolute_residual, comparator=<=).evaluate(wrapped lead error, 0)
+      gate, Criterion(operator=absolute_residual, comparator=<=).evaluate(wrapped lead error, zero)
       in deg for the phase gate and Criterion(operator=relative_error, comparator=<=)
       .evaluate(T_F, T) in s for the period gate, in cylinder_loading_gate; records returned
       under gate.criteria (#8272)
