@@ -139,8 +139,10 @@ class TestOCIMFDatabase:
         coeffs_270 = ocimf_db.get_coefficients(270, 250000)
         coeffs_90 = ocimf_db.get_coefficients(90, 250000)
 
-        # Due to symmetry, coefficients should be similar
-        assert abs(coeffs_270.CYw - coeffs_90.CYw) < 0.1
+        # Mirror symmetry: C_X keeps its sign, C_Y and C_M change sign (#5974)
+        assert coeffs_270.CXw == pytest.approx(coeffs_90.CXw)
+        assert coeffs_270.CYw == pytest.approx(-coeffs_90.CYw)
+        assert coeffs_270.CMw == pytest.approx(-coeffs_90.CMw)
 
     def test_boundary_warnings(self, ocimf_db, tmp_path):
         """Test warnings for out-of-bounds values."""

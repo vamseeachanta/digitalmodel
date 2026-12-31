@@ -16,7 +16,11 @@ from typing import Dict, Any, List, Optional, Union, Tuple
 import pandas as pd
 
 from digitalmodel.common import validate as _v
-from digitalmodel.subsea.pipeline.calculations.pipe_properties import calculate_geometric_properties
+from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.subsea.pipeline.calculations.pipe_properties import (
+    calculate_geometric_properties,
+    validate_pipe_geometry,
+)
 from digitalmodel.subsea.pipeline.calculations.stress_calculations import (
     APISTD2RDCalculations,
     calculate_utilization,
@@ -371,17 +375,29 @@ class APISTD2RDAnalyzer:
         return utilization_results
 
     def _collapse_pressures(self, input_data):
-        """Collapse resistance on the remaining wall t - CorrosionAllowance.
+        """Collapse pressures on the remaining wall.
 
-        Accepts a positive finite nominal wall and a finite nonnegative
-        allowance below it (Orcina API STD 2RD code check uses t_min).
+        Accepted domain: OD, ID and t are finite real scalars above zero with
+        t = (OD - ID) / 2 to within 1e-6 in (``validate_pipe_geometry``);
+        CorrosionAllowance is a finite real scalar of at least zero and below t
+        (the remaining wall t - CorrosionAllowance must stay above zero). Other
+        inputs (booleans, NaN, None, timedelta, datetime, complex, text) and
+        inconsistent geometry raise before any collapse calculation.
         """
-        wall = _v.positive("t", input_data["t"])
-        allowance = _v.non_negative("CorrosionAllowance", input_data["CorrosionAllowance"])
+        # Orcina API STD 2RD code check: nominal wall is (OD - ID) / 2 and the
+        # collapse check uses the remaining wall, nominal less the allowance.
+        od = positive("OD", input_data["OD"])
+        bore = positive("ID", input_data["ID"])
+        wall = positive("t", input_data["t"])
+        if not validate_pipe_geometry(od, bore, wall):
+            raise ValueError(
+                f"DesignWT {wall} does not equal (OD - ID) / 2 = {(od - bore) / 2}"
+            )
+        allowance = non_negative("CorrosionAllowance", input_data["CorrosionAllowance"])
         return self.calculator.calculate_collapse_pressure(
-            input_data['OD'],
-            input_data['ID'],
-            _v.positive("remaining wall", wall - allowance),
+            od,
+            bore,
+            positive("remaining wall", wall - allowance),
             input_data['S'],
             input_data['E'],
             input_data['Poissionsratio'],

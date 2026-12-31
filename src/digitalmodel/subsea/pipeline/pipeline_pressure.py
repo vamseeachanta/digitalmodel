@@ -25,7 +25,7 @@ import numpy as np
 from digitalmodel.code_checks.dnv_os_f101 import PropagationValidityWarning
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite, non_negative, positive
-from digitalmodel.materials import legacy_pipeline_material_library_mpa
+from digitalmodel.materials import smts_mpa, smys_mpa
 from digitalmodel.common import validate as _v
 
 
@@ -176,14 +176,10 @@ class PipeMaterial:
 # Material library
 # ---------------------------------------------------------------------------
 
-#: Standard pipeline material grades: name -> PipeMaterial.
-#: Sourced from the canonical grade matrix (issue #1089). Strengths are the
-#: legacy snapshot (X52 358, X60 413, X70 482 vs canonical ISO 360/415/485);
-#: preserved verbatim pending the convergence sign-off in
-#: docs/domains/grade-table-migration-2026-06-28.md.
+#: Pipeline grades with canonical yield and PSL2 tensile strengths in MPa.
 MATERIAL_LIBRARY: dict[str, PipeMaterial] = {
-    name: PipeMaterial(name=name, SMYS=v["smys"], SMTS=v["smts"])
-    for name, v in legacy_pipeline_material_library_mpa().items()
+    name: PipeMaterial(name=name, SMYS=smys_mpa(name), SMTS=smts_mpa(name, psl="PSL2"))
+    for name in ("X52", "X60", "X65", "X70")
 }
 
 
