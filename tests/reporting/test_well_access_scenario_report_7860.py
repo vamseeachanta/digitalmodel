@@ -8,6 +8,8 @@ out here from the YAML's inventory, rates, durations and new wells; they are not
 read back from the module.
 """
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -107,3 +109,11 @@ def test_rendered_h8_states_the_yearly_inventory_values():
                  "(870 + 55) × 0.20 × 74 = 13 690.0", "(870 + 550) × 0.20 × 74 = 21 016.0"):
         assert text in h8, text
     assert "859 × 0.10 × 37" not in h8
+
+
+def test_readme_passes_the_engineering_register_check():
+    # Quality Gates runs this check on changed deliverables; "Revision I" read as first person.
+    checker = ROOT / "scripts/enforcement/check-engineering-register.py"
+    run = subprocess.run([sys.executable, str(checker), str(REPORT / "README.md")],
+                         capture_output=True, text=True, cwd=ROOT)
+    assert run.returncode == 0, run.stdout + run.stderr

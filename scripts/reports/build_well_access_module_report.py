@@ -118,7 +118,7 @@ SPEC = kit.ReportSpec(
                   "with hand calculations for dry-tree and subsea access. Revisions B to D fix\n"
                   "F1 to F4. Revision E names the revision D merge as the reviewed source.\n"
                   "Revisions F to H check `project_rig_days`, `compare_recovery`, `field_ooip` and\n"
-                  "`recovery_table` (H5 to H7). Revision I checks `scenario_rig_days` (H8).\n"
+                  "`recovery_table` (H5 to H7). The ninth revision checks `scenario_rig_days` (H8).\n"
                   "Revision J checks `wed_calibration` (H9) and fixes F6 and F7. Revision K checks\n"
                   "`router` on the shipped example (H10), fixes F8 and F9 and closes F5.\n"
                   "Revision L applies the after-merge review of #8669. Revision M updates H8\n"
