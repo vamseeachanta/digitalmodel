@@ -11,6 +11,7 @@ This module implements the core load scaling methodology:
 5. Outputs results in specified format
 """
 
+import csv
 import os
 import logging
 import re
@@ -145,8 +146,10 @@ class LoadScalingProcessor:
 
         Config and env_ref are nonblank filename components. Strut is a
         positive integer. Signed tensions use N, kN or MN. Only names in
-        _UNMARKED_KN default to kN. Optional Time, time_s, t_s or Seconds
-        samples are finite, strictly increasing seconds.
+        _UNMARKED_KN default to kN and the tension header appears once. The
+        one optional time header is Time, time_s, t_s or Seconds, with finite,
+        strictly increasing seconds; any other header naming time, sec or
+        seconds, or starting with a t token, is refused.
         """
         for name, value in (("config", config), ("env_ref", env_ref)):
             if (not isinstance(value, str) or not value.strip()
@@ -209,10 +212,19 @@ class LoadScalingProcessor:
                     "tension samples in kN", tensions * _FORCE_TO_KN[unit]
                 )
 
+            # pandas renames a repeated header to "name.1", so read the raw row.
+            with open(file_path, newline="", encoding="utf-8-sig") as f:
+                header = next(csv.reader(f), [])
+            if header.count(tension_column) != 1:
+                raise ValueError(f"Duplicate tension column {tension_column} in {file_path}")
+
+            # Any header naming time or seconds is a recorded clock, never
+            # ignored: it is either a supported seconds column or refused.
             time_columns = [
-                c for c in df if _TIME_SECONDS.match(c.strip())
-                or re.match(r"t(?:[\W_]|$)", c.strip(), re.I)
-                or re.search(r"[\W_]time(?:[\W_]|$)", c, re.I)
+                c for c in df if c != tension_column and (
+                    re.search(r"time", c, re.I)
+                    or re.match(r"t(?:[\W_]|$)", c.strip(), re.I)
+                    or re.search(r"(?:^|[\W_])sec(?:ond)?s?(?:[\W_]|$)", c, re.I))
             ]
             if len(time_columns) > 1:
                 raise ValueError(f"Ambiguous time columns: {time_columns}")

@@ -219,3 +219,28 @@ def test_reader_validates_configuration_before_lookup(tmp_path, bad):
     writer.finalize()
     with pytest.raises(ValueError, match="config_id"):
         EfficientDataReaderV2(tmp_path).read_scaled_tension(bad, 1, 1)
+
+
+@pytest.mark.parametrize("row", ["1,1,0,0,wind,wave", "1,1,0,wind", "1,1,0,wind,"])
+def test_shifted_or_short_lookup_row_is_refused(tmp_path, row):
+    writer = EfficientOutputWriterV2(tmp_path)
+    writer.write_scaled_tension("cfg", 1, 1, [0, 1], [0, 20], 1, 0, "wind", "wave")
+    writer.finalize()
+    path = tmp_path / "metadata/metadata_lookup.csv"
+    # An extra field turns metadata_id into an implicit index and shifts
+    # wind_factor 1 to 0, so the saved 20 kN wind load reads back with no factor.
+    header = "metadata_id,wind_factor,wave_factor,wind_reference,wave_reference"
+    path.write_text(f"{header}\n{row}\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        EfficientDataReaderV2(tmp_path)
+
+
+def test_shifted_mapping_row_is_refused(tmp_path):
+    writer = EfficientOutputWriterV2(tmp_path)
+    writer.write_scaled_tension("cfg", 1, 1, [0, 1], [0, 20], 1, 0, "wind", "wave")
+    writer.finalize()
+    path = tmp_path / "metadata/file_metadata_mapping.csv"
+    header, row = path.read_text(encoding="utf-8").splitlines()
+    path.write_text(f"{header}\nextra,{row}\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        EfficientDataReaderV2(tmp_path)

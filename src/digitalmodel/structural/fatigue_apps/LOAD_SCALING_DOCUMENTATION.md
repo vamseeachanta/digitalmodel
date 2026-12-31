@@ -79,11 +79,13 @@ The strut number is a positive integer.
   ignores case and treats underscores as spaces in those names. Other channels
   need an explicit unit. Conflicting markings, compound units such as N/m and
   labels such as `tension_t`, `max_tension_te`, `Tension_Te`, `Tension_lbf` and
-  `Tension_klbf` cause an error.
+  `Tension_klbf` cause an error. The tension header must appear once; a
+  repeated header causes an error instead of selecting the first channel.
 - **Time** is optional. Use a single column named `Time`, `Time (s)`, `Time [s]`,
   `time_s`, `t_s` or `Seconds`, ignoring case. Samples must be finite, strictly increasing
-  seconds. Multiple time columns, missing samples and unsupported time units
-  such as `t_ms` cause an error. Only a history without a time column uses
+  seconds. Multiple time columns, missing samples and any other header that
+  names time or seconds, such as `t_ms`, `SimulationTime`, `DateTime` or
+  `Elapsed sec`, cause an error. Only a history without a time column uses
   the grid starting at zero with the configured step.
 
 ## Output Files
@@ -102,8 +104,10 @@ finite pairs must match the mapping and the times must increase strictly.
 `metadata/file_metadata_mapping.csv` links each filename and sample count to
 a row in `metadata/metadata_lookup.csv`. The reader rejects repeated case keys
 and filenames that match after case folding, even on a case-sensitive filesystem.
-Each lookup row contains the wind and wave
-reference IDs and their finite nonnegative factors. When summaries are enabled,
+Each lookup row has exactly the fields `metadata_id`, `wind_factor`,
+`wave_factor`, `wind_reference` and `wave_reference`; an extra or missing
+field causes an error instead of shifting the factors. The references are
+nonblank and the factors finite and nonnegative. When summaries are enabled,
 `scaling_factors_applied.csv` also lists the reference matches for each case.
 
 ## Usage Examples

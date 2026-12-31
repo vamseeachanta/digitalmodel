@@ -594,3 +594,54 @@ def test_reference_csv_cannot_shift_tension_into_index(processor, tmp_path):
     path.write_text("Effective Tension (kN)\n100,0\n110,0\n90,0\n", encoding="utf-8")
     with pytest.raises(ValueError, match="fields"):
         p.apply_scaling("cfg", 0, 1)
+
+
+@pytest.mark.parametrize("header", [
+    "SimulationTime", "DateTime", "Timestamp", "Time (sec)", "Elapsed sec",
+])
+@pytest.mark.parametrize("entry", ["apply_scaling", "run"])
+def test_embedded_time_header_cannot_fall_back_to_grid(processor, tmp_path, header, entry):
+    p = processor()
+    for ref, column, ts in [("wind01", header, [0, 1, 2]), ("wave01", "Time", [0, 0.5, 1])]:
+        pd.DataFrame({column: ts, "Effective Tension (kN)": TENSIONS[ref]}).to_csv(
+            tmp_path / f"refs/cfg_mwl_{ref}_Strut1.csv", index=False
+        )
+    # At 1 s the recorded samples give 0.25 x 110 + 0.5 x 60 = 57.5 kN, not
+    # the 47.5 kN of the 0.5 s grid.
+    with pytest.raises(ValueError, match="time"):
+        if entry == "run":
+            p.config["input_data"]["vessel_configurations"] = {
+                "configs": [{"id": "cfg"}], "struts": [1]}
+            p.config["output"] = {"base_folder": str(tmp_path / "out")}
+            p.run()
+        else:
+            p.apply_scaling("cfg", 0, 1)
+
+
+@pytest.mark.parametrize("entry", ["apply_scaling", "run"])
+def test_duplicate_tension_header_is_refused(processor, tmp_path, entry):
+    p = processor()
+    path = tmp_path / "refs/cfg_mwl_wind01_Strut1.csv"
+    path.write_text(
+        "Effective Tension (kN),Effective Tension (kN)\n10,100\n11,110\n9,90\n",
+        encoding="utf-8",
+    )
+    # The first channel gives 27.5 kN and the second 50 kN at 0 s.
+    with pytest.raises(ValueError, match="Duplicate"):
+        if entry == "run":
+            p.config["input_data"]["vessel_configurations"] = {
+                "configs": [{"id": "cfg"}], "struts": [1]}
+            p.config["output"] = {"base_folder": str(tmp_path / "out")}
+            p.run()
+        else:
+            p.apply_scaling("cfg", 0, 1)
+
+
+def test_unrelated_columns_keep_grid(processor, tmp_path):
+    p = processor()
+    pd.DataFrame({"Section": [1, 2, 3], "Effective Tension (kN)": TENSIONS["wind01"]}).to_csv(
+        tmp_path / "refs/cfg_mwl_wind01_Strut1.csv", index=False
+    )
+    case = p.apply_scaling("cfg", np.int32(0), 1)
+    np.testing.assert_allclose(case.scaled_tension, [50, 47.5, 52.5])
+    np.testing.assert_allclose(case.time_vector, [0, 0.5, 1])

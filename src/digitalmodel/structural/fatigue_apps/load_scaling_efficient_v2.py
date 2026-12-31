@@ -28,6 +28,9 @@ from digitalmodel.common import validate
 
 logger = logging.getLogger(__name__)
 
+_METADATA_COLUMNS = ["metadata_id", "wind_factor", "wave_factor",
+                     "wind_reference", "wave_reference"]
+
 
 def _validate_case(config_id, fc_number, strut_number):
     """Require a nonblank filename component and positive Python or NumPy integers."""
@@ -196,9 +199,7 @@ class EfficientOutputWriterV2:
         )
         
         # Ensure proper column order
-        column_order = ['metadata_id', 'wind_factor', 'wave_factor', 
-                       'wind_reference', 'wave_reference']
-        metadata_df = metadata_df[column_order]
+        metadata_df = metadata_df[_METADATA_COLUMNS]
         metadata_df.to_csv(metadata_file, index=False)
         
         logger.info(f"Wrote metadata lookup with {len(self.metadata_cache)} unique entries")
@@ -338,7 +339,10 @@ class EfficientDataReaderV2:
         self._load_file_mapping()
     
     def _load_metadata(self):
-        """Load metadata lookup table."""
+        """Load the lookup with exactly the writer's five fields on every row.
+
+        Factors are finite nonnegative reals and references nonblank text.
+        """
         metadata_file = self.metadata_dir / "metadata_lookup.csv"
         
         if not metadata_file.exists():
@@ -348,9 +352,17 @@ class EfficientDataReaderV2:
             metadata_file, dtype={"wind_reference": str, "wave_reference": str},
             keep_default_na=False, float_precision="round_trip",
         )
+        # An extra field makes pandas use metadata_id as an implicit index and
+        # shift every factor one column left.
+        if (not isinstance(self.metadata_df.index, pd.RangeIndex)
+                or list(self.metadata_df.columns) != _METADATA_COLUMNS):
+            raise ValueError(f"Unexpected metadata lookup fields in {metadata_file}")
         self.metadata_dict = self.metadata_df.set_index('metadata_id').to_dict('index')
         for row in self.metadata_dict.values():
             _validate_factors(row["wind_factor"], row["wave_factor"])
+            for name in ("wind_reference", "wave_reference"):
+                if not isinstance(row[name], str) or not row[name].strip():
+                    raise ValueError(f"{name} must be nonblank text")
         
         logger.info(f"Loaded {len(self.metadata_dict)} metadata entries")
     
@@ -367,6 +379,8 @@ class EfficientDataReaderV2:
         self.mapping_df = pd.read_csv(
             mapping_file, dtype={"config": str, "filename": str}, keep_default_na=False
         )
+        if not isinstance(self.mapping_df.index, pd.RangeIndex):
+            raise ValueError(f"Unexpected file mapping fields in {mapping_file}")
         # Older writers could overwrite one file while retaining both rows.
         if self.mapping_df["filename"].str.casefold().duplicated().any():
             raise ValueError("Duplicate tension filename in file mapping")
