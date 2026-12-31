@@ -103,14 +103,15 @@ def test_step_without_length_context_needs_caller(tmp_path):
     assert max(shape.points) == pytest.approx((10, 20, 30))
 
 
-def test_step_missing_vertex_coordinate(tmp_path):
-    path = box(tmp_path / "missing.step")
+@pytest.mark.parametrize("coordinates", ["$,0.,0.", "0.,0.,0.,3000."])
+def test_step_invalid_vertex_coordinates(tmp_path, coordinates):
+    path = box(tmp_path / "vertex.step")
     text = path.read_text()
     vertex = re.search(r"VERTEX_POINT\('',(#\d+)\)", text)[1]
-    point = f"{vertex} = CARTESIAN_POINT('',("
-    assert point + "0.," in text
-    path.write_text(text.replace(point + "0.,", point + "$,"))
-    # A missing X coordinate cannot establish a vertex at X = 0 m.
+    point = f"{vertex} = CARTESIAN_POINT('',"
+    assert point + "(0.,0.,0.)" in text
+    path.write_text(text.replace(point + "(0.,0.,0.)", f"{point}({coordinates})"))
+    # OCCT can fill in missing X or silently drop a fourth coordinate.
     with pytest.raises(CadReadError, match="coordinate"):
         read_cad(path)
 
@@ -139,26 +140,66 @@ def test_step_conflicting_or_unresolved_context_unit(tmp_path, extra):
         read_cad(path)
 
 
+METRE_MM = "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) )"
+LENGTH_DIM = "1.,0.,0.,0.,0.,0.,0."
+INCH = f"""( CONVERSION_BASED_UNIT('INCH',#900) LENGTH_UNIT() NAMED_UNIT(#901) );
+#900 = LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(25.4),#902);
+#901 = DIMENSIONAL_EXPONENTS({LENGTH_DIM});
+#902 = {METRE_MM}"""
+
+
+@pytest.mark.parametrize("units", [None, "in"])
+def test_step_angle_cannot_declare_length(tmp_path, units):
+    path = box(tmp_path / "angle.step")
+    text = path.read_text().replace(METRE_MM, INCH)
+    path.write_text(text)
+    assert max(x for x, _, _ in read_cad(path, units=units).points) == pytest.approx(
+        25.4
+    )
+    path.write_text(
+        text.replace(
+            "LENGTH_UNIT() NAMED_UNIT(#901)", "NAMED_UNIT(#901) PLANE_ANGLE_UNIT()"
+        )
+    )
+    with pytest.raises(UnitsError, match="length measure"):
+        read_cad(path, units=units)
+
+
+def test_step_dimension_load_error_overrides_numeric_values(tmp_path):
+    from OCP.StepBasic import StepBasic_DimensionalExponents
+    from OCP.STEPControl import STEPControl_Reader
+
+    from digitalmodel.cad.exchange import _check_step_model
+
+    path = box(tmp_path / "missing-exponent.step")
+    missing = INCH.replace(LENGTH_DIM, "1.,$,0.,0.,0.,0.,0.")
+    path.write_text(path.read_text().replace(METRE_MM, missing))
+    reader = STEPControl_Reader()
+    reader.ReadFile(str(path))
+    model = reader.StepModel()
+    # A failed read leaves the value unspecified. Reproduce the case where
+    # the stored number happens to equal the required zero mass exponent.
+    (index,) = (
+        i
+        for i in range(1, model.NbEntities() + 1)
+        if isinstance(model.Value(i), StepBasic_DimensionalExponents)
+    )
+    assert model.IsErrorEntity(index)
+    model.Value(index).SetMassExponent(0.0)
+    with pytest.raises(UnitsError, match="dimensions"):
+        _check_step_model(model)
+
+
 @pytest.mark.parametrize("factor", ["1.", "-1."])
 def test_step_inch_factor_must_agree_with_name(tmp_path, factor):
     path = box(tmp_path / "inch.step")
-    text = path.read_text().replace(
-        "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) );",
-        """( CONVERSION_BASED_UNIT('INCH',#900) LENGTH_UNIT() NAMED_UNIT(#901) );
-#900 = LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(25.4),#902);
-#901 = DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.);
-#902 = ( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) );""",
-    )
+    text = path.read_text().replace(METRE_MM, INCH)
     path.write_text(text)
     # NIST SP 811 (2008), Appendix B.8. 1000 in × 0.0254 m/in = 25.4 m.
     assert max(x for x, _, _ in read_cad(path).points) == pytest.approx(25.4)
     path.write_text(text.replace("LENGTH_MEASURE(25.4)", f"LENGTH_MEASURE({factor})"))
     with pytest.raises(UnitsError):
         read_cad(path)
-
-
-METRE_MM = "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) )"
-LENGTH_DIM = "1.,0.,0.,0.,0.,0.,0."
 
 
 @pytest.mark.parametrize("units", [None, "mm"])

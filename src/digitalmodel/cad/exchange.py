@@ -48,13 +48,18 @@ def _unit(name: str) -> LengthUnit | None:
 def _check_step_model(model) -> None:
     """Check a loaded OCCT STEP model before transfer.
 
+    Cartesian points and dimensional exponents must load without errors.
+    Truncated point coordinates are refused even on a warning.
     Each context permits at most one length unit. Direct SI lengths must
-    name the metre. Conversions require a length measure in SI metres
-    (prefixes allowed), length dimensions and a positive matching scale.
+    name the metre. Only length conversions may use a length measure.
+    They require a metre reference (prefixes allowed), finite length
+    dimensions and a positive finite scale matching the named unit.
     """
     from OCP import StepData
     from OCP.StepBasic import (
+        StepBasic_ConversionBasedUnit,
         StepBasic_ConversionBasedUnitAndLengthUnit,
+        StepBasic_DimensionalExponents,
         StepBasic_LengthMeasureWithUnit,
         StepBasic_SiUnitAndLengthUnit,
         StepBasic_SiUnitName,
@@ -71,25 +76,47 @@ def _check_step_model(model) -> None:
     )
     for i in range(1, model.NbEntities() + 1):
         entity = model.Value(i)
-        if model.IsErrorEntity(i):
-            if isinstance(entity, StepGeom_CartesianPoint):
+        if isinstance(entity, StepGeom_CartesianPoint):
+            # OCCT keeps three coordinates and only warns about the rest.
+            report = model.ReportEntity(i)
+            if report is None:
+                continue
+            check = report.Check()
+            if check.NbFails() or any(
+                "More than 3 coordinates" in check.CWarning(j)
+                for j in range(1, check.NbWarnings() + 1)
+            ):
                 raise CadReadError("Invalid STEP point coordinate")
+            continue
+        if model.IsErrorEntity(i):
+            if isinstance(entity, StepBasic_DimensionalExponents):
+                raise UnitsError("Invalid STEP dimensions")
             if isinstance(entity, length_types):
                 raise UnitsError("Invalid STEP unit declaration")
         if not isinstance(entity, StepRepr_RepresentationContext) or not hasattr(
             entity, "NbUnits"
         ):
             continue
-        # FileUnits reports only the last length in each context.
-        units = [entity.UnitsValue(j) for j in range(1, entity.NbUnits() + 1)]
-        if None in units:
-            raise UnitsError("Unresolved STEP unit reference")
-        lengths = [unit for unit in units if isinstance(unit, length_types)]
-        if len(lengths) > 1:
-            raise UnitsError("Mixed STEP length units")
-        if not lengths:
+        unit = None
+        for j in range(1, entity.NbUnits() + 1):
+            candidate = entity.UnitsValue(j)
+            if candidate is None:
+                raise UnitsError("Unresolved STEP unit reference")
+            # FileUnits uses the measure, but ComputeFactors uses the outer type.
+            is_length = isinstance(candidate, length_types)
+            if isinstance(candidate, StepBasic_ConversionBasedUnit):
+                length_measure = isinstance(
+                    candidate.ConversionFactor(), StepBasic_LengthMeasureWithUnit
+                )
+                if is_length != length_measure:
+                    raise UnitsError("STEP conversion type and length measure disagree")
+            if not is_length:
+                continue
+            if unit is not None:
+                raise UnitsError("Mixed STEP length units")
+            unit = candidate
+        if unit is None:
             continue
-        unit = lengths[0]
         metre = StepBasic_SiUnitName.StepBasic_sunMetre
         if isinstance(unit, StepBasic_SiUnitAndLengthUnit):
             # FileUnits can report an empty name for an invalid SI length.
@@ -98,11 +125,7 @@ def _check_step_model(model) -> None:
             continue
 
         name = _unit(unit.Name().ToCString())
-        # OCCT can apply the numeric scale even when either the measure
-        # entity or its value describes an angle.
         factor = unit.ConversionFactor()
-        if not isinstance(factor, StepBasic_LengthMeasureWithUnit):
-            raise UnitsError("STEP conversion requires a length measure with unit")
         member = factor.ValueComponentMember()
         if not member or member.Name() not in (
             "LENGTH_MEASURE",
