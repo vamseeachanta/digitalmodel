@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "518a59af311e30dfc3118f1b3f97be5e26a5b188501c4ae936873b96c1b7f44e",
     "changes.json": "aab3a78d415301518273cc9735592ef87dd70db710442f7795a0aaa73d8a52af",
-    "index.html": "889737577654a292319a9b6fb19c6d18fc00fa9997e5596e0c7673d400b85dc1",
+    "index.html": "9e2df840448bf7e7ad5dadcd184024c765cb7a328ccc19cfa4e57f501c7bcf97",
     "results.json": "f8c30a5743182ec508f26dd21cd39e5dabd64a8d715a1c858368922aadeea9c4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -55,7 +55,7 @@
     "tests/motion_forecast/test_top_tension.py": "1e11c713fa8ee41fc4e93a95a196db5db4a14e90491a27d35fdb586b13bd0492",
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py": "6e80fed84ab8c0a137d6481d6e92d4e7b199486434623e6c074713a8028c7301",
     "tests/motion_forecast/test_wave_source_inputs_7107.py": "d664677fa0b8cd34b89fe801562026e2b87571639d8d6e22da38f67c79eb41a5",
-    "tests/reporting/test_motion_forecast_module_report.py": "2bcf19aa34f3e9828b25a89ab74ec2f272bdc2eca85169b6df3f86ff22bba82a",
+    "tests/reporting/test_motion_forecast_module_report.py": "365458e0ac2df7e1376af22b8105beb893d107ae76b81ed5ac86c08afa678a40",
     "tests/reporting/test_motion_forecast_workflow_report_7107.py": "44c6fc34b9f7f77b59cac4174a688c53f24c98d839e2f57566646c70f4de1ccc"
   }
 }
