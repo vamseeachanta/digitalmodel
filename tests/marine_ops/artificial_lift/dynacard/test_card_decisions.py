@@ -5,7 +5,8 @@ import pytest
 
 from digitalmodel.marine_ops.artificial_lift.dynacard.exceptions import DynacardException
 from digitalmodel.marine_ops.artificial_lift.dynacard.models import (
-    CardData, DynacardAnalysisContext, PumpProperties, RodSection, SurfaceUnit,
+    CalculationParameters, CardData, DynacardAnalysisContext, PumpProperties, RodSection,
+    SurfaceUnit,
 )
 from digitalmodel.marine_ops.artificial_lift.dynacard.solver import DynacardWorkflow
 from digitalmodel.marine_ops.artificial_lift.dynacard.torque_balance import (
@@ -241,3 +242,51 @@ def test_closed_card_counts_distinct_phases(cycle, closed):
     cycle.surface_card = CardData(position=position, load=load)
     # Both reversals are missed by 0.049 pi, so the true positions give this.
     assert estimate_optimal_counterbalance(cycle) == pytest.approx(514.47791, abs=1e-5)
+
+
+@pytest.mark.parametrize("n,phase,peaks", [
+    # Reference: each sample's absolute sinusoidal position over the stroke.
+    (11, .5, (234.415, 31.393, 203.022)),  # Top sampled, bottom missed by pi/11.
+    (9, .5, (239.900, 36.8, 203.141)),
+    (15, 0, (246.058, 36.5, 209.6)),
+])
+def test_odd_card_misses_reversals_unequally(cycle, n, phase, peaks):
+    stroke = cycle.surface_unit.stroke_length = 97.54279
+    t = (np.arange(n) + phase) * 2 * np.pi / n
+    cycle.surface_card = CardData(position=(stroke / 2 * (1 - np.cos(t))).tolist(),
+                                  load=(10000 + 2500 * np.sin(t)).tolist())
+    result = calculate_torque_balance(cycle, raise_on_error=True)
+    assert (result.upstroke_peak_torque, result.downstroke_peak_torque,
+            result.peak_torque_difference) == pytest.approx(peaks, abs=.05)
+
+
+@pytest.mark.parametrize("phase", [.5, .51])
+def test_whole_inch_stroke_with_unsampled_reversals(cycle, phase):
+    # Shortfall 0.505341 in exceeds either allowance (0.048357, 0.457210)
+    # but not their sum, 0.505568.
+    cycle.surface_unit.stroke_length = np.int32(98)
+    t = 2 * np.pi * (np.arange(100) + phase) / 100
+    cycle.surface_card = CardData(position=(48.771395 * (1 - np.cos(t))).tolist(),
+                                  load=(10000 + 2500 * np.sin(t)).tolist())
+    assert estimate_optimal_counterbalance(cycle) == pytest.approx(514.283, abs=1e-3)
+
+
+@pytest.mark.parametrize("noise", [0, 5])
+def test_endpoint_inclusive_card_drops_computed_closing_sample(cycle, noise):
+    stroke = cycle.surface_unit.stroke_length = 97.54279
+    t = (np.arange(21) + .49) * np.pi / 10
+    load = 10000 + 2500 * np.sin(t)
+    load[-1] += noise
+    cycle.surface_card = CardData(position=(stroke / 2 * (1 - np.cos(t))).tolist(),
+                                  load=load.tolist())
+    with pytest.raises(DynacardException, match="both strokes"):
+        estimate_optimal_counterbalance(cycle)
+    cycle.calc_params = CalculationParameters(fd_sampling="endpoint_inclusive")
+    assert estimate_optimal_counterbalance(cycle) == pytest.approx(514.47791, abs=1e-5)
+
+
+@pytest.mark.parametrize("bad", ["closed", None, True])
+def test_unknown_sampling_convention(cycle, bad):
+    cycle.calc_params.fd_sampling = bad
+    with pytest.raises(DynacardException, match="fd_sampling"):
+        estimate_optimal_counterbalance(cycle)

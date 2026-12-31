@@ -153,6 +153,8 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         travel. Check reversal coverage before scaling the measured span.
         Assume sinusoidal travel near reversals. Allow whole-inch rounding
         only when the supplied stroke matches the rounded linkage travel.
+        calc_params.fd_sampling is endpoint_exclusive or endpoint_inclusive;
+        endpoint_inclusive drops the final pair as a repeat of the first phase.
         """
         try:
             position = finite_values("position", self.ctx.surface_card.position)
@@ -165,9 +167,20 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
             raise ConfigurationError(str(exc), parameter="stroke_length") from exc
         if position.ndim != 1 or load.ndim != 1:
             raise ValidationError("Surface card requires vectors", field="surface_card")
-        # A closing copy of the first sample is not another sampling phase.
-        if (len(position) > 1 and len(position) == len(load)
-                and position[-1] == position[0] and load[-1] == load[0]):
+        # The acquisition convention says whether the final pair repeats
+        # the first phase. A bitwise closing copy never adds a phase.
+        sampling = self.ctx.calc_params.fd_sampling
+        if not isinstance(sampling, str) or sampling not in (
+            "endpoint_exclusive", "endpoint_inclusive"
+        ):
+            raise ConfigurationError(
+                "fd_sampling must be endpoint_exclusive or endpoint_inclusive",
+                parameter="fd_sampling",
+            )
+        if len(position) != len(load):
+            raise ValidationError("Surface card requires paired samples", field="surface_card")
+        if sampling == "endpoint_inclusive" or (
+                len(position) > 1 and position[-1] == position[0] and load[-1] == load[0]):
             position, load = position[:-1], load[:-1]
         # A wrap from the last sample to the first is not a recorded stroke.
         travel = np.diff(position)
@@ -197,7 +210,8 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         # of the full sinusoidal stroke, even when neither is sampled.
         sampling_loss = expected_span * (1 - math.cos(math.pi / n))
         rounding = abs(expected_span - linkage_span) if stroke == round(linkage_span) else 0.0
-        span_tolerance = max(sampling_loss, rounding) + math.ulp(expected_span)
+        # A missed reversal and whole-inch rounding can occur together.
+        span_tolerance = sampling_loss + rounding + math.ulp(expected_span)
         # The largest sinusoidal step is at most pi/2 times the mean.
         # Allow twice the mean of the better sampled stroke, but never
         # skip half a stroke.
@@ -214,10 +228,15 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
 
         # Keep each sample's measured displacement. The full travel is the
         # linkage travel when the stroke is that travel rounded, otherwise
-        # the expected span. Split any unsampled travel equally between
-        # the two reversals, which is exact when they are missed equally.
+        # the expected span. Lift the card by the travel missed at the
+        # bottom. Sinusoidal travel x = S/2 (1 - cos t) sampled every
+        # 2 pi/n puts the lowest sample at phase f from the reversal with
+        # x(next) - x(previous) = S sin f sin(2 pi/n). The missed travel
+        # is then S/2 (1 - cos f), with |f| at most pi/n.
         full_travel = max(linkage_span if rounding else expected_span, span)
-        offset = (full_travel - span) / 2
+        rise = (position[1] - position[-1]) / (full_travel * math.sin(2 * math.pi / n))
+        miss = math.asin(min(abs(rise), math.sin(math.pi / n)))
+        offset = full_travel / 2 * (1 - math.cos(miss))
         psi = psi_bottom - ((position + offset) / full_travel) * (psi_bottom - psi_top)
         E = np.zeros(n)
         alpha = np.zeros(n)
