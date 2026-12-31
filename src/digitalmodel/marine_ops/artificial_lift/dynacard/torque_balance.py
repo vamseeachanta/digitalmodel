@@ -165,6 +165,10 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
             raise ConfigurationError(str(exc), parameter="stroke_length") from exc
         if position.ndim != 1 or load.ndim != 1:
             raise ValidationError("Surface card requires vectors", field="surface_card")
+        # A closing copy of the first sample is not another sampling phase.
+        if (len(position) > 1 and len(position) == len(load)
+                and position[-1] == position[0] and load[-1] == load[0]):
+            position, load = position[:-1], load[:-1]
         # A wrap from the last sample to the first is not a recorded stroke.
         travel = np.diff(position)
         if not (np.any(travel > 0) and np.any(travel < 0)):
@@ -208,8 +212,13 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         self._transition_index = top
         self.result.stroke_transition_index = (bottom + top) % n
 
-        # Initialize arrays
-        psi = psi_bottom - (position / span) * (psi_bottom - psi_top)
+        # Keep each sample's measured displacement. The full travel is the
+        # linkage travel when the stroke is that travel rounded, otherwise
+        # the expected span. Split any unsampled travel equally between
+        # the two reversals, which is exact when they are missed equally.
+        full_travel = max(linkage_span if rounding else expected_span, span)
+        offset = (full_travel - span) / 2
+        psi = psi_bottom - ((position + offset) / full_travel) * (psi_bottom - psi_top)
         E = np.zeros(n)
         alpha = np.zeros(n)
         epsilon = np.zeros(n)

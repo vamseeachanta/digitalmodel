@@ -215,3 +215,29 @@ def test_missing_top_sample(cycle, stroke):
     card.load = card.load[:50] + card.load[51:]
     with pytest.raises(DynacardException, match="both strokes"):
         estimate_optimal_counterbalance(cycle)
+
+
+def test_sparse_card_keeps_sample_displacement(cycle):
+    # Samples 5::10 miss both reversals. The full card places them at their
+    # measured positions: peaks at samples 15 and 75 of 228.40690 and 34.55345.
+    cycle.surface_unit.stroke_length = 97.54279
+    card = cycle.surface_card
+    card.position = np.asarray(card.position)[5::10].tolist()
+    card.load = np.asarray(card.load)[5::10].tolist()
+    result = calculate_torque_balance(cycle, raise_on_error=True)
+    assert result.upstroke_peak_torque == pytest.approx(228.40690, abs=.05)
+    assert result.downstroke_peak_torque == pytest.approx(34.55345, abs=.05)
+    assert result.peak_torque_difference == pytest.approx(193.85345, abs=.05)
+
+
+@pytest.mark.parametrize("closed", [False, True])
+def test_closed_card_counts_distinct_phases(cycle, closed):
+    stroke = cycle.surface_unit.stroke_length = 97.54279
+    phase = (np.arange(20) + .49) * np.pi / 10
+    position = (stroke / 2 * (1 - np.cos(phase))).tolist()
+    load = (10000 + 2500 * np.sin(phase)).tolist()
+    if closed:
+        position, load = position + position[:1], load + load[:1]
+    cycle.surface_card = CardData(position=position, load=load)
+    # Both reversals are missed by 0.049 pi, so the true positions give this.
+    assert estimate_optimal_counterbalance(cycle) == pytest.approx(514.47791, abs=1e-5)
