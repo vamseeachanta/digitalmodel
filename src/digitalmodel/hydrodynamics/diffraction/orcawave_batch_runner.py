@@ -32,7 +32,6 @@ from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
     ReservedInputs,
     iter_mesh_references,
-    mesh_destinations,
     resolve_mesh_path,
 )
 from digitalmodel.hydrodynamics.diffraction.orcawave_backend import OrcaWaveBackend
@@ -187,12 +186,7 @@ class OrcaWaveBatchRunner:
                 for ref in iter_mesh_references(spec)
             ]
             inputs.update(meshes)
-            if config.copy_mesh_files:
-                targets, _ = mesh_destinations(meshes, directory, "orcawave", spec._source_path)
-                for source, target in zip(meshes, targets, strict=True):
-                    # Packaging skips an in-place copy.
-                    if source.resolve() != target.resolve():
-                        outputs.add(target)
+            # Mesh packaging creates only new files, so it never writes an input.
             deck = directory / f"{OrcaWaveBackend._analysis_name(spec)}.yml"
             outputs.add(deck)
             if config.generate_modular:

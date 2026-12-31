@@ -857,8 +857,9 @@ class TestAQWAMeshCopyCollisions5004:
         assert (out / "hull_2.gdf").samefile(path)
         assert result.status == AQWARunStatus.DRY_RUN
         assert result.error_message is None
-        assert result.mesh_files == [out / "hull_3.gdf"]
-        assert result.mesh_files[0].read_bytes() == original_mesh
+        # The hard-linked copy already holds the hull, so it is reused, not written.
+        assert result.mesh_files == [out / "hull.gdf"]
+        assert result.mesh_files[0].samefile(mesh)
 
     def test_suffix_preserves_damping_lid(self, tmp_path, ship_raos_spec_path):
         out = tmp_path / "out"
@@ -885,7 +886,7 @@ class TestAQWAMeshCopyCollisions5004:
         assert "VLID" in result.input_file.read_text(encoding="utf-8")
         assert lid.read_bytes() == original_lid
         assert (out / hull.name).samefile(hull)
-        assert result.mesh_files == [out / "hull_3.gdf"]
+        assert result.mesh_files == [out / "hull.gdf"]
         assert result.mesh_files[0].read_bytes() == original_hull
 
     def test_linked_copies_keep_distinct_meshes(self, fpso_turret_spec_path, tmp_path):
@@ -993,3 +994,30 @@ class TestAQWAMeshCopyCollisions5004:
         assert len(warnings) == 1
         assert "mesh_2.gdf" in warnings[0]
         assert "Turret" in warnings[0]
+
+    def test_occupied_case_variant_suffix_protects_original_hull(
+        self, fpso_turret_spec_path, tmp_path
+    ):
+        box = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()
+        hulls = [box, box.replace(b"-1.000000", b"-2.000000")]
+        assert hulls[0] != hulls[1]
+        sources = [tmp_path / "one/a.gdf", tmp_path / "two/A.gdf"]
+        for source, hull in zip(sources, hulls):
+            source.parent.mkdir()
+            source.write_bytes(hull)
+        spec, _ = _two_body_spec_with_meshes(
+            fpso_turret_spec_path, tmp_path, "one/a.gdf", "two/A.gdf"
+        )
+        out = tmp_path / "out"
+        out.mkdir()
+        link = out / "A_2.gdf"
+        link.hardlink_to(sources[0])
+        runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+
+        for _ in range(2):
+            copies = runner._copy_mesh_files(spec, out, spec_dir=tmp_path)
+            assert [path.read_bytes() for path in sources] == hulls
+            assert link.samefile(sources[0])
+            assert copies == [out / "a.gdf", out / "A_3.gdf"]
+            assert [path.read_bytes() for path in copies] == hulls
+            assert runner._validate_mesh_references(spec, out, spec_dir=tmp_path) == []

@@ -17,6 +17,7 @@ normal is vacuous for a closed body, where the mean is zero.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -25,10 +26,13 @@ from digitalmodel.hydrodynamics.bemrosetta.mesh import GDFHandler
 from digitalmodel.hydrodynamics.diffraction.mesh_orientation import (
     OrientationReport,
     UnreliableOrientation,
+    _triangle_terms,
     orient_outward,
     orientation_report,
+    panel_vector_areas,
     repair_gdf_text,
 )
+from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
 
 REPO = Path(__file__).resolve().parents[3]
 COMMITTED_UNIT_BOX = (
@@ -78,6 +82,87 @@ def _mesh_from_quads(quads):
         name="synthetic",
         format_origin=MeshFormat.GDF,
     )
+
+
+def test_orientation_rejects_invalid_geometry_before_array_conversion():
+    box = _mesh_from_quads(_box_panels())
+    mesh = SimpleNamespace(vertices=box.vertices, panels=box.panels.astype(np.int32))
+    assert orientation_report(mesh).volume == pytest.approx(1)
+    for field in ("vertices", "panels"):
+        values = getattr(mesh, field)
+        for bad in (np.ma.masked, np.bool_(True), True, np.timedelta64(1, "ns"),
+                    np.datetime64("NaT"), np.nan, None, 1 + 2j, "invalid"):
+            invalid = values.tolist()
+            invalid[0][0] = bad
+            with pytest.raises(ValueError, match=field):
+                orientation_report(SimpleNamespace(**{**vars(mesh), field: invalid}))
+    with pytest.raises(ValueError, match="vertices"):
+        orientation_report(SimpleNamespace(vertices=mesh.vertices[:, :2], panels=mesh.panels))
+    for field in ("rtol", "z_tol"):
+        with pytest.raises((TypeError, ValueError), match=field):
+            orientation_report(mesh, **{field: np.timedelta64(1, "ns")})
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_dat_triangle_orientation_and_repair(tmp_path, reverse):
+    source = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.dat"
+    lines = source.read_text().splitlines()
+    lines[0] = "8 6"
+    side = next(i for i, row in enumerate(lines) if row.split() == ["3", "4", "8", "7"])
+    lines[side:side + 1] = ["3 4 8 0", "8 3 7 0" if reverse else "8 7 3 0"]
+    path = tmp_path / "split.dat"
+    path.write_text("\n".join(lines) + "\n")
+    mesh = MeshPipeline().load(path)
+    mesh.panels = mesh.panels.astype(np.int32)
+    original = mesh.panels.copy()
+
+    report = orientation_report(mesh)
+    assert report.ok == (not reverse)
+    fixed, flipped = orient_outward(mesh)
+    assert flipped == ((4,) if reverse else ())
+    np.testing.assert_array_equal(mesh.panels, original)
+    np.testing.assert_array_equal(fixed.panels[3:5, 3], [-1, -1])
+    assert fixed.panels.dtype == np.int32
+    # Each half of the unit y=1 face has area 1/2. Its centroid is the
+    # arithmetic mean of its three corners.
+    np.testing.assert_allclose(fixed.panel_areas[3:5], [0.5, 0.5])
+    np.testing.assert_allclose(fixed.normals[3:5], [[0, 1, 0], [0, 1, 0]])
+    np.testing.assert_allclose(fixed.panel_centers[3:5],
+                               [[1 / 3, 1, -2 / 3], [2 / 3, 1, -1 / 3]])
+    checked = orientation_report(fixed)
+    assert checked.ok and checked.boundary_edges == 4
+    assert checked.axis_volumes == pytest.approx((1, 1, 1))
+    assert checked.waterplane_area == pytest.approx(1)
+
+
+def test_dat_padding_is_never_a_vertex():
+    # The last vertex in storage need not be a corner of the triangle.
+    vertices = np.eye(4, 3, dtype=np.int32)
+    panel = np.array([[0, 1, 2, -1]], dtype=np.int32)
+    areas, centers = panel_vector_areas(vertices, panel)
+    np.testing.assert_allclose(areas, [[0.5, 0.5, 0.5]])
+    np.testing.assert_allclose(centers, [[1 / 3] * 3])
+    _, _, owners = _triangle_terms(vertices, panel)
+    assert owners.tolist() == [0]
+    for invalid in ([-1, 1, 2, 3], [0, -1, 2, -1], [0, 1, -1],
+                    [0, 1, 2, -2], [0, 1, 4, -1], [0, 1, 2, 3, -1]):
+        with pytest.raises(ValueError, match="panels"):
+            _triangle_terms(vertices, [invalid])
+
+
+def test_dat_padding_does_not_hide_invalid_input():
+    vertices = np.eye(3)
+    triangle = [[0, 1, 2, -1]]
+    for bad in (True, np.bool_(False), np.ma.masked, None, np.nan, -1.0,
+                np.timedelta64(-1, "ns"), np.datetime64("NaT"), -1 + 0j, "bad"):
+        with pytest.raises(ValueError, match="panels"):
+            panel_vector_areas(vertices, [[0, 1, 2, bad]])
+    for invalid in (vertices[:, :2], np.full((3, 3), np.nan)):
+        with pytest.raises(ValueError, match="vertices"):
+            panel_vector_areas(invalid, triangle)
+    box = _mesh_from_quads(_box_panels())
+    with pytest.raises(TypeError, match="strict"):
+        orient_outward(box, strict=np.nan)
 
 
 def _flip(quads, indices):
@@ -454,5 +539,8 @@ def test_rewind_dat_padding():
     mesh.panels = np.array([[a, c, b, -1], [a, c, d, -1], *mesh.panels[1:]])
     fixed, flipped = orient_outward(mesh)
     assert flipped == (0,)
-    assert fixed.panels[0].tolist() == [a, b, c, -1]
+    corners = fixed.panels[0].tolist()
+    assert corners[3] == -1
+    # Any cyclic rotation of (a, b, c) has the same outward winding.
+    assert corners[:3] in ([a, b, c], [b, c, a], [c, a, b])
     assert orientation_report(fixed).volume == pytest.approx(1)

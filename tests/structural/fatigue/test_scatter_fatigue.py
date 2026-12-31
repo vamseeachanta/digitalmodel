@@ -404,3 +404,47 @@ class TestDurationHours:
         # Duration_hours=1 should give much less damage than 25-year probability=1
         assert result_hours.total_damage < result_prob.total_damage
         assert result_hours.total_damage > 0
+
+
+def _flat_scatter(h, tp=8, psd=(1, 1, 1), grid=(0.1, 0.2, 0.3)):
+    return scatter_fatigue_damage(
+        [SeaStateEntry(2, tp)], h, PowerLawSNCurve("test", 1e12, 3, cutoff_cycles=np.inf),
+        np.array(grid), method="narrow_band", design_life_years=1,
+        wave_spectrum_func=lambda *_: np.asarray(psd),
+    )
+
+
+@pytest.mark.parametrize("options", [
+    {"tp": -1}, {"tp": np.nan}, {"tp": None}, {"tp": True},
+    {"psd": [1]}, {"psd": [-1] * 3}, {"psd": [True] * 3}, {"psd": ["1"] * 3},
+])
+def test_refuse_impossible_sea_state(options):
+    with pytest.raises(ValueError):
+        _flat_scatter(np.ones(3), **options)
+
+
+@pytest.mark.parametrize("grid", [[], [0.3, 0.2, 0.1], [np.nan, 0.2, 0.3]])
+def test_zero_response_still_requires_frequency_grid(grid):
+    with pytest.raises(ValueError):
+        _flat_scatter(np.zeros(len(grid)), psd=np.ones(len(grid)), grid=grid)
+
+
+@pytest.mark.parametrize("h", [np.array(["1"] * 3), np.ones(3, dtype=bool), lambda f: False,
+                                lambda f: [1j, False, 1j], lambda f: np.array([1.])])
+def test_refuse_invalid_transfer(h):
+    with pytest.raises(ValueError):
+        _flat_scatter(h)
+
+
+@pytest.mark.parametrize("h, magnitude", [
+    (np.full(3, 1j), 1), (lambda f: np.full(3, 16, dtype=np.int8), 16),
+])
+def test_transfer_power_in_floating_point(h, magnitude):
+    # Flat wave PSD, trapezoidal integral on three bins. Rayleigh ranges
+    # give E[R^3]=(8*m0)^1.5 Gamma(2.5), Miner damage = nu*T*E[R^3]/A.
+    import math
+
+    m0 = 0.2 * magnitude**2
+    nu = math.sqrt((0.1**2 + 2 * 0.2**2 + 0.3**2) / 4)
+    expected = nu * 31557600 * (8 * m0)**1.5 * math.gamma(2.5) / 1e12
+    assert _flat_scatter(h).total_damage == pytest.approx(expected, rel=1e-12)

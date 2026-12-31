@@ -51,8 +51,6 @@ from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
     _DestinationNames,
-    copy_mesh_file,
-    iter_mesh_references,
     resolve_mesh_path,
 )
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
@@ -717,29 +715,30 @@ class AQWARunner:
         """Plan a collision-free output path for every body mesh (#5004).
 
         Accept a validated spec, an output directory and an optional base
-        directory for relative mesh paths. Reserve the YAML and every mesh
-        reference, including hard links, but plan copies only for bodies.
+        directory for relative mesh paths. Existing entries are never
+        written, so a link to another job's mesh keeps its bytes.
         Return ``(body_name, source, destination)`` per body, in body order.
         Destination names are claimed through the shared
         ``_DestinationNames`` rule used by ``package_spec_meshes`` (#606):
         distinct sources sharing a basename get deterministic ``_2``, ``_3``
         suffixes, and repeat references to the same source reuse its name.
-        Body meshes already in *output_dir* keep their names.
+        Reserve entries in the existing output directory, including links.
+        Claim in-directory sources first, even when another body has identical bytes.
 
         The AQWA deck carries the panel geometry inline (``AQWABackend``
         reads each mesh from its source path), so the copied files are
         packaged references and a suffixed name does not change the deck.
         """
         output_resolved = output_dir.resolve()
-        meshes = [
-            resolve_mesh_path(ref.mesh_file, spec_dir)
-            for ref in iter_mesh_references(spec)
-        ]
-        names = _DestinationNames(output_dir, meshes, spec._source_path)
-        sources = [
-            (body.vessel.name, resolve_mesh_path(body.vessel.geometry.mesh_file, spec_dir))
-            for body in spec.get_bodies()
-        ]
+        bodies = spec.get_bodies()
+        sources: list[tuple[str, Path]] = []
+        for body in bodies:
+            mesh_source = resolve_mesh_path(
+                body.vessel.geometry.mesh_file, spec_dir
+            )
+            sources.append((body.vessel.name, mesh_source))
+
+        names = _DestinationNames(output_dir)
         # Reserve the names of sources already in the output directory first.
         for _, source in sources:
             source_resolved = source.resolve()
@@ -772,10 +771,15 @@ class AQWARunner:
             spec, output_dir, spec_dir=spec_dir
         ):
             if mesh_source.exists():
-                copy_mesh_file(mesh_source, dest)
+                # Reuse the planner's byte-identical matches without writing.
+                # Exclusive creation also protects links added after planning.
+                if not dest.exists():
+                    with mesh_source.open("rb") as src, dest.open("xb") as dst:
+                        shutil.copyfileobj(src, dst)
                 if dest.name != mesh_source.name:
                     logger.info(
-                        "Mesh '%s' for body '%s' packaged as '%s' to avoid a filename collision",
+                        "Mesh '%s' for body '%s' packaged as '%s' "
+                        "(destination name already taken)",
                         mesh_source,
                         body_name,
                         dest.name,

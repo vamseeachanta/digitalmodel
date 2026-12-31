@@ -32,7 +32,7 @@ from __future__ import annotations
 import math
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from numbers import Integral
 from typing import Any
@@ -72,6 +72,17 @@ class Constraint:
             raise ValueError(f"kind must be 'ineq' or 'eq', got {self.kind!r}")
 
 
+def _ordered(name: str, values: Sequence[Any]) -> Sequence[Any]:
+    # Iteration can turn encoded text into byte codes or a mapping into keys.
+    if isinstance(values, memoryview) and values.itemsize == 1:
+        source = values.obj
+    else:
+        source = values
+    if isinstance(source, (str, bytes, bytearray, Mapping, Set)):
+        raise TypeError(f"{name} must be an ordered sequence of values")
+    return values
+
+
 @dataclass(frozen=True)
 class Problem:
     """Objective, start point, bounds and constraints of a design problem.
@@ -92,12 +103,14 @@ class Problem:
         # to them would bypass these checks.
         if not callable(self.objective):
             raise TypeError("objective must be callable")
-        x0 = tuple(validate.finite("x0", v) for v in self.x0)
+        x0 = tuple(validate.finite("x0", v) for v in _ordered("x0", self.x0))
         if not x0:
             raise ValueError("x0 must be a non-empty sequence of finite values")
         bounds = None
         if self.bounds is not None:
-            pairs = [tuple(b) for b in self.bounds]
+            pairs = [
+                tuple(_ordered("bounds", b)) for b in _ordered("bounds", self.bounds)
+            ]
             if len(pairs) != len(x0):
                 raise ValueError("bounds must give one (lo, hi) pair per variable")
             bounds = []
@@ -117,7 +130,7 @@ class Problem:
                     raise ValueError(f"bounds[{i}] has lo > hi: {pair}")
                 bounds.append((lo, hi))
             bounds = tuple(bounds)
-        constraints = tuple(self.constraints)
+        constraints = tuple(_ordered("constraints", self.constraints))
         for c in constraints:
             if not isinstance(c, Constraint):
                 raise TypeError(f"constraints must be Constraint objects, got {c!r}")
@@ -224,7 +237,7 @@ def evaluate(problem: Problem, x: Sequence[float]) -> Evaluation:
     the objective and constraints are NaN and ``max_violation`` is infinite.
     """
     # Keep all checks at the same point, even if a callback tries to clip x.
-    xv = np.array([validate.real("x", v) for v in x], dtype=float)
+    xv = np.array([validate.real("x", v) for v in _ordered("x", x)], dtype=float)
     xv.flags.writeable = False
     if xv.size != problem.n:
         raise ValueError(
@@ -273,6 +286,8 @@ def _scipy(problem: Problem, tol: float, maxiter: int) -> tuple[np.ndarray, bool
         }
         for c in problem.constraints
     ]
+    if cons and maxiter > np.iinfo(np.intc).max:
+        raise ValueError("maxiter exceeds the SLSQP integer limit")
     method = "SLSQP" if cons else "L-BFGS-B"
     res = minimize(
         lambda x: validate.real("objective", problem.objective(x, np)),
@@ -342,6 +357,7 @@ def solve(
     """Minimise ``problem`` with ``backend`` and check the answer in numpy.
 
     ``tol`` must be finite and positive and ``maxiter`` a positive integer.
+    For SLSQP, ``maxiter`` must fit in a signed C int.
     ``feas_tol`` is the absolute limit on :attr:`Evaluation.max_violation`
     (finite and positive), in the units of each constraint; scale constraints to order one when
     their units differ widely.
@@ -350,7 +366,11 @@ def solve(
         raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
     feas_tol = _require_feas_tol(feas_tol)
     tol = validate.positive("tol", tol)
-    if isinstance(maxiter, bool) or not isinstance(maxiter, Integral) or maxiter <= 0:
+    if (
+        isinstance(maxiter, (bool, np.timedelta64))
+        or not isinstance(maxiter, Integral)
+        or maxiter <= 0
+    ):
         raise ValueError("maxiter must be a positive integer")
     start = time.perf_counter()
     run = _scipy if backend == "scipy" else _gekko

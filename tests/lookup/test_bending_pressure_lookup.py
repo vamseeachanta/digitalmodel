@@ -128,11 +128,15 @@ def test_deckhand_cells_equal_the_module():
         assert (c["tool_result"]["pass_fail"] == "PASS") == row[f"pass_{c['column']}"]
 
 
+def test_default_strength_axes_follow_pipeline_grades():
+    assert bp.F101_AXES["smys_mpa"] == bp.API_AXES["smys_mpa"] == [360, 415, 450, 485]
+
+
 def test_f101_cell_scales_with_diameter():
     """A cell holds at another D with M scaled by (D'/D)^3 and S by (D'/D)^2."""
     D2 = 0.762
     k = D2 / bp.D_M
-    row = bp.f101_cell(20.0, 15.0, 400.0, -1000.0, 448.0)
+    row = bp.f101_cell(20.0, 15.0, 400.0, -1000.0, 450.0)
     r2 = pd.dnv_combined_loading_check(D2, D2 / 20.0, pp.MATERIAL_LIBRARY["X65"], 400e3 * k ** 3,
                                        -1000e3 * k ** 2, 0.0, 15.0, "normal")
     assert r2["utilization"] == pytest.approx(row["util_normal"], rel=1e-9, abs=0)

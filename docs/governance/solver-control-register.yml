@@ -295,7 +295,7 @@ rows:
 - module: src/digitalmodel/solvers/elmer/coaxial.py
   calls:
   - 236
-  - 241
+  - 243
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
@@ -303,10 +303,21 @@ rows:
   evidence:
   - file: src/digitalmodel/solvers/elmer/coaxial.py
     line: 235
+  - file: src/digitalmodel/solvers/elmer/coaxial.py
+    line: 236
+  - file: src/digitalmodel/solvers/elmer/coaxial.py
+    line: 243
   C3: not-assessed
   C4: present
-  C4_note: 'SaveData columns are read by the labels in the .names file and a missing label raises; an empty table, an invalid column number, a sample count other than divisions + 1 or a scalars table without exactly one row is refused'
-  C4_evidence: [{file: src/digitalmodel/solvers/elmer/coaxial.py, line: 271}, {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 248}]
+  C4_note: 'SaveData reads columns by label from the .names file and raises if a required label
+    is missing or a column is duplicated. It refuses a line.dat or scalars.dat that ElmerSolver did
+    not rewrite, empty tables, invalid column numbers, nonfinite values, a line.dat sample count
+    other than divisions + 1, line.dat radii that do not match the requested polyline, or a
+    scalars.dat table without exactly one row.'
+  C4_evidence: [{file: src/digitalmodel/solvers/elmer/coaxial.py, line: 293}, {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 254},
+    {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 275}, {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 250},
+    {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 246}, {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 284},
+    {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 288}, {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 261}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/ghs/_sentinel.py
@@ -376,8 +387,8 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/runner.py
   calls:
-  - 707
-  - 788
+  - 727
+  - 808
   C1: not-assessed
   C2: absent
   finding: 'partial: the detached path starts the solver in its own session and kills the process group
@@ -385,19 +396,19 @@ rows:
     a subprocess.run timeout, which kills the direct child only'
   evidence:
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 707
+    line: 727
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 713
+    line: 733
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 793
+    line: 813
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 925
+    line: 976
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 968
+    line: 1019
   C3: not-assessed
-  C4: absent
-  C4_note: 'a stage is a success when its exit code is 0 and no error or divergence marker appears; no positive completion line is required'
-  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/runner.py, line: 851}]
+  C4: present
+  C4_note: 'a stage succeeds only when its exit code is 0, no error or divergence marker appears and its log holds the line End on its own, the layout of the OpenFOAM v2312 logs in docs/reports, or for foamToVTK only the line End: <cpu> s, <peak> kB (peak) printed by OpenCFD foamToVTK.C (v2412 lines 879-883, v2512 lines 899-903); any other log or a return code that is not a finite whole number fails the stage'
+  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/runner.py, line: 900}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
@@ -618,31 +629,31 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
   calls:
-  - 847
+  - 851
   C1: present
   C1_note: 'With an approved launch packet the runner verifies the executable, arguments and staged inputs before launch.'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
-    line: 429
+    line: 427
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
-    line: 852
+    line: 856
   C3: absent
   C3_note: 'partial: after the run a licence denial is classed as its own failure kind (license, #7078); no licence check before launch and no recovery found'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
-    line: 483
+    line: 481
   C4: present
   C4_note: 'a failed or empty extraction is SKIPPED, never PASS, and FAILED in strict mode; the AQWAResultExtractor parser was not assessed in this row'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py, line: 569}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py, line: 567}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
-  - 1169
+  - 1184
   C1: present
   C1_note: 'With an approved launch packet the runner verifies the executable, arguments and staged inputs before launch.'
   C1_evidence:
@@ -653,15 +664,15 @@ rows:
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1174
+    line: 1189
   C3: absent
   C3_note: 'The runner classifies licence denials after launch. A pre-launch licence check is absent.'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
     line: 616
-  C4: absent
-  C4_note: 'The API adapter reloads missing, null or empty arrays once and checks finite samples. It does not verify all dimensions before conversion.'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 858}]
+  C4: present
+  C4_note: 'Live and reloaded OrcFxAPI results must match the single-body C_GetDiffractionOutput layout before sorting. The runner checks frequency and heading vectors, both matrix stacks and displacement RAOs. A specific solver release is not established.'
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 903}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py

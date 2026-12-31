@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/hydrodynamics/passing_ship"
-REVIEWED_REVISION = "f6812329875fea1ced71cfe855c6f4cafd098c5f"
+REVIEWED_REVISION = "4ee637112ffa856e418b14085de19a95ab8ba9dd"
 CROSS_CHECK = "docs/domains/passing_ship/wang_benchmark/REPORT.md"
 WANG_PORT = "src/digitalmodel/hydrodynamics/wang_passing_ship.py"
 SLICE = "docs/reports/modules/passing_ship/build_worked_example.py"
@@ -44,7 +44,9 @@ CHANGES = [{
 }, {
     "revision": "E", "date": "2026-12-26",
     "change": "Corrected deep-water force coefficients and the yaw integral. The finite-depth placeholder remains unqualified.",
-}]
+},
+   {"revision": "F", "date": "2026-12-27", "change":
+    "Use independent midship areas with volume-matched block coefficients. Require speed and complete separated hulls."}]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
         "__init__.py", "formulations.py", "calculator.py", "configuration.py",
@@ -61,8 +63,8 @@ SOURCES = [
 ]
 # [H] Generic hulls of the repository cross-check (CROSS_CHECK, Reproduction).
 INPUTS = {
-    "moored": {"length_m": 160, "beam_m": 20, "draft_m": 8, "block_coefficient": 0.8},
-    "passing": {"length_m": 120, "beam_m": 15, "draft_m": 6, "block_coefficient": 0.8},
+    "moored": {"length_m": 160, "beam_m": 20, "draft_m": 8, "midship_coefficient": 0.8, "block_coefficient": 2 * 0.8 / 3},
+    "passing": {"length_m": 120, "beam_m": 15, "draft_m": 6, "midship_coefficient": 0.8, "block_coefficient": 2 * 0.8 / 3},
     "density_kg_m3": 1025, "speed_m_s": 4, "doubled_speed_m_s": 8,
     "separation_m": 48, "stagger_m": [0, 40],
     "separation_sweep_m": [48, 96, 192, 1600], "finite_depth_m": 12,
@@ -76,12 +78,12 @@ FUNCTIONS = {
     ("formulations.py", "ds2_dx"): ("x [m], L [m].", "Product-rule slope of S2 [1/m]. NOT_EVALUATED."),
     ("formulations.py", "f_kernel"): ("Hull stations xi, eta [m], stagger x [m], separation y [m], L1, L2 [m].", "S1'(xi) S1'(eta) y / r^3 [1/m^4]; sway integrand. Evaluated through the force integrals."),
     ("formulations.py", "g_kernel"): ("As f_kernel.", "S1'(xi) S1'(eta) (x+xi-eta) / r^3 [1/m^4]; surge integrand. Evaluated through the surge integral."),
-    ("formulations.py", "calculate_surge_force_infinite"): ("U [m/s], y, x [m], rho [kg/m^3], L1, L2 [m], A1, A2 [m^2] (or legacy L, B, T, Cb).", "Surge force [N] = rho U^2/(2 pi) A1 A2 times the double integral of g_kernel. Evaluated."),
+    ("formulations.py", "calculate_surge_force_infinite"): ("U [m/s], y, x [m], rho [kg/m^3], L1, L2 [m], A1, A2 [m^2] (or legacy L, B, T, Cb with optional Cm).", "Surge force [N] = rho U^2/(2 pi) A1 A2 times the double integral of g_kernel. Evaluated."),
     ("formulations.py", "calculate_sway_force_infinite"): ("As surge.", "Sway force [N], twice the surge prefactor with f_kernel. Evaluated against a closed form."),
     ("formulations.py", "calculate_yaw_moment_infinite"): ("As surge.", "Yaw moment [N m], uses the derivative of eta times the sectional area. Checked by quadrature."),
     ("formulations.py", "require_placeholder_accepted"): ("Acceptance flag, name of the setting.", "None; raises NotImplementedError unless the flag is True (F3). NOT_EVALUATED."),
     ("formulations.py", "finite_depth_correction"): ("Depth h, draft T, length L, separation y [m], mode.", "Multiplicative factor [-]. Uncited placeholder (F3). NOT_EVALUATED."),
-    ("formulations.py", "calculate_forces_with_depth"): ("Legacy L, B, T, Cb dict; U, y, x dict; depth [m]; rho.", "(surge N, sway N, yaw N m) with the placeholder factor. NOT_EVALUATED."),
+    ("formulations.py", "calculate_forces_with_depth"): ("Legacy L, B, T, Cb and optional Cm. Explicit U, y, x dict, depth [m]; rho.", "(surge N, sway N, yaw N m) with the placeholder factor. NOT_EVALUATED."),
     ("calculator.py", "from_config_file"): ("YAML path.", "Calculator from a validated PassingShipConfig. NOT_EVALUATED here; covered by existing tests."),
     ("calculator.py", "from_imperial"): ("Hull dimensions [ft], depth [ft], density [slug/ft^3].", "Calculator in SI. NOT_EVALUATED here."),
     ("calculator.py", "calculate_forces"): ("Separation, stagger [m], speed [m/s], cache flag.", "Dict surge [N], sway [N], yaw [N m]; relative speed U - current. Evaluated; cache key fixed (PS-09)."),
@@ -101,7 +103,7 @@ FINDINGS = [
     ("F2", "Yaw omitted the sectional-area term.", "Fixed. The moment uses the full product derivative in Eq. 2.6."),
     ("F3", "finite_depth_correction is a self-declared placeholder with uncited coefficients and a step at h/T = 5 (#4979 PS-04). The reference image sum changes sway at h = 12 m by a factor of about 3.7; the placeholder by less than 1e-5.", "Open. Since #5002 the result reports placeholder_unqualified and a depth at or below the draft raises. A finite depth is now refused unless the caller sets accept_placeholder_depth_factor; a qualified formulation inside this package is not established."),
     ("F4", "calculate_forces(velocity=None) substituted 5.0 m/s and ignored CalculationConfig.passing_velocity (PS-01).", "Fixed by #5002: the configured speed is used, and a missing speed raises."),
-    ("F5", "The force integrals caught every exception and returned 0.0 (PS-02); separation and speed had no domain validation (PS-03).", "Fixed by #5002: an integral that does not converge raises, as do overlapping hulls, a negative speed and non-finite input."),
+    ("F5", "The force integrals caught every exception and returned 0.0 (PS-02); separation and speed had no domain validation (PS-03).", "Failed quadrature raises. Speed is required and may be zero. Separation must be positive and exceed the combined half-beams when beams are known. Area-only callers must check hull clearance. Supplying L2 requires A2."),
     ("F6", "The result-cache key omitted beam, draft, Cb, density and current; mutated configs returned stale forces (PS-09).", "Fixed here; tests/hydrodynamics/passing_ship/test_review_fixes_3326.py."),
     ("F7", "UnitConverter mapped 'moment' to 'lbf.ft', which was not in its table, so SI moments were returned unchanged under an Imperial label (PS-11).", "Fixed here (lbf.ft = 4.44822 N x 0.3048 m). An unknown or mismatched unit now raises (#4979)."),
     ("F8", "Relative speed is U - current, a scalar subtraction whose sign is lost through U^2 (PS-08). CLI exit status (PS-07), time-history window checks (PS-10), schema Cb and density defaults (PS-12) and unused CalculationConfig fields (PS-21).", "Fixed for #4979: a current at or above the passing speed raises, a failed file gives exit code 1, the window is checked, Cb is required, a derived displacement uses the site density, the tolerance and harmonic count are applied, and the two settings without effect warn. The CLI scenario defaults (PS-06) were removed by #5002."),
@@ -148,7 +150,8 @@ def calculate(scratch):
 
     def vessel(spec):
         return VesselConfig(length=spec["length_m"], beam=spec["beam_m"],
-                            draft=spec["draft_m"], block_coefficient=spec["block_coefficient"])
+                            draft=spec["draft_m"], block_coefficient=spec["block_coefficient"],
+                            midship_coefficient=spec["midship_coefficient"])
 
     moored, passing = vessel(INPUTS["moored"]), vessel(INPUTS["passing"])
     rho, speed, sep = INPUTS["density_kg_m3"], INPUTS["speed_m_s"], INPUTS["separation_m"]
@@ -270,7 +273,7 @@ def render(data):
     numbers = "".join(
         f"<tr><td>{escape(name)}</td><td>{value}</td><td>{unit}</td><td>{basis}</td></tr>"
         for name, value, unit, basis in (
-            ("Midship area A1 = B T Cb", f"{a1:g}", "m²", "[H, S]"),
+            ("Midship area A1 = B T Cm", f"{a1:g}", "m²", "[H, S]"),
             ("Midship area A2", f"{a2:g}", "m²", "[H, S]"),
             ("Abeam sway integral I0", "1/1875", "1/m²", "[H]"),
             ("Calculator sway, abeam", f"{deep0['sway_n']:.2f}", "N", "[H, S]"),
@@ -315,8 +318,8 @@ p.caption {{ font-size: 0.9em; margin-top: 0.3em; }}
 <h2 id="s3">3. Input basis</h2>
 <p>[H] All inputs are the generic hulls and passage of the repository cross-check (<a href="../../../domains/passing_ship/wang_benchmark/REPORT.md">REPORT.md</a>, Reproduction). They are arithmetic test values, not a project vessel, berth or site.</p>
 <table><thead><tr><th>Input</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>
-<tr><td>Moored hull L1, B, T, Cb</td><td>160, 20, 8, 0.8</td><td>m, m, m, -</td><td>[H]</td></tr>
-<tr><td>Passing hull L2, B, T, Cb</td><td>120, 15, 6, 0.8</td><td>m, m, m, -</td><td>[H]</td></tr>
+<tr><td>Moored hull L1, B, T, Cm</td><td>160, 20, 8, 0.8</td><td>m, m, m, -</td><td>[H]</td></tr>
+<tr><td>Passing hull L2, B, T, Cm</td><td>120, 15, 6, 0.8</td><td>m, m, m, -</td><td>[H]</td></tr>
 <tr><td>Water density ρ</td><td>1025</td><td>kg/m³</td><td>[H] input choice, not a measured property</td></tr>
 <tr><td>Passing speed U; doubled check</td><td>4; 8</td><td>m/s</td><td>[H]</td></tr>
 <tr><td>Centreline separation y</td><td>48; sweep 48, 96, 192, 1600</td><td>m</td><td>[H]</td></tr>
@@ -336,7 +339,7 @@ M_z = (1/π) ρ U² A1 A2 ∬ S1'(ξ) [η S1'(η) + S1(η)] y / r³ dη dξ</pre
 <p class="caption">Table 3. Public functions and calculator methods, bound to the source by the builder.</p>
 <p>Public types: ForceResults, ResultCache, PassingShipCalculator; VesselConfig, EnvironmentalConfig, CalculationConfig, PassingShipConfig, YAMLConfigParser, UnitConverter, ConfigurationMerger; ForceTimeHistory; MooringResponse; AnalysisResult; the input_schemas models; ResultExporter; and the visualization classes. CLI, preparation and plotting entry points are outside this report [S].</p>
 <h2 id="s5">5. Worked calculation</h2>
-<p>[H] Midship areas: A1 = 20 × 8 × 0.8 = 128 m² and A2 = 15 × 6 × 0.8 = 72 m².</p>
+<p>[H] The midship coefficient Cm = 0.8 gives A1 = 20 × 8 × 0.8 = 128 m² and A2 = 15 × 6 × 0.8 = 72 m². Integrating the parabola gives volume 2 A L / 3, so both block coefficients are Cb = 2 Cm / 3 = 0.53333. A volume-matched parabola cannot represent Cb &gt; 2/3.</p>
 <p>[H] Abeam sway integral. Write K(u) = y/(u² + y²)^(3/2) and its antiderivatives M1 = u/(yR), M2 = R/y, M3 = (uR/2 + (y²/2) asinh(u/y))/y and M4 = (R³/6 + (y²/2)(u asinh(u/y) − R))/y, with R = √(u² + y²). Integrating ∬ ξη K(ξ − η) by parts, first in η and then in ξ, the asinh terms cancel at x = 0 and</p>
 <pre>J = ∬ ξ η K(ξ − η) dη dξ = (2/(3y)) [R₊ (a² − ab + b² + y²) − R₋ (a² + ab + b² + y²)],   R± = √((a ± b)² + y²)
 I0 = 4 J / (a² b²)</pre>

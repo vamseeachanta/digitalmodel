@@ -27,7 +27,10 @@ def test_hand_calculated_sequence():
     assert s.passes is True
     assert [st.water_over_deck_m for st in s.steps] == pytest.approx([-1.0, 1.5, 3.0, 5.5, 6.0])
     assert [st.section.water_over_keel_m for st in s.steps] == pytest.approx(
-        [0.0, 0.0, 1.5, 4.0, 4.5])
+        [0.0, 0.0, 1.5, 4.0, 4.0])
+    # At 12 m, 4.5 m over the grillage leaves 0.5 m under the floating keel.
+    last = s.steps[-1]
+    assert last.water_over_deck_m - 1.5 - last.section.water_over_keel_m == pytest.approx(0.5)
     # Step 3: block reaction P = 4920 - 1.025 * 1200 * 1.5 = 3075 t.
     assert s.steps[2].section.upthrust_t == pytest.approx(3075.0)
     assert s.steps[0].section.upthrust_t == pytest.approx(4920.0)
@@ -66,13 +69,58 @@ def test_edges_built_from_decimals_count_as_on_them():
     assert t.steps[0].section.upthrust_t == pytest.approx(4920.0)
 
 
+@pytest.mark.parametrize("as_list", [False, True])
+def test_float32_draughts_keep_grillage_lift_off_and_limit_edges(as_list):
+    # Seat = 6.1 + 1.3 = 7.4 m. Buoyancy equals 4920 t at 7.4 + 4 = 11.4 m.
+    draughts = np.array([7.4, 11.4, 11.6], dtype=np.float32)
+    s = section_float_off_sequence(
+        **dict(SEC, barge_deck_height_m=6.1, grillage_height_m=1.3),
+        barge_draughts_m=list(draughts) if as_list else draughts, max_barge_draught_m=11.6)
+    assert s.steps[0].section.virtual is None
+    assert s.steps[0].section.upthrust_t == 4920
+    assert s.first_afloat_step == 1
+    assert s.steps[1].section.upthrust_t == 0
+    assert s.note == ""
+
+
+def test_partly_consumed_iterator_keeps_lift_off_and_limit_warning():
+    draughts = np.array([7, 9, 12], dtype=np.int32).flat
+    next(draughts)
+    s = section_float_off_sequence(40, 30, 4920, 8, 6.1, 1.3, draughts, 11.6)
+
+    # At 9 m the reaction is 4920 - 1.025 * 40 * 30 * (9 - 7.4) = 2952 t.
+    assert [step.barge_draught_m for step in s.steps] == [9, 12]
+    assert [step.section.upthrust_t for step in s.steps] == [2952, 0]
+    assert s.first_afloat_step == 1
+    assert "step 1" in s.note and "maximum" in s.note
+
+
+@pytest.mark.parametrize("as_nditer", [False, True])
+def test_float32_iterator_only_validates_remaining_steps(as_nditer):
+    values = np.array([np.nan, 11.4, 11.6], dtype=np.float32)
+    draughts = np.nditer(values) if as_nditer else values.flat
+    next(draughts)
+    s = section_float_off_sequence(40, 30, 4920, 8, 6.1, 1.3, draughts, 11.6)
+    assert [step.barge_draught_m for step in s.steps] == [11.4, 11.6]
+    assert s.first_afloat_step == 0
+    assert s.note == ""
+
+
+def test_exhausted_draught_iterator_is_empty():
+    draughts = np.array([12]).flat
+    next(draughts)
+    with pytest.raises(ValueError, match="barge_draughts_m"):
+        section_float_off_sequence(barge_draughts_m=draughts, max_barge_draught_m=12, **SEC)
+
+
 def test_first_last_and_single_step():
     s = section_float_off_sequence(barge_draughts_m=np.array([12.0]), max_barge_draught_m=12.0,
                                    **SEC)
     assert len(s.steps) == 1 and s.first_afloat_step == 0
-    s = section_float_off_sequence(barge_draughts_m=(12.0, 9.0, 7.0), max_barge_draught_m=12.0,
+    s = section_float_off_sequence(barge_draughts_m=(12.5, 9.0, 7.0), max_barge_draught_m=12.5,
                                    **SEC)  # float-in order: deballasting
     assert s.first_afloat_step == 0
+    assert s.steps[0].section.water_over_keel_m == pytest.approx(4.0)
     assert s.steps[-1].section.water_over_keel_m == 0.0
 
 

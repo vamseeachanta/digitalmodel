@@ -36,6 +36,18 @@ def read_model_bytes(path: Path) -> bytes:
     return path.read_bytes()
 
 
+def diagnostic_input(results: AnalysisResults) -> CardData | None:
+    """Check the optional unsmoothed card at use, including after a reload."""
+    card = results.diagnostic_card
+    if card is None:
+        return results.downhole_card
+    if not card.load or len(card.position) != len(card.load):
+        raise ValueError("diagnostic card requires paired position and load samples")
+    if not np.isfinite(card.position).all() or not np.isfinite(card.load).all():
+        raise ValueError("diagnostic card requires finite position and load samples")
+    return card
+
+
 class PumpDiagnostics:
     """Classifier-based troubleshooting hypotheses for Sucker Rod Pumps.
 
@@ -180,10 +192,7 @@ class PumpDiagnostics:
         """
         # A populated diagnostic card represents an explicit solver opt-in.
         # Default workflows, older results and other solvers use downhole_card.
-        card = (
-            results.diagnostic_card
-            if results.diagnostic_card is not None else results.downhole_card
-        )
+        card = diagnostic_input(results)
         if card is None:
             return DiagnosticResult(
                 classification="NORMAL",

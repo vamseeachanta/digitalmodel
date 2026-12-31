@@ -1015,8 +1015,9 @@ def test_mesh_suffix_preserves_specification(tmp_path, ship_raos_spec_path, load
     assert path.read_bytes() == original
     assert mesh.read_bytes() == source.read_bytes()
     assert result.status == RunStatus.DRY_RUN
-    assert result.mesh_files == [out / f"{mesh.stem}_3.gdf"]
-    assert result.mesh_files[0].read_bytes() == mesh.read_bytes()
+    # The hard-linked copy already holds the mesh, so it is reused, not written.
+    assert result.mesh_files == [out / mesh.name]
+    assert result.mesh_files[0].samefile(mesh)
 
 
 @pytest.mark.parametrize("empty", [None, []])
@@ -1044,3 +1045,15 @@ def test_reload_still_missing_results(tmp_path):
     with pytest.raises(ValueError, match="damping is empty"):
         runner._diffraction_to_results(fake, tmp_path / "file.owr", tmp_path / "file.dat")
     fake.LoadResults.assert_called_once()
+
+
+def test_unfamiliar_result_fails_before_validation(ship_raos_spec_path, tmp_path):
+    runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path, use_api=True))
+    runner.prepare(_load_spec(ship_raos_spec_path))
+    native = _make_fake_diffraction(n_freq=1, n_head=1)
+    native.damping = np.zeros((2, 6, 6), dtype=np.int32)
+    result = _run_api(runner, native)
+    assert result.status == RunStatus.FAILED
+    assert "damping" in result.error_message
+    assert result.diffraction_results is None
+    assert result.validation_verdict == "SKIPPED"
