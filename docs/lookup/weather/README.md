@@ -174,10 +174,23 @@ gave the same result as the local server.
 - **Independent data check.** A [published copy of the NDBC NetCDF record](https://github.com/tompc35/data_marine_science/blob/d2890ad1aecfe9ae144c648fc4b6d905f8a9ffa4/data/NDBC/46042h2019.nc)
   agrees on all 8,450 available Hs and Tp pairs to two decimal places in
   the same UTC hours. The copy has a gap covering the 215 further CSV
-  readings from 31 October 23:00 through 9 November 21:00 UTC. Independent
-  confirmation of those readings is **not established**. The original
-  [standard meteorological archive](https://www.ndbc.noaa.gov/view_text_file.php?filename=46042h2019.txt.gz&dir=data/historical/stdmet/)
-  was unavailable for this check.
+  readings from 31 October 23:00 through 9 November 21:00 UTC.
+- **Full archive check.** The [NDBC 46042 archive for 2019](https://www.ndbc.noaa.gov/download_data.php?dir=data%2Fhistorical%2Fstdmet%2F&filename=46042h2019.txt.gz)
+  matches all 8,760 UTC hours, including those 215 readings. Grouping
+  [WVHT and DPD](https://www.ndbc.noaa.gov/faq/wavecalc.shtml) by the hour
+  containing the observation gives 8,665 pairs. The 92 hours without a row
+  and the 3 hours with only missing wave values give 95 blank pairs.
+  The rebuilt CSV matches byte for byte. `test_hourly_csv_matches_ndbc_archive`
+  pins its SHA-256 with LF line endings. To repeat the comparison from the
+  repository root, run
+
+  ```sh
+  curl -fsSL https://www.ndbc.noaa.gov/data/historical/stdmet/46042h2019.txt.gz -o "$TMPDIR/46042h2019.txt.gz"
+  gzip -dc "$TMPDIR/46042h2019.txt.gz" > "$TMPDIR/46042h2019.txt"
+  python scripts/lookup/prepare_weather_data.py "$TMPDIR/46042h2019.txt" --out "$TMPDIR/ndbc-rebuilt.csv"
+  cmp "$TMPDIR/ndbc-rebuilt.csv" docs/lookup/weather/ndbc_46042_2019_hourly.csv
+  ```
+
 - **Replay.** MET Norway's [metocean-stats 1.3.0](https://github.com/MET-OM/metocean-stats/blob/08a8ec2f4d7732809cc1606b1d7ec2d39d8f9e69/metocean_stats/WW/weather_windows.py)
   uses inclusive limits and counts steps to the next feasible start.
   Starts with no remaining window have no observed wait. The table

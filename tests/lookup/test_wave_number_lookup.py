@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -394,7 +395,10 @@ def test_coarse_universal_lookup_checks_the_dispersion_root():
     uni = wn.build_table("universal", {"log10_s": [-1, 1]}, refine=False)
     wave = wn.lookup_wave(uni, T, 1)
     assert 1.1996786 < wn.dispersion_cell(T, 1)["k"] < 1.1996787
-    assert not wave["result"].trusted
+    result = wave["result"]
+    assert result.checks_failed == ["propagating wave root not bracketed within 1%"]
+    assert not result.trusted
+    assert replace(result, checks_failed=[]).trusted
     cur = wn.build_table("current", {"U": [0], "T": [T], "h": [1]}, refine=False)
     assert not wn.lookup_current(cur, uni, 0, T, 1)["result"].trusted
 

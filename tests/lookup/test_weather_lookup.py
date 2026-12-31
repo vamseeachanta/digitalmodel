@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -45,6 +46,12 @@ def test_series_file():
     assert len(times) == 8760 and times[0] == "2019-01-01T00:00" and times[-1] == "2019-12-31T23:00"
     assert sum(not math.isnan(h) for h in hs) == 8665
     assert all(math.isnan(h) == math.isnan(t) for h, t in zip(hs, tp))
+
+
+def test_hourly_csv_matches_ndbc_archive():
+    # Digest of the NOAA 46042h2019.txt rebuild in docs/lookup/weather/README.md.
+    hourly = wl.SERIES_CSV.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(hourly).hexdigest() == "df1d8f4169a946292da38d7fbb14468e3b4db53db9a52ed6e97af83e30cb54c7"
 
 
 def test_scatter_counts_every_valid_hour():
