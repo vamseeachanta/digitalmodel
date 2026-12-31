@@ -240,3 +240,289 @@ def test_mock_statics_does_not_claim_convergence(tmp_path):
     assert result["mock"] is True
     assert result["converged"] is None and result["iterations"] is None
 
+
+@pytest.mark.parametrize("key, encoding", [
+    ("RestartingFrom", "utf-8-sig"),
+    ("'RestartingFrom'", "utf-8"),
+    ('"RestartingFrom"', "utf-8"),
+])
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_restart_spelling_cannot_enable_a_duration_override(api, tmp_path, key, encoding, route):
+    path = tmp_path / "child.yml"
+    path.write_text(f"{key}: parent.yml\n" + MODEL_TEXT, encoding=encoding)
+    if route == "wrapper":
+        wrapper = OrcaFlexModelWrapper()
+        wrapper.load_file(path)
+        with pytest.raises(ModelError, match="restart"):
+            wrapper.run_dynamic_simulation(duration=40.0)
+    else:
+        result = solve_model(path, tmp_path, "dynamic", simulation_time=50.0)
+        assert not result["success"] and "restart" in result["error"]
+    assert api.made[-1].general.StageDuration == [10, 100]
+    assert not (tmp_path / "child.sim").exists()
+
+
+def test_nested_restart_key_does_not_block_duration_override(api, tmp_path):
+    path = tmp_path / "ordinary.yml"
+    path.write_text("Notes: {RestartingFrom: example}\n" + MODEL_TEXT, encoding="utf-8")
+    result = solve_model(path, tmp_path, "dynamic", simulation_time=50.0)
+    assert result["stage_durations"] == [10, 50]
+
+
+@pytest.mark.parametrize("finish, allowed", [(910, True), (900, False)])
+def test_restart_needs_explicit_build_up_in_first_stage(api, tmp_path, finish, allowed):
+    path = tmp_path / "child.yml"
+    path.write_text(
+        "RestartingFrom: parent.yml\nGeneral:\n  StageDuration: [10, 100]\n"
+        "  StartTime: 900\n  RampStartTime: 900\n"
+        f"  RampFinishTime: {finish}\n", encoding="utf-8",
+    )
+    result = solve_model(path, tmp_path, "dynamic", simulation_time=50.0)
+    assert result["success"] is allowed
+    assert api.made[-1].general.StageDuration == [10, 50 if allowed else 100]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+@pytest.mark.parametrize("start, ramp, finish", [
+    ("900", "900", "1000"),  # The proposed run would stop at 900 + 10 + 50.
+    ("0", "010", "020"),  # YAML 1.2 decimal, not the legacy 8 to 16 s.
+    ("0", "000", "012"),  # The finish alone distinguishes 12 from octal 10.
+])
+def test_restart_build_up_cannot_extend_into_main_stage(api, tmp_path, route, start, ramp, finish):
+    path = tmp_path / "restart.yml"
+    path.write_text(
+        "  # model\n%YAML 1.2\n---\nRestartingFrom: parent.yml\nGeneral:\n"
+        f"  StartTime: {start}\n  RampStartTime: {ramp}\n  RampFinishTime: {finish}\n"
+        "  StageDuration: [10, 100]\n", encoding="utf-8-sig",
+    )
+    if route == "wrapper":
+        wrapper = OrcaFlexModelWrapper()
+        wrapper.load_file(path)
+        with pytest.raises(ModelError, match="restart"):
+            wrapper.run_dynamic_simulation(duration=50)
+    else:
+        result = solve_model(path, tmp_path, "dynamic", simulation_time=50)
+        assert not result["success"] and "restart" in result["error"]
+    assert api.made[-1].general.StageDuration == [10, 100]
+    assert "dynamics" not in api.made[-1].calls
+
+
+def test_duration_checks_native_values_before_writing():
+    import numpy as np
+
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, 0, -1,
+                np.timedelta64(10, "s"), np.datetime64("2026-01-01"), 10j, "10", "bad"):
+        for stages in ([bad, 100], [10, bad], [bad, bad]):
+            general = SimpleNamespace(StageDuration=stages.copy())
+            with pytest.raises(ValueError):
+                set_main_stage_duration(general, 50)
+            assert general.StageDuration == stages
+        with pytest.raises(ValueError):
+            set_main_stage_duration(SimpleNamespace(StageDuration=[10, 100]), bad)
+
+
+def test_numpy_integer_seconds_apply_to_main_stage():
+    import numpy as np
+
+    general = SimpleNamespace(StageDuration=[np.int32(10), np.int32(100)])
+    assert set_main_stage_duration(general, np.int32(50)) == [10, 50]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+@pytest.mark.parametrize("override", [
+    "---\nGeneral: {RampFinishTime: 1000}\n",
+    "---\nGeneral: {rampfinishtime: 1000}\n",
+    "---\ngeneral: {RAMPSTARTTIME: 911}\n",
+    "---\nGENERAL: {startTIME: .nan}\n",
+    "IncludeFile: update.yml\n",
+    "  IncludeFile: timing.yml\n",
+    "  IncludeFile: missing.yml\n",
+    "---\nGeneral: {StartTime: .nan}\n",
+    "---\nGeneral: {RampStartTime: null}\n",
+    "---\nGeneral: {RampFinishTime*: 1000}\n",
+    "---\nGeneral: {rampstarttime*: 911}\n",
+    "---\nGeneral: {StartTime*: .nan}\n",
+])
+def test_later_restart_timing_is_checked_before_writing(api, tmp_path, route, override):
+    path = tmp_path / "child.yml"
+    path.write_text(
+        "RestartingFrom: parent.yml\nGeneral:\n  StageDuration: [10, 100]\n"
+        "  StartTime: 900\n  RampStartTime: 900\n  RampFinishTime: 910\n" + override
+    )
+    (tmp_path / "update.yml").write_text("General: {RampFinishTime: 1000}\n")
+    (tmp_path / "timing.yml").write_text("RampFinishTime: 1000\n")
+    if route == "wrapper":
+        wrapper = OrcaFlexModelWrapper()
+        wrapper.load_file(path)
+        with pytest.raises(ModelError, match="restart"):
+            wrapper.run_dynamic_simulation(duration=50)
+    else:
+        result = solve_model(path, tmp_path, "dynamic", simulation_time=50)
+        assert not result["success"] and "restart" in result["error"]
+    assert api.made[-1].general.StageDuration == [10, 100]
+    assert "dynamics" not in api.made[-1].calls
+
+
+def test_last_included_finish_can_complete_the_restart_ramp(api, tmp_path):
+    path = tmp_path / "child.yml"
+    path.write_text(
+        "RestartingFrom: parent.yml\nGeneral:\n  StartTime: 900\n"
+        "  RampStartTime: 900\n  RampFinishTime: 1000\n"
+        "---\nGeneral:\n  IncludeFile: timing.yml\n"
+    )
+    (tmp_path / "timing.yml").write_text("RampFinishTime: 910\n")
+    result = solve_model(path, tmp_path, "dynamic", simulation_time=50)
+    assert result["success"] and result["stage_durations"] == [10, 50]
+
+
+# --- round 6: includes resolve from the file that names them ----------------
+
+
+def _layout(tmp_path, base_text):
+    for folder in ("base", "variations", "cases"):
+        (tmp_path / folder).mkdir(exist_ok=True)
+    (tmp_path / "base" / "b.yml").write_text(base_text)
+    (tmp_path / "variations" / "v.yml").write_text("Environment: {WaterDepth: 200}\n")
+    path = tmp_path / "cases" / "case.yml"
+    path.write_text("BaseFile: ../base/b.yml\nIncludeFile: ../variations/v.yml\n")
+    return path
+
+
+def _run(route, path, out):
+    if route == "wrapper":
+        wrapper = OrcaFlexModelWrapper()
+        wrapper.load_file(path)
+        try:
+            wrapper.run_dynamic_simulation(duration=50)
+        except ModelError as exc:
+            return False, str(exc)
+        return True, ""
+    result = solve_model(path, out, "dynamic", simulation_time=50)
+    return result["success"], result["error"] or ""
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_parent_directory_includes_keep_the_duration_override(api, tmp_path, route):
+    path = _layout(tmp_path, MODEL_TEXT)
+    ok, error = _run(route, path, tmp_path)
+    assert ok, error
+    assert api.made[-1].general.StageDuration == [10, 50]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+@pytest.mark.parametrize("finish, allowed", [(910, True), (1000, False)])
+def test_restart_in_a_parent_directory_base_is_checked(api, tmp_path, route, finish, allowed):
+    path = _layout(tmp_path, (
+        "RestartingFrom: earlier.yml\nGeneral:\n  StageDuration: [10, 100]\n"
+        f"  StartTime: 900\n  RampStartTime: 900\n  RampFinishTime: {finish}\n"))
+    ok, error = _run(route, path, tmp_path)
+    assert ok is allowed and (allowed or "restart" in error)
+    assert api.made[-1].general.StageDuration == [10, 50 if allowed else 100]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_base_file_clears_an_earlier_restart(api, tmp_path, route):
+    (tmp_path / "plain.yml").write_text(MODEL_TEXT)
+    path = tmp_path / "case.yml"
+    path.write_text("RestartingFrom: earlier.yml\n---\nBaseFile: plain.yml\n")
+    ok, error = _run(route, path, tmp_path)
+    assert ok, error
+    assert api.made[-1].general.StageDuration == [10, 50]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_restart_after_a_general_include_list_is_checked(api, tmp_path, route):
+    (tmp_path / "t.yml").write_text("StartTime: 900\nRampStartTime: 900\nRampFinishTime: 1000\n")
+    path = tmp_path / "case.yml"
+    path.write_text("RestartingFrom: earlier.yml\nGeneral:\n  - IncludeFile: t.yml\n")
+    ok, error = _run(route, path, tmp_path)
+    assert not ok and "restart" in error
+    assert api.made[-1].general.StageDuration == [10, 100]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_no_tracking_base_still_checks_restart(api, tmp_path, route):
+    path = tmp_path / "case.yml"
+    path.write_text("BaseFileNoTracking: base.yml\n")
+    (tmp_path / "base.yml").write_text(
+        "RestartingFrom: earlier.yml\nGeneral: {StageDuration: [10, 100], "
+        "StartTime: 900, RampStartTime: 900, RampFinishTime: 1000}\n"
+    )
+    ok, error = _run(route, path, tmp_path)
+    assert not ok and "restart" in error
+    assert api.made[-1].general.StageDuration == [10, 100]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_zip_include_checks_contents_before_overriding(api, tmp_path, route):
+    from zipfile import ZipFile
+
+    path = tmp_path / "case.yml"
+    path.write_text("General: {StageDuration: [10, 100]}\nIncludeFile: env.zip\n")
+    archive = tmp_path / "env.zip"
+    timing = "General: {StartTime: 900, RampStartTime: 900, RampFinishTime: 910}\n"
+    (tmp_path / "parent.yml").write_text(timing)
+    for content, allowed in [
+        ("Environment: {WaterDepth: 100}", True),
+        ("RestartingFrom: parent.yml\n", False),
+        ("RestartingFrom: parent.yml\n" + timing, True),
+        ("RestartingFrom: parent.yml\n" + timing.replace("910", "1000"), False),
+        ("IncludeFile: env.zip", False),
+    ]:
+        with ZipFile(archive, "w") as bundle:
+            bundle.writestr("env.yml", content)
+        ok, error = _run(route, path, tmp_path)
+        assert ok is allowed and (allowed or "restart" in error)
+        assert api.made[-1].general.StageDuration == [10, 50 if allowed else 100]
+
+    with ZipFile(archive, "a") as bundle:
+        bundle.writestr("extra.yaml", timing)
+    assert not _run(route, path, tmp_path)[0]
+
+
+@pytest.mark.parametrize("change", ["directory", "replace"])
+def test_loaded_restart_cannot_be_replaced(api, tmp_path, monkeypatch, change):
+    path = tmp_path / "case.yml"
+    path.write_text(
+        "RestartingFrom: parent.yml\nGeneral:\n  StageDuration: [10, 100]\n"
+        "  StartTime: 900\n  RampStartTime: 900\n  RampFinishTime: 1000\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    wrapper = OrcaFlexModelWrapper()
+    wrapper.load_file(path.name)
+    if change == "directory":
+        monkeypatch.chdir(_file(tmp_path / "other", path.name).parent)
+    else:
+        path.write_text(MODEL_TEXT)
+
+    with pytest.raises(ModelError, match="restart"):
+        wrapper.run_dynamic_simulation(duration=50)
+    assert wrapper.model.general.StageDuration == [10, 100]
+    assert "dynamics" not in wrapper.model.calls
+
+    # Reloading replaces the restart settings with those of the new model.
+    wrapper.load_file(path.name)
+    assert wrapper.run_dynamic_simulation(duration=50)["stage_durations"] == [10, 50]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_repeated_includes_in_one_entry_run_in_order(api, tmp_path, route):
+    path = tmp_path / "case.yml"
+    path.write_text("- includefile: first.yml\n  includefile: second.yml\n")
+    first = tmp_path / "first.yml"
+    second = tmp_path / "second.yml"
+    first.write_text("General: {StageDuration: [10, 100]}\n")
+    second.write_text("Environment: {WaterDepth: 100}\n")
+    ok, error = _run(route, path, tmp_path)
+    assert ok, error
+    assert api.made[-1].general.StageDuration == [10, 50]
+
+    first.write_text(
+        "RestartingFrom: parent.yml\nGeneral: {StageDuration: [10, 100], "
+        "StartTime: 900, RampStartTime: 900, RampFinishTime: 910}\n"
+    )
+    second.write_text("General: {RampFinishTime: 1000}\n")
+    ok, error = _run(route, path, tmp_path)
+    assert not ok and "restart" in error
+    assert api.made[-1].general.StageDuration == [10, 100]
+    assert "dynamics" not in api.made[-1].calls

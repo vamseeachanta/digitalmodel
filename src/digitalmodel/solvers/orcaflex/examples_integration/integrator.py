@@ -49,7 +49,8 @@ class KnowledgeIntegrator:
         Integrate analyzed examples into knowledge base.
         
         Args:
-            analyses: List of analysis dictionaries from FeatureAnalyzer
+            analyses: FeatureAnalyzer records with optional legacy category and
+                source identifiers. Only matching sources replace a known record.
             
         Returns:
             Updated knowledge base
@@ -59,16 +60,40 @@ class KnowledgeIntegrator:
         # Update timestamp
         knowledge['last_updated'] = datetime.now().isoformat()
         
-        # Process each analysis
+        examples = knowledge["examples"]
+        # Only an explicit source ID proves that this is a repeat import.
+        by_source = {
+            source: key for key, entry in examples.items()
+            if (source := entry["features"]["metadata"].get("source_id"))
+        }
         for analysis in analyses:
-            example_name = analysis['metadata']['name']
-            
+            metadata = analysis["metadata"]
+            category = metadata.get("category")
+            name = metadata["name"]
+            source = metadata.get("source_id")
+            if source and source in by_source:
+                example_name = by_source[source]
+            else:
+                base = f"{category}/{name}" if category else name
+                example_name = base
+                suffix = 1
+                while example_name in examples:
+                    suffix += 1
+                    example_name = f"{base}@{suffix}"
+                if source:
+                    by_source[source] = example_name
+
             # Store example data
-            knowledge['examples'][example_name] = {
+            examples[example_name] = {
                 'features': analysis,
                 'added': datetime.now().isoformat()
             }
             
+        # Count each stored example once, including after a repeated import.
+        knowledge['patterns'] = {}
+        knowledge['common_configurations'] = {}
+        for entry in knowledge['examples'].values():
+            analysis = entry['features']
             # Extract patterns
             self._extract_patterns(analysis, knowledge['patterns'])
             
